@@ -1356,3 +1356,40 @@ func TestResizeCurtainDisabledInListener(t *testing.T) {
 		t.Fatalf("smaller zero-config frame = %+v; want %+v", b.frame, want)
 	}
 }
+
+func TestCenteredDirectionalMoveDisabledInListener(t *testing.T) {
+	a := fakeState("a", Rect{120, 100, 400, 300})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.uncenteredDirectionalMove = true
+	defer s.Close()
+	if err := s.Perform("move-left"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 100, 400, 300}); a.frame != want {
+		t.Fatalf("move-left with centering disabled frame = %+v; want %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{120, 100, 400, 300})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("move-left"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 250, 400, 300}); b.frame != want {
+		t.Fatalf("move-left zero-config frame = %+v; want %+v", b.frame, want)
+	}
+
+	c := fakeState("c", Rect{120, 100, 400, 300})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"c": c}, next: []string{"c"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	s.uncenteredDirectionalMove = true
+	defer s.Close()
+	if err := s.Perform("move-down"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{120, 500, 400, 300}); c.frame != want {
+		t.Fatalf("move-down with centering disabled frame = %+v; want %+v", c.frame, want)
+	}
+}

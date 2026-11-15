@@ -47,6 +47,10 @@ type SettingsSnapshot struct {
 	// the height of a window pinned to the top and bottom edges, as
 	// smaller-height always does. It defaults to false.
 	SmallerShrinksMaximizedHeight bool `json:"smallerShrinksMaximizedHeight"`
+	// CenteredDirectionalMove centers a window on the other axis when the
+	// listener's move-left, move-right, move-up and move-down actions run. As
+	// upstream, it is enabled unless explicitly set to false.
+	CenteredDirectionalMove bool `json:"centeredDirectionalMove"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -61,6 +65,7 @@ func DefaultSettings() SettingsSnapshot {
 		MinimumWindowWidth:      0.25,
 		MinimumWindowHeight:     0.25,
 		CurtainChangeSize:       true,
+		CenteredDirectionalMove: true,
 	}
 }
 
@@ -79,6 +84,7 @@ type settingsDocument struct {
 	MinimumWindowHeight              json.RawMessage `json:"minimumWindowHeight"`
 	CurtainChangeSize                json.RawMessage `json:"curtainChangeSize"`
 	SmallerShrinksMaximizedHeight    json.RawMessage `json:"smallerShrinksMaximizedHeight"`
+	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 }
 
 type legacySettingsValues struct {
@@ -218,6 +224,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.SmallerShrinksMaximizedHeight = value
+	}
+	if len(doc.CenteredDirectionalMove) > 0 {
+		value, err := decodeBool("centeredDirectionalMove", doc.CenteredDirectionalMove)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CenteredDirectionalMove = value
 	}
 	return validateSettings(settings)
 }

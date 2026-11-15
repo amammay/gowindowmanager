@@ -23,7 +23,7 @@ snapEdgeMarginTop	FloatDefault	5	planned	snap edge margin; [#9](https://github.c
 snapEdgeMarginBottom	FloatDefault	5	planned	snap edge margin; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 snapEdgeMarginLeft	FloatDefault	5	planned	snap edge margin; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 snapEdgeMarginRight	FloatDefault	5	planned	snap edge margin; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-centeredDirectionalMove	OptionalBoolDefault	none	planned	centered directional move placement; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+centeredDirectionalMove	OptionalBoolDefault	none	supported	same key and meaning in versioned settings as a boolean defaulting to true (upstream treats unset as enabled); the configured value applies to the move-left/right/up/down actions in the listener, one-shot commands and the cycle-monitor repeat always center; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 resizeOnDirectionalMove	BoolDefault	false	planned	directional move resizes window; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 halvesPreserveOtherAxisSize	BoolDefault	false	planned	halves keep other-axis size; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 repeatedMaximizeRestoresPrevious	BoolDefault	false	supported	same key, default false and meaning as Go repeatedMaximizeRestoresPrevious (RepeatedMaximizeRestore.swift)

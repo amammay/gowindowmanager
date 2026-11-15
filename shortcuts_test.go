@@ -488,3 +488,51 @@ func TestResizeCurtainSettingsDecoding(t *testing.T) {
 		}
 	})
 }
+
+func TestCenteredDirectionalMoveSettingDecoding(t *testing.T) {
+	t.Run("versioned false", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centeredDirectionalMove":false}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CenteredDirectionalMove {
+			t.Fatal("centeredDirectionalMove = true; want false")
+		}
+	})
+	t.Run("versioned omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CenteredDirectionalMove {
+			t.Fatal("centeredDirectionalMove omitted = false; want true")
+		}
+	})
+	t.Run("legacy omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CenteredDirectionalMove {
+			t.Fatal("legacy centeredDirectionalMove = false; want true")
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, input := range []string{`{"version":1,"centeredDirectionalMove":null}`, `{"version":1,"centeredDirectionalMove":"yes"}`, `{"version":1,"centeredDirectionalMove":1}`} {
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil || !strings.Contains(err.Error(), "centeredDirectionalMove") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning centeredDirectionalMove", input, err)
+			}
+		}
+	})
+	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
+		if _, err := DecodeSettings(strings.NewReader(`{"centeredDirectionalMove":false}`)); err == nil {
+			t.Fatal("legacy centeredDirectionalMove succeeded; want legacy rejection")
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		if !DefaultSettings().CenteredDirectionalMove {
+			t.Fatal("DefaultSettings centeredDirectionalMove = false; want true")
+		}
+	})
+}

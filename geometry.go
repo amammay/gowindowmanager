@@ -666,7 +666,18 @@ func centerExisting(w, f Rect) Rect {
 	return Rect{f.X + math.Round((f.Width-wid)/2), f.Y + math.Round((f.Height-hei)/2), wid, hei}
 }
 
+// moveWindow is Rectangle's directional move with the default centering on
+// the other axis.
 func moveWindow(w, f Rect, direction string) Rect {
+	return moveWindowWithCentering(w, f, direction, true)
+}
+
+// moveWindowWithCentering is Rectangle's MoveLeftRightCalculation and
+// MoveUpDownCalculation with the centeredDirectionalMove preference. When
+// centered is false the window keeps its position on the other axis, unless
+// it is at least as large as the bounds on that axis, in which case it is
+// pinned to the start of the bounds as upstream does.
+func moveWindowWithCentering(w, f Rect, direction string, centered bool) Rect {
 	wid, hei := w.Width, w.Height
 	if wid > f.Width {
 		wid = f.Width
@@ -676,18 +687,28 @@ func moveWindow(w, f Rect, direction string) Rect {
 	}
 	x, y := w.X, w.Y
 	switch direction {
-	case "left":
-		x = f.X
-		y = f.Y + math.Round((f.Height-hei)/2)
-	case "right":
-		x = f.maxX() - wid
-		y = f.Y + math.Round((f.Height-hei)/2)
-	case "up":
-		y = f.Y
-		x = f.X + math.Round((f.Width-wid)/2)
-	case "down":
-		y = f.maxY() - hei
-		x = f.X + math.Round((f.Width-wid)/2)
+	case "left", "right":
+		if direction == "left" {
+			x = f.X
+		} else {
+			x = f.maxX() - wid
+		}
+		if centered {
+			y = f.Y + math.Round((f.Height-hei)/2)
+		} else if w.Height >= f.Height {
+			y = f.Y
+		}
+	case "up", "down":
+		if direction == "up" {
+			y = f.Y
+		} else {
+			y = f.maxY() - hei
+		}
+		if centered {
+			x = f.X + math.Round((f.Width-wid)/2)
+		} else if w.Width >= f.Width {
+			x = f.X
+		}
 	}
 	return Rect{x, y, wid, hei}
 }
