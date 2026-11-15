@@ -1021,6 +1021,123 @@ func TestAlmostMaximizeConfiguredFractionsFollowCycleMonitor(t *testing.T) {
 	}
 }
 
+func TestResizeUsesConfiguredStepsAndRestores(t *testing.T) {
+	a := fakeState("a", Rect{500, 300, 600, 400})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a", "a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	s.sizeOffset, s.widthStepSize = 50, 10
+	defer s.Close()
+	if err := s.Perform("larger"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{475, 275, 650, 450}); a.frame != want {
+		t.Fatalf("configured larger frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("larger-width"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{470, 275, 660, 450}); a.frame != want {
+		t.Fatalf("configured larger-width frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{500, 300, 600, 400}); a.frame != want {
+		t.Fatalf("restored frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestResizeZeroSessionUsesDefaultSteps(t *testing.T) {
+	a := fakeState("a", Rect{500, 300, 600, 400})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("larger"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{485, 285, 630, 430}); a.frame != want {
+		t.Fatalf("default larger frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("smaller-width"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{500, 285, 600, 430}); a.frame != want {
+		t.Fatalf("default smaller-width frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestResizeNonPositiveSizeOffsetUsesDefault(t *testing.T) {
+	a := fakeState("a", Rect{500, 300, 600, 400})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	s.sizeOffset = -5
+	defer s.Close()
+	if err := s.Perform("larger"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{485, 285, 630, 430}); a.frame != want {
+		t.Fatalf("larger with sizeOffset -5 = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestResizeConfiguredStepsStayOnDisplayInCycleMonitor(t *testing.T) {
+	a := fakeState("a", Rect{300, 200, 400, 300})
+	backend := &fakeHistoryBackend{
+		states: map[string]*fakeWindowState{"a": a},
+		next:   []string{"a", "a"},
+		displayList: []Display{
+			{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+			{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+		},
+	}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.sizeOffset = 50
+	defer s.Close()
+	if err := s.Perform("larger"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{275, 175, 450, 350}); a.frame != want {
+		t.Fatalf("first larger frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("larger"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{250, 150, 500, 400}); a.frame != want {
+		t.Fatalf("second larger frame = %+v; want %+v on the first display", a.frame, want)
+	}
+}
+
+func TestHalveIgnoresConfiguredSteps(t *testing.T) {
+	a := fakeState("a", Rect{200, 200, 600, 300})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}},
+	}
+	s := newFakeSession(backend, false)
+	s.sizeOffset, s.widthStepSize = 50, 10
+	defer s.Close()
+	if err := s.Perform("halve-width-left"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{200, 200, 300, 300}); a.frame != want {
+		t.Fatalf("halve-width-left frame = %+v; want %+v", a.frame, want)
+	}
+}
+
 func TestAlmostMaximizeRepeatRestoreWithConfiguredFractions(t *testing.T) {
 	a := fakeState("a", Rect{10, 10, 20, 20})
 	backend := &fakeHistoryBackend{

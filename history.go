@@ -42,6 +42,7 @@ type actionSession struct {
 	subsequentExecutionMode                   SubsequentExecutionMode
 	specifiedWidth, specifiedHeight           float64
 	almostMaximizeWidth, almostMaximizeHeight float64
+	sizeOffset, widthStepSize                 float64
 }
 
 // placeOnDisplay is placeOn with this session's configured almost-maximize
@@ -54,13 +55,25 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 }
 
 // staticPlacement computes the target for an ordinary placement. The
-// specified action uses this session's configured size, and almost-maximize
-// uses its configured fractions; zero fields (sessions built without settings)
-// fall back to the defaults.
+// specified action uses this session's configured size, almost-maximize
+// uses its configured fractions, and the larger/smaller resize actions use
+// the configured resize steps; zero or non-positive fields (sessions built
+// without settings) fall back to the defaults. halve/double actions are not
+// affected by the resize steps.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
 	if ok && d.kind == kindAlmostMax {
 		return almostMaximizeRect(ds[BestDisplay(frame, ds, primary)].Visible, s.almostMaximizeWidth, s.almostMaximizeHeight), nil
+	}
+	if ok && d.kind == kindResize {
+		sizeStep, widthStep := s.sizeOffset, s.widthStepSize
+		if sizeStep <= 0 {
+			sizeStep = resizeStep
+		}
+		if widthStep <= 0 {
+			widthStep = resizeWidthStep
+		}
+		return resizePlacementWithSteps(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep), nil
 	}
 	if !ok || d.kind != kindSpecified {
 		return Placement(frame, ds, primary, action)
