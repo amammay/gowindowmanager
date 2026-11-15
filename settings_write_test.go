@@ -69,6 +69,8 @@ func customSettings() SettingsSnapshot {
 		AlmostMaximizeHeight:             .7,
 		SizeOffset:                       45,
 		WidthStepSize:                    12,
+		MinimumWindowWidth:               .375,
+		MinimumWindowHeight:              .125,
 	}
 }
 
@@ -114,19 +116,44 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 10 {
-		t.Errorf("encoded settings have %d keys; want 10: %s", len(keys), data)
+	if len(keys) != 12 {
+		t.Errorf("encoded settings have %d keys; want 12: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
 	}
 	if !strings.Contains(string(data), "\n  \"version\": 1,") {
 		t.Errorf("encoded settings not 2-space indented: %s", data)
+	}
+}
+
+func TestValidateSettingsMinimumWindowFractions(t *testing.T) {
+	withMinimums := func(width, height float64) SettingsSnapshot {
+		s := DefaultSettings()
+		s.MinimumWindowWidth, s.MinimumWindowHeight = width, height
+		return s
+	}
+	for _, tc := range []struct {
+		field    string
+		settings SettingsSnapshot
+	}{
+		{"minimumWindowWidth", withMinimums(math.NaN(), .25)},
+		{"minimumWindowHeight", withMinimums(.25, math.Inf(1))},
+	} {
+		if _, err := validateSettings(tc.settings); err == nil || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+		}
+		if _, err := EncodeSettings(tc.settings); err == nil {
+			t.Errorf("EncodeSettings(%+v) unexpectedly succeeded", tc.settings)
+		}
+	}
+	if _, err := validateSettings(withMinimums(-1, 2)); err != nil {
+		t.Errorf("validateSettings with out-of-range minimums: %v; want accepted", err)
 	}
 }
 

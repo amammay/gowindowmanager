@@ -322,6 +322,62 @@ func TestParseListenConfigArgs(t *testing.T) {
 	}
 }
 
+func TestMinimumWindowSettingsDecoding(t *testing.T) {
+	t.Run("versioned values", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"minimumWindowWidth":0.375,"minimumWindowHeight":0.125}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.MinimumWindowWidth != .375 || got.MinimumWindowHeight != .125 {
+			t.Fatalf("minimum windows = %v / %v", got.MinimumWindowWidth, got.MinimumWindowHeight)
+		}
+	})
+	t.Run("versioned omitted uses defaults", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.MinimumWindowWidth != .25 || got.MinimumWindowHeight != .25 {
+			t.Fatalf("minimum window defaults = %v / %v", got.MinimumWindowWidth, got.MinimumWindowHeight)
+		}
+	})
+	t.Run("out of range values are accepted as given", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"minimumWindowWidth":0,"minimumWindowHeight":1.5}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.MinimumWindowWidth != 0 || got.MinimumWindowHeight != 1.5 {
+			t.Fatalf("minimum windows = %v / %v", got.MinimumWindowWidth, got.MinimumWindowHeight)
+		}
+		got, err = DecodeSettings(strings.NewReader(`{"version":1,"minimumWindowWidth":-2}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.MinimumWindowWidth != -2 {
+			t.Fatalf("minimumWindowWidth = %v; want -2", got.MinimumWindowWidth)
+		}
+	})
+	t.Run("versioned invalid values", func(t *testing.T) {
+		for _, field := range []string{"minimumWindowWidth", "minimumWindowHeight"} {
+			for _, value := range []string{"null", `"0.25"`, "true", "1e400"} {
+				input := `{"version":1,"` + field + `":` + value + `}`
+				if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+					t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+				} else if !strings.Contains(err.Error(), field) && value != "1e400" {
+					t.Errorf("DecodeSettings(%s) error %q does not name %s", input, err, field)
+				}
+			}
+		}
+	})
+	t.Run("legacy rejects keys", func(t *testing.T) {
+		for _, input := range []string{`{"minimumWindowWidth":0.5}`, `{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"minimumWindowHeight":0.5}`} {
+			if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+				t.Errorf("legacy DecodeSettings(%s) unexpectedly succeeded", input)
+			}
+		}
+	})
+}
+
 func TestResizeStepSettingsDecoding(t *testing.T) {
 	t.Run("versioned values", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"sizeOffset":45,"widthStepSize":12}`))

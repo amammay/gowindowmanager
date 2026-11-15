@@ -32,6 +32,13 @@ type SettingsSnapshot struct {
 	// WidthStepSize is the step for larger-width and smaller-width in the
 	// listener. It defaults to 30; 0 selects 30 and negative values are rejected.
 	WidthStepSize float64 `json:"widthStepSize"`
+	// MinimumWindowWidth and MinimumWindowHeight are the smallest size the
+	// shrinking actions (smaller, smaller-width, smaller-height, halve-*) may
+	// produce in the listener, as fractions of the visible frame. As upstream,
+	// both default to 0.25, 0 means a 1-point minimum, and a value outside
+	// [0, 1] selects 0.25.
+	MinimumWindowWidth  float64 `json:"minimumWindowWidth"`
+	MinimumWindowHeight float64 `json:"minimumWindowHeight"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -43,6 +50,8 @@ func DefaultSettings() SettingsSnapshot {
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
 		WidthStepSize:           30,
+		MinimumWindowWidth:      0.25,
+		MinimumWindowHeight:     0.25,
 	}
 }
 
@@ -57,6 +66,8 @@ type settingsDocument struct {
 	AlmostMaximizeHeight             json.RawMessage `json:"almostMaximizeHeight"`
 	SizeOffset                       json.RawMessage `json:"sizeOffset"`
 	WidthStepSize                    json.RawMessage `json:"widthStepSize"`
+	MinimumWindowWidth               json.RawMessage `json:"minimumWindowWidth"`
+	MinimumWindowHeight              json.RawMessage `json:"minimumWindowHeight"`
 }
 
 type legacySettingsValues struct {
@@ -169,6 +180,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.WidthStepSize = value
 	}
+	if len(doc.MinimumWindowWidth) > 0 {
+		value, err := decodeNumber("minimumWindowWidth", doc.MinimumWindowWidth)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.MinimumWindowWidth = value
+	}
+	if len(doc.MinimumWindowHeight) > 0 {
+		value, err := decodeNumber("minimumWindowHeight", doc.MinimumWindowHeight)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.MinimumWindowHeight = value
+	}
 	return validateSettings(settings)
 }
 
@@ -270,7 +295,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}

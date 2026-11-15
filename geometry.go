@@ -304,13 +304,30 @@ func placeOn(window, frame Rect, d ActionDefinition) Rect {
 const resizeStep = 30.0
 const resizeWidthStep = 30.0
 const edgeCurtain = 5.0
+const defaultMinimumWindowFraction = 0.25
+
+// minimumWindowFraction is Rectangle's minimumWindowFraction: a non-finite
+// value or one outside [0, 1] selects 0.25.
+func minimumWindowFraction(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1 {
+		return defaultMinimumWindowFraction
+	}
+	return v
+}
 
 func atEdge(gap float64) bool { return math.Abs(gap) <= edgeCurtain }
 
 // resizePlacementWithSteps is Rectangle's ChangeSizeCalculation with
-// configurable steps. sizeStep is used by larger, smaller, larger-height and
-// smaller-height; widthStep is used by larger-width and smaller-width.
+// configurable steps and the default 25% shrink minimum. sizeStep is used by
+// larger, smaller, larger-height and smaller-height; widthStep is used by
+// larger-width and smaller-width.
 func resizePlacementWithSteps(w, bounds Rect, action string, sizeStep, widthStep float64) Rect {
+	return resizePlacementWithMinimums(w, bounds, action, sizeStep, widthStep, defaultMinimumWindowFraction, defaultMinimumWindowFraction)
+}
+
+// resizePlacementWithMinimums is resizePlacementWithSteps with the shrink
+// minimum given as width and height fractions of the visible bounds.
+func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction float64) Rect {
 	r := w
 	widthOffset, heightOffset := 0.0, 0.0
 	switch action {
@@ -372,7 +389,7 @@ func resizePlacementWithSteps(w, bounds Rect, action string, sizeStep, widthStep
 			r.Y = w.Y
 		}
 	}
-	if (action == "smaller" || action == "smaller-width" || action == "smaller-height") && resizeTooSmall(r, bounds) {
+	if (action == "smaller" || action == "smaller-width" || action == "smaller-height") && resizeTooSmall(r, bounds, minWidthFraction, minHeightFraction) {
 		return w
 	}
 	return constrainResize(r, bounds)
@@ -382,13 +399,24 @@ func resizePlacement(w, bounds Rect, action string) Rect {
 	return resizePlacementWithSteps(w, bounds, action, resizeStep, resizeWidthStep)
 }
 
-func resizeTooSmall(r, bounds Rect) bool {
-	minW := max(1, math.Floor(bounds.Width*.25))
-	minH := max(1, math.Floor(bounds.Height*.25))
+// resizeTooSmall reports whether r is below the minimum width or height, each
+// a fraction of bounds with a 1-point floor.
+func resizeTooSmall(r, bounds Rect, minWidthFraction, minHeightFraction float64) bool {
+	minW := max(1, math.Floor(bounds.Width*minWidthFraction))
+	minH := max(1, math.Floor(bounds.Height*minHeightFraction))
 	return r.Width < minW || r.Height < minH
 }
 
+// halfDoublePlacement is halfDoublePlacementWithMinimums with the default 25%
+// shrink minimum.
 func halfDoublePlacement(w, bounds Rect, action string) Rect {
+	return halfDoublePlacementWithMinimums(w, bounds, action, defaultMinimumWindowFraction, defaultMinimumWindowFraction)
+}
+
+// halfDoublePlacementWithMinimums computes the halve-* and double-* actions. A
+// halve that would fall below the given width or height fraction of bounds
+// leaves w unchanged. double-* actions are never rejected.
+func halfDoublePlacementWithMinimums(w, bounds Rect, action string, minWidthFraction, minHeightFraction float64) Rect {
 	r := w
 	switch action {
 	case "halve-height-up":
@@ -416,7 +444,7 @@ func halfDoublePlacement(w, bounds Rect, action string) Rect {
 		r.Width = w.Width * 2
 		r.X = w.X
 	}
-	if strings.HasPrefix(action, "halve-") && resizeTooSmall(r, bounds) {
+	if strings.HasPrefix(action, "halve-") && resizeTooSmall(r, bounds, minWidthFraction, minHeightFraction) {
 		return w
 	}
 	return constrainResize(r, bounds)

@@ -1120,6 +1120,151 @@ func TestResizeConfiguredStepsStayOnDisplayInCycleMonitor(t *testing.T) {
 	}
 }
 
+var singleDisplay = []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+
+func TestShrinkUsesConfiguredMinimumFractions(t *testing.T) {
+	a := fakeState("a", Rect{300, 200, 400, 300})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = .375, .25, true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{300, 200, 400, 300}); a.frame != want {
+		t.Fatalf("smaller frame = %+v; want unchanged %+v", a.frame, want)
+	}
+	if err := s.Perform("smaller-height"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{300, 215, 400, 270}); a.frame != want {
+		t.Fatalf("smaller-height frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestShrinkZeroSessionUsesDefaultMinimum(t *testing.T) {
+	a := fakeState("a", Rect{300, 200, 270, 300})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{300, 200, 270, 300}); a.frame != want {
+		t.Fatalf("smaller frame = %+v; want unchanged %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{300, 200, 400, 300})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{315, 215, 370, 270}); b.frame != want {
+		t.Fatalf("smaller frame = %+v; want %+v", b.frame, want)
+	}
+}
+
+func TestShrinkConfiguredZeroMinimumAllowsTinyWindow(t *testing.T) {
+	a := fakeState("a", Rect{100, 100, 40, 40})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = 0, 0, true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{115, 115, 10, 10}); a.frame != want {
+		t.Fatalf("smaller frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestShrinkOutOfRangeMinimumUsesDefault(t *testing.T) {
+	a := fakeState("a", Rect{300, 200, 400, 300})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = 1.5, -1, true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{315, 215, 370, 270}); a.frame != want {
+		t.Fatalf("smaller frame = %+v; want %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{300, 200, 270, 300})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = 1.5, -1, true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{300, 200, 270, 300}); b.frame != want {
+		t.Fatalf("smaller frame = %+v; want unchanged %+v", b.frame, want)
+	}
+}
+
+func TestHalveUsesConfiguredMinimumFractions(t *testing.T) {
+	a := fakeState("a", Rect{200, 200, 600, 300})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = .375, .25, true
+	defer s.Close()
+	if err := s.Perform("halve-width-left"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{200, 200, 600, 300}); a.frame != want {
+		t.Fatalf("halve-width-left frame = %+v; want unchanged %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{200, 200, 600, 300})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = .25, .125, true
+	defer s.Close()
+	if err := s.Perform("halve-height-up"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{200, 200, 600, 150}); b.frame != want {
+		t.Fatalf("halve-height-up frame = %+v; want %+v", b.frame, want)
+	}
+}
+
+func TestHalveConfiguredMinimumFollowsCycleMonitor(t *testing.T) {
+	displays := []Display{
+		{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+	}
+	run := func(t *testing.T, configure bool) *fakeWindowState {
+		a := fakeState("a", Rect{200, 200, 600, 300})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: displays}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentCycleMonitor
+		if configure {
+			s.minimumWindowWidth, s.minimumWindowHeight, s.minimumWindowConfigured = .125, .25, true
+		}
+		defer s.Close()
+		if err := s.Perform("halve-width-left"); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{200, 200, 300, 300}); a.frame != want {
+			t.Fatalf("first halve-width-left frame = %+v; want %+v", a.frame, want)
+		}
+		if err := s.Perform("halve-width-left"); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if a := run(t, true); a.frame != (Rect{1000, 200, 150, 300}) {
+		t.Fatalf("configured second halve-width-left frame = %+v; want {1000 200 150 300}", a.frame)
+	}
+	if a := run(t, false); a.frame != (Rect{200, 200, 300, 300}) {
+		t.Fatalf("default second halve-width-left frame = %+v; want unchanged {200 200 300 300}", a.frame)
+	}
+}
+
 func TestHalveIgnoresConfiguredSteps(t *testing.T) {
 	a := fakeState("a", Rect{200, 200, 600, 300})
 	backend := &fakeHistoryBackend{
