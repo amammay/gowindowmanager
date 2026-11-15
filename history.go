@@ -369,6 +369,14 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = gridNinthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridTwelfthRepeatOrder, action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = gridTwelfthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			gridRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridSixteenthRepeatOrder, action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = gridSixteenthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)

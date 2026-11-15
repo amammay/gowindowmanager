@@ -144,6 +144,19 @@ var gridNinthRepeatOrder = []string{
 	"bottom-left-ninth", "bottom-center-ninth", "bottom-right-ninth",
 }
 
+var gridTwelfthRepeatOrder = []string{
+	"top-left-twelfth", "top-center-left-twelfth", "top-center-right-twelfth", "top-right-twelfth",
+	"middle-left-twelfth", "middle-center-left-twelfth", "middle-center-right-twelfth", "middle-right-twelfth",
+	"bottom-left-twelfth", "bottom-center-left-twelfth", "bottom-center-right-twelfth", "bottom-right-twelfth",
+}
+
+var gridSixteenthRepeatOrder = []string{
+	"top-left-sixteenth", "top-center-left-sixteenth", "top-center-right-sixteenth", "top-right-sixteenth",
+	"upper-middle-left-sixteenth", "upper-middle-center-left-sixteenth", "upper-middle-center-right-sixteenth", "upper-middle-right-sixteenth",
+	"lower-middle-left-sixteenth", "lower-middle-center-left-sixteenth", "lower-middle-center-right-sixteenth", "lower-middle-right-sixteenth",
+	"bottom-left-sixteenth", "bottom-center-left-sixteenth", "bottom-center-right-sixteenth", "bottom-right-sixteenth",
+}
+
 func isTrackedGridAction(order []string, action string) bool {
 	for _, name := range order {
 		if action == name {
@@ -176,4 +189,12 @@ func gridEighthPlacement(action, lastSub string, historyValid bool, window, boun
 
 func gridNinthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
 	return gridRepeatPlacement(gridNinthRepeatOrder, action, lastSub, historyValid, window, bounds)
+}
+
+func gridTwelfthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	return gridRepeatPlacement(gridTwelfthRepeatOrder, action, lastSub, historyValid, window, bounds)
+}
+
+func gridSixteenthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	return gridRepeatPlacement(gridSixteenthRepeatOrder, action, lastSub, historyValid, window, bounds)
 }

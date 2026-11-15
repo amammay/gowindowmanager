@@ -582,3 +582,182 @@ func TestThirdFourthFailureAndRestoreResetSubposition(t *testing.T) {
 		t.Fatalf("restore did not clear subposition: %+v", a.frame)
 	}
 }
+
+func TestGridTwelfthAndSixteenthRepeatSequences(t *testing.T) {
+	families := []struct {
+		name  string
+		order []string
+	}{
+		{"twelfth", gridTwelfthRepeatOrder},
+		{"sixteenth", gridSixteenthRepeatOrder},
+	}
+	displays := [][]Display{
+		{{Frame: Rect{-1200, -900, 1200, 900}, Visible: Rect{-1200, -900, 1200, 900}}},
+		{{Frame: Rect{-900, -1200, 900, 1200}, Visible: Rect{-900, -1200, 900, 1200}}},
+	}
+	for _, family := range families {
+		for orientation, ds := range displays {
+			t.Run(fmt.Sprintf("%s/full-wrap-orientation-%d", family.name, orientation), func(t *testing.T) {
+				a := fakeState("a", Rect{-800, -700, 100, 100})
+				ids := make([]string, len(family.order)+1)
+				presses := make([]string, len(ids))
+				want := make([]Rect, len(ids))
+				for i := range ids {
+					ids[i] = "a"
+					presses[i] = family.order[0]
+					want[i] = mustPlacement(t, a.frame, ds, family.order[i%len(family.order)])
+				}
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: ds}
+				s := newFakeSession(backend, false)
+				s.subsequentExecutionMode = SubsequentResize
+				defer s.Close()
+				runSequence(t, s, a, presses, want)
+			})
+			for i, requested := range family.order {
+				t.Run(fmt.Sprintf("%s/orientation-%d/request-%s", family.name, orientation, requested), func(t *testing.T) {
+					a := fakeState("a", Rect{-800, -700, 100, 100})
+					backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: ds}
+					s := newFakeSession(backend, false)
+					s.subsequentExecutionMode = SubsequentSwitchSides
+					defer s.Close()
+					runSequence(t, s, a, []string{requested, requested}, []Rect{
+						mustPlacement(t, a.frame, ds, requested),
+						mustPlacement(t, a.frame, ds, family.order[(i+1)%len(family.order)]),
+					})
+				})
+			}
+		}
+	}
+}
+
+func TestGridTwelfthAndSixteenthPrecedenceAndStaticMode(t *testing.T) {
+	families := []struct {
+		name   string
+		first  string
+		second string
+	}{
+		{"twelfth", "top-left-twelfth", "top-center-left-twelfth"},
+		{"sixteenth", "top-left-sixteenth", "top-center-left-sixteenth"},
+	}
+	primary := Display{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}
+	secondary := Display{Frame: Rect{1200, 0, 1200, 900}, Visible: Rect{1200, 0, 1200, 900}}
+	for _, family := range families {
+		t.Run(family.name+"/multi-display-cycle-monitor", func(t *testing.T) {
+			a := fakeState("a", Rect{30, 30, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary, secondary}}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentCycleMonitor
+			defer s.Close()
+			first := mustPlacement(t, a.frame, []Display{primary, secondary}, family.first)
+			nextDisplay := first
+			nextDisplay.X += secondary.Visible.X
+			runSequence(t, s, a, []string{family.first, family.first}, []Rect{first, nextDisplay})
+		})
+		t.Run(family.name+"/single-display-cycle-monitor-falls-through", func(t *testing.T) {
+			a := fakeState("a", Rect{30, 30, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary}}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentCycleMonitor
+			defer s.Close()
+			runSequence(t, s, a, []string{family.first, family.first}, []Rect{
+				mustPlacement(t, a.frame, []Display{primary}, family.first),
+				mustPlacement(t, a.frame, []Display{primary}, family.second),
+			})
+		})
+		t.Run(family.name+"/none-is-static", func(t *testing.T) {
+			a := fakeState("a", Rect{30, 30, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary}}
+			s := newFakeSession(backend, false)
+			defer s.Close()
+			want := mustPlacement(t, a.frame, []Display{primary}, family.first)
+			runSequence(t, s, a, []string{family.first, family.first}, []Rect{want, want})
+		})
+	}
+}
+
+func TestGridTwelfthAndSixteenthRepeatResetAfterFailureMoveAndDifferentAction(t *testing.T) {
+	for _, family := range []struct{ name, first, second string }{
+		{"twelfth", "top-left-twelfth", "top-center-left-twelfth"},
+		{"sixteenth", "top-left-sixteenth", "top-center-left-sixteenth"},
+	} {
+		t.Run(family.name, func(t *testing.T) {
+			ds := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
+			target := func(name string) Rect { return mustPlacement(t, Rect{30, 30, 100, 100}, ds, name) }
+			a := fakeState("a", Rect{30, 30, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a", "a", "a", "a"}, displayList: ds}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			if err := s.Perform(family.first); err != nil {
+				t.Fatal(err)
+			}
+			a.applyErr = errors.New("fake apply failure")
+			if err := s.Perform(family.first); err == nil {
+				t.Fatal("expected fake apply failure")
+			}
+			if err := s.Perform(family.first); err != nil {
+				t.Fatal(err)
+			}
+			if a.frame != target(family.second) {
+				t.Fatalf("failed write advanced cycle: %+v", a.frame)
+			}
+			if err := s.Perform("center"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Perform(family.first); err != nil {
+				t.Fatal(err)
+			}
+			if a.frame != target(family.first) {
+				t.Fatalf("different action did not reset cycle: %+v", a.frame)
+			}
+			if err := s.Perform(family.first); err != nil {
+				t.Fatal(err)
+			}
+			a.frame = Rect{500, 300, 120, 90}
+			if err := s.Perform(family.first); err != nil {
+				t.Fatal(err)
+			}
+			if a.frame != target(family.first) {
+				t.Fatalf("external move did not reset cycle: %+v", a.frame)
+			}
+		})
+	}
+}
+
+func TestGridTwelfthAndSixteenthPortraitCoordinates(t *testing.T) {
+	display := Display{Frame: Rect{-900, -1200, 900, 1200}, Visible: Rect{-900, -1200, 900, 1200}}
+	for _, family := range []struct {
+		name   string
+		order  []string
+		width  float64
+		height float64
+	}{
+		{"twelfth", gridTwelfthRepeatOrder, 300, 300},
+		{"sixteenth", gridSixteenthRepeatOrder, 225, 300},
+	} {
+		t.Run(family.name, func(t *testing.T) {
+			a := fakeState("a", Rect{-800, -700, 100, 100})
+			ids := make([]string, len(family.order))
+			for i := range ids {
+				ids[i] = "a"
+			}
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: []Display{display}}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			for i, action := range family.order {
+				if err := s.Perform(family.order[0]); err != nil {
+					t.Fatal(err)
+				}
+				col, row := i%4, i/4
+				if family.name == "twelfth" {
+					col, row = i%3, i/3
+				}
+				want := Rect{X: display.Visible.X + float64(col)*family.width, Y: display.Visible.Y + float64(row)*family.height, Width: family.width, Height: family.height}
+				if a.frame != want {
+					t.Fatalf("%s (%s): got %+v want %+v", family.name, action, a.frame, want)
+				}
+			}
+		})
+	}
+}
