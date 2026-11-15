@@ -24,6 +24,8 @@ type versionedSettingsDocument struct {
 	SpecifiedHeight                  float64                 `json:"specifiedHeight"`
 	AlmostMaximizeWidth              float64                 `json:"almostMaximizeWidth"`
 	AlmostMaximizeHeight             float64                 `json:"almostMaximizeHeight"`
+	SizeOffset                       float64                 `json:"sizeOffset"`
+	WidthStepSize                    float64                 `json:"widthStepSize"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -42,6 +44,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		SpecifiedHeight:                  valid.SpecifiedHeight,
 		AlmostMaximizeWidth:              valid.AlmostMaximizeWidth,
 		AlmostMaximizeHeight:             valid.AlmostMaximizeHeight,
+		SizeOffset:                       valid.SizeOffset,
+		WidthStepSize:                    valid.WidthStepSize,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

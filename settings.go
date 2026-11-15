@@ -25,6 +25,13 @@ type SettingsSnapshot struct {
 	// outside (0, 1] selects 0.9.
 	AlmostMaximizeWidth  float64 `json:"almostMaximizeWidth"`
 	AlmostMaximizeHeight float64 `json:"almostMaximizeHeight"`
+	// SizeOffset is the step for larger, smaller, larger-height and
+	// smaller-height in the listener. As upstream, a value <= 0 (the default)
+	// selects 30 points. Any finite number is accepted.
+	SizeOffset float64 `json:"sizeOffset"`
+	// WidthStepSize is the step for larger-width and smaller-width in the
+	// listener. It defaults to 30; 0 selects 30 and negative values are rejected.
+	WidthStepSize float64 `json:"widthStepSize"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -35,6 +42,7 @@ func DefaultSettings() SettingsSnapshot {
 		SubsequentExecutionMode: SubsequentNone,
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
+		WidthStepSize:           30,
 	}
 }
 
@@ -47,6 +55,8 @@ type settingsDocument struct {
 	SpecifiedHeight                  json.RawMessage `json:"specifiedHeight"`
 	AlmostMaximizeWidth              json.RawMessage `json:"almostMaximizeWidth"`
 	AlmostMaximizeHeight             json.RawMessage `json:"almostMaximizeHeight"`
+	SizeOffset                       json.RawMessage `json:"sizeOffset"`
+	WidthStepSize                    json.RawMessage `json:"widthStepSize"`
 }
 
 type legacySettingsValues struct {
@@ -144,6 +154,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.AlmostMaximizeHeight = value
+	}
+	if len(doc.SizeOffset) > 0 {
+		value, err := decodeNumber("sizeOffset", doc.SizeOffset)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SizeOffset = value
+	}
+	if len(doc.WidthStepSize) > 0 {
+		value, err := decodeNumber("widthStepSize", doc.WidthStepSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.WidthStepSize = value
 	}
 	return validateSettings(settings)
 }
@@ -246,10 +270,15 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
+	}
+	// Deliberate difference from upstream: its settings UI clamps to at least 1,
+	// but a negative step here would invert larger-width and smaller-width.
+	if settings.WidthStepSize < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("widthStepSize must not be negative")
 	}
 	return settings, nil
 }

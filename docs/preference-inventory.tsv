@@ -34,8 +34,8 @@ thirdsAndFourthsAcrossDisplays	OptionalBoolDefault	none	planned	thirds/fourths c
 useCursorScreenDetection	BoolDefault	false	planned	cursor-based screen selection; [#6](https://github.com/amammay/gowindowmanager/issues/6)
 minimumWindowWidth	DoubleDefault	0.25	planned	minimum window width fraction; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 minimumWindowHeight	DoubleDefault	0.25	planned	minimum window height fraction; [#5](https://github.com/amammay/gowindowmanager/issues/5)
-sizeOffset	FloatDefault	0	planned	size offset; [#5](https://github.com/amammay/gowindowmanager/issues/5)
-widthStepSize	FloatDefault	30	planned	resize step size; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+sizeOffset	FloatDefault	0	supported	same key, default and meaning in versioned settings (a value of 0 or less selects 30); the configured value applies in the listener, one-shot commands use 30
+widthStepSize	FloatDefault	30	supported	same key and default in versioned settings (0 selects 30; negative values are rejected here); the configured value applies in the listener, one-shot commands use 30
 unsnapRestore	OptionalBoolDefault	none	planned	restore size after unsnapping; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 unsnapRestoreFromSizeChange	OptionalBoolDefault	none	planned	restore size after unsnapping via size change; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 curtainChangeSize	OptionalBoolDefault	none	planned	curtain change size; [#5](https://github.com/amammay/gowindowmanager/issues/5)

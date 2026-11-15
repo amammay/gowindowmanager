@@ -307,22 +307,25 @@ const edgeCurtain = 5.0
 
 func atEdge(gap float64) bool { return math.Abs(gap) <= edgeCurtain }
 
-func resizePlacement(w, bounds Rect, action string) Rect {
+// resizePlacementWithSteps is Rectangle's ChangeSizeCalculation with
+// configurable steps. sizeStep is used by larger, smaller, larger-height and
+// smaller-height; widthStep is used by larger-width and smaller-width.
+func resizePlacementWithSteps(w, bounds Rect, action string, sizeStep, widthStep float64) Rect {
 	r := w
 	widthOffset, heightOffset := 0.0, 0.0
 	switch action {
 	case "larger":
-		widthOffset, heightOffset = resizeStep, resizeStep
+		widthOffset, heightOffset = sizeStep, sizeStep
 	case "smaller":
-		widthOffset, heightOffset = -resizeStep, -resizeStep
+		widthOffset, heightOffset = -sizeStep, -sizeStep
 	case "larger-width":
-		widthOffset = resizeWidthStep
+		widthOffset = widthStep
 	case "smaller-width":
-		widthOffset = -resizeWidthStep
+		widthOffset = -widthStep
 	case "larger-height":
-		heightOffset = resizeStep
+		heightOffset = sizeStep
 	case "smaller-height":
-		heightOffset = -resizeStep
+		heightOffset = -sizeStep
 	}
 	maximized := atEdge(w.X-bounds.X) && atEdge(w.maxX()-bounds.maxX()) && atEdge(w.Y-bounds.Y) && atEdge(w.maxY()-bounds.maxY())
 	if widthOffset < 0 && maximized && (action == "smaller" || action == "smaller-width") {
@@ -373,6 +376,10 @@ func resizePlacement(w, bounds Rect, action string) Rect {
 		return w
 	}
 	return constrainResize(r, bounds)
+}
+
+func resizePlacement(w, bounds Rect, action string) Rect {
+	return resizePlacementWithSteps(w, bounds, action, resizeStep, resizeWidthStep)
 }
 
 func resizeTooSmall(r, bounds Rect) bool {

@@ -321,3 +321,58 @@ func TestParseListenConfigArgs(t *testing.T) {
 		t.Fatal("expected malformed config args to fail")
 	}
 }
+
+func TestResizeStepSettingsDecoding(t *testing.T) {
+	t.Run("versioned values", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"sizeOffset":45,"widthStepSize":12}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SizeOffset != 45 || got.WidthStepSize != 12 {
+			t.Fatalf("resize steps = %v / %v", got.SizeOffset, got.WidthStepSize)
+		}
+	})
+	t.Run("versioned omitted uses defaults", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SizeOffset != 0 || got.WidthStepSize != 30 {
+			t.Fatalf("resize step defaults = %v / %v", got.SizeOffset, got.WidthStepSize)
+		}
+	})
+	t.Run("out of range values are accepted as given", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"sizeOffset":-3,"widthStepSize":0}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SizeOffset != -3 || got.WidthStepSize != 0 {
+			t.Fatalf("resize steps = %v / %v", got.SizeOffset, got.WidthStepSize)
+		}
+	})
+	t.Run("negative widthStepSize is rejected", func(t *testing.T) {
+		_, err := DecodeSettings(strings.NewReader(`{"version":1,"widthStepSize":-1}`))
+		if err == nil || !strings.Contains(err.Error(), "widthStepSize") {
+			t.Fatalf("error = %v; want one naming widthStepSize", err)
+		}
+	})
+	t.Run("versioned invalid values", func(t *testing.T) {
+		for _, field := range []string{"sizeOffset", "widthStepSize"} {
+			for _, value := range []string{"null", `"30"`, "true", "1e400"} {
+				input := `{"version":1,"` + field + `":` + value + `}`
+				if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+					t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+				} else if !strings.Contains(err.Error(), field) && value != "1e400" {
+					t.Errorf("DecodeSettings(%s) error %q does not name %s", input, err, field)
+				}
+			}
+		}
+	})
+	t.Run("legacy rejects keys", func(t *testing.T) {
+		for _, input := range []string{`{"sizeOffset":45}`, `{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"widthStepSize":12}`} {
+			if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+				t.Errorf("legacy DecodeSettings(%s) unexpectedly succeeded", input)
+			}
+		}
+	})
+}

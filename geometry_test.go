@@ -309,3 +309,42 @@ func TestAlmostMaximizeOneShotUsesDefaultFractions(t *testing.T) {
 		t.Fatalf("one-shot almost-maximize = %+v", got)
 	}
 }
+
+func TestResizePlacementWithStepsUsesConfiguredSteps(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	window := Rect{300, 200, 400, 300}
+	tests := []struct {
+		action              string
+		sizeStep, widthStep float64
+		want                Rect
+	}{
+		{"larger", 50, 10, Rect{275, 175, 450, 350}},
+		{"smaller", 50, 10, Rect{325, 225, 350, 250}},
+		{"larger-width", 50, 10, Rect{295, 200, 410, 300}},
+		{"smaller-width", 50, 10, Rect{305, 200, 390, 300}},
+		{"larger-height", 50, 10, Rect{300, 175, 400, 350}},
+		{"smaller-height", 50, 10, Rect{300, 225, 400, 250}},
+		{"larger-width", 50, 15, Rect{293, 200, 415, 300}},
+		{"smaller-width", 50, 15, Rect{308, 200, 385, 300}},
+		{"smaller", 200, 10, Rect{300, 200, 400, 300}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.action, func(t *testing.T) {
+			if got := resizePlacementWithSteps(window, bounds, tt.action, tt.sizeStep, tt.widthStep); got != tt.want {
+				t.Fatalf("resizePlacementWithSteps(%s, %v, %v) = %+v; want %+v", tt.action, tt.sizeStep, tt.widthStep, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResizePlacementDefaultStepsUnchanged(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	windows := []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}}
+	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
+		for _, w := range windows {
+			if got, want := resizePlacementWithSteps(w, bounds, action, 30, 30), resizePlacement(w, bounds, action); got != want {
+				t.Fatalf("%s on %+v with 30/30 steps = %+v; want default %+v", action, w, got, want)
+			}
+		}
+	}
+}
