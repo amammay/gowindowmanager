@@ -1907,3 +1907,33 @@ func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
 		t.Fatalf("excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
 	}
 }
+
+func TestDisabledAppsShortcutLeavesExistingHistoryUnchanged(t *testing.T) {
+	original := Rect{10, 20, 300, 200}
+	state := fakeState("editor", original)
+	state.bundleID, state.bundleAvailable = "com.example.editor", true
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"editor": state}, next: []string{"editor", "editor", "editor"}, displayList: singleDisplay}
+	session := newActionSession(DefaultSettings())
+	session.open, session.displays = backend.open, backend.displays
+	defer session.Close()
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	before := *session.states[0]
+	displays, applies, compares := backend.displayCalls, state.applyCalls, state.sameCalls
+	session.disabledApps = []string{"com.example.editor"}
+	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"right-half", "maximize"}}
+	if err := session.PerformShortcut(shortcut); err == nil {
+		t.Fatal("excluded shortcut succeeded")
+	}
+	if *session.states[0] != before || backend.displayCalls != displays || state.applyCalls != applies || state.sameCalls != compares {
+		t.Fatal("excluded shortcut changed history or queried displays")
+	}
+	session.disabledApps = nil
+	if err := session.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if state.frame != original {
+		t.Fatalf("restore after re-enabling = %+v; want %+v", state.frame, original)
+	}
+}

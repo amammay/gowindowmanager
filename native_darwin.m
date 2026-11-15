@@ -51,8 +51,8 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
         NSString *identifier = app.bundleIdentifier;
         if (identifier) {
             const char *utf8 = identifier.UTF8String;
-            size_t needed = utf8 ? strlen(utf8) : 0;
-            if (utf8 && needed < (size_t)bundleIDLen) {
+            size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+            if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
                 memcpy(bundleID, utf8, needed + 1);
                 *bundleIDAvailable = true;
             }
