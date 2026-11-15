@@ -22,6 +22,8 @@ The 11 pending upstream names are `reverse-all`, `tile-all`, `tile-rows`, `tile-
 
 The TSV is the per-action snapshot, including the category/evidence link for each of the 143 names. `scripts/check_action_parity.py` checks that its upstream membership is exact and that all non-pending entries match `rectanglego actions`.
 
+Pure planner groundwork for [#11](https://github.com/amammay/gowindowmanager/issues/11) is in [`multiwindow_plan.go`](multiwindow_plan.go): it returns input-ordered logical-point frames for the initial grid, rows, or columns layout. It does not enumerate windows, apply frames, or implement Rectangle’s constraint-aware row/column cycling; the seven multi-window actions therefore remain pending.
+
 ## Preference inventory
 
 [`docs/preference-inventory.tsv`](docs/preference-inventory.tsv) lists every preference declared in upstream `Rectangle/Config/Defaults.swift`, one row per key, with columns `key`, `type`, `upstream_default`, `status`, and `notes`. Statuses mean: `supported` (this CLI has an equivalent setting with the same meaning), `partial` (an equivalent exists but differs, such as a different default), `planned` (not implemented, covered by an open issue linked in the notes), and `unsupported` (intentionally not carried over, with the reason in the notes: internal migration markers and one-time notification state). Reproduce the check with the same clone as the action map, then:
