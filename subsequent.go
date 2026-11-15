@@ -132,3 +132,34 @@ func thirdFourthSubPosition(action string) string {
 		return ""
 	}
 }
+
+var gridEighthRepeatOrder = []string{
+	"top-left-eighth", "top-center-left-eighth", "top-center-right-eighth", "top-right-eighth",
+	"bottom-left-eighth", "bottom-center-left-eighth", "bottom-center-right-eighth", "bottom-right-eighth",
+}
+
+func isTrackedGridEighthAction(action string) bool {
+	for _, name := range gridEighthRepeatOrder {
+		if action == name {
+			return true
+		}
+	}
+	return false
+}
+
+// gridEighthPlacement mirrors Rectangle's EighthsRepeated rightward sequence.
+// The requested action remains the session action; lastSub carries the actual
+// grid cell reached by that request's repeats.
+func gridEighthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	next := action
+	if historyValid {
+		for i, name := range gridEighthRepeatOrder {
+			if name == lastSub {
+				next = gridEighthRepeatOrder[(i+1)%len(gridEighthRepeatOrder)]
+				break
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
