@@ -202,22 +202,46 @@ func BestDisplay(window Rect, displays []Display, primary int) int {
 	return best
 }
 
+const (
+	screenOrderingMidX = iota + 1
+	screenOrderingMinX
+	screenOrderingYThenMinX
+)
+
 func OrderedDisplays(displays []Display) []Display {
+	return OrderedDisplaysByX(displays, screenOrderingYThenMinX)
+}
+
+// OrderedDisplaysByX follows Rectangle's ScreenOrdering values: 1 sorts by
+// center X, 2 by minimum X, and 3 sorts top-to-bottom then minimum X. Stable
+// sorting keeps the native input order for equal keys.
+func OrderedDisplaysByX(displays []Display, ordering int) []Display {
 	out := append([]Display(nil), displays...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i].Frame, out[j].Frame
-		if a.maxY() <= b.Y {
-			return true
+		switch ordering {
+		case screenOrderingMidX:
+			return a.X+a.Width/2 < b.X+b.Width/2
+		case screenOrderingMinX:
+			return a.X < b.X
+		default:
+			if a.maxY() <= b.Y {
+				return true
+			}
+			if b.maxY() <= a.Y {
+				return false
+			}
+			return a.X < b.X
 		}
-		if b.maxY() <= a.Y {
-			return false
-		}
-		return a.X < b.X
 	})
 	return out
 }
 
 func Placement(window Rect, displays []Display, primary int, action string) (Rect, error) {
+	return PlacementWithScreenOrdering(window, displays, primary, action, screenOrderingYThenMinX)
+}
+
+func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, action string, ordering int) (Rect, error) {
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
@@ -225,11 +249,24 @@ func Placement(window Rect, displays []Display, primary int, action string) (Rec
 	if len(displays) == 0 {
 		return Rect{}, errNoDisplays
 	}
-	current := BestDisplay(window, displays, primary)
+	ordered := OrderedDisplaysByX(displays, ordering)
+	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
-		return transferPlacement(window, displays, current, d)
+		return transferPlacement(window, ordered, current, d)
 	}
-	return placeOn(window, displays[current].Visible, d), nil
+	return placeOn(window, ordered[current].Visible, d), nil
+}
+
+func orderedDisplayIndex(displays, ordered []Display, index int) int {
+	if index < 0 || index >= len(displays) {
+		return 0
+	}
+	for i, display := range ordered {
+		if display == displays[index] {
+			return i
+		}
+	}
+	return 0
 }
 
 func placeOn(window, frame Rect, d ActionDefinition) Rect {
@@ -739,18 +776,12 @@ func moveWindowResized(w, f Rect, direction string, fraction float64, centered b
 }
 
 func transferPlacement(window Rect, displays []Display, current int, d ActionDefinition) (Rect, error) {
-	ordered := OrderedDisplays(displays)
-	source := displays[current]
-	sourceIndex := -1
-	for i, x := range ordered {
-		if x.Frame == source.Frame {
-			sourceIndex = i
-			break
-		}
-	}
-	if sourceIndex < 0 {
+	ordered := displays
+	sourceIndex := current
+	if sourceIndex < 0 || sourceIndex >= len(ordered) {
 		return Rect{}, errNoDisplays
 	}
+	source := displays[current]
 	index := sourceIndex
 	switch d.kind {
 	case kindDisplayNext:
@@ -763,7 +794,7 @@ func transferPlacement(window Rect, displays []Display, current int, d ActionDef
 			return Rect{}, fmt.Errorf("%s requested, but only %d displays are available", d.Name, len(ordered))
 		}
 	}
-	if d.kind == kindDisplayIndex && ordered[index].Frame == source.Frame {
+	if d.kind == kindDisplayIndex && index == sourceIndex {
 		return window, nil
 	}
 	if len(ordered) < 2 {

@@ -76,6 +76,7 @@ func customSettings() SettingsSnapshot {
 		CenteredDirectionalMove:          false,
 		ResizeOnDirectionalMove:          true,
 		CenterHalfCycles:                 true,
+		ScreensOrderedByX:                screenOrderingMinX,
 	}
 }
 
@@ -121,13 +122,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "screensOrderedByX"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 17 {
-		t.Errorf("encoded settings have %d keys; want 17: %s", len(keys), data)
+	if len(keys) != 18 {
+		t.Errorf("encoded settings have %d keys; want 18: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -189,10 +190,10 @@ func TestEncodeSettingsRejectsInvalidSnapshots(t *testing.T) {
 		name     string
 		settings SettingsSnapshot
 	}{
-		{"empty shortcuts", SettingsSnapshot{SubsequentExecutionMode: SubsequentNone}},
-		{"unsupported mode", SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}},
-		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone}},
-		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone}},
+		{"empty shortcuts", SettingsSnapshot{SubsequentExecutionMode: SubsequentNone, ScreensOrderedByX: screenOrderingYThenMinX}},
+		{"unsupported mode", SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus", ScreensOrderedByX: screenOrderingYThenMinX}},
+		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone, ScreensOrderedByX: screenOrderingYThenMinX}},
+		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone, ScreensOrderedByX: screenOrderingYThenMinX}},
 		{"zero width", withSpecified(DefaultSettings(), 0, 1050)},
 		{"negative height", withSpecified(DefaultSettings(), 1680, -1)},
 		{"infinite width", withSpecified(DefaultSettings(), math.Inf(1), 1050)},
@@ -213,7 +214,7 @@ func TestWriteSettingsFileRejectsInvalidSnapshotWithoutTouchingFiles(t *testing.
 	if err := os.WriteFile(path, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	invalid := SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}
+	invalid := SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus", ScreensOrderedByX: screenOrderingYThenMinX}
 	if err := WriteSettingsFile(path, invalid); err == nil {
 		t.Fatal("WriteSettingsFile unexpectedly succeeded")
 	}

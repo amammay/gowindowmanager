@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -494,11 +495,11 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 	}
 
 	t.Run("versioned settings reach action", func(t *testing.T) {
-		path := writeConfig(`{"version":1,"specifiedWidth":900,"specifiedHeight":700,"subsequentExecutionMode":"resize"}`)
+		path := writeConfig(`{"version":1,"specifiedWidth":900,"specifiedHeight":700,"subsequentExecutionMode":"resize","screensOrderedByX":1}`)
 		called := false
 		err := execute([]string{"specified", "--config", path}, io.Discard, io.Discard, func(action string, settings SettingsSnapshot) error {
 			called = true
-			if action != "specified" || settings.SpecifiedWidth != 900 || settings.SpecifiedHeight != 700 || settings.SubsequentExecutionMode != SubsequentResize {
+			if action != "specified" || settings.SpecifiedWidth != 900 || settings.SpecifiedHeight != 700 || settings.SubsequentExecutionMode != SubsequentResize || settings.ScreensOrderedByX != screenOrderingMidX {
 				t.Fatalf("action=%q settings=%+v", action, settings)
 			}
 			return nil
@@ -860,4 +861,29 @@ func TestCenteredDirectionalMoveSettingDecoding(t *testing.T) {
 			t.Fatal("DefaultSettings centeredDirectionalMove = false; want true")
 		}
 	})
+}
+
+func TestScreensOrderedByXSettingsDecoding(t *testing.T) {
+	for _, value := range []int{1, 2, 3} {
+		got, err := DecodeSettings(strings.NewReader(fmt.Sprintf(`{"version":1,"screensOrderedByX":%d}`, value)))
+		if err != nil || got.ScreensOrderedByX != value {
+			t.Errorf("screensOrderedByX %d decoded as %d, err=%v", value, got.ScreensOrderedByX, err)
+		}
+	}
+	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil || defaults.ScreensOrderedByX != screenOrderingYThenMinX {
+		t.Fatalf("default screensOrderedByX = %d, err=%v", defaults.ScreensOrderedByX, err)
+	}
+	for _, input := range []string{
+		`{"version":1,"screensOrderedByX":null}`,
+		`{"version":1,"screensOrderedByX":0}`,
+		`{"version":1,"screensOrderedByX":4}`,
+		`{"version":1,"screensOrderedByX":1.0}`,
+		`{"version":1,"screensOrderedByX":"midX"}`,
+		`{"screensOrderedByX":1}`,
+	} {
+		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+			t.Errorf("DecodeSettings(%s) unexpectedly accepted", input)
+		}
+	}
 }

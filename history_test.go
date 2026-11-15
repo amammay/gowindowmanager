@@ -1783,3 +1783,53 @@ func TestCenteredDirectionalMoveDisabledInListener(t *testing.T) {
 		t.Fatalf("move-down with centering disabled frame = %+v; want %+v", c.frame, want)
 	}
 }
+
+func TestConfiguredOrderingRoutesOneShotAndCycleMonitor(t *testing.T) {
+	a := Display{Frame: Rect{X: 0, Y: 100, Width: 100, Height: 100}, Visible: Rect{X: 0, Y: 100, Width: 100, Height: 100}}
+	b := Display{Frame: Rect{X: 40, Y: 100, Width: 400, Height: 100}, Visible: Rect{X: 40, Y: 100, Width: 400, Height: 100}}
+	c := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}, Visible: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
+	displays := []Display{a, b, c}
+	window := Rect{X: 10, Y: 110, Width: 20, Height: 20}
+
+	settings := DefaultSettings()
+	settings.ScreensOrderedByX = screenOrderingMidX
+	oneShot, err := newActionSession(settings).staticPlacement(window, displays, 0, "next-display")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := transferRect(window, a.Visible, c.Visible, 4); oneShot != want {
+		t.Fatalf("configured one-shot next-display = %+v, want %+v", oneShot, want)
+	}
+
+	settings.SubsequentExecutionMode = SubsequentCycleMonitor
+	state := fakeState("display-order", window)
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"display-order": state}, next: []string{"display-order", "display-order"}, displayList: displays}
+	session := newActionSession(settings)
+	session.open, session.displays = backend.open, backend.displays
+	defer session.Close()
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 150, Y: 0, Width: 40, Height: 80}); state.frame != want {
+		t.Fatalf("configured cycle-monitor destination = %+v, want %+v", state.frame, want)
+	}
+
+	settings.SubsequentExecutionMode = SubsequentAcrossMonitor
+	state = fakeState("across-order", window)
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"across-order": state}, next: []string{"across-order", "across-order"}, displayList: displays}
+	session = newActionSession(settings)
+	session.open, session.displays = backend.open, backend.displays
+	defer session.Close()
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 240, Y: 100, Width: 200, Height: 100}); state.frame != want {
+		t.Fatalf("configured across-monitor destination = %+v, want %+v", state.frame, want)
+	}
+}
