@@ -4,7 +4,7 @@ A small macOS command line window placement prototype. It acts on the frontmost 
 
 ## Build
 
-From this directory, run `go build -o "$PWD/rectanglego" .`. Requires macOS, cgo, and the Xcode Command Line Tools. There are no Go module dependencies.
+From this directory, run `go build -o "$PWD/rectanglego" .`. Requires Go 1.27 or later, macOS, cgo, and the Xcode Command Line Tools. There are no Go module dependencies.
 
 ## Accessibility access
 

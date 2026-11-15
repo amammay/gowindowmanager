@@ -1,3 +1,3 @@
-module rectanglego
+module github.com/amammay/gowindowmanager
 
-go 1.23
+go 1.27.0
