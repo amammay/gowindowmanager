@@ -75,8 +75,8 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 		return err
 	}
 	defer func() {
-		if err := source.Stop(); err != nil && result == nil {
-			result = err
+		if err := source.Stop(); err != nil {
+			result = errors.Join(result, fmt.Errorf("stop shortcut source: %w", err))
 		}
 	}()
 	for ctx.Err() == nil {
@@ -92,6 +92,9 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 					continue
 				}
 				nextConfig, err := reload.load()
+				if ctx.Err() != nil {
+					return nil
+				}
 				if err != nil {
 					report(fmt.Errorf("reload settings: %w", err))
 					continue

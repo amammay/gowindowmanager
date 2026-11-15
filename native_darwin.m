@@ -98,13 +98,16 @@ static EventHotKeyRef hotkeyRefs[32];
 static int hotkeyCount;
 static int pendingHotkey;
 static UInt32 hotkeyGeneration;
-static UInt32 hotkeySignature;
+enum { hotkeyIndexBits = 6, hotkeyIndexMask = (1 << hotkeyIndexBits) - 1 };
+static const UInt32 hotkeySignature = 'RGgo';
 
 static OSStatus onHotkey(EventHandlerCallRef next, EventRef event, void *userData) {
     EventHotKeyID id = {0, 0};
     if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
-                          sizeof(id), NULL, &id) != noErr || id.signature != hotkeySignature) return noErr;
-    if (id.id >= 1 && id.id <= (UInt32)hotkeyCount && hotkeyRefs[id.id - 1]) pendingHotkey = (int)id.id;
+                          sizeof(id), NULL, &id) != noErr || id.signature != hotkeySignature) return eventNotHandledErr;
+    UInt32 generation = id.id >> hotkeyIndexBits;
+    UInt32 index = id.id & hotkeyIndexMask;
+    if (generation == hotkeyGeneration && index >= 1 && index <= (UInt32)hotkeyCount && hotkeyRefs[index - 1]) pendingHotkey = (int)index;
     return noErr;
 }
 
@@ -127,7 +130,6 @@ static OSStatus unregisterHotkeys(void) {
     pendingHotkey = 0;
     if (!hasHotkeys && !hotkeyHandler) {
         hotkeyCount = 0;
-        hotkeySignature = 0;
     }
     return first;
 }
@@ -136,6 +138,7 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
     @autoreleasepool {
         if (!keycodes || !modifiers || count < 1 || count > 32) { seterr(err, errlen, "invalid shortcut list"); return -1; }
         if (hotkeyHandler || hotkeyCount != 0) { seterr(err, errlen, "global shortcut listener is already started"); return -1; }
+        if (hotkeyGeneration >= (UINT32_MAX >> hotkeyIndexBits)) { seterr(err, errlen, "hotkey generation limit reached; restart the listener"); return -1; }
         if (!AXIsProcessTrusted()) {
             seterr(err, errlen, accessibilityGuidance);
             return -1;
@@ -146,10 +149,8 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
         hotkeyCount = count;
         pendingHotkey = 0;
         hotkeyGeneration++;
-        if (hotkeyGeneration == 0) hotkeyGeneration++;
-        hotkeySignature = hotkeyGeneration;
         for (int i = 0; i < count; i++) {
-            EventHotKeyID id = { hotkeySignature, (UInt32)i + 1 };
+            EventHotKeyID id = { hotkeySignature, (hotkeyGeneration << hotkeyIndexBits) | ((UInt32)i + 1) };
             status = RegisterEventHotKey((UInt32)keycodes[i], (UInt32)modifiers[i], id,
                                          GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
             if (status != noErr) {

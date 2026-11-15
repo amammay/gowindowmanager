@@ -1949,9 +1949,13 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	newSettings := oldSettings
 	newSettings.SpecifiedWidth = 2400
 	newSettings.SubsequentExecutionMode = SubsequentAcrossMonitor
+	newSettings.DisabledApps = []string{"com.example.editor"}
 	session.UpdateSettings(newSettings)
 	if session.specifiedWidth != 2400 || session.subsequentExecutionMode != SubsequentAcrossMonitor {
 		t.Fatalf("settings not updated: %+v", session)
+	}
+	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
+		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
 	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
 		t.Fatalf("history lost during update: %+v", session.states)

@@ -226,7 +226,8 @@ func TestReplaceShortcutBindingsRestoresOldAfterConflict(t *testing.T) {
 	next := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
 	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), nil}}
 	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
-	if err == nil || errors.Is(err, (*fatalShortcutReloadError)(nil)) {
+	var fatal *fatalShortcutReloadError
+	if err == nil || errors.As(err, &fatal) {
 		t.Fatalf("expected recoverable conflict, got %v", err)
 	}
 	if len(f.registered) != 1 || f.registered[0].Key != "A" || f.stopCalls != 2 || len(f.startCalls) != 2 {
@@ -273,5 +274,33 @@ func TestListenerReloadUnregisterFailureIsFatal(t *testing.T) {
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || f.stopCalls != 2 {
 		t.Fatalf("err=%v stop calls=%d", err, f.stopCalls)
+	}
+}
+
+func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	f := &fakeReconfigurableHotkeys{}
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) {
+		cancel()
+		return listenerConfig{Shortcuts: []Shortcut{old}}, nil
+	}}
+	if err := runListener(ctx, f, func(Shortcut) error { t.Fatal("unexpected action"); return nil }, func(error) {}, reload); err != nil {
+		t.Fatal(err)
+	}
+	if f.stopCalls != 1 || len(f.startCalls) != 0 {
+		t.Fatalf("stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
+	}
+}
+
+func TestListenerReportsPollAndCleanupErrors(t *testing.T) {
+	pollErr := errors.New("poll failed")
+	stopErr := errors.New("cleanup failed")
+	f := &fakeHotkeys{nextErr: pollErr, stopErr: stopErr}
+	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {})
+	if !errors.Is(err, pollErr) || !errors.Is(err, stopErr) {
+		t.Fatalf("error %v must include both poll and cleanup failures", err)
 	}
 }
