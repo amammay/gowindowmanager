@@ -157,6 +157,46 @@ var gridSixteenthRepeatOrder = []string{
 	"bottom-left-sixteenth", "bottom-center-left-sixteenth", "bottom-center-right-sixteenth", "bottom-right-sixteenth",
 }
 
+var verticalSixthRepeatOrder = []string{
+	"first-vertical-sixth", "second-vertical-sixth", "third-vertical-sixth",
+	"fourth-vertical-sixth", "fifth-vertical-sixth", "last-vertical-sixth",
+}
+
+var verticalEighthRepeatOrder = []string{
+	"first-vertical-eighth", "second-vertical-eighth", "third-vertical-eighth", "fourth-vertical-eighth",
+	"fifth-vertical-eighth", "sixth-vertical-eighth", "seventh-vertical-eighth", "last-vertical-eighth",
+}
+
+func isTrackedVerticalBandAction(action string) bool {
+	return action == "first-vertical-sixth" || action == "last-vertical-sixth" ||
+		action == "first-vertical-eighth" || action == "last-vertical-eighth"
+}
+
+// verticalBandRepeatPlacement follows Rectangle's special first/last band
+// actions: first moves forward through the ordinal band list, last backward.
+func verticalBandRepeatPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	order := verticalSixthRepeatOrder
+	if action == "first-vertical-eighth" || action == "last-vertical-eighth" {
+		order = verticalEighthRepeatOrder
+	}
+	step := 1
+	if action == "last-vertical-sixth" || action == "last-vertical-eighth" {
+		step = -1
+	}
+	next := action
+	if historyValid {
+		for i, name := range order {
+			if name == lastSub {
+				index := (i + step + len(order)) % len(order)
+				next = order[index]
+				break
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
 func isTrackedGridAction(order []string, action string) bool {
 	for _, name := range order {
 		if action == name {
