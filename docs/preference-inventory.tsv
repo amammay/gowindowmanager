@@ -14,8 +14,8 @@ experimentalWindowAnimations	BoolDefault	false	planned	window animations; [#13](
 showMinimumWindowSizeWarning	OptionalBoolDefault	none	planned	minimum window size warning; constraint notification; [#19](https://github.com/amammay/gowindowmanager/issues/19)
 allowAnyShortcut	BoolDefault	false	planned	allow shortcuts without modifiers; [#7](https://github.com/amammay/gowindowmanager/issues/7)
 windowSnapping	OptionalBoolDefault	none	planned	drag snapping on/off; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-almostMaximizeHeight	FloatDefault	0	planned	almost-maximize fraction; [#5](https://github.com/amammay/gowindowmanager/issues/5)
-almostMaximizeWidth	FloatDefault	0	planned	almost-maximize fraction; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+almostMaximizeHeight	FloatDefault	0	supported	same key, default and meaning in versioned settings (0 or a value outside (0, 1] selects 0.9); the configured value applies in the listener, one-shot commands use 0.9
+almostMaximizeWidth	FloatDefault	0	supported	same key, default and meaning in versioned settings (0 or a value outside (0, 1] selects 0.9); the configured value applies in the listener, one-shot commands use 0.9
 gapSize	FloatDefault	0	planned	window gaps; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 skipGapTopEdge	BoolDefault	false	planned	gap handling on top edge; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 snapBeforeReachingEdges	DoubleDefault	0	planned	snap area distance before edges; [#9](https://github.com/amammay/gowindowmanager/issues/9)

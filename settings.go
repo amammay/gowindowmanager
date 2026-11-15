@@ -20,6 +20,11 @@ type SettingsSnapshot struct {
 	// <= 1 is a fraction of the visible frame; larger values are points.
 	SpecifiedWidth  float64 `json:"specifiedWidth"`
 	SpecifiedHeight float64 `json:"specifiedHeight"`
+	// AlmostMaximizeWidth and AlmostMaximizeHeight configure almost-maximize as
+	// fractions of the visible frame. As upstream, 0 (the default) or any value
+	// outside (0, 1] selects 0.9.
+	AlmostMaximizeWidth  float64 `json:"almostMaximizeWidth"`
+	AlmostMaximizeHeight float64 `json:"almostMaximizeHeight"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -40,6 +45,8 @@ type settingsDocument struct {
 	SubsequentExecutionMode          json.RawMessage `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   json.RawMessage `json:"specifiedWidth"`
 	SpecifiedHeight                  json.RawMessage `json:"specifiedHeight"`
+	AlmostMaximizeWidth              json.RawMessage `json:"almostMaximizeWidth"`
+	AlmostMaximizeHeight             json.RawMessage `json:"almostMaximizeHeight"`
 }
 
 type legacySettingsValues struct {
@@ -111,25 +118,39 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		settings.SubsequentExecutionMode = SubsequentExecutionMode(mode)
 	}
 	if len(doc.SpecifiedWidth) > 0 {
-		value, err := decodeSpecifiedDimension("specifiedWidth", doc.SpecifiedWidth)
+		value, err := decodeNumber("specifiedWidth", doc.SpecifiedWidth)
 		if err != nil {
 			return SettingsSnapshot{}, err
 		}
 		settings.SpecifiedWidth = value
 	}
 	if len(doc.SpecifiedHeight) > 0 {
-		value, err := decodeSpecifiedDimension("specifiedHeight", doc.SpecifiedHeight)
+		value, err := decodeNumber("specifiedHeight", doc.SpecifiedHeight)
 		if err != nil {
 			return SettingsSnapshot{}, err
 		}
 		settings.SpecifiedHeight = value
 	}
+	if len(doc.AlmostMaximizeWidth) > 0 {
+		value, err := decodeNumber("almostMaximizeWidth", doc.AlmostMaximizeWidth)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.AlmostMaximizeWidth = value
+	}
+	if len(doc.AlmostMaximizeHeight) > 0 {
+		value, err := decodeNumber("almostMaximizeHeight", doc.AlmostMaximizeHeight)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.AlmostMaximizeHeight = value
+	}
 	return validateSettings(settings)
 }
 
-// decodeSpecifiedDimension requires a JSON number. Explicit null is rejected,
+// decodeNumber requires a JSON number. Explicit null is rejected,
 // matching the other versioned scalar fields; omitting the key selects the default.
-func decodeSpecifiedDimension(name string, raw json.RawMessage) (float64, error) {
+func decodeNumber(name string, raw json.RawMessage) (float64, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return 0, fmt.Errorf("%s must be a number", name)
 	}
@@ -220,6 +241,14 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		}
 		if dim.value <= 0 {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be greater than zero", dim.name)
+		}
+	}
+	for _, frac := range []struct {
+		name  string
+		value float64
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}} {
+		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
+			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
 	}
 	return settings, nil

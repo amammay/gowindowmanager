@@ -65,6 +65,8 @@ func customSettings() SettingsSnapshot {
 		SubsequentExecutionMode:          SubsequentResize,
 		SpecifiedWidth:                   1200,
 		SpecifiedHeight:                  .75,
+		AlmostMaximizeWidth:              .8,
+		AlmostMaximizeHeight:             .7,
 	}
 }
 
@@ -110,13 +112,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 6 {
-		t.Errorf("encoded settings have %d keys; want 6: %s", len(keys), data)
+	if len(keys) != 8 {
+		t.Errorf("encoded settings have %d keys; want 8: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -276,6 +278,34 @@ func TestWriteSettingsFileRenameFailureKeepsOriginal(t *testing.T) {
 	}
 	if names := dirNames(t, dir); len(names) != 1 || names[0] != "settings.json" {
 		t.Fatalf("leftover temp files: %v", names)
+	}
+}
+
+func TestValidateSettingsRejectsNonFiniteAlmostMaximize(t *testing.T) {
+	withAlmost := func(w, h float64) SettingsSnapshot {
+		s := DefaultSettings()
+		s.AlmostMaximizeWidth, s.AlmostMaximizeHeight = w, h
+		return s
+	}
+	for _, tc := range []struct {
+		name     string
+		settings SettingsSnapshot
+		field    string
+	}{
+		{"NaN width", withAlmost(math.NaN(), 0), "almostMaximizeWidth"},
+		{"infinite height", withAlmost(0, math.Inf(1)), "almostMaximizeHeight"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := validateSettings(tc.settings); err == nil || !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("validateSettings error = %v; want one naming %s", err, tc.field)
+			}
+			if _, err := EncodeSettings(tc.settings); err == nil {
+				t.Fatal("EncodeSettings unexpectedly succeeded")
+			}
+		})
+	}
+	if _, err := validateSettings(withAlmost(-1, 2)); err != nil {
+		t.Fatalf("validateSettings rejected out-of-range almost-maximize values: %v", err)
 	}
 }
 

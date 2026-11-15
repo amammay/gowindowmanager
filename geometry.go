@@ -281,7 +281,7 @@ func placeOn(window, frame Rect, d ActionDefinition) Rect {
 		w := min(max(0, window.Width), frame.Width)
 		return Rect{window.X, frame.Y, w, frame.Height}
 	case kindAlmostMax:
-		return centeredRect(frame, math.Round(frame.Width*.9), math.Round(frame.Height*.9))
+		return almostMaximizeRect(frame, 0, 0)
 	case kindCenter:
 		return centerExisting(window, frame)
 	case kindCenterProminent:
@@ -462,6 +462,21 @@ func centeredRect(f Rect, w, h float64) Rect {
 	w = min(w, f.Width)
 	h = min(h, f.Height)
 	return Rect{f.X + math.Round((f.Width-w)/2), f.Y + math.Round((f.Height-h)/2), w, h}
+}
+
+// almostMaximizeRect is a port of Rectangle's AlmostMaximizeCalculation. Each
+// fraction applies to the visible frame; a value that is not in (0, 1] selects
+// upstream's 0.9 fallback. The result is centered on frame.
+func almostMaximizeRect(frame Rect, widthFraction, heightFraction float64) Rect {
+	if !(widthFraction > 0 && widthFraction <= 1) {
+		widthFraction = .9
+	}
+	if !(heightFraction > 0 && heightFraction <= 1) {
+		heightFraction = .9
+	}
+	w := math.Round(frame.Width * widthFraction)
+	h := math.Round(frame.Height * heightFraction)
+	return Rect{math.Round((frame.Width-w)/2) + frame.X, math.Round((frame.Height-h)/2) + frame.Y, w, h}
 }
 
 // specifiedRect is a port of Rectangle's SpecifiedCalculation. A value <= 1 is a

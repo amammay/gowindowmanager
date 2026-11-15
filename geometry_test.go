@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestResizeStepActions(t *testing.T) {
 	bounds := Rect{100, 200, 800, 600}
@@ -274,5 +277,35 @@ func TestSpecifiedPlacementUsesDefaultSizeAndIsListed(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
 	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified"); got != (Rect{120, 28, 1680, 1050}) {
 		t.Fatalf("one-shot specified = %+v", got)
+	}
+}
+
+func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
+	tests := []struct {
+		name                  string
+		frame                 Rect
+		widthFrac, heightFrac float64
+		want                  Rect
+	}{
+		{"default fractions use 0.9", Rect{0, 25, 1920, 1055}, 0, 0, Rect{96, 78, 1728, 950}},
+		{"configured fractions", Rect{0, 25, 1920, 1055}, .5, .6, Rect{480, 236, 960, 633}},
+		{"one is the full frame", Rect{0, 25, 1920, 1055}, 1, 1, Rect{0, 25, 1920, 1055}},
+		{"negative origin display", Rect{-1000, -200, 1000, 800}, .5, .25, Rect{-750, 100, 500, 200}},
+		{"out of range falls back to 0.9", Rect{0, 0, 1000, 800}, 1.5, -1, Rect{50, 40, 900, 720}},
+		{"NaN falls back to 0.9", Rect{0, 0, 1000, 800}, math.NaN(), .5, Rect{50, 200, 900, 400}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := almostMaximizeRect(tt.frame, tt.widthFrac, tt.heightFrac); got != tt.want {
+				t.Fatalf("almostMaximizeRect = %+v; want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAlmostMaximizeOneShotUsesDefaultFractions(t *testing.T) {
+	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
+	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "almost-maximize"); got != (Rect{96, 78, 1728, 950}) {
+		t.Fatalf("one-shot almost-maximize = %+v", got)
 	}
 }

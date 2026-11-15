@@ -22,6 +22,8 @@ type versionedSettingsDocument struct {
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   float64                 `json:"specifiedWidth"`
 	SpecifiedHeight                  float64                 `json:"specifiedHeight"`
+	AlmostMaximizeWidth              float64                 `json:"almostMaximizeWidth"`
+	AlmostMaximizeHeight             float64                 `json:"almostMaximizeHeight"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -38,6 +40,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
 		SpecifiedWidth:                   valid.SpecifiedWidth,
 		SpecifiedHeight:                  valid.SpecifiedHeight,
+		AlmostMaximizeWidth:              valid.AlmostMaximizeWidth,
+		AlmostMaximizeHeight:             valid.AlmostMaximizeHeight,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

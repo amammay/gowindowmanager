@@ -951,3 +951,96 @@ func TestSpecifiedIsNotCycledByMonitorMode(t *testing.T) {
 		t.Fatalf("repeated specified frame = %+v; want %+v on the same display", a.frame, want)
 	}
 }
+
+func TestAlmostMaximizeUsesConfiguredFractionsAndRestores(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	s.almostMaximizeWidth, s.almostMaximizeHeight = .5, .6
+	defer s.Close()
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{480, 236, 960, 633}); a.frame != want {
+		t.Fatalf("configured almost-maximize frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{10, 10, 20, 20}); a.frame != want {
+		t.Fatalf("restored frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestAlmostMaximizeZeroSessionUsesDefaults(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{96, 78, 1728, 950}); a.frame != want {
+		t.Fatalf("default almost-maximize frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestAlmostMaximizeConfiguredFractionsFollowCycleMonitor(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states: map[string]*fakeWindowState{"a": a},
+		next:   []string{"a", "a"},
+		displayList: []Display{
+			{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+			{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+		},
+	}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.almostMaximizeWidth, s.almostMaximizeHeight = .5, .5
+	defer s.Close()
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{250, 200, 500, 400}); a.frame != want {
+		t.Fatalf("first almost-maximize frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{1250, 200, 500, 400}); a.frame != want {
+		t.Fatalf("cycled almost-maximize frame = %+v; want %+v on the next display", a.frame, want)
+	}
+}
+
+func TestAlmostMaximizeRepeatRestoreWithConfiguredFractions(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}},
+	}
+	s := newFakeSession(backend, true)
+	s.almostMaximizeWidth, s.almostMaximizeHeight = .5, .5
+	defer s.Close()
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{250, 200, 500, 400}); a.frame != want {
+		t.Fatalf("first almost-maximize frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("almost-maximize"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{10, 10, 20, 20}); a.frame != want {
+		t.Fatalf("repeated almost-maximize frame = %+v; want restored %+v", a.frame, want)
+	}
+}
