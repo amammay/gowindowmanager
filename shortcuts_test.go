@@ -35,6 +35,34 @@ func TestDecodeAndNormalizeShortcutConfig(t *testing.T) {
 	}
 }
 
+func TestFunctionKeyShortcutVocabulary(t *testing.T) {
+	for n, wantCode := range map[string]uint32{
+		"F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60,
+		"F6": 0x61, "F7": 0x62, "F8": 0x64, "F9": 0x65, "F10": 0x6D,
+		"F11": 0x67, "F12": 0x6F, "F13": 0x69, "F14": 0x6B, "F15": 0x71,
+		"F16": 0x6A, "F17": 0x40, "F18": 0x4F, "F19": 0x50, "F20": 0x5A,
+	} {
+		t.Run(n, func(t *testing.T) {
+			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(n), Modifiers: []string{"Command"}, Action: "left-half"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[0].Key != n {
+				t.Fatalf("canonical key = %q; want %q", got[0].Key, n)
+			}
+			keys, _ := carbonShortcutValues(got)
+			if keys[0] != wantCode {
+				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
+			}
+		})
+	}
+	for _, key := range []string{"F0", "F21"} {
+		if _, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: []string{"Command"}, Action: "left-half"}}); err == nil {
+			t.Errorf("unsupported key %q was accepted", key)
+		}
+	}
+}
+
 func TestRepeatedMaximizeSettingDecodes(t *testing.T) {
 	c, err := decodeListenerConfig(strings.NewReader(`{"repeatedMaximizeRestoresPrevious":true,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"restore"}]}`))
 	if err != nil || !c.RepeatedMaximizeRestoresPrevious {
