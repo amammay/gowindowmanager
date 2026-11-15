@@ -35,19 +35,34 @@ type historyState struct {
 
 // actionSession owns retained window identities and all history for one listener run.
 type actionSession struct {
-	open                             func() (historyWindow, error)
-	displays                         func() ([]Display, int, error)
-	states                           []*historyState
-	repeatedMaximizeRestoresPrevious bool
-	subsequentExecutionMode          SubsequentExecutionMode
-	specifiedWidth, specifiedHeight  float64
+	open                                      func() (historyWindow, error)
+	displays                                  func() ([]Display, int, error)
+	states                                    []*historyState
+	repeatedMaximizeRestoresPrevious          bool
+	subsequentExecutionMode                   SubsequentExecutionMode
+	specifiedWidth, specifiedHeight           float64
+	almostMaximizeWidth, almostMaximizeHeight float64
+}
+
+// placeOnDisplay is placeOn with this session's configured almost-maximize
+// fractions; zero fields select the 0.9 defaults.
+func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) Rect {
+	if d.kind == kindAlmostMax {
+		return almostMaximizeRect(visible, s.almostMaximizeWidth, s.almostMaximizeHeight)
+	}
+	return placeOn(frame, visible, d)
 }
 
 // staticPlacement computes the target for an ordinary placement. The
-// specified action uses this session's configured size; zero fields (sessions
-// built without settings) fall back to the defaults.
+// specified action uses this session's configured size, and almost-maximize
+// uses its configured fractions; zero fields (sessions built without settings)
+// fall back to the defaults.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
-	if d, ok := LookupAction(action); !ok || d.kind != kindSpecified {
+	d, ok := LookupAction(action)
+	if ok && d.kind == kindAlmostMax {
+		return almostMaximizeRect(ds[BestDisplay(frame, ds, primary)].Visible, s.almostMaximizeWidth, s.almostMaximizeHeight), nil
+	}
+	if !ok || d.kind != kindSpecified {
 		return Placement(frame, ds, primary, action)
 	}
 	defaults := DefaultSettings()
@@ -183,11 +198,11 @@ func (s *actionSession) Perform(action string) error {
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
 			ordered := OrderedDisplays(ds)
 			if len(ordered) == 1 {
-				target = placeOn(frame, ordered[0].Visible, d)
+				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
 			} else {
 				current := BestDisplay(frame, ordered, orderedPrimary(ds, ordered, primary))
 				next := (current + 1) % len(ordered)
-				target = placeOn(frame, ordered[next].Visible, d)
+				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
