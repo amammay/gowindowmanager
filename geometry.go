@@ -693,6 +693,17 @@ func gridCell(f Rect, d ActionDefinition) Rect {
 	col, row := idx%cols, idx/cols
 	cellW, cellH := math.Floor(f.Width/float64(cols)), math.Floor(f.Height/float64(rows))
 	x, y := f.X+cellW*float64(col), f.Y+cellH*float64(row)
+	// Rectangle's twelfths and sixteenths leave any horizontal division
+	// remainder at the right edge. Their lower rows are anchored from the
+	// bottom, while upper rows are anchored from the top.
+	if strings.HasSuffix(d.Name, "-twelfth") || strings.HasSuffix(d.Name, "-sixteenth") {
+		if row >= (rows+1)/2 {
+			y = f.maxY() - cellH*float64(rows-row)
+		} else if rows == 3 && row == 1 {
+			y = f.maxY() - cellH*2
+		}
+		return Rect{x, y, cellW, cellH}
+	}
 	if col == cols-1 {
 		x = f.maxX() - cellW
 	}

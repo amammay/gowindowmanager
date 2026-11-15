@@ -761,3 +761,60 @@ func TestGridTwelfthAndSixteenthPortraitCoordinates(t *testing.T) {
 		})
 	}
 }
+
+func TestGridTwelfthAndSixteenthUnevenDisplayCoordinates(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		bounds  Rect
+		action  string
+		presses int
+		want    Rect
+	}{
+		{"twelfth landscape right", Rect{0, 0, 1201, 902}, "top-left-twelfth", 4, Rect{900, 0, 300, 300}},
+		{"twelfth landscape middle", Rect{0, 0, 1201, 902}, "top-left-twelfth", 5, Rect{0, 302, 300, 300}},
+		{"twelfth portrait right", Rect{0, 0, 901, 1202}, "top-left-twelfth", 3, Rect{600, 0, 300, 300}},
+		{"sixteenth lower right", Rect{0, 0, 1203, 902}, "top-left-sixteenth", 12, Rect{900, 452, 300, 225}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ds := []Display{{Frame: tc.bounds, Visible: tc.bounds}}
+			a := fakeState("a", Rect{10, 10, 100, 100})
+			ids := make([]string, tc.presses)
+			for i := range ids {
+				ids[i] = "a"
+			}
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: ds}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			for i := 0; i < tc.presses; i++ {
+				if err := s.Perform(tc.action); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if a.frame != tc.want {
+				t.Fatalf("frame=%+v; want %+v", a.frame, tc.want)
+			}
+		})
+	}
+}
+
+func TestGridTwelfthAndSixteenthRestoreRestartsCycle(t *testing.T) {
+	for _, action := range []string{"top-left-twelfth", "top-left-sixteenth"} {
+		t.Run(action, func(t *testing.T) {
+			ds := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
+			a := fakeState("a", Rect{30, 30, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a"}, displayList: ds}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			for _, name := range []string{action, action, "restore", action} {
+				if err := s.Perform(name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if want := mustPlacement(t, a.frame, ds, action); a.frame != want {
+				t.Fatalf("frame after restore=%+v; want %+v", a.frame, want)
+			}
+		})
+	}
+}
