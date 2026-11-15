@@ -61,6 +61,12 @@ func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 			t.Errorf("unsupported key %q was accepted", key)
 		}
 	}
+	if _, err := validateShortcuts([]Shortcut{
+		{Key: " F12 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
+		{Key: "f12", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
+	}); err == nil {
+		t.Error("duplicate function key shortcut with normalized names was accepted")
+	}
 }
 
 func TestRepeatedMaximizeSettingDecodes(t *testing.T) {
