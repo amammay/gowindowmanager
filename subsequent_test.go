@@ -974,3 +974,32 @@ func TestVerticalBandRepeatFailedApplyAndReset(t *testing.T) {
 		})
 	}
 }
+
+func TestVerticalBandRepeatUnevenAxisCoordinates(t *testing.T) {
+	for _, tc := range []struct {
+		name, action string
+		bounds       Rect
+		want         []Rect
+	}{
+		{"sixth landscape", "first-vertical-sixth", Rect{0, 0, 1001, 800}, []Rect{{0, 0, 166, 800}, {166, 0, 167, 800}, {333, 0, 167, 800}}},
+		{"sixth portrait reverse", "last-vertical-sixth", Rect{0, 0, 800, 1001}, []Rect{{0, 834, 800, 167}, {0, 667, 800, 167}, {0, 500, 800, 167}}},
+		{"eighth landscape reverse", "last-vertical-eighth", Rect{0, 0, 1003, 800}, []Rect{{877, 0, 126, 800}, {752, 0, 125, 800}, {626, 0, 126, 800}}},
+		{"eighth portrait", "first-vertical-eighth", Rect{0, 0, 800, 1003}, []Rect{{0, 0, 800, 125}, {0, 125, 800, 125}, {0, 250, 800, 126}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := fakeState("a", Rect{10, 10, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: []Display{{Frame: tc.bounds, Visible: tc.bounds}}}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			for i, want := range tc.want {
+				if err := s.Perform(tc.action); err != nil {
+					t.Fatal(err)
+				}
+				if a.frame != want {
+					t.Fatalf("press %d: got %+v; want %+v", i+1, a.frame, want)
+				}
+			}
+		})
+	}
+}
