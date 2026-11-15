@@ -23,7 +23,7 @@ type ffApplyKind int
 const (
 	ffAdopt     ffApplyKind = iota // frame becomes the requested frame, no error
 	ffReject                       // frame unchanged, error returned
-	ffConstrain                    // frame becomes frame (app-enforced), error returned as the native verification does
+	ffConstrain                    // frame becomes the step frame (app-enforced), a *constrainedPlacementError is returned
 )
 
 type ffApply struct {
@@ -33,13 +33,15 @@ type ffApply struct {
 }
 
 var (
-	ffErrReject      = errors.New("ff: AX element rejected the write")
-	ffErrStale       = errors.New("ff: AX element is no longer valid")
-	ffErrOpen        = errors.New("ff: could not open focused window")
-	ffErrDisplays    = errors.New("ff: display query failed")
-	ffErrRestore     = errors.New("ff: restore write rejected")
-	ffErrConstrained = errors.New("window manager constrained placement (AX errors 0/0/0; actual frame differs from requested)")
+	ffErrReject   = errors.New("ff: AX element rejected the write")
+	ffErrStale    = errors.New("ff: AX element is no longer valid")
+	ffErrOpen     = errors.New("ff: could not open focused window")
+	ffErrDisplays = errors.New("ff: display query failed")
+	ffErrRestore  = errors.New("ff: restore write rejected")
 )
+
+// ffConstrainedMsg is the text the native verification reports for a constrained write.
+const ffConstrainedMsg = "window manager constrained placement (AX errors 0/0/0; actual frame differs from requested)"
 
 func ffWin(id string, frame Rect) *ffWindowState { return &ffWindowState{id: id, frame: frame} }
 
@@ -68,7 +70,7 @@ func (h *ffHandle) Apply(r Rect) error {
 		return step.err
 	case ffConstrain:
 		s.frame = step.frame
-		return step.err
+		return &constrainedPlacementError{Actual: step.frame, msg: ffConstrainedMsg}
 	default:
 		s.frame = r
 		return nil
@@ -260,12 +262,12 @@ func TestFFConstrainedFirstPlacementIsNotTrackedAndClosesHandleOnce(t *testing.T
 	orig := Rect{10, 10, 300, 200}
 	constrained := Rect{0, 0, 640, 800}
 	w := ffWin("a", orig)
-	w.script = []ffApply{{kind: ffConstrain, err: ffErrConstrained, frame: constrained}}
+	w.script = []ffApply{{kind: ffConstrain, frame: constrained}}
 	b := newFFBackend(w)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); !errors.Is(err, ffErrConstrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
 	}
 	if w.frame != constrained {
 		t.Fatalf("constrained window frame=%+v want %+v", w.frame, constrained)
@@ -735,13 +737,10 @@ func TestFFUnknownActionNeverOpensWindow(t *testing.T) {
 	s.Close()
 }
 
-// BUG: a constrained (app-enforced) write on a tracked window moves the window
-// but returns an error. The next non-restore call sees that moved frame as an
-// external move (history.go: the block guarded by `action != "restore"`, lines
-// 83-91) and rebases restoreFrame to it, so the failed placement changes the
-// restore target. Expected restore to return the pre-session frame.
+// A constrained (app-enforced) write on a tracked window moves the window but
+// returns an error. The next placement sees that moved frame, which is ours, and
+// must not rebase restoreFrame onto it. Restore returns the pre-session frame.
 func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
-	t.Skip("BUG: constrained failed write on a tracked window rebases restoreFrame on the next placement; see report")
 	orig := Rect{100, 100, 300, 200}
 	constrained := Rect{0, 0, 640, 800}
 	a := ffWin("a", orig)
@@ -752,11 +751,11 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffConstrain, err: ffErrConstrained, frame: constrained}}
-	if err := s.Perform("right-half"); !errors.Is(err, ffErrConstrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
 	}
-	ffAssertStates(t, s, before)
+	ffAssertStatesExceptMarker(t, s, before, constrained)
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
@@ -767,4 +766,263 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 		t.Fatalf("restore after constrained failure frame=%+v want pre-session %+v", a.frame, orig)
 	}
 	s.Close()
+}
+
+// ffIsConstrained reports whether err is a constrained placement error whose Actual frame is want.
+func ffIsConstrained(err error, want Rect) bool {
+	var ce *constrainedPlacementError
+	return errors.As(err, &ce) && ce.Actual == want
+}
+
+// ffAssertStatesExceptMarker asserts every history field matches before, except the
+// constrained marker, which must now be valid at marker.
+func ffAssertStatesExceptMarker(t *testing.T, s *actionSession, before []historyState, marker Rect) {
+	t.Helper()
+	after := ffSnapshot(s)
+	if len(after) != len(before) {
+		t.Fatalf("tracked %d windows, want %d", len(after), len(before))
+	}
+	for i := range after {
+		if !after[i].constrainedValid || after[i].constrainedFrame != marker {
+			t.Fatalf("marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
+		}
+		after[i].constrainedValid = false
+		after[i].constrainedFrame = Rect{}
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("history changed by constrained failure beyond the marker:\nbefore=%+v\nafter =%+v", before, after)
+	}
+}
+
+// ffMarker returns the marker of the single tracked window.
+func ffMarker(t *testing.T, s *actionSession) (Rect, bool) {
+	t.Helper()
+	if len(s.states) != 1 {
+		t.Fatalf("tracked %d windows, want 1", len(s.states))
+	}
+	return s.states[0].constrainedFrame, s.states[0].constrainedValid
+}
+
+// (a) A constrained failure, then a genuine user move to a third frame: the next
+// placement rebases restoreFrame onto the user's frame, as before this change.
+func TestFFConstrainedFailureThenUserMoveRebasesRestore(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	constrained := Rect{0, 0, 640, 800}
+	user := Rect{50, 60, 220, 180}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	a.frame = user // the user drags the window somewhere else entirely
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != user {
+		t.Fatalf("restore frame=%+v want the user's frame %+v", a.frame, user)
+	}
+	s.Close()
+}
+
+// (b) A constrained failure followed by an immediate restore returns the original
+// frame and clears the marker.
+func TestFFConstrainedFailureThenRestoreReturnsOriginalAndClearsMarker(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	constrained := Rect{0, 0, 640, 800}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != orig {
+		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
+	}
+	if _, valid := ffMarker(t, s); valid {
+		t.Fatal("successful restore left the constrained marker set")
+	}
+	s.Close()
+}
+
+// (c) Two constrained failures with different actual frames, then a success, then
+// restore: the original frame is returned, and the marker holds the newest Actual.
+func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	c1 := Rect{0, 0, 640, 800}
+	c2 := Rect{0, 0, 1200, 500}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a", "a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: c1}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, c1) {
+		t.Fatalf("first constrained err=%v", err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: c2}}
+	if err := s.Perform("top-half"); !ffIsConstrained(err, c2) {
+		t.Fatalf("second constrained err=%v", err)
+	}
+	if got, valid := ffMarker(t, s); !valid || got != c2 {
+		t.Fatalf("marker=%+v valid=%v want newest %+v", got, valid, c2)
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != orig {
+		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
+	}
+	s.Close()
+}
+
+// (d) Constrained failure, then a plain rejected write (marker survives), then a
+// success, then restore: the original frame is returned.
+func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	constrained := Rect{0, 0, 640, 800}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a", "a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	before := ffSnapshot(s)
+	a.script = []ffApply{{kind: ffReject, err: ffErrReject}}
+	if err := s.Perform("left-half"); !errors.Is(err, ffErrReject) {
+		t.Fatalf("err=%v want rejection", err)
+	}
+	ffAssertStates(t, s, before)
+	if got, valid := ffMarker(t, s); !valid || got != constrained {
+		t.Fatalf("plain failure changed marker to %+v valid=%v", got, valid)
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != orig {
+		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
+	}
+	s.Close()
+}
+
+// (e) A constrained failure mid half-cycle in resize mode: the next same-action
+// call starts the cycle from the beginning (half width) rather than continuing it.
+func TestFFConstrainedFailureMidHalfCycleRestartsCycle(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	constrained := Rect{0, 0, 900, 800}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a", "a", "a")
+	s := ffSession(b, false, SubsequentResize)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != (Rect{0, 0, 800, 800}) {
+		t.Fatalf("second left-half frame=%+v want 2/3 width", a.frame)
+	}
+	// The third step of the cycle is constrained by the app.
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	// The next same-action call starts the cycle from the beginning: half width.
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != (Rect{0, 0, 600, 800}) {
+		t.Fatalf("after constrained failure frame=%+v want the cycle restarted at 1/2 width {0 0 600 800}", a.frame)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != orig {
+		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
+	}
+	s.Close()
+}
+
+// (f) A successful placement clears the marker, so a later user move to exactly the
+// old constrained frame is a genuine external move and rebases restoreFrame.
+func TestFFMarkerClearedBySuccessMakesOldConstrainedFrameAUserMove(t *testing.T) {
+	orig := Rect{100, 100, 300, 200}
+	constrained := Rect{0, 0, 640, 800}
+	a := ffWin("a", orig)
+	b := newFFBackend(a)
+	b.queue("a", "a", "a", "a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	if err := s.Perform("right-half"); err != nil {
+		t.Fatal(err)
+	}
+	if _, valid := ffMarker(t, s); valid {
+		t.Fatal("successful placement left the constrained marker set")
+	}
+	a.frame = constrained // the user moves the window onto the old constrained frame
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != constrained {
+		t.Fatalf("restore frame=%+v want the user's frame %+v", a.frame, constrained)
+	}
+	s.Close()
+}
+
+// (g) A constrained failure on a never-tracked window tracks nothing.
+func TestFFConstrainedFailureOnUntrackedWindowTracksNothing(t *testing.T) {
+	orig := Rect{10, 10, 300, 200}
+	constrained := Rect{0, 0, 640, 800}
+	w := ffWin("a", orig)
+	w.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	b := newFFBackend(w)
+	b.queue("a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
+		t.Fatalf("err=%v want constrained error", err)
+	}
+	if len(s.states) != 0 {
+		t.Fatalf("untracked constrained placement tracked %d windows", len(s.states))
+	}
+	ffAssertCloses(t, b, []int{1})
+	ffRestoreUnavailable(t, s.Perform("restore"))
 }

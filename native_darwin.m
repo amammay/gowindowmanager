@@ -55,7 +55,7 @@ int rg_focused_open(RGRect *out, void **handle, char *err, int errlen) {
     }
 }
 
-int rg_focused_apply(void *handle, RGRect target, char *err, int errlen) {
+int rg_focused_apply(void *handle, RGRect target, RGRect *actualOut, char *err, int errlen) {
     @autoreleasepool {
         AXUIElementRef win=(__bridge AXUIElementRef)handle;
         NSRect wanted=NSMakeRect(target.x,target.y,target.w,target.h);
@@ -71,7 +71,8 @@ int rg_focused_apply(void *handle, RGRect target, char *err, int errlen) {
         }
         if (!readable) { seterr(err,errlen,"window placement was requested but its resulting frame could not be verified"); return -1; }
         if (fabs(NSMinX(actual)-NSMinX(wanted))>2 || fabs(NSMinY(actual)-NSMinY(wanted))>2 || fabs(actual.size.width-wanted.size.width)>2 || fabs(actual.size.height-wanted.size.height)>2) {
-            snprintf(err,errlen,"window manager constrained placement (AX errors %d/%d/%d; actual frame differs from requested)",(int)e1,(int)e2,(int)e3); return -1;
+            if (actualOut) *actualOut = (RGRect){actual.origin.x, actual.origin.y, actual.size.width, actual.size.height};
+            snprintf(err,errlen,"window manager constrained placement (AX errors %d/%d/%d; actual frame differs from requested)",(int)e1,(int)e2,(int)e3); return -2;
         }
         return 0;
     }

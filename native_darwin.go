@@ -57,13 +57,21 @@ func (w *focusedWindow) Same(other historyWindow) bool {
 func (w *focusedWindow) Apply(target Rect) error { return w.apply(target) }
 func (w *focusedWindow) apply(target Rect) error {
 	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
+	var actual C.RGRect
 	var buf [512]C.char
-	if C.rg_focused_apply(w.handle, c, &buf[0], C.int(len(buf))) != 0 {
-		runtime.KeepAlive(w)
+	rc := C.rg_focused_apply(w.handle, c, &actual, &buf[0], C.int(len(buf)))
+	runtime.KeepAlive(w)
+	switch rc {
+	case 0:
+		return nil
+	case -2:
+		return &constrainedPlacementError{
+			Actual: Rect{float64(actual.x), float64(actual.y), float64(actual.w), float64(actual.h)},
+			msg:    C.GoString(&buf[0]),
+		}
+	default:
 		return fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
-	runtime.KeepAlive(w)
-	return nil
 }
 
 type darwinHotkeys struct{ shortcuts []Shortcut }
