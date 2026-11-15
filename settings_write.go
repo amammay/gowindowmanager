@@ -34,6 +34,7 @@ type versionedSettingsDocument struct {
 	ResizeOnDirectionalMove          bool                    `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 bool                    `json:"centerHalfCycles"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
+	DisabledApps                     []string                `json:"disabledApps"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -62,6 +63,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
 		CenterHalfCycles:                 valid.CenterHalfCycles,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
+		DisabledApps:                     valid.DisabledApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

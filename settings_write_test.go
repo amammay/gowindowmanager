@@ -122,13 +122,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "screensOrderedByX"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "screensOrderedByX", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 18 {
-		t.Errorf("encoded settings have %d keys; want 18: %s", len(keys), data)
+	if len(keys) != 19 {
+		t.Errorf("encoded settings have %d keys; want 19: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")

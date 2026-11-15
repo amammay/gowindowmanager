@@ -33,23 +33,28 @@ func displays() ([]Display, int, error) {
 }
 
 type focusedWindow struct {
-	handle unsafe.Pointer
-	frame  Rect
+	handle            unsafe.Pointer
+	frame             Rect
+	bundleID          string
+	bundleIDAvailable bool
 }
 
 func openFocused() (*focusedWindow, error) {
 	var out C.RGRect
 	var handle unsafe.Pointer
 	var buf [512]C.char
-	if C.rg_focused_open(&out, &handle, &buf[0], C.int(len(buf))) != 0 {
+	var bundleID [512]C.char
+	var bundleIDAvailable C.bool
+	if C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &buf[0], C.int(len(buf))) != 0 {
 		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
-	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}}, nil
+	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable)}, nil
 }
 
-func (w *focusedWindow) close()      { C.rg_focused_close(w.handle); w.handle = nil }
-func (w *focusedWindow) Close()      { w.close() }
-func (w *focusedWindow) Frame() Rect { return w.frame }
+func (w *focusedWindow) close()                      { C.rg_focused_close(w.handle); w.handle = nil }
+func (w *focusedWindow) Close()                      { w.close() }
+func (w *focusedWindow) Frame() Rect                 { return w.frame }
+func (w *focusedWindow) AppBundleID() (string, bool) { return w.bundleID, w.bundleIDAvailable }
 func (w *focusedWindow) Same(other historyWindow) bool {
 	o, ok := other.(*focusedWindow)
 	return ok && bool(C.rg_focused_equal(w.handle, o.handle))

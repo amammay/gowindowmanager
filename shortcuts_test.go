@@ -887,3 +887,32 @@ func TestScreensOrderedByXSettingsDecoding(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
+	settings := DefaultSettings()
+	settings.DisabledApps = []string{"com.example.editor", "org.example.viewer"}
+	encoded, err := EncodeSettings(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(decoded.DisabledApps, ",") != "com.example.editor,org.example.viewer" {
+		t.Fatalf("round trip disabledApps = %v", decoded.DisabledApps)
+	}
+	for _, input := range []string{
+		`{"version":1,"disabledApps":null}`,
+		`{"version":1,"disabledApps":"com.example.editor"}`,
+		`{"version":1,"disabledApps":[1]}`,
+		`{"version":1,"disabledApps":[""]}`,
+		`{"version":1,"disabledApps":[" com.example.editor"]}`,
+		`{"version":1,"disabledApps":["com.example.editor","com.example.editor"]}`,
+		`{"disabledApps":["com.example.editor"]}`,
+	} {
+		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+			t.Errorf("expected rejection for %s", input)
+		}
+	}
+}

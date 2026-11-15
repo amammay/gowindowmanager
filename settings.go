@@ -66,6 +66,9 @@ type SettingsSnapshot struct {
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
 	ScreensOrderedByX int `json:"screensOrderedByX"`
+	// DisabledApps lists bundle identifiers excluded from focused-window
+	// one-shot and keyboard actions. An empty list disables no applications.
+	DisabledApps []string `json:"disabledApps"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -82,6 +85,7 @@ func DefaultSettings() SettingsSnapshot {
 		CurtainChangeSize:       true,
 		CenteredDirectionalMove: true,
 		ScreensOrderedByX:       screenOrderingYThenMinX,
+		DisabledApps:            []string{},
 	}
 }
 
@@ -104,6 +108,7 @@ type settingsDocument struct {
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
+	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
 
 type legacySettingsValues struct {
@@ -273,6 +278,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid screensOrderedByX: %w", err)
 		}
 	}
+	if len(doc.DisabledApps) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.DisabledApps), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("disabledApps must be an array of bundle identifiers")
+		}
+		if err := json.Unmarshal(doc.DisabledApps, &settings.DisabledApps); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid disabledApps: %w", err)
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -394,6 +407,17 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be one of 1 (midX), 2 (minX), or 3 (yThenMinX); got %d", settings.ScreensOrderedByX)
 	}
+	seenApps := make(map[string]bool, len(settings.DisabledApps))
+	for _, bundleID := range settings.DisabledApps {
+		if bundleID == "" || strings.TrimSpace(bundleID) != bundleID {
+			return SettingsSnapshot{}, fmt.Errorf("disabledApps entries must be non-empty bundle identifiers without surrounding whitespace")
+		}
+		if seenApps[bundleID] {
+			return SettingsSnapshot{}, fmt.Errorf("disabledApps contains duplicate bundle identifier %q", bundleID)
+		}
+		seenApps[bundleID] = true
+	}
+	settings.DisabledApps = append([]string{}, settings.DisabledApps...)
 	mode := settings.SubsequentExecutionMode
 	switch mode {
 	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:

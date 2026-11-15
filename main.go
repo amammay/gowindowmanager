@@ -43,26 +43,33 @@ func parseCommand(args []string) (string, string, bool, error) {
 }
 
 func performAction(action string, settings SettingsSnapshot) error {
+	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
+}
+
+func performOneShotAction(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
 	if !IsAction(action) {
 		return fmt.Errorf("invalid action: %s", action)
 	}
-	window, err := openFocused()
+	window, err := open()
 	if err != nil {
 		return err
 	}
-	defer window.close()
-	ds, primary, err := displays()
+	defer window.Close()
+	if err := checkApplicationAllowed(window, settings.DisabledApps); err != nil {
+		return err
+	}
+	ds, primary, err := getDisplays()
 	if err != nil {
 		return err
 	}
-	target, err := newActionSession(settings).staticPlacement(window.frame, ds, primary, action)
+	target, err := newActionSession(settings).staticPlacement(window.Frame(), ds, primary, action)
 	if err != nil {
 		return err
 	}
-	return window.apply(target)
+	return window.Apply(target)
 }
 
 func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, func(error)) error) error {
