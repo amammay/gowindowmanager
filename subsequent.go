@@ -138,8 +138,14 @@ var gridEighthRepeatOrder = []string{
 	"bottom-left-eighth", "bottom-center-left-eighth", "bottom-center-right-eighth", "bottom-right-eighth",
 }
 
-func isTrackedGridEighthAction(action string) bool {
-	for _, name := range gridEighthRepeatOrder {
+var gridNinthRepeatOrder = []string{
+	"top-left-ninth", "top-center-ninth", "top-right-ninth",
+	"middle-left-ninth", "middle-center-ninth", "middle-right-ninth",
+	"bottom-left-ninth", "bottom-center-ninth", "bottom-right-ninth",
+}
+
+func isTrackedGridAction(order []string, action string) bool {
+	for _, name := range order {
 		if action == name {
 			return true
 		}
@@ -147,19 +153,27 @@ func isTrackedGridEighthAction(action string) bool {
 	return false
 }
 
-// gridEighthPlacement mirrors Rectangle's EighthsRepeated rightward sequence.
+// gridRepeatPlacement applies the action family's rightward sub-action order.
 // The requested action remains the session action; lastSub carries the actual
 // grid cell reached by that request's repeats.
-func gridEighthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+func gridRepeatPlacement(order []string, action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
 	next := action
 	if historyValid {
-		for i, name := range gridEighthRepeatOrder {
+		for i, name := range order {
 			if name == lastSub {
-				next = gridEighthRepeatOrder[(i+1)%len(gridEighthRepeatOrder)]
+				next = order[(i+1)%len(order)]
 				break
 			}
 		}
 	}
 	d, _ := LookupAction(next)
 	return placeOn(window, bounds, d), next
+}
+
+func gridEighthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	return gridRepeatPlacement(gridEighthRepeatOrder, action, lastSub, historyValid, window, bounds)
+}
+
+func gridNinthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	return gridRepeatPlacement(gridNinthRepeatOrder, action, lastSub, historyValid, window, bounds)
 }
