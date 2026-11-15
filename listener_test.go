@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -115,7 +117,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 	actions, listens := 0, 0
 	action := func(string, SettingsSnapshot) error { actions++; return nil }
-	listen := func(ctx context.Context, _ listenerConfig, report func(error)) error {
+	listen := func(ctx context.Context, _ listenerConfig, _ *listenerReload, report func(error)) error {
 		listens++
 		return nil
 	}
@@ -133,5 +135,172 @@ func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 	}
 	if actions != 1 || listens != 1 {
 		t.Fatalf("actions=%d listens=%d", actions, listens)
+	}
+}
+
+type fakeReconfigurableHotkeys struct {
+	fakeHotkeys
+	registered []Shortcut
+	startCalls [][]Shortcut
+	startErrs  []error
+	stopCalls  int
+}
+
+func (f *fakeReconfigurableHotkeys) StartWithShortcuts(shortcuts []Shortcut) error {
+	copyOf := append([]Shortcut(nil), shortcuts...)
+	f.startCalls = append(f.startCalls, copyOf)
+	if len(f.startErrs) > 0 {
+		err := f.startErrs[0]
+		f.startErrs = f.startErrs[1:]
+		if err != nil {
+			return err
+		}
+	}
+	f.registered = copyOf
+	return nil
+}
+
+func (f *fakeReconfigurableHotkeys) Stop() error {
+	f.stopCalls++
+	f.stopped = true
+	return f.stopErr
+}
+
+func TestListenerReloadSuccessAppliesNewSettingsAndDispatch(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	oldShortcut := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	newShortcut := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
+	f := &fakeReconfigurableHotkeys{fakeHotkeys: fakeHotkeys{events: []Shortcut{newShortcut}}}
+	f.registered = []Shortcut{oldShortcut}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	applied := 0
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{oldShortcut}}, load: func() (listenerConfig, error) {
+		return listenerConfig{Shortcuts: []Shortcut{newShortcut}}, nil
+	}, apply: func(config listenerConfig) {
+		applied++
+		if config.Shortcuts[0].Action != "right-half" {
+			t.Errorf("applied config = %+v", config)
+		}
+	}}
+	var actions []string
+	err := runListener(ctx, f, func(shortcut Shortcut) error {
+		if f.registered[0].Key != shortcut.Key {
+			t.Fatalf("stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
+		}
+		actions = append(actions, shortcut.Action)
+		cancel()
+		return nil
+	}, func(error) {}, reload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied != 1 || strings.Join(actions, ",") != "right-half" || reload.config.Shortcuts[0].Key != "B" || f.stopCalls != 2 {
+		t.Fatalf("applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
+	}
+}
+
+func TestListenerReloadInvalidConfigKeepsExistingRegistration(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	invalid := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "not-an-action"}
+	f := &fakeReconfigurableHotkeys{fakeHotkeys: fakeHotkeys{events: []Shortcut{old}}}
+	f.registered = []Shortcut{old}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	applied, reports := 0, 0
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{invalid}}, nil }, apply: func(listenerConfig) { applied++ }}
+	err := runListener(ctx, f, func(shortcut Shortcut) error { cancel(); return nil }, func(error) { reports++ }, reload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.stopCalls != 1 || len(f.startCalls) != 0 || applied != 0 || reports != 1 || reload.config.Shortcuts[0].Key != "A" {
+		t.Fatalf("stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
+	}
+}
+
+func TestReplaceShortcutBindingsRestoresOldAfterConflict(t *testing.T) {
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	next := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
+	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), nil}}
+	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
+	var fatal *fatalShortcutReloadError
+	if err == nil || errors.As(err, &fatal) {
+		t.Fatalf("expected recoverable conflict, got %v", err)
+	}
+	if len(f.registered) != 1 || f.registered[0].Key != "A" || f.stopCalls != 2 || len(f.startCalls) != 2 {
+		t.Fatalf("registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
+	}
+}
+
+func TestReplaceShortcutBindingsFatalWhenRollbackFails(t *testing.T) {
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	next := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
+	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), errors.New("restore conflict")}}
+	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
+	var fatal *fatalShortcutReloadError
+	if !errors.As(err, &fatal) {
+		t.Fatalf("expected fatal rollback error, got %v", err)
+	}
+}
+
+func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {
+	ctx := context.Background()
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	next := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
+	f := &fakeReconfigurableHotkeys{fakeHotkeys: fakeHotkeys{events: []Shortcut{next}}, startErrs: []error{errors.New("native conflict"), errors.New("restore conflict")}}
+	f.registered = []Shortcut{old}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil }}
+	err := runListener(ctx, f, func(Shortcut) error { t.Fatal("action ran after fatal reload failure"); return nil }, func(error) {}, reload)
+	var fatal *fatalShortcutReloadError
+	if !errors.As(err, &fatal) || !f.stopped {
+		t.Fatalf("err=%v cleanup=%v", err, f.stopped)
+	}
+}
+
+func TestListenerReloadUnregisterFailureIsFatal(t *testing.T) {
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	next := Shortcut{Key: "B", Modifiers: []string{"Control"}, Action: "right-half"}
+	f := &fakeReconfigurableHotkeys{fakeHotkeys: fakeHotkeys{stopErr: errors.New("unregister failure")}}
+	f.registered = []Shortcut{old}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil }}
+	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {}, reload)
+	var fatal *fatalShortcutReloadError
+	if !errors.As(err, &fatal) || f.stopCalls != 2 {
+		t.Fatalf("err=%v stop calls=%d", err, f.stopCalls)
+	}
+}
+
+func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	old := Shortcut{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}
+	signals := make(chan os.Signal, 1)
+	signals <- syscall.SIGHUP
+	f := &fakeReconfigurableHotkeys{}
+	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) {
+		cancel()
+		return listenerConfig{Shortcuts: []Shortcut{old}}, nil
+	}}
+	if err := runListener(ctx, f, func(Shortcut) error { t.Fatal("unexpected action"); return nil }, func(error) {}, reload); err != nil {
+		t.Fatal(err)
+	}
+	if f.stopCalls != 1 || len(f.startCalls) != 0 {
+		t.Fatalf("stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
+	}
+}
+
+func TestListenerReportsPollAndCleanupErrors(t *testing.T) {
+	pollErr := errors.New("poll failed")
+	stopErr := errors.New("cleanup failed")
+	f := &fakeHotkeys{nextErr: pollErr, stopErr: stopErr}
+	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {})
+	if !errors.Is(err, pollErr) || !errors.Is(err, stopErr) {
+		t.Fatalf("error %v must include both poll and cleanup failures", err)
 	}
 }

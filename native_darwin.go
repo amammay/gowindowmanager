@@ -89,12 +89,15 @@ func newHotkeySource(shortcuts []Shortcut) hotkeySource {
 	return &darwinHotkeys{shortcuts: copied}
 }
 func (h *darwinHotkeys) Start() error {
-	validated, err := validateShortcuts(h.shortcuts)
+	return h.StartWithShortcuts(h.shortcuts)
+}
+
+func (h *darwinHotkeys) StartWithShortcuts(shortcuts []Shortcut) error {
+	validated, err := validateShortcuts(shortcuts)
 	if err != nil {
 		return err
 	}
-	h.shortcuts = validated
-	keys, mods := carbonShortcutValues(h.shortcuts)
+	keys, mods := carbonShortcutValues(validated)
 	if len(keys) == 0 {
 		return fmt.Errorf("no shortcuts configured")
 	}
@@ -108,6 +111,7 @@ func (h *darwinHotkeys) Start() error {
 	}
 	runtime.KeepAlive(keys)
 	runtime.KeepAlive(mods)
+	h.shortcuts = validated
 	return nil
 }
 func (h *darwinHotkeys) Next(timeout time.Duration) (Shortcut, error) {

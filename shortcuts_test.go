@@ -96,7 +96,7 @@ func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	listens := 0
-	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, func(error)) error {
+	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, func(error)) error {
 		listens++
 		return nil
 	})
@@ -403,7 +403,7 @@ func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, func(error)) error {
 		started = true
 		return nil
 	})
@@ -424,7 +424,7 @@ func TestVersionedSettingsReachListenerSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ *listenerReload, _ func(error)) error {
 		started = true
 		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "A" || settings.Shortcuts[0].Action != "left-half" || settings.SubsequentExecutionMode != SubsequentResize {
 			t.Fatalf("listener received incorrect settings snapshot: %+v", settings)
@@ -914,5 +914,32 @@ func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
 		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
 			t.Errorf("expected rejection for %s", input)
 		}
+	}
+}
+
+func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
+	var defaultReload *listenerReload
+	err := execute([]string{"listen"}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ func(error)) error {
+		defaultReload = reload
+		return nil
+	})
+	if err != nil || defaultReload != nil {
+		t.Fatalf("default listener reload=%+v err=%v", defaultReload, err)
+	}
+	path := t.TempDir() + "/config.json"
+	if err := os.WriteFile(path, []byte(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var configReload *listenerReload
+	err = execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ func(error)) error {
+		configReload = reload
+		return nil
+	})
+	if err != nil || configReload == nil || configReload.load == nil || configReload.signals == nil {
+		t.Fatalf("explicit-config reload=%+v err=%v", configReload, err)
+	}
+	loaded, err := configReload.load()
+	if err != nil || len(loaded.Shortcuts) != 1 || loaded.Shortcuts[0].Key != "A" {
+		t.Fatalf("reload loader returned %+v, err=%v", loaded, err)
 	}
 }

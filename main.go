@@ -72,7 +72,7 @@ func performOneShotAction(action string, settings SettingsSnapshot, open func() 
 	return window.Apply(target)
 }
 
-func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, func(error)) error) error {
+func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, func(error)) error) error {
 	command, configPath, help, err := parseCommand(args)
 	if err != nil {
 		return err
@@ -98,17 +98,35 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	fmt.Fprintf(out, "Starting shortcut listener with %d configured shortcuts. Press Ctrl-C to stop.\n", len(config.Shortcuts))
-	return listen(ctx, config, func(err error) { fmt.Fprintln(errOut, "rectanglego:", err) })
+	var reload *listenerReload
+	if configPath != "" {
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGHUP)
+		defer signal.Stop(signals)
+		reload = &listenerReload{
+			signals: signals,
+			config:  config,
+			load:    func() (listenerConfig, error) { return loadListenerConfig(configPath) },
+		}
+	}
+	fmt.Fprintf(out, "Starting shortcut listener with %d configured shortcuts. Press Ctrl-C to stop.", len(config.Shortcuts))
+	if reload != nil {
+		fmt.Fprint(out, " Send SIGHUP to reload the config.")
+	}
+	fmt.Fprintln(out)
+	return listen(ctx, config, reload, func(err error) { fmt.Fprintln(errOut, "rectanglego:", err) })
 }
 
 func main() {
-	listen := func(ctx context.Context, config listenerConfig, report func(error)) error {
+	listen := func(ctx context.Context, config listenerConfig, reload *listenerReload, report func(error)) error {
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		defer session.Close()
-		return runListener(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report)
+		if reload != nil {
+			reload.apply = session.UpdateSettings
+		}
+		return runListener(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, reload)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)
