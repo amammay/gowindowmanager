@@ -1,0 +1,262 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+var errInjectedRename = errors.New("injected rename failure")
+
+func mustValidated(t *testing.T, s SettingsSnapshot) SettingsSnapshot {
+	t.Helper()
+	v, err := validateSettings(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func mustEncode(t *testing.T, s SettingsSnapshot) []byte {
+	t.Helper()
+	data, err := EncodeSettings(s)
+	if err != nil {
+		t.Fatalf("EncodeSettings: %v", err)
+	}
+	return data
+}
+
+func decodeBytes(t *testing.T, data []byte) SettingsSnapshot {
+	t.Helper()
+	got, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("DecodeSettings(%s): %v", data, err)
+	}
+	return got
+}
+
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func customSettings() SettingsSnapshot {
+	return SettingsSnapshot{
+		Shortcuts: []Shortcut{
+			{"Tab", []string{"Shift", "Control"}, "restore"},
+			{"enter", []string{"cmd"}, "left"},
+		},
+		RepeatedMaximizeRestoresPrevious: true,
+		SubsequentExecutionMode:          SubsequentResize,
+	}
+}
+
+func TestEncodeSettingsRoundTrip(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings SettingsSnapshot
+	}{
+		{"defaults", DefaultSettings()},
+		{"custom", customSettings()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := mustValidated(t, tc.settings)
+			got := decodeBytes(t, mustEncode(t, tc.settings))
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("round trip = %+v; want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestEncodeSettingsMigratesLegacyDocument(t *testing.T) {
+	legacy := `{"shortcuts":[{"key":"enter","modifiers":["cmd"],"action":"left"}],"repeatedMaximizeRestoresPrevious":true,"subsequentExecutionMode":"resize"}`
+	want, err := DecodeSettings(strings.NewReader(legacy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := mustEncode(t, want)
+	if !strings.Contains(string(data), `"version": 1`) {
+		t.Fatalf("encoded legacy settings lack version: %s", data)
+	}
+	if got := decodeBytes(t, data); !reflect.DeepEqual(got, want) {
+		t.Fatalf("migrated = %+v; want %+v", got, want)
+	}
+}
+
+func TestEncodeSettingsEncodedForm(t *testing.T) {
+	data := mustEncode(t, DefaultSettings())
+	if !bytes.HasSuffix(data, []byte("\n")) {
+		t.Fatalf("encoded settings do not end with newline: %q", data)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode"} {
+		if _, ok := keys[k]; !ok {
+			t.Errorf("encoded settings missing key %q: %s", k, data)
+		}
+	}
+	if len(keys) != 4 {
+		t.Errorf("encoded settings have %d keys; want 4: %s", len(keys), data)
+	}
+	if string(keys["shortcuts"]) == "null" {
+		t.Errorf("shortcuts encoded as null")
+	}
+	if !strings.Contains(string(data), "\n  \"version\": 1,") {
+		t.Errorf("encoded settings not 2-space indented: %s", data)
+	}
+}
+
+func TestEncodeSettingsRejectsInvalidSnapshots(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings SettingsSnapshot
+	}{
+		{"empty shortcuts", SettingsSnapshot{SubsequentExecutionMode: SubsequentNone}},
+		{"unsupported mode", SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}},
+		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
+		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := EncodeSettings(tc.settings); err == nil {
+				t.Fatal("EncodeSettings unexpectedly succeeded")
+			}
+		})
+	}
+}
+
+func TestWriteSettingsFileRejectsInvalidSnapshotWithoutTouchingFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	original := []byte("original contents\n")
+	if err := os.WriteFile(path, original, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	invalid := SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}
+	if err := WriteSettingsFile(path, invalid); err == nil {
+		t.Fatal("WriteSettingsFile unexpectedly succeeded")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, original) {
+		t.Fatalf("existing file changed: %q, err=%v", got, err)
+	}
+	if names := dirNames(t, dir); len(names) != 1 || names[0] != "settings.json" {
+		t.Fatalf("directory contents = %v; want only settings.json", names)
+	}
+}
+
+func TestWriteSettingsFileNewFileMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	want := customSettings()
+	if err := WriteSettingsFile(path, want); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("new file mode = %o; want 600", perm)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	got, err := DecodeSettings(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, mustValidated(t, want)) {
+		t.Fatalf("written settings = %+v", got)
+	}
+}
+
+func TestWriteSettingsFileReplacesExistingPreservingMode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(path, []byte(`{"version":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := customSettings()
+	if err := WriteSettingsFile(path, want); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o644 {
+		t.Fatalf("mode after overwrite = %o; want 644", perm)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, want)) {
+		t.Fatalf("content after overwrite = %+v", got)
+	}
+	if names := dirNames(t, dir); len(names) != 1 {
+		t.Fatalf("leftover files after success: %v", names)
+	}
+}
+
+func TestWriteSettingsFileRenameFailureKeepsOriginal(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	original := []byte("{\"version\":1}\n")
+	if err := os.WriteFile(path, original, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	prev := renameSettingsFile
+	renameSettingsFile = func(string, string) error { return errInjectedRename }
+	t.Cleanup(func() { renameSettingsFile = prev })
+
+	err := WriteSettingsFile(path, customSettings())
+	if !errors.Is(err, errInjectedRename) {
+		t.Fatalf("WriteSettingsFile error = %v; want wrapped rename failure", err)
+	}
+	if !strings.HasPrefix(err.Error(), "write settings: ") {
+		t.Fatalf("error %q lacks write settings prefix", err)
+	}
+	got, readErr := os.ReadFile(path)
+	if readErr != nil || !bytes.Equal(got, original) {
+		t.Fatalf("original file changed: %q, err=%v", got, readErr)
+	}
+	if names := dirNames(t, dir); len(names) != 1 || names[0] != "settings.json" {
+		t.Fatalf("leftover temp files: %v", names)
+	}
+}
+
+func TestWriteSettingsFileMissingDirectoryFails(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "missing", "settings.json")
+	if err := WriteSettingsFile(path, DefaultSettings()); err == nil {
+		t.Fatal("WriteSettingsFile unexpectedly succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "missing")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing directory was created or stat failed: %v", err)
+	}
+}
