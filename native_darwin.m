@@ -97,31 +97,38 @@ static EventHandlerRef hotkeyHandler;
 static EventHotKeyRef hotkeyRefs[32];
 static int hotkeyCount;
 static int pendingHotkey;
+static UInt32 hotkeyGeneration;
+static UInt32 hotkeySignature;
 
 static OSStatus onHotkey(EventHandlerCallRef next, EventRef event, void *userData) {
     EventHotKeyID id = {0, 0};
     if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
-                          sizeof(id), NULL, &id) != noErr || id.signature != 'RGgo') return eventNotHandledErr;
-    if (id.id >= 1 && id.id <= (UInt32)hotkeyCount) pendingHotkey = (int)id.id;
+                          sizeof(id), NULL, &id) != noErr || id.signature != hotkeySignature) return noErr;
+    if (id.id >= 1 && id.id <= (UInt32)hotkeyCount && hotkeyRefs[id.id - 1]) pendingHotkey = (int)id.id;
     return noErr;
 }
 
 static OSStatus unregisterHotkeys(void) {
     OSStatus first = noErr;
+    bool hasHotkeys = false;
     for (int i = 0; i < hotkeyCount; i++) {
         if (hotkeyRefs[i]) {
             OSStatus status = UnregisterEventHotKey(hotkeyRefs[i]);
             if (first == noErr && status != noErr) first = status;
-            hotkeyRefs[i] = NULL;
+            if (status == noErr) hotkeyRefs[i] = NULL;
+            else hasHotkeys = true;
         }
     }
-    if (hotkeyHandler) {
+    if (!hasHotkeys && hotkeyHandler) {
         OSStatus status = RemoveEventHandler(hotkeyHandler);
         if (first == noErr && status != noErr) first = status;
-        hotkeyHandler = NULL;
+        if (status == noErr) hotkeyHandler = NULL;
     }
     pendingHotkey = 0;
-    hotkeyCount = 0;
+    if (!hasHotkeys && !hotkeyHandler) {
+        hotkeyCount = 0;
+        hotkeySignature = 0;
+    }
     return first;
 }
 
@@ -137,8 +144,12 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
         OSStatus status = InstallEventHandler(GetApplicationEventTarget(), onHotkey, 1, &type, NULL, &hotkeyHandler);
         if (status != noErr) { snprintf(err, errlen, "Carbon could not install the hotkey event handler (OSStatus %d)", (int)status); return status; }
         hotkeyCount = count;
+        pendingHotkey = 0;
+        hotkeyGeneration++;
+        if (hotkeyGeneration == 0) hotkeyGeneration++;
+        hotkeySignature = hotkeyGeneration;
         for (int i = 0; i < count; i++) {
-            EventHotKeyID id = { 'RGgo', (UInt32)i + 1 };
+            EventHotKeyID id = { hotkeySignature, (UInt32)i + 1 };
             status = RegisterEventHotKey((UInt32)keycodes[i], (UInt32)modifiers[i], id,
                                          GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
             if (status != noErr) {

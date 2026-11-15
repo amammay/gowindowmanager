@@ -1937,3 +1937,29 @@ func TestDisabledAppsShortcutLeavesExistingHistoryUnchanged(t *testing.T) {
 		t.Fatalf("restore after re-enabling = %+v; want %+v", state.frame, original)
 	}
 }
+
+func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
+	oldSettings := DefaultSettings()
+	session := newActionSession(oldSettings)
+	state := &historyState{restoreFrame: Rect{X: 1, Y: 2, Width: 3, Height: 4}, halfCycleIndex: 2}
+	session.states = []*historyState{state}
+	open := func() (historyWindow, error) { return nil, nil }
+	displays := func() ([]Display, int, error) { return nil, 0, nil }
+	session.open, session.displays = open, displays
+	newSettings := oldSettings
+	newSettings.SpecifiedWidth = 2400
+	newSettings.SubsequentExecutionMode = SubsequentAcrossMonitor
+	session.UpdateSettings(newSettings)
+	if session.specifiedWidth != 2400 || session.subsequentExecutionMode != SubsequentAcrossMonitor {
+		t.Fatalf("settings not updated: %+v", session)
+	}
+	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
+		t.Fatalf("history lost during update: %+v", session.states)
+	}
+	if _, err := session.open(); err != nil {
+		t.Fatalf("open provider was not preserved: %v", err)
+	}
+	if _, _, err := session.displays(); err != nil {
+		t.Fatalf("display provider was not preserved: %v", err)
+	}
+}

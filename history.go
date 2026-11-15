@@ -90,6 +90,16 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 	}
 }
 
+// UpdateSettings replaces the session's behavior settings while keeping its
+// focused-window handles and successful placement history intact.
+func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
+	updated := newActionSession(settings)
+	updated.open = s.open
+	updated.displays = s.displays
+	updated.states = s.states
+	*s = *updated
+}
+
 // minimumWindowFractions returns the shrink minimum fractions for the
 // listener's shrinking actions. Sessions built without settings use 0.25.
 func (s *actionSession) minimumWindowFractions() (float64, float64) {

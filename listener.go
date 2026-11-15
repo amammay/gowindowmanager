@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
 	"time"
 )
 
@@ -13,9 +16,60 @@ type hotkeySource interface {
 
 const hotkeyPollInterval = 100 * time.Millisecond
 
-func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error)) (result error) {
+type listenerReload struct {
+	signals <-chan os.Signal
+	config  listenerConfig
+	load    func() (listenerConfig, error)
+	apply   func(listenerConfig)
+}
+
+type shortcutRegistrar interface {
+	Stop() error
+	StartWithShortcuts([]Shortcut) error
+}
+
+type fatalShortcutReloadError struct{ err error }
+
+func (e *fatalShortcutReloadError) Error() string { return e.err.Error() }
+func (e *fatalShortcutReloadError) Unwrap() error { return e.err }
+
+// replaceShortcutBindings validates both maps before native side effects, then
+// replaces the registration set. If the new set conflicts, it cleans up any
+// partial registration and restores the old set before returning a recoverable
+// error. An unverifiable cleanup or restoration failure is fatal to the listener.
+func replaceShortcutBindings(registrar shortcutRegistrar, old, next []Shortcut) error {
+	validatedNext, err := validateShortcuts(next)
+	if err != nil {
+		return fmt.Errorf("invalid shortcut configuration: %w", err)
+	}
+	validatedOld, err := validateShortcuts(old)
+	if err != nil {
+		return &fatalShortcutReloadError{fmt.Errorf("cannot restore previous shortcut configuration: %w", err)}
+	}
+	if err := registrar.Stop(); err != nil {
+		return &fatalShortcutReloadError{fmt.Errorf("could not unregister previous shortcuts before reload: %w", err)}
+	}
+	if err := registrar.StartWithShortcuts(validatedNext); err == nil {
+		return nil
+	} else {
+		registrationErr := err
+		if cleanupErr := registrar.Stop(); cleanupErr != nil {
+			return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and partial registrations could not be cleaned up: %w", registrationErr, cleanupErr)}
+		}
+		if restoreErr := registrar.StartWithShortcuts(validatedOld); restoreErr != nil {
+			return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and restoring the previous shortcuts also failed: %w", registrationErr, restoreErr)}
+		}
+		return fmt.Errorf("new shortcut registration failed; previous shortcuts were restored: %w", registrationErr)
+	}
+}
+
+func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), reloadOptions ...*listenerReload) (result error) {
 	if ctx.Err() != nil {
 		return nil
+	}
+	var reload *listenerReload
+	if len(reloadOptions) > 0 {
+		reload = reloadOptions[0]
 	}
 	if err := source.Start(); err != nil {
 		return err
@@ -26,6 +80,42 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 		}
 	}()
 	for ctx.Err() == nil {
+		if reload != nil && reload.signals != nil {
+			select {
+			case _, ok := <-reload.signals:
+				if !ok {
+					reload.signals = nil
+					continue
+				}
+				if reload.load == nil {
+					report(fmt.Errorf("shortcut reload is unavailable without a configuration file"))
+					continue
+				}
+				nextConfig, err := reload.load()
+				if err != nil {
+					report(fmt.Errorf("reload settings: %w", err))
+					continue
+				}
+				registrar, ok := source.(shortcutRegistrar)
+				if !ok {
+					report(fmt.Errorf("shortcut source does not support reconfiguration"))
+					continue
+				}
+				if err := replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts); err != nil {
+					var fatal *fatalShortcutReloadError
+					if errors.As(err, &fatal) {
+						return err
+					}
+					report(err)
+					continue
+				}
+				reload.config = nextConfig
+				if reload.apply != nil {
+					reload.apply(nextConfig)
+				}
+			default:
+			}
+		}
 		shortcut, err := source.Next(hotkeyPollInterval)
 		if err != nil {
 			return err
