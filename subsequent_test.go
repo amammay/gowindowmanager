@@ -213,6 +213,147 @@ func TestGridEighthCycleResetsAndAdvancesOnlyAfterSuccessfulApply(t *testing.T) 
 	})
 }
 
+func TestGridNinthRepeatSequenceForEveryRequestedActionAndOrientation(t *testing.T) {
+	order := []string{
+		"top-left-ninth", "top-center-ninth", "top-right-ninth",
+		"middle-left-ninth", "middle-center-ninth", "middle-right-ninth",
+		"bottom-left-ninth", "bottom-center-ninth", "bottom-right-ninth",
+	}
+	displays := [][]Display{
+		{{Frame: Rect{-1200, -900, 1200, 900}, Visible: Rect{-1200, -900, 1200, 900}}},
+		{{Frame: Rect{-900, -1200, 900, 1200}, Visible: Rect{-900, -1200, 900, 1200}}},
+	}
+	for orientation, ds := range displays {
+		t.Run(fmt.Sprintf("full-row-major-cycle-orientation-%d", orientation), func(t *testing.T) {
+			a := fakeState("a", Rect{-800, -700, 100, 100})
+			ids := make([]string, len(order)+1)
+			for i := range ids {
+				ids[i] = "a"
+			}
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: ds}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			presses := make([]string, len(ids))
+			want := make([]Rect, len(ids))
+			for i := range presses {
+				presses[i] = "top-left-ninth"
+				want[i] = mustPlacement(t, a.frame, ds, order[i%len(order)])
+			}
+			runSequence(t, s, a, presses, want)
+		})
+		for i, requested := range order {
+			t.Run(fmt.Sprintf("orientation-%d/%s", orientation, requested), func(t *testing.T) {
+				a := fakeState("a", Rect{-800, -700, 100, 100})
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: ds}
+				s := newFakeSession(backend, false)
+				s.subsequentExecutionMode = SubsequentSwitchSides
+				defer s.Close()
+				runSequence(t, s, a, []string{requested, requested}, []Rect{
+					mustPlacement(t, a.frame, ds, requested),
+					mustPlacement(t, a.frame, ds, order[(i+1)%len(order)]),
+				})
+			})
+		}
+	}
+}
+
+func TestGridNinthCycleModePrecedenceAndStaticNone(t *testing.T) {
+	primary := Display{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}
+	secondary := Display{Frame: Rect{1200, 0, 1200, 900}, Visible: Rect{1200, 0, 1200, 900}}
+	t.Run("multi-display cycle-monitor takes precedence", func(t *testing.T) {
+		a := fakeState("a", Rect{30, 30, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary, secondary}}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentCycleMonitor
+		defer s.Close()
+		first := mustPlacement(t, a.frame, []Display{primary, secondary}, "top-left-ninth")
+		nextDisplay := first
+		nextDisplay.X += secondary.Visible.X
+		runSequence(t, s, a, []string{"top-left-ninth", "top-left-ninth"}, []Rect{first, nextDisplay})
+	})
+	t.Run("single-display cycle-monitor falls through", func(t *testing.T) {
+		a := fakeState("a", Rect{30, 30, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary}}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentCycleMonitor
+		defer s.Close()
+		runSequence(t, s, a, []string{"top-left-ninth", "top-left-ninth"}, []Rect{
+			mustPlacement(t, a.frame, []Display{primary}, "top-left-ninth"),
+			mustPlacement(t, a.frame, []Display{primary}, "top-center-ninth"),
+		})
+	})
+	t.Run("none remains static", func(t *testing.T) {
+		a := fakeState("a", Rect{30, 30, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: []Display{primary}}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		want := mustPlacement(t, a.frame, []Display{primary}, "top-left-ninth")
+		runSequence(t, s, a, []string{"top-left-ninth", "top-left-ninth"}, []Rect{want, want})
+	})
+}
+
+func TestGridNinthCycleResetsAndAdvancesOnlyAfterSuccessfulApply(t *testing.T) {
+	ds := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
+	target := func(action string) Rect { return mustPlacement(t, Rect{30, 30, 100, 100}, ds, action) }
+	t.Run("failed apply retries same next cell", func(t *testing.T) {
+		a := fakeState("a", Rect{30, 30, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: ds}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		if err := s.Perform("top-left-ninth"); err != nil {
+			t.Fatal(err)
+		}
+		a.applyErr = errors.New("fake apply failure")
+		if err := s.Perform("top-left-ninth"); err == nil {
+			t.Fatal("expected fake apply failure")
+		}
+		if err := s.Perform("top-left-ninth"); err != nil {
+			t.Fatal(err)
+		}
+		if want := target("top-center-ninth"); a.frame != want {
+			t.Fatalf("retry frame=%+v; want %+v", a.frame, want)
+		}
+	})
+	t.Run("different action and external move restart", func(t *testing.T) {
+		a := fakeState("a", Rect{30, 30, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a", "a", "a"}, displayList: ds}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		runSequence(t, s, a, []string{"top-left-ninth", "top-left-ninth", "center", "top-left-ninth"}, []Rect{
+			target("top-left-ninth"), target("top-center-ninth"), {400, 300, 400, 300}, target("top-left-ninth"),
+		})
+		if err := s.Perform("top-left-ninth"); err != nil {
+			t.Fatal(err)
+		}
+		a.frame = Rect{500, 300, 120, 90}
+		if err := s.Perform("top-left-ninth"); err != nil {
+			t.Fatal(err)
+		}
+		if want := target("top-left-ninth"); a.frame != want {
+			t.Fatalf("after external move=%+v; want %+v", a.frame, want)
+		}
+	})
+	t.Run("restore restarts", func(t *testing.T) {
+		original := Rect{30, 30, 100, 100}
+		a := fakeState("a", original)
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a"}, displayList: ds}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		for _, action := range []string{"top-left-ninth", "top-left-ninth", "restore", "top-left-ninth"} {
+			if err := s.Perform(action); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if want := target("top-left-ninth"); a.frame != want {
+			t.Fatalf("after restore=%+v; want %+v", a.frame, want)
+		}
+	})
+}
+
 func TestFourthActionsCycleForwardAndReverse(t *testing.T) {
 	bounds := Rect{0, 0, 1201, 801}
 	ds := []Display{{Frame: bounds, Visible: bounds}}

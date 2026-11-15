@@ -269,7 +269,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	repeated := idx >= 0 && state.lastAction == action && sameFrame(frame, state.lastFrame)
 	resultingAction := action
 	resultingPositionAction := action
-	gridEighthApplied := false
+	gridRepeatApplied := false
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -339,10 +339,14 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
-		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridEighthAction(action) {
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridEighthRepeatOrder, action) {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
-			gridEighthApplied = true
+			gridRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridNinthRepeatOrder, action) {
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target, resultingPositionAction = gridNinthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
@@ -428,7 +432,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.cornerSubValid = false
 		state.cornerCycleIndex = 0
 	}
-	if gridEighthApplied {
+	if gridRepeatApplied {
 		state.lastSubPosition = resultingPositionAction
 	} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
