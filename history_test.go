@@ -1357,6 +1357,114 @@ func TestResizeCurtainDisabledInListener(t *testing.T) {
 	}
 }
 
+func TestResizeOnDirectionalMoveInListener(t *testing.T) {
+	start := Rect{120, 100, 400, 300}
+	noop := func(*actionSession) {}
+	// performAll runs the actions on one fresh window with a fresh session and
+	// returns the window frame after each action.
+	performAll := func(t *testing.T, configure func(*actionSession), displays []Display, actions ...string) []Rect {
+		t.Helper()
+		a := fakeState("a", start)
+		ids := make([]string, len(actions))
+		for i := range ids {
+			ids[i] = "a"
+		}
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: displays}
+		s := newFakeSession(backend, false)
+		s.resizeOnDirectionalMove = true
+		configure(s)
+		defer s.Close()
+		var frames []Rect
+		for _, action := range actions {
+			if err := s.Perform(action); err != nil {
+				t.Fatal(err)
+			}
+			frames = append(frames, a.frame)
+		}
+		return frames
+	}
+	expectFrames := func(t *testing.T, name string, got []Rect, want ...Rect) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s: got %d frames; want %d", name, len(got), len(want))
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s: frame %d = %+v; want %+v", name, i, got[i], want[i])
+			}
+		}
+	}
+
+	t.Run("left cycles 1/2 2/3 1/3", func(t *testing.T) {
+		got := performAll(t, noop, singleDisplay, "move-left", "move-left", "move-left", "move-left")
+		expectFrames(t, "move-left x4", got, Rect{0, 250, 500, 300}, Rect{0, 250, 666, 300}, Rect{0, 250, 333, 300}, Rect{0, 250, 500, 300})
+	})
+	t.Run("right twice", func(t *testing.T) {
+		got := performAll(t, noop, singleDisplay, "move-right", "move-right")
+		expectFrames(t, "move-right x2", got, Rect{500, 250, 500, 300}, Rect{334, 250, 666, 300})
+	})
+	t.Run("up twice", func(t *testing.T) {
+		got := performAll(t, noop, singleDisplay, "move-up", "move-up")
+		expectFrames(t, "move-up x2", got, Rect{300, 0, 400, 400}, Rect{300, 0, 400, 533})
+	})
+	t.Run("down twice", func(t *testing.T) {
+		got := performAll(t, noop, singleDisplay, "move-down", "move-down")
+		expectFrames(t, "move-down x2", got, Rect{300, 400, 400, 400}, Rect{300, 267, 400, 533})
+	})
+	t.Run("changing action restarts cycle", func(t *testing.T) {
+		got := performAll(t, noop, singleDisplay, "move-left", "move-left", "move-right")
+		expectFrames(t, "left, left, right", got[2:], Rect{500, 250, 500, 300})
+	})
+	t.Run("external move restarts cycle", func(t *testing.T) {
+		a := fakeState("a", start)
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		s.resizeOnDirectionalMove = true
+		defer s.Close()
+		for i := 0; i < 2; i++ {
+			if err := s.Perform("move-left"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if want := (Rect{0, 250, 666, 300}); a.frame != want {
+			t.Fatalf("second move-left frame = %+v; want %+v", a.frame, want)
+		}
+		a.frame = Rect{50, 250, 666, 300}
+		if err := s.Perform("move-left"); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{0, 250, 500, 300}); a.frame != want {
+			t.Fatalf("move-left after external move frame = %+v; want %+v", a.frame, want)
+		}
+	})
+	t.Run("uncentered", func(t *testing.T) {
+		got := performAll(t, func(s *actionSession) { s.uncenteredDirectionalMove = true }, singleDisplay, "move-left")
+		expectFrames(t, "uncentered move-left", got, Rect{0, 100, 500, 300})
+	})
+	t.Run("setting off", func(t *testing.T) {
+		a := fakeState("a", start)
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		for i := 0; i < 2; i++ {
+			if err := s.Perform("move-left"); err != nil {
+				t.Fatal(err)
+			}
+			if want := (Rect{0, 250, 400, 300}); a.frame != want {
+				t.Fatalf("move-left with setting off frame = %+v; want %+v", a.frame, want)
+			}
+		}
+	})
+	t.Run("cycle monitor keeps precedence", func(t *testing.T) {
+		twoDisplays := []Display{
+			{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+			{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+		}
+		got := performAll(t, func(s *actionSession) { s.subsequentExecutionMode = SubsequentCycleMonitor }, twoDisplays, "move-left", "move-left")
+		expectFrames(t, "cycle-monitor move-left x2", got, Rect{0, 250, 500, 300}, Rect{1000, 250, 500, 300})
+	})
+}
+
 func TestCenteredDirectionalMoveDisabledInListener(t *testing.T) {
 	a := fakeState("a", Rect{120, 100, 400, 300})
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}

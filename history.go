@@ -23,6 +23,7 @@ type historyState struct {
 	preMaxFrame       Rect
 	preMaxValid       bool
 	halfCycleIndex    int
+	moveCycleIndex    int
 	cornerCycleIndex  int
 	cornerSubPosition int
 	cornerSubValid    bool
@@ -55,6 +56,9 @@ type actionSession struct {
 	// uncenteredDirectionalMove is the inverse of the centeredDirectionalMove
 	// setting, so a session built without settings keeps centering move-*.
 	uncenteredDirectionalMove bool
+	// resizeOnDirectionalMove makes move-* also resize along the move axis,
+	// cycling 1/2, 2/3, 1/3 on repeats. It defaults to false.
+	resizeOnDirectionalMove bool
 }
 
 // minimumWindowFractions returns the shrink minimum fractions for the
@@ -259,6 +263,17 @@ func (s *actionSession) Perform(action string) error {
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+		} else if s.resizeOnDirectionalMove && d.kind == kindMove {
+			if repeated {
+				state.moveCycleIndex = (state.moveCycleIndex + 1) % 3
+			} else {
+				state.moveCycleIndex = 0
+			}
+			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target = moveWindowResized(frame, bounds, d.direction, fractions[state.moveCycleIndex], !s.uncenteredDirectionalMove)
+			state.preMaxValid = false
+			state.halfCycleIndex = 0
 		} else {
 			target, err = s.staticPlacement(frame, ds, primary, action)
 			if err != nil {
