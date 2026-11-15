@@ -65,6 +65,24 @@ type actionSession struct {
 	centerHalfCycles bool
 }
 
+// newActionSession projects the validated shared settings snapshot into the
+// placement and repeat engine used by the listener and one-shot commands.
+func newActionSession(settings SettingsSnapshot) *actionSession {
+	return &actionSession{
+		repeatedMaximizeRestoresPrevious: settings.RepeatedMaximizeRestoresPrevious,
+		subsequentExecutionMode:          settings.SubsequentExecutionMode,
+		specifiedWidth:                   settings.SpecifiedWidth, specifiedHeight: settings.SpecifiedHeight,
+		almostMaximizeWidth: settings.AlmostMaximizeWidth, almostMaximizeHeight: settings.AlmostMaximizeHeight,
+		sizeOffset: settings.SizeOffset, widthStepSize: settings.WidthStepSize,
+		minimumWindowWidth: settings.MinimumWindowWidth, minimumWindowHeight: settings.MinimumWindowHeight,
+		minimumWindowConfigured: true, disableResizeCurtain: !settings.CurtainChangeSize,
+		smallerShrinksMaximizedHeight: settings.SmallerShrinksMaximizedHeight,
+		uncenteredDirectionalMove:     !settings.CenteredDirectionalMove,
+		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
+		centerHalfCycles:              settings.CenterHalfCycles,
+	}
+}
+
 // minimumWindowFractions returns the shrink minimum fractions for the
 // listener's shrinking actions. Sessions built without settings use 0.25.
 func (s *actionSession) minimumWindowFractions() (float64, float64) {
@@ -120,7 +138,11 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		return halfDoublePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, minW, minH), nil
 	}
 	if ok && d.kind == kindMove {
-		return moveWindowWithCentering(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.direction, !s.uncenteredDirectionalMove), nil
+		bounds := ds[BestDisplay(frame, ds, primary)].Visible
+		if s.resizeOnDirectionalMove {
+			return moveWindowResized(frame, bounds, d.direction, .5, !s.uncenteredDirectionalMove), nil
+		}
+		return moveWindowWithCentering(frame, bounds, d.direction, !s.uncenteredDirectionalMove), nil
 	}
 	if !ok || d.kind != kindSpecified {
 		return Placement(frame, ds, primary, action)

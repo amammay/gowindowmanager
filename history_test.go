@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+func TestConfiguredOneShotPlacementUsesSharedSettings(t *testing.T) {
+	settings := DefaultSettings()
+	settings.SpecifiedWidth = 900
+	settings.SpecifiedHeight = 700
+	displays := []Display{{Frame: Rect{Width: 2000, Height: 1200}, Visible: Rect{Width: 2000, Height: 1100}}}
+	got, err := newActionSession(settings).staticPlacement(Rect{Width: 100, Height: 100}, displays, 0, "specified")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Rect{X: 550, Y: 200, Width: 900, Height: 700}
+	if got != want {
+		t.Fatalf("configured one-shot specified = %+v, want %+v", got, want)
+	}
+}
+
 type fakeWindowState struct {
 	id       string
 	frame    Rect

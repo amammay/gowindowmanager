@@ -10,8 +10,9 @@ import (
 
 const CurrentSettingsVersion = 1
 
-// SettingsSnapshot is the validated configuration shared by the listener and
-// future settings readers. Its slices are owned by the snapshot.
+// SettingsSnapshot is the validated configuration shared by the listener,
+// one-shot CLI commands, and future settings readers. Its slices are owned by
+// the snapshot.
 type SettingsSnapshot struct {
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`

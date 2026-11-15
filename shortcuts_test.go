@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -333,7 +334,7 @@ func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string) error { return nil }, func(context.Context, listenerConfig, func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, func(error)) error {
 		started = true
 		return nil
 	})
@@ -354,7 +355,7 @@ func TestVersionedSettingsReachListenerSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string) error { return nil }, func(_ context.Context, settings listenerConfig, _ func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ func(error)) error {
 		started = true
 		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "A" || settings.Shortcuts[0].Action != "left-half" || settings.SubsequentExecutionMode != SubsequentResize {
 			t.Fatalf("listener received incorrect settings snapshot: %+v", settings)
@@ -405,6 +406,81 @@ func TestParseListenConfigArgs(t *testing.T) {
 	if _, _, _, err := parseCommand([]string{"listen", "--config"}); err == nil {
 		t.Fatal("expected malformed config args to fail")
 	}
+	cmd, path, help, err = parseCommand([]string{"specified", "--config", "/tmp/settings.json"})
+	if err != nil || help || cmd != "specified" || path != "/tmp/settings.json" {
+		t.Fatalf("one-shot config got %q %q %v %v", cmd, path, help, err)
+	}
+	if _, _, _, err := parseCommand([]string{"actions", "--config", "/tmp/settings.json"}); err == nil {
+		t.Fatal("actions must not accept a settings file")
+	}
+}
+
+func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
+	writeConfig := func(contents string) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "settings.json")
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	t.Run("versioned settings reach action", func(t *testing.T) {
+		path := writeConfig(`{"version":1,"specifiedWidth":900,"specifiedHeight":700,"subsequentExecutionMode":"resize"}`)
+		called := false
+		err := execute([]string{"specified", "--config", path}, io.Discard, io.Discard, func(action string, settings SettingsSnapshot) error {
+			called = true
+			if action != "specified" || settings.SpecifiedWidth != 900 || settings.SpecifiedHeight != 700 || settings.SubsequentExecutionMode != SubsequentResize {
+				t.Fatalf("action=%q settings=%+v", action, settings)
+			}
+			return nil
+		}, nil)
+		if err != nil || !called {
+			t.Fatalf("execute err=%v actionCalled=%v", err, called)
+		}
+	})
+
+	t.Run("legacy settings reach action", func(t *testing.T) {
+		path := writeConfig(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`)
+		called := false
+		err := execute([]string{"left-half", "--config", path}, io.Discard, io.Discard, func(_ string, settings SettingsSnapshot) error {
+			called = true
+			if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half" {
+				t.Fatalf("settings=%+v", settings)
+			}
+			return nil
+		}, nil)
+		if err != nil || !called {
+			t.Fatalf("execute err=%v actionCalled=%v", err, called)
+		}
+	})
+
+	t.Run("invalid config prevents action", func(t *testing.T) {
+		path := writeConfig(`{"version":1,"specifiedWidth":null}`)
+		called := false
+		err := execute([]string{"specified", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error {
+			called = true
+			return nil
+		}, nil)
+		if err == nil || called {
+			t.Fatalf("execute err=%v actionCalled=%v", err, called)
+		}
+	})
+
+	t.Run("no config preserves default action settings", func(t *testing.T) {
+		called := false
+		err := execute([]string{"right"}, io.Discard, io.Discard, func(action string, settings SettingsSnapshot) error {
+			called = true
+			defaults := DefaultSettings()
+			if action != "right" || settings.SpecifiedWidth != defaults.SpecifiedWidth || settings.SizeOffset != defaults.SizeOffset || settings.SubsequentExecutionMode != SubsequentNone {
+				t.Fatalf("action=%q settings=%+v defaults=%+v", action, settings, defaults)
+			}
+			return nil
+		}, nil)
+		if err != nil || !called {
+			t.Fatalf("execute err=%v actionCalled=%v", err, called)
+		}
+	})
 }
 
 func TestMinimumWindowSettingsDecoding(t *testing.T) {

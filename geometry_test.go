@@ -578,3 +578,26 @@ func TestMoveWindowWithCentering(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultSettingsPreserveOneShotPlacementCatalogue(t *testing.T) {
+	window := Rect{X: 40, Y: 70, Width: 800, Height: 600}
+	displays := []Display{
+		{Frame: Rect{X: 0, Y: 0, Width: 1920, Height: 1080}, Visible: Rect{X: 0, Y: 24, Width: 1920, Height: 1056}},
+		{Frame: Rect{X: -1280, Y: 0, Width: 1280, Height: 1024}, Visible: Rect{X: -1280, Y: 0, Width: 1280, Height: 1000}},
+	}
+	session := newActionSession(DefaultSettings())
+	for _, definition := range actionDefinitions {
+		got, err := session.staticPlacement(window, displays, 0, definition.Name)
+		legacy, legacyErr := Placement(window, displays, 0, definition.Name)
+		if (err != nil) != (legacyErr != nil) || (err != nil && err.Error() != legacyErr.Error()) {
+			t.Errorf("default configured placement for %q error = %v, legacy error = %v", definition.Name, err, legacyErr)
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		if got != legacy {
+			t.Errorf("default configured placement for %q = %+v, want legacy %+v", definition.Name, got, legacy)
+		}
+	}
+}
