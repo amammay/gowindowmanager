@@ -3,6 +3,9 @@
 #import <Carbon/Carbon.h>
 #include "native_darwin.h"
 #include <math.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -40,9 +43,9 @@ int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *er
     }
 }
 
-int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, char *err, int errlen) {
+int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
-        if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
+        if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
         bundleID[0] = '\0';
         *bundleIDAvailable = false;
         if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
@@ -63,6 +66,7 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
         NSRect original;
         if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return -1; }
         out->x=original.origin.x; out->y=original.origin.y; out->w=original.size.width; out->h=original.size.height;
+        *processID = (int)app.processIdentifier;
         *handle=(void *)win; // CopyAttributeValue returned a retained reference.
         return 0;
     }
@@ -92,6 +96,73 @@ int rg_focused_apply(void *handle, RGRect target, RGRect *actualOut, char *err, 
 }
 void rg_focused_close(void *handle) { if (handle) CFRelease((CFTypeRef)handle); }
 bool rg_focused_equal(void *a, void *b) { return a && b && CFEqual((CFTypeRef)a, (CFTypeRef)b); }
+
+static bool axBoolValue(AXUIElementRef element, CFStringRef attribute, bool *value) {
+    CFTypeRef raw = NULL;
+    if (!readValue(element, attribute, &raw)) return false;
+    bool ok = CFGetTypeID(raw) == CFBooleanGetTypeID();
+    if (ok) *value = CFBooleanGetValue((CFBooleanRef)raw);
+    CFRelease(raw);
+    return ok;
+}
+
+int rg_app_windows_open(int processID, RGWindowInfo **outWindows, int *outCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (!outWindows || !outCount || processID <= 0) { seterr(err, errlen, "invalid application window enumeration request"); return -1; }
+        *outWindows = NULL; *outCount = 0;
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)processID);
+        if (!app) { seterr(err, errlen, "could not open focused application Accessibility object"); return -1; }
+        CFTypeRef rawWindows = NULL;
+        if (!readValue(app, kAXWindowsAttribute, &rawWindows) || CFGetTypeID(rawWindows) != CFArrayGetTypeID()) {
+            if (rawWindows) CFRelease(rawWindows);
+            CFRelease(app);
+            seterr(err, errlen, "focused application window list is unavailable");
+            return -1;
+        }
+        CFArrayRef elements = (CFArrayRef)rawWindows;
+        CFIndex elementCount = CFArrayGetCount(elements);
+        if (elementCount < 0 || elementCount > INT_MAX || (size_t)elementCount > SIZE_MAX / sizeof(RGWindowInfo)) {
+            CFRelease(elements); CFRelease(app);
+            seterr(err, errlen, "focused application has too many windows to enumerate safely");
+            return -1;
+        }
+        RGWindowInfo *windows = elementCount ? calloc((size_t)elementCount, sizeof(*windows)) : NULL;
+        if (elementCount && !windows) {
+            CFRelease(elements); CFRelease(app);
+            seterr(err, errlen, "could not allocate focused application window records");
+            return -1;
+        }
+        int count = 0;
+        for (CFIndex i = 0; i < elementCount; i++) {
+            AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
+            if (!window || CFGetTypeID(window) != AXUIElementGetTypeID()) continue;
+            CFTypeRef role = NULL, subrole = NULL;
+            bool roleOK = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
+            if (role) CFRelease(role);
+            if (!roleOK) continue;
+            if (readValue(window, kAXSubroleAttribute, &subrole)) {
+                bool excluded = CFEqual(subrole, CFSTR("AXSheet")) || CFEqual(subrole, CFSTR("AXSystemDialog"));
+                CFRelease(subrole);
+                if (excluded) continue;
+            }
+            bool flag = false;
+            if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) continue;
+            if (axBoolValue(window, CFSTR("AXHidden"), &flag) && flag) continue;
+            if (axBoolValue(window, CFSTR("AXFullScreen"), &flag) && flag) continue;
+            NSRect frame;
+            if (!readRect(window, &frame) || frame.size.width <= 0 || frame.size.height <= 0) continue;
+            CFRetain(window);
+            windows[count].handle = (void *)window;
+            windows[count].frame = (RGRect){frame.origin.x, frame.origin.y, frame.size.width, frame.size.height};
+            count++;
+        }
+        CFRelease(elements); CFRelease(app);
+        *outWindows = windows; *outCount = count;
+        return 0;
+    }
+}
+void rg_app_windows_records_free(RGWindowInfo *windows) { free(windows); }
+
 
 static EventHandlerRef hotkeyHandler;
 static EventHotKeyRef hotkeyRefs[32];

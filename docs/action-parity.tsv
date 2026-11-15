@@ -130,7 +130,7 @@ cascade-all	pending	[#11](https://github.com/amammay/gowindowmanager/issues/11)
 left-todo	pending	[#15](https://github.com/amammay/gowindowmanager/issues/15)
 right-todo	pending	[#15](https://github.com/amammay/gowindowmanager/issues/15)
 cascade-active-app	pending	[#11](https://github.com/amammay/gowindowmanager/issues/11)
-tile-active-app	pending	[#11](https://github.com/amammay/gowindowmanager/issues/11)
+tile-active-app	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); focused-app windows on focused display, AX-order layout, basic eligibility
 display-one	implemented	placement (PARITY.md §Evidence)
 display-two	implemented	placement (PARITY.md §Evidence)
 display-three	implemented	placement (PARITY.md §Evidence)
