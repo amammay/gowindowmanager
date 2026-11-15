@@ -36,6 +36,74 @@ func TestDecodeAndNormalizeShortcutConfig(t *testing.T) {
 	}
 }
 
+func TestVersionedShortcutActionGroups(t *testing.T) {
+	got, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":[" left ","RIGHT"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortcut := got.Shortcuts[0]
+	if shortcut.Action != "" || strings.Join(shortcut.Actions, ",") != "left-half,right-half" {
+		t.Fatalf("normalized action group = %+v", shortcut)
+	}
+	if got := shortcutActionList(shortcut); strings.Join(got, ",") != "left-half,right-half" {
+		t.Fatalf("shortcut action list = %v", got)
+	}
+	encoded, err := EncodeSettings(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
+	if err != nil || strings.Join(decoded.Shortcuts[0].Actions, ",") != "left-half,right-half" {
+		t.Fatalf("action group round trip = %+v, err=%v", decoded.Shortcuts, err)
+	}
+
+	for _, input := range []string{
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":null,"actions":["left","right"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"","actions":["left","right"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":null}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":["right"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":[]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":[]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","left-half"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","unknown"]}]}`,
+	} {
+		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+			t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+		}
+	}
+	legacy := `{"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","right"]}]}`
+	if _, err := DecodeSettings(strings.NewReader(legacy)); err == nil || !strings.Contains(err.Error(), "versioned settings") {
+		t.Fatalf("legacy action group error = %v; want versioned-settings error", err)
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`)); err == nil {
+		t.Fatal("legacy config accepted an actions field")
+	}
+	if _, err := validateShortcuts([]Shortcut{
+		{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}},
+		{Key: "a", Modifiers: []string{"cmd"}, Actions: []string{"center-half", "maximize"}},
+	}); err == nil {
+		t.Fatal("two action groups with the same chord were accepted")
+	}
+}
+
+func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
+	path := t.TempDir() + "/invalid.json"
+	if err := os.WriteFile(path, []byte(`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":["right"]}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	listens := 0
+	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, func(error)) error {
+		listens++
+		return nil
+	})
+	if err == nil || listens != 0 {
+		t.Fatalf("error=%v listener starts=%d; want rejected before listener starts", err, listens)
+	}
+}
+
 func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 	for n, wantCode := range map[string]uint32{
 		"F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60,

@@ -101,7 +101,7 @@ func main() {
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		defer session.Close()
-		return runListener(ctx, newHotkeySource(config.Shortcuts), session.Perform, report)
+		return runListener(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)

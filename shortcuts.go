@@ -11,7 +11,8 @@ import (
 type Shortcut struct {
 	Key       string   `json:"key"`
 	Modifiers []string `json:"modifiers"`
-	Action    string   `json:"action"`
+	Action    string   `json:"action,omitempty"`
+	Actions   []string `json:"actions,omitempty"`
 }
 
 type SubsequentExecutionMode string
@@ -121,6 +122,10 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 		if canonical == "" {
 			return nil, fmt.Errorf("shortcut %d: unsupported key %q", i+1, s.Key)
 		}
+		actions, err := normalizeShortcutActions(s, i+1)
+		if err != nil {
+			return nil, err
+		}
 		mods := map[string]bool{}
 		for _, raw := range s.Modifiers {
 			m := strings.ToLower(strings.TrimSpace(raw))
@@ -149,24 +154,59 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 				ordered = append(ordered, m)
 			}
 		}
-		action := strings.ToLower(strings.TrimSpace(s.Action))
+		combo := strings.Join(ordered, "+") + "+" + canonical
+		if seen[combo] {
+			return nil, fmt.Errorf("shortcut %d: duplicate shortcut %s", i+1, combo)
+		}
+		seen[combo] = true
+		if len(actions) == 1 {
+			out[i] = Shortcut{Key: canonical, Modifiers: ordered, Action: actions[0]}
+		} else {
+			out[i] = Shortcut{Key: canonical, Modifiers: ordered, Actions: actions}
+		}
+	}
+	return out, nil
+}
+
+func normalizeShortcutActions(s Shortcut, shortcutNumber int) ([]string, error) {
+	if s.Action != "" && s.Actions != nil {
+		return nil, fmt.Errorf("shortcut %d: action and actions are mutually exclusive", shortcutNumber)
+	}
+	rawActions := s.Actions
+	if rawActions == nil {
+		if strings.TrimSpace(s.Action) == "" {
+			return nil, fmt.Errorf("shortcut %d: action is required", shortcutNumber)
+		}
+		rawActions = []string{s.Action}
+	} else if len(rawActions) < 2 || len(rawActions) > 32 {
+		return nil, fmt.Errorf("shortcut %d: actions must contain between 2 and 32 entries", shortcutNumber)
+	}
+	seen := map[string]bool{}
+	actions := make([]string, len(rawActions))
+	for i, raw := range rawActions {
+		action := strings.ToLower(strings.TrimSpace(raw))
 		def, ok := LookupAction(action)
 		if action == "restore" {
 			ok = true
 			def.Name = "restore"
 		}
 		if !ok {
-			return nil, fmt.Errorf("shortcut %d: invalid action %q", i+1, s.Action)
+			return nil, fmt.Errorf("shortcut %d: invalid action %q", shortcutNumber, raw)
 		}
-		action = def.Name
-		combo := strings.Join(ordered, "+") + "+" + canonical
-		if seen[combo] {
-			return nil, fmt.Errorf("shortcut %d: duplicate shortcut %s", i+1, combo)
+		if seen[def.Name] {
+			return nil, fmt.Errorf("shortcut %d: duplicate action %q in cycle", shortcutNumber, def.Name)
 		}
-		seen[combo] = true
-		out[i] = Shortcut{Key: canonical, Modifiers: ordered, Action: action}
+		seen[def.Name] = true
+		actions[i] = def.Name
 	}
-	return out, nil
+	return actions, nil
+}
+
+func shortcutActionList(s Shortcut) []string {
+	if len(s.Actions) > 0 {
+		return append([]string(nil), s.Actions...)
+	}
+	return []string{s.Action}
 }
 
 func carbonShortcutValues(shortcuts []Shortcut) ([]uint32, []uint32) {
