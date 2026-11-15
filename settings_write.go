@@ -1,0 +1,100 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
+
+// renameSettingsFile is the rename used to publish a settings temp file. It is
+// a variable so tests can force the failure path.
+var renameSettingsFile = os.Rename
+
+// versionedSettingsDocument is the on-disk shape emitted by EncodeSettings.
+// Field order matches the documented versioned settings layout.
+type versionedSettingsDocument struct {
+	Version                          int                     `json:"version"`
+	Shortcuts                        []Shortcut              `json:"shortcuts"`
+	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
+	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
+}
+
+// EncodeSettings validates settings and returns the versioned, indented JSON
+// document that DecodeSettings accepts. Invalid snapshots are rejected.
+func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
+	valid, err := validateSettings(settings)
+	if err != nil {
+		return nil, err
+	}
+	doc := versionedSettingsDocument{
+		Version:                          CurrentSettingsVersion,
+		Shortcuts:                        valid.Shortcuts,
+		RepeatedMaximizeRestoresPrevious: valid.RepeatedMaximizeRestoresPrevious,
+		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
+	}
+	data, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode settings: %w", err)
+	}
+	return append(data, '\n'), nil
+}
+
+// WriteSettingsFile atomically replaces path with the encoded settings. The
+// encoding is validated before the filesystem is touched. An existing file keeps
+// its permission bits; a new file is created with 0o600.
+func WriteSettingsFile(path string, settings SettingsSnapshot) error {
+	data, err := EncodeSettings(settings)
+	if err != nil {
+		return err
+	}
+	mode := fs.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	dir, base := filepath.Dir(path), filepath.Base(path)
+	tmp, err := os.CreateTemp(dir, "."+base+".*.tmp")
+	if err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	tmpName := tmp.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tmp.Close()
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	if err := renameSettingsFile(tmpName, path); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
+	committed = true
+	syncSettingsDir(dir)
+	return nil
+}
+
+// syncSettingsDir makes the rename durable on a best-effort basis.
+func syncSettingsDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	defer d.Close()
+	_ = d.Sync()
+}
