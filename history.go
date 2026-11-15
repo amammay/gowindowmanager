@@ -35,6 +35,25 @@ type actionSession struct {
 	states                           []*historyState
 	repeatedMaximizeRestoresPrevious bool
 	subsequentExecutionMode          SubsequentExecutionMode
+	specifiedWidth, specifiedHeight  float64
+}
+
+// staticPlacement computes the target for an ordinary placement. The
+// specified action uses this session's configured size; zero fields (sessions
+// built without settings) fall back to the defaults.
+func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
+	if d, ok := LookupAction(action); !ok || d.kind != kindSpecified {
+		return Placement(frame, ds, primary, action)
+	}
+	defaults := DefaultSettings()
+	width, height := s.specifiedWidth, s.specifiedHeight
+	if width <= 0 {
+		width = defaults.SpecifiedWidth
+	}
+	if height <= 0 {
+		height = defaults.SpecifiedHeight
+	}
+	return specifiedRect(ds[BestDisplay(frame, ds, primary)].Visible, width, height), nil
 }
 
 func (s *actionSession) Close() {
@@ -166,7 +185,7 @@ func (s *actionSession) Perform(action string) error {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 		} else {
-			target, err = Placement(frame, ds, primary, action)
+			target, err = s.staticPlacement(frame, ds, primary, action)
 			if err != nil {
 				if idx < 0 {
 					state.window.Close()
@@ -280,7 +299,7 @@ func oppositeHalf(action string) string {
 	return ""
 }
 func cycleMonitorEligible(d ActionDefinition) bool {
-	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize
+	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize && d.kind != kindSpecified
 }
 func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Rect {
 	switch action {

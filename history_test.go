@@ -886,3 +886,68 @@ func TestResizeModeCyclesCornerWidthsAnchoredAtEachCorner(t *testing.T) {
 		})
 	}
 }
+
+func TestSpecifiedUsesConfiguredSizeAndRestores(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	s.specifiedWidth, s.specifiedHeight = 1200, 800
+	defer s.Close()
+	if err := s.Perform("specified"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{360, 153, 1200, 800}); a.frame != want {
+		t.Fatalf("configured specified frame = %+v; want %+v", a.frame, want)
+	}
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{10, 10, 20, 20}); a.frame != want {
+		t.Fatalf("restored frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestSpecifiedZeroSessionUsesDefaults(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a"},
+		displayList: []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}},
+	}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("specified"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{120, 28, 1680, 1050}); a.frame != want {
+		t.Fatalf("default specified frame = %+v; want %+v", a.frame, want)
+	}
+}
+
+func TestSpecifiedIsNotCycledByMonitorMode(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{
+		states: map[string]*fakeWindowState{"a": a},
+		next:   []string{"a", "a"},
+		displayList: []Display{
+			{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+			{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+		},
+	}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.specifiedWidth, s.specifiedHeight = 500, .5
+	defer s.Close()
+	for i := 0; i < 2; i++ {
+		if err := s.Perform("specified"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := (Rect{250, 200, 500, 400}); a.frame != want {
+		t.Fatalf("repeated specified frame = %+v; want %+v on the same display", a.frame, want)
+	}
+}

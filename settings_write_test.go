@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -62,6 +63,8 @@ func customSettings() SettingsSnapshot {
 		},
 		RepeatedMaximizeRestoresPrevious: true,
 		SubsequentExecutionMode:          SubsequentResize,
+		SpecifiedWidth:                   1200,
+		SpecifiedHeight:                  .75,
 	}
 }
 
@@ -107,19 +110,41 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 4 {
-		t.Errorf("encoded settings have %d keys; want 4: %s", len(keys), data)
+	if len(keys) != 6 {
+		t.Errorf("encoded settings have %d keys; want 6: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
 	}
 	if !strings.Contains(string(data), "\n  \"version\": 1,") {
 		t.Errorf("encoded settings not 2-space indented: %s", data)
+	}
+}
+
+func withSpecified(s SettingsSnapshot, width, height float64) SettingsSnapshot {
+	s.SpecifiedWidth, s.SpecifiedHeight = width, height
+	return s
+}
+
+func TestValidateSettingsNamesInvalidSpecifiedField(t *testing.T) {
+	for _, tc := range []struct {
+		field    string
+		settings SettingsSnapshot
+	}{
+		{"specifiedWidth", withSpecified(DefaultSettings(), 0, 1050)},
+		{"specifiedHeight", withSpecified(DefaultSettings(), 1680, -1)},
+		{"specifiedWidth", withSpecified(DefaultSettings(), math.NaN(), 1050)},
+		{"specifiedHeight", withSpecified(DefaultSettings(), 1680, math.Inf(-1))},
+	} {
+		_, err := validateSettings(tc.settings)
+		if err == nil || !strings.Contains(err.Error(), tc.field) {
+			t.Errorf("validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+		}
 	}
 }
 
@@ -132,6 +157,10 @@ func TestEncodeSettingsRejectsInvalidSnapshots(t *testing.T) {
 		{"unsupported mode", SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}},
 		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
 		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
+		{"zero width", withSpecified(DefaultSettings(), 0, 1050)},
+		{"negative height", withSpecified(DefaultSettings(), 1680, -1)},
+		{"infinite width", withSpecified(DefaultSettings(), math.Inf(1), 1050)},
+		{"NaN height", withSpecified(DefaultSettings(), 1680, math.NaN())},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := EncodeSettings(tc.settings); err == nil {

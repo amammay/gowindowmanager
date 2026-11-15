@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 )
 
 const CurrentSettingsVersion = 1
@@ -15,6 +16,10 @@ type SettingsSnapshot struct {
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
+	// SpecifiedWidth and SpecifiedHeight configure the specified action. A value
+	// <= 1 is a fraction of the visible frame; larger values are points.
+	SpecifiedWidth  float64 `json:"specifiedWidth"`
+	SpecifiedHeight float64 `json:"specifiedHeight"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -23,6 +28,8 @@ func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
 		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half"}, {"Right", []string{"Control", "Option"}, "right-half"}, {"Return", []string{"Control", "Option"}, "maximize"}},
 		SubsequentExecutionMode: SubsequentNone,
+		SpecifiedWidth:          1680,
+		SpecifiedHeight:         1050,
 	}
 }
 
@@ -31,6 +38,8 @@ type settingsDocument struct {
 	Shortcuts                        json.RawMessage `json:"shortcuts"`
 	RepeatedMaximizeRestoresPrevious json.RawMessage `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          json.RawMessage `json:"subsequentExecutionMode"`
+	SpecifiedWidth                   json.RawMessage `json:"specifiedWidth"`
+	SpecifiedHeight                  json.RawMessage `json:"specifiedHeight"`
 }
 
 type legacySettingsValues struct {
@@ -101,7 +110,34 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.SubsequentExecutionMode = SubsequentExecutionMode(mode)
 	}
+	if len(doc.SpecifiedWidth) > 0 {
+		value, err := decodeSpecifiedDimension("specifiedWidth", doc.SpecifiedWidth)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SpecifiedWidth = value
+	}
+	if len(doc.SpecifiedHeight) > 0 {
+		value, err := decodeSpecifiedDimension("specifiedHeight", doc.SpecifiedHeight)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SpecifiedHeight = value
+	}
 	return validateSettings(settings)
+}
+
+// decodeSpecifiedDimension requires a JSON number. Explicit null is rejected,
+// matching the other versioned scalar fields; omitting the key selects the default.
+func decodeSpecifiedDimension(name string, raw json.RawMessage) (float64, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return 0, fmt.Errorf("%s must be a number", name)
+	}
+	var value float64
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return 0, fmt.Errorf("invalid %s: %w", name, err)
+	}
+	return value, nil
 }
 
 func decodeLegacySettings(data []byte) (SettingsSnapshot, error) {
@@ -175,5 +211,16 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.Shortcuts = shortcuts
+	for _, dim := range []struct {
+		name  string
+		value float64
+	}{{"specifiedWidth", settings.SpecifiedWidth}, {"specifiedHeight", settings.SpecifiedHeight}} {
+		if math.IsNaN(dim.value) || math.IsInf(dim.value, 0) {
+			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", dim.name)
+		}
+		if dim.value <= 0 {
+			return SettingsSnapshot{}, fmt.Errorf("%s must be greater than zero", dim.name)
+		}
+	}
 	return settings, nil
 }
