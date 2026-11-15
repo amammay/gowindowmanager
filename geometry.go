@@ -552,6 +552,16 @@ func centeredBand(f Rect, axis int, fraction float64) Rect {
 	return Rect{f.X, f.Y + math.Round((f.Height-h)/2), f.Width, h}
 }
 
+// centerHalfCycleRect is Rectangle's CenterHalfCalculation for one cycle
+// size: a centered band covering fraction of the visible frame, along the
+// width on a landscape frame and along the height otherwise.
+func centerHalfCycleRect(f Rect, fraction float64) Rect {
+	if f.Width > f.Height {
+		return centeredBand(f, 0, fraction)
+	}
+	return centeredBand(f, 1, fraction)
+}
+
 func band(f Rect, axis, count, index int, span float64) Rect {
 	length := f.Width
 	if axis == 1 {

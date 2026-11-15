@@ -16,18 +16,19 @@ type historyWindow interface {
 }
 
 type historyState struct {
-	window            historyWindow
-	restoreFrame      Rect
-	lastFrame         Rect
-	lastAction        string
-	preMaxFrame       Rect
-	preMaxValid       bool
-	halfCycleIndex    int
-	moveCycleIndex    int
-	cornerCycleIndex  int
-	cornerSubPosition int
-	cornerSubValid    bool
-	lastSubPosition   string
+	window               historyWindow
+	restoreFrame         Rect
+	lastFrame            Rect
+	lastAction           string
+	preMaxFrame          Rect
+	preMaxValid          bool
+	halfCycleIndex       int
+	moveCycleIndex       int
+	centerHalfCycleIndex int
+	cornerCycleIndex     int
+	cornerSubPosition    int
+	cornerSubValid       bool
+	lastSubPosition      string
 	// constrainedFrame is the frame our last failed, app-constrained write left
 	// this window at; constrainedValid is false when no such write is pending.
 	constrainedFrame Rect
@@ -59,6 +60,9 @@ type actionSession struct {
 	// resizeOnDirectionalMove makes move-* also resize along the move axis,
 	// cycling 1/2, 2/3, 1/3 on repeats. It defaults to false.
 	resizeOnDirectionalMove bool
+	// centerHalfCycles makes a repeated center-half cycle 1/2, 2/3, 1/3 of the
+	// visible frame. It defaults to false.
+	centerHalfCycles bool
 }
 
 // minimumWindowFractions returns the shrink minimum fractions for the
@@ -252,6 +256,7 @@ func (s *actionSession) Perform(action string) error {
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
 			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, state)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
+			state.centerHalfCycleIndex = 0
 			ordered := OrderedDisplays(ds)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
@@ -272,6 +277,17 @@ func (s *actionSession) Perform(action string) error {
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target = moveWindowResized(frame, bounds, d.direction, fractions[state.moveCycleIndex], !s.uncenteredDirectionalMove)
+			state.preMaxValid = false
+			state.halfCycleIndex = 0
+		} else if s.centerHalfCycles && action == "center-half" {
+			if repeated {
+				state.centerHalfCycleIndex = (state.centerHalfCycleIndex + 1) % 3
+			} else {
+				state.centerHalfCycleIndex = 0
+			}
+			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target = centerHalfCycleRect(bounds, fractions[state.centerHalfCycleIndex])
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
 		} else {

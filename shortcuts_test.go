@@ -537,6 +537,54 @@ func TestResizeOnDirectionalMoveSettingDecoding(t *testing.T) {
 	})
 }
 
+func TestCenterHalfCyclesSettingDecoding(t *testing.T) {
+	t.Run("versioned true", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centerHalfCycles":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CenterHalfCycles {
+			t.Fatal("centerHalfCycles = false; want true")
+		}
+	})
+	t.Run("versioned omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CenterHalfCycles {
+			t.Fatal("centerHalfCycles omitted = true; want false")
+		}
+	})
+	t.Run("legacy omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CenterHalfCycles {
+			t.Fatal("legacy centerHalfCycles = true; want false")
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, input := range []string{`{"version":1,"centerHalfCycles":null}`, `{"version":1,"centerHalfCycles":"yes"}`, `{"version":1,"centerHalfCycles":1}`} {
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil || !strings.Contains(err.Error(), "centerHalfCycles") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning centerHalfCycles", input, err)
+			}
+		}
+	})
+	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
+		if _, err := DecodeSettings(strings.NewReader(`{"centerHalfCycles":true}`)); err == nil {
+			t.Fatal("legacy centerHalfCycles succeeded; want legacy rejection")
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		if DefaultSettings().CenterHalfCycles {
+			t.Fatal("DefaultSettings centerHalfCycles = true; want false")
+		}
+	})
+}
+
 func TestCenteredDirectionalMoveSettingDecoding(t *testing.T) {
 	t.Run("versioned false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centeredDirectionalMove":false}`))

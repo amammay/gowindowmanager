@@ -478,6 +478,33 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 	}
 }
 
+func TestCenterHalfCycleRect(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		f        Rect
+		fraction float64
+		want     Rect
+	}{
+		{"landscape half", Rect{0, 0, 1000, 800}, 0.5, Rect{250, 0, 500, 800}},
+		{"landscape two thirds", Rect{0, 0, 1000, 800}, 2.0 / 3, Rect{167, 0, 667, 800}},
+		{"landscape one third", Rect{0, 0, 1000, 800}, 1.0 / 3, Rect{334, 0, 333, 800}},
+		{"portrait half", Rect{0, 0, 800, 1000}, 0.5, Rect{0, 250, 800, 500}},
+		{"portrait two thirds", Rect{0, 0, 800, 1000}, 2.0 / 3, Rect{0, 167, 800, 667}},
+		{"portrait one third", Rect{0, 0, 800, 1000}, 1.0 / 3, Rect{0, 334, 800, 333}},
+		{"square uses height", Rect{0, 0, 900, 900}, 2.0 / 3, Rect{0, 150, 900, 600}},
+		{"negative origin odd half", Rect{-1001, -200, 1001, 801}, 0.5, Rect{-751, -200, 501, 801}},
+		{"negative origin odd two thirds", Rect{-1001, -200, 1001, 801}, 2.0 / 3, Rect{-834, -200, 667, 801}},
+		{"negative origin odd one third", Rect{-1001, -200, 1001, 801}, 1.0 / 3, Rect{-667, -200, 334, 801}},
+		{"offset origin two thirds", Rect{100, 50, 1440, 875}, 2.0 / 3, Rect{340, 50, 960, 875}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := centerHalfCycleRect(tc.f, tc.fraction); got != tc.want {
+				t.Fatalf("centerHalfCycleRect(%+v, %v) = %+v; want %+v", tc.f, tc.fraction, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestMoveWindowResized(t *testing.T) {
 	bounds := Rect{0, 0, 1000, 800}
 	base := Rect{120, 100, 400, 300}
