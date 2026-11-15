@@ -39,6 +39,14 @@ type SettingsSnapshot struct {
 	// [0, 1] selects 0.25.
 	MinimumWindowWidth  float64 `json:"minimumWindowWidth"`
 	MinimumWindowHeight float64 `json:"minimumWindowHeight"`
+	// CurtainChangeSize keeps a window pinned to the screen edges it touches
+	// while the larger/smaller resize actions run in the listener. As upstream,
+	// it is enabled unless explicitly set to false.
+	CurtainChangeSize bool `json:"curtainChangeSize"`
+	// SmallerShrinksMaximizedHeight lets the listener's smaller action shrink
+	// the height of a window pinned to the top and bottom edges, as
+	// smaller-height always does. It defaults to false.
+	SmallerShrinksMaximizedHeight bool `json:"smallerShrinksMaximizedHeight"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -52,6 +60,7 @@ func DefaultSettings() SettingsSnapshot {
 		WidthStepSize:           30,
 		MinimumWindowWidth:      0.25,
 		MinimumWindowHeight:     0.25,
+		CurtainChangeSize:       true,
 	}
 }
 
@@ -68,6 +77,8 @@ type settingsDocument struct {
 	WidthStepSize                    json.RawMessage `json:"widthStepSize"`
 	MinimumWindowWidth               json.RawMessage `json:"minimumWindowWidth"`
 	MinimumWindowHeight              json.RawMessage `json:"minimumWindowHeight"`
+	CurtainChangeSize                json.RawMessage `json:"curtainChangeSize"`
+	SmallerShrinksMaximizedHeight    json.RawMessage `json:"smallerShrinksMaximizedHeight"`
 }
 
 type legacySettingsValues struct {
@@ -194,7 +205,34 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.MinimumWindowHeight = value
 	}
+	if len(doc.CurtainChangeSize) > 0 {
+		value, err := decodeBool("curtainChangeSize", doc.CurtainChangeSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CurtainChangeSize = value
+	}
+	if len(doc.SmallerShrinksMaximizedHeight) > 0 {
+		value, err := decodeBool("smallerShrinksMaximizedHeight", doc.SmallerShrinksMaximizedHeight)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SmallerShrinksMaximizedHeight = value
+	}
 	return validateSettings(settings)
+}
+
+// decodeBool requires a JSON boolean. Explicit null is rejected; omitting the
+// key selects the default.
+func decodeBool(name string, raw json.RawMessage) (bool, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return false, fmt.Errorf("%s must be a boolean", name)
+	}
+	var value bool
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return false, fmt.Errorf("invalid %s: %w", name, err)
+	}
+	return value, nil
 }
 
 // decodeNumber requires a JSON number. Explicit null is rejected,

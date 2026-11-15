@@ -328,6 +328,14 @@ func resizePlacementWithSteps(w, bounds Rect, action string, sizeStep, widthStep
 // resizePlacementWithMinimums is resizePlacementWithSteps with the shrink
 // minimum given as width and height fractions of the visible bounds.
 func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction float64) Rect {
+	return resizePlacementWithCurtain(w, bounds, action, sizeStep, widthStep, minWidthFraction, minHeightFraction, true, false)
+}
+
+// resizePlacementWithCurtain is resizePlacementWithMinimums with Rectangle's
+// curtainChangeSize and smallerShrinksMaximizedHeight preferences. When curtain
+// is false no edge pinning is applied. When smallerShrinksMaximizedHeight is
+// true, smaller skips the top/bottom edge curtain like smaller-height does.
+func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction float64, curtain, smallerShrinksMaximizedHeight bool) Rect {
 	r := w
 	widthOffset, heightOffset := 0.0, 0.0
 	switch action {
@@ -351,16 +359,18 @@ func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthS
 	} else if widthOffset != 0 {
 		r.Width = w.Width + widthOffset
 		r.X = w.X - math.Floor(widthOffset/2)
-		left, right := atEdge(w.X-bounds.X), atEdge(w.maxX()-bounds.maxX())
-		if right {
-			r.X = bounds.maxX() - r.Width
+		if curtain {
+			left, right := atEdge(w.X-bounds.X), atEdge(w.maxX()-bounds.maxX())
+			if right {
+				r.X = bounds.maxX() - r.Width
+				if left {
+					r.Width = max(1, bounds.Width)
+					r.X = bounds.X
+				}
+			}
 			if left {
-				r.Width = max(1, bounds.Width)
 				r.X = bounds.X
 			}
-		}
-		if left {
-			r.X = bounds.X
 		}
 		if r.Width >= bounds.Width {
 			r.Width = bounds.Width
@@ -373,7 +383,7 @@ func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthS
 		r.Height = w.Height + heightOffset
 		r.Y = w.Y - math.Floor(heightOffset/2)
 		top, bottom := atEdge(w.Y-bounds.Y), atEdge(w.maxY()-bounds.maxY())
-		heightCurtain := action != "smaller-height"
+		heightCurtain := curtain && action != "smaller-height" && !(smallerShrinksMaximizedHeight && action == "smaller")
 		if heightCurtain && top {
 			r.Y = bounds.Y
 			if bottom {

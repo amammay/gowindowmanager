@@ -432,3 +432,48 @@ func TestResizePlacementDefaultStepsUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestResizePlacementWithCurtain(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	for _, tc := range []struct {
+		name      string
+		window    Rect
+		action    string
+		curtain   bool
+		shrinkMax bool
+		want      Rect
+	}{
+		{"smaller pinned top and bottom keeps height", Rect{0, 0, 500, 800}, "smaller", true, false, Rect{0, 0, 470, 800}},
+		{"smaller flag shrinks pinned height", Rect{0, 0, 500, 800}, "smaller", true, true, Rect{0, 15, 470, 770}},
+		{"smaller-height pinned", Rect{0, 0, 500, 800}, "smaller-height", true, false, Rect{0, 15, 500, 770}},
+		{"smaller-height ignores flag", Rect{0, 0, 500, 800}, "smaller-height", true, true, Rect{0, 15, 500, 770}},
+		{"larger ignores flag", Rect{0, 0, 500, 800}, "larger", true, true, Rect{0, 0, 530, 800}},
+		{"smaller right-pinned", Rect{500, 100, 500, 400}, "smaller", true, false, Rect{530, 115, 470, 370}},
+		{"smaller no curtain centered", Rect{500, 100, 500, 400}, "smaller", false, false, Rect{515, 115, 470, 370}},
+		{"smaller-width no curtain centered", Rect{500, 100, 500, 400}, "smaller-width", false, false, Rect{515, 100, 470, 400}},
+		{"smaller top-pinned", Rect{300, 0, 400, 300}, "smaller", true, false, Rect{315, 0, 370, 270}},
+		{"smaller top-pinned no curtain", Rect{300, 0, 400, 300}, "smaller", false, false, Rect{315, 15, 370, 270}},
+		{"smaller bottom-pinned", Rect{300, 500, 400, 300}, "smaller", true, false, Rect{315, 530, 370, 270}},
+		{"smaller bottom-pinned no curtain", Rect{300, 500, 400, 300}, "smaller", false, false, Rect{315, 515, 370, 270}},
+		{"smaller-width left and right pinned keeps width", Rect{0, 100, 1000, 400}, "smaller-width", true, false, Rect{0, 100, 1000, 400}},
+		{"smaller-width no curtain", Rect{0, 100, 1000, 400}, "smaller-width", false, false, Rect{15, 100, 970, 400}},
+		{"smaller fully maximized", Rect{0, 0, 1000, 800}, "smaller", true, false, Rect{15, 15, 970, 770}},
+		{"smaller fully maximized ignores settings", Rect{0, 0, 1000, 800}, "smaller", false, true, Rect{15, 15, 970, 770}},
+		{"smaller free window ignores settings", Rect{300, 200, 400, 300}, "smaller", false, true, Rect{315, 215, 370, 270}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.curtain, tc.shrinkMax)
+			if got != tc.want {
+				t.Fatalf("%s on %+v (curtain=%v, shrinkMax=%v) = %+v; want %+v", tc.action, tc.window, tc.curtain, tc.shrinkMax, got, tc.want)
+			}
+		})
+	}
+	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
+		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}, {500, 100, 500, 400}} {
+			want := resizePlacement(w, bounds, action)
+			if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, true, false); got != want {
+				t.Fatalf("%s on %+v with curtain defaults = %+v; want %+v", action, w, got, want)
+			}
+		}
+	}
+}

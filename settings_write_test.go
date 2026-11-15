@@ -71,6 +71,8 @@ func customSettings() SettingsSnapshot {
 		WidthStepSize:                    12,
 		MinimumWindowWidth:               .375,
 		MinimumWindowHeight:              .125,
+		CurtainChangeSize:                false,
+		SmallerShrinksMaximizedHeight:    true,
 	}
 }
 
@@ -116,13 +118,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 12 {
-		t.Errorf("encoded settings have %d keys; want 12: %s", len(keys), data)
+	if len(keys) != 14 {
+		t.Errorf("encoded settings have %d keys; want 14: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -375,5 +377,32 @@ func TestWriteSettingsFileMissingDirectoryFails(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "missing")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing directory was created or stat failed: %v", err)
+	}
+}
+
+func TestResizeCurtainSettingsEncodeDecode(t *testing.T) {
+	data, err := EncodeSettings(DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CurtainChangeSize || got.SmallerShrinksMaximizedHeight {
+		t.Fatalf("default round trip curtain/flag = %v / %v; want true / false", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+	}
+	custom := DefaultSettings()
+	custom.CurtainChangeSize, custom.SmallerShrinksMaximizedHeight = false, true
+	data, err = EncodeSettings(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CurtainChangeSize || !got.SmallerShrinksMaximizedHeight {
+		t.Fatalf("custom round trip curtain/flag = %v / %v; want false / true", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
 	}
 }
