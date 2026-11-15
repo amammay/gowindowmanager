@@ -58,6 +58,11 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 	}
 
 	for _, input := range []string{
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":null,"actions":["left","right"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"","actions":["left","right"]}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`,
+		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":null}]}`,
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":["right"]}]}`,
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":[]}]}`,
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left"]}]}`,
@@ -72,6 +77,9 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 	legacy := `{"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","right"]}]}`
 	if _, err := DecodeSettings(strings.NewReader(legacy)); err == nil || !strings.Contains(err.Error(), "versioned settings") {
 		t.Fatalf("legacy action group error = %v; want versioned-settings error", err)
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`)); err == nil {
+		t.Fatal("legacy config accepted an actions field")
 	}
 	if _, err := validateShortcuts([]Shortcut{
 		{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}},

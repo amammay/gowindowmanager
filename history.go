@@ -224,20 +224,6 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	working := *state
 	state = &working
 	frame := w.Frame()
-	if idx >= 0 && (action != "restore" || len(actionGroup) > 0) && !sameFrame(frame, state.lastFrame) {
-		// A displacement to the frame our own constrained write left is ours, not the user's.
-		if !(state.constrainedValid && sameFrame(frame, state.constrainedFrame)) {
-			state.restoreFrame = frame
-		}
-		state.preMaxValid = false
-		state.lastAction = ""
-		state.lastShortcutGroup = ""
-		state.lastShortcutAction = ""
-		state.cornerSubValid = false
-		state.lastSubPosition = ""
-		state.halfCycleIndex = 0
-		state.cornerCycleIndex = 0
-	}
 	if len(actionGroup) > 0 {
 		action = actionGroup[0]
 		if idx >= 0 && sameFrame(frame, state.lastFrame) && state.lastShortcutGroup == shortcutGroup {
@@ -259,6 +245,20 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			}
 			return fmt.Errorf("invalid action: %s", action)
 		}
+	}
+	if idx >= 0 && action != "restore" && !sameFrame(frame, state.lastFrame) {
+		// A displacement to the frame our own constrained write left is ours, not the user's.
+		if !(state.constrainedValid && sameFrame(frame, state.constrainedFrame)) {
+			state.restoreFrame = frame
+		}
+		state.preMaxValid = false
+		state.lastAction = ""
+		state.lastShortcutGroup = ""
+		state.lastShortcutAction = ""
+		state.cornerSubValid = false
+		state.lastSubPosition = ""
+		state.halfCycleIndex = 0
+		state.cornerCycleIndex = 0
 	}
 	groupAction := ""
 	if len(actionGroup) > 0 {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"strings"
 )
 
 const CurrentSettingsVersion = 1
@@ -303,11 +304,6 @@ func decodeLegacySettings(data []byte) (SettingsSnapshot, error) {
 		if err != nil {
 			return SettingsSnapshot{}, err
 		}
-		for i, shortcut := range shortcuts {
-			if len(shortcut.Actions) > 0 {
-				return SettingsSnapshot{}, fmt.Errorf("shortcut %d: action groups require versioned settings", i+1)
-			}
-		}
 		settings.Shortcuts = shortcuts
 	}
 	// Typed Go JSON decoding preserves historic behavior: explicit null scalar
@@ -337,6 +333,33 @@ func decodeShortcutList(raw json.RawMessage, strict bool) ([]Shortcut, error) {
 	}
 	if shortcuts == nil {
 		return nil, fmt.Errorf("shortcut list must be an array")
+	}
+	var entries []map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, fmt.Errorf("decode shortcut list: %w", err)
+	}
+	for i, entry := range entries {
+		var hasAction, hasActions bool
+		for key, value := range entry {
+			if strings.EqualFold(key, "action") {
+				hasAction = true
+				if strict && bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+					return nil, fmt.Errorf("shortcut %d: action must not be null", i+1)
+				}
+			}
+			if strings.EqualFold(key, "actions") {
+				hasActions = true
+				if !strict {
+					return nil, fmt.Errorf("shortcut %d: action groups require versioned settings", i+1)
+				}
+				if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+					return nil, fmt.Errorf("shortcut %d: actions must not be null", i+1)
+				}
+			}
+		}
+		if strict && hasAction == hasActions {
+			return nil, fmt.Errorf("shortcut %d: exactly one of action or actions is required", i+1)
+		}
 	}
 	return shortcuts, nil
 }

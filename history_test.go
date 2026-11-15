@@ -203,6 +203,25 @@ func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
 	})
 }
 
+func TestShortcutGroupRestoreAfterExternalMoveUsesSavedFrame(t *testing.T) {
+	original := Rect{20, 20, 100, 100}
+	a := fakeState("a", original)
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	a.frame = Rect{200, 100, 300, 300}
+	group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"restore", "right-half"}}
+	if err := s.PerformShortcut(group); err != nil {
+		t.Fatal(err)
+	}
+	if a.frame != original {
+		t.Fatalf("restore frame = %+v; want %+v", a.frame, original)
+	}
+}
+
 func TestExternalMoveInvalidatesThenRebasesRestore(t *testing.T) {
 	a := fakeState("a", Rect{10, 10, 20, 20})
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}}
