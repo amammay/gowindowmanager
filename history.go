@@ -43,13 +43,32 @@ type actionSession struct {
 	specifiedWidth, specifiedHeight           float64
 	almostMaximizeWidth, almostMaximizeHeight float64
 	sizeOffset, widthStepSize                 float64
+	minimumWindowWidth, minimumWindowHeight   float64
+	// minimumWindowConfigured is true when the two fields above come from
+	// settings; a session built without settings uses 0.25 for both, because 0
+	// is itself a valid configured value (minimum of 1 point).
+	minimumWindowConfigured bool
+}
+
+// minimumWindowFractions returns the shrink minimum fractions for the
+// listener's shrinking actions. Sessions built without settings use 0.25.
+func (s *actionSession) minimumWindowFractions() (float64, float64) {
+	if !s.minimumWindowConfigured {
+		return defaultMinimumWindowFraction, defaultMinimumWindowFraction
+	}
+	return minimumWindowFraction(s.minimumWindowWidth), minimumWindowFraction(s.minimumWindowHeight)
 }
 
 // placeOnDisplay is placeOn with this session's configured almost-maximize
-// fractions; zero fields select the 0.9 defaults.
+// fractions (zero fields select the 0.9 defaults) and its configured shrink
+// minimums for halve-* actions.
 func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) Rect {
 	if d.kind == kindAlmostMax {
 		return almostMaximizeRect(visible, s.almostMaximizeWidth, s.almostMaximizeHeight)
+	}
+	if d.kind == kindHalfDouble {
+		minW, minH := s.minimumWindowFractions()
+		return halfDoublePlacementWithMinimums(frame, visible, d.Name, minW, minH)
 	}
 	return placeOn(frame, visible, d)
 }
@@ -58,8 +77,10 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 // specified action uses this session's configured size, almost-maximize
 // uses its configured fractions, and the larger/smaller resize actions use
 // the configured resize steps; zero or non-positive fields (sessions built
-// without settings) fall back to the defaults. halve/double actions are not
-// affected by the resize steps.
+// without settings) fall back to the defaults. The shrinking resize and
+// halve-* actions reject results below the configured minimum fractions.
+// double-* actions are unaffected by the minimums, and halve/double actions
+// are unaffected by the resize steps.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
 	if ok && d.kind == kindAlmostMax {
@@ -73,7 +94,12 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		if widthStep <= 0 {
 			widthStep = resizeWidthStep
 		}
-		return resizePlacementWithSteps(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep), nil
+		minW, minH := s.minimumWindowFractions()
+		return resizePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep, minW, minH), nil
+	}
+	if ok && d.kind == kindHalfDouble {
+		minW, minH := s.minimumWindowFractions()
+		return halfDoublePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, minW, minH), nil
 	}
 	if !ok || d.kind != kindSpecified {
 		return Placement(frame, ds, primary, action)

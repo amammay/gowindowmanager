@@ -5,6 +5,90 @@ import (
 	"testing"
 )
 
+func TestMinimumWindowFraction(t *testing.T) {
+	for _, tc := range []struct{ in, want float64 }{
+		{0.25, 0.25},
+		{0, 0},
+		{1, 1},
+		{0.5, 0.5},
+		{-0.1, 0.25},
+		{1.5, 0.25},
+		{math.NaN(), 0.25},
+		{math.Inf(1), 0.25},
+		{math.Inf(-1), 0.25},
+	} {
+		if got := minimumWindowFraction(tc.in); got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)) {
+			t.Errorf("minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestResizePlacementWithMinimums(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	tests := []struct {
+		name       string
+		window     Rect
+		action     string
+		minW, minH float64
+		want       Rect
+	}{
+		{"smaller at default minimums", Rect{300, 200, 400, 300}, "smaller", .25, .25, Rect{315, 215, 370, 270}},
+		{"smaller rejected by width minimum", Rect{300, 200, 400, 300}, "smaller", .375, .25, Rect{300, 200, 400, 300}},
+		{"smaller rejected by height minimum", Rect{300, 200, 400, 300}, "smaller", .25, .375, Rect{300, 200, 400, 300}},
+		{"smaller-width height not below minimum", Rect{300, 200, 400, 300}, "smaller-width", .25, .375, Rect{315, 200, 370, 300}},
+		{"smaller-height width not below minimum", Rect{300, 200, 400, 300}, "smaller-height", .375, .25, Rect{300, 215, 400, 270}},
+		{"tiny window rejected at default minimum", Rect{100, 100, 40, 40}, "smaller", .25, .25, Rect{100, 100, 40, 40}},
+		{"tiny window allowed at zero minimum", Rect{100, 100, 40, 40}, "smaller", 0, 0, Rect{115, 115, 10, 10}},
+		{"fraction 1 rejects any shrink", Rect{300, 200, 400, 300}, "smaller", 1, 1, Rect{300, 200, 400, 300}},
+		{"larger is never rejected", Rect{300, 200, 400, 300}, "larger", 1, 1, Rect{285, 185, 430, 330}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resizePlacementWithMinimums(tc.window, bounds, tc.action, 30, 30, tc.minW, tc.minH); got != tc.want {
+				t.Errorf("got %+v; want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHalfDoublePlacementWithMinimums(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	window := Rect{200, 200, 600, 300}
+	tests := []struct {
+		name       string
+		action     string
+		minW, minH float64
+		want       Rect
+	}{
+		{"halve width at default minimums", "halve-width-left", .25, .25, Rect{200, 200, 300, 300}},
+		{"halve width rejected by width minimum", "halve-width-left", .375, .25, Rect{200, 200, 600, 300}},
+		{"halve height rejected by default minimum", "halve-height-up", .25, .25, Rect{200, 200, 600, 300}},
+		{"halve height allowed at lower minimum", "halve-height-up", .25, .125, Rect{200, 200, 600, 150}},
+		{"halve height down at lower minimum", "halve-height-down", .25, .125, Rect{200, 350, 600, 150}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := halfDoublePlacementWithMinimums(window, bounds, tc.action, tc.minW, tc.minH); got != tc.want {
+				t.Errorf("got %+v; want %+v", got, tc.want)
+			}
+		})
+	}
+	for _, action := range []string{"halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
+		for _, w := range []Rect{{200, 200, 600, 300}, {300, 350, 100, 100}} {
+			if got, want := halfDoublePlacementWithMinimums(w, bounds, action, .25, .25), halfDoublePlacement(w, bounds, action); got != want {
+				t.Errorf("%s %+v with default minimums = %+v; want %+v", action, w, got, want)
+			}
+		}
+	}
+	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
+		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}} {
+			if got, want := resizePlacementWithMinimums(w, bounds, action, 30, 30, .25, .25), resizePlacement(w, bounds, action); got != want {
+				t.Errorf("%s %+v with default minimums = %+v; want %+v", action, w, got, want)
+			}
+		}
+	}
+}
+
 func TestResizeStepActions(t *testing.T) {
 	bounds := Rect{100, 200, 800, 600}
 	ds := []Display{{Visible: bounds}}
