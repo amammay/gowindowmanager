@@ -69,6 +69,57 @@ func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 	}
 }
 
+func TestANSIAndKeypadShortcutVocabulary(t *testing.T) {
+	wantCodes := map[string]uint32{
+		"0": 0x1D, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15,
+		"5": 0x17, "6": 0x16, "7": 0x1A, "8": 0x1C, "9": 0x19,
+		"Equal": 0x18, "Minus": 0x1B, "RightBracket": 0x1E, "LeftBracket": 0x21,
+		"Quote": 0x27, "Semicolon": 0x29, "Backslash": 0x2A, "Comma": 0x2B,
+		"Slash": 0x2C, "Period": 0x2F, "Grave": 0x32,
+		"KeypadDecimal": 0x41, "KeypadMultiply": 0x43, "KeypadPlus": 0x45,
+		"KeypadClear": 0x47, "KeypadDivide": 0x4B, "KeypadEnter": 0x4C,
+		"KeypadMinus": 0x4E, "KeypadEquals": 0x51, "Keypad0": 0x52,
+		"Keypad1": 0x53, "Keypad2": 0x54, "Keypad3": 0x55, "Keypad4": 0x56,
+		"Keypad5": 0x57, "Keypad6": 0x58, "Keypad7": 0x59, "Keypad8": 0x5B,
+		"Keypad9": 0x5C,
+	}
+	for name, wantCode := range wantCodes {
+		t.Run(name, func(t *testing.T) {
+			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(name), Modifiers: []string{"Command"}, Action: "left-half"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[0].Key != name {
+				t.Fatalf("canonical key = %q; want %q", got[0].Key, name)
+			}
+			keys, _ := carbonShortcutValues(got)
+			if keys[0] != wantCode {
+				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
+			}
+		})
+	}
+
+	// The top-row 1 and keypad 1 are separate physical keys and may both bind.
+	got, err := validateShortcuts([]Shortcut{
+		{Key: "1", Modifiers: []string{"Command"}, Action: "left-half"},
+		{Key: "Keypad1", Modifiers: []string{"Command"}, Action: "right-half"},
+	})
+	if err != nil {
+		t.Fatalf("top-row and keypad digits should be distinct: %v", err)
+	}
+	keys, _ := carbonShortcutValues(got)
+	if keys[0] != 0x12 || keys[1] != 0x53 {
+		t.Fatalf("top-row/keypad codes = %#x/%#x", keys[0], keys[1])
+	}
+
+	if _, err := validateShortcuts([]Shortcut{
+		{Key: " keypad1 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
+		{Key: "Keypad1", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
+	}); err == nil {
+		t.Fatal("duplicate keypad shortcut with normalized names was accepted")
+	}
+}
+
 func TestRepeatedMaximizeSettingDecodes(t *testing.T) {
 	c, err := decodeListenerConfig(strings.NewReader(`{"repeatedMaximizeRestoresPrevious":true,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"restore"}]}`))
 	if err != nil || !c.RepeatedMaximizeRestoresPrevious {
