@@ -1,0 +1,69 @@
+# rectanglego
+
+A small macOS command line window placement prototype. It acts on the frontmost application's focused Accessibility window.
+
+## Build
+
+From this directory, run `go build -o "$PWD/rectanglego" .`. Requires macOS, cgo, and the Xcode Command Line Tools. There are no Go module dependencies.
+
+## Accessibility access
+
+On macOS 27.2.1, open **System Settings → Privacy & Security → Device Control and Data Access**. On versions that use the earlier label, choose **Accessibility** within **Privacy & Security**.
+
+Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the project root to select `rectanglego`. The program does not prompt for permission.
+
+## Commands
+
+`rectanglego actions` lists the static placement catalogue. `rectanglego <action>` runs one action; names use kebab case. The old `left`, `right`, and `maximize` names remain aliases for `left-half`, `right-half`, and `maximize`.
+
+The catalogue covers halves, corners, orientation-aware thirds and fourths, sixth/eighth/ninth/twelfth/sixteenth grid cells, full-width vertical bands, centering, maximize-height, almost-maximize, directional edge placement, display transfers, and 14 size changes: larger/smaller, width/height changes, and directional halve/double actions. `display-one` through `display-nine` also accept numeric aliases such as `display-1`. Displays are ordered top-to-bottom then left-to-right, matching Rectangle's default ordering. Transfer preserves contacted screen edges and insets where possible.
+
+Resize actions use 30-point steps and treat windows within 5 points of an edge as edge-pinned. Shrinking is rejected if either dimension would fall below 25% of the visible display dimension (minimum 1 point); height-only shrinking may shrink a full-height window. A fully maximized window has a centered shrink path. The prototype clamps resize results inside the visible display and caps an oversized doubled dimension to fit; Rectangle's cross-display-space behavior can allow oversized doubled windows outside the current display.
+
+`rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. It registers these default shortcuts:
+
+| Shortcut | Action |
+| --- | --- |
+| Control+Option+Left | Left half |
+| Control+Option+Right | Right half |
+| Control+Option+Return | Maximize |
+
+Use `rectanglego listen --config shortcuts.json` to provide a JSON configuration. The file has a top-level `shortcuts` array. Each entry contains a physical key name, one or more modifiers (`Control`, `Option`, `Shift`, `Command`), and an action name:
+
+```json
+{
+  "repeatedMaximizeRestoresPrevious": true,
+  "subsequentExecutionMode": "none",
+  "shortcuts": [
+    { "key": "Left", "modifiers": ["Control", "Option"], "action": "left-half" },
+    { "key": "Right", "modifiers": ["Control", "Option"], "action": "right-half" },
+    { "key": "Return", "modifiers": ["Control", "Option"], "action": "maximize" }
+  ]
+}
+```
+
+Supported physical keys are Left, Right, Up, Down, Return (also `enter`), Tab, Space, Escape, Delete and the letters A–Z. Carbon uses physical key codes, so letter bindings follow the physical keyboard position and do not translate across keyboard layouts. Configuration validation rejects unknown keys, modifiers, actions, missing modifiers, duplicate key/modifier combinations and lists over 32 shortcuts. All shortcuts must register before listening begins. If registration reports a conflict, quit Rectangle or another shortcut owner and retry; the prototype does not replace another app's shortcuts. Carbon exclusive registration catches exclusive conflicts, while macOS and non-exclusive registrations may not report every conflict.
+
+`subsequentExecutionMode` accepts the seven values below. The prototype defaults to `none` to preserve its original static repeated-action behavior; Rectangle defaults to `resize`. Unknown values are rejected.
+
+| Mode | Implemented repeated behavior |
+| --- | --- |
+| `none` | Apply the requested layout again. |
+| `resize` | Four halves and four basic corners cycle width/height fractions 1/2 → 2/3 → 1/3 → 1/2. Corners keep height at 1/2 and stay anchored to their named corner. |
+| `switch-sides` | Repeated left/right/top/bottom halves alternate to the opposite half. |
+| `cycle-monitor` | Reapply an eligible action on the next screen in top-to-bottom/left-to-right order, wrapping at the end. Skips six size-delta actions, explicit display actions, and restore; halve/double actions are eligible. |
+| `resize-and-cycle-quadrants` | Halves use the resize cycle. Four basic corners move row-major: top-left → top-right → bottom-left → bottom-right → top-left. Repeating a corner or requesting the currently occupied corner advances. |
+| `across-monitor` | Repeated left/right halves move through ordered screens and wrap, landing on the opposite half. Top/bottom halves use vertically aligned neighbors; if none exist in that direction, they wrap to the farthest vertically opposite screen. Basic corners stay static. |
+| `across-and-resize` | Half actions move to adjacent screens without wrapping, then cycle size at an edge or on a single display. Vertical moves require horizontal screen overlap. Basic corners cycle width like `resize`. |
+
+These modes cover the documented half and basic-corner actions only. Rectangle's other subsequent behaviors, including thirds/fourths and multi-grid cycles, remain pending.
+
+The optional `repeatedMaximizeRestoresPrevious` setting makes a second consecutive `maximize` or `almost-maximize` on the same window restore the frame from immediately before that maximize. It takes precedence over `cycle-monitor` for that repeated maximize. Moving or resizing the window externally resets the repeat state. Bind `restore` as an action to use it while the listener runs; it returns the window to its saved frame. History belongs to that listener session, is tracked separately for up to 128 windows, and is discarded when the listener exits. A one-shot `rectanglego restore` reports that no session history exists.
+
+This is a partial implementation. Shortcut configuration, session restore, opt-in repeated maximize restore, default resize actions, and four subsequent-execution modes are available in the documented scope. Rectangle's size preferences, across-monitor and across-and-resize modes, thirds/fourths cycling, snapping, multi-window actions, Todo integration, and GUI remain unimplemented.
+
+## Manual check
+
+After building and granting Accessibility access, use a normal resizable window. To switch away from Terminal before running an action, enter `sleep 3; ./rectanglego left-half` and switch apps during the delay. Try actions such as `center-half`, `top-left-third`, `top-left-ninth`, `move-up`, and `next-display`, including a display above or left of the primary display. For the listener, run `./rectanglego listen`, invoke each shortcut, then press Ctrl-C. Confirm resulting frames visually; some apps refuse or constrain Accessibility placement.
+
+Automated Go tests cover pure geometry, JSON validation, and fake listener-session history. They do not exercise Accessibility mutations or register real global shortcuts. See [PARITY.md](PARITY.md) for the current scope and validation status. Rectangle-derived layout and transfer algorithms retain the upstream MIT notices in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt).

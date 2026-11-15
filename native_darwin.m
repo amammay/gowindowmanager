@@ -1,0 +1,168 @@
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+#import <Carbon/Carbon.h>
+#include "native_darwin.h"
+#include <math.h>
+#include <stdio.h>
+
+static void seterr(char *e, int n, const char *s) { if (n > 0) snprintf(e, n, "%s", s); }
+static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
+static RGRect convert(NSRect r, CGFloat top) { return (RGRect){r.origin.x, top - NSMaxY(r), r.size.width, r.size.height}; }
+static bool readValue(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
+    return AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v;
+}
+static bool readRect(AXUIElementRef win, NSRect *r) {
+    CFTypeRef p = NULL, s = NULL;
+    if (!readValue(win, kAXPositionAttribute, &p) || !readValue(win, kAXSizeAttribute, &s)) { if (p) CFRelease(p); if (s) CFRelease(s); return false; }
+    CGPoint point; CGSize size;
+    bool ok = CFGetTypeID(p) == AXValueGetTypeID() && CFGetTypeID(s) == AXValueGetTypeID() &&
+        AXValueGetType((AXValueRef)p) == kAXValueCGPointType && AXValueGetType((AXValueRef)s) == kAXValueCGSizeType &&
+        AXValueGetValue(p, kAXValueCGPointType, &point) && AXValueGetValue(s, kAXValueCGSizeType, &size);
+    if (ok) *r = NSMakeRect(point.x, point.y, size.width, size.height);
+    CFRelease(p); CFRelease(s); return ok;
+}
+static AXError put(AXUIElementRef win, CFStringRef attr, AXValueType type, void *p) {
+    AXValueRef v = AXValueCreate(type, p); if (!v) return kAXErrorFailure;
+    AXError e = AXUIElementSetAttributeValue(win, attr, v); CFRelease(v); return e;
+}
+
+int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen) {
+    @autoreleasepool {
+        NSArray<NSScreen *> *screens = [NSScreen screens];
+        if (!screens.count || screens.count > cap) { seterr(err, errlen, "unsupported display count"); return -1; }
+        CGFloat top = NSMaxY(screens[0].frame); *primary = 0;
+        for (NSUInteger i=0; i<screens.count; i++) {
+            frames[i] = convert(screens[i].frame, top);
+            visible[i] = convert(screens[i].visibleFrame, top);
+        }
+        return (int)screens.count;
+    }
+}
+
+int rg_focused_open(RGRect *out, void **handle, char *err, int errlen) {
+    @autoreleasepool {
+        if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
+        NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
+        if (!app) { seterr(err, errlen, "could not identify the frontmost application"); return -1; }
+        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
+        if (!readValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win)) { CFRelease(appEl); seterr(err, errlen, "frontmost application has no focused Accessibility window"); return -1; }
+        CFRelease(appEl);
+        NSRect original;
+        if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return -1; }
+        out->x=original.origin.x; out->y=original.origin.y; out->w=original.size.width; out->h=original.size.height;
+        *handle=(void *)win; // CopyAttributeValue returned a retained reference.
+        return 0;
+    }
+}
+
+int rg_focused_apply(void *handle, RGRect target, char *err, int errlen) {
+    @autoreleasepool {
+        AXUIElementRef win=(__bridge AXUIElementRef)handle;
+        NSRect wanted=NSMakeRect(target.x,target.y,target.w,target.h);
+        CGPoint p=wanted.origin; CGSize s=wanted.size;
+        AXError e1=kAXErrorFailure,e2=kAXErrorFailure,e3=kAXErrorFailure;
+        NSRect actual=NSZeroRect; bool readable=false;
+        for (int attempt=0; attempt<2; attempt++) {
+            e1=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+            e2=put(win,kAXPositionAttribute,kAXValueCGPointType,&p);
+            e3=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+            readable=readRect(win,&actual);
+            if (readable && fabs(NSMinX(actual)-NSMinX(wanted))<=2 && fabs(NSMinY(actual)-NSMinY(wanted))<=2 && fabs(actual.size.width-wanted.size.width)<=2 && fabs(actual.size.height-wanted.size.height)<=2) break;
+        }
+        if (!readable) { seterr(err,errlen,"window placement was requested but its resulting frame could not be verified"); return -1; }
+        if (fabs(NSMinX(actual)-NSMinX(wanted))>2 || fabs(NSMinY(actual)-NSMinY(wanted))>2 || fabs(actual.size.width-wanted.size.width)>2 || fabs(actual.size.height-wanted.size.height)>2) {
+            snprintf(err,errlen,"window manager constrained placement (AX errors %d/%d/%d; actual frame differs from requested)",(int)e1,(int)e2,(int)e3); return -1;
+        }
+        return 0;
+    }
+}
+void rg_focused_close(void *handle) { if (handle) CFRelease((CFTypeRef)handle); }
+bool rg_focused_equal(void *a, void *b) { return a && b && CFEqual((CFTypeRef)a, (CFTypeRef)b); }
+
+static EventHandlerRef hotkeyHandler;
+static EventHotKeyRef hotkeyRefs[32];
+static int hotkeyCount;
+static int pendingHotkey;
+
+static OSStatus onHotkey(EventHandlerCallRef next, EventRef event, void *userData) {
+    EventHotKeyID id = {0, 0};
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+                          sizeof(id), NULL, &id) != noErr || id.signature != 'RGgo') return eventNotHandledErr;
+    if (id.id >= 1 && id.id <= (UInt32)hotkeyCount) pendingHotkey = (int)id.id;
+    return noErr;
+}
+
+static OSStatus unregisterHotkeys(void) {
+    OSStatus first = noErr;
+    for (int i = 0; i < hotkeyCount; i++) {
+        if (hotkeyRefs[i]) {
+            OSStatus status = UnregisterEventHotKey(hotkeyRefs[i]);
+            if (first == noErr && status != noErr) first = status;
+            hotkeyRefs[i] = NULL;
+        }
+    }
+    if (hotkeyHandler) {
+        OSStatus status = RemoveEventHandler(hotkeyHandler);
+        if (first == noErr && status != noErr) first = status;
+        hotkeyHandler = NULL;
+    }
+    pendingHotkey = 0;
+    hotkeyCount = 0;
+    return first;
+}
+
+int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers, int count, char *err, int errlen) {
+    @autoreleasepool {
+        if (!keycodes || !modifiers || count < 1 || count > 32) { seterr(err, errlen, "invalid shortcut list"); return -1; }
+        if (hotkeyHandler || hotkeyCount != 0) { seterr(err, errlen, "global shortcut listener is already started"); return -1; }
+        if (!AXIsProcessTrusted()) {
+            seterr(err, errlen, accessibilityGuidance);
+            return -1;
+        }
+        EventTypeSpec type = { kEventClassKeyboard, kEventHotKeyPressed };
+        OSStatus status = InstallEventHandler(GetApplicationEventTarget(), onHotkey, 1, &type, NULL, &hotkeyHandler);
+        if (status != noErr) { snprintf(err, errlen, "Carbon could not install the hotkey event handler (OSStatus %d)", (int)status); return status; }
+        hotkeyCount = count;
+        for (int i = 0; i < count; i++) {
+            EventHotKeyID id = { 'RGgo', (UInt32)i + 1 };
+            status = RegisterEventHotKey((UInt32)keycodes[i], (UInt32)modifiers[i], id,
+                                         GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
+            if (status != noErr) {
+                OSStatus rollback = unregisterHotkeys();
+                if (rollback == noErr) {
+                    snprintf(err, errlen, "could not register shortcut %d (OSStatus %d). Check for a macOS or app shortcut conflict; no shortcuts were kept registered", i + 1, (int)status);
+                } else {
+                    snprintf(err, errlen, "could not register shortcut %d (OSStatus %d), and rollback returned OSStatus %d", i + 1, (int)status, (int)rollback);
+                }
+                return status;
+            }
+        }
+        return 0;
+    }
+}
+
+int rg_hotkeys_next(int timeout_ms) {
+    @autoreleasepool {
+        EventRef event = NULL;
+        EventTimeout timeout = (EventTimeout)timeout_ms / 1000.0;
+        OSStatus status = ReceiveNextEvent(0, NULL, timeout, true, &event);
+        if (status == noErr && event) {
+            status = SendEventToEventTarget(event, GetEventDispatcherTarget());
+            ReleaseEvent(event);
+            if (status != noErr && status != eventNotHandledErr) return (int)status;
+        } else if (status != eventLoopTimedOutErr) {
+            return (int)status;
+        }
+        int action = pendingHotkey;
+        pendingHotkey = 0;
+        return action;
+    }
+}
+
+int rg_hotkeys_stop(char *err, int errlen) {
+    @autoreleasepool {
+        OSStatus first = unregisterHotkeys();
+        if (first != noErr) { snprintf(err, errlen, "Carbon hotkey cleanup failed (OSStatus %d)", (int)first); return first; }
+        return 0;
+    }
+}

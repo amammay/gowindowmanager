@@ -1,0 +1,697 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+)
+
+type Rect struct{ X, Y, Width, Height float64 }
+type Display struct{ Frame, Visible Rect }
+
+func (r Rect) maxX() float64 { return r.X + r.Width }
+func (r Rect) maxY() float64 { return r.Y + r.Height }
+func (r Rect) area() float64 { return max(0, r.Width) * max(0, r.Height) }
+
+type actionKind uint8
+
+const (
+	kindMax actionKind = iota
+	kindHalf
+	kindCorner
+	kindCenteredFraction
+	kindOrientedBand
+	kindVerticalBand
+	kindAxisBand
+	kindGrid
+	kindMaxHeight
+	kindAlmostMax
+	kindCenter
+	kindCenterProminent
+	kindMove
+	kindDisplayNext
+	kindDisplayPrev
+	kindDisplayIndex
+	kindResize
+	kindHalfDouble
+)
+
+type ActionDefinition struct {
+	Name, Description                                        string
+	Aliases                                                  []string
+	kind                                                     actionKind
+	axis, index, count                                       int
+	span                                                     float64
+	cornerX, cornerY                                         int
+	colsLandscape, rowsLandscape, colsPortrait, rowsPortrait int
+	gridIndex                                                int
+	transposePortrait                                        bool
+	direction                                                string
+}
+
+var actionDefinitions = makeActionDefinitions()
+var actionByName = makeActionIndex()
+
+func makeActionDefinitions() []ActionDefinition {
+	var defs []ActionDefinition
+	add := func(d ActionDefinition) { d.Description = strings.ReplaceAll(d.Name, "-", " "); defs = append(defs, d) }
+	for _, d := range []ActionDefinition{
+		{Name: "maximize", Aliases: []string{"max"}, kind: kindMax},
+		{Name: "left-half", Aliases: []string{"left"}, kind: kindHalf, direction: "left"},
+		{Name: "right-half", Aliases: []string{"right"}, kind: kindHalf, direction: "right"},
+		{Name: "top-half", kind: kindHalf, direction: "top"},
+		{Name: "bottom-half", kind: kindHalf, direction: "bottom"},
+		{Name: "top-left", kind: kindCorner, cornerX: -1, cornerY: -1},
+		{Name: "top-right", kind: kindCorner, cornerX: 1, cornerY: -1},
+		{Name: "bottom-left", kind: kindCorner, cornerX: -1, cornerY: 1},
+		{Name: "bottom-right", kind: kindCorner, cornerX: 1, cornerY: 1},
+		{Name: "center-half", kind: kindCenteredFraction, span: .5},
+		{Name: "first-third", kind: kindOrientedBand, index: 0, count: 3, span: 1.0 / 3},
+		{Name: "center-third", kind: kindOrientedBand, index: 1, count: 3, span: 1.0 / 3},
+		{Name: "last-third", kind: kindOrientedBand, index: 2, count: 3, span: 1.0 / 3},
+		{Name: "first-two-thirds", kind: kindOrientedBand, index: 0, count: 3, span: 2.0 / 3},
+		{Name: "center-two-thirds", kind: kindOrientedBand, index: 1, count: 3, span: 2.0 / 3},
+		{Name: "last-two-thirds", kind: kindOrientedBand, index: 2, count: 3, span: 2.0 / 3},
+		{Name: "first-fourth", kind: kindOrientedBand, index: 0, count: 4, span: .25},
+		{Name: "second-fourth", kind: kindOrientedBand, index: 1, count: 4, span: .25},
+		{Name: "third-fourth", kind: kindOrientedBand, index: 2, count: 4, span: .25},
+		{Name: "last-fourth", kind: kindOrientedBand, index: 3, count: 4, span: .25},
+		{Name: "first-three-fourths", kind: kindOrientedBand, index: 0, count: 4, span: .75},
+		{Name: "center-three-fourths", kind: kindOrientedBand, index: 1, count: 4, span: .75},
+		{Name: "last-three-fourths", kind: kindOrientedBand, index: 3, count: 4, span: .75},
+		{Name: "top-vertical-third", kind: kindVerticalBand, index: 0, count: 3, span: 1.0 / 3},
+		{Name: "middle-vertical-third", kind: kindVerticalBand, index: 1, count: 3, span: 1.0 / 3},
+		{Name: "bottom-vertical-third", kind: kindVerticalBand, index: 2, count: 3, span: 1.0 / 3},
+		{Name: "top-vertical-two-thirds", kind: kindVerticalBand, index: 0, count: 3, span: 2.0 / 3},
+		{Name: "bottom-vertical-two-thirds", kind: kindVerticalBand, index: 2, count: 3, span: 2.0 / 3},
+		{Name: "top-left-third", kind: kindCorner, cornerX: -1, cornerY: -1, span: 1.0 / 3},
+		{Name: "top-right-third", kind: kindCorner, cornerX: 1, cornerY: -1, span: 1.0 / 3},
+		{Name: "bottom-left-third", kind: kindCorner, cornerX: -1, cornerY: 1, span: 1.0 / 3},
+		{Name: "bottom-right-third", kind: kindCorner, cornerX: 1, cornerY: 1, span: 1.0 / 3},
+		{Name: "maximize-height", kind: kindMaxHeight},
+		{Name: "almost-maximize", kind: kindAlmostMax},
+		{Name: "center", kind: kindCenter},
+		{Name: "center-prominently", kind: kindCenterProminent},
+		{Name: "move-left", kind: kindMove, direction: "left"},
+		{Name: "move-right", kind: kindMove, direction: "right"},
+		{Name: "move-up", kind: kindMove, direction: "up"},
+		{Name: "move-down", kind: kindMove, direction: "down"},
+		{Name: "next-display", kind: kindDisplayNext},
+		{Name: "previous-display", kind: kindDisplayPrev},
+	} {
+		add(d)
+	}
+	for _, name := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height", "halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
+		kind := kindResize
+		if strings.HasPrefix(name, "halve-") || strings.HasPrefix(name, "double-") {
+			kind = kindHalfDouble
+		}
+		add(ActionDefinition{Name: name, kind: kind})
+	}
+
+	// Rectangle's grid catalogue is row-major on most displays. Sixth actions
+	// transpose their row and column on portrait screens; eighths and twelfths
+	// retain the row-major ordinal in their portrait grids.
+	grid := func(names []string, cl, rl, cp, rp int, transpose bool) {
+		for i, name := range names {
+			add(ActionDefinition{Name: name, kind: kindGrid, colsLandscape: cl, rowsLandscape: rl, colsPortrait: cp, rowsPortrait: rp, gridIndex: i, transposePortrait: transpose})
+		}
+	}
+	grid([]string{"top-left-sixth", "top-center-sixth", "top-right-sixth", "bottom-left-sixth", "bottom-center-sixth", "bottom-right-sixth"}, 3, 2, 2, 3, true)
+	grid([]string{"top-left-eighth", "top-center-left-eighth", "top-center-right-eighth", "top-right-eighth", "bottom-left-eighth", "bottom-center-left-eighth", "bottom-center-right-eighth", "bottom-right-eighth"}, 4, 2, 2, 4, false)
+	grid([]string{"top-left-ninth", "top-center-ninth", "top-right-ninth", "middle-left-ninth", "middle-center-ninth", "middle-right-ninth", "bottom-left-ninth", "bottom-center-ninth", "bottom-right-ninth"}, 3, 3, 3, 3, false)
+	grid([]string{"top-left-twelfth", "top-center-left-twelfth", "top-center-right-twelfth", "top-right-twelfth", "middle-left-twelfth", "middle-center-left-twelfth", "middle-center-right-twelfth", "middle-right-twelfth", "bottom-left-twelfth", "bottom-center-left-twelfth", "bottom-center-right-twelfth", "bottom-right-twelfth"}, 4, 3, 3, 4, false)
+	grid([]string{"top-left-sixteenth", "top-center-left-sixteenth", "top-center-right-sixteenth", "top-right-sixteenth", "upper-middle-left-sixteenth", "upper-middle-center-left-sixteenth", "upper-middle-center-right-sixteenth", "upper-middle-right-sixteenth", "lower-middle-left-sixteenth", "lower-middle-center-left-sixteenth", "lower-middle-center-right-sixteenth", "lower-middle-right-sixteenth", "bottom-left-sixteenth", "bottom-center-left-sixteenth", "bottom-center-right-sixteenth", "bottom-right-sixteenth"}, 4, 4, 4, 4, false)
+	for _, n := range []int{6, 8} {
+		for i := 0; i < n; i++ {
+			name := ordinalName(i+1, n) + "-vertical-" + ordinalWord(n)
+			add(ActionDefinition{Name: name, kind: kindAxisBand, index: i, count: n, span: 1.0 / float64(n)})
+		}
+	}
+	for i := 0; i < 9; i++ {
+		word := []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}[i]
+		add(ActionDefinition{Name: "display-" + word, Aliases: []string{fmt.Sprintf("display-%d", i+1)}, kind: kindDisplayIndex, index: i})
+	}
+	sort.Slice(defs, func(i, j int) bool { return defs[i].Name < defs[j].Name })
+	return defs
+}
+
+func ordinalName(index, count int) string {
+	words := []string{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "last"}
+	if index == count {
+		return "last"
+	}
+	return words[index-1]
+}
+func ordinalWord(n int) string {
+	if n == 6 {
+		return "sixth"
+	}
+	return "eighth"
+}
+
+func makeActionIndex() map[string]ActionDefinition {
+	m := make(map[string]ActionDefinition, len(actionDefinitions)*2)
+	for _, d := range actionDefinitions {
+		m[d.Name] = d
+		for _, a := range d.Aliases {
+			m[a] = d
+		}
+	}
+	return m
+}
+
+func LookupAction(name string) (ActionDefinition, bool) { d, ok := actionByName[name]; return d, ok }
+func IsAction(name string) bool                         { _, ok := LookupAction(name); return ok }
+func ActionList() []ActionDefinition                    { return append([]ActionDefinition(nil), actionDefinitions...) }
+func FormatActionList() string {
+	var b strings.Builder
+	for _, d := range actionDefinitions {
+		fmt.Fprintf(&b, "%-38s %s\n", d.Name, d.Description)
+	}
+	fmt.Fprintf(&b, "%-38s %s\n", "restore", "restore the focused window in the current listener session")
+	return b.String()
+}
+
+func overlapArea(a, b Rect) float64 {
+	w := min(a.maxX(), b.maxX()) - max(a.X, b.X)
+	h := min(a.maxY(), b.maxY()) - max(a.Y, b.Y)
+	if w <= 0 || h <= 0 {
+		return 0
+	}
+	return w * h
+}
+
+func BestDisplay(window Rect, displays []Display, primary int) int {
+	if len(displays) == 0 {
+		return -1
+	}
+	if primary < 0 || primary >= len(displays) {
+		primary = 0
+	}
+	best, area := primary, overlapArea(window, displays[primary].Frame)
+	for i, d := range displays {
+		if a := overlapArea(window, d.Frame); a > area {
+			best, area = i, a
+		}
+	}
+	return best
+}
+
+func OrderedDisplays(displays []Display) []Display {
+	out := append([]Display(nil), displays...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].Frame, out[j].Frame
+		if a.maxY() <= b.Y {
+			return true
+		}
+		if b.maxY() <= a.Y {
+			return false
+		}
+		return a.X < b.X
+	})
+	return out
+}
+
+func Placement(window Rect, displays []Display, primary int, action string) (Rect, error) {
+	d, ok := LookupAction(action)
+	if !ok {
+		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
+	}
+	if len(displays) == 0 {
+		return Rect{}, errNoDisplays
+	}
+	current := BestDisplay(window, displays, primary)
+	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
+		return transferPlacement(window, displays, current, d)
+	}
+	return placeOn(window, displays[current].Visible, d), nil
+}
+
+func placeOn(window, frame Rect, d ActionDefinition) Rect {
+	switch d.kind {
+	case kindMax:
+		return frame
+	case kindHalf:
+		switch d.direction {
+		case "left":
+			return halfRect(frame, 0, false)
+		case "right":
+			return halfRect(frame, 1, false)
+		case "top":
+			return halfRect(frame, 0, true)
+		default:
+			return halfRect(frame, 1, true)
+		}
+	case kindCorner:
+		wf, hf := .5, .5
+		if d.span > 0 {
+			if frame.Width > frame.Height {
+				wf, hf = 2.0/3, .5
+			} else {
+				wf, hf = .5, 2.0/3
+			}
+		}
+		return cornerRect(frame, wf, hf, d.cornerX, d.cornerY)
+	case kindCenteredFraction:
+		if frame.Width > frame.Height {
+			return centeredBand(frame, 0, d.span)
+		}
+		return centeredBand(frame, 1, d.span)
+	case kindOrientedBand:
+		axis := 1
+		if frame.Width > frame.Height {
+			axis = 0
+		}
+		return orientedBand(frame, axis, d)
+	case kindVerticalBand:
+		return band(frame, 1, d.count, d.index, d.span)
+	case kindAxisBand:
+		if frame.Width > frame.Height {
+			return axisBand(frame, 0, d.count, d.index)
+		}
+		return axisBand(frame, 1, d.count, d.index)
+	case kindGrid:
+		return gridCell(frame, d)
+	case kindMaxHeight:
+		w := min(max(0, window.Width), frame.Width)
+		return Rect{window.X, frame.Y, w, frame.Height}
+	case kindAlmostMax:
+		return centeredRect(frame, math.Round(frame.Width*.9), math.Round(frame.Height*.9))
+	case kindCenter:
+		return centerExisting(window, frame)
+	case kindCenterProminent:
+		r := centerExisting(window, frame)
+		r.Y -= (frame.Height - r.Height) / 4
+		return r
+	case kindMove:
+		return moveWindow(window, frame, d.direction)
+	case kindResize:
+		return resizePlacement(window, frame, d.Name)
+	case kindHalfDouble:
+		return halfDoublePlacement(window, frame, d.Name)
+	}
+	return window
+}
+
+const resizeStep = 30.0
+const resizeWidthStep = 30.0
+const edgeCurtain = 5.0
+
+func atEdge(gap float64) bool { return math.Abs(gap) <= edgeCurtain }
+
+func resizePlacement(w, bounds Rect, action string) Rect {
+	r := w
+	widthOffset, heightOffset := 0.0, 0.0
+	switch action {
+	case "larger":
+		widthOffset, heightOffset = resizeStep, resizeStep
+	case "smaller":
+		widthOffset, heightOffset = -resizeStep, -resizeStep
+	case "larger-width":
+		widthOffset = resizeWidthStep
+	case "smaller-width":
+		widthOffset = -resizeWidthStep
+	case "larger-height":
+		heightOffset = resizeStep
+	case "smaller-height":
+		heightOffset = -resizeStep
+	}
+	maximized := atEdge(w.X-bounds.X) && atEdge(w.maxX()-bounds.maxX()) && atEdge(w.Y-bounds.Y) && atEdge(w.maxY()-bounds.maxY())
+	if widthOffset < 0 && maximized && (action == "smaller" || action == "smaller-width") {
+		r.Width = w.Width + widthOffset
+		r.X = w.X - math.Floor(widthOffset/2)
+	} else if widthOffset != 0 {
+		r.Width = w.Width + widthOffset
+		r.X = w.X - math.Floor(widthOffset/2)
+		left, right := atEdge(w.X-bounds.X), atEdge(w.maxX()-bounds.maxX())
+		if right {
+			r.X = bounds.maxX() - r.Width
+			if left {
+				r.Width = max(1, bounds.Width)
+				r.X = bounds.X
+			}
+		}
+		if left {
+			r.X = bounds.X
+		}
+		if r.Width >= bounds.Width {
+			r.Width = bounds.Width
+		}
+	}
+	if heightOffset < 0 && maximized && (action == "smaller" || action == "smaller-height") {
+		r.Height = w.Height + heightOffset
+		r.Y = w.Y - math.Floor(heightOffset/2)
+	} else if heightOffset != 0 {
+		r.Height = w.Height + heightOffset
+		r.Y = w.Y - math.Floor(heightOffset/2)
+		top, bottom := atEdge(w.Y-bounds.Y), atEdge(w.maxY()-bounds.maxY())
+		heightCurtain := action != "smaller-height"
+		if heightCurtain && top {
+			r.Y = bounds.Y
+			if bottom {
+				r.Height = max(1, bounds.Height)
+				r.Y = bounds.Y
+			}
+		}
+		if heightCurtain && bottom {
+			r.Y = bounds.maxY() - r.Height
+		}
+		if r.Height >= bounds.Height {
+			r.Height = bounds.Height
+			r.Y = w.Y
+		}
+	}
+	if (action == "smaller" || action == "smaller-width" || action == "smaller-height") && resizeTooSmall(r, bounds) {
+		return w
+	}
+	return constrainResize(r, bounds)
+}
+
+func resizeTooSmall(r, bounds Rect) bool {
+	minW := max(1, math.Floor(bounds.Width*.25))
+	minH := max(1, math.Floor(bounds.Height*.25))
+	return r.Width < minW || r.Height < minH
+}
+
+func halfDoublePlacement(w, bounds Rect, action string) Rect {
+	r := w
+	switch action {
+	case "halve-height-up":
+		r.Height = w.Height * .5
+		r.Y = w.Y
+	case "halve-height-down":
+		r.Height = w.Height * .5
+		r.Y = w.Y + w.Height - r.Height
+	case "halve-width-left":
+		r.Width = w.Width * .5
+		r.X = w.X
+	case "halve-width-right":
+		r.Width = w.Width * .5
+		r.X = w.X + w.Width - r.Width
+	case "double-height-up":
+		r.Height = w.Height * 2
+		r.Y = w.Y - w.Height
+	case "double-height-down":
+		r.Height = w.Height * 2
+		r.Y = w.Y
+	case "double-width-left":
+		r.Width = w.Width * 2
+		r.X = w.X - w.Width
+	case "double-width-right":
+		r.Width = w.Width * 2
+		r.X = w.X
+	}
+	if strings.HasPrefix(action, "halve-") && resizeTooSmall(r, bounds) {
+		return w
+	}
+	return constrainResize(r, bounds)
+}
+
+// Resize commands stay inside the selected visible frame in this prototype. When a
+// doubled window cannot fit, its size is capped before its origin is clamped.
+func constrainResize(r, bounds Rect) Rect {
+	if r.Width > bounds.Width {
+		r.Width = bounds.Width
+	}
+	if r.Height > bounds.Height {
+		r.Height = bounds.Height
+	}
+	r.X = clamp(r.X, bounds.X, bounds.maxX()-r.Width)
+	r.Y = clamp(r.Y, bounds.Y, bounds.maxY()-r.Height)
+	return r
+}
+
+func halfRect(f Rect, side int, vertical bool) Rect {
+	if !vertical {
+		w := math.Floor(f.Width / 2)
+		x := f.X
+		if side == 1 {
+			x = f.maxX() - w
+		}
+		return Rect{x, f.Y, w, f.Height}
+	}
+	h := math.Floor(f.Height / 2)
+	y := f.Y
+	if side == 1 {
+		y = f.maxY() - h
+	}
+	return Rect{f.X, y, f.Width, h}
+}
+
+func cornerRect(f Rect, wFrac, hFrac float64, xside, yside int) Rect {
+	w, h := math.Floor(f.Width*wFrac), math.Floor(f.Height*hFrac)
+	x, y := f.X, f.Y
+	if xside > 0 {
+		x = f.maxX() - w
+	}
+	if yside > 0 {
+		y = f.maxY() - h
+	}
+	return Rect{x, y, w, h}
+}
+
+func centeredRect(f Rect, w, h float64) Rect {
+	w = min(w, f.Width)
+	h = min(h, f.Height)
+	return Rect{f.X + math.Round((f.Width-w)/2), f.Y + math.Round((f.Height-h)/2), w, h}
+}
+func centeredBand(f Rect, axis int, fraction float64) Rect {
+	if axis == 0 {
+		w := math.Round(f.Width * fraction)
+		return Rect{f.X + math.Round((f.Width-w)/2), f.Y, w, f.Height}
+	}
+	h := math.Round(f.Height * fraction)
+	return Rect{f.X, f.Y + math.Round((f.Height-h)/2), f.Width, h}
+}
+
+func band(f Rect, axis, count, index int, span float64) Rect {
+	length := f.Width
+	if axis == 1 {
+		length = f.Height
+	}
+	if span == 0 {
+		span = 1 / float64(count)
+	}
+	size := math.Floor(length * span)
+	if axis == 0 {
+		var x float64
+		switch {
+		case span == 1/float64(count):
+			x = f.X + math.Floor(length*float64(index)/float64(count))
+		case index == 0:
+			x = f.X
+		case index == count-1:
+			x = f.maxX() - size
+		default:
+			x = f.X + math.Floor(length/float64(count))
+		}
+		return Rect{x, f.Y, size, f.Height}
+	}
+	var y float64
+	if span == 1/float64(count) {
+		y = f.Y + math.Floor(length*float64(index)/float64(count))
+	} else if index == 0 {
+		y = f.Y
+	} else if index == count-1 {
+		y = f.maxY() - size
+	} else {
+		y = f.Y + math.Floor((length-size)/2)
+	}
+	return Rect{f.X, y, f.Width, size}
+}
+
+func axisBand(f Rect, axis, count, index int) Rect {
+	length := f.Width
+	if axis == 1 {
+		length = f.Height
+	}
+	start := math.Floor(length * float64(index) / float64(count))
+	end := math.Floor(length * float64(index+1) / float64(count))
+	if axis == 0 {
+		return Rect{f.X + start, f.Y, end - start, f.Height}
+	}
+	return Rect{f.X, f.Y + start, f.Width, end - start}
+}
+
+func orientedBand(f Rect, axis int, d ActionDefinition) Rect {
+	length := f.Width
+	if axis == 1 {
+		length = f.Height
+	}
+	size := math.Floor(length * d.span)
+	start := 0.0
+	if d.index == d.count-1 {
+		start = length - size
+	} else if d.index > 0 {
+		start = math.Floor(length * float64(d.index) / float64(d.count))
+	}
+	if d.count == 4 && d.span == .25 && d.index > 0 && d.index < 3 {
+		start = math.Floor(length/4) * float64(d.index)
+	}
+	if d.index == 1 && d.count == 3 && d.span == 1.0/3 {
+		size = length / 3
+	}
+	if d.index == 1 && d.count == 3 && d.span == 2.0/3 {
+		size = length * 2 / 3
+		start = math.Floor(length/3) / 2
+	}
+	if d.index == 1 && d.count == 4 && d.span == .75 {
+		size = length * .75
+		start = math.Floor(length/4) / 2
+	}
+	if axis == 0 {
+		return Rect{f.X + start, f.Y, size, f.Height}
+	}
+	return Rect{f.X, f.Y + start, f.Width, size}
+}
+
+func gridCell(f Rect, d ActionDefinition) Rect {
+	cols, rows := d.colsLandscape, d.rowsLandscape
+	idx := d.gridIndex
+	if f.Width <= f.Height {
+		cols, rows = d.colsPortrait, d.rowsPortrait
+		if d.transposePortrait {
+			portraitIndex := []int{0, 2, 1, 4, 3, 5}
+			idx = portraitIndex[idx]
+		}
+	}
+	col, row := idx%cols, idx/cols
+	cellW, cellH := math.Floor(f.Width/float64(cols)), math.Floor(f.Height/float64(rows))
+	x, y := f.X+cellW*float64(col), f.Y+cellH*float64(row)
+	if col == cols-1 {
+		x = f.maxX() - cellW
+	}
+	if row == rows-1 {
+		y = f.maxY() - cellH
+	}
+	return Rect{x, y, cellW, cellH}
+}
+
+func centerExisting(w, f Rect) Rect {
+	wid, hei := w.Width, w.Height
+	if wid > f.Width {
+		wid = f.Width
+	}
+	if hei > f.Height {
+		hei = f.Height
+	}
+	return Rect{f.X + math.Round((f.Width-wid)/2), f.Y + math.Round((f.Height-hei)/2), wid, hei}
+}
+
+func moveWindow(w, f Rect, direction string) Rect {
+	wid, hei := w.Width, w.Height
+	if wid > f.Width {
+		wid = f.Width
+	}
+	if hei > f.Height {
+		hei = f.Height
+	}
+	x, y := w.X, w.Y
+	switch direction {
+	case "left":
+		x = f.X
+		y = f.Y + math.Round((f.Height-hei)/2)
+	case "right":
+		x = f.maxX() - wid
+		y = f.Y + math.Round((f.Height-hei)/2)
+	case "up":
+		y = f.Y
+		x = f.X + math.Round((f.Width-wid)/2)
+	case "down":
+		y = f.maxY() - hei
+		x = f.X + math.Round((f.Width-wid)/2)
+	}
+	return Rect{x, y, wid, hei}
+}
+
+func transferPlacement(window Rect, displays []Display, current int, d ActionDefinition) (Rect, error) {
+	ordered := OrderedDisplays(displays)
+	source := displays[current]
+	sourceIndex := -1
+	for i, x := range ordered {
+		if x.Frame == source.Frame {
+			sourceIndex = i
+			break
+		}
+	}
+	if sourceIndex < 0 {
+		return Rect{}, errNoDisplays
+	}
+	index := sourceIndex
+	switch d.kind {
+	case kindDisplayNext:
+		index = (sourceIndex + 1) % len(ordered)
+	case kindDisplayPrev:
+		index = (sourceIndex + len(ordered) - 1) % len(ordered)
+	case kindDisplayIndex:
+		index = d.index
+		if index >= len(ordered) {
+			return Rect{}, fmt.Errorf("%s requested, but only %d displays are available", d.Name, len(ordered))
+		}
+	}
+	if d.kind == kindDisplayIndex && ordered[index].Frame == source.Frame {
+		return window, nil
+	}
+	if len(ordered) < 2 {
+		return Rect{}, errors.New("display transfer requires at least two displays")
+	}
+	return transferRect(window, source.Visible, ordered[index].Visible, 4), nil
+}
+
+// transferRect ports Rectangle's edge-preserving per-axis display transfer:
+// touching both edges spans the destination; one edge preserves its inset;
+// otherwise size and relative center are retained. Oversize windows are clamped.
+func transferRect(window, source, destination Rect, tolerance float64) Rect {
+	if source.Width <= 0 || source.Height <= 0 || destination.Width <= 0 || destination.Height <= 0 {
+		return window
+	}
+	x := transferAxis(window.X, window.Width, source.X, source.Width, destination.X, destination.Width, tolerance)
+	y := transferAxis(window.Y, window.Height, source.Y, source.Height, destination.Y, destination.Height, tolerance)
+	if (source.Width > source.Height && destination.Height > destination.Width) || (source.Height > source.Width && destination.Width > destination.Height) {
+		if x.both && y.oneEdge {
+			if window.Width < x.length {
+				x = axisSpan{origin: destination.X + (destination.Width-window.Width)/2, length: window.Width, both: true}
+			}
+		}
+		if y.both && x.oneEdge {
+			if window.Height < y.length {
+				y = axisSpan{origin: destination.Y + (destination.Height-window.Height)/2, length: window.Height, both: true}
+			}
+		}
+	}
+	return Rect{x.origin, y.origin, x.length, y.length}
+}
+
+type axisSpan struct {
+	origin, length float64
+	both, oneEdge  bool
+}
+
+func transferAxis(pos, size, src, srcSize, dst, dstSize, tol float64) axisSpan {
+	if srcSize <= 0 || dstSize <= 0 {
+		return axisSpan{origin: pos, length: size}
+	}
+	start := pos - src
+	end := src + srcSize - (pos + size)
+	atStart, atEnd := start <= tol, end <= tol
+	if atStart && atEnd {
+		s := clamp(start, 0, dstSize/2)
+		e := clamp(end, 0, dstSize/2)
+		return axisSpan{dst + s, dstSize - s - e, true, false}
+	}
+	length := min(size, dstSize)
+	slack := dstSize - length
+	if atStart {
+		return axisSpan{dst + clamp(start, 0, slack), length, false, true}
+	}
+	if atEnd {
+		return axisSpan{dst + dstSize - length - clamp(end, 0, slack), length, false, true}
+	}
+	center := (pos + size/2 - src) / srcSize
+	origin := dst + center*dstSize - length/2
+	return axisSpan{clamp(origin, dst, dst+slack), length, false, false}
+}
+func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }

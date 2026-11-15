@@ -1,0 +1,123 @@
+//go:build darwin && cgo
+
+package main
+
+/*
+#cgo CFLAGS: -x objective-c
+#cgo LDFLAGS: -framework AppKit -framework ApplicationServices -framework Carbon
+#include "native_darwin.h"
+*/
+import "C"
+import (
+	"fmt"
+	"runtime"
+	"time"
+	"unsafe"
+)
+
+func init() { runtime.LockOSThread() }
+
+func displays() ([]Display, int, error) {
+	var frames, visible [32]C.RGRect
+	var primary C.int
+	var buf [512]C.char
+	n := C.rg_displays(&frames[0], &visible[0], C.int(len(frames)), &primary, &buf[0], C.int(len(buf)))
+	if n < 0 {
+		return nil, 0, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	ds := make([]Display, n)
+	for i := range ds {
+		ds[i] = Display{Frame: Rect{float64(frames[i].x), float64(frames[i].y), float64(frames[i].w), float64(frames[i].h)}, Visible: Rect{float64(visible[i].x), float64(visible[i].y), float64(visible[i].w), float64(visible[i].h)}}
+	}
+	return ds, int(primary), nil
+}
+
+type focusedWindow struct {
+	handle unsafe.Pointer
+	frame  Rect
+}
+
+func openFocused() (*focusedWindow, error) {
+	var out C.RGRect
+	var handle unsafe.Pointer
+	var buf [512]C.char
+	if C.rg_focused_open(&out, &handle, &buf[0], C.int(len(buf))) != 0 {
+		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}}, nil
+}
+
+func (w *focusedWindow) close()      { C.rg_focused_close(w.handle); w.handle = nil }
+func (w *focusedWindow) Close()      { w.close() }
+func (w *focusedWindow) Frame() Rect { return w.frame }
+func (w *focusedWindow) Same(other historyWindow) bool {
+	o, ok := other.(*focusedWindow)
+	return ok && bool(C.rg_focused_equal(w.handle, o.handle))
+}
+func (w *focusedWindow) Apply(target Rect) error { return w.apply(target) }
+func (w *focusedWindow) apply(target Rect) error {
+	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
+	var buf [512]C.char
+	if C.rg_focused_apply(w.handle, c, &buf[0], C.int(len(buf))) != 0 {
+		runtime.KeepAlive(w)
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	runtime.KeepAlive(w)
+	return nil
+}
+
+type darwinHotkeys struct{ shortcuts []Shortcut }
+
+func newHotkeySource(shortcuts []Shortcut) hotkeySource {
+	copied := make([]Shortcut, len(shortcuts))
+	for i, s := range shortcuts {
+		copied[i] = Shortcut{Key: s.Key, Action: s.Action, Modifiers: append([]string(nil), s.Modifiers...)}
+	}
+	return &darwinHotkeys{shortcuts: copied}
+}
+func (h *darwinHotkeys) Start() error {
+	validated, err := validateShortcuts(h.shortcuts)
+	if err != nil {
+		return err
+	}
+	h.shortcuts = validated
+	keys, mods := carbonShortcutValues(h.shortcuts)
+	if len(keys) == 0 {
+		return fmt.Errorf("no shortcuts configured")
+	}
+	keyPtr := (*C.uint)(unsafe.Pointer(&keys[0]))
+	modPtr := (*C.uint)(unsafe.Pointer(&mods[0]))
+	var buf [512]C.char
+	if C.rg_hotkeys_start(keyPtr, modPtr, C.int(len(keys)), &buf[0], C.int(len(buf))) != 0 {
+		runtime.KeepAlive(keys)
+		runtime.KeepAlive(mods)
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	runtime.KeepAlive(keys)
+	runtime.KeepAlive(mods)
+	return nil
+}
+func (h *darwinHotkeys) Next(timeout time.Duration) (string, error) {
+	ms := int(timeout / time.Millisecond)
+	if ms < 1 {
+		ms = 1
+	}
+	code := int(C.rg_hotkeys_next(C.int(ms)))
+	if code == 0 {
+		return "", nil
+	}
+	if code < 0 {
+		return "", fmt.Errorf("Carbon event pump failed (OSStatus %d)", code)
+	}
+	if code > len(h.shortcuts) {
+		return "", fmt.Errorf("Carbon returned unknown shortcut index %d", code)
+	}
+	return h.shortcuts[code-1].Action, nil
+}
+func (*darwinHotkeys) Stop() error {
+	var buf [512]C.char
+	if C.rg_hotkeys_stop(&buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}

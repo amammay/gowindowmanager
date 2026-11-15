@@ -1,0 +1,423 @@
+package main
+
+import (
+	"fmt"
+	"math"
+)
+
+const maxTrackedWindows = 128
+
+type historyWindow interface {
+	Frame() Rect
+	Apply(Rect) error
+	Same(historyWindow) bool
+	Close()
+}
+
+type historyState struct {
+	window            historyWindow
+	restoreFrame      Rect
+	lastFrame         Rect
+	lastAction        string
+	preMaxFrame       Rect
+	preMaxValid       bool
+	halfCycleIndex    int
+	cornerCycleIndex  int
+	cornerSubPosition int
+	cornerSubValid    bool
+	lastSubPosition   string
+}
+
+// actionSession owns retained window identities and all history for one listener run.
+type actionSession struct {
+	open                             func() (historyWindow, error)
+	displays                         func() ([]Display, int, error)
+	states                           []*historyState
+	repeatedMaximizeRestoresPrevious bool
+	subsequentExecutionMode          SubsequentExecutionMode
+}
+
+func (s *actionSession) Close() {
+	for _, state := range s.states {
+		state.window.Close()
+	}
+	s.states = nil
+}
+
+func sameFrame(a, b Rect) bool {
+	return math.Abs(a.X-b.X) <= 2 && math.Abs(a.Y-b.Y) <= 2 && math.Abs(a.Width-b.Width) <= 2 && math.Abs(a.Height-b.Height) <= 2
+}
+
+func (s *actionSession) find(w historyWindow) int {
+	for i, state := range s.states {
+		if state.window.Same(w) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *actionSession) Perform(action string) error {
+	d, ok := LookupAction(action)
+	if !ok && action != "restore" {
+		return fmt.Errorf("invalid action: %s", action)
+	}
+	if ok {
+		action = d.Name
+	}
+	w, err := s.open()
+	if err != nil {
+		return err
+	}
+	idx := s.find(w)
+	var state *historyState
+	if idx >= 0 {
+		state = s.states[idx]
+		defer w.Close()
+	} else {
+		state = &historyState{window: w, restoreFrame: w.Frame()}
+	}
+	working := *state
+	state = &working
+	frame := w.Frame()
+	if idx >= 0 && action != "restore" && !sameFrame(frame, state.lastFrame) {
+		state.restoreFrame = frame
+		state.preMaxValid = false
+		state.lastAction = ""
+		state.cornerSubValid = false
+		state.lastSubPosition = ""
+		state.halfCycleIndex = 0
+		state.cornerCycleIndex = 0
+	}
+	var target Rect
+	repeatedRestore := false
+	repeated := idx >= 0 && state.lastAction == action && sameFrame(frame, state.lastFrame)
+	resultingAction := action
+	resultingPositionAction := action
+	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
+	var ds []Display
+	primary := 0
+	if action != "restore" && !restoreByRepeat {
+		ds, primary, err = s.displays()
+		if err != nil {
+			if idx < 0 {
+				state.window.Close()
+			}
+			return err
+		}
+		if len(ds) == 0 {
+			if idx < 0 {
+				state.window.Close()
+			}
+			return errNoDisplays
+		}
+	}
+	if action == "restore" {
+		if idx < 0 {
+			w.Close()
+			return fmt.Errorf("restore unavailable: this window has no successful placement in the current listener session")
+		}
+		target = state.restoreFrame
+	} else {
+		if restoreByRepeat {
+			target = state.preMaxFrame
+			repeatedRestore = true
+		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
+			resultingAction = oppositeHalf(action)
+			target, err = Placement(frame, ds, primary, resultingAction)
+			if err != nil {
+				if idx < 0 {
+					state.window.Close()
+				}
+				return err
+			}
+		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants) && repeated && isHalf(action) {
+			state.halfCycleIndex = (state.halfCycleIndex + 1) % 3
+			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target = halfCyclePlacement(frame, bounds, action, fractions[state.halfCycleIndex])
+		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isCornerHalf(action) {
+			state.cornerCycleIndex = (state.cornerCycleIndex + 1) % 3
+			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target = cornerCyclePlacement(bounds, action, fractions[state.cornerCycleIndex])
+		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
+			requested := cornerPosition(action)
+			next := requested
+			if idx >= 0 && sameFrame(frame, state.lastFrame) && state.cornerSubValid && (state.lastAction == action || state.cornerSubPosition == requested) {
+				next = (state.cornerSubPosition + 1) % 4
+			}
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target = cornerCyclePlacement(bounds, cornerAction(next), .5)
+			state.cornerSubPosition = next
+			state.cornerSubValid = true
+		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
+			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, state)
+		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
+			ordered := OrderedDisplays(ds)
+			if len(ordered) == 1 {
+				target = placeOn(frame, ordered[0].Visible, d)
+			} else {
+				current := BestDisplay(frame, ordered, orderedPrimary(ds, ordered, primary))
+				next := (current + 1) % len(ordered)
+				target = placeOn(frame, ordered[next].Visible, d)
+			}
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+		} else {
+			target, err = Placement(frame, ds, primary, action)
+			if err != nil {
+				if idx < 0 {
+					state.window.Close()
+				}
+				return err
+			}
+			if action == "maximize" || action == "almost-maximize" {
+				state.preMaxFrame = frame
+				state.preMaxValid = true
+			} else {
+				state.preMaxValid = false
+			}
+			if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants || s.subsequentExecutionMode == SubsequentAcrossAndResize) && isHalf(action) {
+				state.halfCycleIndex = 0
+			} else if !isHalf(action) {
+				state.halfCycleIndex = 0
+			}
+			if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && isCornerHalf(action) {
+				state.cornerCycleIndex = 0
+			} else if !isCornerHalf(action) {
+				state.cornerCycleIndex = 0
+			}
+			if !isCornerHalf(action) {
+				state.cornerSubValid = false
+			}
+		}
+	}
+	if err := w.Apply(target); err != nil {
+		if idx < 0 {
+			state.window.Close()
+		}
+		return err
+	}
+	state.lastFrame = target
+	if repeatedRestore {
+		state.lastAction = ""
+		state.preMaxValid = false
+	} else if action == "restore" {
+		state.lastAction = ""
+		state.preMaxValid = false
+	} else {
+		state.lastAction = resultingAction
+	}
+	if action == "restore" || !isCornerHalf(action) {
+		state.cornerSubValid = false
+		state.cornerCycleIndex = 0
+	}
+	if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
+		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
+	} else {
+		state.lastSubPosition = ""
+	}
+	if idx < 0 {
+		s.states = append(s.states, state)
+		if len(s.states) > maxTrackedWindows {
+			s.states[0].window.Close()
+			s.states = s.states[1:]
+		}
+	} else {
+		s.states[idx] = state
+	}
+	return nil
+}
+
+func isCornerHalf(action string) bool {
+	return action == "top-left" || action == "top-right" || action == "bottom-left" || action == "bottom-right"
+}
+func cornerPosition(action string) int {
+	switch action {
+	case "top-left":
+		return 0
+	case "top-right":
+		return 1
+	case "bottom-left":
+		return 2
+	case "bottom-right":
+		return 3
+	}
+	return -1
+}
+func cornerAction(position int) string {
+	return []string{"top-left", "top-right", "bottom-left", "bottom-right"}[position]
+}
+func cornerCyclePlacement(bounds Rect, action string, widthFraction float64) Rect {
+	w := math.Floor(bounds.Width * widthFraction)
+	h := math.Floor(bounds.Height * .5)
+	x, y := bounds.X, bounds.Y
+	if action == "top-right" || action == "bottom-right" {
+		x = bounds.maxX() - w
+	}
+	if action == "bottom-left" || action == "bottom-right" {
+		y = bounds.maxY() - h
+	}
+	return Rect{x, y, w, h}
+}
+
+func isHalf(action string) bool {
+	return action == "left-half" || action == "right-half" || action == "top-half" || action == "bottom-half"
+}
+func oppositeHalf(action string) string {
+	switch action {
+	case "left-half":
+		return "right-half"
+	case "right-half":
+		return "left-half"
+	case "top-half":
+		return "bottom-half"
+	case "bottom-half":
+		return "top-half"
+	}
+	return ""
+}
+func cycleMonitorEligible(d ActionDefinition) bool {
+	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize
+}
+func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Rect {
+	switch action {
+	case "left-half":
+		w := math.Floor(bounds.Width * fraction)
+		return Rect{bounds.X, bounds.Y, w, bounds.Height}
+	case "right-half":
+		w := math.Floor(bounds.Width * fraction)
+		return Rect{bounds.maxX() - w, bounds.Y, w, bounds.Height}
+	case "top-half":
+		h := math.Floor(bounds.Height * fraction)
+		return Rect{bounds.X, bounds.Y, bounds.Width, h}
+	case "bottom-half":
+		h := math.Floor(bounds.Height * fraction)
+		return Rect{bounds.X, bounds.maxY() - h, bounds.Width, h}
+	default:
+		return window
+	}
+}
+
+func orderedPrimary(displays, ordered []Display, primary int) int {
+	if primary < 0 || primary >= len(displays) {
+		return 0
+	}
+	for i, d := range ordered {
+		if d.Frame == displays[primary].Frame {
+			return i
+		}
+	}
+	return 0
+}
+
+func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, state *historyState) (Rect, string) {
+	ordered := OrderedDisplays(displays)
+	primaryIndex := orderedPrimary(displays, ordered, primary)
+	current := BestDisplay(window, ordered, primaryIndex)
+	if action == "left-half" || action == "right-half" {
+		if len(ordered) == 1 {
+			if mode == SubsequentAcrossAndResize {
+				return cycleHalfSize(window, ordered[current].Visible, action, state), action
+			}
+			return placeOn(window, ordered[current].Visible, mustAction(action)), action
+		}
+		if mode == SubsequentAcrossAndResize && ((action == "left-half" && current == 0) || (action == "right-half" && current == len(ordered)-1)) {
+			return cycleHalfSize(window, ordered[current].Visible, action, state), action
+		}
+		next := current + 1
+		if action == "left-half" {
+			next = current - 1
+		}
+		if next < 0 {
+			next = len(ordered) - 1
+		}
+		if next >= len(ordered) {
+			next = 0
+		}
+		opposite := oppositeHalf(action)
+		return placeOn(window, ordered[next].Visible, mustAction(opposite)), opposite
+	}
+	if action == "top-half" || action == "bottom-half" {
+		above := action == "top-half"
+		neighbor, ok := verticalNeighborIndex(ordered, current, above, mode == SubsequentAcrossMonitor)
+		if ok {
+			opposite := oppositeHalf(action)
+			return placeOn(window, ordered[neighbor].Visible, mustAction(opposite)), opposite
+		}
+		if mode == SubsequentAcrossAndResize {
+			return cycleHalfSize(window, ordered[current].Visible, action, state), action
+		}
+		return placeOn(window, ordered[current].Visible, mustAction(action)), action
+	}
+	return window, action
+}
+
+func mustAction(name string) ActionDefinition { d, _ := LookupAction(name); return d }
+
+func cycleHalfSize(window, bounds Rect, action string, state *historyState) Rect {
+	state.halfCycleIndex = (state.halfCycleIndex + 1) % 3
+	fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+	return halfCyclePlacement(window, bounds, action, fractions[state.halfCycleIndex])
+}
+
+func verticalNeighborIndex(displays []Display, current int, above, wrap bool) (int, bool) {
+	if current < 0 || current >= len(displays) {
+		return 0, false
+	}
+	source := displays[current].Frame
+	type candidate struct {
+		index             int
+		distance, overlap float64
+		opposite          bool
+	}
+	var directional, opposites []candidate
+	for i, d := range displays {
+		if i == current {
+			continue
+		}
+		f := d.Frame
+		overlap := min(source.maxX(), f.maxX()) - max(source.X, f.X)
+		if overlap <= 0 {
+			continue
+		}
+		if above {
+			dist := source.Y - f.maxY()
+			c := candidate{i, dist, overlap, f.Y >= source.maxY()}
+			if dist >= 0 {
+				directional = append(directional, c)
+			} else if c.opposite {
+				opposites = append(opposites, c)
+			}
+		} else {
+			dist := f.Y - source.maxY()
+			c := candidate{i, dist, overlap, f.maxY() <= source.Y}
+			if dist >= 0 {
+				directional = append(directional, c)
+			} else if c.opposite {
+				opposites = append(opposites, c)
+			}
+		}
+	}
+	choose := func(candidates []candidate) (int, bool) {
+		if len(candidates) == 0 {
+			return 0, false
+		}
+		best := candidates[0]
+		for _, c := range candidates[1:] {
+			if c.distance < best.distance || (c.distance == best.distance && c.overlap > best.overlap) {
+				best = c
+			}
+		}
+		return best.index, true
+	}
+	if idx, ok := choose(directional); ok {
+		return idx, true
+	}
+	if wrap {
+		return choose(opposites)
+	}
+	return 0, false
+}

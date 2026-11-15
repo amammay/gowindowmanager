@@ -1,0 +1,10 @@
+#include <stdbool.h>
+typedef struct { double x, y, w, h; } RGRect;
+int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen);
+int rg_focused_open(RGRect *out, void **handle, char *err, int errlen);
+int rg_focused_apply(void *handle, RGRect target, char *err, int errlen);
+void rg_focused_close(void *handle);
+bool rg_focused_equal(void *a, void *b);
+int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
+int rg_hotkeys_next(int timeout_ms);
+int rg_hotkeys_stop(char *err, int errlen);

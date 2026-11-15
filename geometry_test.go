@@ -1,0 +1,241 @@
+package main
+
+import "testing"
+
+func TestResizeStepActions(t *testing.T) {
+	bounds := Rect{100, 200, 800, 600}
+	ds := []Display{{Visible: bounds}}
+	tests := []struct {
+		name, action string
+		window, want Rect
+	}{
+		{"larger", "larger", Rect{300, 400, 300, 240}, Rect{285, 385, 330, 270}},
+		{"smaller", "smaller", Rect{300, 400, 300, 240}, Rect{315, 415, 270, 210}},
+		{"larger-width", "larger-width", Rect{300, 400, 300, 240}, Rect{285, 400, 330, 240}},
+		{"smaller-width", "smaller-width", Rect{300, 400, 300, 240}, Rect{315, 400, 270, 240}},
+		{"larger-height", "larger-height", Rect{300, 400, 300, 240}, Rect{300, 385, 300, 270}},
+		{"smaller-height", "smaller-height", Rect{300, 400, 300, 240}, Rect{300, 415, 300, 210}},
+		{"left-curtain", "larger", Rect{100, 350, 200, 160}, Rect{100, 335, 230, 190}},
+		{"right-curtain", "larger", Rect{700, 350, 200, 160}, Rect{670, 335, 230, 190}},
+		{"top-curtain", "larger-height", Rect{300, 200, 200, 160}, Rect{300, 200, 200, 190}},
+		{"bottom-curtain", "larger-height", Rect{300, 640, 200, 160}, Rect{300, 610, 200, 190}},
+		{"fully-maximized-smaller", "smaller", bounds, Rect{115, 215, 770, 570}},
+		{"fully-maximized-smaller-width", "smaller-width", bounds, Rect{115, 200, 770, 600}},
+		{"minimum-rejection", "smaller", Rect{300, 400, 110, 110}, Rect{300, 400, 110, 110}},
+		{"minimum-checks-both-axes", "smaller-height", Rect{300, 400, 90, 200}, Rect{300, 400, 90, 200}},
+		{"height-smaller-exempts-max-height-curtain", "smaller-height", bounds, Rect{100, 215, 800, 570}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Placement(tt.window, ds, 0, tt.action)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("got %+v want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHalfDoubleAnchoringAndBounds(t *testing.T) {
+	bounds := Rect{100, 200, 800, 600}
+	w := Rect{300, 350, 500, 400}
+	ds := []Display{{Visible: bounds}}
+	tests := []struct {
+		action string
+		want   Rect
+	}{
+		{"halve-height-up", Rect{300, 350, 500, 200}}, {"halve-height-down", Rect{300, 550, 500, 200}},
+		{"halve-width-left", Rect{300, 350, 250, 400}}, {"halve-width-right", Rect{550, 350, 250, 400}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.action, func(t *testing.T) {
+			got, err := Placement(w, ds, 0, tt.action)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("got %+v want %+v", got, tt.want)
+			}
+		})
+	}
+	doubleFrame := Rect{450, 350, 350, 250}
+	for _, tt := range []struct {
+		action string
+		want   Rect
+	}{{"double-height-up", Rect{450, 200, 350, 500}}, {"double-height-down", Rect{450, 300, 350, 500}}, {"double-width-left", Rect{100, 350, 700, 250}}, {"double-width-right", Rect{200, 350, 700, 250}}} {
+		if got := mustPlacement(t, doubleFrame, ds, tt.action); got != tt.want {
+			t.Errorf("%s got %+v want %+v", tt.action, got, tt.want)
+		}
+	}
+	negative := mustPlacement(t, Rect{-900, -100, 100, 100}, []Display{{Visible: Rect{-1000, -200, 800, 600}}}, "double-width-left")
+	if negative != (Rect{-1000, -100, 200, 100}) {
+		t.Fatalf("negative-origin result %+v", negative)
+	}
+	clamped := mustPlacement(t, Rect{200, 300, 500, 150}, ds, "double-width-right")
+	if clamped != (Rect{100, 300, 800, 150}) {
+		t.Fatalf("oversized double result %+v", clamped)
+	}
+	if got := mustPlacement(t, Rect{300, 350, 100, 100}, ds, "halve-width-left"); got != (Rect{300, 350, 100, 100}) {
+		t.Fatalf("minimum half result %+v", got)
+	}
+}
+
+func mustPlacement(t *testing.T, w Rect, ds []Display, action string) Rect {
+	t.Helper()
+	got, err := Placement(w, ds, 0, action)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestResizeActionsAreListedAndConfigurable(t *testing.T) {
+	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height", "halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
+		if !IsAction(action) {
+			t.Errorf("not in action catalogue: %s", action)
+		}
+		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}}); err != nil {
+			t.Errorf("not accepted as configured action %s: %v", action, err)
+		}
+	}
+}
+
+func TestBestDisplayOverlapAndPrimaryTie(t *testing.T) {
+	ds := []Display{{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 0, 100, 100}}, {Frame: Rect{100, 0, 100, 100}, Visible: Rect{100, 0, 100, 100}}}
+	if got := BestDisplay(Rect{90, 0, 20, 100}, ds, 1); got != 1 {
+		t.Fatalf("tie chose %d, want primary 1", got)
+	}
+	if got := BestDisplay(Rect{10, 0, 120, 100}, ds, 1); got != 0 {
+		t.Fatalf("largest overlap chose %d, want 0", got)
+	}
+}
+
+func TestPlacementNegativeOriginAndOddWidth(t *testing.T) {
+	ds := []Display{{Frame: Rect{-1441, -20, 1441, 900}, Visible: Rect{-1441, -20, 1441, 900}}}
+	left, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "left")
+	right, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "right")
+	if left.X != -1441 || left.Width != 720 || right.X != -720 || right.Width != 720 {
+		t.Fatalf("unexpected split: %#v %#v", left, right)
+	}
+}
+
+func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
+	// AX uses one top-left origin for the whole desktop. A display above the
+	// primary can therefore have a negative y; asymmetric menu/Dock insets are
+	// already reflected in Visible and should not be flipped a second time.
+	displays := []Display{
+		{Frame: Rect{X: 0, Y: 0, Width: 1200, Height: 800}, Visible: Rect{X: 0, Y: 24, Width: 1200, Height: 750}},
+		{Frame: Rect{X: -100, Y: -700, Width: 1000, Height: 700}, Visible: Rect{X: -80, Y: -680, Width: 950, Height: 650}},
+	}
+	window := Rect{X: 10, Y: -650, Width: 300, Height: 200}
+	if got := BestDisplay(window, displays, 0); got != 1 {
+		t.Fatalf("selected display %d, want upper display 1", got)
+	}
+	want := map[string]Rect{
+		"left":     {X: -80, Y: -680, Width: 475, Height: 650},
+		"right":    {X: 395, Y: -680, Width: 475, Height: 650},
+		"maximize": {X: -80, Y: -680, Width: 950, Height: 650},
+	}
+	for action, expected := range want {
+		got, err := Placement(window, displays, 0, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != expected {
+			t.Errorf("%s got %#v, want %#v", action, got, expected)
+		}
+	}
+}
+
+func TestActionCatalogAndOrientationGeometry(t *testing.T) {
+	if !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways") {
+		t.Fatal("action aliases or validation are incorrect")
+	}
+	if len(ActionList()) < 100 {
+		t.Fatalf("catalog unexpectedly small: %d", len(ActionList()))
+	}
+	landscape := Rect{X: -11, Y: 4, Width: 1001, Height: 701}
+	portrait := Rect{X: -11, Y: 4, Width: 701, Height: 1001}
+	grid := func(frame Rect, name string) Rect {
+		r, err := Placement(frame, []Display{{Frame: frame, Visible: frame}}, 0, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if got := grid(landscape, "top-left-third"); got != (Rect{X: -11, Y: 4, Width: 667, Height: 350}) {
+		t.Fatalf("landscape top-left-third: %#v", got)
+	}
+	if got := grid(portrait, "top-left-third"); got != (Rect{X: -11, Y: 4, Width: 350, Height: 667}) {
+		t.Fatalf("portrait top-left-third: %#v", got)
+	}
+	if got := grid(portrait, "top-right-third"); got != (Rect{X: 340, Y: 4, Width: 350, Height: 667}) {
+		t.Fatalf("portrait top-right-third: %#v", got)
+	}
+	for _, action := range []string{"top-left-third", "top-right-third"} {
+		r := grid(portrait, action)
+		if r.X < portrait.X || r.Y < portrait.Y || r.maxX() > portrait.maxX() || r.maxY() > portrait.maxY() {
+			t.Fatalf("%s escaped its visible frame: %#v", action, r)
+		}
+	}
+	if got := grid(portrait, "top-center-sixth"); got != (Rect{X: -11, Y: 337, Width: 350, Height: 333}) {
+		t.Fatalf("portrait sixth transpose: %#v", got)
+	}
+	if got := grid(portrait, "top-center-left-eighth"); got != (Rect{X: 340, Y: 4, Width: 350, Height: 250}) {
+		t.Fatalf("portrait eighth ordinal: %#v", got)
+	}
+	if got := grid(landscape, "center-half"); got != (Rect{X: 239, Y: 4, Width: 501, Height: 701}) {
+		t.Fatalf("landscape center-half: %#v", got)
+	}
+	if got := grid(portrait, "center-half"); got != (Rect{X: -11, Y: 254, Width: 701, Height: 501}) {
+		t.Fatalf("portrait center-half: %#v", got)
+	}
+	if got := grid(landscape, "sixth-vertical-eighth"); got != (Rect{X: 614, Y: 4, Width: 125, Height: 701}) {
+		t.Fatalf("vertical eighth: %#v", got)
+	}
+	if got := grid(portrait, "last-vertical-sixth"); got != (Rect{X: -11, Y: 838, Width: 701, Height: 167}) {
+		t.Fatalf("portrait vertical sixth: %#v", got)
+	}
+}
+
+func TestDisplayOrderingTransfersAndSpecificDisplay(t *testing.T) {
+	screens := []Display{
+		{Frame: Rect{X: 0, Y: 0, Width: 1000, Height: 800}, Visible: Rect{X: 0, Y: 20, Width: 1000, Height: 760}},
+		{Frame: Rect{X: 1000, Y: 0, Width: 1440, Height: 900}, Visible: Rect{X: 1000, Y: 30, Width: 1440, Height: 850}},
+	}
+	window := Rect{X: 0, Y: 20, Width: 500, Height: 380}
+	got, err := Placement(window, screens, 0, "next-display")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (Rect{X: 1000, Y: 30, Width: 500, Height: 380}) {
+		t.Fatalf("corner transfer: %#v", got)
+	}
+	got, err = Placement(Rect{X: 0, Y: 20, Width: 1000, Height: 760}, screens, 0, "next-display")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (Rect{X: 1000, Y: 30, Width: 1440, Height: 850}) {
+		t.Fatalf("maximize transfer: %#v", got)
+	}
+	got, err = Placement(Rect{X: 1000, Y: 30, Width: 1440, Height: 850}, screens, 0, "display-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (Rect{X: 0, Y: 20, Width: 1000, Height: 760}) {
+		t.Fatalf("specific display transfer: %#v", got)
+	}
+	if _, err = Placement(window, screens, 0, "display-three"); err == nil {
+		t.Fatal("missing display should be an error")
+	}
+	if got := transferRect(window, Rect{}, screens[1].Visible, 4); got != window {
+		t.Fatalf("empty source frame changed window: %#v", got)
+	}
+	portrait := Rect{X: 2440, Y: 0, Width: 900, Height: 1440}
+	got = transferRect(Rect{X: 0, Y: 0, Width: 720, Height: 900}, Rect{X: 0, Y: 0, Width: 1440, Height: 900}, portrait, 4)
+	if got.Y != 270 || got.Height != 900 {
+		t.Fatalf("orientation transfer: %#v", got)
+	}
+}

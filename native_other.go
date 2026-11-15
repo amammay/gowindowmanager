@@ -1,0 +1,37 @@
+//go:build !darwin || !cgo
+
+package main
+
+import (
+	"errors"
+	"time"
+)
+
+type unavailableHotkeys struct{}
+
+func newHotkeySource([]Shortcut) hotkeySource { return &unavailableHotkeys{} }
+func (*unavailableHotkeys) Start() error {
+	return errors.New("global hotkeys require macOS with cgo enabled")
+}
+func (*unavailableHotkeys) Next(time.Duration) (string, error) {
+	return "", errors.New("global hotkeys require macOS with cgo enabled")
+}
+func (*unavailableHotkeys) Stop() error { return nil }
+
+func displays() ([]Display, int, error) {
+	return nil, 0, errors.New("window placement requires macOS with cgo enabled")
+}
+
+type focusedWindow struct{ frame Rect }
+
+func (w *focusedWindow) Frame() Rect           { return w.frame }
+func (*focusedWindow) Same(historyWindow) bool { return false }
+func (*focusedWindow) Close()                  {}
+
+func openFocused() (*focusedWindow, error) {
+	return nil, errors.New("window placement requires macOS with cgo enabled")
+}
+func (*focusedWindow) close() {}
+func (*focusedWindow) apply(Rect) error {
+	return errors.New("window placement requires macOS with cgo enabled")
+}
