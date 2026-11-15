@@ -42,6 +42,21 @@ Use `rectanglego listen --config shortcuts.json` to provide a JSON configuration
 }
 ```
 
+The example above is the legacy listener format and remains supported. A versioned local settings document uses the same keys plus a required numeric `version`:
+
+```json
+{
+  "version": 1,
+  "shortcuts": [
+    { "key": "Left", "modifiers": ["Control", "Option"], "action": "left-half" }
+  ],
+  "repeatedMaximizeRestoresPrevious": false,
+  "subsequentExecutionMode": "none"
+}
+```
+
+Version 1 is the local Go settings schema; its numeric version is independent of Rectangle's bundle version. Omitted fields use the defaults shown by `DefaultSettings`: the three built-in shortcuts, `false` for repeated maximize restore, and `none` for subsequent execution. The decoder accepts both document shapes; persistent settings writes and migration storage are future work. Legacy JSON accepts omitted or `null` scalar options, and an empty mode string means `none`; `shortcuts: null` and `shortcuts: []` are invalid. Version 1 rejects explicit `null` scalar values and an empty mode string; omit a field to select its default. Both formats reject unknown top-level settings fields and validate shortcuts before the listener starts. See [issue #2](https://github.com/amammay/gowindowmanager/issues/2) for schema work and [issue #18](https://github.com/amammay/gowindowmanager/issues/18) for Rectangle configuration import/export.
+
 Supported physical keys are Left, Right, Up, Down, Return (also `enter`), Tab, Space, Escape, Delete and the letters A–Z. Carbon uses physical key codes, so letter bindings follow the physical keyboard position and do not translate across keyboard layouts. Configuration validation rejects unknown keys, modifiers, actions, missing modifiers, duplicate key/modifier combinations and lists over 32 shortcuts. All shortcuts must register before listening begins. If registration reports a conflict, quit Rectangle or another shortcut owner and retry; the prototype does not replace another app's shortcuts. Carbon exclusive registration catches exclusive conflicts, while macOS and non-exclusive registrations may not report every conflict.
 
 `subsequentExecutionMode` accepts the seven values below. The prototype defaults to `none` to preserve its original static repeated-action behavior; Rectangle defaults to `resize`. Unknown values are rejected.

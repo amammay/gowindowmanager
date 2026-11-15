@@ -1,0 +1,179 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+)
+
+const CurrentSettingsVersion = 1
+
+// SettingsSnapshot is the validated configuration shared by the listener and
+// future settings readers. Its slices are owned by the snapshot.
+type SettingsSnapshot struct {
+	Shortcuts                        []Shortcut              `json:"shortcuts"`
+	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
+	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
+}
+
+// DefaultSettings is the single source of defaults for legacy and versioned
+// settings documents, as well as the listener's built-in configuration.
+func DefaultSettings() SettingsSnapshot {
+	return SettingsSnapshot{
+		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half"}, {"Right", []string{"Control", "Option"}, "right-half"}, {"Return", []string{"Control", "Option"}, "maximize"}},
+		SubsequentExecutionMode: SubsequentNone,
+	}
+}
+
+type settingsDocument struct {
+	Version                          json.RawMessage `json:"version"`
+	Shortcuts                        json.RawMessage `json:"shortcuts"`
+	RepeatedMaximizeRestoresPrevious json.RawMessage `json:"repeatedMaximizeRestoresPrevious"`
+	SubsequentExecutionMode          json.RawMessage `json:"subsequentExecutionMode"`
+}
+
+type legacySettingsValues struct {
+	Shortcuts                        json.RawMessage `json:"shortcuts"`
+	RepeatedMaximizeRestoresPrevious bool            `json:"repeatedMaximizeRestoresPrevious,omitempty"`
+	SubsequentExecutionMode          string          `json:"subsequentExecutionMode,omitempty"`
+}
+
+// DecodeSettings accepts the historic listener JSON shape and the flat,
+// versioned settings shape. Omitting version selects legacy compatibility.
+func DecodeSettings(r io.Reader) (SettingsSnapshot, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return SettingsSnapshot{}, fmt.Errorf("read settings: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var doc settingsDocument
+	if err := dec.Decode(&doc); err != nil {
+		return SettingsSnapshot{}, fmt.Errorf("decode settings: %w", err)
+	}
+	if err := ensureJSONEOF(dec); err != nil {
+		return SettingsSnapshot{}, err
+	}
+	if len(doc.Version) == 0 {
+		return decodeLegacySettings(data)
+	}
+	return decodeVersionedSettings(doc)
+}
+
+func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
+	if bytes.Equal(bytes.TrimSpace(doc.Version), []byte("null")) {
+		return SettingsSnapshot{}, fmt.Errorf("settings version is required")
+	}
+	var version int
+	if err := json.Unmarshal(doc.Version, &version); err != nil {
+		return SettingsSnapshot{}, fmt.Errorf("invalid settings version: %w", err)
+	}
+	if version != CurrentSettingsVersion {
+		return SettingsSnapshot{}, fmt.Errorf("unsupported settings version %d", version)
+	}
+	settings := DefaultSettings()
+	if len(doc.Shortcuts) > 0 {
+		shortcuts, err := decodeShortcutList(doc.Shortcuts, true)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.Shortcuts = shortcuts
+	}
+	if len(doc.RepeatedMaximizeRestoresPrevious) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.RepeatedMaximizeRestoresPrevious), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("repeatedMaximizeRestoresPrevious must be a boolean")
+		}
+		if err := json.Unmarshal(doc.RepeatedMaximizeRestoresPrevious, &settings.RepeatedMaximizeRestoresPrevious); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid repeatedMaximizeRestoresPrevious: %w", err)
+		}
+	}
+	if len(doc.SubsequentExecutionMode) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.SubsequentExecutionMode), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("subsequentExecutionMode must be a string")
+		}
+		var mode string
+		if err := json.Unmarshal(doc.SubsequentExecutionMode, &mode); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid subsequentExecutionMode: %w", err)
+		}
+		if mode == "" {
+			return SettingsSnapshot{}, fmt.Errorf("subsequentExecutionMode must not be empty")
+		}
+		settings.SubsequentExecutionMode = SubsequentExecutionMode(mode)
+	}
+	return validateSettings(settings)
+}
+
+func decodeLegacySettings(data []byte) (SettingsSnapshot, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var values legacySettingsValues
+	if err := dec.Decode(&values); err != nil {
+		return SettingsSnapshot{}, fmt.Errorf("decode shortcut config: %w", err)
+	}
+	if err := ensureJSONEOF(dec); err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings := DefaultSettings()
+	if len(values.Shortcuts) > 0 {
+		shortcuts, err := decodeShortcutList(values.Shortcuts, false)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.Shortcuts = shortcuts
+	}
+	// Typed Go JSON decoding preserves historic behavior: explicit null scalar
+	// values act like omitted values, and an empty mode selects the default.
+	settings.RepeatedMaximizeRestoresPrevious = values.RepeatedMaximizeRestoresPrevious
+	if values.SubsequentExecutionMode != "" {
+		settings.SubsequentExecutionMode = SubsequentExecutionMode(values.SubsequentExecutionMode)
+	}
+	return validateSettings(settings)
+}
+
+func decodeShortcutList(raw json.RawMessage, strict bool) ([]Shortcut, error) {
+	var shortcuts []Shortcut
+	var err error
+	if strict {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		err = dec.Decode(&shortcuts)
+		if err == nil {
+			err = ensureJSONEOF(dec)
+		}
+	} else {
+		err = json.Unmarshal(raw, &shortcuts)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("decode shortcut list: %w", err)
+	}
+	if shortcuts == nil {
+		return nil, fmt.Errorf("shortcut list must be an array")
+	}
+	return shortcuts, nil
+}
+
+func ensureJSONEOF(dec *json.Decoder) error {
+	var extra any
+	if err := dec.Decode(&extra); err == io.EOF {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("decode settings: %w", err)
+	}
+	return fmt.Errorf("decode settings: multiple JSON values")
+}
+
+func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
+	mode := settings.SubsequentExecutionMode
+	switch mode {
+	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("unsupported subsequentExecutionMode %q", mode)
+	}
+	shortcuts, err := validateShortcuts(settings.Shortcuts)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.Shortcuts = shortcuts
+	return settings, nil
+}

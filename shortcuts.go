@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -13,12 +12,6 @@ type Shortcut struct {
 	Key       string   `json:"key"`
 	Modifiers []string `json:"modifiers"`
 	Action    string   `json:"action"`
-}
-
-type shortcutConfig struct {
-	Shortcuts                        json.RawMessage `json:"shortcuts"`
-	RepeatedMaximizeRestoresPrevious bool            `json:"repeatedMaximizeRestoresPrevious,omitempty"`
-	SubsequentExecutionMode          string          `json:"subsequentExecutionMode,omitempty"`
 }
 
 type SubsequentExecutionMode string
@@ -33,14 +26,10 @@ const (
 	SubsequentAcrossAndResize         SubsequentExecutionMode = "across-and-resize"
 )
 
-type listenerConfig struct {
-	Shortcuts                        []Shortcut
-	RepeatedMaximizeRestoresPrevious bool
-	SubsequentExecutionMode          SubsequentExecutionMode
-}
+type listenerConfig = SettingsSnapshot
 
 func defaultShortcuts() []Shortcut {
-	return []Shortcut{{"Left", []string{"Control", "Option"}, "left-half"}, {"Right", []string{"Control", "Option"}, "right-half"}, {"Return", []string{"Control", "Option"}, "maximize"}}
+	return DefaultSettings().Shortcuts
 }
 
 func loadShortcuts(path string) ([]Shortcut, error) {
@@ -50,8 +39,7 @@ func loadShortcuts(path string) ([]Shortcut, error) {
 
 func loadListenerConfig(path string) (listenerConfig, error) {
 	if path == "" {
-		s, err := validateShortcuts(defaultShortcuts())
-		return listenerConfig{Shortcuts: s, SubsequentExecutionMode: SubsequentNone}, err
+		return validateSettings(DefaultSettings())
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -67,47 +55,7 @@ func decodeShortcuts(r io.Reader) ([]Shortcut, error) {
 }
 
 func decodeListenerConfig(r io.Reader) (listenerConfig, error) {
-	dec := json.NewDecoder(r)
-	dec.DisallowUnknownFields()
-	var c shortcutConfig
-	if err := dec.Decode(&c); err != nil {
-		return listenerConfig{}, fmt.Errorf("decode shortcut config: %w", err)
-	}
-	if err := ensureJSONEOF(dec); err != nil {
-		return listenerConfig{}, err
-	}
-	mode := SubsequentNone
-	if c.SubsequentExecutionMode != "" {
-		mode = SubsequentExecutionMode(c.SubsequentExecutionMode)
-	}
-	switch mode {
-	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:
-	default:
-		return listenerConfig{}, fmt.Errorf("unsupported subsequentExecutionMode %q", c.SubsequentExecutionMode)
-	}
-	var configured []Shortcut
-	if len(c.Shortcuts) == 0 {
-		configured = defaultShortcuts()
-	} else {
-		if err := json.Unmarshal(c.Shortcuts, &configured); err != nil {
-			return listenerConfig{}, fmt.Errorf("decode shortcut list: %w", err)
-		}
-		if configured == nil {
-			return listenerConfig{}, fmt.Errorf("shortcut list must be an array")
-		}
-	}
-	s, err := validateShortcuts(configured)
-	return listenerConfig{Shortcuts: s, RepeatedMaximizeRestoresPrevious: c.RepeatedMaximizeRestoresPrevious, SubsequentExecutionMode: mode}, err
-}
-
-func ensureJSONEOF(dec *json.Decoder) error {
-	var extra any
-	if err := dec.Decode(&extra); err == io.EOF {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("decode shortcut config: %w", err)
-	}
-	return fmt.Errorf("decode shortcut config: multiple JSON values")
+	return DecodeSettings(r)
 }
 
 var carbonKeys = func() map[string]uint32 {
