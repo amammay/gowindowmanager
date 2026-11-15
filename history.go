@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 )
@@ -26,6 +27,10 @@ type historyState struct {
 	cornerSubPosition int
 	cornerSubValid    bool
 	lastSubPosition   string
+	// constrainedFrame is the frame our last failed, app-constrained write left
+	// this window at; constrainedValid is false when no such write is pending.
+	constrainedFrame Rect
+	constrainedValid bool
 }
 
 // actionSession owns retained window identities and all history for one listener run.
@@ -100,7 +105,10 @@ func (s *actionSession) Perform(action string) error {
 	state = &working
 	frame := w.Frame()
 	if idx >= 0 && action != "restore" && !sameFrame(frame, state.lastFrame) {
-		state.restoreFrame = frame
+		// A displacement to the frame our own constrained write left is ours, not the user's.
+		if !(state.constrainedValid && sameFrame(frame, state.constrainedFrame)) {
+			state.restoreFrame = frame
+		}
 		state.preMaxValid = false
 		state.lastAction = ""
 		state.cornerSubValid = false
@@ -214,12 +222,21 @@ func (s *actionSession) Perform(action string) error {
 		}
 	}
 	if err := w.Apply(target); err != nil {
+		var constrained *constrainedPlacementError
 		if idx < 0 {
 			state.window.Close()
+		} else if errors.As(err, &constrained) {
+			// Record only the marker on the stored state; the working copy holds speculative changes.
+			stored := *s.states[idx]
+			stored.constrainedFrame = constrained.Actual
+			stored.constrainedValid = true
+			s.states[idx] = &stored
 		}
 		return err
 	}
 	state.lastFrame = target
+	state.constrainedFrame = Rect{}
+	state.constrainedValid = false
 	if repeatedRestore {
 		state.lastAction = ""
 		state.preMaxValid = false
