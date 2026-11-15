@@ -477,3 +477,43 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 		}
 	}
 }
+
+func TestMoveWindowWithCentering(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	for _, tc := range []struct {
+		name     string
+		w, f     Rect
+		dir      string
+		centered bool
+		want     Rect
+	}{
+		{"uncentered left", Rect{120, 100, 400, 300}, bounds, "left", false, Rect{0, 100, 400, 300}},
+		{"uncentered right", Rect{120, 100, 400, 300}, bounds, "right", false, Rect{600, 100, 400, 300}},
+		{"uncentered up", Rect{120, 100, 400, 300}, bounds, "up", false, Rect{120, 0, 400, 300}},
+		{"uncentered down", Rect{120, 100, 400, 300}, bounds, "down", false, Rect{120, 500, 400, 300}},
+		{"centered left", Rect{120, 100, 400, 300}, bounds, "left", true, Rect{0, 250, 400, 300}},
+		{"centered right", Rect{120, 100, 400, 300}, bounds, "right", true, Rect{600, 250, 400, 300}},
+		{"centered up", Rect{120, 100, 400, 300}, bounds, "up", true, Rect{300, 0, 400, 300}},
+		{"centered down", Rect{120, 100, 400, 300}, bounds, "down", true, Rect{300, 500, 400, 300}},
+		{"taller than bounds left", Rect{120, -50, 400, 900}, bounds, "left", false, Rect{0, 0, 400, 800}},
+		{"exactly as tall right", Rect{120, 30, 400, 800}, bounds, "right", false, Rect{600, 0, 400, 800}},
+		{"wider than bounds up", Rect{-20, 100, 1200, 300}, bounds, "up", false, Rect{0, 0, 1000, 300}},
+		{"negative origin right", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "right", false, Rect{-400, 50, 400, 300}},
+		{"negative origin down", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "down", false, Rect{-700, 300, 400, 300}},
+		{"odd centered left", Rect{10, 10, 301, 201}, bounds, "left", true, Rect{0, 300, 301, 201}},
+		{"odd uncentered left", Rect{10, 10, 301, 201}, bounds, "left", false, Rect{0, 10, 301, 201}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := moveWindowWithCentering(tc.w, tc.f, tc.dir, tc.centered); got != tc.want {
+				t.Fatalf("moveWindowWithCentering(%+v, %+v, %q, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.centered, got, tc.want)
+			}
+		})
+	}
+	for _, w := range []Rect{{120, 100, 400, 300}, {10, 10, 301, 201}, {-20, 100, 1200, 300}} {
+		for _, dir := range []string{"left", "right", "up", "down"} {
+			if got, want := moveWindow(w, bounds, dir), moveWindowWithCentering(w, bounds, dir, true); got != want {
+				t.Fatalf("moveWindow(%+v, %q) = %+v; want centered %+v", w, dir, got, want)
+			}
+		}
+	}
+}

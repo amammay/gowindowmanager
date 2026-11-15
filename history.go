@@ -52,6 +52,9 @@ type actionSession struct {
 	// session built without settings keeps the edge curtain enabled.
 	disableResizeCurtain          bool
 	smallerShrinksMaximizedHeight bool
+	// uncenteredDirectionalMove is the inverse of the centeredDirectionalMove
+	// setting, so a session built without settings keeps centering move-*.
+	uncenteredDirectionalMove bool
 }
 
 // minimumWindowFractions returns the shrink minimum fractions for the
@@ -86,7 +89,8 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 // double-* actions are unaffected by the minimums, and halve/double actions
 // are unaffected by the resize steps. The curtainChangeSize and
 // smallerShrinksMaximizedHeight settings control edge pinning for the resize
-// actions in the same way.
+// actions in the same way. The move-* actions use the centeredDirectionalMove
+// setting.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
 	if ok && d.kind == kindAlmostMax {
@@ -106,6 +110,9 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 	if ok && d.kind == kindHalfDouble {
 		minW, minH := s.minimumWindowFractions()
 		return halfDoublePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, minW, minH), nil
+	}
+	if ok && d.kind == kindMove {
+		return moveWindowWithCentering(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.direction, !s.uncenteredDirectionalMove), nil
 	}
 	if !ok || d.kind != kindSpecified {
 		return Placement(frame, ds, primary, action)
