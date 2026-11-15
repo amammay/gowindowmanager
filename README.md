@@ -6,6 +6,10 @@ A small macOS command line window placement prototype. It acts on the frontmost 
 
 From this directory, run `go build -o "$PWD/rectanglego" .`. Requires Go 1.27 or later, macOS, cgo, and the Xcode Command Line Tools. There are no Go module dependencies.
 
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`. It checks gofmt, `go vet`, builds, and `go test` on macOS with cgo, builds and tests with `CGO_ENABLED=0` on Linux to confirm the non-darwin stub compiles, and runs the Rectangle action parity check. CI uses fake windows and displays and never registers hotkeys or moves windows. Native Accessibility and hotkey validation is manual and is not covered by CI.
+
 ## Accessibility access
 
 On macOS 27.2.1, open **System Settings → Privacy & Security → Device Control and Data Access**. On versions that use the earlier label, choose **Accessibility** within **Privacy & Security**.
