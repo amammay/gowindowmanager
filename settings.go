@@ -67,7 +67,7 @@ type SettingsSnapshot struct {
 // settings documents, as well as the listener's built-in configuration.
 func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
-		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half"}, {"Right", []string{"Control", "Option"}, "right-half"}, {"Return", []string{"Control", "Option"}, "maximize"}},
+		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
 		SubsequentExecutionMode: SubsequentNone,
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
@@ -302,6 +302,11 @@ func decodeLegacySettings(data []byte) (SettingsSnapshot, error) {
 		shortcuts, err := decodeShortcutList(values.Shortcuts, false)
 		if err != nil {
 			return SettingsSnapshot{}, err
+		}
+		for i, shortcut := range shortcuts {
+			if len(shortcut.Actions) > 0 {
+				return SettingsSnapshot{}, fmt.Errorf("shortcut %d: action groups require versioned settings", i+1)
+			}
 		}
 		settings.Shortcuts = shortcuts
 	}

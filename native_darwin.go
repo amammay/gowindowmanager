@@ -79,7 +79,7 @@ type darwinHotkeys struct{ shortcuts []Shortcut }
 func newHotkeySource(shortcuts []Shortcut) hotkeySource {
 	copied := make([]Shortcut, len(shortcuts))
 	for i, s := range shortcuts {
-		copied[i] = Shortcut{Key: s.Key, Action: s.Action, Modifiers: append([]string(nil), s.Modifiers...)}
+		copied[i] = Shortcut{Key: s.Key, Action: s.Action, Actions: append([]string(nil), s.Actions...), Modifiers: append([]string(nil), s.Modifiers...)}
 	}
 	return &darwinHotkeys{shortcuts: copied}
 }
@@ -105,22 +105,25 @@ func (h *darwinHotkeys) Start() error {
 	runtime.KeepAlive(mods)
 	return nil
 }
-func (h *darwinHotkeys) Next(timeout time.Duration) (string, error) {
+func (h *darwinHotkeys) Next(timeout time.Duration) (Shortcut, error) {
 	ms := int(timeout / time.Millisecond)
 	if ms < 1 {
 		ms = 1
 	}
 	code := int(C.rg_hotkeys_next(C.int(ms)))
 	if code == 0 {
-		return "", nil
+		return Shortcut{}, nil
 	}
 	if code < 0 {
-		return "", fmt.Errorf("Carbon event pump failed (OSStatus %d)", code)
+		return Shortcut{}, fmt.Errorf("Carbon event pump failed (OSStatus %d)", code)
 	}
 	if code > len(h.shortcuts) {
-		return "", fmt.Errorf("Carbon returned unknown shortcut index %d", code)
+		return Shortcut{}, fmt.Errorf("Carbon returned unknown shortcut index %d", code)
 	}
-	return h.shortcuts[code-1].Action, nil
+	shortcut := h.shortcuts[code-1]
+	shortcut.Modifiers = append([]string(nil), shortcut.Modifiers...)
+	shortcut.Actions = append([]string(nil), shortcut.Actions...)
+	return shortcut, nil
 }
 func (*darwinHotkeys) Stop() error {
 	var buf [512]C.char

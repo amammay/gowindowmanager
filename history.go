@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 const maxTrackedWindows = 128
@@ -20,6 +21,8 @@ type historyState struct {
 	restoreFrame         Rect
 	lastFrame            Rect
 	lastAction           string
+	lastShortcutGroup    string
+	lastShortcutAction   string
 	preMaxFrame          Rect
 	preMaxValid          bool
 	halfCycleIndex       int
@@ -179,6 +182,26 @@ func (s *actionSession) find(w historyWindow) int {
 }
 
 func (s *actionSession) Perform(action string) error {
+	return s.perform(action, nil, "")
+}
+
+// PerformShortcut executes one configured shortcut. A shortcut may contain a
+// single action or an ordered action group that cycles per focused window.
+func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
+	validated, err := validateShortcuts([]Shortcut{shortcut})
+	if err != nil {
+		return err
+	}
+	shortcut = validated[0]
+	actions := shortcutActionList(shortcut)
+	if len(actions) == 1 {
+		return s.perform(actions[0], nil, "")
+	}
+	identity := strings.Join(shortcut.Modifiers, "+") + "+" + shortcut.Key
+	return s.perform(actions[0], actions, identity)
+}
+
+func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string) error {
 	d, ok := LookupAction(action)
 	if !ok && action != "restore" {
 		return fmt.Errorf("invalid action: %s", action)
@@ -201,17 +224,45 @@ func (s *actionSession) Perform(action string) error {
 	working := *state
 	state = &working
 	frame := w.Frame()
-	if idx >= 0 && action != "restore" && !sameFrame(frame, state.lastFrame) {
+	if idx >= 0 && (action != "restore" || len(actionGroup) > 0) && !sameFrame(frame, state.lastFrame) {
 		// A displacement to the frame our own constrained write left is ours, not the user's.
 		if !(state.constrainedValid && sameFrame(frame, state.constrainedFrame)) {
 			state.restoreFrame = frame
 		}
 		state.preMaxValid = false
 		state.lastAction = ""
+		state.lastShortcutGroup = ""
+		state.lastShortcutAction = ""
 		state.cornerSubValid = false
 		state.lastSubPosition = ""
 		state.halfCycleIndex = 0
 		state.cornerCycleIndex = 0
+	}
+	if len(actionGroup) > 0 {
+		action = actionGroup[0]
+		if idx >= 0 && sameFrame(frame, state.lastFrame) && state.lastShortcutGroup == shortcutGroup {
+			for i, previous := range actionGroup {
+				if previous == state.lastShortcutAction {
+					action = actionGroup[(i+1)%len(actionGroup)]
+					break
+				}
+			}
+		}
+		d, ok = LookupAction(action)
+		if action == "restore" {
+			ok = true
+			d.Name = "restore"
+		}
+		if !ok {
+			if idx < 0 {
+				state.window.Close()
+			}
+			return fmt.Errorf("invalid action: %s", action)
+		}
+	}
+	groupAction := ""
+	if len(actionGroup) > 0 {
+		groupAction = action
 	}
 	var target Rect
 	repeatedRestore := false
@@ -371,6 +422,8 @@ func (s *actionSession) Perform(action string) error {
 	} else {
 		state.lastAction = resultingAction
 	}
+	state.lastShortcutGroup = shortcutGroup
+	state.lastShortcutAction = groupAction
 	if action == "restore" || !isCornerHalf(action) {
 		state.cornerSubValid = false
 		state.cornerCycleIndex = 0

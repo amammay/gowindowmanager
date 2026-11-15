@@ -58,8 +58,8 @@ func dirNames(t *testing.T, dir string) []string {
 func customSettings() SettingsSnapshot {
 	return SettingsSnapshot{
 		Shortcuts: []Shortcut{
-			{"Tab", []string{"Shift", "Control"}, "restore"},
-			{"enter", []string{"cmd"}, "left"},
+			{"Tab", []string{"Shift", "Control"}, "restore", nil},
+			{"enter", []string{"cmd"}, "left", nil},
 		},
 		RepeatedMaximizeRestoresPrevious: true,
 		SubsequentExecutionMode:          SubsequentResize,
@@ -191,8 +191,8 @@ func TestEncodeSettingsRejectsInvalidSnapshots(t *testing.T) {
 	}{
 		{"empty shortcuts", SettingsSnapshot{SubsequentExecutionMode: SubsequentNone}},
 		{"unsupported mode", SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus"}},
-		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
-		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize"}}, SubsequentExecutionMode: SubsequentNone}},
+		{"unsupported key", SettingsSnapshot{Shortcuts: []Shortcut{{"Q?", []string{"Control"}, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone}},
+		{"no modifiers", SettingsSnapshot{Shortcuts: []Shortcut{{"A", nil, "maximize", nil}}, SubsequentExecutionMode: SubsequentNone}},
 		{"zero width", withSpecified(DefaultSettings(), 0, 1050)},
 		{"negative height", withSpecified(DefaultSettings(), 1680, -1)},
 		{"infinite width", withSpecified(DefaultSettings(), math.Inf(1), 1050)},

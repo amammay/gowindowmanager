@@ -119,6 +119,90 @@ func TestHistoryIsPerWindowAndRestoreReturnsOriginal(t *testing.T) {
 	}
 }
 
+func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
+	group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}}
+	t.Run("per-window, wraps, and restarts outside the group", func(t *testing.T) {
+		a := fakeState("a", Rect{20, 20, 100, 100})
+		b := fakeState("b", Rect{40, 30, 120, 90})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a, "b": b}, next: []string{"a", "b", "a", "a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		for _, shortcut := range []Shortcut{group, group, group, {Key: "C", Modifiers: []string{"Command"}, Action: "center"}, group} {
+			if err := s.PerformShortcut(shortcut); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if a.frame != (Rect{0, 0, 500, 800}) || b.frame != (Rect{0, 0, 500, 800}) {
+			t.Fatalf("window frames after independent group cycles: a=%+v b=%+v", a.frame, b.frame)
+		}
+	})
+	t.Run("switching overlapping chords and standalone actions restarts", func(t *testing.T) {
+		a := fakeState("a", Rect{20, 20, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a", "a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		otherGroup := Shortcut{Key: "B", Modifiers: []string{"Command"}, Actions: []string{"right-half", "center-half"}}
+		standalone := Shortcut{Key: "C", Modifiers: []string{"Command"}, Action: "right-half"}
+		steps := []struct {
+			shortcut Shortcut
+			want     Rect
+		}{
+			{group, Rect{0, 0, 500, 800}},
+			{group, Rect{500, 0, 500, 800}},
+			{otherGroup, Rect{500, 0, 500, 800}}, // A shared action does not carry the cycle across chords.
+			{otherGroup, Rect{250, 0, 500, 800}},
+			{standalone, Rect{500, 0, 500, 800}}, // Standalone right-half resets the next group press.
+			{otherGroup, Rect{500, 0, 500, 800}},
+		}
+		for _, step := range steps {
+			if err := s.PerformShortcut(step.shortcut); err != nil {
+				t.Fatal(err)
+			}
+			if a.frame != step.want {
+				t.Fatalf("shortcut %+v produced %+v; want %+v", step.shortcut, a.frame, step.want)
+			}
+		}
+	})
+	t.Run("external move restarts at first action", func(t *testing.T) {
+		a := fakeState("a", Rect{20, 20, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		a.frame = Rect{200, 100, 300, 300}
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{0, 0, 500, 800}); a.frame != want {
+			t.Fatalf("frame after external move = %+v; want first action %+v", a.frame, want)
+		}
+	})
+	t.Run("failed action retries without advancing", func(t *testing.T) {
+		a := fakeState("a", Rect{20, 20, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: singleDisplay}
+		s := newFakeSession(backend, false)
+		defer s.Close()
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		a.applyErr = errors.New("fake apply failure")
+		if err := s.PerformShortcut(group); err == nil {
+			t.Fatal("expected fake apply failure")
+		}
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{500, 0, 500, 800}); a.frame != want {
+			t.Fatalf("frame after retry = %+v; want second group action %+v", a.frame, want)
+		}
+	})
+}
+
 func TestExternalMoveInvalidatesThenRebasesRestore(t *testing.T) {
 	a := fakeState("a", Rect{10, 10, 20, 20})
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}}

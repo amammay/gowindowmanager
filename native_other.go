@@ -13,8 +13,8 @@ func newHotkeySource([]Shortcut) hotkeySource { return &unavailableHotkeys{} }
 func (*unavailableHotkeys) Start() error {
 	return errors.New("global hotkeys require macOS with cgo enabled")
 }
-func (*unavailableHotkeys) Next(time.Duration) (string, error) {
-	return "", errors.New("global hotkeys require macOS with cgo enabled")
+func (*unavailableHotkeys) Next(time.Duration) (Shortcut, error) {
+	return Shortcut{}, errors.New("global hotkeys require macOS with cgo enabled")
 }
 func (*unavailableHotkeys) Stop() error { return nil }
 
