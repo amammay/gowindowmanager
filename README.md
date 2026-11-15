@@ -99,8 +99,6 @@ This is a partial implementation. The CLI exposes 131 one-shot actions and `rest
 
 Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.tsv`](docs/preference-inventory.tsv); upstream preferences not listed there as `supported` are not read by this tool.
 
-## Manual check
+## Native validation
 
-After building and granting Accessibility access, use a normal resizable window. To switch away from Terminal before running an action, enter `sleep 3; ./rectanglego left-half` and switch apps during the delay. Try actions such as `center-half`, `top-left-third`, `top-left-ninth`, `move-up`, and `next-display`, including a display above or left of the primary display. For the listener, run `./rectanglego listen`, invoke each shortcut, then press Ctrl-C. Confirm resulting frames visually; some apps refuse or constrain Accessibility placement.
-
-Automated Go tests cover pure geometry, JSON validation, and fake listener-session history. They do not exercise Accessibility mutations or register real global shortcuts. See [PARITY.md](PARITY.md) for the current scope and validation status. Rectangle-derived layout and transfer algorithms retain the upstream MIT notices in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt).
+Native Accessibility placement, permission transitions, negative-origin display behavior, and Carbon conflict handling are not covered by CI. Their opt-in macOS test matrix is in [`docs/native-validation.md`](docs/native-validation.md); all live cases remain pending until someone records results there. Automated Go tests cover pure geometry, JSON validation, and fake listener-session history only. See [PARITY.md](PARITY.md) for scope and validation status. Rectangle-derived layout and transfer algorithms retain the upstream MIT notices in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt).
