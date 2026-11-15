@@ -3,8 +3,47 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
+
+func TestConfiguredOneShotPlacementUsesSharedSettings(t *testing.T) {
+	settings := DefaultSettings()
+	settings.SpecifiedWidth = 900
+	settings.SpecifiedHeight = 700
+	displays := []Display{{Frame: Rect{Width: 2000, Height: 1200}, Visible: Rect{Width: 2000, Height: 1100}}}
+	got, err := newActionSession(settings).staticPlacement(Rect{Width: 100, Height: 100}, displays, 0, "specified")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Rect{X: 550, Y: 200, Width: 900, Height: 700}
+	if got != want {
+		t.Fatalf("configured one-shot specified = %+v, want %+v", got, want)
+	}
+}
+
+func TestConfiguredOneShotPlacementUsesDecodedPreferences(t *testing.T) {
+	settings, err := DecodeSettings(strings.NewReader(`{"version":1,"almostMaximizeWidth":0.5,"almostMaximizeHeight":0.5,"sizeOffset":50,"widthStepSize":10,"minimumWindowWidth":0,"minimumWindowHeight":0,"curtainChangeSize":false,"centeredDirectionalMove":false,"resizeOnDirectionalMove":true,"subsequentExecutionMode":"resize"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	displays := []Display{{Frame: Rect{Width: 1000, Height: 800}, Visible: Rect{Width: 1000, Height: 800}}}
+	window := Rect{X: 100, Y: 100, Width: 400, Height: 300}
+	for _, tc := range []struct {
+		action string
+		want   Rect
+	}{
+		{"almost-maximize", Rect{250, 200, 500, 400}},
+		{"larger", Rect{75, 75, 450, 350}},
+		{"larger-width", Rect{95, 100, 410, 300}},
+		{"move-left", Rect{0, 100, 500, 300}},
+	} {
+		got, err := newActionSession(settings).staticPlacement(window, displays, 0, tc.action)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: got %+v, err %v; want %+v", tc.action, got, err, tc.want)
+		}
+	}
+}
 
 type fakeWindowState struct {
 	id       string

@@ -14,6 +14,7 @@ const usage = `rectanglego <action>
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions
   listen [--config file.json]  Register global shortcuts and wait in the foreground
+  <action> [--config file.json]  Run one action with optional settings
 
 Default shortcuts (Control+Option): Left, Right, Return.
 Use kebab-case action names such as left-half, top-left-third, or next-display.
@@ -32,13 +33,16 @@ func parseCommand(args []string) (string, string, bool, error) {
 		}
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
 	}
+	if len(args) == 3 && args[1] == "--config" && args[2] != "" && args[0] != "actions" && (args[0] == "restore" || IsAction(args[0])) {
+		return args[0], args[2], false, nil
+	}
 	if len(args) != 1 || (args[0] != "actions" && args[0] != "restore" && !IsAction(args[0])) {
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
 	}
 	return args[0], "", false, nil
 }
 
-func performAction(action string) error {
+func performAction(action string, settings SettingsSnapshot) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
@@ -54,14 +58,14 @@ func performAction(action string) error {
 	if err != nil {
 		return err
 	}
-	target, err := Placement(window.frame, ds, primary, action)
+	target, err := newActionSession(settings).staticPlacement(window.frame, ds, primary, action)
 	if err != nil {
 		return err
 	}
 	return window.apply(target)
 }
 
-func execute(args []string, out, errOut io.Writer, action func(string) error, listen func(context.Context, listenerConfig, func(error)) error) error {
+func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, func(error)) error) error {
 	command, configPath, help, err := parseCommand(args)
 	if err != nil {
 		return err
@@ -75,7 +79,11 @@ func execute(args []string, out, errOut io.Writer, action func(string) error, li
 		return nil
 	}
 	if command != "listen" {
-		return action(command)
+		settings, err := loadListenerConfig(configPath)
+		if err != nil {
+			return err
+		}
+		return action(command, settings)
 	}
 	config, err := loadListenerConfig(configPath)
 	if err != nil {
@@ -89,7 +97,9 @@ func execute(args []string, out, errOut io.Writer, action func(string) error, li
 
 func main() {
 	listen := func(ctx context.Context, config listenerConfig, report func(error)) error {
-		session := &actionSession{open: func() (historyWindow, error) { return openFocused() }, displays: displays, repeatedMaximizeRestoresPrevious: config.RepeatedMaximizeRestoresPrevious, subsequentExecutionMode: config.SubsequentExecutionMode, specifiedWidth: config.SpecifiedWidth, specifiedHeight: config.SpecifiedHeight, almostMaximizeWidth: config.AlmostMaximizeWidth, almostMaximizeHeight: config.AlmostMaximizeHeight, sizeOffset: config.SizeOffset, widthStepSize: config.WidthStepSize, minimumWindowWidth: config.MinimumWindowWidth, minimumWindowHeight: config.MinimumWindowHeight, minimumWindowConfigured: true, disableResizeCurtain: !config.CurtainChangeSize, smallerShrinksMaximizedHeight: config.SmallerShrinksMaximizedHeight, uncenteredDirectionalMove: !config.CenteredDirectionalMove, resizeOnDirectionalMove: config.ResizeOnDirectionalMove, centerHalfCycles: config.CenterHalfCycles}
+		session := newActionSession(config)
+		session.open = func() (historyWindow, error) { return openFocused() }
+		session.displays = displays
 		defer session.Close()
 		return runListener(ctx, newHotkeySource(config.Shortcuts), session.Perform, report)
 	}

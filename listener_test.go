@@ -98,7 +98,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 
 func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 	actions, listens := 0, 0
-	action := func(string) error { actions++; return nil }
+	action := func(string, SettingsSnapshot) error { actions++; return nil }
 	listen := func(ctx context.Context, _ listenerConfig, report func(error)) error {
 		listens++
 		return nil
