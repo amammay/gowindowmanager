@@ -56,11 +56,11 @@ Supported physical keys are Left, Right, Up, Down, Return (also `enter`), Tab, S
 | `across-monitor` | Repeated left/right halves move through ordered screens and wrap, landing on the opposite half. Top/bottom halves use vertically aligned neighbors; if none exist in that direction, they wrap to the farthest vertically opposite screen. Basic corners stay static. |
 | `across-and-resize` | Half actions move to adjacent screens without wrapping, then cycle size at an edge or on a single display. Vertical moves require horizontal screen overlap. Basic corners cycle width like `resize`. |
 
-These modes cover the documented half and basic-corner actions only. Rectangle's other subsequent behaviors, including thirds/fourths and multi-grid cycles, remain pending.
+All seven mode values are accepted. Implemented repeated behavior includes the documented half and basic-corner cycles, plus first/last-third and first/last-fourth transitions and two-thirds/three-fourths toggles. Other Rectangle repeat behavior remains partial or pending. See [PARITY.md](PARITY.md) for the action-by-action map, behavior limits, deliberate differences, and validation status.
 
 The optional `repeatedMaximizeRestoresPrevious` setting makes a second consecutive `maximize` or `almost-maximize` on the same window restore the frame from immediately before that maximize. It takes precedence over `cycle-monitor` for that repeated maximize. Moving or resizing the window externally resets the repeat state. Bind `restore` as an action to use it while the listener runs; it returns the window to its saved frame. History belongs to that listener session, is tracked separately for up to 128 windows, and is discarded when the listener exits. A one-shot `rectanglego restore` reports that no session history exists.
 
-This is a partial implementation. Shortcut configuration, session restore, opt-in repeated maximize restore, default resize actions, and four subsequent-execution modes are available in the documented scope. Rectangle's size preferences, across-monitor and across-and-resize modes, thirds/fourths cycling, snapping, multi-window actions, Todo integration, and GUI remain unimplemented.
+This is a partial implementation. The CLI exposes 130 one-shot actions and `restore`, which only works from a running listener session. The [action map](PARITY.md#action-name-map) distinguishes implemented placements, partial behavior, and absent actions. Native Accessibility, hotkey-conflict, and multi-display checks remain unperformed; pure Go tests do not validate those operating-system behaviors.
 
 ## Manual check
 

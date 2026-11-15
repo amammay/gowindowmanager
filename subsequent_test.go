@@ -123,15 +123,83 @@ func TestThirdFourthCrossRequestsAndDirectActions(t *testing.T) {
 func TestTwoAndThreeFractionActionsToggleBySubPosition(t *testing.T) {
 	ds := []Display{{Visible: Rect{0, 0, 1200, 800}}}
 	for _, pair := range [][]string{{"first-two-thirds", "last-two-thirds"}, {"first-three-fourths", "last-three-fourths"}} {
-		a := fakeState(pair[0], Rect{10, 10, 100, 100})
-		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{pair[0]: a}, next: []string{pair[0], pair[0], pair[0], pair[0]}, displayList: ds}
-		s := newFakeSession(b, false)
-		s.subsequentExecutionMode = SubsequentSwitchSides
-		wantA := mustPlacement(t, a.frame, ds, pair[0])
-		wantB := mustPlacement(t, a.frame, ds, pair[1])
-		runSequence(t, s, a, []string{pair[0], pair[1], pair[0], pair[1]}, []Rect{wantA, wantB, wantA, wantB})
-		s.Close()
+		for _, start := range []int{0, 1} {
+			name, opposite := pair[start], pair[1-start]
+			t.Run(name, func(t *testing.T) {
+				a := fakeState(name, Rect{10, 10, 100, 100})
+				b := &fakeHistoryBackend{states: map[string]*fakeWindowState{name: a}, next: []string{name, name, name}, displayList: ds}
+				s := newFakeSession(b, false)
+				s.subsequentExecutionMode = SubsequentSwitchSides
+				defer s.Close()
+				want := []Rect{
+					mustPlacement(t, a.frame, ds, name),
+					mustPlacement(t, a.frame, ds, opposite),
+					mustPlacement(t, a.frame, ds, name),
+				}
+				// Same-action presses must toggle in both directions; alternating
+				// requested actions would only prove static placement works.
+				runSequence(t, s, a, []string{name, name, name}, want)
+			})
+		}
 	}
+}
+
+func TestFourthActionsTransitionThroughThreeFourthsToCenterHalf(t *testing.T) {
+	ds := []Display{{Visible: Rect{0, 0, 1200, 800}}}
+	for _, tt := range []struct {
+		request string
+		layouts []string
+	}{
+		{"second-fourth", []string{"second-fourth", "last-three-fourths", "center-half"}},
+		{"third-fourth", []string{"third-fourth", "first-three-fourths", "center-half"}},
+	} {
+		t.Run(tt.request, func(t *testing.T) {
+			a := fakeState("a", Rect{10, 10, 100, 100})
+			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: ds}
+			s := newFakeSession(b, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			want := make([]Rect, len(tt.layouts))
+			for i, layout := range tt.layouts {
+				want[i] = mustPlacement(t, a.frame, ds, layout)
+			}
+			runSequence(t, s, a, []string{tt.request, tt.request, tt.request}, want)
+		})
+	}
+}
+
+func TestThirdFourthManualMoveResetsTransitionAndSingleScreenCycleMonitorFallsThrough(t *testing.T) {
+	ds := []Display{{Visible: Rect{0, 0, 1200, 800}}}
+	t.Run("manual move resets", func(t *testing.T) {
+		a := fakeState("a", Rect{10, 10, 100, 100})
+		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: ds}
+		s := newFakeSession(b, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		if err := s.Perform("first-third"); err != nil {
+			t.Fatal(err)
+		}
+		// Simulate a manual move between shortcut executions.
+		a.frame = Rect{25, 35, 200, 150}
+		if err := s.Perform("first-third"); err != nil {
+			t.Fatal(err)
+		}
+		want := mustPlacement(t, Rect{25, 35, 200, 150}, ds, "first-third")
+		if a.frame != want || s.states[0].lastSubPosition != "third-start" {
+			t.Fatalf("manual move did not restart at first-third: frame=%+v want=%+v sub=%q", a.frame, want, s.states[0].lastSubPosition)
+		}
+	})
+	t.Run("single screen still cycles thirds", func(t *testing.T) {
+		a := fakeState("a", Rect{10, 10, 100, 100})
+		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}, displayList: ds}
+		s := newFakeSession(b, false)
+		s.subsequentExecutionMode = SubsequentCycleMonitor
+		defer s.Close()
+		runSequence(t, s, a, []string{"first-third", "first-third"}, []Rect{
+			mustPlacement(t, a.frame, ds, "first-third"),
+			mustPlacement(t, a.frame, ds, "center-third"),
+		})
+	})
 }
 
 func TestThirdFourthPortraitGeometryAndCycleMonitorPrecedence(t *testing.T) {
