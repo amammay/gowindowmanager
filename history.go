@@ -292,6 +292,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	resultingAction := action
 	resultingPositionAction := action
 	gridRepeatApplied := false
+	verticalRepeatApplied := false
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -361,6 +362,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedVerticalBandAction(action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = verticalBandRepeatPlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			verticalRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridEighthRepeatOrder, action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
@@ -462,7 +467,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.cornerSubValid = false
 		state.cornerCycleIndex = 0
 	}
-	if gridRepeatApplied {
+	if gridRepeatApplied || verticalRepeatApplied {
 		state.lastSubPosition = resultingPositionAction
 	} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
