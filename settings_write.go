@@ -31,6 +31,7 @@ type versionedSettingsDocument struct {
 	CurtainChangeSize                bool                    `json:"curtainChangeSize"`
 	SmallerShrinksMaximizedHeight    bool                    `json:"smallerShrinksMaximizedHeight"`
 	CenteredDirectionalMove          bool                    `json:"centeredDirectionalMove"`
+	ResizeOnDirectionalMove          bool                    `json:"resizeOnDirectionalMove"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -56,6 +57,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CurtainChangeSize:                valid.CurtainChangeSize,
 		SmallerShrinksMaximizedHeight:    valid.SmallerShrinksMaximizedHeight,
 		CenteredDirectionalMove:          valid.CenteredDirectionalMove,
+		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

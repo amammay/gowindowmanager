@@ -478,6 +478,40 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 	}
 }
 
+func TestMoveWindowResized(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	base := Rect{120, 100, 400, 300}
+	for _, tc := range []struct {
+		name     string
+		w, f     Rect
+		dir      string
+		fraction float64
+		centered bool
+		want     Rect
+	}{
+		{"left half centered", base, bounds, "left", 0.5, true, Rect{0, 250, 500, 300}},
+		{"right half centered", base, bounds, "right", 0.5, true, Rect{500, 250, 500, 300}},
+		{"up half centered", base, bounds, "up", 0.5, true, Rect{300, 0, 400, 400}},
+		{"down half centered", base, bounds, "down", 0.5, true, Rect{300, 400, 400, 400}},
+		{"left two thirds", base, bounds, "left", 2.0 / 3, true, Rect{0, 250, 666, 300}},
+		{"right two thirds", base, bounds, "right", 2.0 / 3, true, Rect{334, 250, 666, 300}},
+		{"left one third", base, bounds, "left", 1.0 / 3, true, Rect{0, 250, 333, 300}},
+		{"down two thirds", base, bounds, "down", 2.0 / 3, true, Rect{300, 267, 400, 533}},
+		{"left half uncentered", base, bounds, "left", 0.5, false, Rect{0, 100, 500, 300}},
+		{"down half uncentered", base, bounds, "down", 0.5, false, Rect{120, 400, 400, 400}},
+		{"taller than bounds", Rect{120, -50, 400, 900}, bounds, "left", 0.5, false, Rect{0, 0, 500, 800}},
+		{"wider than bounds", Rect{-20, 100, 1200, 300}, bounds, "up", 0.5, false, Rect{0, 0, 1000, 400}},
+		{"negative origin", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "right", 0.5, false, Rect{-500, 50, 500, 300}},
+		{"odd bounds", Rect{10, 10, 300, 200}, Rect{0, 0, 1001, 801}, "left", 0.5, true, Rect{0, 301, 500, 200}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered); got != tc.want {
+				t.Fatalf("moveWindowResized(%+v, %+v, %q, %v, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.fraction, tc.centered, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestMoveWindowWithCentering(t *testing.T) {
 	bounds := Rect{0, 0, 1000, 800}
 	for _, tc := range []struct {

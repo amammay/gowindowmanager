@@ -489,6 +489,54 @@ func TestResizeCurtainSettingsDecoding(t *testing.T) {
 	})
 }
 
+func TestResizeOnDirectionalMoveSettingDecoding(t *testing.T) {
+	t.Run("versioned true", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"resizeOnDirectionalMove":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.ResizeOnDirectionalMove {
+			t.Fatal("resizeOnDirectionalMove = false; want true")
+		}
+	})
+	t.Run("versioned omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.ResizeOnDirectionalMove {
+			t.Fatal("resizeOnDirectionalMove omitted = true; want false")
+		}
+	})
+	t.Run("legacy omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.ResizeOnDirectionalMove {
+			t.Fatal("legacy resizeOnDirectionalMove = true; want false")
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, input := range []string{`{"version":1,"resizeOnDirectionalMove":null}`, `{"version":1,"resizeOnDirectionalMove":"yes"}`, `{"version":1,"resizeOnDirectionalMove":1}`} {
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil || !strings.Contains(err.Error(), "resizeOnDirectionalMove") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning resizeOnDirectionalMove", input, err)
+			}
+		}
+	})
+	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
+		if _, err := DecodeSettings(strings.NewReader(`{"resizeOnDirectionalMove":true}`)); err == nil {
+			t.Fatal("legacy resizeOnDirectionalMove succeeded; want legacy rejection")
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		if DefaultSettings().ResizeOnDirectionalMove {
+			t.Fatal("DefaultSettings resizeOnDirectionalMove = true; want false")
+		}
+	})
+}
+
 func TestCenteredDirectionalMoveSettingDecoding(t *testing.T) {
 	t.Run("versioned false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centeredDirectionalMove":false}`))

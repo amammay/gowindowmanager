@@ -51,6 +51,11 @@ type SettingsSnapshot struct {
 	// listener's move-left, move-right, move-up and move-down actions run. As
 	// upstream, it is enabled unless explicitly set to false.
 	CenteredDirectionalMove bool `json:"centeredDirectionalMove"`
+	// ResizeOnDirectionalMove makes the listener's move-left, move-right,
+	// move-up and move-down actions also resize the window along the move
+	// axis: half of the visible frame first, then 2/3 and 1/3 on repeats. As
+	// upstream, it defaults to false.
+	ResizeOnDirectionalMove bool `json:"resizeOnDirectionalMove"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -85,6 +90,7 @@ type settingsDocument struct {
 	CurtainChangeSize                json.RawMessage `json:"curtainChangeSize"`
 	SmallerShrinksMaximizedHeight    json.RawMessage `json:"smallerShrinksMaximizedHeight"`
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
+	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 }
 
 type legacySettingsValues struct {
@@ -231,6 +237,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.CenteredDirectionalMove = value
+	}
+	if len(doc.ResizeOnDirectionalMove) > 0 {
+		value, err := decodeBool("resizeOnDirectionalMove", doc.ResizeOnDirectionalMove)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.ResizeOnDirectionalMove = value
 	}
 	return validateSettings(settings)
 }

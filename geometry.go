@@ -713,6 +713,21 @@ func moveWindowWithCentering(w, f Rect, direction string, centered bool) Rect {
 	return Rect{x, y, wid, hei}
 }
 
+// moveWindowResized is Rectangle's directional move with the
+// resizeOnDirectionalMove preference: the window is first resized along the
+// move axis to floor(fraction * bounds) and then moved like
+// moveWindowWithCentering. The other-axis size and the "at least as large as
+// the bounds" pinning use the window's original size, as upstream does.
+func moveWindowResized(w, f Rect, direction string, fraction float64, centered bool) Rect {
+	switch direction {
+	case "left", "right":
+		w.Width = math.Floor(f.Width * fraction)
+	case "up", "down":
+		w.Height = math.Floor(f.Height * fraction)
+	}
+	return moveWindowWithCentering(w, f, direction, centered)
+}
+
 func transferPlacement(window Rect, displays []Display, current int, d ActionDefinition) (Rect, error) {
 	ordered := OrderedDisplays(displays)
 	source := displays[current]
