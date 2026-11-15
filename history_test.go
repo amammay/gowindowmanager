@@ -46,18 +46,24 @@ func TestConfiguredOneShotPlacementUsesDecodedPreferences(t *testing.T) {
 }
 
 type fakeWindowState struct {
-	id       string
-	frame    Rect
-	applyErr error
-	closed   int
+	id              string
+	frame           Rect
+	applyErr        error
+	closed          int
+	bundleID        string
+	bundleAvailable bool
+	applyCalls      int
+	sameCalls       int
 }
 type fakeWindow struct {
 	state    *fakeWindowState
 	snapshot Rect
 }
 
-func (w *fakeWindow) Frame() Rect { return w.snapshot }
+func (w *fakeWindow) Frame() Rect                 { return w.snapshot }
+func (w *fakeWindow) AppBundleID() (string, bool) { return w.state.bundleID, w.state.bundleAvailable }
 func (w *fakeWindow) Apply(r Rect) error {
+	w.state.applyCalls++
 	if w.state.applyErr != nil {
 		e := w.state.applyErr
 		w.state.applyErr = nil
@@ -67,6 +73,7 @@ func (w *fakeWindow) Apply(r Rect) error {
 	return nil
 }
 func (w *fakeWindow) Same(other historyWindow) bool {
+	w.state.sameCalls++
 	o, ok := other.(*fakeWindow)
 	return ok && w.state.id == o.state.id
 }
@@ -78,6 +85,7 @@ type fakeHistoryBackend struct {
 	displayList   []Display
 	primary       int
 	emptyDisplays bool
+	displayCalls  int
 }
 
 func (b *fakeHistoryBackend) open() (historyWindow, error) {
@@ -87,6 +95,7 @@ func (b *fakeHistoryBackend) open() (historyWindow, error) {
 	return &fakeWindow{state: s, snapshot: s.frame}, nil
 }
 func (b *fakeHistoryBackend) displays() ([]Display, int, error) {
+	b.displayCalls++
 	if b.emptyDisplays {
 		return nil, 0, nil
 	}
@@ -1831,5 +1840,70 @@ func TestConfiguredOrderingRoutesOneShotAndCycleMonitor(t *testing.T) {
 	}
 	if want := (Rect{X: 240, Y: 100, Width: 200, Height: 100}); state.frame != want {
 		t.Fatalf("configured across-monitor destination = %+v, want %+v", state.frame, want)
+	}
+}
+
+func TestDisabledAppsSkipBeforeListenerHistoryOrPlacement(t *testing.T) {
+	state := fakeState("editor", Rect{10, 20, 300, 200})
+	state.bundleID, state.bundleAvailable = "com.example.editor", true
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"editor": state}, next: []string{"editor"}, displayList: singleDisplay}
+	session := newActionSession(DefaultSettings())
+	session.open, session.displays = backend.open, backend.displays
+	session.disabledApps = []string{"com.example.editor"}
+	err := session.Perform("left-half")
+	if err == nil || !strings.Contains(err.Error(), "com.example.editor") {
+		t.Fatalf("expected exclusion error, got %v", err)
+	}
+	if len(session.states) != 0 || state.sameCalls != 0 || state.applyCalls != 0 || backend.displayCalls != 0 {
+		t.Fatalf("excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
+	}
+	if state.closed != 1 {
+		t.Fatalf("excluded focused handle closed %d times, want 1", state.closed)
+	}
+}
+
+func TestDisabledAppsMissingMetadataFailsClosedOnlyWhenConfigured(t *testing.T) {
+	state := fakeState("unknown", Rect{10, 20, 300, 200})
+	window := &fakeWindow{state: state, snapshot: state.frame}
+	if err := checkApplicationAllowed(window, nil); err != nil {
+		t.Fatalf("empty exclusions require no metadata: %v", err)
+	}
+	err := checkApplicationAllowed(window, []string{"com.example.blocked"})
+	if err == nil || !strings.Contains(err.Error(), "bundle identifier is unavailable") {
+		t.Fatalf("expected fail-closed metadata error, got %v", err)
+	}
+}
+
+func TestDisabledAppsAllowsNonmatchingBundleID(t *testing.T) {
+	state := fakeState("editor", Rect{10, 20, 300, 200})
+	state.bundleID, state.bundleAvailable = "com.example.editor", true
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"editor": state}, next: []string{"editor"}, displayList: singleDisplay}
+	session := newActionSession(DefaultSettings())
+	session.open, session.displays = backend.open, backend.displays
+	session.disabledApps = []string{"com.example.other"}
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if state.applyCalls != 1 || len(session.states) != 1 {
+		t.Fatalf("nonexcluded action: apply=%d history=%d", state.applyCalls, len(session.states))
+	}
+}
+
+func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
+	state := fakeState("editor", Rect{10, 20, 300, 200})
+	state.bundleID, state.bundleAvailable = "com.example.editor", true
+	window := &fakeWindow{state: state, snapshot: state.frame}
+	displayCalls := 0
+	settings := DefaultSettings()
+	settings.DisabledApps = []string{"com.example.editor"}
+	err := performOneShotAction("left-half", settings, func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
+		displayCalls++
+		return singleDisplay, 0, nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "com.example.editor") {
+		t.Fatalf("expected exclusion error, got %v", err)
+	}
+	if displayCalls != 0 || state.applyCalls != 0 || state.closed != 1 {
+		t.Fatalf("excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
 	}
 }

@@ -67,6 +67,7 @@ type actionSession struct {
 	// visible frame. It defaults to false.
 	centerHalfCycles  bool
 	screensOrderedByX int
+	disabledApps      []string
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -84,6 +85,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		uncenteredDirectionalMove:     !settings.CenteredDirectionalMove,
 		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
 		centerHalfCycles:              settings.CenterHalfCycles,
+		disabledApps:                  append([]string{}, settings.DisabledApps...),
 		screensOrderedByX:             settings.ScreensOrderedByX,
 	}
 }
@@ -217,6 +219,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	}
 	w, err := s.open()
 	if err != nil {
+		return err
+	}
+	if err := checkApplicationAllowed(w, s.disabledApps); err != nil {
+		w.Close()
 		return err
 	}
 	idx := s.find(w)
@@ -633,4 +639,31 @@ func verticalNeighborIndex(displays []Display, current int, above, wrap bool) (i
 		return choose(opposites)
 	}
 	return 0, false
+}
+
+type bundleIdentifierWindow interface {
+	AppBundleID() (string, bool)
+}
+
+// checkApplicationAllowed uses metadata captured from the same focused-app
+// lookup as the AX window. Missing metadata preserves behavior when exclusions
+// are unused and fails closed when a policy must be enforced.
+func checkApplicationAllowed(w historyWindow, disabledApps []string) error {
+	if len(disabledApps) == 0 {
+		return nil
+	}
+	identified, ok := w.(bundleIdentifierWindow)
+	if !ok {
+		return fmt.Errorf("application exclusion could not be enforced: focused application bundle identifier is unavailable")
+	}
+	bundleID, available := identified.AppBundleID()
+	if !available || bundleID == "" {
+		return fmt.Errorf("application exclusion could not be enforced: focused application bundle identifier is unavailable")
+	}
+	for _, excluded := range disabledApps {
+		if bundleID == excluded {
+			return fmt.Errorf("action skipped: disabledApps excludes application bundle ID %q", bundleID)
+		}
+	}
+	return nil
 }

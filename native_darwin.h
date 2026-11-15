@@ -1,7 +1,7 @@
 #include <stdbool.h>
 typedef struct { double x, y, w, h; } RGRect;
 int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen);
-int rg_focused_open(RGRect *out, void **handle, char *err, int errlen);
+int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.
 int rg_focused_apply(void *handle, RGRect target, RGRect *actual, char *err, int errlen);

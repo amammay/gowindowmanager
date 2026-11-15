@@ -1,6 +1,6 @@
 key	type	upstream_default	status	notes
 launchOnLogin	BoolDefault	false	planned	launch at login for menu-bar app; [#17](https://github.com/amammay/gowindowmanager/issues/17)
-disabledApps	JSONDefault<Set<String>>	none	planned	app exclusion list; [#16](https://github.com/amammay/gowindowmanager/issues/16)
+disabledApps	JSONDefault<Set<String>>	none	partial	exact case-sensitive Bundle ID exclusion for focused-window keyboard and one-shot CLI actions; mouse, title-bar, and multi-window sources remain pending; [#16](https://github.com/amammay/gowindowmanager/issues/16)
 hideMenubarIcon	BoolDefault	false	planned	hide menu bar icon (key spelled hideMenubarIcon upstream); [#17](https://github.com/amammay/gowindowmanager/issues/17)
 alternateDefaultShortcuts	BoolDefault	false	planned	selects alternate default shortcut set; [#7](https://github.com/amammay/gowindowmanager/issues/7)
 subsequentExecutionMode	SubsequentExecutionDefault	resize	partial	key derived from SubsequentExecutionDefault (no key: literal) in SubsequentExecutionMode.swift; Go default is none, upstream default is resize (unset value falls back to resize); same seven mode names

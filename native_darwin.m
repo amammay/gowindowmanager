@@ -4,6 +4,7 @@
 #include "native_darwin.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static void seterr(char *e, int n, const char *s) { if (n > 0) snprintf(e, n, "%s", s); }
 static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
@@ -39,11 +40,23 @@ int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *er
     }
 }
 
-int rg_focused_open(RGRect *out, void **handle, char *err, int errlen) {
+int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, char *err, int errlen) {
     @autoreleasepool {
+        if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
+        bundleID[0] = '\0';
+        *bundleIDAvailable = false;
         if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
         NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
         if (!app) { seterr(err, errlen, "could not identify the frontmost application"); return -1; }
+        NSString *identifier = app.bundleIdentifier;
+        if (identifier) {
+            const char *utf8 = identifier.UTF8String;
+            size_t needed = utf8 ? strlen(utf8) : 0;
+            if (utf8 && needed < (size_t)bundleIDLen) {
+                memcpy(bundleID, utf8, needed + 1);
+                *bundleIDAvailable = true;
+            }
+        }
         AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
         if (!readValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win)) { CFRelease(appEl); seterr(err, errlen, "frontmost application has no focused Accessibility window"); return -1; }
         CFRelease(appEl);
