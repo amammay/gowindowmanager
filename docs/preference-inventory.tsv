@@ -38,8 +38,8 @@ sizeOffset	FloatDefault	0	supported	same key, default and meaning in versioned s
 widthStepSize	FloatDefault	30	supported	same key and default in versioned settings (0 selects 30; negative values are rejected here); the configured value applies in the listener, one-shot commands use 30
 unsnapRestore	OptionalBoolDefault	none	planned	restore size after unsnapping; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 unsnapRestoreFromSizeChange	OptionalBoolDefault	none	planned	restore size after unsnapping via size change; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-curtainChangeSize	OptionalBoolDefault	none	planned	curtain change size; [#5](https://github.com/amammay/gowindowmanager/issues/5)
-smallerShrinksMaximizedHeight	BoolDefault	false	planned	maximized-height shrink behavior; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+curtainChangeSize	OptionalBoolDefault	none	supported	same key and meaning in versioned settings as a boolean defaulting to true (upstream treats unset as enabled); the configured value applies to the larger/smaller resize actions in the listener, one-shot commands always keep the edge curtain; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+smallerShrinksMaximizedHeight	BoolDefault	false	supported	same key, default and meaning in versioned settings; the configured value applies to smaller in the listener, one-shot commands use false; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 relaunchOpensMenu	BoolDefault	false	planned	relaunch opens menu; menu-bar app scope; [#17](https://github.com/amammay/gowindowmanager/issues/17)
 obtainWindowOnClick	OptionalBoolDefault	none	planned	click-to-obtain window in the drag snapping mouse handler (SnappingManager.swift); [#9](https://github.com/amammay/gowindowmanager/issues/9)
 screenEdgeGapTop	FloatDefault	0	planned	screen edge gap; [#5](https://github.com/amammay/gowindowmanager/issues/5)

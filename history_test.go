@@ -1306,3 +1306,53 @@ func TestAlmostMaximizeRepeatRestoreWithConfiguredFractions(t *testing.T) {
 		t.Fatalf("repeated almost-maximize frame = %+v; want restored %+v", a.frame, want)
 	}
 }
+
+func TestSmallerShrinksMaximizedHeightInListener(t *testing.T) {
+	a := fakeState("a", Rect{0, 0, 500, 800})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.smallerShrinksMaximizedHeight = true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 15, 470, 770}); a.frame != want {
+		t.Fatalf("smaller with flag frame = %+v; want %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{0, 0, 500, 800})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 0, 470, 800}); b.frame != want {
+		t.Fatalf("smaller without flag frame = %+v; want %+v", b.frame, want)
+	}
+}
+
+func TestResizeCurtainDisabledInListener(t *testing.T) {
+	a := fakeState("a", Rect{500, 100, 500, 400})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
+	s := newFakeSession(backend, false)
+	s.disableResizeCurtain = true
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{515, 115, 470, 370}); a.frame != want {
+		t.Fatalf("smaller with curtain disabled frame = %+v; want %+v", a.frame, want)
+	}
+
+	b := fakeState("b", Rect{500, 100, 500, 400})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": b}, next: []string{"b"}, displayList: singleDisplay}
+	s = newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{530, 115, 470, 370}); b.frame != want {
+		t.Fatalf("smaller zero-config frame = %+v; want %+v", b.frame, want)
+	}
+}

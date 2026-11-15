@@ -48,6 +48,10 @@ type actionSession struct {
 	// settings; a session built without settings uses 0.25 for both, because 0
 	// is itself a valid configured value (minimum of 1 point).
 	minimumWindowConfigured bool
+	// disableResizeCurtain is the inverse of the curtainChangeSize setting, so a
+	// session built without settings keeps the edge curtain enabled.
+	disableResizeCurtain          bool
+	smallerShrinksMaximizedHeight bool
 }
 
 // minimumWindowFractions returns the shrink minimum fractions for the
@@ -80,7 +84,9 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 // without settings) fall back to the defaults. The shrinking resize and
 // halve-* actions reject results below the configured minimum fractions.
 // double-* actions are unaffected by the minimums, and halve/double actions
-// are unaffected by the resize steps.
+// are unaffected by the resize steps. The curtainChangeSize and
+// smallerShrinksMaximizedHeight settings control edge pinning for the resize
+// actions in the same way.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
 	if ok && d.kind == kindAlmostMax {
@@ -95,7 +101,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 			widthStep = resizeWidthStep
 		}
 		minW, minH := s.minimumWindowFractions()
-		return resizePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep, minW, minH), nil
+		return resizePlacementWithCurtain(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep, minW, minH, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight), nil
 	}
 	if ok && d.kind == kindHalfDouble {
 		minW, minH := s.minimumWindowFractions()

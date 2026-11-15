@@ -432,3 +432,59 @@ func TestResizeStepSettingsDecoding(t *testing.T) {
 		}
 	})
 }
+
+func TestResizeCurtainSettingsDecoding(t *testing.T) {
+	t.Run("versioned values", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"curtainChangeSize":false,"smallerShrinksMaximizedHeight":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CurtainChangeSize || !got.SmallerShrinksMaximizedHeight {
+			t.Fatalf("curtain/flag = %v / %v; want false / true", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+		}
+	})
+	t.Run("versioned omitted uses defaults", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CurtainChangeSize || got.SmallerShrinksMaximizedHeight {
+			t.Fatalf("curtain/flag defaults = %v / %v; want true / false", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+		}
+	})
+	t.Run("legacy omitted uses defaults", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CurtainChangeSize || got.SmallerShrinksMaximizedHeight {
+			t.Fatalf("legacy curtain/flag defaults = %v / %v; want true / false", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, tc := range []struct{ input, field string }{
+			{`{"version":1,"curtainChangeSize":null}`, "curtainChangeSize"},
+			{`{"version":1,"smallerShrinksMaximizedHeight":null}`, "smallerShrinksMaximizedHeight"},
+			{`{"version":1,"curtainChangeSize":"yes"}`, "curtainChangeSize"},
+			{`{"version":1,"smallerShrinksMaximizedHeight":1}`, "smallerShrinksMaximizedHeight"},
+		} {
+			_, err := DecodeSettings(strings.NewReader(tc.input))
+			if err == nil || !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %q", tc.input, err, tc.field)
+			}
+		}
+	})
+	t.Run("legacy documents containing the keys are rejected", func(t *testing.T) {
+		for _, input := range []string{`{"curtainChangeSize":false}`, `{"smallerShrinksMaximizedHeight":true}`} {
+			if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+				t.Fatalf("DecodeSettings(%s) succeeded; want legacy rejection", input)
+			}
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		d := DefaultSettings()
+		if !d.CurtainChangeSize || d.SmallerShrinksMaximizedHeight {
+			t.Fatalf("DefaultSettings curtain/flag = %v / %v; want true / false", d.CurtainChangeSize, d.SmallerShrinksMaximizedHeight)
+		}
+	})
+}

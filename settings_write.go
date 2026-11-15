@@ -28,6 +28,8 @@ type versionedSettingsDocument struct {
 	WidthStepSize                    float64                 `json:"widthStepSize"`
 	MinimumWindowWidth               float64                 `json:"minimumWindowWidth"`
 	MinimumWindowHeight              float64                 `json:"minimumWindowHeight"`
+	CurtainChangeSize                bool                    `json:"curtainChangeSize"`
+	SmallerShrinksMaximizedHeight    bool                    `json:"smallerShrinksMaximizedHeight"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -50,6 +52,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		WidthStepSize:                    valid.WidthStepSize,
 		MinimumWindowWidth:               valid.MinimumWindowWidth,
 		MinimumWindowHeight:              valid.MinimumWindowHeight,
+		CurtainChangeSize:                valid.CurtainChangeSize,
+		SmallerShrinksMaximizedHeight:    valid.SmallerShrinksMaximizedHeight,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
