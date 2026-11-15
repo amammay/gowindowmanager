@@ -164,8 +164,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 }
 
 func (s *actionSession) selectedVisibleFrame(frame Rect, ds []Display, primary int) Rect {
-	ordered, orderedPrimary := s.orderDisplays(ds, primary)
-	return ordered[BestDisplay(frame, ordered, orderedPrimary)].Visible
+	return ds[BestDisplay(frame, ds, primary)].Visible
 }
 
 func (s *actionSession) Close() {
@@ -338,11 +337,11 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = 0
-			ordered, orderedPrimary := s.orderDisplays(ds, primary)
+			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
 			} else {
-				current := BestDisplay(frame, ordered, orderedPrimary)
+				current := orderedDisplayIndex(ds, ordered, BestDisplay(frame, ds, primary))
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
@@ -528,15 +527,9 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 	}
 }
 
-func (s *actionSession) orderDisplays(displays []Display, primary int) ([]Display, int) {
-	ordered := OrderedDisplaysByX(displays, s.screensOrderedByX)
-	return ordered, orderedPrimaryIndex(displays, ordered, primary)
-}
-
 func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, ordering int, state *historyState) (Rect, string) {
 	ordered := OrderedDisplaysByX(displays, ordering)
-	primaryIndex := orderedPrimaryIndex(displays, ordered, primary)
-	current := BestDisplay(window, ordered, primaryIndex)
+	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
 	if action == "left-half" || action == "right-half" {
 		if len(ordered) == 1 {
 			if mode == SubsequentAcrossAndResize {

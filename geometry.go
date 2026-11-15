@@ -250,20 +250,19 @@ func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, a
 		return Rect{}, errNoDisplays
 	}
 	ordered := OrderedDisplaysByX(displays, ordering)
-	orderedPrimary := orderedPrimaryIndex(displays, ordered, primary)
-	current := BestDisplay(window, ordered, orderedPrimary)
+	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
 		return transferPlacement(window, ordered, current, d)
 	}
 	return placeOn(window, ordered[current].Visible, d), nil
 }
 
-func orderedPrimaryIndex(displays, ordered []Display, primary int) int {
-	if primary < 0 || primary >= len(displays) {
+func orderedDisplayIndex(displays, ordered []Display, index int) int {
+	if index < 0 || index >= len(displays) {
 		return 0
 	}
 	for i, display := range ordered {
-		if display.Frame == displays[primary].Frame {
+		if display == displays[index] {
 			return i
 		}
 	}
@@ -778,11 +777,11 @@ func moveWindowResized(w, f Rect, direction string, fraction float64, centered b
 
 func transferPlacement(window Rect, displays []Display, current int, d ActionDefinition) (Rect, error) {
 	ordered := displays
-	source := displays[current]
 	sourceIndex := current
 	if sourceIndex < 0 || sourceIndex >= len(ordered) {
 		return Rect{}, errNoDisplays
 	}
+	source := displays[current]
 	index := sourceIndex
 	switch d.kind {
 	case kindDisplayNext:
@@ -795,7 +794,7 @@ func transferPlacement(window Rect, displays []Display, current int, d ActionDef
 			return Rect{}, fmt.Errorf("%s requested, but only %d displays are available", d.Name, len(ordered))
 		}
 	}
-	if d.kind == kindDisplayIndex && ordered[index].Frame == source.Frame {
+	if d.kind == kindDisplayIndex && index == sourceIndex {
 		return window, nil
 	}
 	if len(ordered) < 2 {

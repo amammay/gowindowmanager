@@ -671,3 +671,31 @@ func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
 		t.Fatalf("default transfer %+v differs from configured default %+v, err=%v", defaultGot, configuredDefault, err)
 	}
 }
+
+func TestDisplayOrderingDoesNotChangeCurrentDisplayOnOverlapTie(t *testing.T) {
+	primary := Display{Frame: Rect{1000, 0, 100, 100}, Visible: Rect{1000, 0, 100, 100}}
+	first := Display{Frame: Rect{20, 0, 100, 100}, Visible: Rect{20, 0, 100, 100}}
+	second := Display{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 10, 100, 90}}
+	displays := []Display{primary, first, second}
+	window := Rect{30, 20, 20, 20}
+	for _, order := range []int{screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX} {
+		got, err := PlacementWithScreenOrdering(window, displays, 0, "left-half", order)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{20, 0, 50, 100}); got != want {
+			t.Errorf("ordering %d selected %+v; want %+v", order, got, want)
+		}
+	}
+}
+
+func TestOrderedDisplayIndexDistinguishesMatchingFrames(t *testing.T) {
+	displays := []Display{
+		{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 0, 100, 100}},
+		{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 10, 100, 90}},
+	}
+	ordered := OrderedDisplaysByX(displays, screenOrderingMinX)
+	if got := orderedDisplayIndex(displays, ordered, 1); got != 1 {
+		t.Fatalf("index of second display = %d; want 1", got)
+	}
+}
