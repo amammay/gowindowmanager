@@ -128,6 +128,27 @@ func TestGridEighthRepeatModePrecedenceAndStaticNone(t *testing.T) {
 	})
 }
 
+func TestGridEighthRepeatWrapsThroughAllCells(t *testing.T) {
+	ds := []Display{{Frame: Rect{0, 0, 1200, 800}, Visible: Rect{0, 0, 1200, 800}}}
+	a := fakeState("a", Rect{30, 30, 100, 100})
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a", "a", "a", "a", "a", "a"}, displayList: ds}
+	s := newFakeSession(b, false)
+	s.subsequentExecutionMode = SubsequentResize
+	defer s.Close()
+	for i, want := range []Rect{
+		{0, 0, 300, 400}, {300, 0, 300, 400}, {600, 0, 300, 400}, {900, 0, 300, 400},
+		{0, 400, 300, 400}, {300, 400, 300, 400}, {600, 400, 300, 400}, {900, 400, 300, 400},
+		{0, 0, 300, 400},
+	} {
+		if err := s.Perform("top-left-eighth"); err != nil {
+			t.Fatal(err)
+		}
+		if a.frame != want {
+			t.Fatalf("press %d: frame=%+v; want %+v", i+1, a.frame, want)
+		}
+	}
+}
+
 func TestGridEighthCycleResetsAndAdvancesOnlyAfterSuccessfulApply(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 1200, 800}, Visible: Rect{0, 0, 1200, 800}}}
 	target := func(action string) Rect { return mustPlacement(t, Rect{30, 30, 100, 100}, ds, action) }
