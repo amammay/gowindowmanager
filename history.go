@@ -256,6 +256,7 @@ func (s *actionSession) Perform(action string) error {
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
 			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, state)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
+			state.centerHalfCycleIndex = 0
 			ordered := OrderedDisplays(ds)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)

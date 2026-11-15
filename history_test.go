@@ -1569,6 +1569,42 @@ func TestCenterHalfCyclesInListener(t *testing.T) {
 	})
 }
 
+func TestCenterHalfCycleRestartsAfterDisplayTransfer(t *testing.T) {
+	a := fakeState("a", Rect{120, 100, 400, 300})
+	primary := Display{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}
+	external := Display{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}}
+	backend := &fakeHistoryBackend{
+		states:      map[string]*fakeWindowState{"a": a},
+		next:        []string{"a", "a", "a", "a", "a"},
+		displayList: []Display{primary},
+	}
+	s := newFakeSession(backend, false)
+	s.centerHalfCycles = true
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	defer s.Close()
+
+	press := func(want Rect) {
+		t.Helper()
+		if err := s.Perform("center-half"); err != nil {
+			t.Fatal(err)
+		}
+		if a.frame != want {
+			t.Fatalf("center-half frame = %+v, want %+v", a.frame, want)
+		}
+	}
+	half := Rect{250, 0, 500, 800}
+	twoThirds := Rect{167, 0, 667, 800}
+	press(half)
+	press(twoThirds)
+
+	backend.displayList = []Display{primary, external}
+	press(Rect{1250, 0, 500, 800})
+	press(half)
+
+	backend.displayList = []Display{primary}
+	press(twoThirds)
+}
+
 func TestCenteredDirectionalMoveDisabledInListener(t *testing.T) {
 	a := fakeState("a", Rect{120, 100, 400, 300})
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
