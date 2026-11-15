@@ -89,7 +89,7 @@ func execute(args []string, out, errOut io.Writer, action func(string) error, li
 
 func main() {
 	listen := func(ctx context.Context, config listenerConfig, report func(error)) error {
-		session := &actionSession{open: func() (historyWindow, error) { return openFocused() }, displays: displays, repeatedMaximizeRestoresPrevious: config.RepeatedMaximizeRestoresPrevious, subsequentExecutionMode: config.SubsequentExecutionMode}
+		session := &actionSession{open: func() (historyWindow, error) { return openFocused() }, displays: displays, repeatedMaximizeRestoresPrevious: config.RepeatedMaximizeRestoresPrevious, subsequentExecutionMode: config.SubsequentExecutionMode, specifiedWidth: config.SpecifiedWidth, specifiedHeight: config.SpecifiedHeight}
 		defer session.Close()
 		return runListener(ctx, newHotkeySource(config.Shortcuts), session.Perform, report)
 	}

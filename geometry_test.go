@@ -239,3 +239,40 @@ func TestDisplayOrderingTransfersAndSpecificDisplay(t *testing.T) {
 		t.Fatalf("orientation transfer: %#v", got)
 	}
 }
+
+func TestSpecifiedRectMatchesUpstreamCalculation(t *testing.T) {
+	tests := []struct {
+		name          string
+		frame         Rect
+		width, height float64
+		want          Rect
+	}{
+		{"landscape default size centered", Rect{0, 25, 1920, 1055}, 1680, 1050, Rect{120, 28, 1680, 1050}},
+		{"width larger than display is capped", Rect{0, 0, 1000, 800}, 1680, 1050, Rect{0, -125, 1000, 1050}},
+		{"height larger than display is not capped", Rect{0, 0, 1920, 1080}, .5, 2000, Rect{480, -460, 960, 2000}},
+		{"fractions of visible frame", Rect{0, 25, 1920, 1055}, .5, .5, Rect{480, 289, 960, 527.5}},
+		{"exactly one is a fraction", Rect{10, 20, 1000, 500}, 1, 1, Rect{10, 20, 1000, 500}},
+		{"negative origin display", Rect{-1920, -200, 1920, 1080}, 1680, 1050, Rect{-1800, -185, 1680, 1050}},
+		{"odd dimensions round halves away from zero", Rect{0, 0, 1001, 801}, 500, 400, Rect{251, 201, 500, 400}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := specifiedRect(tt.frame, tt.width, tt.height); got != tt.want {
+				t.Fatalf("specifiedRect = %+v; want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSpecifiedPlacementUsesDefaultSizeAndIsListed(t *testing.T) {
+	if !IsAction("specified") {
+		t.Fatal("specified is not in the action catalogue")
+	}
+	if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "specified"}}); err != nil {
+		t.Fatalf("specified not accepted as configured action: %v", err)
+	}
+	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
+	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified"); got != (Rect{120, 28, 1680, 1050}) {
+		t.Fatalf("one-shot specified = %+v", got)
+	}
+}

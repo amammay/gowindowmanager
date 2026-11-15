@@ -110,6 +110,53 @@ func TestVersionedSettingsDefaultsAndExplicitValues(t *testing.T) {
 	})
 }
 
+func TestSpecifiedSettingsDecoding(t *testing.T) {
+	t.Run("versioned values", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"specifiedWidth":1200,"specifiedHeight":0.8}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SpecifiedWidth != 1200 || got.SpecifiedHeight != 0.8 {
+			t.Fatalf("specified = %v x %v", got.SpecifiedWidth, got.SpecifiedHeight)
+		}
+	})
+	t.Run("versioned omitted uses defaults", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SpecifiedWidth != 1680 || got.SpecifiedHeight != 1050 {
+			t.Fatalf("specified defaults = %v x %v", got.SpecifiedWidth, got.SpecifiedHeight)
+		}
+	})
+	t.Run("versioned invalid values", func(t *testing.T) {
+		for _, field := range []string{"specifiedWidth", "specifiedHeight"} {
+			for _, value := range []string{"null", "0", "-1", `"1680"`, "true", "1e400"} {
+				input := `{"version":1,"` + field + `":` + value + `}`
+				if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+					t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+				} else if !strings.Contains(err.Error(), field) && value != "1e400" {
+					t.Errorf("DecodeSettings(%s) error %q does not name %s", input, err, field)
+				}
+			}
+		}
+	})
+	t.Run("legacy rejects keys and uses defaults without them", func(t *testing.T) {
+		for _, input := range []string{`{"specifiedWidth":1200}`, `{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"specifiedHeight":1}`} {
+			if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
+				t.Errorf("legacy DecodeSettings(%s) unexpectedly succeeded", input)
+			}
+		}
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.SpecifiedWidth != 1680 || got.SpecifiedHeight != 1050 {
+			t.Fatalf("legacy specified defaults = %v x %v", got.SpecifiedWidth, got.SpecifiedHeight)
+		}
+	})
+}
+
 func TestVersionedSettingsRejectInvalidVersionsAndFields(t *testing.T) {
 	for _, input := range []string{
 		`{"version":null}`,

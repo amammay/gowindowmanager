@@ -36,6 +36,7 @@ const (
 	kindDisplayIndex
 	kindResize
 	kindHalfDouble
+	kindSpecified
 )
 
 type ActionDefinition struct {
@@ -94,6 +95,7 @@ func makeActionDefinitions() []ActionDefinition {
 		{Name: "almost-maximize", kind: kindAlmostMax},
 		{Name: "center", kind: kindCenter},
 		{Name: "center-prominently", kind: kindCenterProminent},
+		{Name: "specified", kind: kindSpecified},
 		{Name: "move-left", kind: kindMove, direction: "left"},
 		{Name: "move-right", kind: kindMove, direction: "right"},
 		{Name: "move-up", kind: kindMove, direction: "up"},
@@ -292,6 +294,9 @@ func placeOn(window, frame Rect, d ActionDefinition) Rect {
 		return resizePlacement(window, frame, d.Name)
 	case kindHalfDouble:
 		return halfDoublePlacement(window, frame, d.Name)
+	case kindSpecified:
+		defaults := DefaultSettings()
+		return specifiedRect(frame, defaults.SpecifiedWidth, defaults.SpecifiedHeight)
 	}
 	return window
 }
@@ -458,6 +463,26 @@ func centeredRect(f Rect, w, h float64) Rect {
 	h = min(h, f.Height)
 	return Rect{f.X + math.Round((f.Width-w)/2), f.Y + math.Round((f.Height-h)/2), w, h}
 }
+
+// specifiedRect is a port of Rectangle's SpecifiedCalculation. A value <= 1 is a
+// fraction of the visible frame; a larger width is rounded and capped to the
+// visible width. A larger height is rounded but NOT capped to the visible
+// height, matching upstream: an oversized height extends above and below the
+// display as the centering formula gives. The result is centered on f.
+func specifiedRect(frame Rect, width, height float64) Rect {
+	h := frame.Height * height
+	if height > 1 {
+		h = math.Round(height)
+	}
+	w := frame.Width * width
+	if width > 1 {
+		w = min(frame.Width, math.Round(width))
+	}
+	x := math.Round((frame.Width-w)/2) + frame.X
+	y := math.Round((frame.Height-h)/2) + frame.Y
+	return Rect{x, y, w, h}
+}
+
 func centeredBand(f Rect, axis int, fraction float64) Rect {
 	if axis == 0 {
 		w := math.Round(f.Width * fraction)

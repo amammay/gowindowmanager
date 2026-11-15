@@ -20,6 +20,8 @@ type versionedSettingsDocument struct {
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
+	SpecifiedWidth                   float64                 `json:"specifiedWidth"`
+	SpecifiedHeight                  float64                 `json:"specifiedHeight"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -34,6 +36,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		Shortcuts:                        valid.Shortcuts,
 		RepeatedMaximizeRestoresPrevious: valid.RepeatedMaximizeRestoresPrevious,
 		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
+		SpecifiedWidth:                   valid.SpecifiedWidth,
+		SpecifiedHeight:                  valid.SpecifiedHeight,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

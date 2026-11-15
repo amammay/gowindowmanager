@@ -50,7 +50,7 @@ top-right-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowman
 bottom-left-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-center-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-right-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
-specified	pending	[#5](https://github.com/amammay/gowindowmanager/issues/5)
+specified	partial	placement with configured size in listener only; one-shot uses defaults; app constraints and gaps open ([#5](https://github.com/amammay/gowindowmanager/issues/5))
 reverse-all	pending	[#11](https://github.com/amammay/gowindowmanager/issues/11)
 top-left-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 top-right-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
