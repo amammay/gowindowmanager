@@ -81,6 +81,8 @@ The optional `repeatedMaximizeRestoresPrevious` setting makes a second consecuti
 
 This is a partial implementation. The CLI exposes 130 one-shot actions and `restore`, which only works from a running listener session. The [action map](PARITY.md#action-name-map) distinguishes implemented placements, partial behavior, and absent actions. Native Accessibility, hotkey-conflict, and multi-display checks remain unperformed; pure Go tests do not validate those operating-system behaviors.
 
+Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.tsv`](docs/preference-inventory.tsv); upstream preferences not listed there as `supported` are not read by this tool.
+
 ## Manual check
 
 After building and granting Accessibility access, use a normal resizable window. To switch away from Terminal before running an action, enter `sleep 3; ./rectanglego left-half` and switch apps during the delay. Try actions such as `center-half`, `top-left-third`, `top-left-ninth`, `move-up`, and `next-display`, including a display above or left of the primary display. For the listener, run `./rectanglego listen`, invoke each shortcut, then press Ctrl-C. Confirm resulting frames visually; some apps refuse or constrain Accessibility placement.

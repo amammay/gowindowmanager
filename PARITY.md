@@ -22,6 +22,18 @@ The 12 pending upstream names are `specified`, `reverse-all`, `tile-all`, `tile-
 
 The TSV is the per-action snapshot, including the category/evidence link for each of the 143 names. `scripts/check_action_parity.py` checks that its upstream membership is exact and that all non-pending entries match `rectanglego actions`.
 
+## Preference inventory
+
+[`docs/preference-inventory.tsv`](docs/preference-inventory.tsv) lists every preference declared in upstream `Rectangle/Config/Defaults.swift`, one row per key, with columns `key`, `type`, `upstream_default`, `status`, and `notes`. Statuses mean: `supported` (this CLI has an equivalent setting with the same meaning), `partial` (an equivalent exists but differs, such as a different default), `planned` (not implemented, covered by an open issue linked in the notes), and `unsupported` (intentionally not carried over, with the reason in the notes: internal migration markers and one-time notification state). Reproduce the check with the same clone as the action map, then:
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git /tmp/rectangle-upstream
+git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
+python3 scripts/check_preference_inventory.py /tmp/rectangle-upstream/Rectangle/Config/Defaults.swift
+```
+
+At the pinned commit the inventory covers 119 declared preferences: 1 supported (`repeatedMaximizeRestoresPrevious`), 1 partial (`subsequentExecutionMode`, whose default is `none` here and `resize` upstream), 113 planned, and 4 unsupported. `Config/Config.swift` declares no preferences itself; it serializes `Defaults.array` for import and export, which is tracked under [#18](https://github.com/amammay/gowindowmanager/issues/18).
+
 ## Evidence and known limits
 
 - **Placement:** `geometry.go` implements the static layout catalogue; `geometry_test.go` covers layout and orientation cases. Placement geometry is not necessarily pixel-for-pixel Rectangle parity in every display arrangement.

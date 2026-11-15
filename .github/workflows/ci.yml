@@ -63,3 +63,5 @@ jobs:
           git -C "$RUNNER_TEMP/rectangle-upstream" checkout 875182d2690e4b8fdf485467b31a3233d630581f
       - name: Check action parity
         run: python3 scripts/check_action_parity.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/WindowAction/WindowAction.swift"
+      - name: Check preference inventory
+        run: python3 scripts/check_preference_inventory.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/Config/Defaults.swift"
