@@ -25,6 +25,7 @@ func displays() ([]Display, int, error) {
 type focusedWindow struct{ frame Rect }
 
 func (w *focusedWindow) Frame() Rect           { return w.frame }
+func (w *focusedWindow) Apply(r Rect) error    { return w.apply(r) }
 func (*focusedWindow) Same(historyWindow) bool { return false }
 func (*focusedWindow) Close()                  {}
 

@@ -1,3 +1,35 @@
 # Rectangle parity
 
-[GitHub issue #22](https://github.com/amammay/gowindowmanager/issues/22) tracks feature parity with Rectangle. It records the upstream baseline, acceptance criteria, and linked implementation and validation issues. Update progress in GitHub Issues.
+[GitHub issue #22](https://github.com/amammay/gowindowmanager/issues/22) is the canonical tracker for parity progress. This file records a reproducible baseline snapshot and current evidence.
+
+## Baseline and scope
+
+The reference is [Rectangle commit `875182d`](https://github.com/rxhanson/Rectangle/tree/875182d), MIT licensed. Its `Rectangle/WindowAction/WindowAction.swift` defines 143 entries in `WindowAction.active`. This CLI lists 131 names: 130 one-shot placements/actions and `restore`, which is available only during a running listener session. Aliases do not count as additional actions.
+
+The map at [`docs/action-parity.tsv`](docs/action-parity.tsv) records every upstream action exactly once as `implemented`, `partial`, or `pending`. Reproduce the count and check its membership against both the pinned source and CLI catalogue:
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git /tmp/rectangle-upstream
+git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
+python3 scripts/check_action_parity.py /tmp/rectangle-upstream/Rectangle/WindowAction/WindowAction.swift
+```
+
+`implemented` means the named action exists in the CLI and its baseline placement or operation is covered by the current Go implementation and pure/fake tests. It describes the tested Go baseline; macOS behavior and full preference parity require the separate checks below. `partial` means a baseline action exists but behavior is known to differ or remains incomplete. `pending` means the upstream action has no CLI action with that name. Each map row points to evidence below or a canonical follow-up issue.
+
+## Action name map
+
+The 12 pending upstream names are `specified`, `reverse-all`, `tile-all`, `tile-rows`, `tile-columns`, `cascade-all`, `cascade-active-app`, `tile-active-app`, `left-todo`, `right-todo`, `cycle-stacked-windows`, and `cycle-stacked-windows-backward`. They map to [#5](https://github.com/amammay/gowindowmanager/issues/5) for specified geometry, [#11](https://github.com/amammay/gowindowmanager/issues/11) for multi-window operations, [#12](https://github.com/amammay/gowindowmanager/issues/12) for stack cycling, and [#15](https://github.com/amammay/gowindowmanager/issues/15) for Todo actions. These missing names account for the difference between the 143 upstream actions and 131 listed CLI names; the remaining upstream `restore` is session-only.
+
+The TSV is the per-action snapshot, including the category/evidence link for each of the 143 names. `scripts/check_action_parity.py` checks that its upstream membership is exact and that all non-pending entries match `rectanglego actions`.
+
+## Evidence and known limits
+
+- **Placement:** `geometry.go` implements the static layout catalogue; `geometry_test.go` covers layout and orientation cases. Placement geometry is not necessarily pixel-for-pixel Rectangle parity in every display arrangement.
+- **Window/session ([#3](https://github.com/amammay/gowindowmanager/issues/3)):** `main.go`, `history.go`, and `history_test.go` cover focused-window commands, listener-session restore, bounded window history, and opt-in repeated maximize restore. `restore` cannot work in a one-shot process.
+- **Transfer ([#6](https://github.com/amammay/gowindowmanager/issues/6)):** `geometry.go`, `geometry_test.go`, and `history_test.go` cover display ordering, screen transfer, and repeated monitor behavior using fake displays. Upstream display-space behavior and native display selection still need review.
+- **Resize:** `geometry.go`, `geometry_test.go`, and `history_test.go` cover 14 resize actions and edge handling. Resize uses 30-point steps, a 25% minimum dimension (minimum 1 point), and clamps/caps results to the selected visible frame; Rectangle can allow doubled windows to extend across displays in some Spaces configurations.
+- **Grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4)):** static grid and band layouts exist. Repeat support includes third/fourth edge cycling and selected two-thirds/three-fourths transitions, but preference-driven multi-grid cycles and remaining repeated behavior are incomplete. Corner-third geometry is intentionally kept inside visible bounds on portrait/square displays, unlike the upstream off-screen results in those cases. `subsequent_test.go` verifies repeat transitions, resets, failed applies, and fake-display behavior.
+- **Configuration ([#2](https://github.com/amammay/gowindowmanager/issues/2)):** seven subsequent-mode values are accepted and documented in README. The default is `none` here; Rectangle defaults to `resize`. Values do not imply complete behavior for every mode.
+- **Native validation ([#3](https://github.com/amammay/gowindowmanager/issues/3)):** no automated test grabs live global hotkeys or mutates a real Accessibility window. Accessibility permission transitions, constrained application windows, actual Carbon conflict/rollback, and native multi-display behavior have not been fully validated. These checks are separate from pure/fake test results.
+
+Run `go test ./...` and `go vet ./...` for the automated Go checks. A macOS+cgo build validates native compilation; the native checks above still require manual validation.
