@@ -1952,6 +1952,8 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	session := newActionSession(oldSettings)
 	state := &historyState{restoreFrame: Rect{X: 1, Y: 2, Width: 3, Height: 4}, halfCycleIndex: 2}
 	session.states = []*historyState{state}
+	var tilePolicy []string
+	session.tileActiveApp = func(disabledApps []string) error { tilePolicy = append([]string(nil), disabledApps...); return nil }
 	open := func() (historyWindow, error) { return nil, nil }
 	displays := func() ([]Display, int, error) { return nil, 0, nil }
 	session.open, session.displays = open, displays
@@ -1965,6 +1967,9 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	}
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
 		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
+	}
+	if err := session.Perform("tile-active-app"); err != nil || len(tilePolicy) != 1 || tilePolicy[0] != "com.example.editor" {
+		t.Fatalf("tile callback policy after reload=%v err=%v", tilePolicy, err)
 	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
 		t.Fatalf("history lost during update: %+v", session.states)
@@ -1993,7 +1998,7 @@ func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
 		{Frame: Rect{X: 0, Y: -50, Width: 100, Height: 50}, Visible: Rect{X: 0, Y: -40, Width: 100, Height: 40}},
 	}
 	settings := DefaultSettings()
-	err := performTileActiveApp(settings, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil })
+	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2018,7 +2023,7 @@ func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
 	settings := DefaultSettings()
 	settings.DisabledApps = []string{"com.example.blocked"}
 	displayCalls := 0
-	err := performTileActiveApp(settings, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	})
@@ -2064,7 +2069,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"focused": state}, next: []string{"focused", "focused"}, displayList: singleDisplay}
 	session := newFakeSession(backend, false)
 	called := 0
-	session.tileActiveApp = func() error { called++; state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}; return nil }
+	session.tileActiveApp = func([]string) error { called++; state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}; return nil }
 	if err := session.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
@@ -2092,7 +2097,7 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	focusState.bundleID, focusState.bundleAvailable = "com.example.editor", true
 	focus := &fakeWindow{state: focusState, snapshot: focusState.frame, applicationWindows: []historyWindow{child}, enumerationErr: errors.New("application stopped responding")}
 	displayCalls := 0
-	err := performTileActiveApp(DefaultSettings(), func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performTileActiveApp(DefaultSettings().DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	})

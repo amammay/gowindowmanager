@@ -77,7 +77,7 @@ type actionSession struct {
 	traverseSingleScreen bool
 	screensOrderedByX    int
 	disabledApps         []string
-	tileActiveApp func() error
+	tileActiveApp func([]string) error
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -109,6 +109,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated := newActionSession(settings)
 	updated.open = s.open
 	updated.displays = s.displays
+	updated.tileActiveApp = s.tileActiveApp
 	updated.states = s.states
 	*s = *updated
 }
@@ -248,7 +249,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if s.tileActiveApp == nil {
 				return fmt.Errorf("tile-active-app is unavailable in this session")
 			}
-			return s.tileActiveApp()
+			return s.tileActiveApp(s.disabledApps)
 		}
 	}
 	w, err := s.open()

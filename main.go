@@ -44,7 +44,7 @@ func parseCommand(args []string) (string, string, bool, error) {
 
 func performAction(action string, settings SettingsSnapshot) error {
 	if action == "tile-active-app" {
-		return performTileActiveApp(settings, func() (historyWindow, error) { return openFocused() }, displays)
+		return performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return openFocused() }, displays)
 	}
 	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
 }
@@ -125,8 +125,8 @@ func main() {
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
-		session.tileActiveApp = func() error {
-			return performTileActiveApp(config, func() (historyWindow, error) { return openFocused() }, displays)
+		session.tileActiveApp = func(disabledApps []string) error {
+			return performTileActiveApp(disabledApps, func() (historyWindow, error) { return openFocused() }, displays)
 		}
 		defer session.Close()
 		if reload != nil {

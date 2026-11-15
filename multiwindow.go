@@ -12,13 +12,13 @@ type applicationWindowProvider interface {
 // performTileActiveApp owns the focused identity and every enumerated handle.
 // Enumeration is anchored to the focused window's process, and exclusions are
 // evaluated before asking the native backend to enumerate child windows.
-func performTileActiveApp(settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
+func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
 	focused, err := open()
 	if err != nil {
 		return err
 	}
 	defer focused.Close()
-	if err := checkApplicationAllowed(focused, settings.DisabledApps); err != nil {
+	if err := checkApplicationAllowed(focused, disabledApps); err != nil {
 		return err
 	}
 	provider, ok := focused.(applicationWindowProvider)
