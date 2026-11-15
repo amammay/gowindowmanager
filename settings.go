@@ -56,6 +56,10 @@ type SettingsSnapshot struct {
 	// axis: half of the visible frame first, then 2/3 and 1/3 on repeats. As
 	// upstream, it defaults to false.
 	ResizeOnDirectionalMove bool `json:"resizeOnDirectionalMove"`
+	// CenterHalfCycles makes the listener's center-half action cycle through
+	// 1/2, 2/3 and 1/3 of the visible frame when it is repeated. As upstream,
+	// it is disabled unless explicitly set to true.
+	CenterHalfCycles bool `json:"centerHalfCycles"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -91,6 +95,7 @@ type settingsDocument struct {
 	SmallerShrinksMaximizedHeight    json.RawMessage `json:"smallerShrinksMaximizedHeight"`
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
+	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
 }
 
 type legacySettingsValues struct {
@@ -244,6 +249,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.ResizeOnDirectionalMove = value
+	}
+	if len(doc.CenterHalfCycles) > 0 {
+		value, err := decodeBool("centerHalfCycles", doc.CenterHalfCycles)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CenterHalfCycles = value
 	}
 	return validateSettings(settings)
 }

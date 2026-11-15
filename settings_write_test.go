@@ -75,6 +75,7 @@ func customSettings() SettingsSnapshot {
 		SmallerShrinksMaximizedHeight:    true,
 		CenteredDirectionalMove:          false,
 		ResizeOnDirectionalMove:          true,
+		CenterHalfCycles:                 true,
 	}
 }
 
@@ -120,13 +121,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 16 {
-		t.Errorf("encoded settings have %d keys; want 16: %s", len(keys), data)
+	if len(keys) != 17 {
+		t.Errorf("encoded settings have %d keys; want 17: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -460,5 +461,32 @@ func TestResizeOnDirectionalMoveSettingEncodeDecode(t *testing.T) {
 	}
 	if !got.ResizeOnDirectionalMove {
 		t.Fatalf("custom round trip resizeOnDirectionalMove = %v; want true", got.ResizeOnDirectionalMove)
+	}
+}
+
+func TestCenterHalfCyclesSettingEncodeDecode(t *testing.T) {
+	data, err := EncodeSettings(DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CenterHalfCycles {
+		t.Fatalf("default round trip centerHalfCycles = %v; want false", got.CenterHalfCycles)
+	}
+	custom := DefaultSettings()
+	custom.CenterHalfCycles = true
+	data, err = EncodeSettings(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CenterHalfCycles {
+		t.Fatalf("custom round trip centerHalfCycles = %v; want true", got.CenterHalfCycles)
 	}
 }

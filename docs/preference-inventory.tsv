@@ -70,7 +70,7 @@ snapModifiers	IntDefault	0	planned	modifier flags that enable drag snapping; [#9
 attemptMatchOnNextPrevDisplay	OptionalBoolDefault	none	planned	next/previous display matching; [#6](https://github.com/amammay/gowindowmanager/issues/6)
 centerAcrossDisplays	OptionalBoolDefault	none	planned	center action across displays; [#6](https://github.com/amammay/gowindowmanager/issues/6)
 altThirdCycle	OptionalBoolDefault	none	planned	alternate third cycle; [#4](https://github.com/amammay/gowindowmanager/issues/4)
-centerHalfCycles	OptionalBoolDefault	none	planned	center half cycles; [#4](https://github.com/amammay/gowindowmanager/issues/4)
+centerHalfCycles	OptionalBoolDefault	none	supported	same key and meaning in versioned settings as a boolean defaulting to false (upstream treats unset as disabled); when true the listener's center-half cycles 1/2, 2/3 and 1/3 on repeats in every repeat mode with fixed cycle sizes (selectedCycleSizes is not implemented); one-shot commands never cycle, and upstream's cycling of center-half in the resizing repeat modes without this preference is not implemented; [#4](https://github.com/amammay/gowindowmanager/issues/4)
 cyclingOverlapOffset	OptionalBoolDefault	none	planned	stacked-window overlap offset; [#12](https://github.com/amammay/gowindowmanager/issues/12)
 cyclingOverlapOffsetSize	FloatDefault	11	planned	stacked-window overlap offset size; [#12](https://github.com/amammay/gowindowmanager/issues/12)
 cyclingOverlapMaxCascade	IntDefault	1	planned	stacked-window max cascade; [#12](https://github.com/amammay/gowindowmanager/issues/12)

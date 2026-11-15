@@ -32,6 +32,7 @@ type versionedSettingsDocument struct {
 	SmallerShrinksMaximizedHeight    bool                    `json:"smallerShrinksMaximizedHeight"`
 	CenteredDirectionalMove          bool                    `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          bool                    `json:"resizeOnDirectionalMove"`
+	CenterHalfCycles                 bool                    `json:"centerHalfCycles"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -58,6 +59,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		SmallerShrinksMaximizedHeight:    valid.SmallerShrinksMaximizedHeight,
 		CenteredDirectionalMove:          valid.CenteredDirectionalMove,
 		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
+		CenterHalfCycles:                 valid.CenterHalfCycles,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
