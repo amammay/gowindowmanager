@@ -32,7 +32,7 @@ git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
 python3 scripts/check_preference_inventory.py /tmp/rectangle-upstream/Rectangle/Config/Defaults.swift
 ```
 
-At the pinned commit the inventory covers 119 declared preferences: 1 supported (`repeatedMaximizeRestoresPrevious`), 1 partial (`subsequentExecutionMode`, whose default is `none` here and `resize` upstream), 113 planned, and 4 unsupported. `Config/Config.swift` declares no preferences itself; it serializes `Defaults.array` for import and export, which is tracked under [#18](https://github.com/amammay/gowindowmanager/issues/18).
+At the pinned commit the inventory covers 119 declared preferences: 3 supported (`repeatedMaximizeRestoresPrevious`, `specifiedWidth` and `specifiedHeight`), 1 partial (`subsequentExecutionMode`, whose default is `none` here and `resize` upstream), 111 planned, and 4 unsupported. `Config/Config.swift` declares no preferences itself; it serializes `Defaults.array` for import and export, which is tracked under [#18](https://github.com/amammay/gowindowmanager/issues/18).
 
 ## Evidence and known limits
 

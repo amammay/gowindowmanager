@@ -78,8 +78,8 @@ stackBadge	OptionalBoolDefault	none	planned	stack badge; [#12](https://github.co
 stackSameSizeOnly	OptionalBoolDefault	none	planned	stack same-size-only; [#12](https://github.com/amammay/gowindowmanager/issues/12)
 fullIgnoreBundleIds	JSONDefault<[String]>	none	planned	fully ignored bundle ids; [#16](https://github.com/amammay/gowindowmanager/issues/16)
 notifiedOfProblemApps	BoolDefault	false	unsupported	one-time notification state for problem-app prompt; not a user setting
-specifiedHeight	FloatDefault	1050	planned	specified size height; [#5](https://github.com/amammay/gowindowmanager/issues/5)
-specifiedWidth	FloatDefault	1680	planned	specified size width; [#5](https://github.com/amammay/gowindowmanager/issues/5)
+specifiedHeight	FloatDefault	1050	supported	same key, default and meaning in versioned settings; the configured value applies in the listener, one-shot commands use the default
+specifiedWidth	FloatDefault	1680	supported	same key, default and meaning in versioned settings; the configured value applies in the listener, one-shot commands use the default
 horizontalSplitRatio	FloatDefault	50	planned	horizontal split ratio; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 verticalSplitRatio	FloatDefault	50	planned	vertical split ratio; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 moveCursorAcrossDisplays	OptionalBoolDefault	none	planned	cursor moves across displays; [#6](https://github.com/amammay/gowindowmanager/issues/6)
