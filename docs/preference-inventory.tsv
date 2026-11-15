@@ -111,7 +111,7 @@ systemWideMouseDown	OptionalBoolDefault	none	planned	system-wide mouse-down hand
 systemWideMouseDownApps	JSONDefault<Set<String>>	["org.languagetool.desktop", "com.microsoft.teams2"]	planned	system-wide mouse-down app list; [#8](https://github.com/amammay/gowindowmanager/issues/8)
 directAnimationNativeResizeApps	JSONDefault<Set<String>>	["com.colliderli.iina"]	planned	direct animation native resize app list; [#13](https://github.com/amammay/gowindowmanager/issues/13)
 internalTilingNotified	BoolDefault	false	unsupported	one-time notification state for built-in tiling warning; not a user setting
-screensOrderedByX	IntEnumDefault<ScreenOrdering>	yThenMinX	planned	display ordering; [#6](https://github.com/amammay/gowindowmanager/issues/6)
+screensOrderedByX	IntEnumDefault<ScreenOrdering>	yThenMinX	supported	versioned setting accepts upstream values 1=midX, 2=minX, 3=yThenMinX (default); applied to transfer and repeat-based display selection with stable ties; [#6](https://github.com/amammay/gowindowmanager/issues/6)
 combinedDisplayMode	OptionalBoolDefault	none	planned	combined display mode; [#6](https://github.com/amammay/gowindowmanager/issues/6)
 greenButtonOverride	BoolDefault	false	planned	green button override; [#10](https://github.com/amammay/gowindowmanager/issues/10)
 mouseButtonShortcutsUseWindowUnderCursor	BoolDefault	false	planned	mouse-button shortcuts target window under cursor; [#8](https://github.com/amammay/gowindowmanager/issues/8)

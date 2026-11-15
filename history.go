@@ -65,7 +65,8 @@ type actionSession struct {
 	resizeOnDirectionalMove bool
 	// centerHalfCycles makes a repeated center-half cycle 1/2, 2/3, 1/3 of the
 	// visible frame. It defaults to false.
-	centerHalfCycles bool
+	centerHalfCycles  bool
+	screensOrderedByX int
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -83,6 +84,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		uncenteredDirectionalMove:     !settings.CenteredDirectionalMove,
 		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
 		centerHalfCycles:              settings.CenterHalfCycles,
+		screensOrderedByX:             settings.ScreensOrderedByX,
 	}
 }
 
@@ -123,7 +125,7 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
 	if ok && d.kind == kindAlmostMax {
-		return almostMaximizeRect(ds[BestDisplay(frame, ds, primary)].Visible, s.almostMaximizeWidth, s.almostMaximizeHeight), nil
+		return almostMaximizeRect(s.selectedVisibleFrame(frame, ds, primary), s.almostMaximizeWidth, s.almostMaximizeHeight), nil
 	}
 	if ok && d.kind == kindResize {
 		sizeStep, widthStep := s.sizeOffset, s.widthStepSize
@@ -134,21 +136,21 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 			widthStep = resizeWidthStep
 		}
 		minW, minH := s.minimumWindowFractions()
-		return resizePlacementWithCurtain(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, sizeStep, widthStep, minW, minH, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight), nil
+		return resizePlacementWithCurtain(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, sizeStep, widthStep, minW, minH, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight), nil
 	}
 	if ok && d.kind == kindHalfDouble {
 		minW, minH := s.minimumWindowFractions()
-		return halfDoublePlacementWithMinimums(frame, ds[BestDisplay(frame, ds, primary)].Visible, d.Name, minW, minH), nil
+		return halfDoublePlacementWithMinimums(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, minW, minH), nil
 	}
 	if ok && d.kind == kindMove {
-		bounds := ds[BestDisplay(frame, ds, primary)].Visible
+		bounds := s.selectedVisibleFrame(frame, ds, primary)
 		if s.resizeOnDirectionalMove {
 			return moveWindowResized(frame, bounds, d.direction, .5, !s.uncenteredDirectionalMove), nil
 		}
 		return moveWindowWithCentering(frame, bounds, d.direction, !s.uncenteredDirectionalMove), nil
 	}
 	if !ok || d.kind != kindSpecified {
-		return Placement(frame, ds, primary, action)
+		return PlacementWithScreenOrdering(frame, ds, primary, action, s.screensOrderedByX)
 	}
 	defaults := DefaultSettings()
 	width, height := s.specifiedWidth, s.specifiedHeight
@@ -158,7 +160,12 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 	if height <= 0 {
 		height = defaults.SpecifiedHeight
 	}
-	return specifiedRect(ds[BestDisplay(frame, ds, primary)].Visible, width, height), nil
+	return specifiedRect(s.selectedVisibleFrame(frame, ds, primary), width, height), nil
+}
+
+func (s *actionSession) selectedVisibleFrame(frame Rect, ds []Display, primary int) Rect {
+	ordered, orderedPrimary := s.orderDisplays(ds, primary)
+	return ordered[BestDisplay(frame, ordered, orderedPrimary)].Visible
 }
 
 func (s *actionSession) Close() {
@@ -300,7 +307,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			repeatedRestore = true
 		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
 			resultingAction = oppositeHalf(action)
-			target, err = Placement(frame, ds, primary, resultingAction)
+			target, err = PlacementWithScreenOrdering(frame, ds, primary, resultingAction, s.screensOrderedByX)
 			if err != nil {
 				if idx < 0 {
 					state.window.Close()
@@ -310,12 +317,12 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants) && repeated && isHalf(action) {
 			state.halfCycleIndex = (state.halfCycleIndex + 1) % 3
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target = halfCyclePlacement(frame, bounds, action, fractions[state.halfCycleIndex])
 		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isCornerHalf(action) {
 			state.cornerCycleIndex = (state.cornerCycleIndex + 1) % 3
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target = cornerCyclePlacement(bounds, action, fractions[state.cornerCycleIndex])
 		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
 			requested := cornerPosition(action)
@@ -323,24 +330,24 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if idx >= 0 && sameFrame(frame, state.lastFrame) && state.cornerSubValid && (state.lastAction == action || state.cornerSubPosition == requested) {
 				next = (state.cornerSubPosition + 1) % 4
 			}
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target = cornerCyclePlacement(bounds, cornerAction(next), .5)
 			state.cornerSubPosition = next
 			state.cornerSubValid = true
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
-			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, state)
+			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = 0
-			ordered := OrderedDisplays(ds)
+			ordered, orderedPrimary := s.orderDisplays(ds, primary)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
 			} else {
-				current := BestDisplay(frame, ordered, orderedPrimary(ds, ordered, primary))
+				current := BestDisplay(frame, ordered, orderedPrimary)
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridEighthRepeatOrder, action) {
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridNinthRepeatOrder, action) {
@@ -348,7 +355,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target, resultingPositionAction = gridNinthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 		} else if s.resizeOnDirectionalMove && d.kind == kindMove {
 			if repeated {
@@ -357,7 +364,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				state.moveCycleIndex = 0
 			}
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target = moveWindowResized(frame, bounds, d.direction, fractions[state.moveCycleIndex], !s.uncenteredDirectionalMove)
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
@@ -368,7 +375,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				state.centerHalfCycleIndex = 0
 			}
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target = centerHalfCycleRect(bounds, fractions[state.centerHalfCycleIndex])
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
@@ -521,21 +528,14 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 	}
 }
 
-func orderedPrimary(displays, ordered []Display, primary int) int {
-	if primary < 0 || primary >= len(displays) {
-		return 0
-	}
-	for i, d := range ordered {
-		if d.Frame == displays[primary].Frame {
-			return i
-		}
-	}
-	return 0
+func (s *actionSession) orderDisplays(displays []Display, primary int) ([]Display, int) {
+	ordered := OrderedDisplaysByX(displays, s.screensOrderedByX)
+	return ordered, orderedPrimaryIndex(displays, ordered, primary)
 }
 
-func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, state *historyState) (Rect, string) {
-	ordered := OrderedDisplays(displays)
-	primaryIndex := orderedPrimary(displays, ordered, primary)
+func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, ordering int, state *historyState) (Rect, string) {
+	ordered := OrderedDisplaysByX(displays, ordering)
+	primaryIndex := orderedPrimaryIndex(displays, ordered, primary)
 	current := BestDisplay(window, ordered, primaryIndex)
 	if action == "left-half" || action == "right-half" {
 		if len(ordered) == 1 {

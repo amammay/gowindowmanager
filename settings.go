@@ -62,6 +62,10 @@ type SettingsSnapshot struct {
 	// 1/2, 2/3 and 1/3 of the visible frame when it is repeated. As upstream,
 	// it is disabled unless explicitly set to true.
 	CenterHalfCycles bool `json:"centerHalfCycles"`
+	// ScreensOrderedByX selects how displays are ordered for transfer and
+	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
+	// 1=midX, 2=minX, 3=yThenMinX (the default).
+	ScreensOrderedByX int `json:"screensOrderedByX"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -77,6 +81,7 @@ func DefaultSettings() SettingsSnapshot {
 		MinimumWindowHeight:     defaultMinimumWindowFraction,
 		CurtainChangeSize:       true,
 		CenteredDirectionalMove: true,
+		ScreensOrderedByX:       screenOrderingYThenMinX,
 	}
 }
 
@@ -98,6 +103,7 @@ type settingsDocument struct {
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
+	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 }
 
 type legacySettingsValues struct {
@@ -259,6 +265,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.CenterHalfCycles = value
 	}
+	if len(doc.ScreensOrderedByX) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be an integer")
+		}
+		if err := json.Unmarshal(doc.ScreensOrderedByX, &settings.ScreensOrderedByX); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid screensOrderedByX: %w", err)
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -375,6 +389,11 @@ func ensureJSONEOF(dec *json.Decoder) error {
 }
 
 func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
+	switch settings.ScreensOrderedByX {
+	case screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be one of 1 (midX), 2 (minX), or 3 (yThenMinX); got %d", settings.ScreensOrderedByX)
+	}
 	mode := settings.SubsequentExecutionMode
 	switch mode {
 	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:

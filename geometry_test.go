@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -599,5 +600,74 @@ func TestDefaultSettingsPreserveOneShotPlacementCatalogue(t *testing.T) {
 		if got != legacy {
 			t.Errorf("default configured placement for %q = %+v, want legacy %+v", definition.Name, got, legacy)
 		}
+	}
+}
+
+func TestDisplayOrderingValuesAndStableTies(t *testing.T) {
+	// The same three screens deliberately produce a different first destination
+	// for each Rectangle ordering mode.
+	a := Display{Frame: Rect{X: 0, Y: 100, Width: 100, Height: 100}, Visible: Rect{X: 0, Y: 100, Width: 100, Height: 100}}
+	b := Display{Frame: Rect{X: 40, Y: 100, Width: 400, Height: 100}, Visible: Rect{X: 40, Y: 100, Width: 400, Height: 100}}
+	c := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}, Visible: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
+	displays := []Display{a, b, c}
+	for _, tc := range []struct {
+		ordering int
+		want     []Display
+	}{{screenOrderingMidX, []Display{a, c, b}}, {screenOrderingMinX, []Display{a, b, c}}, {screenOrderingYThenMinX, []Display{c, a, b}}} {
+		got := OrderedDisplaysByX(displays, tc.ordering)
+		for i := range tc.want {
+			if got[i].Frame != tc.want[i].Frame {
+				t.Errorf("ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
+			}
+		}
+	}
+	if got, want := OrderedDisplays(displays), OrderedDisplaysByX(displays, screenOrderingYThenMinX); !reflect.DeepEqual(got, want) {
+		t.Fatalf("default ordering = %+v, want yThenMinX %+v", got, want)
+	}
+
+	for _, tc := range []struct {
+		ordering int
+		tied     []Display
+	}{{screenOrderingMidX, []Display{{Frame: Rect{X: 25, Width: 50, Height: 100}}, {Frame: Rect{Width: 100, Height: 100}}}}, {screenOrderingMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}, {screenOrderingYThenMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}} {
+		got := OrderedDisplaysByX(tc.tied, tc.ordering)
+		if got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame {
+			t.Errorf("ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
+		}
+	}
+}
+
+func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
+	a := Display{Frame: Rect{X: 0, Y: 100, Width: 100, Height: 100}, Visible: Rect{X: 0, Y: 100, Width: 100, Height: 100}}
+	b := Display{Frame: Rect{X: 40, Y: 100, Width: 400, Height: 100}, Visible: Rect{X: 40, Y: 100, Width: 400, Height: 100}}
+	c := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}, Visible: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
+	displays := []Display{a, b, c}
+	window := Rect{X: 10, Y: 110, Width: 20, Height: 20}
+	for _, tc := range []struct {
+		ordering int
+		next     Display
+		previous Display
+		indexed  Display
+	}{{screenOrderingMidX, c, b, c}, {screenOrderingMinX, b, c, b}, {screenOrderingYThenMinX, b, c, a}} {
+		for _, route := range []struct {
+			action string
+			dest   Display
+		}{{"next-display", tc.next}, {"previous-display", tc.previous}, {"display-two", tc.indexed}} {
+			got, err := PlacementWithScreenOrdering(window, displays, 0, route.action, tc.ordering)
+			if err != nil {
+				t.Fatalf("ordering %d %s: %v", tc.ordering, route.action, err)
+			}
+			want := transferRect(window, a.Visible, route.dest.Visible, 4)
+			if got != want {
+				t.Errorf("ordering %d %s = %+v, want %+v", tc.ordering, route.action, got, want)
+			}
+		}
+	}
+	defaultGot, err := Placement(window, displays, 0, "next-display")
+	if err != nil {
+		t.Fatal(err)
+	}
+	configuredDefault, err := PlacementWithScreenOrdering(window, displays, 0, "next-display", screenOrderingYThenMinX)
+	if err != nil || defaultGot != configuredDefault {
+		t.Fatalf("default transfer %+v differs from configured default %+v, err=%v", defaultGot, configuredDefault, err)
 	}
 }
