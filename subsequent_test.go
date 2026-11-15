@@ -293,6 +293,28 @@ func TestGridNinthCycleModePrecedenceAndStaticNone(t *testing.T) {
 	})
 }
 
+func TestGridNinthPortraitCycleCoordinates(t *testing.T) {
+	display := Display{Frame: Rect{-900, -1200, 900, 1200}, Visible: Rect{-900, -1200, 900, 1200}}
+	a := fakeState("a", Rect{-800, -700, 100, 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a", "a", "a", "a", "a", "a", "a"}, displayList: []Display{display}}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	defer s.Close()
+	for i, want := range []Rect{
+		{-900, -1200, 300, 400}, {-600, -1200, 300, 400}, {-300, -1200, 300, 400},
+		{-900, -800, 300, 400}, {-600, -800, 300, 400}, {-300, -800, 300, 400},
+		{-900, -400, 300, 400}, {-600, -400, 300, 400}, {-300, -400, 300, 400},
+		{-900, -1200, 300, 400},
+	} {
+		if err := s.Perform("top-left-ninth"); err != nil {
+			t.Fatal(err)
+		}
+		if a.frame != want {
+			t.Fatalf("press %d: frame=%+v; want %+v", i+1, a.frame, want)
+		}
+	}
+}
+
 func TestGridNinthCycleResetsAndAdvancesOnlyAfterSuccessfulApply(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
 	target := func(action string) Rect { return mustPlacement(t, Rect{30, 30, 100, 100}, ds, action) }
