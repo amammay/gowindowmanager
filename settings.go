@@ -71,9 +71,9 @@ func DefaultSettings() SettingsSnapshot {
 		SubsequentExecutionMode: SubsequentNone,
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
-		WidthStepSize:           30,
-		MinimumWindowWidth:      0.25,
-		MinimumWindowHeight:     0.25,
+		WidthStepSize:           resizeWidthStep,
+		MinimumWindowWidth:      defaultMinimumWindowFraction,
+		MinimumWindowHeight:     defaultMinimumWindowFraction,
 		CurtainChangeSize:       true,
 		CenteredDirectionalMove: true,
 	}
