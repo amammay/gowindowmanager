@@ -196,6 +196,7 @@ func (s *actionSession) Perform(action string) error {
 	repeated := idx >= 0 && state.lastAction == action && sameFrame(frame, state.lastFrame)
 	resultingAction := action
 	resultingPositionAction := action
+	gridEighthApplied := false
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -265,6 +266,10 @@ func (s *actionSession) Perform(action string) error {
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridEighthAction(action) {
+			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			gridEighthApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := ds[BestDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
@@ -348,7 +353,9 @@ func (s *actionSession) Perform(action string) error {
 		state.cornerSubValid = false
 		state.cornerCycleIndex = 0
 	}
-	if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
+	if gridEighthApplied {
+		state.lastSubPosition = resultingPositionAction
+	} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
 	} else {
 		state.lastSubPosition = ""
