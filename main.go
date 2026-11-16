@@ -44,7 +44,7 @@ func parseCommand(args []string) (string, string, bool, error) {
 
 func performAction(action string, settings SettingsSnapshot) error {
 	if action == "tile-active-app" || action == "cascade-active-app" {
-		return performActiveAppMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), func() (historyWindow, error) { return openFocused() }, displays, nil)
+		return performActiveAppMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings), func() (historyWindow, error) { return openFocused() }, displays, nil)
 	}
 	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
 }
@@ -68,6 +68,7 @@ func performOneShotAction(action string, settings SettingsSnapshot, open func() 
 	if err != nil {
 		return err
 	}
+	ds = applyScreenEdgeGaps(ds, primary, screenEdgeGapsFromSettings(settings))
 	target, err := newActionSession(settings).staticPlacement(window.Frame(), ds, primary, action)
 	if err != nil {
 		return err
@@ -125,8 +126,8 @@ func main() {
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
-		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64) error {
-			return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
+		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
+			return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, gaps, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
 		}
 		defer session.Close()
 		if reload != nil {

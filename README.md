@@ -99,6 +99,19 @@ The versioned document also accepts optional `sizeOffset` and `widthStepSize` nu
 
 The versioned document also accepts an optional `cascadeAllDeltaSize` number, the offset in points used by `cascade-active-app`. It defaults to 30; as upstream, 0 also selects 30. Negative, non-finite, `null` and non-numeric values are rejected. Like the other versioned-only number settings, a legacy document that contains it is rejected. The listener and configured one-shot commands use the configured offset; one-shot commands without `--config` use 30 points.
 
+The versioned document also accepts optional screen edge gap numbers, `screenEdgeGapTop`, `screenEdgeGapBottom`, `screenEdgeGapLeft` and `screenEdgeGapRight`, each in points and defaulting to 0. As upstream's `adjustedVisibleFrame` does, they inset each display's usable (visible) frame: the top and bottom edges move inward by the top and bottom values, and the left and right edges by the left and right values. Negative values extend the usable frame, and `Frame` is never changed. The optional `screenEdgeGapsOnMainScreenOnly` boolean (default `false`) limits the gaps to the primary display. The listener, configured one-shot commands and multi-window actions place windows inside the inset frame. A display whose inset would leave its width or height below 1 point keeps its unadjusted frame; this safety guard is a deliberate difference from upstream. Values must be finite numbers. Explicit `null` and non-numeric values are rejected, and a legacy document that contains these keys is rejected. The notch-specific `screenEdgeGapTopNotch`, `gapSize` window gaps and `ignoreMenuBar` are not implemented.
+
+```json
+{
+  "version": 1,
+  "screenEdgeGapTop": 24,
+  "screenEdgeGapBottom": 8,
+  "screenEdgeGapLeft": 8,
+  "screenEdgeGapRight": 8,
+  "screenEdgeGapsOnMainScreenOnly": true
+}
+```
+
 The versioned document also accepts optional `minimumWindowWidth` and `minimumWindowHeight` numbers: the smallest width and height, as fractions of the visible display, that `smaller`, `smaller-width`, `smaller-height` and the `halve-*` actions may produce; a shrink that would go below either minimum leaves the window unchanged. As in Rectangle, both default to 0.25, 0 means a 1-point minimum, and a value below 0 or above 1 selects 0.25. Explicit `null` and non-numeric values are rejected. These keys exist only in the versioned format; a legacy document that contains them is rejected. The listener uses the configured fractions, including when `cycle-monitor` moves a repeated `halve-*` action to the next display. One-shot commands use the configured fractions with `--config`, or 0.25 without it.
 
 The versioned document also accepts optional `curtainChangeSize` and `smallerShrinksMaximizedHeight` booleans for the resize actions. `curtainChangeSize` (default `true`) keeps a window pinned to the screen edges it touches while `larger`, `smaller`, `larger-width`, `smaller-width`, `larger-height` and `smaller-height` run; set it to `false` for a centered resize instead. `smallerShrinksMaximizedHeight` (default `false`) lets the combined `smaller` action shrink the height of a window pinned to the top and bottom edges, as `smaller-height` always does. Explicit `null` and non-boolean values are rejected. These keys exist only in the versioned format; a legacy document that contains them is rejected. The listener and configured one-shot commands use the configured values; one-shot commands without `--config` use the defaults (curtain on, flag off).
