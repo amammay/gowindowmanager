@@ -142,6 +142,7 @@
   "traverseSingleScreen": true,
   "attemptMatchOnNextPrevDisplay": false,
   "centerAcrossDisplays": true,
+  "useCursorScreenDetection": false,
   "autoMaximize": true,
   "screensOrderedByX": 3,
   "screenEdgeGapTop": 4,

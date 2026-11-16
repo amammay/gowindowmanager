@@ -76,6 +76,13 @@ func performAction(action string, settings SettingsSnapshot) error {
 }
 
 func performOneShotAction(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
+	return performOneShotActionWithCursor(action, settings, open, getDisplays, cursorLocation)
+}
+
+// performOneShotActionWithCursor is performOneShotAction with the mouse-location
+// query supplied, so tests can place the cursor. The query is consulted only
+// when useCursorScreenDetection is enabled.
+func performOneShotActionWithCursor(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool)) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
@@ -96,6 +103,8 @@ func performOneShotAction(action string, settings SettingsSnapshot, open func() 
 	}
 	ds = applyScreenEdgeGaps(ds, primary, screenEdgeGapsFromSettings(settings))
 	session := newActionSession(settings)
+	session.cursorLocation = cursor
+	session.resolveCursorDisplay(ds)
 	target, err := session.staticPlacement(window.Frame(), ds, primary, action)
 	if err != nil {
 		return err
@@ -163,6 +172,7 @@ func main() {
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
+		session.cursorLocation = cursorLocation
 		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
 			return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, gaps, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
 		}

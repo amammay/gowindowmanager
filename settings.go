@@ -101,6 +101,11 @@ type SettingsSnapshot struct {
 	// edge-preserving transfer. It is versioned-only and disabled unless
 	// explicitly set to true.
 	CenterAcrossDisplays bool `json:"centerAcrossDisplays"`
+	// UseCursorScreenDetection makes keyboard actions treat the display under
+	// the mouse cursor as the window's current display, instead of the display
+	// the window overlaps most, when the cursor lies on one of several displays.
+	// It is versioned-only and disabled unless explicitly set to true.
+	UseCursorScreenDetection bool `json:"useCursorScreenDetection"`
 	// AutoMaximize keeps a window that touches all edges of its display
 	// maximized on the destination display, and chains maximize across repeated
 	// display moves. It is versioned-only and enabled unless explicitly set to false.
@@ -192,6 +197,7 @@ type settingsDocument struct {
 	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    json.RawMessage `json:"attemptMatchOnNextPrevDisplay"`
 	CenterAcrossDisplays             json.RawMessage `json:"centerAcrossDisplays"`
+	UseCursorScreenDetection         json.RawMessage `json:"useCursorScreenDetection"`
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	ScreenEdgeGapTop                 json.RawMessage `json:"screenEdgeGapTop"`
@@ -439,6 +445,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.CenterAcrossDisplays = value
+	}
+	if len(doc.UseCursorScreenDetection) > 0 {
+		value, err := decodeBool("useCursorScreenDetection", doc.UseCursorScreenDetection)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.UseCursorScreenDetection = value
 	}
 	if len(doc.AutoMaximize) > 0 {
 		value, err := decodeBool("autoMaximize", doc.AutoMaximize)

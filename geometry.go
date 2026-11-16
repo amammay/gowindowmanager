@@ -251,6 +251,13 @@ func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, a
 // placementWithScreenOrderingTolerance is PlacementWithScreenOrdering with the
 // display-transfer edge tolerance supplied by the caller.
 func placementWithScreenOrderingTolerance(window Rect, displays []Display, primary int, action string, ordering int, tolerance float64) (Rect, error) {
+	return placementWithCurrentDisplay(window, displays, BestDisplay(window, displays, primary), action, ordering, tolerance)
+}
+
+// placementWithCurrentDisplay is placementWithScreenOrderingTolerance with the
+// window's current display supplied as an index into displays, so callers can
+// substitute another display (for example the one under the cursor).
+func placementWithCurrentDisplay(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64) (Rect, error) {
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
@@ -262,7 +269,7 @@ func placementWithScreenOrderingTolerance(window Rect, displays []Display, prima
 		return Rect{}, errNoDisplays
 	}
 	ordered := OrderedDisplaysByX(displays, ordering)
-	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
+	current := orderedDisplayIndex(displays, ordered, currentDisplay)
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
 		return transferPlacementWithTolerance(window, ordered, current, d, tolerance)
 	}

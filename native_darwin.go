@@ -32,6 +32,16 @@ func displays() ([]Display, int, error) {
 	return ds, int(primary), nil
 }
 
+// cursorLocation returns the mouse position in the coordinate space of the
+// display frames, and false when the native query is unavailable.
+func cursorLocation() (float64, float64, bool) {
+	var x, y C.double
+	if C.rg_cursor_location(&x, &y) != 0 {
+		return 0, 0, false
+	}
+	return float64(x), float64(y), true
+}
+
 type focusedWindow struct {
 	handle            unsafe.Pointer
 	frame             Rect

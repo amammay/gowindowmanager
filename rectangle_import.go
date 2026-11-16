@@ -69,6 +69,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"repeatedMaximizeRestoresPrevious": rectBool,
 	"smallerShrinksMaximizedHeight":    rectBool,
 	"screenEdgeGapsOnMainScreenOnly":   rectBool,
+	"useCursorScreenDetection":         rectBool,
 
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,

@@ -42,6 +42,7 @@ type versionedSettingsDocument struct {
 	TraverseSingleScreen             bool                    `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    bool                    `json:"attemptMatchOnNextPrevDisplay"`
 	CenterAcrossDisplays             bool                    `json:"centerAcrossDisplays"`
+	UseCursorScreenDetection         bool                    `json:"useCursorScreenDetection"`
 	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	ScreenEdgeGapTop                 float64                 `json:"screenEdgeGapTop"`
@@ -94,6 +95,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		TraverseSingleScreen:             valid.TraverseSingleScreen,
 		AttemptMatchOnNextPrevDisplay:    valid.AttemptMatchOnNextPrevDisplay,
 		CenterAcrossDisplays:             valid.CenterAcrossDisplays,
+		UseCursorScreenDetection:         valid.UseCursorScreenDetection,
 		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,

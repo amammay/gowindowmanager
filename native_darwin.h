@@ -2,6 +2,9 @@
 typedef struct { double x, y, w, h; } RGRect;
 typedef struct { void *handle; RGRect frame; } RGWindowInfo;
 int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen);
+// Writes the mouse location in the same global, top-flipped space as rg_displays
+// frames. Returns 0 on success and -1 when there are no screens.
+int rg_cursor_location(double *x, double *y);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.
