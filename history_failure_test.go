@@ -132,7 +132,7 @@ func (b *ffBackend) displays() ([]Display, int, error) {
 }
 
 func ffSession(b *ffBackend, repeat bool, mode SubsequentExecutionMode) *actionSession {
-	return &actionSession{open: b.open, displays: b.displays, repeatedMaximizeRestoresPrevious: repeat, subsequentExecutionMode: mode}
+	return &actionSession{open: b.open, displays: b.displays, repeatedMaximizeRestoresPrevious: repeat, subsequentExecutionMode: mode, selectedCycleSizes: defaultCycleSizeBits}
 }
 
 func ffSnapshot(s *actionSession) []historyState {

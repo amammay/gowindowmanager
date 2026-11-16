@@ -34,6 +34,7 @@ type versionedSettingsDocument struct {
 	CenteredDirectionalMove          bool                    `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          bool                    `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 bool                    `json:"centerHalfCycles"`
+	SelectedCycleSizes               int                     `json:"selectedCycleSizes"`
 	ThirdsAndFourthsAcrossDisplays   bool                    `json:"thirdsAndFourthsAcrossDisplays"`
 	HalvesPreserveOtherAxisSize      bool                    `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         int                     `json:"cornerCycleExpansionAxis"`
@@ -72,6 +73,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CenteredDirectionalMove:          valid.CenteredDirectionalMove,
 		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
 		CenterHalfCycles:                 valid.CenterHalfCycles,
+		SelectedCycleSizes:               valid.SelectedCycleSizes,
 		ThirdsAndFourthsAcrossDisplays:   valid.ThirdsAndFourthsAcrossDisplays,
 		HalvesPreserveOtherAxisSize:      valid.HalvesPreserveOtherAxisSize,
 		CornerCycleExpansionAxis:         valid.CornerCycleExpansionAxis,
