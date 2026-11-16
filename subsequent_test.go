@@ -219,6 +219,47 @@ func TestCornerThirdRepeatUsesConfiguredVisibleFrame(t *testing.T) {
 	}
 }
 
+func TestCornerThirdMonitorReapplyRecordsRequestedSubaction(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 900, Height: 700}, Visible: Rect{Width: 900, Height: 700}}}
+	window := fakeState("a", Rect{10, 10, 100, 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.traverseSingleScreen = true
+	defer s.Close()
+	for range 2 {
+		if err := s.Perform("top-left-third"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.subsequentExecutionMode = SubsequentResize
+	if err := s.Perform("top-left-third"); err != nil {
+		t.Fatal(err)
+	}
+	if want := mustPlacement(t, window.frame, displays, "top-right-third"); window.frame != want {
+		t.Fatalf("after monitor reapply = %+v; want %+v", window.frame, want)
+	}
+}
+
+func TestCornerThirdActionGroupUsesSelectedRequest(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 900, Height: 700}, Visible: Rect{Width: 900, Height: 700}}}
+	window := fakeState("a", Rect{10, 10, 100, 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	s.selectedCycleSizes = 0
+	defer s.Close()
+	group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"top-left-third", "bottom-right-third"}}
+	for _, action := range []string{"top-left-third", "bottom-right-third", "top-left-third"} {
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		if want := mustPlacement(t, window.frame, displays, action); window.frame != want {
+			t.Fatalf("group action %s = %+v; want %+v", action, window.frame, want)
+		}
+	}
+}
+
 func TestVerticalThirdRepeatAndCrossRequestTransitions(t *testing.T) {
 	modes := []SubsequentExecutionMode{SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize}
 	bounds := Rect{X: -300, Y: -200, Width: 1001, Height: 701}

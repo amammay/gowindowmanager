@@ -431,6 +431,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
 				verticalRepeatApplied = true
 			}
+			if isTrackedCornerThirdAction(action) {
+				cornerThirdRepeatApplied = true
+			}
 			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
