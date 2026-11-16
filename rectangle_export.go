@@ -1,0 +1,290 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// rectangleExportVersion is the constant "version" member of every export.
+// Upstream decodes the member as a required string but never interprets it on
+// load, so this project writes a fixed value instead of a Rectangle build number.
+const rectangleExportVersion = "0"
+
+// rectangleFloat formats a finite number in plain decimal notation, so integral
+// values print as 10 rather than 1e+01 and no exponent is ever written.
+type rectangleFloat float64
+
+func (f rectangleFloat) MarshalJSON() ([]byte, error) {
+	v := float64(f)
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil, fmt.Errorf("non-finite number %v cannot be exported", v)
+	}
+	if v == 0 {
+		v = 0 // Normalize negative zero.
+	}
+	return []byte(strconv.FormatFloat(v, 'f', -1, 64)), nil
+}
+
+// rectangleSubsequentNumbers is the inverse of rectangleSubsequentModes.
+var rectangleSubsequentNumbers = func() map[SubsequentExecutionMode]int {
+	m := make(map[SubsequentExecutionMode]int, len(rectangleSubsequentModes))
+	for n, mode := range rectangleSubsequentModes {
+		m[mode] = n
+	}
+	return m
+}()
+
+// ExportRectangleConfig converts settings into a Rectangle RectangleConfig.json
+// document. It only computes bytes and never writes a file. The settings are
+// validated first; on error the bytes and notes are nil. The document has
+// sorted object keys, two-space indentation and a trailing newline, so identical
+// input gives identical bytes. Notes use only the warning and skipped kinds.
+func ExportRectangleConfig(settings SettingsSnapshot) ([]byte, []ImportNote, error) {
+	valid, err := validateSettings(settings)
+	if err != nil {
+		return nil, nil, fmt.Errorf("export Rectangle config: %w", err)
+	}
+	defaults, err := exportRectangleDefaults(valid)
+	if err != nil {
+		return nil, nil, fmt.Errorf("export Rectangle config: %w", err)
+	}
+	shortcuts, notes := exportRectangleShortcuts(valid.Shortcuts)
+	if valid.ShortcutPreset != shortcutPresetGo {
+		notes = append(notes, ImportNote{importNoteWarning, "shortcutPreset", fmt.Sprintf("preset %q has no Rectangle equivalent; only its resolved shortcut list is exported", valid.ShortcutPreset)})
+	}
+	doc := map[string]any{
+		"bundleId":  rectangleBundleID,
+		"defaults":  defaults,
+		"shortcuts": shortcuts,
+		"version":   rectangleExportVersion,
+	}
+	data, err := encodeRectangleJSON(doc)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode Rectangle config: %w", err)
+	}
+	sortImportNotes(notes)
+	return data, notes, nil
+}
+
+// exportRectangleDefaults returns one value object per importable key, plus the
+// cycleSizesIsChanged companion. This project cannot tell an explicit bitmask
+// from the default, so the companion is true exactly when the bitmask differs
+// from defaultCycleSizeBits.
+func exportRectangleDefaults(s SettingsSnapshot) (map[string]any, error) {
+	fields := rectangleExportFields(s)
+	out := make(map[string]any, len(rectangleImportableKeys)+1)
+	for key, kind := range rectangleImportableKeys {
+		field, ok := fields[key]
+		if !ok {
+			return nil, fmt.Errorf("no exported value for defaults.%s", key)
+		}
+		value, err := encodeRectangleDefault(kind, field)
+		if err != nil {
+			return nil, fmt.Errorf("defaults.%s: %w", key, err)
+		}
+		out[key] = value
+	}
+	out["cycleSizesIsChanged"] = map[string]any{"bool": s.SelectedCycleSizes != defaultCycleSizeBits}
+	return out, nil
+}
+
+// rectangleExportFields returns the Go value of every key in
+// rectangleImportableKeys. Each value's type matches its conversion kind.
+func rectangleExportFields(s SettingsSnapshot) map[string]any {
+	return map[string]any{
+		"skipGapTopEdge":                   s.SkipGapTopEdge,
+		"resizeOnDirectionalMove":          s.ResizeOnDirectionalMove,
+		"halvesPreserveOtherAxisSize":      s.HalvesPreserveOtherAxisSize,
+		"repeatedMaximizeRestoresPrevious": s.RepeatedMaximizeRestoresPrevious,
+		"smallerShrinksMaximizedHeight":    s.SmallerShrinksMaximizedHeight,
+		"screenEdgeGapsOnMainScreenOnly":   s.ScreenEdgeGapsOnMainScreenOnly,
+
+		"centeredDirectionalMove":        s.CenteredDirectionalMove,
+		"traverseSingleScreen":           s.TraverseSingleScreen,
+		"thirdsAndFourthsAcrossDisplays": s.ThirdsAndFourthsAcrossDisplays,
+		"attemptMatchOnNextPrevDisplay":  s.AttemptMatchOnNextPrevDisplay,
+		"centerAcrossDisplays":           s.CenterAcrossDisplays,
+		"centerHalfCycles":               s.CenterHalfCycles,
+		"autoMaximize":                   s.AutoMaximize,
+		"curtainChangeSize":              s.CurtainChangeSize,
+		"applyGapsToMaximize":            s.ApplyGapsToMaximize,
+		"applyGapsToMaximizeHeight":      s.ApplyGapsToMaximizeHeight,
+
+		"almostMaximizeHeight": s.AlmostMaximizeHeight,
+		"almostMaximizeWidth":  s.AlmostMaximizeWidth,
+		"gapSize":              s.GapSize,
+		"sizeOffset":           s.SizeOffset,
+		"widthStepSize":        s.WidthStepSize,
+		"screenEdgeGapTop":     s.ScreenEdgeGapTop,
+		"screenEdgeGapBottom":  s.ScreenEdgeGapBottom,
+		"screenEdgeGapLeft":    s.ScreenEdgeGapLeft,
+		"screenEdgeGapRight":   s.ScreenEdgeGapRight,
+		"specifiedWidth":       s.SpecifiedWidth,
+		"specifiedHeight":      s.SpecifiedHeight,
+		"cascadeAllDeltaSize":  s.CascadeAllDeltaSize,
+		"minimumWindowWidth":   s.MinimumWindowWidth,
+		"minimumWindowHeight":  s.MinimumWindowHeight,
+
+		"cornerCycleExpansionAxis": s.CornerCycleExpansionAxis,
+		"screensOrderedByX":        s.ScreensOrderedByX,
+
+		"subsequentExecutionMode": s.SubsequentExecutionMode,
+		"selectedCycleSizes":      s.SelectedCycleSizes,
+		"disabledApps":            s.DisabledApps,
+	}
+}
+
+// encodeRectangleDefault wraps one value in the single-member object that
+// convertRectangleDefault reads for the same kind.
+func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any, error) {
+	switch kind {
+	case rectBool:
+		if v, ok := field.(bool); ok {
+			return map[string]any{"bool": v}, nil
+		}
+	case rectOptionalBool:
+		if v, ok := field.(bool); ok {
+			if v {
+				return map[string]any{"int": 1}, nil
+			}
+			return map[string]any{"int": 2}, nil
+		}
+	case rectFloat:
+		if v, ok := field.(float64); ok {
+			return map[string]any{"float": rectangleFloat(v)}, nil
+		}
+	case rectDouble:
+		if v, ok := field.(float64); ok {
+			return map[string]any{"double": rectangleFloat(v)}, nil
+		}
+	case rectInt, rectCycleSizes:
+		if v, ok := field.(int); ok {
+			return map[string]any{"int": v}, nil
+		}
+	case rectSubsequentMode:
+		if v, ok := field.(SubsequentExecutionMode); ok {
+			n, found := rectangleSubsequentNumbers[v]
+			if !found {
+				return nil, fmt.Errorf("unknown subsequentExecutionMode %q", v)
+			}
+			return map[string]any{"int": n}, nil
+		}
+	case rectDisabledApps:
+		if v, ok := field.([]string); ok {
+			encoded, err := compactRectangleStrings(v)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"string": encoded}, nil
+		}
+	}
+	return nil, fmt.Errorf("no export conversion for kind %d and value %T", kind, field)
+}
+
+// compactRectangleStrings returns a compact JSON array of the strings in
+// ascending order, as Rectangle stores disabledApps.
+func compactRectangleStrings(values []string) (string, error) {
+	sorted := append([]string{}, values...)
+	sort.Strings(sorted)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(sorted); err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(buf.String(), "\n"), nil
+}
+
+// exportRectangleShortcuts maps each bound action to its upstream name and the
+// chord it is bound to. Actions in one group share a chord, which Rectangle
+// treats as an action cycle. An action bound more than once keeps its first
+// binding in list order. Unbound actions are omitted, and Rectangle unbinds them
+// when the file is loaded.
+func exportRectangleShortcuts(shortcuts []Shortcut) (map[string]any, []ImportNote) {
+	out := map[string]any{}
+	var notes []ImportNote
+	for _, s := range shortcuts {
+		flags := rectangleExportFlags(s.Modifiers)
+		keyCode := int(carbonKeys[s.Key])
+		for _, action := range shortcutActionList(s) {
+			upstream := rectangleUpstreamName(action)
+			label := "shortcuts." + upstream
+			if _, _, _, ok := rectangleActionFor(upstream); !ok {
+				notes = append(notes, ImportNote{importNoteSkipped, label, fmt.Sprintf("not exported: the importer does not accept action %q", action)})
+				continue
+			}
+			if _, bound := out[upstream]; bound {
+				notes = append(notes, ImportNote{importNoteWarning, label, fmt.Sprintf("action %q is bound to more than one shortcut; the first binding is exported", action)})
+				continue
+			}
+			out[upstream] = map[string]any{"keyCode": keyCode, "modifierFlags": flags}
+		}
+	}
+	return out, notes
+}
+
+// rectangleExportFlags returns the NSEvent modifier bits for canonical modifier
+// names.
+func rectangleExportFlags(modifiers []string) uint64 {
+	var flags uint64
+	for _, name := range modifiers {
+		for _, known := range rectangleModifierFlags {
+			if known.name == name {
+				flags |= known.flag
+			}
+		}
+	}
+	return flags
+}
+
+// rectangleUpstreamName is the inverse of rectangleActionName: it converts a
+// kebab-case action name to upstream camelCase, so left-half becomes leftHalf.
+func rectangleUpstreamName(action string) string {
+	parts := strings.Split(action, "-")
+	for i := 1; i < len(parts); i++ {
+		if parts[i] != "" {
+			parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+		}
+	}
+	return strings.Join(parts, "")
+}
+
+// encodeRectangleJSON writes doc with sorted keys, two-space indentation, a
+// trailing newline and no HTML escaping.
+func encodeRectangleJSON(doc any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// runRectangleExport prints the Rectangle document for the settings at
+// configPath to out and one line per note to errOut. It does not touch the
+// system and writes no file.
+func runRectangleExport(configPath string, out, errOut io.Writer) error {
+	settings, err := loadListenerConfig(configPath)
+	if err != nil {
+		return err
+	}
+	data, notes, err := ExportRectangleConfig(settings)
+	if err != nil {
+		return err
+	}
+	if _, err := out.Write(data); err != nil {
+		return err
+	}
+	for _, note := range notes {
+		fmt.Fprintf(errOut, "%s: %s: %s\n", note.Kind, note.Key, note.Message)
+	}
+	return nil
+}

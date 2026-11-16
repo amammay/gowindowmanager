@@ -17,6 +17,7 @@ Place the frontmost application's focused window using a static layout action.
   listen [--config file.json]  Register global shortcuts and wait in the foreground
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
+  export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
 
 Default shortcuts (Control+Option): Left, Right, Return.
 Use kebab-case action names such as left-half, top-left-third, or next-display.
@@ -29,6 +30,15 @@ func parseCommand(args []string) (string, string, bool, error) {
 	if args[0] == importRectangleConfigCommand {
 		if len(args) == 2 && args[1] != "" && !strings.HasPrefix(args[1], "-") {
 			return importRectangleConfigCommand, args[1], false, nil
+		}
+		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
+	}
+	if args[0] == exportRectangleConfigCommand {
+		if len(args) == 1 {
+			return exportRectangleConfigCommand, "", false, nil
+		}
+		if len(args) == 3 && args[1] == "--config" && args[2] != "" {
+			return exportRectangleConfigCommand, args[2], false, nil
 		}
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
 	}
@@ -101,6 +111,9 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	}
 	if command == importRectangleConfigCommand {
 		return runRectangleImport(configPath, out, errOut)
+	}
+	if command == exportRectangleConfigCommand {
+		return runRectangleExport(configPath, out, errOut)
 	}
 	if command != "listen" {
 		settings, err := loadListenerConfig(configPath)

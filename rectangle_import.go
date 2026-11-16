@@ -26,6 +26,7 @@ const (
 
 const (
 	importRectangleConfigCommand = "import-rectangle-config"
+	exportRectangleConfigCommand = "export-rectangle-config"
 	rectangleBundleID            = "com.knollsoft.Rectangle"
 	rectangleImportMaxBytes      = 1 << 20
 	// rectangleMaxShortcuts mirrors the limit enforced by validateShortcuts.
@@ -204,6 +205,13 @@ func ImportRectangleConfig(r io.Reader) (SettingsSnapshot, []ImportNote, error) 
 	if err != nil {
 		return SettingsSnapshot{}, nil, fmt.Errorf("converted Rectangle config is invalid: %w", err)
 	}
+	sortImportNotes(notes)
+	return settings, notes, nil
+}
+
+// sortImportNotes orders notes by Kind, then Key, then Message. The import and
+// export commands share this order.
+func sortImportNotes(notes []ImportNote) {
 	sort.SliceStable(notes, func(i, j int) bool {
 		a, b := notes[i], notes[j]
 		if a.Kind != b.Kind {
@@ -214,7 +222,6 @@ func ImportRectangleConfig(r io.Reader) (SettingsSnapshot, []ImportNote, error) 
 		}
 		return a.Message < b.Message
 	})
-	return settings, notes, nil
 }
 
 // importRectangleDefaults converts each upstream preference into doc and returns

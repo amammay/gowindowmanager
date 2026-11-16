@@ -1,0 +1,160 @@
+{
+  "bundleId": "com.knollsoft.Rectangle",
+  "defaults": {
+    "almostMaximizeHeight": {
+      "float": 0.75
+    },
+    "almostMaximizeWidth": {
+      "float": 0.85
+    },
+    "applyGapsToMaximize": {
+      "int": 2
+    },
+    "applyGapsToMaximizeHeight": {
+      "int": 2
+    },
+    "attemptMatchOnNextPrevDisplay": {
+      "int": 1
+    },
+    "autoMaximize": {
+      "int": 2
+    },
+    "cascadeAllDeltaSize": {
+      "float": 40
+    },
+    "centerAcrossDisplays": {
+      "int": 1
+    },
+    "centerHalfCycles": {
+      "int": 1
+    },
+    "centeredDirectionalMove": {
+      "int": 2
+    },
+    "cornerCycleExpansionAxis": {
+      "int": 1
+    },
+    "curtainChangeSize": {
+      "int": 2
+    },
+    "cycleSizesIsChanged": {
+      "bool": true
+    },
+    "disabledApps": {
+      "string": "[\"com.example.alpha\",\"com.example.beta\"]"
+    },
+    "gapSize": {
+      "float": 10
+    },
+    "halvesPreserveOtherAxisSize": {
+      "bool": true
+    },
+    "minimumWindowHeight": {
+      "double": 0.3
+    },
+    "minimumWindowWidth": {
+      "double": 0.2
+    },
+    "repeatedMaximizeRestoresPrevious": {
+      "bool": true
+    },
+    "resizeOnDirectionalMove": {
+      "bool": true
+    },
+    "screenEdgeGapBottom": {
+      "float": -2
+    },
+    "screenEdgeGapLeft": {
+      "float": 0
+    },
+    "screenEdgeGapRight": {
+      "float": 6.5
+    },
+    "screenEdgeGapTop": {
+      "float": 4
+    },
+    "screenEdgeGapsOnMainScreenOnly": {
+      "bool": true
+    },
+    "screensOrderedByX": {
+      "int": 1
+    },
+    "selectedCycleSizes": {
+      "int": 5
+    },
+    "sizeOffset": {
+      "float": 45
+    },
+    "skipGapTopEdge": {
+      "bool": true
+    },
+    "smallerShrinksMaximizedHeight": {
+      "bool": true
+    },
+    "specifiedHeight": {
+      "float": 900
+    },
+    "specifiedWidth": {
+      "float": 1440.5
+    },
+    "subsequentExecutionMode": {
+      "int": 3
+    },
+    "thirdsAndFourthsAcrossDisplays": {
+      "int": 1
+    },
+    "traverseSingleScreen": {
+      "int": 1
+    },
+    "widthStepSize": {
+      "float": 25
+    }
+  },
+  "shortcuts": {
+    "almostMaximize": {
+      "keyCode": 46,
+      "modifierFlags": 786432
+    },
+    "bottomHalf": {
+      "keyCode": 125,
+      "modifierFlags": 917504
+    },
+    "center": {
+      "keyCode": 8,
+      "modifierFlags": 786432
+    },
+    "centerTwoThirds": {
+      "keyCode": 14,
+      "modifierFlags": 786432
+    },
+    "firstTwoThirds": {
+      "keyCode": 14,
+      "modifierFlags": 786432
+    },
+    "larger": {
+      "keyCode": 24,
+      "modifierFlags": 1179648
+    },
+    "leftHalf": {
+      "keyCode": 123,
+      "modifierFlags": 786432
+    },
+    "maximize": {
+      "keyCode": 36,
+      "modifierFlags": 1441792
+    },
+    "nextDisplay": {
+      "keyCode": 124,
+      "modifierFlags": 1835008
+    },
+    "previousDisplay": {
+      "keyCode": 123,
+      "modifierFlags": 1835008
+    },
+    "restore": {
+      "keyCode": 51,
+      "modifierFlags": 786432
+    }
+  },
+  "version": "0"
+}
