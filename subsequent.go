@@ -243,3 +243,33 @@ func gridSixteenthPlacement(action, lastSub string, historyValid bool, window, b
 func subsequentModeResizes(mode SubsequentExecutionMode) bool {
 	return mode == SubsequentResize || mode == SubsequentAcrossAndResize || mode == SubsequentResizeAndCycleQuadrants
 }
+
+func isAcrossEdgeThirdFourthAction(action string) bool {
+	switch action {
+	case "first-third", "last-third", "first-fourth", "last-fourth":
+		return true
+	default:
+		return false
+	}
+}
+
+// planAcrossThirdFourth traverses the same configured ordered display ring as
+// across-monitor halves. First-edge actions move to the previous display at
+// its last edge; last-edge actions move to the next display at its first edge.
+func planAcrossThirdFourth(window Rect, displays []Display, primary int, action string, ordering int) (Rect, string) {
+	ordered := OrderedDisplaysByX(displays, ordering)
+	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
+	step, opposite := 1, "first-third"
+	switch action {
+	case "first-third":
+		step, opposite = -1, "last-third"
+	case "last-third":
+		opposite = "first-third"
+	case "first-fourth":
+		step, opposite = -1, "last-fourth"
+	case "last-fourth":
+		opposite = "first-fourth"
+	}
+	destination := (current + step + len(ordered)) % len(ordered)
+	return placeOn(window, ordered[destination].Visible, mustAction(opposite)), opposite
+}
