@@ -407,6 +407,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = 0
+			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
+				verticalRepeatApplied = true
+			}
 			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
@@ -421,7 +424,15 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			verticalRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedVerticalThirdAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target, resultingPositionAction = verticalThirdRepeatPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+			lastSub := state.lastSubPosition
+			if bounds.Width <= bounds.Height {
+				if lastSub == "two-start" {
+					lastSub = "top-vertical-two-thirds"
+				} else if lastSub == "two-end" {
+					lastSub = "bottom-vertical-two-thirds"
+				}
+			}
+			target, resultingPositionAction = verticalThirdRepeatPlacement(action, state.lastAction, lastSub, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 			verticalRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridEighthRepeatOrder, action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
@@ -448,7 +459,13 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			}
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+			lastSub := state.lastSubPosition
+			if lastSub == "top-vertical-two-thirds" {
+				lastSub = "two-start"
+			} else if lastSub == "bottom-vertical-two-thirds" {
+				lastSub = "two-end"
+			}
+			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, lastSub, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 		} else if s.resizeOnDirectionalMove && d.kind == kindMove {
 			if repeated {
 				state.moveCycleIndex = (state.moveCycleIndex + 1) % 3
