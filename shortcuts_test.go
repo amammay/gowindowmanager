@@ -1026,12 +1026,14 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 }
 
 func TestMultiWindowActionCannotJoinHistoryActionCycle(t *testing.T) {
-	_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{"tile-active-app", "left-half"}}})
-	if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
-		t.Fatalf("expected explicit multi-window cycle rejection, got %v", err)
-	}
-	if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "tile-active-app"}}); err != nil {
-		t.Fatalf("single multi-window action rejected: %v", err)
+	for _, action := range []string{"tile-active-app", "cascade-active-app"} {
+		_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}})
+		if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+			t.Fatalf("expected %s cycle rejection, got %v", action, err)
+		}
+		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}}); err != nil {
+			t.Fatalf("single %s action rejected: %v", action, err)
+		}
 	}
 }
 

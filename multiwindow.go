@@ -9,10 +9,18 @@ type applicationWindowProvider interface {
 	ApplicationWindows() ([]historyWindow, error)
 }
 
-// performTileActiveApp owns the focused identity and every enumerated handle.
+func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+	return performActiveAppMultiWindow("tile-active-app", disabledApps, open, getDisplays, applied)
+}
+
+func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
+	return arrangeApplicationWindows("tile-active-app", windows, displays, primary, selected, bounds, applied)
+}
+
+// performActiveAppMultiWindow owns the focused identity and every enumerated handle.
 // Enumeration is anchored to the focused window's process, and exclusions are
 // evaluated before asking the native backend to enumerate child windows.
-func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+func performActiveAppMultiWindow(action string, disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	focused, err := open()
 	if err != nil {
 		return err
@@ -23,7 +31,7 @@ func performTileActiveApp(disabledApps []string, open func() (historyWindow, err
 	}
 	provider, ok := focused.(applicationWindowProvider)
 	if !ok {
-		return fmt.Errorf("tile-active-app requires focused application window enumeration")
+		return fmt.Errorf("%s requires focused application window enumeration", action)
 	}
 	displays, primary, err := getDisplays()
 	if err != nil {
@@ -38,13 +46,12 @@ func performTileActiveApp(disabledApps []string, open func() (historyWindow, err
 		closeHistoryWindows(windows)
 		return err
 	}
-	return tileApplicationWindows(windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, applied)
+	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, applied)
 }
 
-// tileApplicationWindows preserves the native AX window-array order, filters
-// windows to the selected display, plans one grid, then attempts every frame.
-// It takes ownership of all handles, including windows filtered from the plan.
-func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
+// arrangeApplicationWindows preserves native AX order while filtering to the
+// selected display, then attempts every planned frame. It owns all handles.
+func arrangeApplicationWindows(action string, windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
 	defer closeHistoryWindows(windows)
 	if len(displays) == 0 || selected < 0 || selected >= len(displays) {
 		return errNoDisplays
@@ -56,11 +63,29 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 		}
 	}
 	if len(eligible) == 0 {
-		return fmt.Errorf("tile-active-app found no eligible windows on the focused display")
+		return fmt.Errorf("%s found no eligible windows on the focused display", action)
 	}
-	frames, err := PlanWindowFrames(bounds, len(eligible))
+	var frames []Rect
+	var err error
+	switch action {
+	case "tile-active-app":
+		frames, err = PlanWindowFrames(bounds, len(eligible))
+	case "cascade-active-app":
+		inputFrames := make([]Rect, len(eligible))
+		for i, window := range eligible {
+			inputFrames[i] = window.Frame()
+		}
+		frames, err = PlanCascadeActiveAppFrames(bounds, inputFrames, 30)
+	default:
+		return fmt.Errorf("unsupported active-app arrangement: %s", action)
+	}
 	if err != nil {
 		return err
+	}
+	// Cascade rotates the first window to the end, matching Rectangle's stack
+	// policy. Carry handles in that same planned order for per-window effects.
+	if action == "cascade-active-app" && len(eligible) > 1 {
+		eligible = append(append([]historyWindow{}, eligible[1:]...), eligible[0])
 	}
 	var failures []error
 	for i, window := range eligible {
@@ -71,7 +96,7 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 		}
 	}
 	if len(failures) > 0 {
-		return fmt.Errorf("tile-active-app placement failures: %w", errors.Join(failures...))
+		return fmt.Errorf("%s placement failures: %w", action, errors.Join(failures...))
 	}
 	return nil
 }

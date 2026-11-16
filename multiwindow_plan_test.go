@@ -67,6 +67,67 @@ func TestPlanWindowFramesTinyBoundsAndInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestPlanCascadeActiveAppFramesRotatesAndUsesUpstreamOffsets(t *testing.T) {
+	bounds := Rect{X: -1920, Y: -100, Width: 1000, Height: 700}
+	input := []Rect{
+		{X: -1700, Y: 50, Width: 800, Height: 600}, // right and bottom of center
+		{X: -1800, Y: -80, Width: 300, Height: 200},
+		{X: -1900, Y: -90, Width: 100, Height: 100},
+	}
+	got, err := PlanCascadeActiveAppFrames(bounds, input, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Targets are in rotated AX order: input[1], input[2], input[0]. The size
+	// comes from the original first window, and the bottom edge aligns the last.
+	want := []Rect{
+		{X: -1720, Y: -60, Width: 800, Height: 600},
+		{X: -1750, Y: -30, Width: 800, Height: 600},
+		{X: -1780, Y: 0, Width: 800, Height: 600},
+	}
+	for i := range want {
+		assertRectNear(t, got[i], want[i])
+	}
+}
+
+func TestPlanCascadeActiveAppLeftTopSingletonAndSmallBounds(t *testing.T) {
+	bounds := Rect{X: -20, Y: -10, Width: 101, Height: 61}
+	input := []Rect{{X: -19, Y: -9, Width: 40, Height: 30}}
+	got, err := PlanCascadeActiveAppFrames(bounds, input, 30)
+	if err != nil || !reflect.DeepEqual(got, []Rect{{X: -20, Y: -10, Width: 40, Height: 30}}) {
+		t.Fatalf("singleton = %+v, err=%v", got, err)
+	}
+	tiny := Rect{X: -2, Y: -4, Width: 20, Height: 10}
+	got, err = PlanCascadeActiveAppFrames(tiny, []Rect{{X: 0, Y: 0, Width: 30, Height: 30}, {X: 0, Y: 0, Width: 20, Height: 20}, {X: 0, Y: 0, Width: 20, Height: 20}}, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, frame := range got {
+		if frame.X < tiny.X || frame.Y < tiny.Y || frame.maxX() > tiny.maxX()+1e-9 || frame.maxY() > tiny.maxY()+1e-9 || frame.Width <= 0 || frame.Height <= 0 {
+			t.Errorf("frame %d outside tiny bounds: %+v", i, frame)
+		}
+	}
+}
+
+func TestPlanCascadeActiveAppRejectsInvalidOffsetAndFirstFrame(t *testing.T) {
+	bounds := Rect{Width: 100, Height: 100}
+	for _, tc := range []struct {
+		name string
+		in   []Rect
+		d    float64
+	}{
+		{"negative offset", []Rect{{Width: 10, Height: 10}}, -1},
+		{"zero size", []Rect{{Width: 0, Height: 10}}, 30},
+		{"non-finite offset", []Rect{{Width: 10, Height: 10}}, math.NaN()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := PlanCascadeActiveAppFrames(bounds, tc.in, tc.d); err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
+
 func assertRectNear(t *testing.T, got, want Rect) {
 	t.Helper()
 	if math.Abs(got.X-want.X) > 1e-9 || math.Abs(got.Y-want.Y) > 1e-9 || math.Abs(got.Width-want.Width) > 1e-9 || math.Abs(got.Height-want.Height) > 1e-9 {

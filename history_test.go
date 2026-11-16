@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -1952,8 +1953,13 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	session := newActionSession(oldSettings)
 	state := &historyState{restoreFrame: Rect{X: 1, Y: 2, Width: 3, Height: 4}, halfCycleIndex: 2}
 	session.states = []*historyState{state}
-	var tilePolicy []string
-	session.tileActiveApp = func(disabledApps []string) error { tilePolicy = append([]string(nil), disabledApps...); return nil }
+	var routedActions []string
+	var routedPolicies [][]string
+	session.activeAppArrangement = func(action string, disabledApps []string) error {
+		routedActions = append(routedActions, action)
+		routedPolicies = append(routedPolicies, append([]string(nil), disabledApps...))
+		return nil
+	}
 	open := func() (historyWindow, error) { return nil, nil }
 	displays := func() ([]Display, int, error) { return nil, 0, nil }
 	session.open, session.displays = open, displays
@@ -1968,8 +1974,18 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
 		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
 	}
-	if err := session.Perform("tile-active-app"); err != nil || len(tilePolicy) != 1 || tilePolicy[0] != "com.example.editor" {
-		t.Fatalf("tile callback policy after reload=%v err=%v", tilePolicy, err)
+	for _, action := range []string{"tile-active-app", "cascade-active-app"} {
+		if err := session.Perform(action); err != nil {
+			t.Fatalf("%s callback after reload err=%v", action, err)
+		}
+	}
+	if !reflect.DeepEqual(routedActions, []string{"tile-active-app", "cascade-active-app"}) || len(routedPolicies) != 2 {
+		t.Fatalf("batch callback routes=%v policies=%v", routedActions, routedPolicies)
+	}
+	for _, policy := range routedPolicies {
+		if !reflect.DeepEqual(policy, []string{"com.example.editor"}) {
+			t.Fatalf("batch callback policy after reload=%v", policy)
+		}
 	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
 		t.Fatalf("history lost during update: %+v", session.states)
@@ -2077,7 +2093,7 @@ func TestTileMixedResultsUpdateOnlySuccessfulTrackedHistory(t *testing.T) {
 	}
 	beforeFailure := *s.states[1]
 	ds := []Display{{Frame: Rect{Width: 100, Height: 100}, Visible: Rect{Width: 100, Height: 100}}}
-	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordTilePlacement)
+	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordBatchPlacement)
 	if err == nil {
 		t.Fatal("expected partial failure")
 	}
@@ -2094,7 +2110,11 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"focused": state}, next: []string{"focused", "focused"}, displayList: singleDisplay}
 	session := newFakeSession(backend, false)
 	called := 0
-	session.tileActiveApp = func([]string) error { called++; state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}; return nil }
+	session.activeAppArrangement = func(_ string, _ []string) error {
+		called++
+		state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}
+		return nil
+	}
 	if err := session.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
@@ -2118,7 +2138,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
 	s := newActionSession(DefaultSettings())
 	calls := 0
-	s.tileActiveApp = func([]string) error { calls++; return nil }
+	s.activeAppArrangement = func(_ string, _ []string) error { calls++; return nil }
 	if err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"}); err != nil || calls != 1 {
 		t.Fatalf("shortcut: calls=%d err=%v", calls, err)
 	}
@@ -2143,5 +2163,67 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	}
 	if focusState.closed != 1 || childState.closed != 1 || displayCalls != 1 {
 		t.Fatalf("partial enumeration cleanup focus=%d child=%d displays=%d", focusState.closed, childState.closed, displayCalls)
+	}
+}
+
+func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *testing.T) {
+	bounds := Rect{X: -300, Y: -100, Width: 300, Height: 200}
+	states := []*fakeWindowState{
+		fakeState("first", Rect{X: -100, Y: 50, Width: 120, Height: 100}),
+		fakeState("second", Rect{X: -250, Y: -80, Width: 30, Height: 30}),
+		fakeState("third", Rect{X: -200, Y: -80, Width: 30, Height: 30}),
+	}
+	states[2].applyErr = errors.New("window disappeared")
+	windows := make([]historyWindow, len(states))
+	for i, state := range states {
+		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
+	}
+	tracked := []*historyState{
+		{window: &fakeWindow{state: states[0]}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: states[0].frame, preMaxValid: true},
+		{window: &fakeWindow{state: states[1]}, restoreFrame: Rect{5, 6, 7, 8}, lastAction: "left-half", lastFrame: states[1].frame},
+		{window: &fakeWindow{state: states[2]}, restoreFrame: Rect{9, 10, 11, 12}, lastAction: "right-half", lastFrame: states[2].frame},
+	}
+	session := newActionSession(DefaultSettings())
+	session.states = tracked
+	err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, session.recordBatchPlacement)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected second cascade write failure, got %v", err)
+	}
+	// The first AX window is placed last. The middle entry fails, while the
+	// final planned entry still runs; all targets use first AX window's size.
+	if states[1].applied[0] != (Rect{X: -120, Y: -60, Width: 120, Height: 100}) || len(states[2].applied) != 1 || states[0].applied[0] != (Rect{X: -180, Y: 0, Width: 120, Height: 100}) {
+		t.Fatalf("cascade targets first=%+v second=%+v third=%+v", states[0].applied, states[1].applied, states[2].applied)
+	}
+	for i, state := range states {
+		if state.closed != 1 {
+			t.Errorf("window %d closed %d times", i, state.closed)
+		}
+	}
+	if tracked[1].restoreFrame != (Rect{5, 6, 7, 8}) || tracked[1].lastAction != "" || tracked[1].lastFrame != states[1].frame {
+		t.Errorf("successful cascade history did not preserve restore or reset repeat: %+v", tracked[1])
+	}
+	if tracked[0].restoreFrame != (Rect{1, 2, 3, 4}) || tracked[0].lastAction != "" || tracked[2].lastAction != "right-half" {
+		t.Errorf("history update on successful and failed targets: first=%+v third=%+v", tracked[0], tracked[2])
+	}
+	original := tracked[0].restoreFrame
+	session.open = func() (historyWindow, error) { return &fakeWindow{state: states[0], snapshot: states[0].frame}, nil }
+	session.displays = func() ([]Display, int, error) { return []Display{{Frame: bounds, Visible: bounds}}, 0, nil }
+	if err := session.Perform("restore"); err != nil || states[0].frame != original {
+		t.Fatalf("restore after cascade frame=%+v err=%v want=%+v", states[0].frame, err, original)
+	}
+}
+
+func TestCascadeActiveAppUsesFocusedIdentityAndIsCatalogueAction(t *testing.T) {
+	var gotAction string
+	s := newActionSession(DefaultSettings())
+	s.activeAppArrangement = func(action string, _ []string) error { gotAction = action; return nil }
+	if err := s.Perform("cascade-active-app"); err != nil || gotAction != "cascade-active-app" {
+		t.Fatalf("dispatch action=%q err=%v", gotAction, err)
+	}
+	if !IsAction("cascade-active-app") {
+		t.Fatal("cascade-active-app is missing from action catalogue")
+	}
+	if _, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, "cascade-active-app"); err == nil {
+		t.Fatal("single-window placement accepted multi-window cascade")
 	}
 }
