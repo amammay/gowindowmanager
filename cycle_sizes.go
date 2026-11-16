@@ -11,10 +11,10 @@ const (
 	defaultCycleSizeBits = cycleTwoThirds | cycleOneHalf | cycleOneThird
 )
 
-// cycleSizeFractions follows Rectangle's sortedSelectedSizes ordering: start
-// with half, then two-thirds, three-quarters, one-quarter, and one-third.
-func cycleSizeFractions(bits int) []float64 {
-	ordered := []struct {
+// Precompute each validated mask once; the listener reads these slices without
+// allocating while processing unrelated actions or repeats.
+var cycleFractionsByMask = func() [validCycleSizeBits + 1][]float64 {
+	ordered := [...]struct {
 		bit      int
 		fraction float64
 	}{
@@ -24,13 +24,24 @@ func cycleSizeFractions(bits int) []float64 {
 		{cycleOneQuarter, 1.0 / 4},
 		{cycleOneThird, 1.0 / 3},
 	}
-	result := make([]float64, 0, len(ordered))
-	for _, size := range ordered {
-		if bits&size.bit != 0 {
-			result = append(result, size.fraction)
+	var result [validCycleSizeBits + 1][]float64
+	for bits := range result {
+		for _, size := range ordered {
+			if bits&size.bit != 0 {
+				result[bits] = append(result[bits], size.fraction)
+			}
 		}
 	}
 	return result
+}()
+
+// cycleSizeFractions follows Rectangle's sortedSelectedSizes ordering.
+// Callers must not mutate the returned slice.
+func cycleSizeFractions(bits int) []float64 {
+	if bits < 0 || bits > validCycleSizeBits {
+		return nil
+	}
+	return cycleFractionsByMask[bits]
 }
 
 // firstCycleSizeIndex returns the current index corresponding to the base
