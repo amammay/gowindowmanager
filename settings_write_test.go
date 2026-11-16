@@ -78,6 +78,7 @@ func customSettings() SettingsSnapshot {
 		CenterHalfCycles:                 true,
 		HalvesPreserveOtherAxisSize:      true,
 		CornerCycleExpansionAxis:         cornerCycleExpansionVertical,
+		TraverseSingleScreen:             true,
 		ScreensOrderedByX:                screenOrderingMinX,
 	}
 }
@@ -124,13 +125,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "screensOrderedByX", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "screensOrderedByX", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 21 {
-		t.Errorf("encoded settings have %d keys; want 21: %s", len(keys), data)
+	if len(keys) != 22 {
+		t.Errorf("encoded settings have %d keys; want 22: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")

@@ -72,8 +72,11 @@ type actionSession struct {
 	// cornerCycleExpansionAxis selects which dimension a repeated corner action
 	// cycles in the resizing repeat modes: 0 = width (default), 1 = height.
 	cornerCycleExpansionAxis int
-	screensOrderedByX        int
-	disabledApps             []string
+	// traverseSingleScreen makes a lone display its own adjacent display for
+	// the across-monitor and cycle-monitor repeat modes; it defaults to false.
+	traverseSingleScreen bool
+	screensOrderedByX    int
+	disabledApps         []string
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -93,6 +96,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		centerHalfCycles:              settings.CenterHalfCycles,
 		halvesPreserveOtherAxisSize:   settings.HalvesPreserveOtherAxisSize,
 		cornerCycleExpansionAxis:      settings.CornerCycleExpansionAxis,
+		traverseSingleScreen:          settings.TraverseSingleScreen,
 		disabledApps:                  append([]string{}, settings.DisabledApps...),
 		screensOrderedByX:             settings.ScreensOrderedByX,
 	}
@@ -374,9 +378,13 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target = cornerCyclePlacement(bounds, cornerAction(next), .5)
 			state.cornerSubPosition = next
 			state.cornerSubValid = true
+		} else if s.traverseSingleScreen && s.subsequentExecutionMode == SubsequentAcrossMonitor && repeated && len(ds) == 1 && (action == "left-half" || action == "right-half") {
+			// As upstream ScreenDetection, a lone display is its own adjacent display.
+			resultingAction = oppositeHalf(action)
+			target = placeOn(frame, ds[0].Visible, mustAction(resultingAction))
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
 			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state)
-		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && len(ds) > 1 && cycleMonitorEligible(d) {
+		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = 0
 			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
