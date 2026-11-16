@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 func subsequentModeEnabled(mode SubsequentExecutionMode) bool {
 	return mode != "" && mode != SubsequentNone
 }
@@ -124,6 +126,119 @@ func cornerThirdPlacement(action, lastAction, lastSub string, historyValid bool,
 				break
 			}
 		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
+func isTrackedCornerSixthAction(action string) bool {
+	switch action {
+	case "top-left-sixth", "top-right-sixth", "bottom-left-sixth", "bottom-right-sixth":
+		return true
+	default:
+		return false
+	}
+}
+
+// Rectangle's sixth cells in visual row-major order. Portrait grids are 2x3,
+// so the middle row holds top-center-sixth (left) and bottom-center-sixth (right).
+var landscapeSixthRepeatOrder = []string{
+	"top-left-sixth", "top-center-sixth", "top-right-sixth",
+	"bottom-left-sixth", "bottom-center-sixth", "bottom-right-sixth",
+}
+
+var portraitSixthRepeatOrder = []string{
+	"top-left-sixth", "top-right-sixth", "top-center-sixth",
+	"bottom-center-sixth", "bottom-left-sixth", "bottom-right-sixth",
+}
+
+// cornerSixthPlacement mirrors SixthsRepeated: left corners step forward through
+// the sixth cells, right corners step backward. As with corner thirds, a request
+// repeats only when it matches the last action or the last sub-position is its
+// own cell; otherwise it begins at its ordinary cell.
+func cornerSixthPlacement(action, lastAction, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	order := landscapeSixthRepeatOrder
+	if bounds.Width <= bounds.Height {
+		order = portraitSixthRepeatOrder
+	}
+	step := 1
+	if action == "top-right-sixth" || action == "bottom-right-sixth" {
+		step = -1
+	}
+	next := action
+	if historyValid && (lastAction == action || lastSub == action) {
+		for i, name := range order {
+			if name == lastSub {
+				next = order[(i+step+len(order))%len(order)]
+				break
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
+func isTrackedCenterSixthAction(action string) bool {
+	return action == "top-center-sixth" || action == "bottom-center-sixth"
+}
+
+// twoSixthsRect returns the compound two-sixths sub-position named by name.
+// Landscape takes two thirds of the width and half the height; portrait takes
+// half the width and two thirds of the height. Right and bottom variants are
+// anchored to the far edge, as upstream does.
+func twoSixthsRect(name string, bounds Rect) Rect {
+	width, height := math.Floor(bounds.Width*2/3), math.Floor(bounds.Height/2)
+	if bounds.Width <= bounds.Height {
+		width, height = math.Floor(bounds.Width/2), math.Floor(bounds.Height*2/3)
+	}
+	r := Rect{X: bounds.X, Y: bounds.Y, Width: width, Height: height}
+	switch name {
+	case "top-right-two-sixths":
+		r.X = bounds.maxX() - width
+	case "bottom-left-two-sixths":
+		r.Y = bounds.maxY() - height
+	case "bottom-right-two-sixths":
+		r.X = bounds.maxX() - width
+		r.Y = bounds.maxY() - height
+	}
+	return r
+}
+
+// centerSixthPlacement mirrors Rectangle's TopCenterSixthCalculation and
+// BottomCenterSixthCalculation. Only the last applied sub-position and the
+// orientation of bounds decide the result; the requested action does not
+// matter beyond choosing the family. Repeats require a valid history entry,
+// otherwise the ordinary center cell is placed.
+func centerSixthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	portrait := bounds.Width <= bounds.Height
+	next := action
+	if historyValid {
+		switch action {
+		case "top-center-sixth":
+			switch {
+			case lastSub == "top-center-sixth" && portrait:
+				next = "bottom-left-two-sixths"
+			case lastSub == "top-center-sixth":
+				next = "top-right-two-sixths"
+			case lastSub == "top-right-two-sixths" && !portrait:
+				next = "top-left-two-sixths"
+			case lastSub == "bottom-left-two-sixths" && portrait:
+				next = "top-left-two-sixths"
+			}
+		case "bottom-center-sixth":
+			switch {
+			case lastSub == "bottom-center-sixth":
+				next = "bottom-right-two-sixths"
+			case lastSub == "bottom-right-two-sixths" && !portrait:
+				next = "bottom-left-two-sixths"
+			case lastSub == "bottom-right-two-sixths" && portrait:
+				next = "top-right-two-sixths"
+			}
+		}
+	}
+	switch next {
+	case "top-left-two-sixths", "top-right-two-sixths", "bottom-left-two-sixths", "bottom-right-two-sixths":
+		return twoSixthsRect(next, bounds), next
 	}
 	d, _ := LookupAction(next)
 	return placeOn(window, bounds, d), next
