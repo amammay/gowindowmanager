@@ -66,6 +66,12 @@ type SettingsSnapshot struct {
 	// bottom-half keep a tiled window's other-axis extent. As upstream, it
 	// defaults to false.
 	HalvesPreserveOtherAxisSize bool `json:"halvesPreserveOtherAxisSize"`
+	// CornerCycleExpansionAxis selects which dimension a repeated top-left,
+	// top-right, bottom-left or bottom-right cycles in the resize and
+	// across-and-resize modes. Values match Rectangle's
+	// CornerCycleExpansionAxis: 0=horizontal (width, the default), 1=vertical
+	// (height).
+	CornerCycleExpansionAxis int `json:"cornerCycleExpansionAxis"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -112,6 +118,7 @@ type settingsDocument struct {
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
+	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
@@ -282,6 +289,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.HalvesPreserveOtherAxisSize = value
 	}
+	if len(doc.CornerCycleExpansionAxis) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.CornerCycleExpansionAxis), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be an integer")
+		}
+		if err := json.Unmarshal(doc.CornerCycleExpansionAxis, &settings.CornerCycleExpansionAxis); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid cornerCycleExpansionAxis: %w", err)
+		}
+	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
 			return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be an integer")
@@ -418,6 +433,13 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	case screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX:
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be one of 1 (midX), 2 (minX), or 3 (yThenMinX); got %d", settings.ScreensOrderedByX)
+	}
+	// Deliberate difference from upstream, which falls back to horizontal for an
+	// unknown value: unknown values are rejected here, like screensOrderedByX.
+	switch settings.CornerCycleExpansionAxis {
+	case cornerCycleExpansionHorizontal, cornerCycleExpansionVertical:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be 0 (horizontal) or 1 (vertical); got %d", settings.CornerCycleExpansionAxis)
 	}
 	seenApps := make(map[string]bool, len(settings.DisabledApps))
 	for _, bundleID := range settings.DisabledApps {
