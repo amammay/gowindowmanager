@@ -69,8 +69,11 @@ type actionSession struct {
 	// halvesPreserveOtherAxisSize makes the half actions keep a tiled window's
 	// other-axis extent; it defaults to false.
 	halvesPreserveOtherAxisSize bool
-	screensOrderedByX           int
-	disabledApps                []string
+	// cornerCycleExpansionAxis selects which dimension a repeated corner action
+	// cycles in the resizing repeat modes: 0 = width (default), 1 = height.
+	cornerCycleExpansionAxis int
+	screensOrderedByX        int
+	disabledApps             []string
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -89,6 +92,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
 		centerHalfCycles:              settings.CenterHalfCycles,
 		halvesPreserveOtherAxisSize:   settings.HalvesPreserveOtherAxisSize,
+		cornerCycleExpansionAxis:      settings.CornerCycleExpansionAxis,
 		disabledApps:                  append([]string{}, settings.DisabledApps...),
 		screensOrderedByX:             settings.ScreensOrderedByX,
 	}
@@ -359,7 +363,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			state.cornerCycleIndex = (state.cornerCycleIndex + 1) % 3
 			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = cornerCyclePlacement(bounds, action, fractions[state.cornerCycleIndex])
+			target = cornerCycleAxisPlacement(bounds, action, fractions[state.cornerCycleIndex], s.cornerCycleExpansionAxis)
 		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
 			requested := cornerPosition(action)
 			next := requested
