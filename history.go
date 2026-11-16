@@ -346,7 +346,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	gridRepeatApplied := false
 	verticalRepeatApplied := false
 	cornerThirdRepeatApplied := false
-	cornerSixthRepeatApplied := false
+	sixthRepeatApplied := false
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -435,8 +435,8 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if isTrackedCornerThirdAction(action) {
 				cornerThirdRepeatApplied = true
 			}
-			if isTrackedCornerSixthAction(action) {
-				cornerSixthRepeatApplied = true
+			if isTrackedCornerSixthAction(action) || isTrackedCenterSixthAction(action) {
+				sixthRepeatApplied = true
 			}
 			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
@@ -492,7 +492,11 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedCornerSixthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = cornerSixthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
-			cornerSixthRepeatApplied = true
+			sixthRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedCenterSixthAction(action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = centerSixthPlacement(action, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+			sixthRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			lastSub := state.lastSubPosition
@@ -596,7 +600,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.cornerSubValid = false
 		state.cornerCycleIndex = baseCycleIndex
 	}
-	if gridRepeatApplied || verticalRepeatApplied || cornerThirdRepeatApplied || cornerSixthRepeatApplied {
+	if gridRepeatApplied || verticalRepeatApplied || cornerThirdRepeatApplied || sixthRepeatApplied {
 		state.lastSubPosition = resultingPositionAction
 	} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
