@@ -62,6 +62,9 @@ type SettingsSnapshot struct {
 	// 1/2, 2/3 and 1/3 of the visible frame when it is repeated. As upstream,
 	// it is disabled unless explicitly set to true.
 	CenterHalfCycles bool `json:"centerHalfCycles"`
+	// ThirdsAndFourthsAcrossDisplays makes repeated first/last third and
+	// fourth actions traverse ordered displays in across-monitor mode.
+	ThirdsAndFourthsAcrossDisplays bool `json:"thirdsAndFourthsAcrossDisplays"`
 	// HalvesPreserveOtherAxisSize makes left-half, right-half, top-half and
 	// bottom-half keep a tiled window's other-axis extent. As upstream, it
 	// defaults to false.
@@ -123,6 +126,7 @@ type settingsDocument struct {
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
+	ThirdsAndFourthsAcrossDisplays   json.RawMessage `json:"thirdsAndFourthsAcrossDisplays"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
 	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
@@ -288,6 +292,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.CenterHalfCycles = value
+	}
+	if len(doc.ThirdsAndFourthsAcrossDisplays) > 0 {
+		value, err := decodeBool("thirdsAndFourthsAcrossDisplays", doc.ThirdsAndFourthsAcrossDisplays)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.ThirdsAndFourthsAcrossDisplays = value
 	}
 	if len(doc.HalvesPreserveOtherAxisSize) > 0 {
 		value, err := decodeBool("halvesPreserveOtherAxisSize", doc.HalvesPreserveOtherAxisSize)

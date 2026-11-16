@@ -65,7 +65,8 @@ type actionSession struct {
 	resizeOnDirectionalMove bool
 	// centerHalfCycles makes a repeated center-half cycle 1/2, 2/3, 1/3 of the
 	// visible frame. It defaults to false.
-	centerHalfCycles bool
+	centerHalfCycles               bool
+	thirdsAndFourthsAcrossDisplays bool
 	// halvesPreserveOtherAxisSize makes the half actions keep a tiled window's
 	// other-axis extent; it defaults to false.
 	halvesPreserveOtherAxisSize bool
@@ -91,15 +92,16 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		sizeOffset: settings.SizeOffset, widthStepSize: settings.WidthStepSize,
 		minimumWindowWidth: settings.MinimumWindowWidth, minimumWindowHeight: settings.MinimumWindowHeight,
 		minimumWindowConfigured: true, disableResizeCurtain: !settings.CurtainChangeSize,
-		smallerShrinksMaximizedHeight: settings.SmallerShrinksMaximizedHeight,
-		uncenteredDirectionalMove:     !settings.CenteredDirectionalMove,
-		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
-		centerHalfCycles:              settings.CenterHalfCycles,
-		halvesPreserveOtherAxisSize:   settings.HalvesPreserveOtherAxisSize,
-		cornerCycleExpansionAxis:      settings.CornerCycleExpansionAxis,
-		traverseSingleScreen:          settings.TraverseSingleScreen,
-		disabledApps:                  append([]string{}, settings.DisabledApps...),
-		screensOrderedByX:             settings.ScreensOrderedByX,
+		smallerShrinksMaximizedHeight:  settings.SmallerShrinksMaximizedHeight,
+		uncenteredDirectionalMove:      !settings.CenteredDirectionalMove,
+		resizeOnDirectionalMove:        settings.ResizeOnDirectionalMove,
+		centerHalfCycles:               settings.CenterHalfCycles,
+		thirdsAndFourthsAcrossDisplays: settings.ThirdsAndFourthsAcrossDisplays,
+		halvesPreserveOtherAxisSize:    settings.HalvesPreserveOtherAxisSize,
+		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
+		traverseSingleScreen:           settings.TraverseSingleScreen,
+		disabledApps:                   append([]string{}, settings.DisabledApps...),
+		screensOrderedByX:              settings.ScreensOrderedByX,
 	}
 }
 
@@ -433,6 +435,13 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = gridSixteenthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
+		} else if s.thirdsAndFourthsAcrossDisplays && s.subsequentExecutionMode == SubsequentAcrossMonitor && len(ds) > 1 && isAcrossEdgeThirdFourthAction(action) {
+			if repeated {
+				target, resultingAction = planAcrossThirdFourth(frame, ds, primary, action, s.screensOrderedByX)
+				resultingPositionAction = resultingAction
+			} else {
+				target = placeOn(frame, s.selectedVisibleFrame(frame, ds, primary), d)
+			}
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)

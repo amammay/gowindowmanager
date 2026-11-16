@@ -863,6 +863,36 @@ func TestCenterHalfCyclesSettingDecoding(t *testing.T) {
 	})
 }
 
+func TestThirdsAndFourthsAcrossDisplaysSettingDecoding(t *testing.T) {
+	got, err := DecodeSettings(strings.NewReader("{\"version\":1,\"thirdsAndFourthsAcrossDisplays\":true}"))
+	if err != nil || !got.ThirdsAndFourthsAcrossDisplays {
+		t.Fatalf("enabled setting = %v err=%v", got.ThirdsAndFourthsAcrossDisplays, err)
+	}
+	if DefaultSettings().ThirdsAndFourthsAcrossDisplays {
+		t.Fatal("default thirdsAndFourthsAcrossDisplays = true; want false")
+	}
+	for _, input := range []string{
+		"{\"version\":1,\"thirdsAndFourthsAcrossDisplays\":null}",
+		"{\"version\":1,\"thirdsAndFourthsAcrossDisplays\":\"yes\"}",
+		"{\"version\":1,\"thirdsAndFourthsAcrossDisplays\":1}",
+		"{\"thirdsAndFourthsAcrossDisplays\":true}",
+	} {
+		if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "thirdsAndFourthsAcrossDisplays") {
+			t.Errorf("DecodeSettings(%s) err=%v; want setting validation error", input, err)
+		}
+	}
+	settings := DefaultSettings()
+	settings.ThirdsAndFourthsAcrossDisplays = true
+	encoded, err := EncodeSettings(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
+	if err != nil || !decoded.ThirdsAndFourthsAcrossDisplays {
+		t.Fatalf("round trip = %v err=%v", decoded.ThirdsAndFourthsAcrossDisplays, err)
+	}
+}
+
 func TestCenteredDirectionalMoveSettingDecoding(t *testing.T) {
 	t.Run("versioned false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centeredDirectionalMove":false}`))
