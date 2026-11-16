@@ -150,7 +150,9 @@ This is a partial implementation. The CLI exposes 133 one-shot actions and `rest
 
 Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.tsv`](docs/preference-inventory.tsv); upstream preferences not listed there as `supported` are not read by this tool.
 
-## Importing a Rectangle configuration
+## Importing and exporting a Rectangle configuration
+
+### Importing
 
 `rectanglego import-rectangle-config RectangleConfig.json` reads a configuration exported from Rectangle and prints the equivalent versioned settings document to stdout. It only reads the input file: it does not write any settings file, touch Accessibility, register shortcuts, or change Rectangle. To use the result, redirect stdout to a file and pass that file to `--config`:
 
@@ -166,7 +168,24 @@ One line per item is printed to stderr as `kind: key: message`:
 - `unsupported`: a preference or action with no equivalent here yet, such as pending multi-window, todo, or stack actions. `alternateDefaultShortcuts` is not imported because the explicit shortcuts are imported instead.
 - `warning`: something to check, such as an ignored modifier bit, a missing `bundleId` of `com.knollsoft.Rectangle`, or several actions that share one chord and became an action cycle in the order of `rectanglego actions`.
 
-If the export has no `subsequentExecutionMode`, the importer writes `resize`, which is Rectangle's default, rather than this project's default of `none`, and prints a warning. Shortcuts unbound in Rectangle (`keyCode` -1) are omitted. A `selectedCycleSizes` value is imported only when `cycleSizesIsChanged` is true. The input is read up to 1 MiB, and malformed input fails without printing a document. Exporting a configuration from Rectangle and Rectangle's URL-scheme actions are not implemented.
+If the export has no `subsequentExecutionMode`, the importer writes `resize`, which is Rectangle's default, rather than this project's default of `none`, and prints a warning. Shortcuts unbound in Rectangle (`keyCode` -1) are omitted. A `selectedCycleSizes` value is imported only when `cycleSizesIsChanged` is true. The input is read up to 1 MiB, and malformed input fails without printing a document. Rectangle's URL-scheme actions are not implemented.
+
+### Exporting
+
+`rectanglego export-rectangle-config [--config settings.json]` prints this project's settings as a Rectangle `RectangleConfig.json` document to stdout. Without `--config` it exports this project's defaults. It only prints: it writes no file, does not touch Accessibility, displays, or registered shortcuts, and does not change Rectangle. To use the result, redirect stdout to a file that Rectangle can load:
+
+```sh
+rectanglego export-rectangle-config --config settings.json > RectangleConfig.json
+```
+
+The export contains every supported and partial preference that the importer reads, and every bound shortcut:
+
+- A shortcut is written for each action in the resolved shortcut list. Actions that share one chord are written with that chord, which Rectangle treats as an action cycle. `shortcutPreset` is not written, because Rectangle has no preset; its resolved list is written instead, and a warning names the preset.
+- Unbound actions are omitted. Rectangle unbinds any action that is missing from a file it loads, so an action unbound here stays unbound there.
+- `selectedCycleSizes` is always written. `cycleSizesIsChanged` is true only when the bitmask differs from this project's default of 7 (half, two-thirds and one-third). This project cannot tell an explicit default from an absent value, so a default bitmask is written with `cycleSizesIsChanged` false. When the export is imported again, the importer reports that bitmask as skipped. The value is the default either way.
+- `version` is the constant string `"0"`, not a Rectangle build number. Rectangle decodes the member as a string but does not interpret it on load.
+
+The document has sorted keys, two-space indentation and a trailing newline, so identical settings give identical bytes. One line per item is printed to stderr as `kind: key: message`, using the `warning` and `skipped` kinds. A duplicate action keeps its first binding and gets a `warning`. A malformed or invalid settings file fails without printing a document. Rectangle's URL-scheme actions are not implemented.
 
 ## Native validation
 

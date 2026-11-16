@@ -1,0 +1,128 @@
+{
+  "bundleId": "com.knollsoft.Rectangle",
+  "defaults": {
+    "almostMaximizeHeight": {
+      "float": 0
+    },
+    "almostMaximizeWidth": {
+      "float": 0
+    },
+    "applyGapsToMaximize": {
+      "int": 1
+    },
+    "applyGapsToMaximizeHeight": {
+      "int": 1
+    },
+    "attemptMatchOnNextPrevDisplay": {
+      "int": 2
+    },
+    "autoMaximize": {
+      "int": 1
+    },
+    "cascadeAllDeltaSize": {
+      "float": 30
+    },
+    "centerAcrossDisplays": {
+      "int": 2
+    },
+    "centerHalfCycles": {
+      "int": 2
+    },
+    "centeredDirectionalMove": {
+      "int": 1
+    },
+    "cornerCycleExpansionAxis": {
+      "int": 0
+    },
+    "curtainChangeSize": {
+      "int": 1
+    },
+    "cycleSizesIsChanged": {
+      "bool": false
+    },
+    "disabledApps": {
+      "string": "[]"
+    },
+    "gapSize": {
+      "float": 0
+    },
+    "halvesPreserveOtherAxisSize": {
+      "bool": false
+    },
+    "minimumWindowHeight": {
+      "double": 0.25
+    },
+    "minimumWindowWidth": {
+      "double": 0.25
+    },
+    "repeatedMaximizeRestoresPrevious": {
+      "bool": false
+    },
+    "resizeOnDirectionalMove": {
+      "bool": false
+    },
+    "screenEdgeGapBottom": {
+      "float": 0
+    },
+    "screenEdgeGapLeft": {
+      "float": 0
+    },
+    "screenEdgeGapRight": {
+      "float": 0
+    },
+    "screenEdgeGapTop": {
+      "float": 0
+    },
+    "screenEdgeGapsOnMainScreenOnly": {
+      "bool": false
+    },
+    "screensOrderedByX": {
+      "int": 3
+    },
+    "selectedCycleSizes": {
+      "int": 7
+    },
+    "sizeOffset": {
+      "float": 0
+    },
+    "skipGapTopEdge": {
+      "bool": false
+    },
+    "smallerShrinksMaximizedHeight": {
+      "bool": false
+    },
+    "specifiedHeight": {
+      "float": 1050
+    },
+    "specifiedWidth": {
+      "float": 1680
+    },
+    "subsequentExecutionMode": {
+      "int": 2
+    },
+    "thirdsAndFourthsAcrossDisplays": {
+      "int": 2
+    },
+    "traverseSingleScreen": {
+      "int": 2
+    },
+    "widthStepSize": {
+      "float": 30
+    }
+  },
+  "shortcuts": {
+    "leftHalf": {
+      "keyCode": 123,
+      "modifierFlags": 786432
+    },
+    "maximize": {
+      "keyCode": 36,
+      "modifierFlags": 786432
+    },
+    "rightHalf": {
+      "keyCode": 124,
+      "modifierFlags": 786432
+    }
+  },
+  "version": "0"
+}
