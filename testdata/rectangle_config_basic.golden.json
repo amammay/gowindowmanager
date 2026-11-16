@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "shortcuts": [
+    {
+      "key": "Down",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "bottom-half"
+    },
+    {
+      "key": "C",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "center"
+    },
+    {
+      "key": "E",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "actions": [
+        "center-two-thirds",
+        "first-two-thirds"
+      ]
+    },
+    {
+      "key": "D",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "first-third"
+    },
+    {
+      "key": "Equal",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "larger"
+    },
+    {
+      "key": "G",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "last-third"
+    },
+    {
+      "key": "Left",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "left-half"
+    },
+    {
+      "key": "Return",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "maximize"
+    },
+    {
+      "key": "Right",
+      "modifiers": [
+        "Control",
+        "Option",
+        "Command"
+      ],
+      "action": "next-display"
+    },
+    {
+      "key": "Left",
+      "modifiers": [
+        "Control",
+        "Option",
+        "Command"
+      ],
+      "action": "previous-display"
+    },
+    {
+      "key": "Right",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "right-half"
+    },
+    {
+      "key": "Minus",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "smaller"
+    },
+    {
+      "key": "Up",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "top-half"
+    },
+    {
+      "key": "Delete",
+      "modifiers": [
+        "Control",
+        "Option"
+      ],
+      "action": "restore"
+    }
+  ],
+  "repeatedMaximizeRestoresPrevious": false,
+  "subsequentExecutionMode": "across-monitor",
+  "specifiedWidth": 1680,
+  "specifiedHeight": 1050,
+  "almostMaximizeWidth": 0.9,
+  "almostMaximizeHeight": 0,
+  "sizeOffset": 30,
+  "widthStepSize": 30,
+  "cascadeAllDeltaSize": 30,
+  "minimumWindowWidth": 0.3,
+  "minimumWindowHeight": 0.2,
+  "curtainChangeSize": true,
+  "smallerShrinksMaximizedHeight": false,
+  "centeredDirectionalMove": false,
+  "resizeOnDirectionalMove": false,
+  "centerHalfCycles": false,
+  "selectedCycleSizes": 3,
+  "thirdsAndFourthsAcrossDisplays": false,
+  "halvesPreserveOtherAxisSize": false,
+  "cornerCycleExpansionAxis": 1,
+  "traverseSingleScreen": true,
+  "attemptMatchOnNextPrevDisplay": false,
+  "centerAcrossDisplays": true,
+  "autoMaximize": true,
+  "screensOrderedByX": 3,
+  "screenEdgeGapTop": 4,
+  "screenEdgeGapBottom": 0,
+  "screenEdgeGapLeft": 0,
+  "screenEdgeGapRight": 0,
+  "screenEdgeGapsOnMainScreenOnly": false,
+  "gapSize": 10,
+  "skipGapTopEdge": false,
+  "applyGapsToMaximize": true,
+  "applyGapsToMaximizeHeight": false,
+  "disabledApps": [
+    "com.example.app"
+  ]
+}

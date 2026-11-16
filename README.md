@@ -150,6 +150,24 @@ This is a partial implementation. The CLI exposes 133 one-shot actions and `rest
 
 Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.tsv`](docs/preference-inventory.tsv); upstream preferences not listed there as `supported` are not read by this tool.
 
+## Importing a Rectangle configuration
+
+`rectanglego import-rectangle-config RectangleConfig.json` reads a configuration exported from Rectangle and prints the equivalent versioned settings document to stdout. It only reads the input file: it does not write any settings file, touch Accessibility, register shortcuts, or change Rectangle. To use the result, redirect stdout to a file and pass that file to `--config`:
+
+```sh
+rectanglego import-rectangle-config RectangleConfig.json > settings.json
+rectanglego listen --config settings.json
+```
+
+One line per item is printed to stderr as `kind: key: message`:
+
+- `imported`: the value now in the document.
+- `skipped`: a value this project cannot represent or that fails its validation; this project's default applies.
+- `unsupported`: a preference or action with no equivalent here yet, such as pending multi-window, todo, or stack actions. `alternateDefaultShortcuts` is not imported because the explicit shortcuts are imported instead.
+- `warning`: something to check, such as an ignored modifier bit, a missing `bundleId` of `com.knollsoft.Rectangle`, or several actions that share one chord and became an action cycle in the order of `rectanglego actions`.
+
+If the export has no `subsequentExecutionMode`, the importer writes `resize`, which is Rectangle's default, rather than this project's default of `none`, and prints a warning. Shortcuts unbound in Rectangle (`keyCode` -1) are omitted. A `selectedCycleSizes` value is imported only when `cycleSizesIsChanged` is true. The input is read up to 1 MiB, and malformed input fails without printing a document. Exporting a configuration from Rectangle and Rectangle's URL-scheme actions are not implemented.
+
 ## Native validation
 
 Native Accessibility placement, permission transitions, negative-origin display behavior, and Carbon conflict handling are not covered by CI. Their opt-in macOS test matrix is in [`docs/native-validation.md`](docs/native-validation.md); all live cases remain pending until someone records results there. Automated Go tests cover pure geometry, JSON validation, and fake listener-session history only. See [PARITY.md](PARITY.md) for scope and validation status. Rectangle-derived layout and transfer algorithms retain the upstream MIT notices in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt).
