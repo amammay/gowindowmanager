@@ -9,18 +9,32 @@ type applicationWindowProvider interface {
 	ApplicationWindows() ([]historyWindow, error)
 }
 
+// defaultCascadeDelta is Rectangle's cascadeAllDeltaSize default, in points.
+const defaultCascadeDelta = 30.0
+
+// cascadeDelta maps the configured cascadeAllDeltaSize to the cascade offset.
+// As upstream's FloatDefault, a stored 0 selects the default. Validation has
+// already rejected negative and non-finite values.
+func cascadeDelta(configured float64) float64 {
+	if configured == 0 {
+		return defaultCascadeDelta
+	}
+	return configured
+}
+
 func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
-	return performActiveAppMultiWindow("tile-active-app", disabledApps, open, getDisplays, applied)
+	return performActiveAppMultiWindow("tile-active-app", disabledApps, defaultCascadeDelta, open, getDisplays, applied)
 }
 
 func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
-	return arrangeApplicationWindows("tile-active-app", windows, displays, primary, selected, bounds, applied)
+	return arrangeApplicationWindows("tile-active-app", windows, displays, primary, selected, bounds, defaultCascadeDelta, applied)
 }
 
 // performActiveAppMultiWindow owns the focused identity and every enumerated handle.
 // Enumeration is anchored to the focused window's process, and exclusions are
 // evaluated before asking the native backend to enumerate child windows.
-func performActiveAppMultiWindow(action string, disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+// cascadeDelta is the cascade-active-app offset in points (see cascadeDelta).
+func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDelta float64, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	focused, err := open()
 	if err != nil {
 		return err
@@ -46,12 +60,13 @@ func performActiveAppMultiWindow(action string, disabledApps []string, open func
 		closeHistoryWindows(windows)
 		return err
 	}
-	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, applied)
+	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, cascadeDelta, applied)
 }
 
 // arrangeApplicationWindows preserves native AX order while filtering to the
 // selected display, then attempts every planned frame. It owns all handles.
-func arrangeApplicationWindows(action string, windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
+// cascadeDelta is used only by cascade-active-app.
+func arrangeApplicationWindows(action string, windows []historyWindow, displays []Display, primary, selected int, bounds Rect, cascadeDelta float64, applied func(historyWindow, Rect)) error {
 	defer closeHistoryWindows(windows)
 	if len(displays) == 0 || selected < 0 || selected >= len(displays) {
 		return errNoDisplays
@@ -75,7 +90,7 @@ func arrangeApplicationWindows(action string, windows []historyWindow, displays 
 		for i, window := range eligible {
 			inputFrames[i] = window.Frame()
 		}
-		frames, err = PlanCascadeActiveAppFrames(bounds, inputFrames, 30)
+		frames, err = PlanCascadeActiveAppFrames(bounds, inputFrames, cascadeDelta)
 	default:
 		return fmt.Errorf("unsupported active-app arrangement: %s", action)
 	}

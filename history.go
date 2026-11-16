@@ -80,7 +80,10 @@ type actionSession struct {
 	traverseSingleScreen bool
 	screensOrderedByX    int
 	disabledApps         []string
-	activeAppArrangement func(string, []string) error
+	// cascadeDelta is the cascade-active-app offset in points, already mapped
+	// from cascadeAllDeltaSize (0 selects 30).
+	cascadeDelta         float64
+	activeAppArrangement func(string, []string, float64) error
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -104,6 +107,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
 		traverseSingleScreen:           settings.TraverseSingleScreen,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
+		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
 		screensOrderedByX:              settings.ScreensOrderedByX,
 	}
 }
@@ -265,7 +269,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if s.activeAppArrangement == nil {
 				return fmt.Errorf("%s is unavailable in this session", action)
 			}
-			return s.activeAppArrangement(action, s.disabledApps)
+			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta)
 		}
 	}
 	w, err := s.open()

@@ -27,6 +27,7 @@ type versionedSettingsDocument struct {
 	AlmostMaximizeHeight             float64                 `json:"almostMaximizeHeight"`
 	SizeOffset                       float64                 `json:"sizeOffset"`
 	WidthStepSize                    float64                 `json:"widthStepSize"`
+	CascadeAllDeltaSize              float64                 `json:"cascadeAllDeltaSize"`
 	MinimumWindowWidth               float64                 `json:"minimumWindowWidth"`
 	MinimumWindowHeight              float64                 `json:"minimumWindowHeight"`
 	CurtainChangeSize                bool                    `json:"curtainChangeSize"`
@@ -66,6 +67,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		AlmostMaximizeHeight:             valid.AlmostMaximizeHeight,
 		SizeOffset:                       valid.SizeOffset,
 		WidthStepSize:                    valid.WidthStepSize,
+		CascadeAllDeltaSize:              valid.CascadeAllDeltaSize,
 		MinimumWindowWidth:               valid.MinimumWindowWidth,
 		MinimumWindowHeight:              valid.MinimumWindowHeight,
 		CurtainChangeSize:                valid.CurtainChangeSize,

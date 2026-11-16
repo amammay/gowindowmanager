@@ -44,7 +44,7 @@ func parseCommand(args []string) (string, string, bool, error) {
 
 func performAction(action string, settings SettingsSnapshot) error {
 	if action == "tile-active-app" || action == "cascade-active-app" {
-		return performActiveAppMultiWindow(action, settings.DisabledApps, func() (historyWindow, error) { return openFocused() }, displays, nil)
+		return performActiveAppMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), func() (historyWindow, error) { return openFocused() }, displays, nil)
 	}
 	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
 }
@@ -125,8 +125,8 @@ func main() {
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
-		session.activeAppArrangement = func(action string, disabledApps []string) error {
-			return performActiveAppMultiWindow(action, disabledApps, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
+		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64) error {
+			return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
 		}
 		defer session.Close()
 		if reload != nil {
