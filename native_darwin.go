@@ -37,6 +37,7 @@ type focusedWindow struct {
 	frame             Rect
 	bundleID          string
 	bundleIDAvailable bool
+	processID         int
 }
 
 func openFocused() (*focusedWindow, error) {
@@ -45,16 +46,37 @@ func openFocused() (*focusedWindow, error) {
 	var buf [512]C.char
 	var bundleID [512]C.char
 	var bundleIDAvailable C.bool
-	if C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &buf[0], C.int(len(buf))) != 0 {
+	var processID C.int
+	if C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &buf[0], C.int(len(buf))) != 0 {
 		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
-	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable)}, nil
+	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable), processID: int(processID)}, nil
 }
 
 func (w *focusedWindow) close()                      { C.rg_focused_close(w.handle); w.handle = nil }
 func (w *focusedWindow) Close()                      { w.close() }
 func (w *focusedWindow) Frame() Rect                 { return w.frame }
 func (w *focusedWindow) AppBundleID() (string, bool) { return w.bundleID, w.bundleIDAvailable }
+func (w *focusedWindow) ApplicationWindows() ([]historyWindow, error) {
+	var records *C.RGWindowInfo
+	var count C.int
+	var buf [512]C.char
+	if C.rg_app_windows_open(C.int(w.processID), &records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	defer C.rg_app_windows_records_free(records)
+	windows := make([]historyWindow, int(count))
+	for i := range windows {
+		record := (*C.RGWindowInfo)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		windows[i] = &focusedWindow{
+			handle:   unsafe.Pointer(record.handle),
+			frame:    Rect{float64(record.frame.x), float64(record.frame.y), float64(record.frame.w), float64(record.frame.h)},
+			bundleID: w.bundleID, bundleIDAvailable: w.bundleIDAvailable, processID: w.processID,
+		}
+	}
+	return windows, nil
+}
+
 func (w *focusedWindow) Same(other historyWindow) bool {
 	o, ok := other.(*focusedWindow)
 	return ok && bool(C.rg_focused_equal(w.handle, o.handle))

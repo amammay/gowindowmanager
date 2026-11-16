@@ -991,3 +991,13 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 		t.Fatalf("reload loader returned %+v, err=%v", loaded, err)
 	}
 }
+
+func TestMultiWindowActionCannotJoinHistoryActionCycle(t *testing.T) {
+	_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{"tile-active-app", "left-half"}}})
+	if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+		t.Fatalf("expected explicit multi-window cycle rejection, got %v", err)
+	}
+	if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "tile-active-app"}}); err != nil {
+		t.Fatalf("single multi-window action rejected: %v", err)
+	}
+}

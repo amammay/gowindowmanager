@@ -1,12 +1,15 @@
 #include <stdbool.h>
 typedef struct { double x, y, w, h; } RGRect;
+typedef struct { void *handle; RGRect frame; } RGWindowInfo;
 int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen);
-int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, char *err, int errlen);
+int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.
 int rg_focused_apply(void *handle, RGRect target, RGRect *actual, char *err, int errlen);
 void rg_focused_close(void *handle);
 bool rg_focused_equal(void *a, void *b);
+int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char *err, int errlen);
+void rg_app_windows_records_free(RGWindowInfo *windows);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
 int rg_hotkeys_stop(char *err, int errlen);

@@ -77,6 +77,7 @@ type actionSession struct {
 	traverseSingleScreen bool
 	screensOrderedByX    int
 	disabledApps         []string
+	tileActiveApp        func([]string) error
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -108,6 +109,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated := newActionSession(settings)
 	updated.open = s.open
 	updated.displays = s.displays
+	updated.tileActiveApp = s.tileActiveApp
 	updated.states = s.states
 	*s = *updated
 }
@@ -216,6 +218,17 @@ func (s *actionSession) find(w historyWindow) int {
 	return -1
 }
 
+// A successful batch placement invalidates repeat state but preserves the
+// original restore frame of any window already tracked by this session.
+func (s *actionSession) recordTilePlacement(w historyWindow, frame Rect) {
+	idx := s.find(w)
+	if idx < 0 {
+		return
+	}
+	old := s.states[idx]
+	s.states[idx] = &historyState{window: old.window, restoreFrame: old.restoreFrame, lastFrame: frame}
+}
+
 func (s *actionSession) Perform(action string) error {
 	return s.perform(action, nil, "")
 }
@@ -243,6 +256,12 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	}
 	if ok {
 		action = d.Name
+		if d.kind == kindMultiWindow {
+			if s.tileActiveApp == nil {
+				return fmt.Errorf("tile-active-app is unavailable in this session")
+			}
+			return s.tileActiveApp(s.disabledApps)
+		}
 	}
 	w, err := s.open()
 	if err != nil {

@@ -54,16 +54,25 @@ type fakeWindowState struct {
 	bundleAvailable bool
 	applyCalls      int
 	sameCalls       int
+	applied         []Rect
 }
 type fakeWindow struct {
-	state    *fakeWindowState
-	snapshot Rect
+	state              *fakeWindowState
+	snapshot           Rect
+	applicationWindows []historyWindow
+	enumerationErr     error
+	enumerationCalls   int
 }
 
 func (w *fakeWindow) Frame() Rect                 { return w.snapshot }
 func (w *fakeWindow) AppBundleID() (string, bool) { return w.state.bundleID, w.state.bundleAvailable }
+func (w *fakeWindow) ApplicationWindows() ([]historyWindow, error) {
+	w.enumerationCalls++
+	return w.applicationWindows, w.enumerationErr
+}
 func (w *fakeWindow) Apply(r Rect) error {
 	w.state.applyCalls++
+	w.state.applied = append(w.state.applied, r)
 	if w.state.applyErr != nil {
 		e := w.state.applyErr
 		w.state.applyErr = nil
@@ -1943,6 +1952,8 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	session := newActionSession(oldSettings)
 	state := &historyState{restoreFrame: Rect{X: 1, Y: 2, Width: 3, Height: 4}, halfCycleIndex: 2}
 	session.states = []*historyState{state}
+	var tilePolicy []string
+	session.tileActiveApp = func(disabledApps []string) error { tilePolicy = append([]string(nil), disabledApps...); return nil }
 	open := func() (historyWindow, error) { return nil, nil }
 	displays := func() ([]Display, int, error) { return nil, 0, nil }
 	session.open, session.displays = open, displays
@@ -1957,6 +1968,9 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
 		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
 	}
+	if err := session.Perform("tile-active-app"); err != nil || len(tilePolicy) != 1 || tilePolicy[0] != "com.example.editor" {
+		t.Fatalf("tile callback policy after reload=%v err=%v", tilePolicy, err)
+	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
 		t.Fatalf("history lost during update: %+v", session.states)
 	}
@@ -1965,5 +1979,169 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	}
 	if _, _, err := session.displays(); err != nil {
 		t.Fatalf("display provider was not preserved: %v", err)
+	}
+}
+
+func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
+	bounds := Rect{X: -100, Y: -40, Width: 101, Height: 41}
+	firstState := fakeState("ax-first", Rect{X: -80, Y: -30, Width: 10, Height: 10})
+	secondState := fakeState("ax-second", Rect{X: -60, Y: -20, Width: 10, Height: 10})
+	otherDisplayState := fakeState("other-display", Rect{X: 100, Y: -20, Width: 10, Height: 10})
+	first := &fakeWindow{state: firstState, snapshot: firstState.frame}
+	second := &fakeWindow{state: secondState, snapshot: secondState.frame}
+	other := &fakeWindow{state: otherDisplayState, snapshot: otherDisplayState.frame}
+	focusState := fakeState("focus", Rect{X: -90, Y: -30, Width: 20, Height: 20})
+	focusState.bundleID, focusState.bundleAvailable = "com.example.editor", true
+	focus := &fakeWindow{state: focusState, snapshot: focusState.frame, applicationWindows: []historyWindow{first, other, second}}
+	displays := []Display{
+		{Frame: Rect{X: -100, Y: -50, Width: 100, Height: 50}, Visible: bounds},
+		{Frame: Rect{X: 0, Y: -50, Width: 100, Height: 50}, Visible: Rect{X: 0, Y: -40, Width: 100, Height: 40}},
+	}
+	settings := DefaultSettings()
+	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstState.applied[0] != (Rect{X: -100, Y: -40, Width: 50.5, Height: 41}) {
+		t.Errorf("first AX window target = %+v", firstState.applied)
+	}
+	if secondState.applied[0] != (Rect{X: -49.5, Y: -40, Width: 50.5, Height: 41}) {
+		t.Errorf("second AX window target = %+v", secondState.applied)
+	}
+	if otherDisplayState.applyCalls != 0 || otherDisplayState.closed != 1 {
+		t.Errorf("other-display window apply=%d close=%d", otherDisplayState.applyCalls, otherDisplayState.closed)
+	}
+	if firstState.closed != 1 || secondState.closed != 1 || focusState.closed != 1 {
+		t.Errorf("handle cleanup focus=%d first=%d second=%d", focusState.closed, firstState.closed, secondState.closed)
+	}
+}
+
+func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
+	state := fakeState("focus", Rect{X: 10, Y: 10, Width: 20, Height: 20})
+	state.bundleID, state.bundleAvailable = "com.example.blocked", true
+	focus := &fakeWindow{state: state, snapshot: state.frame}
+	settings := DefaultSettings()
+	settings.DisabledApps = []string{"com.example.blocked"}
+	displayCalls := 0
+	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		displayCalls++
+		return singleDisplay, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "com.example.blocked") {
+		t.Fatalf("expected exclusion error, got %v", err)
+	}
+	if displayCalls != 0 || focus.enumerationCalls != 0 || state.closed != 1 {
+		t.Fatalf("excluded tile side effects displays=%d enumerate=%d closed=%d", displayCalls, focus.enumerationCalls, state.closed)
+	}
+}
+
+func TestTileActiveAppContinuesAfterDisappearingWindowAndClosesAllHandles(t *testing.T) {
+	states := []*fakeWindowState{
+		fakeState("first", Rect{10, 10, 10, 10}),
+		fakeState("disappeared", Rect{20, 10, 10, 10}),
+		fakeState("third", Rect{30, 10, 10, 10}),
+	}
+	states[1].applyErr = errors.New("window disappeared")
+	windows := make([]historyWindow, len(states))
+	for i, state := range states {
+		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
+	}
+	displays := []Display{{Frame: Rect{Width: 90, Height: 60}, Visible: Rect{Width: 90, Height: 60}}}
+	err := tileApplicationWindows(windows, displays, 0, 0, displays[0].Visible, nil)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected partial placement error, got %v", err)
+	}
+	for i, state := range states {
+		if state.closed != 1 {
+			t.Errorf("window %d closed %d times", i, state.closed)
+		}
+	}
+	if states[0].applyCalls != 1 || states[1].applyCalls != 1 || states[2].applyCalls != 1 {
+		t.Errorf("batch stopped early: applies=%d/%d/%d", states[0].applyCalls, states[1].applyCalls, states[2].applyCalls)
+	}
+	if states[2].applied[0] != (Rect{X: 0, Y: 30, Width: 45, Height: 30}) {
+		t.Errorf("third target after partial failure = %+v", states[2].applied)
+	}
+}
+
+func TestTileMixedResultsUpdateOnlySuccessfulTrackedHistory(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	b := fakeState("b", Rect{40, 10, 20, 20})
+	b.applyErr = errors.New("write failed")
+	wa := &fakeWindow{state: a, snapshot: a.frame}
+	wb := &fakeWindow{state: b, snapshot: b.frame}
+	s := newActionSession(DefaultSettings())
+	s.states = []*historyState{
+		{window: &fakeWindow{state: a}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: a.frame, preMaxValid: true},
+		{window: &fakeWindow{state: b}, restoreFrame: Rect{5, 6, 7, 8}, lastAction: "left-half", lastFrame: b.frame},
+	}
+	beforeFailure := *s.states[1]
+	ds := []Display{{Frame: Rect{Width: 100, Height: 100}, Visible: Rect{Width: 100, Height: 100}}}
+	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordTilePlacement)
+	if err == nil {
+		t.Fatal("expected partial failure")
+	}
+	if s.states[0].lastAction != "" || s.states[0].preMaxValid || s.states[0].lastFrame != a.frame || s.states[0].restoreFrame != (Rect{1, 2, 3, 4}) {
+		t.Fatalf("successful history = %+v", s.states[0])
+	}
+	if *s.states[1] != beforeFailure {
+		t.Fatalf("failed write changed history: %+v", s.states[1])
+	}
+}
+
+func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
+	state := fakeState("focused", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"focused": state}, next: []string{"focused", "focused"}, displayList: singleDisplay}
+	session := newFakeSession(backend, false)
+	called := 0
+	session.tileActiveApp = func([]string) error { called++; state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}; return nil }
+	if err := session.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if len(session.states) != 1 {
+		t.Fatalf("initial history states=%d", len(session.states))
+	}
+	if err := session.Perform("tile-active-app"); err != nil {
+		t.Fatal(err)
+	}
+	if called != 1 || len(session.states) != 1 {
+		t.Fatalf("tile call=%d history states=%d", called, len(session.states))
+	}
+	if err := session.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if state.frame != (Rect{10, 10, 20, 20}) {
+		t.Fatalf("restore after tile = %+v", state.frame)
+	}
+}
+
+func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
+	s := newActionSession(DefaultSettings())
+	calls := 0
+	s.tileActiveApp = func([]string) error { calls++; return nil }
+	if err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"}); err != nil || calls != 1 {
+		t.Fatalf("shortcut: calls=%d err=%v", calls, err)
+	}
+	if _, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, "tile-active-app"); err == nil {
+		t.Fatal("single-window placement accepted a multi-window action")
+	}
+}
+
+func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
+	childState := fakeState("child", Rect{10, 10, 10, 10})
+	child := &fakeWindow{state: childState, snapshot: childState.frame}
+	focusState := fakeState("focus", Rect{10, 10, 20, 20})
+	focusState.bundleID, focusState.bundleAvailable = "com.example.editor", true
+	focus := &fakeWindow{state: focusState, snapshot: focusState.frame, applicationWindows: []historyWindow{child}, enumerationErr: errors.New("application stopped responding")}
+	displayCalls := 0
+	err := performTileActiveApp(DefaultSettings().DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		displayCalls++
+		return singleDisplay, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "stopped responding") {
+		t.Fatalf("expected enumeration error, got %v", err)
+	}
+	if focusState.closed != 1 || childState.closed != 1 || displayCalls != 1 {
+		t.Fatalf("partial enumeration cleanup focus=%d child=%d displays=%d", focusState.closed, childState.closed, displayCalls)
 	}
 }

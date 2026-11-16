@@ -37,6 +37,7 @@ const (
 	kindResize
 	kindHalfDouble
 	kindSpecified
+	kindMultiWindow
 )
 
 type ActionDefinition struct {
@@ -59,6 +60,7 @@ func makeActionDefinitions() []ActionDefinition {
 	var defs []ActionDefinition
 	add := func(d ActionDefinition) { d.Description = strings.ReplaceAll(d.Name, "-", " "); defs = append(defs, d) }
 	for _, d := range []ActionDefinition{
+		{Name: "tile-active-app", kind: kindMultiWindow},
 		{Name: "maximize", Aliases: []string{"max"}, kind: kindMax},
 		{Name: "left-half", Aliases: []string{"left"}, kind: kindHalf, direction: "left"},
 		{Name: "right-half", Aliases: []string{"right"}, kind: kindHalf, direction: "right"},
@@ -245,6 +247,9 @@ func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, a
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
+	}
+	if d.kind == kindMultiWindow {
+		return Rect{}, fmt.Errorf("%s requires multi-window execution", d.Name)
 	}
 	if len(displays) == 0 {
 		return Rect{}, errNoDisplays
