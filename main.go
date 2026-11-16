@@ -18,6 +18,7 @@ Place the frontmost application's focused window using a static layout action.
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
+  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history)
 
 Default shortcuts (Control+Option): Left, Right, Return.
 Use kebab-case action names such as left-half, top-left-third, or next-display.
@@ -41,6 +42,13 @@ func parseCommand(args []string) (string, string, bool, error) {
 			return exportRectangleConfigCommand, args[2], false, nil
 		}
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
+	}
+	if args[0] == openURLCommand {
+		_, configPath, err := parseOpenURLArgs(args)
+		if err != nil {
+			return "", "", false, err
+		}
+		return openURLCommand, configPath, false, nil
 	}
 	if args[0] == "listen" {
 		if len(args) == 1 {
@@ -114,6 +122,9 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	}
 	if command == exportRectangleConfigCommand {
 		return runRectangleExport(configPath, out, errOut)
+	}
+	if command == openURLCommand {
+		return runOpenURL(args, action)
 	}
 	if command != "listen" {
 		settings, err := loadListenerConfig(configPath)

@@ -185,7 +185,26 @@ The export contains every supported and partial preference that the importer rea
 - `selectedCycleSizes` is always written. `cycleSizesIsChanged` is true only when the bitmask differs from this project's default of 7 (half, two-thirds and one-third). This project cannot tell an explicit default from an absent value, so a default bitmask is written with `cycleSizesIsChanged` false. When the export is imported again, the importer reports that bitmask as skipped. The value is the default either way.
 - `version` is the constant string `"0"`, not a Rectangle build number. Rectangle decodes the member as a string but does not interpret it on load.
 
-The document has sorted keys, two-space indentation and a trailing newline, so identical settings give identical bytes. One line per item is printed to stderr as `kind: key: message`, using the `warning` and `skipped` kinds. A duplicate action keeps its first binding and gets a `warning`. A malformed or invalid settings file fails without printing a document. Rectangle's URL-scheme actions are not implemented.
+The document has sorted keys, two-space indentation and a trailing newline, so identical settings give identical bytes. One line per item is printed to stderr as `kind: key: message`, using the `warning` and `skipped` kinds. A duplicate action keeps its first binding and gets a `warning`. A malformed or invalid settings file fails without printing a document. Rectangle's URL-scheme actions are covered in [Running an action from a URL](#running-an-action-from-a-url).
+
+## Running an action from a URL
+
+`rectanglego open-url <url> [--config settings.json]` parses a Rectangle-style action URL and runs the action it names:
+
+```sh
+rectanglego open-url 'rectangle://execute-action?name=left-half'
+rectanglego open-url 'rectangle://execute-action?name=max' --config settings.json
+```
+
+The only accepted form is `rectangle://execute-action?name=<name>`. The scheme and host are case-insensitive, the path must be empty or `/`, and the first `name` parameter is used; other parameters are ignored. The name is one of this project's kebab-case action names or aliases, such as `left-half` or `max`, and it is only looked up in the action list. A URL with a port, user information, a fragment, a path, a malformed query, an unknown name, or more than 2048 bytes is rejected with an error, and nothing runs.
+
+The command behaves like `rectanglego <name> [--config settings.json]`: it loads the same settings, uses the same placement code, and reports the same errors. It has no placement history, so `repeat` cycles and `restore` do not apply to URL actions. `restore` reports the same "requires a running listener session" error as the one-shot command.
+
+Out of scope for now:
+
+- Registering the `rectangle://` scheme with macOS needs an app bundle ([#17](https://github.com/amammay/gowindowmanager/issues/17)). Nothing here makes macOS open these URLs.
+- Delivering URL actions to a running `listen` session is not implemented, so URL-dispatched actions do not share its history.
+- The `execute-task` URLs (`ignore-app` and `unignore-app`) are rejected.
 
 ## Native validation
 
