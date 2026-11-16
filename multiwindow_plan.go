@@ -5,23 +5,13 @@ import (
 	"math"
 )
 
-// MultiWindowLayout selects one of the initial, static multi-window layouts.
-type MultiWindowLayout uint8
-
-const (
-	MultiWindowGrid MultiWindowLayout = iota + 1
-	MultiWindowRows
-	MultiWindowColumns
-)
-
 // PlanWindowFrames returns one target frame per input window, in input order.
-// Grid uses Rectangle's tile-all shape (ceil(sqrt(n)) columns, then row-major
-// placement); rows and columns create one full-width row or full-height column
-// per window. Bounds are half-open geometric extents and may have negative
+// The grid uses Rectangle's tile-all shape (ceil(sqrt(n)) columns and
+// row-major placement). Bounds are half-open geometric extents and may have negative
 // origins. Gaps and minimum/fixed-size constraints are not applied here.
 // For positive counts bounds must have finite, positive dimensions. Sub-point
 // bounds are split fractionally; a zero count returns an empty plan.
-func PlanWindowFrames(bounds Rect, count int, layout MultiWindowLayout) ([]Rect, error) {
+func PlanWindowFrames(bounds Rect, count int) ([]Rect, error) {
 	if count < 0 {
 		return nil, fmt.Errorf("window count must not be negative")
 	}
@@ -32,18 +22,8 @@ func PlanWindowFrames(bounds Rect, count int, layout MultiWindowLayout) ([]Rect,
 		return nil, fmt.Errorf("tiling bounds must have finite positive dimensions")
 	}
 
-	columns, rows := 1, 1
-	switch layout {
-	case MultiWindowGrid:
-		columns = int(math.Ceil(math.Sqrt(float64(count))))
-		rows = (count + columns - 1) / columns
-	case MultiWindowRows:
-		rows = count
-	case MultiWindowColumns:
-		columns = count
-	default:
-		return nil, fmt.Errorf("unknown multi-window layout %d", layout)
-	}
+	columns := int(math.Ceil(math.Sqrt(float64(count))))
+	rows := (count + columns - 1) / columns
 
 	frames := make([]Rect, count)
 	for index := range frames {

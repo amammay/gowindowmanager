@@ -140,11 +140,9 @@ int rg_app_windows_open(int processID, RGWindowInfo **outWindows, int *outCount,
             bool roleOK = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
             if (role) CFRelease(role);
             if (!roleOK) continue;
-            if (readValue(window, kAXSubroleAttribute, &subrole)) {
-                bool excluded = CFEqual(subrole, CFSTR("AXSheet")) || CFEqual(subrole, CFSTR("AXSystemDialog"));
-                CFRelease(subrole);
-                if (excluded) continue;
-            }
+            bool standard = readValue(window, kAXSubroleAttribute, &subrole) && CFEqual(subrole, kAXStandardWindowSubrole);
+            if (subrole) CFRelease(subrole);
+            if (!standard) continue;
             bool flag = false;
             if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) continue;
             if (axBoolValue(window, CFSTR("AXHidden"), &flag) && flag) continue;

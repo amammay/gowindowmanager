@@ -8,21 +8,19 @@ import (
 
 func TestPlanWindowFramesEmptyAndSingleton(t *testing.T) {
 	bounds := Rect{X: -24.5, Y: -11, Width: 101, Height: 57}
-	got, err := PlanWindowFrames(bounds, 0, MultiWindowGrid)
+	got, err := PlanWindowFrames(bounds, 0)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("empty plan = %v, err=%v", got, err)
 	}
-	for _, layout := range []MultiWindowLayout{MultiWindowGrid, MultiWindowRows, MultiWindowColumns} {
-		got, err := PlanWindowFrames(bounds, 1, layout)
-		if err != nil || !reflect.DeepEqual(got, []Rect{bounds}) {
-			t.Errorf("layout %d singleton = %v, err=%v; want %v", layout, got, err, bounds)
-		}
+	got, err = PlanWindowFrames(bounds, 1)
+	if err != nil || !reflect.DeepEqual(got, []Rect{bounds}) {
+		t.Errorf("singleton = %v, err=%v; want %v", got, err, bounds)
 	}
 }
 
 func TestPlanWindowFramesGridIsRowMajorAndCoversUnevenNegativeBounds(t *testing.T) {
 	bounds := Rect{X: -101, Y: -51, Width: 101, Height: 51}
-	got, err := PlanWindowFrames(bounds, 5, MultiWindowGrid)
+	got, err := PlanWindowFrames(bounds, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,27 +38,9 @@ func TestPlanWindowFramesGridIsRowMajorAndCoversUnevenNegativeBounds(t *testing.
 	}
 }
 
-func TestPlanWindowFramesRowsAndColumnsPreserveInputOrder(t *testing.T) {
-	bounds := Rect{X: -7, Y: -3, Width: 11, Height: 7}
-	rows, err := PlanWindowFrames(bounds, 3, MultiWindowRows)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertRectNear(t, rows[0], Rect{X: -7, Y: -3, Width: 11, Height: 7.0 / 3})
-	assertRectNear(t, rows[1], Rect{X: -7, Y: -3 + 7.0/3, Width: 11, Height: 7.0 / 3})
-	assertRectNear(t, rows[2], Rect{X: -7, Y: -3 + 14.0/3, Width: 11, Height: 7.0 / 3})
-	columns, err := PlanWindowFrames(bounds, 3, MultiWindowColumns)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertRectNear(t, columns[0], Rect{X: -7, Y: -3, Width: 11.0 / 3, Height: 7})
-	assertRectNear(t, columns[1], Rect{X: -7 + 11.0/3, Y: -3, Width: 11.0 / 3, Height: 7})
-	assertRectNear(t, columns[2], Rect{X: -7 + 22.0/3, Y: -3, Width: 11.0 / 3, Height: 7})
-}
-
 func TestPlanWindowFramesTinyBoundsAndInvalidInputs(t *testing.T) {
 	tiny := Rect{X: -0.1, Y: -0.2, Width: 0.3, Height: 0.4}
-	got, err := PlanWindowFrames(tiny, 4, MultiWindowGrid)
+	got, err := PlanWindowFrames(tiny, 4)
 	if err != nil || len(got) != 4 {
 		t.Fatalf("tiny plan = %v, err=%v", got, err)
 	}
@@ -73,16 +53,14 @@ func TestPlanWindowFramesTinyBoundsAndInvalidInputs(t *testing.T) {
 		name   string
 		bounds Rect
 		count  int
-		layout MultiWindowLayout
 	}{
-		{"negative count", Rect{Width: 1, Height: 1}, -1, MultiWindowGrid},
-		{"zero width", Rect{Height: 1}, 1, MultiWindowRows},
-		{"negative height", Rect{Width: 1, Height: -1}, 1, MultiWindowColumns},
-		{"unknown layout", Rect{Width: 1, Height: 1}, 1, 99},
-		{"infinite bounds", Rect{Width: math.Inf(1), Height: 1}, 1, MultiWindowGrid},
+		{"negative count", Rect{Width: 1, Height: 1}, -1},
+		{"zero width", Rect{Height: 1}, 1},
+		{"negative height", Rect{Width: 1, Height: -1}, 1},
+		{"infinite bounds", Rect{Width: math.Inf(1), Height: 1}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := PlanWindowFrames(tc.bounds, tc.count, tc.layout); err == nil {
+			if _, err := PlanWindowFrames(tc.bounds, tc.count); err == nil {
 				t.Fatal("expected error")
 			}
 		})

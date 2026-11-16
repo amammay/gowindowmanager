@@ -77,7 +77,7 @@ type actionSession struct {
 	traverseSingleScreen bool
 	screensOrderedByX    int
 	disabledApps         []string
-	tileActiveApp func([]string) error
+	tileActiveApp        func([]string) error
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -216,6 +216,17 @@ func (s *actionSession) find(w historyWindow) int {
 		}
 	}
 	return -1
+}
+
+// A successful batch placement invalidates repeat state but preserves the
+// original restore frame of any window already tracked by this session.
+func (s *actionSession) recordTilePlacement(w historyWindow, frame Rect) {
+	idx := s.find(w)
+	if idx < 0 {
+		return
+	}
+	old := s.states[idx]
+	s.states[idx] = &historyState{window: old.window, restoreFrame: old.restoreFrame, lastFrame: frame}
 }
 
 func (s *actionSession) Perform(action string) error {

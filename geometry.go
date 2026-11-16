@@ -248,6 +248,9 @@ func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, a
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
 	}
+	if d.kind == kindMultiWindow {
+		return Rect{}, fmt.Errorf("%s requires multi-window execution", d.Name)
+	}
 	if len(displays) == 0 {
 		return Rect{}, errNoDisplays
 	}

@@ -4,7 +4,7 @@
 
 ## Baseline and scope
 
-The reference is [Rectangle commit `875182d`](https://github.com/rxhanson/Rectangle/tree/875182d), MIT licensed. Its `Rectangle/WindowAction/WindowAction.swift` defines 143 entries in `WindowAction.active`. This CLI lists 132 names: 131 one-shot placements/actions and `restore`, which is available only during a running listener session. Aliases do not count as additional actions.
+The reference is [Rectangle commit `875182d`](https://github.com/rxhanson/Rectangle/tree/875182d), MIT licensed. Its `Rectangle/WindowAction/WindowAction.swift` defines 143 entries in `WindowAction.active`. This CLI lists 133 names: 132 one-shot placements/actions and `restore`, which is available only during a running listener session. Aliases do not count as additional actions.
 
 The map at [`docs/action-parity.tsv`](docs/action-parity.tsv) records every upstream action exactly once as `implemented`, `partial`, or `pending`. Reproduce the count and check its membership against both the pinned source and CLI catalogue:
 
@@ -22,7 +22,7 @@ The 10 pending upstream names are `reverse-all`, `tile-all`, `tile-rows`, `tile-
 
 The TSV is the per-action snapshot, including the category/evidence link for each of the 143 names. `scripts/check_action_parity.py` checks that its upstream membership is exact and that all non-pending entries match `rectanglego actions`.
 
-`tile-active-app` is a partial [#11](https://github.com/amammay/gowindowmanager/issues/11) implementation. It enumerates eligible AX windows from the focused app PID, filters to the focused display, preserves AX array order, and applies the static row-major grid plan. Its ordering can differ from Rectangle’s CG window enumeration. Fullscreen windows are skipped only when AX exposes a true `AXFullScreen` value; unavailable metadata is treated conservatively. The other six multi-window actions remain pending. `multiwindow_plan.go` supplies the pure logical-point planner; app minimum/fixed-size constraints and adaptive row/column cycling remain unimplemented.
+`tile-active-app` is a partial [#11](https://github.com/amammay/gowindowmanager/issues/11) implementation. It enumerates eligible AX windows from the focused app PID, filters to the focused display, preserves AX array order, and applies the static row-major grid plan. Its ordering can differ from Rectangle’s CG window enumeration. Only AX standard windows are included; minimized, hidden, and fullscreen flags are filtered when AX reports them, and unavailable state flags cannot be verified. Tiling resets repeat state for tracked windows after successful writes while preserving their restore frames; it does not create history for untracked windows. The other six multi-window actions remain pending. `multiwindow_plan.go` supplies the pure logical-point planner; app minimum/fixed-size constraints and adaptive row/column cycling remain unimplemented.
 
 ## Preference inventory
 

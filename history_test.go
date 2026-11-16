@@ -1998,7 +1998,7 @@ func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
 		{Frame: Rect{X: 0, Y: -50, Width: 100, Height: 50}, Visible: Rect{X: 0, Y: -40, Width: 100, Height: 40}},
 	}
 	settings := DefaultSettings()
-	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil })
+	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2026,7 +2026,7 @@ func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
 	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
-	})
+	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "com.example.blocked") {
 		t.Fatalf("expected exclusion error, got %v", err)
 	}
@@ -2047,7 +2047,7 @@ func TestTileActiveAppContinuesAfterDisappearingWindowAndClosesAllHandles(t *tes
 		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
 	}
 	displays := []Display{{Frame: Rect{Width: 90, Height: 60}, Visible: Rect{Width: 90, Height: 60}}}
-	err := tileApplicationWindows(windows, displays, 0, 0, displays[0].Visible)
+	err := tileApplicationWindows(windows, displays, 0, 0, displays[0].Visible, nil)
 	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
 		t.Fatalf("expected partial placement error, got %v", err)
 	}
@@ -2061,6 +2061,31 @@ func TestTileActiveAppContinuesAfterDisappearingWindowAndClosesAllHandles(t *tes
 	}
 	if states[2].applied[0] != (Rect{X: 0, Y: 30, Width: 45, Height: 30}) {
 		t.Errorf("third target after partial failure = %+v", states[2].applied)
+	}
+}
+
+func TestTileMixedResultsUpdateOnlySuccessfulTrackedHistory(t *testing.T) {
+	a := fakeState("a", Rect{10, 10, 20, 20})
+	b := fakeState("b", Rect{40, 10, 20, 20})
+	b.applyErr = errors.New("write failed")
+	wa := &fakeWindow{state: a, snapshot: a.frame}
+	wb := &fakeWindow{state: b, snapshot: b.frame}
+	s := newActionSession(DefaultSettings())
+	s.states = []*historyState{
+		{window: &fakeWindow{state: a}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: a.frame, preMaxValid: true},
+		{window: &fakeWindow{state: b}, restoreFrame: Rect{5, 6, 7, 8}, lastAction: "left-half", lastFrame: b.frame},
+	}
+	beforeFailure := *s.states[1]
+	ds := []Display{{Frame: Rect{Width: 100, Height: 100}, Visible: Rect{Width: 100, Height: 100}}}
+	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordTilePlacement)
+	if err == nil {
+		t.Fatal("expected partial failure")
+	}
+	if s.states[0].lastAction != "" || s.states[0].preMaxValid || s.states[0].lastFrame != a.frame || s.states[0].restoreFrame != (Rect{1, 2, 3, 4}) {
+		t.Fatalf("successful history = %+v", s.states[0])
+	}
+	if *s.states[1] != beforeFailure {
+		t.Fatalf("failed write changed history: %+v", s.states[1])
 	}
 }
 
@@ -2090,6 +2115,18 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	}
 }
 
+func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
+	s := newActionSession(DefaultSettings())
+	calls := 0
+	s.tileActiveApp = func([]string) error { calls++; return nil }
+	if err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"}); err != nil || calls != 1 {
+		t.Fatalf("shortcut: calls=%d err=%v", calls, err)
+	}
+	if _, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, "tile-active-app"); err == nil {
+		t.Fatal("single-window placement accepted a multi-window action")
+	}
+}
+
 func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	childState := fakeState("child", Rect{10, 10, 10, 10})
 	child := &fakeWindow{state: childState, snapshot: childState.frame}
@@ -2100,7 +2137,7 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	err := performTileActiveApp(DefaultSettings().DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
-	})
+	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "stopped responding") {
 		t.Fatalf("expected enumeration error, got %v", err)
 	}

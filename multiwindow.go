@@ -12,7 +12,7 @@ type applicationWindowProvider interface {
 // performTileActiveApp owns the focused identity and every enumerated handle.
 // Enumeration is anchored to the focused window's process, and exclusions are
 // evaluated before asking the native backend to enumerate child windows.
-func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
+func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	focused, err := open()
 	if err != nil {
 		return err
@@ -38,13 +38,13 @@ func performTileActiveApp(disabledApps []string, open func() (historyWindow, err
 		closeHistoryWindows(windows)
 		return err
 	}
-	return tileApplicationWindows(windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible)
+	return tileApplicationWindows(windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, applied)
 }
 
 // tileApplicationWindows preserves the native AX window-array order, filters
 // windows to the selected display, plans one grid, then attempts every frame.
 // It takes ownership of all handles, including windows filtered from the plan.
-func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect) error {
+func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
 	defer closeHistoryWindows(windows)
 	if len(displays) == 0 || selected < 0 || selected >= len(displays) {
 		return errNoDisplays
@@ -58,7 +58,7 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 	if len(eligible) == 0 {
 		return fmt.Errorf("tile-active-app found no eligible windows on the focused display")
 	}
-	frames, err := PlanWindowFrames(bounds, len(eligible), MultiWindowGrid)
+	frames, err := PlanWindowFrames(bounds, len(eligible))
 	if err != nil {
 		return err
 	}
@@ -66,6 +66,8 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 	for i, window := range eligible {
 		if err := window.Apply(frames[i]); err != nil {
 			failures = append(failures, fmt.Errorf("window %d: %w", i+1, err))
+		} else if applied != nil {
+			applied(window, frames[i])
 		}
 	}
 	if len(failures) > 0 {
