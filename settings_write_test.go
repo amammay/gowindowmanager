@@ -137,6 +137,9 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
 	}
+	if _, ok := keys["shortcutPreset"]; ok {
+		t.Errorf("Go-default encoding changed by adding shortcutPreset: %s", data)
+	}
 	if !strings.Contains(string(data), "\n  \"version\": 1,") {
 		t.Errorf("encoded settings not 2-space indented: %s", data)
 	}

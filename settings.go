@@ -16,6 +16,7 @@ const CurrentSettingsVersion = 1
 // the snapshot.
 type SettingsSnapshot struct {
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
+	ShortcutPreset                   string                  `json:"shortcutPreset,omitempty"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
 	// SpecifiedWidth and SpecifiedHeight configure the specified action. A value
@@ -95,6 +96,7 @@ type SettingsSnapshot struct {
 func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
 		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
+		ShortcutPreset:          shortcutPresetGo,
 		SubsequentExecutionMode: SubsequentNone,
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
@@ -111,6 +113,7 @@ func DefaultSettings() SettingsSnapshot {
 type settingsDocument struct {
 	Version                          json.RawMessage `json:"version"`
 	Shortcuts                        json.RawMessage `json:"shortcuts"`
+	ShortcutPreset                   json.RawMessage `json:"shortcutPreset"`
 	RepeatedMaximizeRestoresPrevious json.RawMessage `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          json.RawMessage `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   json.RawMessage `json:"specifiedWidth"`
@@ -174,8 +177,25 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, fmt.Errorf("unsupported settings version %d", version)
 	}
 	settings := DefaultSettings()
+	if len(doc.ShortcutPreset) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.ShortcutPreset), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("shortcutPreset must be a string")
+		}
+		if err := json.Unmarshal(doc.ShortcutPreset, &settings.ShortcutPreset); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid shortcutPreset: %w", err)
+		}
+		if settings.ShortcutPreset == "" {
+			return SettingsSnapshot{}, fmt.Errorf("shortcutPreset must not be empty")
+		}
+	}
 	if len(doc.Shortcuts) > 0 {
 		shortcuts, err := decodeShortcutList(doc.Shortcuts, true)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.Shortcuts = shortcuts
+	} else if settings.ShortcutPreset != shortcutPresetGo {
+		shortcuts, err := shortcutPresetShortcuts(settings.ShortcutPreset)
 		if err != nil {
 			return SettingsSnapshot{}, err
 		}
@@ -454,6 +474,12 @@ func ensureJSONEOF(dec *json.Decoder) error {
 }
 
 func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
+	if settings.ShortcutPreset == "" {
+		settings.ShortcutPreset = shortcutPresetGo
+	}
+	if _, err := shortcutPresetShortcuts(settings.ShortcutPreset); err != nil {
+		return SettingsSnapshot{}, err
+	}
 	switch settings.ScreensOrderedByX {
 	case screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX:
 	default:

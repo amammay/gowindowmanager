@@ -18,6 +18,7 @@ var renameSettingsFile = os.Rename
 type versionedSettingsDocument struct {
 	Version                          int                     `json:"version"`
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
+	ShortcutPreset                   string                  `json:"shortcutPreset,omitempty"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   float64                 `json:"specifiedWidth"`
@@ -48,9 +49,14 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	encodedPreset := valid.ShortcutPreset
+	if encodedPreset == shortcutPresetGo {
+		encodedPreset = "" // Preserve the pre-preset versioned document for standard Go defaults.
+	}
 	doc := versionedSettingsDocument{
 		Version:                          CurrentSettingsVersion,
 		Shortcuts:                        valid.Shortcuts,
+		ShortcutPreset:                   encodedPreset,
 		RepeatedMaximizeRestoresPrevious: valid.RepeatedMaximizeRestoresPrevious,
 		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
 		SpecifiedWidth:                   valid.SpecifiedWidth,
