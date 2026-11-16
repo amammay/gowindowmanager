@@ -99,7 +99,7 @@ The versioned document also accepts optional `sizeOffset` and `widthStepSize` nu
 
 The versioned document also accepts an optional `cascadeAllDeltaSize` number, the offset in points used by `cascade-active-app`. It defaults to 30; as upstream, 0 also selects 30. Negative, non-finite, `null` and non-numeric values are rejected. Like the other versioned-only number settings, a legacy document that contains it is rejected. The listener and configured one-shot commands use the configured offset; one-shot commands without `--config` use 30 points.
 
-The versioned document also accepts optional screen edge gap numbers, `screenEdgeGapTop`, `screenEdgeGapBottom`, `screenEdgeGapLeft` and `screenEdgeGapRight`, each in points and defaulting to 0. As upstream's `adjustedVisibleFrame` does, they inset each display's usable (visible) frame: the top and bottom edges move inward by the top and bottom values, and the left and right edges by the left and right values. Negative values extend the usable frame, and `Frame` is never changed. The optional `screenEdgeGapsOnMainScreenOnly` boolean (default `false`) limits the gaps to the primary display. The listener, configured one-shot commands and multi-window actions place windows inside the inset frame. A display whose inset would leave its width or height below 1 point keeps its unadjusted frame; this safety guard is a deliberate difference from upstream. Values must be finite numbers. Explicit `null` and non-numeric values are rejected, and a legacy document that contains these keys is rejected. The notch-specific `screenEdgeGapTopNotch`, `gapSize` window gaps and `ignoreMenuBar` are not implemented.
+The versioned document also accepts optional screen edge gap numbers, `screenEdgeGapTop`, `screenEdgeGapBottom`, `screenEdgeGapLeft` and `screenEdgeGapRight`, each in points and defaulting to 0. As upstream's `adjustedVisibleFrame` does, they inset each display's usable (visible) frame: the top and bottom edges move inward by the top and bottom values, and the left and right edges by the left and right values. Negative values extend the usable frame, and `Frame` is never changed. The optional `screenEdgeGapsOnMainScreenOnly` boolean (default `false`) limits the gaps to the primary display. The listener, configured one-shot commands and multi-window actions place windows inside the inset frame. A display whose inset would leave its width or height below 1 point keeps its unadjusted frame; this safety guard is a deliberate difference from upstream. Values must be finite numbers. Explicit `null` and non-numeric values are rejected, and a legacy document that contains these keys is rejected. The notch-specific `screenEdgeGapTopNotch` and `ignoreMenuBar` are not implemented.
 
 ```json
 {
@@ -109,6 +109,18 @@ The versioned document also accepts optional screen edge gap numbers, `screenEdg
   "screenEdgeGapLeft": 8,
   "screenEdgeGapRight": 8,
   "screenEdgeGapsOnMainScreenOnly": true
+}
+```
+
+The versioned document also accepts optional window gap settings: `gapSize`, a number of points defaulting to `0`; `skipGapTopEdge`, a boolean defaulting to `false`; and `applyGapsToMaximize` and `applyGapsToMaximizeHeight`, both booleans defaulting to `true`. Zero and negative `gapSize` values disable gaps, and values must be finite. When `gapSize` is positive, the listener and configured one-shot commands keep windows apart from each other and from the screen edges, as upstream does: a shared side of a placement receives half the gap and every other side the full gap, so two adjacent halves are separated by one full gap. Layout actions such as halves, corners, thirds, grid cells and `center-half` are gapped on both axes. `maximize` is gapped unless `applyGapsToMaximize` is `false`, and `maximize-height` is gapped vertically unless `applyGapsToMaximizeHeight` is `false`. `move-left` and `move-right` gap the horizontal axis, and `move-up` and `move-down` the vertical axis, only when `resizeOnDirectionalMove` is `true`. `skipGapTopEdge` leaves a gapped placement's top edge flush when that edge is not shared with a neighbour. Gaps are not applied to `almost-maximize`, `center`, `center-prominently`, `specified`, the resize and display-transfer actions, restores, or the multi-window actions. With a positive gap, display transfers treat a window within `4 + gapSize` points of a screen edge as touching it, so a gap-inset maximized window keeps its inset on the destination. Explicit `null`, non-numeric and non-finite values are rejected, and a legacy document that contains these keys is rejected.
+
+```json
+{
+  "version": 1,
+  "gapSize": 10,
+  "skipGapTopEdge": false,
+  "applyGapsToMaximize": true,
+  "applyGapsToMaximizeHeight": true
 }
 ```
 
