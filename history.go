@@ -419,6 +419,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = verticalBandRepeatPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			verticalRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedVerticalThirdAction(action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = verticalThirdRepeatPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+			verticalRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridEighthRepeatOrder, action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
