@@ -102,6 +102,33 @@ func isTrackedThirdFourthAction(action string) bool {
 	}
 }
 
+func isTrackedCornerThirdAction(action string) bool {
+	switch action {
+	case "top-left-third", "top-right-third", "bottom-left-third", "bottom-right-third":
+		return true
+	default:
+		return false
+	}
+}
+
+// cornerThirdPlacement mirrors HorizontalThirdsRepeated's rightward sequence.
+// Rectangle repeats only when the requested corner action matches the last
+// action; a different request begins at that action's ordinary placement.
+func cornerThirdPlacement(action, lastAction, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	order := []string{"top-left-third", "top-right-third", "bottom-left-third", "bottom-right-third"}
+	next := action
+	if historyValid && lastAction == action {
+		for i, subAction := range order {
+			if subAction == lastSub {
+				next = order[(i+1)%len(order)]
+				break
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
 func thirdFourthSubPosition(action string) string {
 	switch action {
 	case "first-third":
