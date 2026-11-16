@@ -35,6 +35,7 @@ type versionedSettingsDocument struct {
 	CenterHalfCycles                 bool                    `json:"centerHalfCycles"`
 	HalvesPreserveOtherAxisSize      bool                    `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         int                     `json:"cornerCycleExpansionAxis"`
+	TraverseSingleScreen             bool                    `json:"traverseSingleScreen"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	DisabledApps                     []string                `json:"disabledApps"`
 }
@@ -66,6 +67,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CenterHalfCycles:                 valid.CenterHalfCycles,
 		HalvesPreserveOtherAxisSize:      valid.HalvesPreserveOtherAxisSize,
 		CornerCycleExpansionAxis:         valid.CornerCycleExpansionAxis,
+		TraverseSingleScreen:             valid.TraverseSingleScreen,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		DisabledApps:                     valid.DisabledApps,
 	}

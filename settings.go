@@ -72,6 +72,12 @@ type SettingsSnapshot struct {
 	// CornerCycleExpansionAxis: 0=horizontal (width, the default), 1=vertical
 	// (height).
 	CornerCycleExpansionAxis int `json:"cornerCycleExpansionAxis"`
+	// TraverseSingleScreen makes a lone display its own adjacent display for
+	// repeat-based display traversal: in across-monitor mode a repeated
+	// left-half or right-half alternates sides on the single display, and in
+	// cycle-monitor mode a repeated eligible action is reapplied instead of
+	// cycling. As upstream, it is disabled unless explicitly set to true.
+	TraverseSingleScreen bool `json:"traverseSingleScreen"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -119,6 +125,7 @@ type settingsDocument struct {
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
+	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
@@ -296,6 +303,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		if err := json.Unmarshal(doc.CornerCycleExpansionAxis, &settings.CornerCycleExpansionAxis); err != nil {
 			return SettingsSnapshot{}, fmt.Errorf("invalid cornerCycleExpansionAxis: %w", err)
 		}
+	}
+	if len(doc.TraverseSingleScreen) > 0 {
+		value, err := decodeBool("traverseSingleScreen", doc.TraverseSingleScreen)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TraverseSingleScreen = value
 	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
