@@ -435,9 +435,13 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = gridSixteenthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
-		} else if s.thirdsAndFourthsAcrossDisplays && s.subsequentExecutionMode == SubsequentAcrossMonitor && repeated && len(ds) > 1 && isAcrossEdgeThirdFourthAction(action) {
-			target, resultingAction = planAcrossThirdFourth(frame, ds, primary, action, s.screensOrderedByX)
-			resultingPositionAction = resultingAction
+		} else if s.thirdsAndFourthsAcrossDisplays && s.subsequentExecutionMode == SubsequentAcrossMonitor && len(ds) > 1 && isAcrossEdgeThirdFourthAction(action) {
+			if repeated {
+				target, resultingAction = planAcrossThirdFourth(frame, ds, primary, action, s.screensOrderedByX)
+				resultingPositionAction = resultingAction
+			} else {
+				target = placeOn(frame, s.selectedVisibleFrame(frame, ds, primary), d)
+			}
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)

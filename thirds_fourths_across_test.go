@@ -178,3 +178,37 @@ func TestThirdsAndFourthsAcrossDisplaysFallbacksAndFailedApply(t *testing.T) {
 		}
 	})
 }
+
+func TestEnablingAcrossTraversalSuppressesLocalCrossRequestCycle(t *testing.T) {
+	displays := acrossDisplaysForThirdFourth()
+	s, state := acrossThirdFourthSession(Rect{X: 20, Y: 20, Width: 20, Height: 20}, displays, screenOrderingYThenMinX)
+	defer s.Close()
+	s.thirdsAndFourthsAcrossDisplays = false
+	for range 3 {
+		if err := s.Perform("first-third"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.thirdsAndFourthsAcrossDisplays = true
+	if err := s.Perform("last-third"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 0, Y: 67, Width: 100, Height: 33}); state.frame != want {
+		t.Fatalf("non-repeated opposite request = %+v; want static edge %+v", state.frame, want)
+	}
+}
+
+func TestAcrossTraversalUsesSelectedGroupAction(t *testing.T) {
+	displays := acrossDisplaysForThirdFourth()
+	s, state := acrossThirdFourthSession(Rect{X: 20, Y: 20, Width: 20, Height: 20}, displays, screenOrderingYThenMinX)
+	defer s.Close()
+	group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"first-third", "last-third"}}
+	for _, want := range []Rect{{X: 0, Y: 0, Width: 100, Height: 33}, {X: 0, Y: 67, Width: 100, Height: 33}, {X: 0, Y: 0, Width: 100, Height: 33}} {
+		if err := s.PerformShortcut(group); err != nil {
+			t.Fatal(err)
+		}
+		if state.frame != want {
+			t.Fatalf("group frame=%+v; want %+v", state.frame, want)
+		}
+	}
+}
