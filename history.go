@@ -78,8 +78,11 @@ type actionSession struct {
 	// traverseSingleScreen makes a lone display its own adjacent display for
 	// the across-monitor and cycle-monitor repeat modes; it defaults to false.
 	traverseSingleScreen bool
-	screensOrderedByX    int
-	disabledApps         []string
+	// attemptMatchOnNextPrevDisplay makes display-transfer actions replay the
+	// last eligible layout action on the destination display; it defaults to false.
+	attemptMatchOnNextPrevDisplay bool
+	screensOrderedByX             int
+	disabledApps                  []string
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
 	cascadeDelta         float64
@@ -106,6 +109,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		halvesPreserveOtherAxisSize:    settings.HalvesPreserveOtherAxisSize,
 		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
 		traverseSingleScreen:           settings.TraverseSingleScreen,
+		attemptMatchOnNextPrevDisplay:  settings.AttemptMatchOnNextPrevDisplay,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
 		screensOrderedByX:              settings.ScreensOrderedByX,
@@ -351,6 +355,8 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	verticalRepeatApplied := false
 	cornerThirdRepeatApplied := false
 	sixthRepeatApplied := false
+	displayReplayApplied := false
+	displayReplaySub := ""
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -384,6 +390,18 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		if restoreByRepeat {
 			target = state.preMaxFrame
 			repeatedRestore = true
+		} else if replay, ok := s.displayMatchReplay(d, frame, ds, primary, idx, state); ok {
+			// Replays the last layout action on the destination display; the sub-position is recorded after apply.
+			target = replay.target
+			resultingAction = replay.action
+			displayReplaySub = replay.subPosition
+			displayReplayApplied = true
+			state.centerHalfCycleIndex = baseCycleIndex
+			state.halfCycleIndex = baseCycleIndex
+			state.cornerCycleIndex = baseCycleIndex
+			state.moveCycleIndex = baseCycleIndex
+			// The pre-maximize frame belongs to the source display.
+			state.preMaxValid = false
 		} else if preserveOK {
 			// As upstream, the preserved-axis result takes precedence over every repeat mode.
 			target = preserveTarget
@@ -610,6 +628,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
 	} else {
 		state.lastSubPosition = ""
+	}
+	if displayReplayApplied {
+		state.lastSubPosition = displayReplaySub
 	}
 	if idx < 0 {
 		s.states = append(s.states, state)

@@ -90,6 +90,11 @@ type SettingsSnapshot struct {
 	// cycle-monitor mode a repeated eligible action is reapplied instead of
 	// cycling. As upstream, it is disabled unless explicitly set to true.
 	TraverseSingleScreen bool `json:"traverseSingleScreen"`
+	// AttemptMatchOnNextPrevDisplay makes next-display, previous-display and the
+	// indexed display actions replay the window's last eligible layout action on
+	// the destination display, instead of the edge-preserving transfer. It is
+	// versioned-only and disabled unless explicitly set to true.
+	AttemptMatchOnNextPrevDisplay bool `json:"attemptMatchOnNextPrevDisplay"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -145,6 +150,7 @@ type settingsDocument struct {
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
 	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
+	AttemptMatchOnNextPrevDisplay    json.RawMessage `json:"attemptMatchOnNextPrevDisplay"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
@@ -368,6 +374,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.TraverseSingleScreen = value
+	}
+	if len(doc.AttemptMatchOnNextPrevDisplay) > 0 {
+		value, err := decodeBool("attemptMatchOnNextPrevDisplay", doc.AttemptMatchOnNextPrevDisplay)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.AttemptMatchOnNextPrevDisplay = value
 	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
