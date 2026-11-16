@@ -69,10 +69,12 @@ func performOneShotAction(action string, settings SettingsSnapshot, open func() 
 		return err
 	}
 	ds = applyScreenEdgeGaps(ds, primary, screenEdgeGapsFromSettings(settings))
-	target, err := newActionSession(settings).staticPlacement(window.Frame(), ds, primary, action)
+	session := newActionSession(settings)
+	target, err := session.staticPlacement(window.Frame(), ds, primary, action)
 	if err != nil {
 		return err
 	}
+	target = session.gapTarget(target, ds, primary, action)
 	return window.Apply(target)
 }
 

@@ -245,6 +245,12 @@ func Placement(window Rect, displays []Display, primary int, action string) (Rec
 }
 
 func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, action string, ordering int) (Rect, error) {
+	return placementWithScreenOrderingTolerance(window, displays, primary, action, ordering, displayMoveTolerance)
+}
+
+// placementWithScreenOrderingTolerance is PlacementWithScreenOrdering with the
+// display-transfer edge tolerance supplied by the caller.
+func placementWithScreenOrderingTolerance(window Rect, displays []Display, primary int, action string, ordering int, tolerance float64) (Rect, error) {
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
@@ -258,7 +264,7 @@ func PlacementWithScreenOrdering(window Rect, displays []Display, primary int, a
 	ordered := OrderedDisplaysByX(displays, ordering)
 	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
-		return transferPlacement(window, ordered, current, d)
+		return transferPlacementWithTolerance(window, ordered, current, d, tolerance)
 	}
 	return placeOn(window, ordered[current].Visible, d), nil
 }
@@ -797,6 +803,12 @@ func moveWindowResized(w, f Rect, direction string, fraction float64, centered b
 }
 
 func transferPlacement(window Rect, displays []Display, current int, d ActionDefinition) (Rect, error) {
+	return transferPlacementWithTolerance(window, displays, current, d, displayMoveTolerance)
+}
+
+// transferPlacementWithTolerance is transferPlacement with the edge tolerance
+// supplied by the caller.
+func transferPlacementWithTolerance(window Rect, displays []Display, current int, d ActionDefinition, tolerance float64) (Rect, error) {
 	ordered := displays
 	sourceIndex := current
 	if sourceIndex < 0 || sourceIndex >= len(ordered) {
@@ -821,7 +833,7 @@ func transferPlacement(window Rect, displays []Display, current int, d ActionDef
 	if len(ordered) < 2 {
 		return Rect{}, errors.New("display transfer requires at least two displays")
 	}
-	return transferRect(window, source.Visible, ordered[index].Visible, 4), nil
+	return transferRect(window, source.Visible, ordered[index].Visible, tolerance), nil
 }
 
 // transferRect ports Rectangle's edge-preserving per-axis display transfer:

@@ -123,27 +123,45 @@ type SettingsSnapshot struct {
 	// ScreenEdgeGapsOnMainScreenOnly applies the screen edge gaps only to the
 	// primary display. It is versioned-only and disabled unless set to true.
 	ScreenEdgeGapsOnMainScreenOnly bool `json:"screenEdgeGapsOnMainScreenOnly"`
+	// GapSize is the gap in points kept between windows and between windows
+	// and the screen edges for gap-eligible placements, as upstream's gapSize.
+	// It defaults to 0; zero and negative values disable gaps, and NaN or
+	// infinite values are rejected. It is versioned-only.
+	GapSize float64 `json:"gapSize"`
+	// SkipGapTopEdge leaves the top edge of gap-eligible placements flush
+	// when that edge is on the screen edge. It is versioned-only and disabled
+	// unless set to true.
+	SkipGapTopEdge bool `json:"skipGapTopEdge"`
+	// ApplyGapsToMaximize applies gapSize to maximize. As upstream, it is
+	// enabled unless explicitly set to false. It is versioned-only.
+	ApplyGapsToMaximize bool `json:"applyGapsToMaximize"`
+	// ApplyGapsToMaximizeHeight applies gapSize vertically to maximize-height.
+	// As upstream, it is enabled unless explicitly set to false. It is
+	// versioned-only.
+	ApplyGapsToMaximizeHeight bool `json:"applyGapsToMaximizeHeight"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
 // settings documents, as well as the listener's built-in configuration.
 func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
-		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
-		ShortcutPreset:          shortcutPresetGo,
-		SubsequentExecutionMode: SubsequentNone,
-		SelectedCycleSizes:      defaultCycleSizeBits,
-		SpecifiedWidth:          1680,
-		SpecifiedHeight:         1050,
-		WidthStepSize:           resizeWidthStep,
-		CascadeAllDeltaSize:     defaultCascadeDelta,
-		MinimumWindowWidth:      defaultMinimumWindowFraction,
-		MinimumWindowHeight:     defaultMinimumWindowFraction,
-		CurtainChangeSize:       true,
-		CenteredDirectionalMove: true,
-		AutoMaximize:            true,
-		ScreensOrderedByX:       screenOrderingYThenMinX,
-		DisabledApps:            []string{},
+		Shortcuts:                 []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
+		ShortcutPreset:            shortcutPresetGo,
+		SubsequentExecutionMode:   SubsequentNone,
+		SelectedCycleSizes:        defaultCycleSizeBits,
+		SpecifiedWidth:            1680,
+		SpecifiedHeight:           1050,
+		WidthStepSize:             resizeWidthStep,
+		CascadeAllDeltaSize:       defaultCascadeDelta,
+		MinimumWindowWidth:        defaultMinimumWindowFraction,
+		MinimumWindowHeight:       defaultMinimumWindowFraction,
+		CurtainChangeSize:         true,
+		CenteredDirectionalMove:   true,
+		AutoMaximize:              true,
+		ApplyGapsToMaximize:       true,
+		ApplyGapsToMaximizeHeight: true,
+		ScreensOrderedByX:         screenOrderingYThenMinX,
+		DisabledApps:              []string{},
 	}
 }
 
@@ -181,6 +199,10 @@ type settingsDocument struct {
 	ScreenEdgeGapLeft                json.RawMessage `json:"screenEdgeGapLeft"`
 	ScreenEdgeGapRight               json.RawMessage `json:"screenEdgeGapRight"`
 	ScreenEdgeGapsOnMainScreenOnly   json.RawMessage `json:"screenEdgeGapsOnMainScreenOnly"`
+	GapSize                          json.RawMessage `json:"gapSize"`
+	SkipGapTopEdge                   json.RawMessage `json:"skipGapTopEdge"`
+	ApplyGapsToMaximize              json.RawMessage `json:"applyGapsToMaximize"`
+	ApplyGapsToMaximizeHeight        json.RawMessage `json:"applyGapsToMaximizeHeight"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
 
@@ -458,6 +480,30 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.ScreenEdgeGapsOnMainScreenOnly = value
 	}
+	if len(doc.GapSize) > 0 {
+		value, err := decodeNumber("gapSize", doc.GapSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.GapSize = value
+	}
+	for _, flag := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *bool
+	}{
+		{"skipGapTopEdge", doc.SkipGapTopEdge, &settings.SkipGapTopEdge},
+		{"applyGapsToMaximize", doc.ApplyGapsToMaximize, &settings.ApplyGapsToMaximize},
+		{"applyGapsToMaximizeHeight", doc.ApplyGapsToMaximizeHeight, &settings.ApplyGapsToMaximizeHeight},
+	} {
+		if len(flag.raw) > 0 {
+			value, err := decodeBool(flag.name, flag.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*flag.field = value
+		}
+	}
 	if len(doc.DisabledApps) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.DisabledApps), []byte("null")) {
 			return SettingsSnapshot{}, fmt.Errorf("disabledApps must be an array of bundle identifiers")
@@ -639,7 +685,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"gapSize", settings.GapSize}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}

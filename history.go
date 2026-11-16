@@ -97,6 +97,16 @@ type actionSession struct {
 	// screenEdgeGaps. Settings reloads replace it through UpdateSettings.
 	edgeGaps             screenEdgeGaps
 	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
+	// gapSize is the window gap in points applied to gap-eligible placements
+	// (see gapTarget); zero or negative disables gaps. Settings reloads replace
+	// it through UpdateSettings.
+	gapSize        float64
+	skipGapTopEdge bool
+	// disableGapsOnMaximize and disableGapsOnMaximizeHeight are the inverses of
+	// the applyGapsToMaximize and applyGapsToMaximizeHeight settings, so a
+	// session built without settings keeps gaps on maximize and maximize-height.
+	disableGapsOnMaximize       bool
+	disableGapsOnMaximizeHeight bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -125,6 +135,10 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
 		edgeGaps:                       screenEdgeGapsFromSettings(settings),
+		gapSize:                        settings.GapSize,
+		skipGapTopEdge:                 settings.SkipGapTopEdge,
+		disableGapsOnMaximize:          !settings.ApplyGapsToMaximize,
+		disableGapsOnMaximizeHeight:    !settings.ApplyGapsToMaximizeHeight,
 		screensOrderedByX:              settings.ScreensOrderedByX,
 	}
 }
@@ -212,7 +226,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		}
 	}
 	if !ok || d.kind != kindSpecified {
-		return PlacementWithScreenOrdering(frame, ds, primary, action, s.screensOrderedByX)
+		return placementWithScreenOrderingTolerance(frame, ds, primary, action, s.screensOrderedByX, s.displayTolerance())
 	}
 	defaults := DefaultSettings()
 	width, height := s.specifiedWidth, s.specifiedHeight
@@ -619,6 +633,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				state.cornerSubValid = false
 			}
 		}
+	}
+	// Gaps apply to the final target of the resulting action; restores keep their recorded frame.
+	if action != "restore" && !repeatedRestore {
+		target = s.gapTarget(target, ds, primary, resultingAction)
 	}
 	if err := w.Apply(target); err != nil {
 		var constrained *constrainedPlacementError

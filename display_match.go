@@ -150,6 +150,12 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 // transfer applies unchanged. maximized reports that the result is a
 // maximize on dest, which the caller records as the window's last action.
 func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
+	return displayMoveRectWithTolerance(window, source, dest, centerAcross, attemptMatch, autoMaximize, lastWasMaximize, displayMoveTolerance)
+}
+
+// displayMoveRectWithTolerance is displayMoveRect with the deemed-maximized
+// edge tolerance supplied by the caller.
+func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool, tolerance float64) (target Rect, maximized bool, changed bool) {
 	if source.Width <= 0 || source.Height <= 0 || dest.Width <= 0 || dest.Height <= 0 {
 		return window, false, false
 	}
@@ -163,7 +169,7 @@ func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, auto
 			return centerOn(window, dest), false, true
 		}
 	}
-	if !autoMaximize && deemedMaximized(window, source, displayMoveTolerance) {
+	if !autoMaximize && deemedMaximized(window, source, tolerance) {
 		return centerOn(window, dest), false, true
 	}
 	return window, false, false
@@ -183,7 +189,7 @@ func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []D
 	if !ok {
 		return Rect{}, false, false
 	}
-	target, maximized, changed := displayMoveRect(frame, ordered[current].Visible, ordered[dest].Visible,
-		s.centerAcrossDisplays, s.attemptMatchOnNextPrevDisplay, !s.disableAutoMaximize, lastWasMaximize)
+	target, maximized, changed := displayMoveRectWithTolerance(frame, ordered[current].Visible, ordered[dest].Visible,
+		s.centerAcrossDisplays, s.attemptMatchOnNextPrevDisplay, !s.disableAutoMaximize, lastWasMaximize, s.displayTolerance())
 	return target, maximized, changed
 }

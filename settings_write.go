@@ -49,6 +49,10 @@ type versionedSettingsDocument struct {
 	ScreenEdgeGapLeft                float64                 `json:"screenEdgeGapLeft"`
 	ScreenEdgeGapRight               float64                 `json:"screenEdgeGapRight"`
 	ScreenEdgeGapsOnMainScreenOnly   bool                    `json:"screenEdgeGapsOnMainScreenOnly"`
+	GapSize                          float64                 `json:"gapSize"`
+	SkipGapTopEdge                   bool                    `json:"skipGapTopEdge"`
+	ApplyGapsToMaximize              bool                    `json:"applyGapsToMaximize"`
+	ApplyGapsToMaximizeHeight        bool                    `json:"applyGapsToMaximizeHeight"`
 	DisabledApps                     []string                `json:"disabledApps"`
 }
 
@@ -97,6 +101,10 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,
 		ScreenEdgeGapRight:               valid.ScreenEdgeGapRight,
 		ScreenEdgeGapsOnMainScreenOnly:   valid.ScreenEdgeGapsOnMainScreenOnly,
+		GapSize:                          valid.GapSize,
+		SkipGapTopEdge:                   valid.SkipGapTopEdge,
+		ApplyGapsToMaximize:              valid.ApplyGapsToMaximize,
+		ApplyGapsToMaximizeHeight:        valid.ApplyGapsToMaximizeHeight,
 		DisabledApps:                     valid.DisabledApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
