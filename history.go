@@ -92,8 +92,11 @@ type actionSession struct {
 	disabledApps        []string
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
-	cascadeDelta         float64
-	activeAppArrangement func(string, []string, float64) error
+	cascadeDelta float64
+	// edgeGaps insets each display's usable frame before any placement; see
+	// screenEdgeGaps. Settings reloads replace it through UpdateSettings.
+	edgeGaps             screenEdgeGaps
+	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -121,6 +124,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableAutoMaximize:            !settings.AutoMaximize,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
+		edgeGaps:                       screenEdgeGapsFromSettings(settings),
 		screensOrderedByX:              settings.ScreensOrderedByX,
 	}
 }
@@ -287,7 +291,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if s.activeAppArrangement == nil {
 				return fmt.Errorf("%s is unavailable in this session", action)
 			}
-			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta)
+			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
 		}
 	}
 	w, err := s.open()
@@ -382,6 +386,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			}
 			return err
 		}
+		ds = applyScreenEdgeGaps(ds, primary, s.edgeGaps)
 		if len(ds) == 0 {
 			if idx < 0 {
 				state.window.Close()

@@ -44,6 +44,11 @@ type versionedSettingsDocument struct {
 	CenterAcrossDisplays             bool                    `json:"centerAcrossDisplays"`
 	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
+	ScreenEdgeGapTop                 float64                 `json:"screenEdgeGapTop"`
+	ScreenEdgeGapBottom              float64                 `json:"screenEdgeGapBottom"`
+	ScreenEdgeGapLeft                float64                 `json:"screenEdgeGapLeft"`
+	ScreenEdgeGapRight               float64                 `json:"screenEdgeGapRight"`
+	ScreenEdgeGapsOnMainScreenOnly   bool                    `json:"screenEdgeGapsOnMainScreenOnly"`
 	DisabledApps                     []string                `json:"disabledApps"`
 }
 
@@ -87,6 +92,11 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CenterAcrossDisplays:             valid.CenterAcrossDisplays,
 		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
+		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,
+		ScreenEdgeGapBottom:              valid.ScreenEdgeGapBottom,
+		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,
+		ScreenEdgeGapRight:               valid.ScreenEdgeGapRight,
+		ScreenEdgeGapsOnMainScreenOnly:   valid.ScreenEdgeGapsOnMainScreenOnly,
 		DisabledApps:                     valid.DisabledApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")

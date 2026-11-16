@@ -2148,7 +2148,7 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	session.states = []*historyState{state}
 	var routedActions []string
 	var routedPolicies [][]string
-	session.activeAppArrangement = func(action string, disabledApps []string, _ float64) error {
+	session.activeAppArrangement = func(action string, disabledApps []string, _ float64, _ screenEdgeGaps) error {
 		routedActions = append(routedActions, action)
 		routedPolicies = append(routedPolicies, append([]string(nil), disabledApps...))
 		return nil
@@ -2207,7 +2207,7 @@ func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
 		{Frame: Rect{X: 0, Y: -50, Width: 100, Height: 50}, Visible: Rect{X: 0, Y: -40, Width: 100, Height: 40}},
 	}
 	settings := DefaultSettings()
-	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil }, nil)
+	err := performTileActiveApp(settings.DisabledApps, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2232,7 +2232,7 @@ func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
 	settings := DefaultSettings()
 	settings.DisabledApps = []string{"com.example.blocked"}
 	displayCalls := 0
-	err := performTileActiveApp(settings.DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performTileActiveApp(settings.DisabledApps, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
@@ -2303,7 +2303,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"focused": state}, next: []string{"focused", "focused"}, displayList: singleDisplay}
 	session := newFakeSession(backend, false)
 	called := 0
-	session.activeAppArrangement = func(_ string, _ []string, _ float64) error {
+	session.activeAppArrangement = func(_ string, _ []string, _ float64, _ screenEdgeGaps) error {
 		called++
 		state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}
 		return nil
@@ -2331,7 +2331,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
 	s := newActionSession(DefaultSettings())
 	calls := 0
-	s.activeAppArrangement = func(_ string, _ []string, _ float64) error { calls++; return nil }
+	s.activeAppArrangement = func(_ string, _ []string, _ float64, _ screenEdgeGaps) error { calls++; return nil }
 	if err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"}); err != nil || calls != 1 {
 		t.Fatalf("shortcut: calls=%d err=%v", calls, err)
 	}
@@ -2347,7 +2347,7 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	focusState.bundleID, focusState.bundleAvailable = "com.example.editor", true
 	focus := &fakeWindow{state: focusState, snapshot: focusState.frame, applicationWindows: []historyWindow{child}, enumerationErr: errors.New("application stopped responding")}
 	displayCalls := 0
-	err := performTileActiveApp(DefaultSettings().DisabledApps, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performTileActiveApp(DefaultSettings().DisabledApps, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
@@ -2409,7 +2409,7 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 func TestCascadeActiveAppUsesFocusedIdentityAndIsCatalogueAction(t *testing.T) {
 	var gotAction string
 	s := newActionSession(DefaultSettings())
-	s.activeAppArrangement = func(action string, _ []string, _ float64) error { gotAction = action; return nil }
+	s.activeAppArrangement = func(action string, _ []string, _ float64, _ screenEdgeGaps) error { gotAction = action; return nil }
 	if err := s.Perform("cascade-active-app"); err != nil || gotAction != "cascade-active-app" {
 		t.Fatalf("dispatch action=%q err=%v", gotAction, err)
 	}
@@ -2426,7 +2426,7 @@ func TestCascadeActiveAppExclusionBeforeEnumeration(t *testing.T) {
 	state.bundleID, state.bundleAvailable = "com.example.blocked", true
 	focus := &fakeWindow{state: state, snapshot: state.frame}
 	displayCalls := 0
-	err := performActiveAppMultiWindow("cascade-active-app", []string{"com.example.blocked"}, 30, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performActiveAppMultiWindow("cascade-active-app", []string{"com.example.blocked"}, 30, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
@@ -2499,7 +2499,7 @@ func TestCascadeActiveAppConfiguredDeltaReachesPlanner(t *testing.T) {
 	displays := []Display{{Frame: bounds, Visible: bounds}}
 	states, windows := cascadeTestWindows()
 	focus := &fakeWindow{state: states[0], snapshot: states[0].frame, applicationWindows: windows}
-	err := performActiveAppMultiWindow("cascade-active-app", nil, cascadeDelta(50), func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performActiveAppMultiWindow("cascade-active-app", nil, cascadeDelta(50), screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		return displays, 0, nil
 	}, nil)
 	if err != nil {
@@ -2512,7 +2512,7 @@ func TestCascadeActiveAppConfiguredDeltaReachesPlanner(t *testing.T) {
 	settings.CascadeAllDeltaSize = 50
 	session := newActionSession(settings)
 	var gotDelta float64
-	session.activeAppArrangement = func(_ string, _ []string, delta float64) error { gotDelta = delta; return nil }
+	session.activeAppArrangement = func(_ string, _ []string, delta float64, _ screenEdgeGaps) error { gotDelta = delta; return nil }
 	if err := session.Perform("cascade-active-app"); err != nil || gotDelta != 50 {
 		t.Fatalf("configured delta = %v, err=%v; want 50", gotDelta, err)
 	}

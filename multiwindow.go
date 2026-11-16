@@ -22,8 +22,8 @@ func cascadeDelta(configured float64) float64 {
 	return configured
 }
 
-func performTileActiveApp(disabledApps []string, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
-	return performActiveAppMultiWindow("tile-active-app", disabledApps, defaultCascadeDelta, open, getDisplays, applied)
+func performTileActiveApp(disabledApps []string, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+	return performActiveAppMultiWindow("tile-active-app", disabledApps, defaultCascadeDelta, gaps, open, getDisplays, applied)
 }
 
 func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
@@ -34,7 +34,8 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 // Enumeration is anchored to the focused window's process, and exclusions are
 // evaluated before asking the native backend to enumerate child windows.
 // cascadeDelta is the cascade-active-app offset in points (see cascadeDelta).
-func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDelta float64, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+// gaps insets each display's usable frame before the layout is planned.
+func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	focused, err := open()
 	if err != nil {
 		return err
@@ -51,6 +52,7 @@ func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDe
 	if err != nil {
 		return err
 	}
+	displays = applyScreenEdgeGaps(displays, primary, gaps)
 	if len(displays) == 0 {
 		return errNoDisplays
 	}
