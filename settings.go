@@ -95,6 +95,16 @@ type SettingsSnapshot struct {
 	// the destination display, instead of the edge-preserving transfer. It is
 	// versioned-only and disabled unless explicitly set to true.
 	AttemptMatchOnNextPrevDisplay bool `json:"attemptMatchOnNextPrevDisplay"`
+	// CenterAcrossDisplays makes next-display, previous-display and the indexed
+	// display actions center the window on the destination (or maximize it when
+	// the last action was a maximize and AutoMaximize is on) instead of the
+	// edge-preserving transfer. It is versioned-only and disabled unless
+	// explicitly set to true.
+	CenterAcrossDisplays bool `json:"centerAcrossDisplays"`
+	// AutoMaximize keeps a window that touches all edges of its display
+	// maximized on the destination display, and chains maximize across repeated
+	// display moves. It is versioned-only and enabled unless explicitly set to false.
+	AutoMaximize bool `json:"autoMaximize"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -120,6 +130,7 @@ func DefaultSettings() SettingsSnapshot {
 		MinimumWindowHeight:     defaultMinimumWindowFraction,
 		CurtainChangeSize:       true,
 		CenteredDirectionalMove: true,
+		AutoMaximize:            true,
 		ScreensOrderedByX:       screenOrderingYThenMinX,
 		DisabledApps:            []string{},
 	}
@@ -151,6 +162,8 @@ type settingsDocument struct {
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
 	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    json.RawMessage `json:"attemptMatchOnNextPrevDisplay"`
+	CenterAcrossDisplays             json.RawMessage `json:"centerAcrossDisplays"`
+	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
@@ -381,6 +394,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.AttemptMatchOnNextPrevDisplay = value
+	}
+	if len(doc.CenterAcrossDisplays) > 0 {
+		value, err := decodeBool("centerAcrossDisplays", doc.CenterAcrossDisplays)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CenterAcrossDisplays = value
+	}
+	if len(doc.AutoMaximize) > 0 {
+		value, err := decodeBool("autoMaximize", doc.AutoMaximize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.AutoMaximize = value
 	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {

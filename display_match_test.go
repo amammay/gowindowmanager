@@ -316,3 +316,461 @@ func TestDisplayMatchSettingDecoding(t *testing.T) {
 		}
 	})
 }
+
+// moveConfig selects the display-move settings for a fake session.
+type moveConfig struct {
+	centerAcross, attemptMatch, noAutoMaximize bool
+}
+
+// moveSession builds a fake listener session with one window on ds.
+func moveSession(cfg moveConfig, ds []Display, window Rect, presses int) (*actionSession, *fakeWindowState) {
+	w := fakeState("w", window)
+	next := make([]string, presses)
+	for i := range next {
+		next[i] = "w"
+	}
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: ds}
+	s := newFakeSession(b, false)
+	s.screensOrderedByX = screenOrderingYThenMinX
+	s.centerAcrossDisplays = cfg.centerAcross
+	s.attemptMatchOnNextPrevDisplay = cfg.attemptMatch
+	s.disableAutoMaximize = cfg.noAutoMaximize
+	s.almostMaximizeWidth, s.almostMaximizeHeight = .8, .8
+	return s, w
+}
+
+// movePress runs actions on a fresh session and returns the frame after each, failing on any error.
+func movePress(t *testing.T, cfg moveConfig, ds []Display, window Rect, actions ...string) []Rect {
+	t.Helper()
+	s, w := moveSession(cfg, ds, window, len(actions))
+	defer s.Close()
+	frames := make([]Rect, 0, len(actions))
+	for i, a := range actions {
+		if err := s.Perform(a); err != nil {
+			t.Fatalf("%s step %d: %v", a, i+1, err)
+		}
+		frames = append(frames, w.frame)
+	}
+	return frames
+}
+
+func TestCenterOnFitsExceedsAndRounds(t *testing.T) {
+	dest := Rect{0, 0, 300, 200}
+	cases := []struct {
+		name   string
+		window Rect
+		dest   Rect
+		want   Rect
+	}{
+		{"fits", Rect{0, 0, 100, 100}, dest, Rect{100, 50, 100, 100}},
+		{"exceeds one axis", Rect{0, 0, 400, 100}, dest, Rect{0, 50, 300, 100}},
+		{"exceeds both is destination", Rect{0, 0, 500, 500}, Rect{10, 20, 300, 200}, Rect{10, 20, 300, 200}},
+		{"odd difference rounds half up", Rect{0, 0, 101, 101}, dest, Rect{100, 50, 101, 101}},
+		{"odd difference rounds up on dest", Rect{0, 0, 100, 100}, Rect{0, 0, 301, 301}, Rect{101, 101, 100, 100}},
+		{"non-zero origins", Rect{5, 5, 100, 100}, Rect{1000, -200, 300, 200}, Rect{1100, -150, 100, 100}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := centerOn(tc.window, tc.dest); got != tc.want {
+				t.Fatalf("centerOn(%+v, %+v) = %+v; want %+v", tc.window, tc.dest, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRelativeOnMapsProportionallyAcrossSizes(t *testing.T) {
+	source, dest := matchDisplays[0].Visible, matchDisplays[2].Visible
+	got := relativeOn(Rect{-150, 100, 250, 200}, source, dest)
+	if want := (Rect{2520, 90, 320, 180}); got != want {
+		t.Fatalf("relativeOn = %+v; want %+v", got, want)
+	}
+}
+
+func TestRelativeOnClampsEachEdge(t *testing.T) {
+	source, dest := matchDisplays[0].Visible, matchDisplays[1].Visible
+	cases := []struct {
+		name   string
+		window Rect
+		want   Rect
+	}{
+		{"right edge shifts left", Rect{350, 100, 500, 200}, Rect{1400, 112.5, 800, 225}},
+		{"left edge sets dest origin", Rect{-650, 100, 250, 200}, Rect{600, 112.5, 400, 225}},
+		{"bottom edge shifts up", Rect{-150, 600, 250, 300}, Rect{1000, 562.5, 400, 337.5}},
+		{"top edge sets dest origin", Rect{-150, -100, 250, 200}, Rect{1000, 0, 400, 225}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := relativeOn(tc.window, source, dest); got != tc.want {
+				t.Fatalf("relativeOn(%+v) = %+v; want %+v", tc.window, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRelativeOnZeroSourceReturnsWindow(t *testing.T) {
+	window := Rect{10, 10, 100, 100}
+	for _, source := range []Rect{{0, 0, 0, 800}, {0, 0, 1000, 0}} {
+		if got := relativeOn(window, source, matchDisplays[1].Visible); got != window {
+			t.Fatalf("relativeOn with source %+v = %+v; want window unchanged", source, got)
+		}
+	}
+}
+
+func TestDisplayMoveRectDecisions(t *testing.T) {
+	source, dest := matchDisplays[0].Visible, matchDisplays[1].Visible
+	maximized := source
+	ordinary := Rect{10, 10, 100, 100}
+	cases := []struct {
+		name                                    string
+		window                                  Rect
+		centerAcross, attempt, autoMax, lastMax bool
+		wantTarget                              Rect
+		wantMaximized, wantChanged              bool
+	}{
+		{"defaults leave ordinary transfer", ordinary, false, false, true, false, Rect{}, false, false},
+		{"defaults leave maximized transfer", maximized, false, false, true, false, Rect{}, false, false},
+		{"no auto-maximize centers maximized", maximized, false, false, false, false, Rect{900, 50, 1000, 800}, false, true},
+		{"no auto-maximize leaves ordinary", ordinary, false, false, false, false, Rect{}, false, false},
+		{"center across centers", ordinary, true, false, true, false, Rect{1350, 400, 100, 100}, false, true},
+		{"center across maximize chain", ordinary, true, false, true, true, dest, true, true},
+		{"center across chain without auto-maximize", ordinary, true, false, false, true, Rect{1350, 400, 100, 100}, false, true},
+		{"center across relative when attempt", Rect{-150, 100, 250, 200}, true, true, true, false, Rect{1000, 112.5, 400, 225}, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			target, maxed, changed := displayMoveRect(tc.window, source, dest, tc.centerAcross, tc.attempt, tc.autoMax, tc.lastMax)
+			if changed != tc.wantChanged || maxed != tc.wantMaximized {
+				t.Fatalf("changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
+			}
+			if changed && target != tc.wantTarget {
+				t.Fatalf("target = %+v; want %+v", target, tc.wantTarget)
+			}
+		})
+	}
+}
+
+func TestDisplayMoveDefaultsUnchanged(t *testing.T) {
+	ordinary := Rect{10, 10, 100, 100}
+	edgeDocked := Rect{-400, 100, 500, 400}
+	for _, window := range []Rect{ordinary, edgeDocked} {
+		got := movePress(t, moveConfig{}, matchDisplays, window, "next-display")
+		if want := mustPlacement(t, window, matchDisplays, "next-display"); got[0] != want {
+			t.Fatalf("defaults next-display from %+v = %+v; want %+v", window, got[0], want)
+		}
+	}
+	maxed := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize")
+	got := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize", "next-display")
+	if want := mustPlacement(t, maxed[0], matchDisplays, "next-display"); got[1] != want {
+		t.Fatalf("defaults maximized next-display = %+v; want %+v", got[1], want)
+	}
+	s, _ := moveSession(moveConfig{}, matchDisplays, ordinary, 1)
+	defer s.Close()
+	if err := s.Perform("next-display"); err != nil {
+		t.Fatal(err)
+	}
+	if last := s.states[0].lastAction; last != "next-display" {
+		t.Fatalf("defaults recorded last action %q; want next-display", last)
+	}
+}
+
+func TestDisplayMoveNoAutoMaximizeCentersMaximizedWindow(t *testing.T) {
+	cfg := moveConfig{noAutoMaximize: true}
+	ordinary := Rect{10, 10, 100, 100}
+	got := movePress(t, cfg, matchDisplays, ordinary, "maximize", "next-display", "maximize", "next-display")
+	expectMatchFrames(t, got, []Rect{
+		{-400, 0, 1000, 800},
+		{900, 50, 1000, 800},
+		{600, 0, 1600, 900},
+		{2200, 0, 1280, 720},
+	})
+	// An ordinary window keeps the edge-preserving transfer.
+	want := mustPlacement(t, ordinary, matchDisplays, "next-display")
+	if got := movePress(t, cfg, matchDisplays, ordinary, "next-display"); got[0] != want {
+		t.Fatalf("no auto-maximize ordinary next-display = %+v; want %+v", got[0], want)
+	}
+}
+
+func TestDisplayMoveCenterAcrossCentersOrdinaryWindow(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	ordinary := Rect{10, 10, 100, 100}
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, ordinary, "next-display"), []Rect{{1350, 400, 100, 100}})
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, ordinary, "display-two"), []Rect{{1350, 400, 100, 100}})
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, ordinary, "display-three"), []Rect{{2790, 310, 100, 100}})
+}
+
+func TestDisplayMoveCenterAcrossMaximizeChains(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	s, w := moveSession(cfg, matchDisplays, Rect{10, 10, 100, 100}, 3)
+	defer s.Close()
+	for _, a := range []string{"maximize", "next-display"} {
+		if err := s.Perform(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.frame != (Rect{600, 0, 1600, 900}) {
+		t.Fatalf("after maximize and next-display frame = %+v; want destination visible frame", w.frame)
+	}
+	if last := s.states[0].lastAction; last != "maximize" {
+		t.Fatalf("recorded last action = %q; want maximize", last)
+	}
+	if err := s.Perform("next-display"); err != nil {
+		t.Fatal(err)
+	}
+	if w.frame != (Rect{2200, 0, 1280, 720}) {
+		t.Fatalf("second next-display frame = %+v; want third display visible frame", w.frame)
+	}
+	if last := s.states[0].lastAction; last != "maximize" {
+		t.Fatalf("recorded last action after second move = %q; want maximize", last)
+	}
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, Rect{10, 10, 100, 100}, "maximize", "display-three"), []Rect{
+		{-400, 0, 1000, 800},
+		{2200, 0, 1280, 720},
+	})
+}
+
+func TestDisplayMoveCenterAcrossWithoutAutoMaximizeCenters(t *testing.T) {
+	cfg := moveConfig{centerAcross: true, noAutoMaximize: true}
+	got := movePress(t, cfg, matchDisplays, Rect{10, 10, 100, 100}, "maximize", "next-display", "next-display")
+	expectMatchFrames(t, got, []Rect{
+		{-400, 0, 1000, 800},
+		{900, 50, 1000, 800},
+		{2340, 0, 1000, 720},
+	})
+}
+
+func TestDisplayMoveCenterAcrossUntrackedMaximizedLookingWindowCenters(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	got := movePress(t, cfg, matchDisplays, Rect{-400, 0, 1000, 800}, "next-display")
+	expectMatchFrames(t, got, []Rect{{900, 50, 1000, 800}})
+}
+
+func TestDisplayMoveCenterAcrossIndexedChainsMaximize(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	got := movePress(t, cfg, matchDisplays, Rect{10, 10, 100, 100}, "maximize", "display-two", "display-three")
+	expectMatchFrames(t, got, []Rect{
+		{-400, 0, 1000, 800},
+		{600, 0, 1600, 900},
+		{2200, 0, 1280, 720},
+	})
+}
+
+func TestDisplayMoveCenterAcrossReplayStillWins(t *testing.T) {
+	cfg := moveConfig{centerAcross: true, attemptMatch: true}
+	window := Rect{10, 10, 100, 100}
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, window, "left-half", "next-display"), []Rect{
+		{-400, 0, 500, 800},
+		{600, 0, 800, 900},
+	})
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, window, "maximize", "next-display", "display-three"), []Rect{
+		{-400, 0, 1000, 800},
+		{600, 0, 1600, 900},
+		{2200, 0, 1280, 720},
+	})
+}
+
+func TestDisplayMoveCenterAcrossAttemptFallsBackToRelative(t *testing.T) {
+	cfg := moveConfig{centerAcross: true, attemptMatch: true}
+	moved := Rect{-150, 100, 250, 200}
+	expectMatchFrames(t, movePress(t, cfg, matchDisplays, moved, "next-display"), []Rect{{1000, 112.5, 400, 225}})
+	got := performMatchWithConfig(t, cfg, matchDisplays, Rect{10, 10, 100, 100}, []matchStep{
+		{action: "left-half"},
+		{action: "next-display", external: &moved},
+	})
+	expectMatchFrames(t, got, []Rect{{-400, 0, 500, 800}, {1000, 112.5, 400, 225}})
+}
+
+func performMatchWithConfig(t *testing.T, cfg moveConfig, ds []Display, window Rect, steps []matchStep) []Rect {
+	t.Helper()
+	s, w := moveSession(cfg, ds, window, len(steps))
+	defer s.Close()
+	frames := make([]Rect, 0, len(steps))
+	for i, step := range steps {
+		if step.external != nil {
+			w.frame = *step.external
+		}
+		if err := s.Perform(step.action); err != nil {
+			t.Fatalf("%s step %d: %v", step.action, i+1, err)
+		}
+		frames = append(frames, w.frame)
+	}
+	return frames
+}
+
+func TestDisplayMoveCenterAcrossFailedApplyLeavesHistory(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	s, w := moveSession(cfg, matchDisplays, Rect{10, 10, 100, 100}, 4)
+	defer s.Close()
+	if err := s.Perform("maximize"); err != nil {
+		t.Fatal(err)
+	}
+	before := w.frame
+	w.applyErr = errors.New("simulated apply failure")
+	if err := s.Perform("next-display"); err == nil {
+		t.Fatal("next-display succeeded; want apply error")
+	}
+	if w.frame != before {
+		t.Fatalf("failed centered move changed window to %+v", w.frame)
+	}
+	if last := s.states[0].lastAction; last != "maximize" {
+		t.Fatalf("failed move recorded last action %q; want maximize", last)
+	}
+	w.applyErr = nil
+	if err := s.Perform("next-display"); err != nil {
+		t.Fatal(err)
+	}
+	if w.frame != (Rect{600, 0, 1600, 900}) {
+		t.Fatalf("retried next-display frame = %+v; want destination visible frame", w.frame)
+	}
+}
+
+func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
+	cfg := moveConfig{centerAcross: true}
+	window := Rect{10, 10, 100, 100}
+	single := matchDisplays[:1]
+	s, w := moveSession(cfg, single, window, 2)
+	defer s.Close()
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Perform("next-display")
+	if err == nil || !strings.Contains(err.Error(), "at least two displays") {
+		t.Fatalf("single-display next-display error = %v; want transfer error", err)
+	}
+	if w.frame != (Rect{-400, 0, 500, 800}) {
+		t.Fatalf("single-display frame changed to %+v", w.frame)
+	}
+
+	today, todayErrs := runMatchSteps(t, false, SubsequentNone, matchDisplays, window, []matchStep{{action: "left-half"}, {action: "display-one"}})
+	s2, w2 := moveSession(cfg, matchDisplays, window, 2)
+	defer s2.Close()
+	if err := s2.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s2.Perform("display-one"); err != nil || todayErrs[1] != nil {
+		t.Fatalf("same-display display-one errors: got %v, today %v", err, todayErrs[1])
+	}
+	if w2.frame != today[1] {
+		t.Fatalf("same-display display-one = %+v; want today's %+v", w2.frame, today[1])
+	}
+}
+
+func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
+	window := Rect{10, 10, 100, 100}
+	centered := DefaultSettings()
+	centered.CenterAcrossDisplays = true
+	for _, tc := range []struct {
+		name     string
+		settings SettingsSnapshot
+		window   Rect
+		want     Rect
+	}{
+		{"center across centers on destination", centered, window, Rect{1350, 400, 100, 100}},
+		{"defaults keep ordinary transfer", DefaultSettings(), window, mustPlacement(t, window, matchDisplays, "next-display")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", tc.window)}, next: []string{"w"}, displayList: matchDisplays}
+			if err := performOneShotAction("next-display", tc.settings, b.open, b.displays); err != nil {
+				t.Fatal(err)
+			}
+			if got := b.states["w"].frame; got != tc.want {
+				t.Fatalf("one-shot next-display = %+v; want %+v", got, tc.want)
+			}
+		})
+	}
+	noAuto := DefaultSettings()
+	noAuto.AutoMaximize = false
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{-400, 0, 1000, 800})}, next: []string{"w"}, displayList: matchDisplays}
+	if err := performOneShotAction("next-display", noAuto, b.open, b.displays); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.states["w"].frame; got != (Rect{900, 50, 1000, 800}) {
+		t.Fatalf("one-shot maximized next-display with autoMaximize off = %+v; want centered", got)
+	}
+}
+
+func TestDisplayMoveSettingDecoding(t *testing.T) {
+	t.Run("centerAcrossDisplays omitted defaults to false", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CenterAcrossDisplays || DefaultSettings().CenterAcrossDisplays {
+			t.Fatal("centerAcrossDisplays defaulted to true; want false")
+		}
+	})
+	t.Run("autoMaximize omitted defaults to true", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.AutoMaximize || !DefaultSettings().AutoMaximize {
+			t.Fatal("autoMaximize defaulted to false; want true")
+		}
+	})
+	t.Run("explicit values accepted", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":true,"autoMaximize":false}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CenterAcrossDisplays || got.AutoMaximize {
+			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want true and false", got.CenterAcrossDisplays, got.AutoMaximize)
+		}
+		got, err = DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":false,"autoMaximize":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CenterAcrossDisplays || !got.AutoMaximize {
+			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want false and true", got.CenterAcrossDisplays, got.AutoMaximize)
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, key := range []string{"centerAcrossDisplays", "autoMaximize"} {
+			for _, value := range []string{`null`, `"yes"`, `1`} {
+				input := `{"version":1,"` + key + `":` + value + `}`
+				_, err := DecodeSettings(strings.NewReader(input))
+				if err == nil || !strings.Contains(err.Error(), key) {
+					t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+				}
+			}
+		}
+	})
+	t.Run("legacy documents containing the keys are rejected", func(t *testing.T) {
+		for _, key := range []string{"centerAcrossDisplays", "autoMaximize"} {
+			if _, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`)); err == nil {
+				t.Fatalf("legacy %s succeeded; want legacy rejection", key)
+			}
+		}
+	})
+	t.Run("encode round-trip preserves non-default values", func(t *testing.T) {
+		settings := DefaultSettings()
+		settings.CenterAcrossDisplays = true
+		settings.AutoMaximize = false
+		data, err := EncodeSettings(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := DecodeSettings(strings.NewReader(string(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.CenterAcrossDisplays || got.AutoMaximize {
+			t.Fatalf("round-trip centerAcrossDisplays=%v autoMaximize=%v; want true and false: %s", got.CenterAcrossDisplays, got.AutoMaximize, data)
+		}
+	})
+	t.Run("session reload applies both settings", func(t *testing.T) {
+		settings := DefaultSettings()
+		session := newActionSession(settings)
+		if session.centerAcrossDisplays || session.disableAutoMaximize {
+			t.Fatal("default session has centerAcrossDisplays or disabled autoMaximize")
+		}
+		settings.CenterAcrossDisplays = true
+		settings.AutoMaximize = false
+		session.UpdateSettings(settings)
+		if !session.centerAcrossDisplays || !session.disableAutoMaximize {
+			t.Fatal("UpdateSettings did not apply both settings")
+		}
+		if zero := (&actionSession{}); zero.centerAcrossDisplays || zero.disableAutoMaximize {
+			t.Fatal("zero-value session should keep centering off and auto-maximize on")
+		}
+	})
+}

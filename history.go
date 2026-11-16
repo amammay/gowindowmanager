@@ -81,8 +81,15 @@ type actionSession struct {
 	// attemptMatchOnNextPrevDisplay makes display-transfer actions replay the
 	// last eligible layout action on the destination display; it defaults to false.
 	attemptMatchOnNextPrevDisplay bool
-	screensOrderedByX             int
-	disabledApps                  []string
+	// centerAcrossDisplays makes display-transfer actions center the window on
+	// the destination, or relative-match or maximize it, instead of the
+	// edge-preserving transfer; it defaults to false.
+	centerAcrossDisplays bool
+	// disableAutoMaximize is the inverse of the autoMaximize setting, so a
+	// session built without settings keeps auto-maximize enabled.
+	disableAutoMaximize bool
+	screensOrderedByX   int
+	disabledApps        []string
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
 	cascadeDelta         float64
@@ -110,6 +117,8 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
 		traverseSingleScreen:           settings.TraverseSingleScreen,
 		attemptMatchOnNextPrevDisplay:  settings.AttemptMatchOnNextPrevDisplay,
+		centerAcrossDisplays:           settings.CenterAcrossDisplays,
+		disableAutoMaximize:            !settings.AutoMaximize,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
 		screensOrderedByX:              settings.ScreensOrderedByX,
@@ -163,6 +172,11 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 // setting.
 func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
 	d, ok := LookupAction(action)
+	if ok && (d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex) {
+		if target, _, moved := s.displayMoveTarget(d, frame, ds, primary, false); moved {
+			return target, nil
+		}
+	}
 	if ok && d.kind == kindAlmostMax {
 		return almostMaximizeRect(s.selectedVisibleFrame(frame, ds, primary), s.almostMaximizeWidth, s.almostMaximizeHeight), nil
 	}
@@ -401,6 +415,17 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			state.cornerCycleIndex = baseCycleIndex
 			state.moveCycleIndex = baseCycleIndex
 			// The pre-maximize frame belongs to the source display.
+			state.preMaxValid = false
+		} else if moveTarget, moveMaximized, moved := s.displayMoveTarget(d, frame, ds, primary, idx >= 0 && sameFrame(frame, state.lastFrame) && state.lastAction == "maximize"); moved {
+			// Centers, relative-matches or maximizes on the destination; the ordinary transfer applies otherwise.
+			target = moveTarget
+			if moveMaximized {
+				resultingAction = "maximize"
+			}
+			state.centerHalfCycleIndex = baseCycleIndex
+			state.halfCycleIndex = baseCycleIndex
+			state.cornerCycleIndex = baseCycleIndex
+			state.moveCycleIndex = baseCycleIndex
 			state.preMaxValid = false
 		} else if preserveOK {
 			// As upstream, the preserved-axis result takes precedence over every repeat mode.

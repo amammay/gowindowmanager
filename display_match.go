@@ -94,3 +94,96 @@ func (s *actionSession) displayMatchReplay(d ActionDefinition, frame Rect, ds []
 		subPosition: displayReplaySubPosition(s.subsequentExecutionMode, last.Name),
 	}, true
 }
+
+// displayMoveTolerance is the edge tolerance transferPlacement passes to transferRect.
+const displayMoveTolerance = 4
+
+// centerOn centers window on dest at its own size, spanning dest on any axis
+// the window exceeds. It is upstream CenterCalculation, which centerExisting
+// already implements identically (including rounding and oversize handling).
+func centerOn(window, dest Rect) Rect {
+	return centerExisting(window, dest)
+}
+
+// relativeOn maps window from source onto dest proportionally, as upstream
+// relativePositionedRect does. The mapped rectangle is shifted left or up to
+// fit inside dest, then clamped to dest's leading edges. A source without
+// positive size returns window unchanged.
+func relativeOn(window, source, dest Rect) Rect {
+	if source.Width <= 0 || source.Height <= 0 {
+		return window
+	}
+	x := dest.X + (window.X-source.X)/source.Width*dest.Width
+	y := dest.Y + (window.Y-source.Y)/source.Height*dest.Height
+	w := window.Width / source.Width * dest.Width
+	h := window.Height / source.Height * dest.Height
+	if x+w > dest.maxX() {
+		x = dest.maxX() - w
+	}
+	if x < dest.X {
+		x = dest.X
+	}
+	if y+h > dest.maxY() {
+		y = dest.maxY() - h
+	}
+	if y < dest.Y {
+		y = dest.Y
+	}
+	return Rect{x, y, w, h}
+}
+
+// deemedMaximized reports whether window touches both edges of source on both
+// axes within tolerance, using the same test transferAxis applies.
+func deemedMaximized(window, source Rect, tolerance float64) bool {
+	return touchesBothEdges(window.X, window.Width, source.X, source.Width, tolerance) &&
+		touchesBothEdges(window.Y, window.Height, source.Y, source.Height, tolerance)
+}
+
+func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
+	start := pos - src
+	end := src + srcSize - (pos + size)
+	return start <= tol && end <= tol
+}
+
+// displayMoveRect decides the placement of a display-transfer action whose
+// replay does not apply. changed=false means the ordinary edge-preserving
+// transfer applies unchanged. maximized reports that the result is a
+// maximize on dest, which the caller records as the window's last action.
+func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
+	if source.Width <= 0 || source.Height <= 0 || dest.Width <= 0 || dest.Height <= 0 {
+		return window, false, false
+	}
+	if centerAcross {
+		switch {
+		case attemptMatch:
+			return relativeOn(window, source, dest), false, true
+		case lastWasMaximize && autoMaximize:
+			return dest, true, true
+		default:
+			return centerOn(window, dest), false, true
+		}
+	}
+	if !autoMaximize && deemedMaximized(window, source, displayMoveTolerance) {
+		return centerOn(window, dest), false, true
+	}
+	return window, false, false
+}
+
+// displayMoveTarget resolves the destination of a display-transfer action and
+// applies displayMoveRect to it. ok is false unless a valid destination on a
+// different display exists and the rules change the placement; the caller then
+// uses the ordinary transfer or its error. It does not change state.
+func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []Display, primary int, lastWasMaximize bool) (target Rect, maximized, ok bool) {
+	if len(ds) == 0 {
+		return Rect{}, false, false
+	}
+	ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
+	current := orderedDisplayIndex(ds, ordered, BestDisplay(frame, ds, primary))
+	dest, ok := displayMatchDestination(d, current, len(ordered))
+	if !ok {
+		return Rect{}, false, false
+	}
+	target, maximized, changed := displayMoveRect(frame, ordered[current].Visible, ordered[dest].Visible,
+		s.centerAcrossDisplays, s.attemptMatchOnNextPrevDisplay, !s.disableAutoMaximize, lastWasMaximize)
+	return target, maximized, changed
+}
