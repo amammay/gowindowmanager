@@ -128,6 +128,27 @@ func TestPlanCascadeActiveAppRejectsInvalidOffsetAndFirstFrame(t *testing.T) {
 	}
 }
 
+func TestPlanCascadeActiveAppAllAnchorQuadrants(t *testing.T) {
+	bounds := Rect{X: -100, Y: -100, Width: 300, Height: 200}
+	for _, tc := range []struct {
+		name  string
+		first Rect
+		want  []Rect
+	}{
+		{"top-left", Rect{-90, -90, 50, 40}, []Rect{{-100, -100, 50, 40}, {-70, -70, 50, 40}}},
+		{"top-right", Rect{140, -90, 50, 40}, []Rect{{150, -100, 50, 40}, {120, -70, 50, 40}}},
+		{"bottom-left", Rect{-90, 40, 50, 40}, []Rect{{-100, 30, 50, 40}, {-70, 60, 50, 40}}},
+		{"bottom-right", Rect{140, 40, 50, 40}, []Rect{{150, 30, 50, 40}, {120, 60, 50, 40}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PlanCascadeActiveAppFrames(bounds, []Rect{tc.first, tc.first}, 30)
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("frames=%+v err=%v; want %+v", got, err, tc.want)
+			}
+		})
+	}
+}
+
 func assertRectNear(t *testing.T, got, want Rect) {
 	t.Helper()
 	if math.Abs(got.X-want.X) > 1e-9 || math.Abs(got.Y-want.Y) > 1e-9 || math.Abs(got.Width-want.Width) > 1e-9 || math.Abs(got.Height-want.Height) > 1e-9 {

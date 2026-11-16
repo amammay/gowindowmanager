@@ -2227,3 +2227,17 @@ func TestCascadeActiveAppUsesFocusedIdentityAndIsCatalogueAction(t *testing.T) {
 		t.Fatal("single-window placement accepted multi-window cascade")
 	}
 }
+
+func TestCascadeActiveAppExclusionBeforeEnumeration(t *testing.T) {
+	state := fakeState("blocked", Rect{10, 10, 20, 20})
+	state.bundleID, state.bundleAvailable = "com.example.blocked", true
+	focus := &fakeWindow{state: state, snapshot: state.frame}
+	displayCalls := 0
+	err := performActiveAppMultiWindow("cascade-active-app", []string{"com.example.blocked"}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		displayCalls++
+		return singleDisplay, 0, nil
+	}, nil)
+	if err == nil || focus.enumerationCalls != 0 || displayCalls != 0 || state.closed != 1 {
+		t.Fatalf("err=%v enumerations=%d displays=%d closes=%d", err, focus.enumerationCalls, displayCalls, state.closed)
+	}
+}
