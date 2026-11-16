@@ -456,7 +456,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target = moveWindowResized(frame, bounds, d.direction, fractions[state.moveCycleIndex], !s.uncenteredDirectionalMove)
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
-		} else if s.centerHalfCycles && action == "center-half" {
+		} else if (s.centerHalfCycles || subsequentModeResizes(s.subsequentExecutionMode)) && action == "center-half" {
 			if repeated {
 				state.centerHalfCycleIndex = (state.centerHalfCycleIndex + 1) % 3
 			} else {
