@@ -475,6 +475,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				}
 				return err
 			}
+			if action == "center-half" {
+				state.centerHalfCycleIndex = 0
+			}
 			if action == "maximize" || action == "almost-maximize" {
 				state.preMaxFrame = frame
 				state.preMaxValid = true

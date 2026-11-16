@@ -105,3 +105,57 @@ func TestCenterHalfCycleMonitorPrecedesDefaultResizeCycle(t *testing.T) {
 		session.Close()
 	}
 }
+
+func TestCenterHalfCycleRestartsFromStaticPlacementAfterReload(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 1000, Height: 800}, Visible: Rect{Width: 1000, Height: 800}}}
+	session, state := centerHalfSession(SubsequentResize, false, displays)
+	defer session.Close()
+	for range 2 {
+		if err := session.Perform("center-half"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settings := DefaultSettings()
+	session.UpdateSettings(settings)
+	if err := session.Perform("center-half"); err != nil {
+		t.Fatal(err)
+	}
+	settings.SubsequentExecutionMode = SubsequentResize
+	session.UpdateSettings(settings)
+	if err := session.Perform("center-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 167, Y: 0, Width: 667, Height: 800}); state.frame != want {
+		t.Fatalf("after reload and static half = %+v; want %+v", state.frame, want)
+	}
+}
+
+func TestCenterHalfSingleDisplayMonitorTraversalResetsCycle(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 1000, Height: 800}, Visible: Rect{Width: 1000, Height: 800}}}
+	session, state := centerHalfSession(SubsequentResize, false, displays)
+	defer session.Close()
+	for range 2 {
+		if err := session.Perform("center-half"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settings := DefaultSettings()
+	settings.SubsequentExecutionMode = SubsequentCycleMonitor
+	settings.TraverseSingleScreen = true
+	settings.CenterHalfCycles = true
+	session.UpdateSettings(settings)
+	if err := session.Perform("center-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 250, Y: 0, Width: 500, Height: 800}); state.frame != want {
+		t.Fatalf("single display traversal = %+v; want %+v", state.frame, want)
+	}
+	settings.SubsequentExecutionMode = SubsequentResize
+	session.UpdateSettings(settings)
+	if err := session.Perform("center-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{X: 167, Y: 0, Width: 667, Height: 800}); state.frame != want {
+		t.Fatalf("repeat after traversal = %+v; want %+v", state.frame, want)
+	}
+}
