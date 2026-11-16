@@ -2148,7 +2148,7 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	session.states = []*historyState{state}
 	var routedActions []string
 	var routedPolicies [][]string
-	session.activeAppArrangement = func(action string, disabledApps []string) error {
+	session.activeAppArrangement = func(action string, disabledApps []string, _ float64) error {
 		routedActions = append(routedActions, action)
 		routedPolicies = append(routedPolicies, append([]string(nil), disabledApps...))
 		return nil
@@ -2303,7 +2303,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"focused": state}, next: []string{"focused", "focused"}, displayList: singleDisplay}
 	session := newFakeSession(backend, false)
 	called := 0
-	session.activeAppArrangement = func(_ string, _ []string) error {
+	session.activeAppArrangement = func(_ string, _ []string, _ float64) error {
 		called++
 		state.frame = Rect{X: 40, Y: 50, Width: 30, Height: 40}
 		return nil
@@ -2331,7 +2331,7 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
 	s := newActionSession(DefaultSettings())
 	calls := 0
-	s.activeAppArrangement = func(_ string, _ []string) error { calls++; return nil }
+	s.activeAppArrangement = func(_ string, _ []string, _ float64) error { calls++; return nil }
 	if err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"}); err != nil || calls != 1 {
 		t.Fatalf("shortcut: calls=%d err=%v", calls, err)
 	}
@@ -2378,7 +2378,7 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 	}
 	session := newActionSession(DefaultSettings())
 	session.states = tracked
-	err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, session.recordBatchPlacement)
+	err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, session.recordBatchPlacement)
 	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
 		t.Fatalf("expected second cascade write failure, got %v", err)
 	}
@@ -2409,7 +2409,7 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 func TestCascadeActiveAppUsesFocusedIdentityAndIsCatalogueAction(t *testing.T) {
 	var gotAction string
 	s := newActionSession(DefaultSettings())
-	s.activeAppArrangement = func(action string, _ []string) error { gotAction = action; return nil }
+	s.activeAppArrangement = func(action string, _ []string, _ float64) error { gotAction = action; return nil }
 	if err := s.Perform("cascade-active-app"); err != nil || gotAction != "cascade-active-app" {
 		t.Fatalf("dispatch action=%q err=%v", gotAction, err)
 	}
@@ -2426,11 +2426,98 @@ func TestCascadeActiveAppExclusionBeforeEnumeration(t *testing.T) {
 	state.bundleID, state.bundleAvailable = "com.example.blocked", true
 	focus := &fakeWindow{state: state, snapshot: state.frame}
 	displayCalls := 0
-	err := performActiveAppMultiWindow("cascade-active-app", []string{"com.example.blocked"}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+	err := performActiveAppMultiWindow("cascade-active-app", []string{"com.example.blocked"}, 30, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
 	if err == nil || focus.enumerationCalls != 0 || displayCalls != 0 || state.closed != 1 {
 		t.Fatalf("err=%v enumerations=%d displays=%d closes=%d", err, focus.enumerationCalls, displayCalls, state.closed)
+	}
+}
+
+// cascadeTestWindows returns three windows in native AX order, all on one
+// generous display. The first window sits in the top-left quadrant, so the
+// planner places targets at increasing offsets from the origin.
+func cascadeTestWindows() ([]*fakeWindowState, []historyWindow) {
+	frames := []Rect{{100, 100, 200, 200}, {400, 300, 150, 120}, {600, 500, 100, 100}}
+	states := make([]*fakeWindowState, len(frames))
+	windows := make([]historyWindow, len(frames))
+	for i, frame := range frames {
+		states[i] = fakeState("cascade", frame)
+		windows[i] = &fakeWindow{state: states[i], snapshot: frame}
+	}
+	return states, windows
+}
+
+// assertCascadeOffset checks the rotated targets: the second AX window takes
+// the origin, the third the first step, and the first AX window the last step.
+func assertCascadeOffset(t *testing.T, states []*fakeWindowState, delta float64) {
+	t.Helper()
+	want := []Rect{{0, 0, 200, 200}, {delta, delta, 200, 200}, {2 * delta, 2 * delta, 200, 200}}
+	got := []Rect{}
+	if len(states[1].applied) == 1 {
+		got = append(got, states[1].applied[0])
+	}
+	if len(states[2].applied) == 1 {
+		got = append(got, states[2].applied[0])
+	}
+	if len(states[0].applied) == 1 {
+		got = append(got, states[0].applied[0])
+	}
+	if len(got) != 3 {
+		t.Fatalf("cascade applied %d targets; want 3", len(got))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("cascade target %d = %+v; want %+v (delta %v)", i, got[i], want[i], delta)
+		}
+	}
+}
+
+func TestCascadeActiveAppDeltaOffsets(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 1000}
+	displays := []Display{{Frame: bounds, Visible: bounds}}
+	for _, tc := range []struct {
+		name  string
+		delta float64
+	}{
+		{"configured 50", cascadeDelta(50)},
+		{"default 30 from zero", cascadeDelta(0)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			states, windows := cascadeTestWindows()
+			if err := arrangeApplicationWindows("cascade-active-app", windows, displays, 0, 0, bounds, tc.delta, nil); err != nil {
+				t.Fatal(err)
+			}
+			assertCascadeOffset(t, states, tc.delta)
+		})
+	}
+}
+
+func TestCascadeActiveAppConfiguredDeltaReachesPlanner(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 1000}
+	displays := []Display{{Frame: bounds, Visible: bounds}}
+	states, windows := cascadeTestWindows()
+	focus := &fakeWindow{state: states[0], snapshot: states[0].frame, applicationWindows: windows}
+	err := performActiveAppMultiWindow("cascade-active-app", nil, cascadeDelta(50), func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertCascadeOffset(t, states, 50)
+
+	// The listener path forwards the session's delta; a reload must replace it.
+	settings := DefaultSettings()
+	settings.CascadeAllDeltaSize = 50
+	session := newActionSession(settings)
+	var gotDelta float64
+	session.activeAppArrangement = func(_ string, _ []string, delta float64) error { gotDelta = delta; return nil }
+	if err := session.Perform("cascade-active-app"); err != nil || gotDelta != 50 {
+		t.Fatalf("configured delta = %v, err=%v; want 50", gotDelta, err)
+	}
+	session.UpdateSettings(DefaultSettings())
+	if err := session.Perform("cascade-active-app"); err != nil || gotDelta != 30 {
+		t.Fatalf("reloaded delta = %v, err=%v; want 30", gotDelta, err)
 	}
 }

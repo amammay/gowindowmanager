@@ -89,7 +89,7 @@ applyGapsToMaximize	OptionalBoolDefault	none	planned	gaps for maximize; [#5](htt
 applyGapsToMaximizeHeight	OptionalBoolDefault	none	planned	gaps for maximize height; [#5](https://github.com/amammay/gowindowmanager/issues/5)
 cornerSnapAreaSize	FloatDefault	20	planned	corner snap area size; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 shortEdgeSnapAreaSize	FloatDefault	145	planned	short edge snap area size; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-cascadeAllDeltaSize	FloatDefault	30	partial	default 30-point offset used by cascade-active-app; configurable preference and cascade-all remain pending; [#11](https://github.com/amammay/gowindowmanager/issues/11)
+cascadeAllDeltaSize	FloatDefault	30	supported	versioned-only setting for the cascade-active-app offset in points; omitted or 0 selects 30 (as upstream FloatDefault), positive values are used, and negative, NaN, infinite and non-number values are rejected; the listener and configured one-shot commands apply the value; no-config one-shot commands use 30; [#11](https://github.com/amammay/gowindowmanager/issues/11)
 sixthsSnapArea	OptionalBoolDefault	none	planned	sixths snap area; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 stageSize	FloatDefault	190	planned	Stage Manager allowance in snap area calculation; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 dragFromStage	OptionalBoolDefault	none	planned	drag from Stage Manager strip; [#9](https://github.com/amammay/gowindowmanager/issues/9)

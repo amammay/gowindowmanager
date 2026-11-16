@@ -666,6 +666,52 @@ func TestResizeStepSettingsDecoding(t *testing.T) {
 	})
 }
 
+func TestCascadeAllDeltaSizeDecoding(t *testing.T) {
+	t.Run("omitted uses 30", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CascadeAllDeltaSize != 30 || cascadeDelta(got.CascadeAllDeltaSize) != 30 {
+			t.Fatalf("cascadeAllDeltaSize = %v, delta = %v; want 30", got.CascadeAllDeltaSize, cascadeDelta(got.CascadeAllDeltaSize))
+		}
+	})
+	t.Run("zero selects 30", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"cascadeAllDeltaSize":0}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cascadeDelta(got.CascadeAllDeltaSize) != 30 {
+			t.Fatalf("delta = %v; want 30", cascadeDelta(got.CascadeAllDeltaSize))
+		}
+	})
+	t.Run("positive value is used", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"cascadeAllDeltaSize":45}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CascadeAllDeltaSize != 45 || cascadeDelta(got.CascadeAllDeltaSize) != 45 {
+			t.Fatalf("cascadeAllDeltaSize = %v; want 45", got.CascadeAllDeltaSize)
+		}
+	})
+	t.Run("invalid values are rejected", func(t *testing.T) {
+		for _, value := range []string{"-1", "null", `"30"`, "true", "1e400"} {
+			input := `{"version":1,"cascadeAllDeltaSize":` + value + `}`
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil {
+				t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+			} else if !strings.Contains(err.Error(), "cascadeAllDeltaSize") && value != "1e400" {
+				t.Errorf("DecodeSettings(%s) error %q does not name cascadeAllDeltaSize", input, err)
+			}
+		}
+	})
+	t.Run("legacy rejects key", func(t *testing.T) {
+		if _, err := DecodeSettings(strings.NewReader(`{"cascadeAllDeltaSize":45}`)); err == nil {
+			t.Error("legacy document with cascadeAllDeltaSize unexpectedly succeeded")
+		}
+	})
+}
+
 func TestResizeCurtainSettingsDecoding(t *testing.T) {
 	t.Run("versioned values", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"curtainChangeSize":false,"smallerShrinksMaximizedHeight":true}`))

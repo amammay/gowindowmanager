@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "screensOrderedByX", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "screensOrderedByX", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 24 {
-		t.Errorf("encoded settings have %d keys; want 24: %s", len(keys), data)
+	if len(keys) != 25 {
+		t.Errorf("encoded settings have %d keys; want 25: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -344,6 +344,29 @@ func TestWriteSettingsFileRenameFailureKeepsOriginal(t *testing.T) {
 	}
 	if names := dirNames(t, dir); len(names) != 1 || names[0] != "settings.json" {
 		t.Fatalf("leftover temp files: %v", names)
+	}
+}
+
+func TestCascadeAllDeltaSizeWriteRoundTrip(t *testing.T) {
+	s := DefaultSettings()
+	s.CascadeAllDeltaSize = 45
+	data, err := EncodeSettings(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"cascadeAllDeltaSize": 45`) {
+		t.Fatalf("encoded settings missing configured cascadeAllDeltaSize: %s", data)
+	}
+	got, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CascadeAllDeltaSize != 45 || cascadeDelta(got.CascadeAllDeltaSize) != 45 {
+		t.Fatalf("round trip cascadeAllDeltaSize = %v; want 45", got.CascadeAllDeltaSize)
+	}
+	s.CascadeAllDeltaSize = -1
+	if _, err := EncodeSettings(s); err == nil || !strings.Contains(err.Error(), "cascadeAllDeltaSize") {
+		t.Fatalf("EncodeSettings(-1) error = %v; want one naming cascadeAllDeltaSize", err)
 	}
 }
 

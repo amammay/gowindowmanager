@@ -35,6 +35,10 @@ type SettingsSnapshot struct {
 	// WidthStepSize is the step for larger-width and smaller-width in the
 	// listener. It defaults to 30; 0 selects 30 and negative values are rejected.
 	WidthStepSize float64 `json:"widthStepSize"`
+	// CascadeAllDeltaSize is the offset in points used by cascade-active-app.
+	// It defaults to 30; 0 also selects 30 (see cascadeDelta) and negative
+	// values are rejected.
+	CascadeAllDeltaSize float64 `json:"cascadeAllDeltaSize"`
 	// MinimumWindowWidth and MinimumWindowHeight are the smallest size the
 	// shrinking actions (smaller, smaller-width, smaller-height, halve-*) may
 	// produce in the listener, as fractions of the visible frame. As upstream,
@@ -106,6 +110,7 @@ func DefaultSettings() SettingsSnapshot {
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
 		WidthStepSize:           resizeWidthStep,
+		CascadeAllDeltaSize:     defaultCascadeDelta,
 		MinimumWindowWidth:      defaultMinimumWindowFraction,
 		MinimumWindowHeight:     defaultMinimumWindowFraction,
 		CurtainChangeSize:       true,
@@ -127,6 +132,7 @@ type settingsDocument struct {
 	AlmostMaximizeHeight             json.RawMessage `json:"almostMaximizeHeight"`
 	SizeOffset                       json.RawMessage `json:"sizeOffset"`
 	WidthStepSize                    json.RawMessage `json:"widthStepSize"`
+	CascadeAllDeltaSize              json.RawMessage `json:"cascadeAllDeltaSize"`
 	MinimumWindowWidth               json.RawMessage `json:"minimumWindowWidth"`
 	MinimumWindowHeight              json.RawMessage `json:"minimumWindowHeight"`
 	CurtainChangeSize                json.RawMessage `json:"curtainChangeSize"`
@@ -269,6 +275,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.WidthStepSize = value
+	}
+	if len(doc.CascadeAllDeltaSize) > 0 {
+		value, err := decodeNumber("cascadeAllDeltaSize", doc.CascadeAllDeltaSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CascadeAllDeltaSize = value
 	}
 	if len(doc.MinimumWindowWidth) > 0 {
 		value, err := decodeNumber("minimumWindowWidth", doc.MinimumWindowWidth)
@@ -545,7 +558,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
@@ -554,6 +567,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	// but a negative step here would invert larger-width and smaller-width.
 	if settings.WidthStepSize < 0 {
 		return SettingsSnapshot{}, fmt.Errorf("widthStepSize must not be negative")
+	}
+	if settings.CascadeAllDeltaSize < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("cascadeAllDeltaSize must not be negative")
 	}
 	return settings, nil
 }
