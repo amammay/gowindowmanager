@@ -29,6 +29,69 @@ const (
 
 type listenerConfig = SettingsSnapshot
 
+const (
+	shortcutPresetGo                   = "go"
+	shortcutPresetSpectacle            = "spectacle"
+	shortcutPresetRectangleRecommended = "rectangle-recommended"
+)
+
+// shortcutPresetShortcuts returns a validated copy of one built-in preset.
+// Rectangle presets intentionally include only actions with unconditional
+// pinned defaults and supported local actions/physical key names.
+func shortcutPresetShortcuts(name string) ([]Shortcut, error) {
+	var shortcuts []Shortcut
+	switch name {
+	case shortcutPresetGo:
+		shortcuts = DefaultSettings().Shortcuts
+	case shortcutPresetSpectacle:
+		shortcuts = []Shortcut{
+			{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"},
+			{Key: "Right", Modifiers: []string{"Command", "Option"}, Action: "right-half"},
+			{Key: "F", Modifiers: []string{"Command", "Option"}, Action: "maximize"},
+			{Key: "Up", Modifiers: []string{"Control", "Option", "Shift"}, Action: "maximize-height"},
+			{Key: "Left", Modifiers: []string{"Control", "Option", "Command"}, Action: "previous-display"},
+			{Key: "Right", Modifiers: []string{"Control", "Option", "Command"}, Action: "next-display"},
+			{Key: "Right", Modifiers: []string{"Control", "Option", "Shift"}, Action: "larger"},
+			{Key: "Left", Modifiers: []string{"Control", "Option", "Shift"}, Action: "smaller"},
+			{Key: "Down", Modifiers: []string{"Command", "Option"}, Action: "bottom-half"},
+			{Key: "Up", Modifiers: []string{"Command", "Option"}, Action: "top-half"},
+			{Key: "C", Modifiers: []string{"Command", "Option"}, Action: "center"},
+			{Key: "Left", Modifiers: []string{"Command", "Control", "Shift"}, Action: "bottom-left"},
+			{Key: "Right", Modifiers: []string{"Command", "Control", "Shift"}, Action: "bottom-right"},
+			{Key: "Left", Modifiers: []string{"Control", "Command"}, Action: "top-left"},
+			{Key: "Right", Modifiers: []string{"Control", "Command"}, Action: "top-right"},
+			{Key: "Delete", Modifiers: []string{"Control", "Option"}, Action: "restore"},
+		}
+	case shortcutPresetRectangleRecommended:
+		shortcuts = []Shortcut{
+			{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
+			{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"},
+			{Key: "Down", Modifiers: []string{"Control", "Option"}, Action: "bottom-half"},
+			{Key: "Up", Modifiers: []string{"Control", "Option"}, Action: "top-half"},
+			{Key: "J", Modifiers: []string{"Control", "Option"}, Action: "bottom-left"},
+			{Key: "K", Modifiers: []string{"Control", "Option"}, Action: "bottom-right"},
+			{Key: "U", Modifiers: []string{"Control", "Option"}, Action: "top-left"},
+			{Key: "I", Modifiers: []string{"Control", "Option"}, Action: "top-right"},
+			{Key: "Return", Modifiers: []string{"Control", "Option"}, Action: "maximize"},
+			{Key: "Up", Modifiers: []string{"Control", "Option", "Shift"}, Action: "maximize-height"},
+			{Key: "Left", Modifiers: []string{"Control", "Option", "Command"}, Action: "previous-display"},
+			{Key: "Right", Modifiers: []string{"Control", "Option", "Command"}, Action: "next-display"},
+			{Key: "Equal", Modifiers: []string{"Control", "Option"}, Action: "larger"},
+			{Key: "Minus", Modifiers: []string{"Control", "Option"}, Action: "smaller"},
+			{Key: "C", Modifiers: []string{"Control", "Option"}, Action: "center"},
+			{Key: "Delete", Modifiers: []string{"Control", "Option"}, Action: "restore"},
+			{Key: "D", Modifiers: []string{"Control", "Option"}, Action: "first-third"},
+			{Key: "E", Modifiers: []string{"Control", "Option"}, Action: "first-two-thirds"},
+			{Key: "F", Modifiers: []string{"Control", "Option"}, Action: "center-third"},
+			{Key: "T", Modifiers: []string{"Control", "Option"}, Action: "last-two-thirds"},
+			{Key: "G", Modifiers: []string{"Control", "Option"}, Action: "last-third"},
+		}
+	default:
+		return nil, fmt.Errorf("unsupported shortcutPreset %q (supported: go, spectacle, rectangle-recommended)", name)
+	}
+	return validateShortcuts(shortcuts)
+}
+
 func defaultShortcuts() []Shortcut {
 	return DefaultSettings().Shortcuts
 }
