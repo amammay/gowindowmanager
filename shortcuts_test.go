@@ -1116,6 +1116,7 @@ func TestShortcutPresetEncodeDecodeAndValidation(t *testing.T) {
 	}
 	for _, input := range []string{
 		`{"version":1,"shortcutPreset":"bogus"}`,
+		`{"version":1,"shortcutPreset":"bogus","shortcuts":[{"key":"A","modifiers":["Control"],"action":"center"}]}`,
 		`{"version":1,"shortcutPreset":""}`,
 		`{"version":1,"shortcutPreset":null}`,
 		`{"version":1,"shortcutPreset":7}`,
@@ -1124,6 +1125,25 @@ func TestShortcutPresetEncodeDecodeAndValidation(t *testing.T) {
 		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
 			t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
 		}
+	}
+}
+
+func TestEncodedPresetKeepsResolvedBindingsWhenTagChanges(t *testing.T) {
+	settings, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"spectacle"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := EncodeSettings(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(encoded), `"shortcutPreset": "spectacle"`, `"shortcutPreset": "rectangle-recommended"`, 1)
+	if edited == string(encoded) {
+		t.Fatal("preset tag was not present in encoded document")
+	}
+	got, err := DecodeSettings(strings.NewReader(edited))
+	if err != nil || got.ShortcutPreset != shortcutPresetRectangleRecommended || !reflect.DeepEqual(got.Shortcuts, settings.Shortcuts) {
+		t.Fatalf("edited snapshot = %+v err=%v", got, err)
 	}
 }
 
