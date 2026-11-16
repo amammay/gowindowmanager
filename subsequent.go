@@ -197,6 +197,58 @@ func verticalBandRepeatPlacement(action, lastSub string, historyValid bool, wind
 	return placeOn(window, bounds, d), next
 }
 
+func isTrackedVerticalThirdAction(action string) bool {
+	switch action {
+	case "top-vertical-third", "middle-vertical-third", "bottom-vertical-third", "top-vertical-two-thirds", "bottom-vertical-two-thirds":
+		return true
+	default:
+		return false
+	}
+}
+
+// verticalThirdRepeatPlacement mirrors the pinned top/bottom vertical-third
+// calculators. The requested action remains lastAction; the returned layout
+// records the sub-action actually applied so cross-request transitions work.
+func verticalThirdRepeatPlacement(action, lastAction, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	next := action
+	if historyValid {
+		switch action {
+		case "top-vertical-third":
+			if lastAction == action {
+				switch lastSub {
+				case "top-vertical-third":
+					next = "middle-vertical-third"
+				case "middle-vertical-third":
+					next = "bottom-vertical-third"
+				}
+			} else if lastAction == "bottom-vertical-third" && lastSub == "top-vertical-third" {
+				next = "middle-vertical-third"
+			}
+		case "bottom-vertical-third":
+			if lastAction == action {
+				switch lastSub {
+				case "middle-vertical-third":
+					next = "top-vertical-third"
+				case "bottom-vertical-third":
+					next = "middle-vertical-third"
+				}
+			} else if lastAction == "top-vertical-third" && lastSub == "bottom-vertical-third" {
+				next = "middle-vertical-third"
+			}
+		case "top-vertical-two-thirds":
+			if lastSub == "top-vertical-two-thirds" {
+				next = "bottom-vertical-two-thirds"
+			}
+		case "bottom-vertical-two-thirds":
+			if lastSub == "bottom-vertical-two-thirds" {
+				next = "top-vertical-two-thirds"
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
 func isTrackedGridAction(order []string, action string) bool {
 	for _, name := range order {
 		if action == name {

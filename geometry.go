@@ -312,6 +312,10 @@ func placeOn(window, frame Rect, d ActionDefinition) Rect {
 		}
 		return orientedBand(frame, axis, d)
 	case kindVerticalBand:
+		if d.Name == "middle-vertical-third" {
+			height := frame.Height / 3
+			return Rect{frame.X, frame.maxY() - math.Floor(frame.Height/3) - height, frame.Width, height}
+		}
 		return band(frame, 1, d.count, d.index, d.span)
 	case kindAxisBand:
 		if frame.Width > frame.Height {

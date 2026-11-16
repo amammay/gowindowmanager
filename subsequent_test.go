@@ -67,6 +67,235 @@ func TestEmptyModeRetainsStaticBehavior(t *testing.T) {
 	}
 }
 
+func TestVerticalThirdRepeatAndCrossRequestTransitions(t *testing.T) {
+	modes := []SubsequentExecutionMode{SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize}
+	bounds := Rect{X: -300, Y: -200, Width: 1001, Height: 701}
+	displays := []Display{{Frame: bounds, Visible: bounds}}
+	for _, mode := range modes {
+		for _, tc := range []struct {
+			name    string
+			actions []string
+			layouts []string
+		}{
+			{"top-wrap", []string{"top-vertical-third", "top-vertical-third", "top-vertical-third", "top-vertical-third"}, []string{"top-vertical-third", "middle-vertical-third", "bottom-vertical-third", "top-vertical-third"}},
+			{"bottom-wrap", []string{"bottom-vertical-third", "bottom-vertical-third", "bottom-vertical-third", "bottom-vertical-third"}, []string{"bottom-vertical-third", "middle-vertical-third", "top-vertical-third", "bottom-vertical-third"}},
+			{"top-to-bottom-cross", []string{"top-vertical-third", "top-vertical-third", "top-vertical-third", "bottom-vertical-third"}, []string{"top-vertical-third", "middle-vertical-third", "bottom-vertical-third", "middle-vertical-third"}},
+			{"bottom-to-top-cross", []string{"bottom-vertical-third", "bottom-vertical-third", "bottom-vertical-third", "top-vertical-third"}, []string{"bottom-vertical-third", "middle-vertical-third", "top-vertical-third", "middle-vertical-third"}},
+		} {
+			t.Run(string(mode)+"/"+tc.name, func(t *testing.T) {
+				state := fakeState("vertical-third", Rect{10, 10, 100, 100})
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"vertical-third": state}, next: []string{"vertical-third", "vertical-third", "vertical-third", "vertical-third"}, displayList: displays}
+				session := newFakeSession(backend, false)
+				session.subsequentExecutionMode = mode
+				defer session.Close()
+				want := make([]Rect, len(tc.layouts))
+				for i, layout := range tc.layouts {
+					want[i] = mustPlacement(t, state.frame, displays, layout)
+				}
+				runSequence(t, session, state, tc.actions, want)
+			})
+		}
+	}
+}
+
+func TestVerticalTwoThirdsToggleAndCrossRequests(t *testing.T) {
+	modes := []SubsequentExecutionMode{SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize}
+	displays := []Display{{Frame: Rect{-100, -200, 1201, 901}, Visible: Rect{-100, -200, 1201, 901}}}
+	for _, mode := range modes {
+		for _, tc := range []struct {
+			name    string
+			actions []string
+			layouts []string
+		}{
+			{"top-toggle", []string{"top-vertical-two-thirds", "top-vertical-two-thirds", "top-vertical-two-thirds"}, []string{"top-vertical-two-thirds", "bottom-vertical-two-thirds", "top-vertical-two-thirds"}},
+			{"bottom-toggle", []string{"bottom-vertical-two-thirds", "bottom-vertical-two-thirds", "bottom-vertical-two-thirds"}, []string{"bottom-vertical-two-thirds", "top-vertical-two-thirds", "bottom-vertical-two-thirds"}},
+			{"cross-request", []string{"top-vertical-two-thirds", "bottom-vertical-two-thirds", "top-vertical-two-thirds", "top-vertical-two-thirds"}, []string{"top-vertical-two-thirds", "bottom-vertical-two-thirds", "top-vertical-two-thirds", "bottom-vertical-two-thirds"}},
+		} {
+			t.Run(string(mode)+"/"+tc.name, func(t *testing.T) {
+				state := fakeState("vertical-two-thirds", Rect{10, 10, 100, 100})
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"vertical-two-thirds": state}, next: []string{"vertical-two-thirds", "vertical-two-thirds", "vertical-two-thirds", "vertical-two-thirds"}, displayList: displays}
+				session := newFakeSession(backend, false)
+				session.subsequentExecutionMode = mode
+				defer session.Close()
+				want := make([]Rect, len(tc.layouts))
+				for i, layout := range tc.layouts {
+					want[i] = mustPlacement(t, state.frame, displays, layout)
+				}
+				runSequence(t, session, state, tc.actions, want)
+			})
+		}
+	}
+}
+
+func TestVerticalThirdRepeatsRespectNoneCycleMonitorFailureAndReset(t *testing.T) {
+	primary := Display{Frame: Rect{0, 0, 900, 700}, Visible: Rect{0, 0, 900, 700}}
+	secondary := Display{Frame: Rect{900, 0, 900, 700}, Visible: Rect{900, 0, 900, 700}}
+	t.Run("none stays static", func(t *testing.T) {
+		for _, action := range []string{"top-vertical-third", "middle-vertical-third", "bottom-vertical-third", "top-vertical-two-thirds", "bottom-vertical-two-thirds"} {
+			t.Run(action, func(t *testing.T) {
+				state := fakeState("none", Rect{10, 10, 100, 100})
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"none": state}, next: []string{"none", "none"}, displayList: []Display{primary}}
+				session := newFakeSession(backend, false)
+				defer session.Close()
+				want := mustPlacement(t, state.frame, []Display{primary}, action)
+				runSequence(t, session, state, []string{action, action}, []Rect{want, want})
+			})
+		}
+	})
+	for _, action := range []string{"top-vertical-third", "top-vertical-two-thirds"} {
+		t.Run("multi-display cycle-monitor takes precedence/"+action, func(t *testing.T) {
+			state := fakeState("cycle", Rect{10, 10, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"cycle": state}, next: []string{"cycle", "cycle"}, displayList: []Display{primary, secondary}}
+			session := newFakeSession(backend, false)
+			session.subsequentExecutionMode = SubsequentCycleMonitor
+			defer session.Close()
+			want := mustPlacement(t, state.frame, []Display{primary, secondary}, action)
+			next := mustPlacement(t, state.frame, []Display{primary, secondary}, action)
+			next.X += secondary.Visible.X
+			runSequence(t, session, state, []string{action, action}, []Rect{want, next})
+		})
+		t.Run("single display cycle-monitor falls through/"+action, func(t *testing.T) {
+			state := fakeState("single", Rect{10, 10, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"single": state}, next: []string{"single", "single"}, displayList: []Display{primary}}
+			session := newFakeSession(backend, false)
+			session.subsequentExecutionMode = SubsequentCycleMonitor
+			defer session.Close()
+			second := action
+			if action == "top-vertical-third" {
+				second = "middle-vertical-third"
+			} else {
+				second = "bottom-vertical-two-thirds"
+			}
+			runSequence(t, session, state, []string{action, action}, []Rect{
+				mustPlacement(t, state.frame, []Display{primary}, action),
+				mustPlacement(t, state.frame, []Display{primary}, second),
+			})
+		})
+	}
+	t.Run("traverseSingleScreen cycle-monitor reapplies instead of cycling", func(t *testing.T) {
+		for _, action := range []string{"top-vertical-third", "top-vertical-two-thirds"} {
+			t.Run(action, func(t *testing.T) {
+				state := fakeState("traverse", Rect{10, 10, 100, 100})
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"traverse": state}, next: []string{"traverse", "traverse"}, displayList: []Display{primary}}
+				session := newFakeSession(backend, false)
+				session.subsequentExecutionMode = SubsequentCycleMonitor
+				session.traverseSingleScreen = true
+				defer session.Close()
+				want := mustPlacement(t, state.frame, []Display{primary}, action)
+				runSequence(t, session, state, []string{action, action}, []Rect{want, want})
+			})
+		}
+	})
+	t.Run("failed write does not advance sub-action", func(t *testing.T) {
+		state := fakeState("failed", Rect{10, 10, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"failed": state}, next: []string{"failed", "failed", "failed"}, displayList: []Display{primary}}
+		session := newFakeSession(backend, false)
+		session.subsequentExecutionMode = SubsequentResize
+		defer session.Close()
+		if err := session.Perform("top-vertical-third"); err != nil {
+			t.Fatal(err)
+		}
+		state.applyErr = errors.New("write failed")
+		if err := session.Perform("top-vertical-third"); err == nil {
+			t.Fatal("expected failed repeat")
+		}
+		if got := session.states[0].lastSubPosition; got != "top-vertical-third" {
+			t.Fatalf("failed apply advanced sub-action to %q", got)
+		}
+		if err := session.Perform("top-vertical-third"); err != nil {
+			t.Fatal(err)
+		}
+		if state.frame != mustPlacement(t, state.frame, []Display{primary}, "middle-vertical-third") {
+			t.Fatalf("retry did not choose middle third: %+v", state.frame)
+		}
+	})
+	t.Run("external move resets transition", func(t *testing.T) {
+		state := fakeState("reset", Rect{10, 10, 100, 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"reset": state}, next: []string{"reset", "reset"}, displayList: []Display{primary}}
+		session := newFakeSession(backend, false)
+		session.subsequentExecutionMode = SubsequentResize
+		defer session.Close()
+		if err := session.Perform("top-vertical-third"); err != nil {
+			t.Fatal(err)
+		}
+		state.frame = Rect{X: 40, Y: 40, Width: 100, Height: 100}
+		want := mustPlacement(t, state.frame, []Display{primary}, "top-vertical-third")
+		if err := session.Perform("top-vertical-third"); err != nil || state.frame != want {
+			t.Fatalf("repeat after external move = %+v err=%v want=%+v", state.frame, err, want)
+		}
+	})
+}
+
+func TestMiddleVerticalThirdUsesFractionalHeightOnUnevenBounds(t *testing.T) {
+	displays := []Display{{Frame: Rect{-100, -200, 1001, 701}, Visible: Rect{-100, -200, 1001, 701}}}
+	got, err := Placement(Rect{0, 0, 100, 100}, displays, 0, "middle-vertical-third")
+	want := Rect{X: -100, Y: -200 + 701 - 233 - 701.0/3, Width: 1001, Height: 701.0 / 3}
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRectNear(t, got, want)
+}
+
+func TestVerticalTwoThirdsSharesPortraitSubactionWithOrientedActions(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		bounds  Rect
+		actions []string
+		want    Rect
+	}{
+		{"portrait oriented to vertical", Rect{0, 0, 600, 900}, []string{"first-two-thirds", "top-vertical-two-thirds"}, Rect{0, 300, 600, 600}},
+		{"landscape oriented to vertical", Rect{0, 0, 900, 600}, []string{"first-two-thirds", "top-vertical-two-thirds"}, Rect{0, 0, 900, 400}},
+		{"vertical to oriented", Rect{0, 0, 900, 600}, []string{"top-vertical-two-thirds", "first-two-thirds"}, Rect{300, 0, 600, 600}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := fakeState("a", Rect{10, 10, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": state}, next: []string{"a", "a"}, displayList: []Display{{Frame: tc.bounds, Visible: tc.bounds}}}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentResize
+			defer s.Close()
+			group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: tc.actions}
+			for range 2 {
+				if err := s.PerformShortcut(group); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if state.frame != tc.want {
+				t.Fatalf("frame=%+v; want %+v", state.frame, tc.want)
+			}
+		})
+	}
+}
+
+func TestVerticalBandMonitorTraversalRecordsAppliedSubaction(t *testing.T) {
+	for _, tc := range []struct{ action, next string }{
+		{"top-vertical-third", "middle-vertical-third"},
+		{"first-vertical-sixth", "second-vertical-sixth"},
+		{"first-vertical-eighth", "second-vertical-eighth"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			displays := []Display{{Frame: Rect{Width: 900, Height: 700}, Visible: Rect{Width: 900, Height: 700}}}
+			state := fakeState("a", Rect{10, 10, 100, 100})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": state}, next: []string{"a", "a", "a"}, displayList: displays}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = SubsequentCycleMonitor
+			s.traverseSingleScreen = true
+			defer s.Close()
+			for range 2 {
+				if err := s.Perform(tc.action); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.subsequentExecutionMode = SubsequentResize
+			if err := s.Perform(tc.action); err != nil {
+				t.Fatal(err)
+			}
+			if want := mustPlacement(t, state.frame, displays, tc.next); state.frame != want {
+				t.Fatalf("after monitor traversal = %+v; want %+v", state.frame, want)
+			}
+		})
+	}
+}
+
 func TestGridEighthRepeatSequenceForEveryRequestedActionAndOrientation(t *testing.T) {
 	order := []string{
 		"top-left-eighth", "top-center-left-eighth", "top-center-right-eighth", "top-right-eighth",
