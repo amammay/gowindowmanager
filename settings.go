@@ -62,6 +62,10 @@ type SettingsSnapshot struct {
 	// 1/2, 2/3 and 1/3 of the visible frame when it is repeated. As upstream,
 	// it is disabled unless explicitly set to true.
 	CenterHalfCycles bool `json:"centerHalfCycles"`
+	// HalvesPreserveOtherAxisSize makes left-half, right-half, top-half and
+	// bottom-half keep a tiled window's other-axis extent. As upstream, it
+	// defaults to false.
+	HalvesPreserveOtherAxisSize bool `json:"halvesPreserveOtherAxisSize"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -107,6 +111,7 @@ type settingsDocument struct {
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
+	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
 }
@@ -269,6 +274,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.CenterHalfCycles = value
+	}
+	if len(doc.HalvesPreserveOtherAxisSize) > 0 {
+		value, err := decodeBool("halvesPreserveOtherAxisSize", doc.HalvesPreserveOtherAxisSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.HalvesPreserveOtherAxisSize = value
 	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {

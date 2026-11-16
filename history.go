@@ -65,9 +65,12 @@ type actionSession struct {
 	resizeOnDirectionalMove bool
 	// centerHalfCycles makes a repeated center-half cycle 1/2, 2/3, 1/3 of the
 	// visible frame. It defaults to false.
-	centerHalfCycles  bool
-	screensOrderedByX int
-	disabledApps      []string
+	centerHalfCycles bool
+	// halvesPreserveOtherAxisSize makes the half actions keep a tiled window's
+	// other-axis extent; it defaults to false.
+	halvesPreserveOtherAxisSize bool
+	screensOrderedByX           int
+	disabledApps                []string
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -85,6 +88,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		uncenteredDirectionalMove:     !settings.CenteredDirectionalMove,
 		resizeOnDirectionalMove:       settings.ResizeOnDirectionalMove,
 		centerHalfCycles:              settings.CenterHalfCycles,
+		halvesPreserveOtherAxisSize:   settings.HalvesPreserveOtherAxisSize,
 		disabledApps:                  append([]string{}, settings.DisabledApps...),
 		screensOrderedByX:             settings.ScreensOrderedByX,
 	}
@@ -160,6 +164,11 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 			return moveWindowResized(frame, bounds, d.direction, .5, !s.uncenteredDirectionalMove), nil
 		}
 		return moveWindowWithCentering(frame, bounds, d.direction, !s.uncenteredDirectionalMove), nil
+	}
+	if ok && s.halvesPreserveOtherAxisSize && isHalf(d.Name) {
+		if target, _, preserved := halvesPreserveOtherAxisRect(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, subsequentModeResizes(s.subsequentExecutionMode)); preserved {
+			return target, nil
+		}
 	}
 	if !ok || d.kind != kindSpecified {
 		return PlacementWithScreenOrdering(frame, ds, primary, action, s.screensOrderedByX)
@@ -311,6 +320,11 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			return errNoDisplays
 		}
 	}
+	var preserveTarget Rect
+	preserveAction, preserveOK := "", false
+	if s.halvesPreserveOtherAxisSize && isHalf(action) && len(ds) > 0 {
+		preserveTarget, preserveAction, preserveOK = halvesPreserveOtherAxisRect(frame, s.selectedVisibleFrame(frame, ds, primary), action, subsequentModeResizes(s.subsequentExecutionMode))
+	}
 	if action == "restore" {
 		if idx < 0 {
 			w.Close()
@@ -321,6 +335,12 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		if restoreByRepeat {
 			target = state.preMaxFrame
 			repeatedRestore = true
+		} else if preserveOK {
+			// As upstream, the preserved-axis result takes precedence over every repeat mode.
+			target = preserveTarget
+			resultingAction = preserveAction
+			state.preMaxValid = false
+			state.halfCycleIndex = 0
 		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
 			resultingAction = oppositeHalf(action)
 			target, err = PlacementWithScreenOrdering(frame, ds, primary, resultingAction, s.screensOrderedByX)

@@ -76,6 +76,7 @@ func customSettings() SettingsSnapshot {
 		CenteredDirectionalMove:          false,
 		ResizeOnDirectionalMove:          true,
 		CenterHalfCycles:                 true,
+		HalvesPreserveOtherAxisSize:      true,
 		ScreensOrderedByX:                screenOrderingMinX,
 	}
 }
@@ -122,13 +123,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "screensOrderedByX", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "halvesPreserveOtherAxisSize", "screensOrderedByX", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 19 {
-		t.Errorf("encoded settings have %d keys; want 19: %s", len(keys), data)
+	if len(keys) != 20 {
+		t.Errorf("encoded settings have %d keys; want 20: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -462,6 +463,33 @@ func TestResizeOnDirectionalMoveSettingEncodeDecode(t *testing.T) {
 	}
 	if !got.ResizeOnDirectionalMove {
 		t.Fatalf("custom round trip resizeOnDirectionalMove = %v; want true", got.ResizeOnDirectionalMove)
+	}
+}
+
+func TestHalvesPreserveOtherAxisSizeSettingEncodeDecode(t *testing.T) {
+	data, err := EncodeSettings(DefaultSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.HalvesPreserveOtherAxisSize {
+		t.Fatalf("default round trip halvesPreserveOtherAxisSize = %v; want false", got.HalvesPreserveOtherAxisSize)
+	}
+	custom := DefaultSettings()
+	custom.HalvesPreserveOtherAxisSize = true
+	data, err = EncodeSettings(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.HalvesPreserveOtherAxisSize {
+		t.Fatalf("custom round trip halvesPreserveOtherAxisSize = %v; want true", got.HalvesPreserveOtherAxisSize)
 	}
 }
 
