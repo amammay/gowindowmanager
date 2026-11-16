@@ -767,6 +767,54 @@ func TestResizeOnDirectionalMoveSettingDecoding(t *testing.T) {
 	})
 }
 
+func TestHalvesPreserveOtherAxisSizeSettingDecoding(t *testing.T) {
+	t.Run("versioned true", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1,"halvesPreserveOtherAxisSize":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.HalvesPreserveOtherAxisSize {
+			t.Fatal("halvesPreserveOtherAxisSize = false; want true")
+		}
+	})
+	t.Run("versioned omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.HalvesPreserveOtherAxisSize {
+			t.Fatal("halvesPreserveOtherAxisSize omitted = true; want false")
+		}
+	})
+	t.Run("legacy omitted uses default", func(t *testing.T) {
+		got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.HalvesPreserveOtherAxisSize {
+			t.Fatal("legacy halvesPreserveOtherAxisSize = true; want false")
+		}
+	})
+	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
+		for _, input := range []string{`{"version":1,"halvesPreserveOtherAxisSize":null}`, `{"version":1,"halvesPreserveOtherAxisSize":"yes"}`, `{"version":1,"halvesPreserveOtherAxisSize":1}`} {
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil || !strings.Contains(err.Error(), "halvesPreserveOtherAxisSize") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning halvesPreserveOtherAxisSize", input, err)
+			}
+		}
+	})
+	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
+		if _, err := DecodeSettings(strings.NewReader(`{"halvesPreserveOtherAxisSize":true}`)); err == nil {
+			t.Fatal("legacy halvesPreserveOtherAxisSize succeeded; want legacy rejection")
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		if DefaultSettings().HalvesPreserveOtherAxisSize {
+			t.Fatal("DefaultSettings halvesPreserveOtherAxisSize = true; want false")
+		}
+	})
+}
+
 func TestCenterHalfCyclesSettingDecoding(t *testing.T) {
 	t.Run("versioned true", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centerHalfCycles":true}`))

@@ -238,3 +238,8 @@ func gridTwelfthPlacement(action, lastSub string, historyValid bool, window, bou
 func gridSixteenthPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
 	return gridRepeatPlacement(gridSixteenthRepeatOrder, action, lastSub, historyValid, window, bounds)
 }
+
+// subsequentModeResizes mirrors upstream SubsequentExecutionMode.resizes.
+func subsequentModeResizes(mode SubsequentExecutionMode) bool {
+	return mode == SubsequentResize || mode == SubsequentAcrossAndResize || mode == SubsequentResizeAndCycleQuadrants
+}

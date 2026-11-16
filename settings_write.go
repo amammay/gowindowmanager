@@ -33,6 +33,7 @@ type versionedSettingsDocument struct {
 	CenteredDirectionalMove          bool                    `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          bool                    `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 bool                    `json:"centerHalfCycles"`
+	HalvesPreserveOtherAxisSize      bool                    `json:"halvesPreserveOtherAxisSize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	DisabledApps                     []string                `json:"disabledApps"`
 }
@@ -62,6 +63,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CenteredDirectionalMove:          valid.CenteredDirectionalMove,
 		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
 		CenterHalfCycles:                 valid.CenterHalfCycles,
+		HalvesPreserveOtherAxisSize:      valid.HalvesPreserveOtherAxisSize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		DisabledApps:                     valid.DisabledApps,
 	}
