@@ -129,6 +129,53 @@ func cornerThirdPlacement(action, lastAction, lastSub string, historyValid bool,
 	return placeOn(window, bounds, d), next
 }
 
+func isTrackedCornerSixthAction(action string) bool {
+	switch action {
+	case "top-left-sixth", "top-right-sixth", "bottom-left-sixth", "bottom-right-sixth":
+		return true
+	default:
+		return false
+	}
+}
+
+// Rectangle's sixth cells in visual row-major order. Portrait grids are 2x3,
+// so the middle row holds top-center-sixth (left) and bottom-center-sixth (right).
+var landscapeSixthRepeatOrder = []string{
+	"top-left-sixth", "top-center-sixth", "top-right-sixth",
+	"bottom-left-sixth", "bottom-center-sixth", "bottom-right-sixth",
+}
+
+var portraitSixthRepeatOrder = []string{
+	"top-left-sixth", "top-right-sixth", "top-center-sixth",
+	"bottom-center-sixth", "bottom-left-sixth", "bottom-right-sixth",
+}
+
+// cornerSixthPlacement mirrors SixthsRepeated: left corners step forward through
+// the sixth cells, right corners step backward. As with corner thirds, a request
+// repeats only when it matches the last action or the last sub-position is its
+// own cell; otherwise it begins at its ordinary cell.
+func cornerSixthPlacement(action, lastAction, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	order := landscapeSixthRepeatOrder
+	if bounds.Width <= bounds.Height {
+		order = portraitSixthRepeatOrder
+	}
+	step := 1
+	if action == "top-right-sixth" || action == "bottom-right-sixth" {
+		step = -1
+	}
+	next := action
+	if historyValid && (lastAction == action || lastSub == action) {
+		for i, name := range order {
+			if name == lastSub {
+				next = order[(i+step+len(order))%len(order)]
+				break
+			}
+		}
+	}
+	d, _ := LookupAction(next)
+	return placeOn(window, bounds, d), next
+}
+
 func thirdFourthSubPosition(action string) string {
 	switch action {
 	case "first-third":

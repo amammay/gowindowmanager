@@ -1425,3 +1425,210 @@ func TestVerticalBandRepeatUnevenAxisCoordinates(t *testing.T) {
 		})
 	}
 }
+
+// cornerSixthExpected lists the cells a corner-sixth request visits over n presses
+// from a fresh window: the requested cell first, then one step per press in the
+// request's direction through the given orientation's visual order.
+func cornerSixthExpected(order []string, action string, n int) []string {
+	step := 1
+	if action == "top-right-sixth" || action == "bottom-right-sixth" {
+		step = -1
+	}
+	start := 0
+	for i, name := range order {
+		if name == action {
+			start = i
+		}
+	}
+	out := make([]string, n)
+	for i := range out {
+		out[i] = order[((start+step*i)%len(order)+len(order))%len(order)]
+	}
+	return out
+}
+
+var cornerSixthLandscapeOrder = []string{"top-left-sixth", "top-center-sixth", "top-right-sixth", "bottom-left-sixth", "bottom-center-sixth", "bottom-right-sixth"}
+var cornerSixthPortraitOrder = []string{"top-left-sixth", "top-right-sixth", "top-center-sixth", "bottom-center-sixth", "bottom-left-sixth", "bottom-right-sixth"}
+
+func TestCornerSixthRepeatSequenceLandscapeAndPortrait(t *testing.T) {
+	cases := []struct {
+		name   string
+		bounds Rect
+		order  []string
+	}{
+		{"landscape", Rect{X: -40, Y: 20, Width: 1000, Height: 700}, cornerSixthLandscapeOrder},
+		{"portrait", Rect{X: -40, Y: 20, Width: 700, Height: 1000}, cornerSixthPortraitOrder},
+	}
+	for _, tc := range cases {
+		displays := []Display{{Frame: tc.bounds, Visible: tc.bounds}}
+		for _, action := range []string{"top-left-sixth", "bottom-left-sixth", "top-right-sixth", "bottom-right-sixth"} {
+			t.Run(tc.name+"/"+action, func(t *testing.T) {
+				const presses = 7
+				window := fakeState("a", Rect{X: 100, Y: 100, Width: 120, Height: 90})
+				next := make([]string, presses)
+				actions := make([]string, presses)
+				layouts := make([]Rect, presses)
+				for i := range next {
+					next[i], actions[i] = "a", action
+				}
+				for i, cell := range cornerSixthExpected(tc.order, action, presses) {
+					layouts[i] = mustPlacement(t, window.frame, displays, cell)
+				}
+				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: next, displayList: displays}
+				s := newFakeSession(backend, false)
+				s.subsequentExecutionMode = SubsequentResize
+				defer s.Close()
+				runSequence(t, s, window, actions, layouts)
+			})
+		}
+	}
+}
+
+func TestCornerSixthCrossRequestAndNoneMode(t *testing.T) {
+	displays := []Display{{Visible: Rect{X: -50, Y: -30, Width: 1201, Height: 801}}}
+	window := fakeState("a", Rect{X: 10, Y: 10, Width: 200, Height: 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a", "a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	defer s.Close()
+	// Cycling top-left-sixth to top-right leaves the last sub-position on top-right,
+	// so a top-right request continues leftward; bottom-right starts at its own cell.
+	actions := []string{"top-left-sixth", "top-left-sixth", "top-left-sixth", "top-right-sixth", "bottom-right-sixth", "bottom-right-sixth"}
+	layouts := []Rect{
+		mustPlacement(t, window.frame, displays, "top-left-sixth"),
+		mustPlacement(t, window.frame, displays, "top-center-sixth"),
+		mustPlacement(t, window.frame, displays, "top-right-sixth"),
+		mustPlacement(t, window.frame, displays, "top-center-sixth"),
+		mustPlacement(t, window.frame, displays, "bottom-right-sixth"),
+		mustPlacement(t, window.frame, displays, "bottom-center-sixth"),
+	}
+	runSequence(t, s, window, actions, layouts)
+
+	window = fakeState("b", Rect{X: 10, Y: 10, Width: 200, Height: 100})
+	backend = &fakeHistoryBackend{states: map[string]*fakeWindowState{"b": window}, next: []string{"b", "b", "b", "b"}, displayList: displays}
+	s = newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentNone
+	defer s.Close()
+	for _, action := range []string{"top-left-sixth", "bottom-right-sixth"} {
+		want := mustPlacement(t, window.frame, displays, action)
+		runSequence(t, s, window, []string{action, action}, []Rect{want, want})
+	}
+}
+
+func TestCornerSixthExternalMoveResetsToRequestedCell(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 1000, Height: 700}, Visible: Rect{Width: 1000, Height: 700}}}
+	window := fakeState("a", Rect{X: 10, Y: 10, Width: 100, Height: 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	defer s.Close()
+	runSequence(t, s, window, []string{"top-left-sixth"}, []Rect{mustPlacement(t, window.frame, displays, "top-left-sixth")})
+	window.frame = Rect{X: 333, Y: 222, Width: 300, Height: 200}
+	runSequence(t, s, window, []string{"top-left-sixth", "top-left-sixth"}, []Rect{
+		mustPlacement(t, window.frame, displays, "top-left-sixth"),
+		mustPlacement(t, window.frame, displays, "top-center-sixth"),
+	})
+}
+
+func TestCornerSixthFailureDoesNotAdvance(t *testing.T) {
+	displays := []Display{{Visible: Rect{Width: 1000, Height: 800}}}
+	window := fakeState("a", Rect{Width: 100, Height: 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	defer s.Close()
+	if err := s.Perform("bottom-left-sixth"); err != nil {
+		t.Fatal(err)
+	}
+	window.applyErr = errors.New("simulated failed apply")
+	if err := s.Perform("bottom-left-sixth"); err == nil {
+		t.Fatal("repeat succeeded; want failed apply")
+	}
+	if err := s.Perform("bottom-left-sixth"); err != nil {
+		t.Fatal(err)
+	}
+	if want := mustPlacement(t, window.frame, displays, "bottom-center-sixth"); window.frame != want {
+		t.Fatalf("frame=%+v; want first repeated cell %+v", window.frame, want)
+	}
+}
+
+func TestCornerSixthCycleMonitorPrecedenceAndSingleScreenFallback(t *testing.T) {
+	first := Rect{X: 0, Y: 0, Width: 900, Height: 700}
+	second := Rect{X: 1000, Y: 0, Width: 1100, Height: 800}
+	multi := []Display{{Frame: first, Visible: first}, {Frame: second, Visible: second}}
+	window := fakeState("a", Rect{X: 10, Y: 10, Width: 100, Height: 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a"}, displayList: multi}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	defer s.Close()
+	if err := s.Perform("top-left-sixth"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("top-left-sixth"); err != nil {
+		t.Fatal(err)
+	}
+	if want := mustPlacement(t, window.frame, multi, "top-left-sixth"); window.frame != want || window.frame.X < second.X {
+		t.Fatalf("cycle-monitor frame=%+v; want destination display layout %+v", window.frame, want)
+	}
+
+	for _, traverse := range []bool{false, true} {
+		t.Run(fmt.Sprintf("single-traverse-%v", traverse), func(t *testing.T) {
+			bounds := Rect{X: 50, Y: 20, Width: 1200, Height: 800}
+			displays := []Display{{Frame: bounds, Visible: bounds}}
+			w := fakeState("single", Rect{X: 60, Y: 30, Width: 100, Height: 100})
+			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"single": w}, next: []string{"single", "single"}, displayList: displays}
+			ss := newFakeSession(b, false)
+			ss.subsequentExecutionMode = SubsequentCycleMonitor
+			ss.traverseSingleScreen = traverse
+			defer ss.Close()
+			if err := ss.Perform("top-left-sixth"); err != nil {
+				t.Fatal(err)
+			}
+			if err := ss.Perform("top-left-sixth"); err != nil {
+				t.Fatal(err)
+			}
+			layout := "top-center-sixth"
+			if traverse {
+				layout = "top-left-sixth"
+			}
+			if want := mustPlacement(t, w.frame, displays, layout); w.frame != want {
+				t.Fatalf("frame=%+v; want %s layout %+v", w.frame, layout, want)
+			}
+		})
+	}
+}
+
+func TestCornerSixthMonitorReapplyRecordsRequestedSubaction(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 900, Height: 700}, Visible: Rect{Width: 900, Height: 700}}}
+	window := fakeState("a", Rect{10, 10, 100, 100})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.traverseSingleScreen = true
+	defer s.Close()
+	for range 2 {
+		if err := s.Perform("top-right-sixth"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.subsequentExecutionMode = SubsequentResize
+	if err := s.Perform("top-right-sixth"); err != nil {
+		t.Fatal(err)
+	}
+	if want := mustPlacement(t, window.frame, displays, "top-center-sixth"); window.frame != want {
+		t.Fatalf("after monitor reapply = %+v; want %+v", window.frame, want)
+	}
+}
+
+func TestCenterSixthRequestsStayStaticOnRepeat(t *testing.T) {
+	displays := []Display{{Frame: Rect{Width: 1000, Height: 700}, Visible: Rect{Width: 1000, Height: 700}}}
+	for _, action := range []string{"top-center-sixth", "bottom-center-sixth"} {
+		window := fakeState("a", Rect{X: 10, Y: 10, Width: 100, Height: 100})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}, displayList: displays}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		want := mustPlacement(t, window.frame, displays, action)
+		runSequence(t, s, window, []string{action, action, action}, []Rect{want, want, want})
+	}
+}

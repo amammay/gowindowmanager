@@ -346,6 +346,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	gridRepeatApplied := false
 	verticalRepeatApplied := false
 	cornerThirdRepeatApplied := false
+	cornerSixthRepeatApplied := false
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
@@ -434,6 +435,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if isTrackedCornerThirdAction(action) {
 				cornerThirdRepeatApplied = true
 			}
+			if isTrackedCornerSixthAction(action) {
+				cornerSixthRepeatApplied = true
+			}
 			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
@@ -485,6 +489,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = cornerThirdPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 			cornerThirdRepeatApplied = true
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedCornerSixthAction(action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = cornerSixthPlacement(action, state.lastAction, state.lastSubPosition, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+			cornerSixthRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			lastSub := state.lastSubPosition
@@ -588,7 +596,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.cornerSubValid = false
 		state.cornerCycleIndex = baseCycleIndex
 	}
-	if gridRepeatApplied || verticalRepeatApplied || cornerThirdRepeatApplied {
+	if gridRepeatApplied || verticalRepeatApplied || cornerThirdRepeatApplied || cornerSixthRepeatApplied {
 		state.lastSubPosition = resultingPositionAction
 	} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedThirdFourthAction(action) {
 		state.lastSubPosition = thirdFourthSubPosition(resultingPositionAction)
