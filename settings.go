@@ -63,6 +63,10 @@ type SettingsSnapshot struct {
 	// 1/2, 2/3 and 1/3 of the visible frame when it is repeated. As upstream,
 	// it is disabled unless explicitly set to true.
 	CenterHalfCycles bool `json:"centerHalfCycles"`
+	// SelectedCycleSizes is Rectangle's selectedCycleSizes bitmask. Missing
+	// values default to half, two-thirds, and one-third; zero selects no repeat
+	// sizes. Bits 0-4 encode two-thirds, half, one-third, one-quarter, three-quarters.
+	SelectedCycleSizes int `json:"selectedCycleSizes"`
 	// ThirdsAndFourthsAcrossDisplays makes repeated first/last third and
 	// fourth actions traverse ordered displays in across-monitor mode.
 	ThirdsAndFourthsAcrossDisplays bool `json:"thirdsAndFourthsAcrossDisplays"`
@@ -98,6 +102,7 @@ func DefaultSettings() SettingsSnapshot {
 		Shortcuts:               []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
 		ShortcutPreset:          shortcutPresetGo,
 		SubsequentExecutionMode: SubsequentNone,
+		SelectedCycleSizes:      defaultCycleSizeBits,
 		SpecifiedWidth:          1680,
 		SpecifiedHeight:         1050,
 		WidthStepSize:           resizeWidthStep,
@@ -129,6 +134,7 @@ type settingsDocument struct {
 	CenteredDirectionalMove          json.RawMessage `json:"centeredDirectionalMove"`
 	ResizeOnDirectionalMove          json.RawMessage `json:"resizeOnDirectionalMove"`
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
+	SelectedCycleSizes               json.RawMessage `json:"selectedCycleSizes"`
 	ThirdsAndFourthsAcrossDisplays   json.RawMessage `json:"thirdsAndFourthsAcrossDisplays"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
@@ -313,6 +319,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.CenterHalfCycles = value
 	}
+	if len(doc.SelectedCycleSizes) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.SelectedCycleSizes), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("selectedCycleSizes must be a non-negative integer bitmask")
+		}
+		if err := json.Unmarshal(doc.SelectedCycleSizes, &settings.SelectedCycleSizes); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid selectedCycleSizes: %w", err)
+		}
+	}
 	if len(doc.ThirdsAndFourthsAcrossDisplays) > 0 {
 		value, err := decodeBool("thirdsAndFourthsAcrossDisplays", doc.ThirdsAndFourthsAcrossDisplays)
 		if err != nil {
@@ -479,6 +493,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	}
 	if _, err := shortcutPresetShortcuts(settings.ShortcutPreset); err != nil {
 		return SettingsSnapshot{}, err
+	}
+	if settings.SelectedCycleSizes < 0 || settings.SelectedCycleSizes & ^validCycleSizeBits != 0 {
+		return SettingsSnapshot{}, fmt.Errorf("selectedCycleSizes must use only non-negative bits 0 through 4")
 	}
 	switch settings.ScreensOrderedByX {
 	case screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX:

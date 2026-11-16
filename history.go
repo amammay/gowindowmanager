@@ -29,6 +29,7 @@ type historyState struct {
 	moveCycleIndex       int
 	centerHalfCycleIndex int
 	cornerCycleIndex     int
+	cycleSizes           int
 	cornerSubPosition    int
 	cornerSubValid       bool
 	lastSubPosition      string
@@ -66,6 +67,7 @@ type actionSession struct {
 	// centerHalfCycles makes a repeated center-half cycle 1/2, 2/3, 1/3 of the
 	// visible frame. It defaults to false.
 	centerHalfCycles               bool
+	selectedCycleSizes             int
 	thirdsAndFourthsAcrossDisplays bool
 	// halvesPreserveOtherAxisSize makes the half actions keep a tiled window's
 	// other-axis extent; it defaults to false.
@@ -96,6 +98,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		uncenteredDirectionalMove:      !settings.CenteredDirectionalMove,
 		resizeOnDirectionalMove:        settings.ResizeOnDirectionalMove,
 		centerHalfCycles:               settings.CenterHalfCycles,
+		selectedCycleSizes:             settings.SelectedCycleSizes,
 		thirdsAndFourthsAcrossDisplays: settings.ThirdsAndFourthsAcrossDisplays,
 		halvesPreserveOtherAxisSize:    settings.HalvesPreserveOtherAxisSize,
 		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
@@ -279,11 +282,20 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state = s.states[idx]
 		defer w.Close()
 	} else {
-		state = &historyState{window: w, restoreFrame: w.Frame()}
+		state = &historyState{window: w, restoreFrame: w.Frame(), cycleSizes: s.selectedCycleSizes}
 	}
 	working := *state
 	state = &working
 	frame := w.Frame()
+	fractions := cycleSizeFractions(s.selectedCycleSizes)
+	baseCycleIndex := firstCycleSizeIndex(fractions)
+	cycleSizesChanged := idx >= 0 && state.cycleSizes != s.selectedCycleSizes
+	if cycleSizesChanged {
+		state.halfCycleIndex = baseCycleIndex
+		state.moveCycleIndex = baseCycleIndex
+		state.centerHalfCycleIndex = baseCycleIndex
+		state.cornerCycleIndex = baseCycleIndex
+	}
 	if len(actionGroup) > 0 {
 		action = actionGroup[0]
 		if idx >= 0 && sameFrame(frame, state.lastFrame) && state.lastShortcutGroup == shortcutGroup {
@@ -317,8 +329,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		state.lastShortcutAction = ""
 		state.cornerSubValid = false
 		state.lastSubPosition = ""
-		state.halfCycleIndex = 0
-		state.cornerCycleIndex = 0
+		state.halfCycleIndex = baseCycleIndex
+		state.moveCycleIndex = baseCycleIndex
+		state.centerHalfCycleIndex = baseCycleIndex
+		state.cornerCycleIndex = baseCycleIndex
 	}
 	groupAction := ""
 	if len(actionGroup) > 0 {
@@ -369,7 +383,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target = preserveTarget
 			resultingAction = preserveAction
 			state.preMaxValid = false
-			state.halfCycleIndex = 0
+			state.halfCycleIndex = baseCycleIndex
 		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
 			resultingAction = oppositeHalf(action)
 			target, err = PlacementWithScreenOrdering(frame, ds, primary, resultingAction, s.screensOrderedByX)
@@ -380,15 +394,21 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				return err
 			}
 		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants) && repeated && isHalf(action) {
-			state.halfCycleIndex = (state.halfCycleIndex + 1) % 3
-			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			fraction, next, ok := nextCycleSize(fractions, state.halfCycleIndex)
+			state.halfCycleIndex = next
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = halfCyclePlacement(frame, bounds, action, fractions[state.halfCycleIndex])
+			target = halfCyclePlacement(frame, bounds, action, .5)
+			if ok {
+				target = halfCyclePlacement(frame, bounds, action, fraction)
+			}
 		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isCornerHalf(action) {
-			state.cornerCycleIndex = (state.cornerCycleIndex + 1) % 3
-			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
+			fraction, next, ok := nextCycleSize(fractions, state.cornerCycleIndex)
+			state.cornerCycleIndex = next
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = cornerCycleAxisPlacement(bounds, action, fractions[state.cornerCycleIndex], s.cornerCycleExpansionAxis)
+			target = cornerCycleAxisPlacement(bounds, action, .5, s.cornerCycleExpansionAxis)
+			if ok {
+				target = cornerCycleAxisPlacement(bounds, action, fraction, s.cornerCycleExpansionAxis)
+			}
 		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
 			requested := cornerPosition(action)
 			next := requested
@@ -404,9 +424,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			resultingAction = oppositeHalf(action)
 			target = placeOn(frame, ds[0].Visible, mustAction(resultingAction))
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
-			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state)
+			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
-			state.centerHalfCycleIndex = 0
+			state.centerHalfCycleIndex = baseCycleIndex
 			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
 				verticalRepeatApplied = true
 			}
@@ -467,25 +487,33 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			}
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, lastSub, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
 		} else if s.resizeOnDirectionalMove && d.kind == kindMove {
+			fraction := .5
 			if repeated {
-				state.moveCycleIndex = (state.moveCycleIndex + 1) % 3
+				var ok bool
+				fraction, state.moveCycleIndex, ok = nextCycleSize(fractions, state.moveCycleIndex)
+				if !ok {
+					fraction = .5
+				}
 			} else {
-				state.moveCycleIndex = 0
+				state.moveCycleIndex = firstCycleSizeIndex(fractions)
 			}
-			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = moveWindowResized(frame, bounds, d.direction, fractions[state.moveCycleIndex], !s.uncenteredDirectionalMove)
+			target = moveWindowResized(frame, bounds, d.direction, fraction, !s.uncenteredDirectionalMove)
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
 		} else if (s.centerHalfCycles || subsequentModeResizes(s.subsequentExecutionMode)) && action == "center-half" {
+			fraction := .5
 			if repeated {
-				state.centerHalfCycleIndex = (state.centerHalfCycleIndex + 1) % 3
+				var ok bool
+				fraction, state.centerHalfCycleIndex, ok = nextCycleSize(fractions, state.centerHalfCycleIndex)
+				if !ok {
+					fraction = .5
+				}
 			} else {
-				state.centerHalfCycleIndex = 0
+				state.centerHalfCycleIndex = firstCycleSizeIndex(fractions)
 			}
-			fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = centerHalfCycleRect(bounds, fractions[state.centerHalfCycleIndex])
+			target = centerHalfCycleRect(bounds, fraction)
 			state.preMaxValid = false
 			state.halfCycleIndex = 0
 		} else {
@@ -497,7 +525,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				return err
 			}
 			if action == "center-half" {
-				state.centerHalfCycleIndex = 0
+				state.centerHalfCycleIndex = baseCycleIndex
 			}
 			if action == "maximize" || action == "almost-maximize" {
 				state.preMaxFrame = frame
@@ -506,14 +534,14 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				state.preMaxValid = false
 			}
 			if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants || s.subsequentExecutionMode == SubsequentAcrossAndResize) && isHalf(action) {
-				state.halfCycleIndex = 0
+				state.halfCycleIndex = baseCycleIndex
 			} else if !isHalf(action) {
-				state.halfCycleIndex = 0
+				state.halfCycleIndex = baseCycleIndex
 			}
 			if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && isCornerHalf(action) {
-				state.cornerCycleIndex = 0
+				state.cornerCycleIndex = baseCycleIndex
 			} else if !isCornerHalf(action) {
-				state.cornerCycleIndex = 0
+				state.cornerCycleIndex = baseCycleIndex
 			}
 			if !isCornerHalf(action) {
 				state.cornerSubValid = false
@@ -534,6 +562,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		return err
 	}
 	state.lastFrame = target
+	state.cycleSizes = s.selectedCycleSizes
 	state.constrainedFrame = Rect{}
 	state.constrainedValid = false
 	if repeatedRestore {
@@ -549,7 +578,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	state.lastShortcutAction = groupAction
 	if action == "restore" || !isCornerHalf(action) {
 		state.cornerSubValid = false
-		state.cornerCycleIndex = 0
+		state.cornerCycleIndex = baseCycleIndex
 	}
 	if gridRepeatApplied || verticalRepeatApplied {
 		state.lastSubPosition = resultingPositionAction
@@ -640,18 +669,18 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 	}
 }
 
-func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, ordering int, state *historyState) (Rect, string) {
+func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64) (Rect, string) {
 	ordered := OrderedDisplaysByX(displays, ordering)
 	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
 	if action == "left-half" || action == "right-half" {
 		if len(ordered) == 1 {
 			if mode == SubsequentAcrossAndResize {
-				return cycleHalfSize(window, ordered[current].Visible, action, state), action
+				return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
 			}
 			return placeOn(window, ordered[current].Visible, mustAction(action)), action
 		}
 		if mode == SubsequentAcrossAndResize && ((action == "left-half" && current == 0) || (action == "right-half" && current == len(ordered)-1)) {
-			return cycleHalfSize(window, ordered[current].Visible, action, state), action
+			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
 		}
 		next := current + 1
 		if action == "left-half" {
@@ -674,7 +703,7 @@ func planAcrossHalf(window Rect, displays []Display, primary int, action string,
 			return placeOn(window, ordered[neighbor].Visible, mustAction(opposite)), opposite
 		}
 		if mode == SubsequentAcrossAndResize {
-			return cycleHalfSize(window, ordered[current].Visible, action, state), action
+			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
 		}
 		return placeOn(window, ordered[current].Visible, mustAction(action)), action
 	}
@@ -683,10 +712,13 @@ func planAcrossHalf(window Rect, displays []Display, primary int, action string,
 
 func mustAction(name string) ActionDefinition { d, _ := LookupAction(name); return d }
 
-func cycleHalfSize(window, bounds Rect, action string, state *historyState) Rect {
-	state.halfCycleIndex = (state.halfCycleIndex + 1) % 3
-	fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
-	return halfCyclePlacement(window, bounds, action, fractions[state.halfCycleIndex])
+func cycleHalfSize(window, bounds Rect, action string, state *historyState, fractions []float64) Rect {
+	fraction, next, ok := nextCycleSize(fractions, state.halfCycleIndex)
+	state.halfCycleIndex = next
+	if !ok {
+		fraction = .5
+	}
+	return halfCyclePlacement(window, bounds, action, fraction)
 }
 
 func verticalNeighborIndex(displays []Display, current int, above, wrap bool) (int, bool) {

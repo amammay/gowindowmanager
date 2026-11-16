@@ -46,6 +46,199 @@ func TestConfiguredOneShotPlacementUsesDecodedPreferences(t *testing.T) {
 	}
 }
 
+func TestSelectedCycleSizesFollowUpstreamOrderAndAllowNoHalf(t *testing.T) {
+	if got, want := cycleSizeFractions(validCycleSizeBits), []float64{.5, 2.0 / 3, 3.0 / 4, 1.0 / 4, 1.0 / 3}; !equalFractions(got, want) {
+		t.Fatalf("all selected fractions = %v; want %v", got, want)
+	}
+	withoutHalf := cycleSizeFractions(cycleTwoThirds | cycleOneThird)
+	if got, want := withoutHalf, []float64{2.0 / 3, 1.0 / 3}; !equalFractions(got, want) {
+		t.Fatalf("selection without half = %v; want %v", got, want)
+	}
+	if value, next, ok := nextCycleSize(withoutHalf, firstCycleSizeIndex(withoutHalf)); !ok || value != 2.0/3 || next != 0 {
+		t.Fatalf("first repeat without half = (%v, %d, %v); want (2/3, 0, true)", value, next, ok)
+	}
+}
+
+func equalFractions(a, b []float64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestSelectedCycleSizesRepeatAndReloadSafely(t *testing.T) {
+	window := fakeState("a", Rect{X: 10, Y: 10, Width: 30, Height: 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a", "a", "a", "a", "a", "a", "a", "a", "a"}}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	s.selectedCycleSizes = validCycleSizeBits
+	for i, want := range []Rect{{0, 0, 50, 100}, {0, 0, 66, 100}, {0, 0, 75, 100}, {0, 0, 25, 100}, {0, 0, 33, 100}, {0, 0, 50, 100}} {
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+		if window.frame != want {
+			t.Fatalf("step %d frame=%+v; want %+v; state=%+v", i, window.frame, want, *s.states[0])
+		}
+	}
+	updated := DefaultSettings()
+	updated.SubsequentExecutionMode = SubsequentResize
+	updated.SelectedCycleSizes = cycleOneThird | cycleTwoThirds
+	s.UpdateSettings(updated)
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 0, 66, 100}); window.frame != want {
+		t.Fatalf("first repeat after reload=%+v; want first selected size %+v", window.frame, want)
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0, 0, 33, 100}); window.frame != want {
+		t.Fatalf("second repeat after reload=%+v; want next selected 1/3 %+v", window.frame, want)
+	}
+	updated.SelectedCycleSizes = 0
+	s.UpdateSettings(updated)
+	for i := 0; i < 3; i++ {
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{0, 0, 50, 100}); window.frame != want {
+			t.Fatalf("explicit empty selection frame=%+v; want static base %+v", window.frame, want)
+		}
+	}
+}
+
+func TestSelectedCycleSizesApplyToCenterCornerAndDirectionalResizes(t *testing.T) {
+	selected := cycleTwoThirds | cycleOneThird // No half: first repeat starts at two-thirds.
+	for _, tc := range []struct {
+		name      string
+		action    string
+		configure func(*actionSession)
+		want      Rect
+	}{
+		{"center-half", "center-half", func(s *actionSession) { s.centerHalfCycles = true }, Rect{X: 34, Y: 0, Width: 133, Height: 100}},
+		{"corner-half", "top-left", func(s *actionSession) { s.subsequentExecutionMode = SubsequentResize }, Rect{X: 0, Y: 0, Width: 133, Height: 50}},
+		{"directional", "move-right", func(s *actionSession) { s.resizeOnDirectionalMove = true }, Rect{X: 67, Y: 40, Width: 133, Height: 20}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			window := fakeState("a", Rect{X: 10, Y: 10, Width: 30, Height: 20})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a"}, displayList: []Display{{Visible: Rect{Width: 200, Height: 100}}}}
+			s := newFakeSession(backend, false)
+			s.selectedCycleSizes = selected
+			tc.configure(s)
+			if err := s.Perform(tc.action); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Perform(tc.action); err != nil {
+				t.Fatal(err)
+			}
+			if window.frame != tc.want {
+				t.Fatalf("frame=%+v; want %+v", window.frame, tc.want)
+			}
+		})
+	}
+}
+
+func TestFailedSelectedSizeApplyDoesNotAdvance(t *testing.T) {
+	window := fakeState("a", Rect{Width: 20, Height: 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}}
+	s := newFakeSession(backend, false)
+	s.subsequentExecutionMode = SubsequentResize
+	s.selectedCycleSizes = cycleTwoThirds | cycleOneThird
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	wantFirst := Rect{0, 0, 66, 100}
+	window.applyErr = fmt.Errorf("simulated failed apply")
+	if err := s.Perform("left-half"); err == nil {
+		t.Fatal("repeated apply succeeded; want failure")
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if window.frame != wantFirst {
+		t.Fatalf("retry frame=%+v; want first selected size %+v", window.frame, wantFirst)
+	}
+}
+
+func TestCycleSizeReloadPreservesUnrelatedAndUnchangedCycles(t *testing.T) {
+	t.Run("changed mask leaves vertical third repeat intact", func(t *testing.T) {
+		window := fakeState("a", Rect{Width: 20, Height: 20})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a"}}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		if err := s.Perform("top-vertical-third"); err != nil {
+			t.Fatal(err)
+		}
+		settings := DefaultSettings()
+		settings.SubsequentExecutionMode = SubsequentResize
+		settings.SelectedCycleSizes = cycleOneQuarter
+		s.UpdateSettings(settings)
+		if err := s.Perform("top-vertical-third"); err != nil {
+			t.Fatal(err)
+		}
+		assertRectNear(t, window.frame, Rect{X: 0, Y: 100 - 33 - 100.0/3, Width: 100, Height: 100.0 / 3})
+	})
+	t.Run("unchanged mask keeps half cycle cursor", func(t *testing.T) {
+		window := fakeState("a", Rect{Width: 20, Height: 20})
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a", "a"}}
+		s := newFakeSession(backend, false)
+		s.subsequentExecutionMode = SubsequentResize
+		defer s.Close()
+		for range 2 {
+			if err := s.Perform("left-half"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		settings := DefaultSettings()
+		settings.SubsequentExecutionMode = SubsequentResize
+		s.UpdateSettings(settings)
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+		if want := (Rect{0, 0, 33, 100}); window.frame != want {
+			t.Fatalf("half repeat after unchanged reload = %+v; want %+v", window.frame, want)
+		}
+	})
+}
+
+func TestSelectedSizesAtDisplayBoundaryAndMonitorPrecedence(t *testing.T) {
+	primary := Display{Frame: Rect{Width: 200, Height: 100}, Visible: Rect{Width: 200, Height: 100}}
+	secondary := Display{Frame: Rect{X: 200, Width: 200, Height: 100}, Visible: Rect{X: 200, Width: 200, Height: 100}}
+	for _, tc := range []struct {
+		name     string
+		mode     SubsequentExecutionMode
+		displays []Display
+		want     Rect
+	}{
+		{"single display boundary resizes", SubsequentAcrossAndResize, []Display{primary}, Rect{0, 0, 50, 100}},
+		{"monitor traversal takes precedence", SubsequentCycleMonitor, []Display{primary, secondary}, Rect{200, 0, 100, 100}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			window := fakeState("a", Rect{X: 10, Y: 10, Width: 20, Height: 20})
+			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: []string{"a", "a"}, displayList: tc.displays}
+			s := newFakeSession(backend, false)
+			s.subsequentExecutionMode = tc.mode
+			s.selectedCycleSizes = cycleOneQuarter
+			defer s.Close()
+			for range 2 {
+				if err := s.Perform("left-half"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if window.frame != tc.want {
+				t.Fatalf("frame=%+v; want %+v", window.frame, tc.want)
+			}
+		})
+	}
+}
+
 type fakeWindowState struct {
 	id              string
 	frame           Rect
@@ -115,7 +308,7 @@ func (b *fakeHistoryBackend) displays() ([]Display, int, error) {
 	return []Display{{Visible: Rect{0, 0, 100, 100}}}, 0, nil
 }
 func newFakeSession(b *fakeHistoryBackend, repeat bool) *actionSession {
-	return &actionSession{open: b.open, displays: b.displays, repeatedMaximizeRestoresPrevious: repeat, subsequentExecutionMode: SubsequentNone}
+	return &actionSession{open: b.open, displays: b.displays, repeatedMaximizeRestoresPrevious: repeat, subsequentExecutionMode: SubsequentNone, selectedCycleSizes: defaultCycleSizeBits}
 }
 func fakeState(id string, frame Rect) *fakeWindowState { return &fakeWindowState{id: id, frame: frame} }
 

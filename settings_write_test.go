@@ -117,6 +117,30 @@ func TestEncodeSettingsMigratesLegacyDocument(t *testing.T) {
 	}
 }
 
+func TestSelectedCycleSizesDefaultsAndValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		json string
+		want int
+	}{
+		{"omitted versioned field", `{"version":1}`, defaultCycleSizeBits},
+		{"explicit zero", `{"version":1,"selectedCycleSizes":0}`, 0},
+		{"explicit custom bits", `{"version":1,"selectedCycleSizes":25}`, cycleTwoThirds | cycleOneQuarter | cycleThreeQuarters},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.json))
+			if err != nil || got.SelectedCycleSizes != tc.want {
+				t.Fatalf("decoded selectedCycleSizes=%d, err=%v; want %d", got.SelectedCycleSizes, err, tc.want)
+			}
+		})
+	}
+	for _, raw := range []string{`{"version":1,"selectedCycleSizes":-1}`, `{"version":1,"selectedCycleSizes":32}`, `{"version":1,"selectedCycleSizes":1.5}`, `{"version":1,"selectedCycleSizes":null}`} {
+		if _, err := DecodeSettings(strings.NewReader(raw)); err == nil {
+			t.Errorf("DecodeSettings(%s) succeeded; want validation error", raw)
+		}
+	}
+}
+
 func TestEncodeSettingsEncodedForm(t *testing.T) {
 	data := mustEncode(t, DefaultSettings())
 	if !bytes.HasSuffix(data, []byte("\n")) {
@@ -126,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "screensOrderedByX", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "screensOrderedByX", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 23 {
-		t.Errorf("encoded settings have %d keys; want 23: %s", len(keys), data)
+	if len(keys) != 24 {
+		t.Errorf("encoded settings have %d keys; want 24: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
