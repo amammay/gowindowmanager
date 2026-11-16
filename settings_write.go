@@ -41,6 +41,8 @@ type versionedSettingsDocument struct {
 	CornerCycleExpansionAxis         int                     `json:"cornerCycleExpansionAxis"`
 	TraverseSingleScreen             bool                    `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    bool                    `json:"attemptMatchOnNextPrevDisplay"`
+	CenterAcrossDisplays             bool                    `json:"centerAcrossDisplays"`
+	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	DisabledApps                     []string                `json:"disabledApps"`
 }
@@ -82,6 +84,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CornerCycleExpansionAxis:         valid.CornerCycleExpansionAxis,
 		TraverseSingleScreen:             valid.TraverseSingleScreen,
 		AttemptMatchOnNextPrevDisplay:    valid.AttemptMatchOnNextPrevDisplay,
+		CenterAcrossDisplays:             valid.CenterAcrossDisplays,
+		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		DisabledApps:                     valid.DisabledApps,
 	}
