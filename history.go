@@ -93,6 +93,11 @@ type actionSession struct {
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
 	cascadeDelta float64
+	// horizontalSplit and verticalSplit are the leading-side fractions of the
+	// half and basic-corner splits, mapped from horizontalSplitRatio and
+	// verticalSplitRatio. An invalid fraction, including the zero value of a
+	// session built without settings, selects one half.
+	horizontalSplit, verticalSplit float64
 	// edgeGaps insets each display's usable frame before any placement; see
 	// screenEdgeGaps. Settings reloads replace it through UpdateSettings.
 	edgeGaps             screenEdgeGaps
@@ -154,6 +159,8 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableAutoMaximize:            !settings.AutoMaximize,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
+		horizontalSplit:                splitFractionFromPercent(settings.HorizontalSplitRatio),
+		verticalSplit:                  splitFractionFromPercent(settings.VerticalSplitRatio),
 		edgeGaps:                       screenEdgeGapsFromSettings(settings),
 		gapSize:                        settings.GapSize,
 		skipGapTopEdge:                 settings.SkipGapTopEdge,
@@ -189,8 +196,8 @@ func (s *actionSession) minimumWindowFractions() (float64, float64) {
 }
 
 // placeOnDisplay is placeOn with this session's configured almost-maximize
-// fractions (zero fields select the 0.9 defaults) and its configured shrink
-// minimums for halve-* actions.
+// fractions (zero fields select the 0.9 defaults), its configured shrink
+// minimums for halve-* actions and its configured split ratios.
 func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) Rect {
 	if d.kind == kindAlmostMax {
 		return almostMaximizeRect(visible, s.almostMaximizeWidth, s.almostMaximizeHeight)
@@ -199,7 +206,7 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 		minW, minH := s.minimumWindowFractions()
 		return halfDoublePlacementWithMinimums(frame, visible, d.Name, minW, minH)
 	}
-	return placeOn(frame, visible, d)
+	return placeOnSplit(frame, visible, d, s.sideSplit())
 }
 
 // staticPlacement computes the target for an ordinary placement. The
@@ -246,12 +253,12 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		return moveWindowWithCentering(frame, bounds, d.direction, !s.uncenteredDirectionalMove), nil
 	}
 	if ok && s.halvesPreserveOtherAxisSize && isHalf(d.Name) {
-		if target, _, preserved := halvesPreserveOtherAxisRect(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, subsequentModeResizes(s.subsequentExecutionMode)); preserved {
+		if target, _, preserved := halvesPreserveOtherAxisRectSplit(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, subsequentModeResizes(s.subsequentExecutionMode), s.sideSplit()); preserved {
 			return target, nil
 		}
 	}
 	if !ok || d.kind != kindSpecified {
-		return placementWithCurrentDisplay(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX, s.displayTolerance())
+		return placementWithCurrentDisplaySplit(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX, s.displayTolerance(), s.sideSplit())
 	}
 	defaults := DefaultSettings()
 	width, height := s.specifiedWidth, s.specifiedHeight
@@ -437,7 +444,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	var preserveTarget Rect
 	preserveAction, preserveOK := "", false
 	if s.halvesPreserveOtherAxisSize && isHalf(action) && len(ds) > 0 {
-		preserveTarget, preserveAction, preserveOK = halvesPreserveOtherAxisRect(frame, s.selectedVisibleFrame(frame, ds, primary), action, subsequentModeResizes(s.subsequentExecutionMode))
+		preserveTarget, preserveAction, preserveOK = halvesPreserveOtherAxisRectSplit(frame, s.selectedVisibleFrame(frame, ds, primary), action, subsequentModeResizes(s.subsequentExecutionMode), s.sideSplit())
 	}
 	if action == "restore" {
 		if idx < 0 {
@@ -480,7 +487,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			state.halfCycleIndex = baseCycleIndex
 		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
 			resultingAction = oppositeHalf(action)
-			target, err = placementWithCurrentDisplay(frame, ds, s.currentDisplay(frame, ds, primary), resultingAction, s.screensOrderedByX, displayMoveTolerance)
+			target, err = placementWithCurrentDisplaySplit(frame, ds, s.currentDisplay(frame, ds, primary), resultingAction, s.screensOrderedByX, displayMoveTolerance, s.sideSplit())
 			if err != nil {
 				if idx < 0 {
 					state.window.Close()
@@ -491,17 +498,19 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			fraction, next, ok := nextCycleSize(fractions, state.halfCycleIndex)
 			state.halfCycleIndex = next
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = halfCyclePlacement(frame, bounds, action, .5)
-			if ok {
+			// The base half is the split ratio; a cycled 1/2 entry is the same base.
+			target = halfSplitPlacement(frame, bounds, action, s.sideSplit())
+			if ok && fraction != .5 {
 				target = halfCyclePlacement(frame, bounds, action, fraction)
 			}
 		} else if (s.subsequentExecutionMode == SubsequentResize || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isCornerHalf(action) {
 			fraction, next, ok := nextCycleSize(fractions, state.cornerCycleIndex)
 			state.cornerCycleIndex = next
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = cornerCycleAxisPlacement(bounds, action, .5, s.cornerCycleExpansionAxis)
-			if ok {
-				target = cornerCycleAxisPlacement(bounds, action, fraction, s.cornerCycleExpansionAxis)
+			// The base corner is the split ratio; a cycled 1/2 entry is the same base.
+			target = cornerSplitPlacement(frame, bounds, action, s.sideSplit())
+			if ok && fraction != .5 {
+				target = cornerCycleAxisPlacementSplit(bounds, action, fraction, s.cornerCycleExpansionAxis, s.sideSplit())
 			}
 		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
 			requested := cornerPosition(action)
@@ -510,15 +519,15 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				next = (state.cornerSubPosition + 1) % 4
 			}
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
-			target = cornerCyclePlacement(bounds, cornerAction(next), .5)
+			target = cornerSplitPlacement(frame, bounds, cornerAction(next), s.sideSplit())
 			state.cornerSubPosition = next
 			state.cornerSubValid = true
 		} else if s.traverseSingleScreen && s.subsequentExecutionMode == SubsequentAcrossMonitor && repeated && len(ds) == 1 && (action == "left-half" || action == "right-half") {
 			// As upstream ScreenDetection, a lone display is its own adjacent display.
 			resultingAction = oppositeHalf(action)
-			target = placeOn(frame, ds[0].Visible, mustAction(resultingAction))
+			target = placeOnSplit(frame, ds[0].Visible, mustAction(resultingAction), s.sideSplit())
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
-			target, resultingAction = planAcrossHalf(frame, ds, s.currentDisplay(frame, ds, primary), action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions)
+			target, resultingAction = planAcrossHalf(frame, ds, s.currentDisplay(frame, ds, primary), action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions, s.sideSplit())
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = baseCycleIndex
 			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
@@ -791,18 +800,18 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 
 // planAcrossHalf plans a half action across the ordered displays. currentIndex
 // is the window's display as an index into displays.
-func planAcrossHalf(window Rect, displays []Display, currentIndex int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64) (Rect, string) {
+func planAcrossHalf(window Rect, displays []Display, currentIndex int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64, r sideSplit) (Rect, string) {
 	ordered := OrderedDisplaysByX(displays, ordering)
 	current := orderedDisplayIndex(displays, ordered, currentIndex)
 	if action == "left-half" || action == "right-half" {
 		if len(ordered) == 1 {
 			if mode == SubsequentAcrossAndResize {
-				return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
+				return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, r), action
 			}
-			return placeOn(window, ordered[current].Visible, mustAction(action)), action
+			return placeOnSplit(window, ordered[current].Visible, mustAction(action), r), action
 		}
 		if mode == SubsequentAcrossAndResize && ((action == "left-half" && current == 0) || (action == "right-half" && current == len(ordered)-1)) {
-			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
+			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, r), action
 		}
 		next := current + 1
 		if action == "left-half" {
@@ -815,30 +824,30 @@ func planAcrossHalf(window Rect, displays []Display, currentIndex int, action st
 			next = 0
 		}
 		opposite := oppositeHalf(action)
-		return placeOn(window, ordered[next].Visible, mustAction(opposite)), opposite
+		return placeOnSplit(window, ordered[next].Visible, mustAction(opposite), r), opposite
 	}
 	if action == "top-half" || action == "bottom-half" {
 		above := action == "top-half"
 		neighbor, ok := verticalNeighborIndex(ordered, current, above, mode == SubsequentAcrossMonitor)
 		if ok {
 			opposite := oppositeHalf(action)
-			return placeOn(window, ordered[neighbor].Visible, mustAction(opposite)), opposite
+			return placeOnSplit(window, ordered[neighbor].Visible, mustAction(opposite), r), opposite
 		}
 		if mode == SubsequentAcrossAndResize {
-			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions), action
+			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, r), action
 		}
-		return placeOn(window, ordered[current].Visible, mustAction(action)), action
+		return placeOnSplit(window, ordered[current].Visible, mustAction(action), r), action
 	}
 	return window, action
 }
 
 func mustAction(name string) ActionDefinition { d, _ := LookupAction(name); return d }
 
-func cycleHalfSize(window, bounds Rect, action string, state *historyState, fractions []float64) Rect {
+func cycleHalfSize(window, bounds Rect, action string, state *historyState, fractions []float64, r sideSplit) Rect {
 	fraction, next, ok := nextCycleSize(fractions, state.halfCycleIndex)
 	state.halfCycleIndex = next
-	if !ok {
-		fraction = .5
+	if !ok || fraction == .5 {
+		return halfSplitPlacement(window, bounds, action, r)
 	}
 	return halfCyclePlacement(window, bounds, action, fraction)
 }

@@ -12,24 +12,37 @@ const (
 // cornerCycleAxisPlacement ports upstream
 // CornerCycleExpansionCalculation.calculateFractionalRect from Rectangle's
 // WindowCalculation/RepeatedExecutionsCalculation.swift to top-left origin
-// coordinates. With the horizontal axis the corner's width is the cycled
-// fraction of the visible frame and its height stays at 1/2; with the vertical
-// axis the height is the cycled fraction and the width stays at 1/2. The rect
-// stays anchored to the named corner.
+// coordinates at the default even split. See cornerCycleAxisPlacementSplit.
 //
-// Not implemented: custom split ratios, selectedCycleSizes and cooperative
-// corner resize; callers pass the fixed 1/2, 2/3 and 1/3 fractions.
+// Not implemented: selectedCycleSizes and cooperative corner resize; callers
+// pass the fixed 1/2, 2/3 and 1/3 fractions.
 func cornerCycleAxisPlacement(bounds Rect, action string, fraction float64, axis int) Rect {
+	return cornerCycleAxisPlacementSplit(bounds, action, fraction, axis, defaultSideSplit)
+}
+
+// cornerCycleAxisPlacementSplit ports upstream
+// CornerCycleExpansionCalculation.calculateFractionalRect with the configured
+// split ratios. With the horizontal axis the corner's width is the cycled
+// fraction of the visible frame and its height stays at the corner's vertical
+// split fraction; with the vertical axis the height is the cycled fraction and
+// the width stays at the corner's horizontal split fraction. The rect stays
+// anchored to the named corner. The cycled fraction is never the base half:
+// callers use cornerSplitPlacement for the base size.
+func cornerCycleAxisPlacementSplit(bounds Rect, action string, fraction float64, axis int, r sideSplit) Rect {
+	xside, yside, _ := cornerSides(action)
+	var w, h float64
 	if axis != cornerCycleExpansionVertical {
-		return cornerCyclePlacement(bounds, action, fraction)
+		w = math.Floor(bounds.Width * fraction)
+		h = splitExtent(bounds.Height, r.fraction(false, yside))
+	} else {
+		w = splitExtent(bounds.Width, r.fraction(true, xside))
+		h = math.Floor(bounds.Height * fraction)
 	}
-	w := math.Floor(bounds.Width * .5)
-	h := math.Floor(bounds.Height * fraction)
 	x, y := bounds.X, bounds.Y
-	if action == "top-right" || action == "bottom-right" {
+	if xside == 1 {
 		x = bounds.maxX() - w
 	}
-	if action == "bottom-left" || action == "bottom-right" {
+	if yside == 1 {
 		y = bounds.maxY() - h
 	}
 	return Rect{x, y, w, h}

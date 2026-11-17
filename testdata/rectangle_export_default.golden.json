@@ -52,6 +52,9 @@
     "halvesPreserveOtherAxisSize": {
       "bool": false
     },
+    "horizontalSplitRatio": {
+      "float": 50
+    },
     "minimumWindowHeight": {
       "double": 0.25
     },
@@ -117,6 +120,9 @@
     },
     "useCursorScreenDetection": {
       "bool": false
+    },
+    "verticalSplitRatio": {
+      "float": 50
     },
     "widthStepSize": {
       "float": 30

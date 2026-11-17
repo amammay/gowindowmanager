@@ -52,6 +52,14 @@ type SettingsSnapshot struct {
 	// [0, 1] selects 0.25.
 	MinimumWindowWidth  float64 `json:"minimumWindowWidth"`
 	MinimumWindowHeight float64 `json:"minimumWindowHeight"`
+	// HorizontalSplitRatio and VerticalSplitRatio are the percentages of the
+	// visible frame given to the left (or top) side by left-half, right-half,
+	// top-half and bottom-half, and to the matching basic corners; the right
+	// (or bottom) side takes the rest. Omitting them or setting 0 selects 50
+	// (see horizontalSplit in the session); otherwise they must lie in [1, 99],
+	// and fractional values are accepted. They are versioned-only.
+	HorizontalSplitRatio float64 `json:"horizontalSplitRatio"`
+	VerticalSplitRatio   float64 `json:"verticalSplitRatio"`
 	// CurtainChangeSize keeps a window pinned to the screen edges it touches
 	// while the larger/smaller resize actions run in the listener. As upstream,
 	// it is enabled unless explicitly set to false.
@@ -174,6 +182,8 @@ func DefaultSettings() SettingsSnapshot {
 		SpecifiedHeight:           1050,
 		WidthStepSize:             resizeWidthStep,
 		CascadeAllDeltaSize:       defaultCascadeDelta,
+		HorizontalSplitRatio:      defaultSplitPercent,
+		VerticalSplitRatio:        defaultSplitPercent,
 		MinimumWindowWidth:        defaultMinimumWindowFraction,
 		MinimumWindowHeight:       defaultMinimumWindowFraction,
 		CurtainChangeSize:         true,
@@ -200,6 +210,8 @@ type settingsDocument struct {
 	SizeOffset                       json.RawMessage `json:"sizeOffset"`
 	WidthStepSize                    json.RawMessage `json:"widthStepSize"`
 	CascadeAllDeltaSize              json.RawMessage `json:"cascadeAllDeltaSize"`
+	HorizontalSplitRatio             json.RawMessage `json:"horizontalSplitRatio"`
+	VerticalSplitRatio               json.RawMessage `json:"verticalSplitRatio"`
 	MinimumWindowWidth               json.RawMessage `json:"minimumWindowWidth"`
 	MinimumWindowHeight              json.RawMessage `json:"minimumWindowHeight"`
 	CurtainChangeSize                json.RawMessage `json:"curtainChangeSize"`
@@ -371,6 +383,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.CascadeAllDeltaSize = value
+	}
+	if len(doc.HorizontalSplitRatio) > 0 {
+		value, err := decodeNumber("horizontalSplitRatio", doc.HorizontalSplitRatio)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.HorizontalSplitRatio = value
+	}
+	if len(doc.VerticalSplitRatio) > 0 {
+		value, err := decodeNumber("verticalSplitRatio", doc.VerticalSplitRatio)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.VerticalSplitRatio = value
 	}
 	if len(doc.MinimumWindowWidth) > 0 {
 		value, err := decodeNumber("minimumWindowWidth", doc.MinimumWindowWidth)
@@ -755,6 +781,18 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	}
 	if settings.CascadeAllDeltaSize < 0 {
 		return SettingsSnapshot{}, fmt.Errorf("cascadeAllDeltaSize must not be negative")
+	}
+	for _, split := range []struct {
+		name  string
+		value float64
+	}{{"horizontalSplitRatio", settings.HorizontalSplitRatio}, {"verticalSplitRatio", settings.VerticalSplitRatio}} {
+		// Zero selects the default 50, as upstream's FloatDefault does.
+		if split.value == 0 {
+			continue
+		}
+		if math.IsNaN(split.value) || math.IsInf(split.value, 0) || split.value < 1 || split.value > 99 {
+			return SettingsSnapshot{}, fmt.Errorf("%s must be 0 (default 50) or a number from 1 to 99", split.name)
+		}
 	}
 	return settings, nil
 }
