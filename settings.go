@@ -226,6 +226,20 @@ type SettingsSnapshot struct {
 	// to turn the feature off, as upstream's newWindowAction does. It is
 	// versioned-only and stored in its normalised CLI form.
 	NewWindowAction string `json:"newWindowAction"`
+	// CyclingOverlapOffsetSize is the cascade step in points that
+	// cycle-stacked-windows allows between the windows of one stack, as upstream's
+	// cyclingOverlapOffsetSize. It defaults to 11. The planner floors the step at
+	// one point. It is versioned-only; non-finite values are rejected.
+	CyclingOverlapOffsetSize float64 `json:"cyclingOverlapOffsetSize"`
+	// CyclingOverlapMaxCascade is the number of cascade steps that
+	// cycle-stacked-windows may span, as upstream's cyclingOverlapMaxCascade. It
+	// defaults to 1. Any integer is accepted; the planner clamps it to 1 through 5.
+	// It is versioned-only.
+	CyclingOverlapMaxCascade int `json:"cyclingOverlapMaxCascade"`
+	// StackSameSizeOnly limits cycle-stacked-windows to windows of the focused
+	// window's size, as upstream's stackSameSizeOnly. It is versioned-only and
+	// disabled unless set to true.
+	StackSameSizeOnly bool `json:"stackSameSizeOnly"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -259,8 +273,17 @@ func DefaultSettings() SettingsSnapshot {
 		DoubleClickTitleBarRestore:      true,
 		DoubleClickTitleBarIgnoredApps:  []string{},
 		DoubleClickToolBarIgnoredApps:   []string{"epp.package.java"},
+		CyclingOverlapOffsetSize:        defaultCyclingOverlapOffsetSize,
+		CyclingOverlapMaxCascade:        defaultCyclingOverlapMaxCascade,
 	}
 }
+
+// defaultCyclingOverlapOffsetSize and defaultCyclingOverlapMaxCascade are
+// upstream's cyclingOverlapOffsetSize and cyclingOverlapMaxCascade defaults.
+const (
+	defaultCyclingOverlapOffsetSize = 11
+	defaultCyclingOverlapMaxCascade = 1
+)
 
 type settingsDocument struct {
 	Version                          json.RawMessage `json:"version"`
@@ -320,6 +343,9 @@ type settingsDocument struct {
 	DoubleClickToolBarIgnoredApps    json.RawMessage `json:"doubleClickToolBarIgnoredApps"`
 	GreenButtonOverride              json.RawMessage `json:"greenButtonOverride"`
 	NewWindowAction                  json.RawMessage `json:"newWindowAction"`
+	CyclingOverlapOffsetSize         json.RawMessage `json:"cyclingOverlapOffsetSize"`
+	CyclingOverlapMaxCascade         json.RawMessage `json:"cyclingOverlapMaxCascade"`
+	StackSameSizeOnly                json.RawMessage `json:"stackSameSizeOnly"`
 }
 
 type legacySettingsValues struct {
@@ -634,6 +660,28 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		if err := json.Unmarshal(doc.MoveFixedSizeToEdge, &settings.MoveFixedSizeToEdge); err != nil {
 			return SettingsSnapshot{}, fmt.Errorf("invalid moveFixedSizeToEdge: %w", err)
 		}
+	}
+	if len(doc.CyclingOverlapOffsetSize) > 0 {
+		value, err := decodeNumber("cyclingOverlapOffsetSize", doc.CyclingOverlapOffsetSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CyclingOverlapOffsetSize = value
+	}
+	if len(doc.CyclingOverlapMaxCascade) > 0 {
+		// Any integer is accepted; the planner clamps it, as upstream's IntDefault does.
+		value, err := decodePositiveInt("cyclingOverlapMaxCascade", doc.CyclingOverlapMaxCascade)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CyclingOverlapMaxCascade = value
+	}
+	if len(doc.StackSameSizeOnly) > 0 {
+		value, err := decodeBool("stackSameSizeOnly", doc.StackSameSizeOnly)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.StackSameSizeOnly = value
 	}
 	if len(doc.TileRowsMaxWindows) > 0 {
 		value, err := decodePositiveInt("tileRowsMaxWindows", doc.TileRowsMaxWindows)
@@ -1009,7 +1057,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}

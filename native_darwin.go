@@ -404,3 +404,63 @@ func (darwinNewWindow) Take(minAge time.Duration) (historyWindow, bool, bool) {
 }
 
 func (darwinNewWindow) PrimaryButtonDown() bool { return C.rg_primary_mouse_button_down() != 0 }
+
+// darwinStackCycle is the window list and raise source of cycle-stacked-windows.
+type darwinStackCycle struct{}
+
+func newStackCycleNative() stackCycleNative { return darwinStackCycle{} }
+
+// Windows lists the on-screen normal windows of the other applications, front to back.
+func (darwinStackCycle) Windows() ([]stackCycleWindow, error) {
+	var records *C.RGStackWindow
+	var count C.int
+	var buf [512]C.char
+	if C.rg_stack_windows(&records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	defer C.rg_stack_windows_free(records)
+	windows := make([]stackCycleWindow, int(count))
+	for i := range windows {
+		record := (*C.RGStackWindow)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		windows[i] = stackCycleWindow{
+			ID:    stackWindowID(record.id),
+			PID:   int(record.pid),
+			Frame: Rect{float64(record.frame.x), float64(record.frame.y), float64(record.frame.w), float64(record.frame.h)},
+		}
+	}
+	return windows, nil
+}
+
+// WindowID returns the CGWindowID of an Accessibility window opened by this
+// package. The window is not retained or released here.
+func (darwinStackCycle) WindowID(w historyWindow) (stackWindowID, error) {
+	fw, ok := w.(*focusedWindow)
+	if !ok {
+		return 0, fmt.Errorf("focused window identifier is unavailable")
+	}
+	var id C.uint32_t
+	rc := C.rg_window_id(fw.handle, &id)
+	runtime.KeepAlive(fw)
+	if rc != 0 {
+		return 0, fmt.Errorf("focused window identifier is unavailable")
+	}
+	return stackWindowID(id), nil
+}
+
+// Raise raises the stacked window and activates its application when the
+// frontmost application is one of cyclePIDs.
+func (darwinStackCycle) Raise(pid int, id stackWindowID, cyclePIDs []int) error {
+	pids := make([]C.int, len(cyclePIDs))
+	for i, p := range cyclePIDs {
+		pids[i] = C.int(p)
+	}
+	var first *C.int
+	if len(pids) > 0 {
+		first = &pids[0]
+	}
+	var buf [512]C.char
+	if C.rg_stack_raise(C.int(pid), C.uint32_t(id), first, C.int(len(pids)), &buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}

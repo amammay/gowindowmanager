@@ -281,6 +281,105 @@ int rg_focused_raise(void *handle, char *err, int errlen) {
 
 void rg_app_windows_records_free(RGWindowInfo *windows) { free(windows); }
 
+// The private Accessibility call that maps a window element to its CGWindowID.
+// Upstream uses it too; there is no public equivalent.
+extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *windowID);
+
+int rg_stack_windows(RGStackWindow **outWindows, int *outCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (!outWindows || !outCount) { seterr(err, errlen, "invalid stacked window list request"); return -1; }
+        *outWindows = NULL; *outCount = 0;
+        CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+        if (!list) { seterr(err, errlen, "window list is unavailable"); return -1; }
+        CFIndex total = CFArrayGetCount(list);
+        RGStackWindow *windows = total > 0 ? calloc((size_t)total, sizeof(RGStackWindow)) : NULL;
+        if (total > 0 && !windows) { CFRelease(list); seterr(err, errlen, "could not allocate stacked window records"); return -1; }
+        pid_t own = getpid();
+        int count = 0;
+        for (CFIndex i = 0; i < total; i++) {
+            CFDictionaryRef info = (CFDictionaryRef)CFArrayGetValueAtIndex(list, i);
+            if (!info || CFGetTypeID(info) != CFDictionaryGetTypeID()) continue;
+            int layer = -1, pid = 0;
+            double alpha = 0;
+            int64_t number = 0;
+            CFNumberRef layerRef = CFDictionaryGetValue(info, kCGWindowLayer);
+            CFNumberRef alphaRef = CFDictionaryGetValue(info, kCGWindowAlpha);
+            CFNumberRef pidRef = CFDictionaryGetValue(info, kCGWindowOwnerPID);
+            CFNumberRef numberRef = CFDictionaryGetValue(info, kCGWindowNumber);
+            CFDictionaryRef boundsRef = CFDictionaryGetValue(info, kCGWindowBounds);
+            if (!layerRef || !CFNumberGetValue(layerRef, kCFNumberIntType, &layer) || layer != kCGNormalWindowLevel) continue;
+            if (!alphaRef || !CFNumberGetValue(alphaRef, kCFNumberDoubleType, &alpha) || !(alpha > 0)) continue;
+            if (!pidRef || !CFNumberGetValue(pidRef, kCFNumberIntType, &pid) || pid == own) continue;
+            if (!numberRef || !CFNumberGetValue(numberRef, kCFNumberSInt64Type, &number)) continue;
+            CGRect bounds;
+            if (!boundsRef || !CGRectMakeWithDictionaryRepresentation(boundsRef, &bounds)) continue;
+            windows[count++] = (RGStackWindow){(uint32_t)number, pid, {bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height}};
+        }
+        CFRelease(list);
+        *outWindows = windows; *outCount = count;
+        return 0;
+    }
+}
+
+void rg_stack_windows_free(RGStackWindow *windows) { free(windows); }
+
+int rg_window_id(void *handle, uint32_t *out) {
+    @autoreleasepool {
+        if (!handle || !out) return -1;
+        CGWindowID windowID = 0;
+        if (_AXUIElementGetWindow((__bridge AXUIElementRef)handle, &windowID) != kAXErrorSuccess || windowID == 0) return -1;
+        *out = (uint32_t)windowID;
+        return 0;
+    }
+}
+
+int rg_stack_raise(int pid, uint32_t windowID, const int *cyclePIDs, int cyclePIDCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (pid <= 0 || windowID == 0) { seterr(err, errlen, "stacked window is not available to raise"); return -1; }
+        if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)pid);
+        if (!app) { seterr(err, errlen, "could not open the stacked window's application"); return -1; }
+        AXUIElementSetMessagingTimeout(app, 0.25f);
+        CFTypeRef rawWindows = NULL;
+        if (!readValue(app, kAXWindowsAttribute, &rawWindows) || CFGetTypeID(rawWindows) != CFArrayGetTypeID()) {
+            if (rawWindows) CFRelease(rawWindows);
+            CFRelease(app);
+            seterr(err, errlen, "the stacked window has closed, or its app did not answer in time");
+            return -1;
+        }
+        CFArrayRef elements = (CFArrayRef)rawWindows;
+        AXUIElementRef target = NULL;
+        CFIndex elementCount = CFArrayGetCount(elements);
+        for (CFIndex i = 0; i < elementCount && !target; i++) {
+            AXUIElementRef candidate = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
+            if (!candidate || CFGetTypeID(candidate) != AXUIElementGetTypeID()) continue;
+            CGWindowID candidateID = 0;
+            if (_AXUIElementGetWindow(candidate, &candidateID) == kAXErrorSuccess && candidateID == windowID) {
+                target = candidate;
+                CFRetain(target);
+            }
+        }
+        CFRelease(elements);
+        CFRelease(app);
+        if (!target) { seterr(err, errlen, "the stacked window has closed, or its app did not answer in time"); return -1; }
+        AXUIElementSetMessagingTimeout(target, 0.25f);
+        bool isMain = false;
+        if (!axBoolValue(target, kAXMainAttribute, &isMain) || !isMain) {
+            AXUIElementSetAttributeValue(target, kAXMainAttribute, kCFBooleanTrue);
+        }
+        AXError raised = AXUIElementPerformAction(target, kAXRaiseAction);
+        CFRelease(target);
+        if (raised != kAXErrorSuccess) { if (errlen > 0) snprintf(err, errlen, "window raise failed (AX error %d)", (int)raised); return -1; }
+        // Upstream activates the application only when the user is still one of the
+        // cycle's applications, so a walk does not pull a newly focused app forward.
+        pid_t frontmost = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+        bool inCycle = false;
+        for (int i = 0; i < cyclePIDCount && !inCycle; i++) inCycle = cyclePIDs[i] == frontmost;
+        if (inCycle) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
+        return 0;
+    }
+}
+
 
 static EventHandlerRef hotkeyHandler;
 static EventHotKeyRef hotkeyRefs[32];

@@ -105,3 +105,17 @@ func (unavailableNewWindow) Take(time.Duration) (historyWindow, bool, bool) {
 	return nil, false, false
 }
 func (unavailableNewWindow) PrimaryButtonDown() bool { return false }
+
+// unavailableStackCycle reports that stacked-window cycling needs the window
+// list and Accessibility raise, so the listener never raises a window.
+type unavailableStackCycle struct{}
+
+var errStackCycleNative = errors.New("cycle-stacked-windows is unsupported on this platform; it requires macOS with cgo enabled")
+
+func newStackCycleNative() stackCycleNative { return unavailableStackCycle{} }
+
+func (unavailableStackCycle) Windows() ([]stackCycleWindow, error) { return nil, errStackCycleNative }
+func (unavailableStackCycle) WindowID(historyWindow) (stackWindowID, error) {
+	return 0, errStackCycleNative
+}
+func (unavailableStackCycle) Raise(int, stackWindowID, []int) error { return errStackCycleNative }

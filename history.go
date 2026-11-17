@@ -153,6 +153,23 @@ type actionSession struct {
 	// logf reports a suppressed shortcut. It is nil for sessions without a log
 	// sink, which keeps the suppression silent.
 	logf func(format string, args ...any)
+	// stackNative lists the windows and raises them for cycle-stacked-windows.
+	// It is nil for sessions without a stack source, which keeps the action
+	// unavailable there.
+	stackNative stackCycleNative
+	// stackOffsetSize and stackMaxCascade are the cyclingOverlapOffsetSize and
+	// cyclingOverlapMaxCascade settings, which the stack planner clamps.
+	stackOffsetSize float64
+	stackMaxCascade int
+	// stackSameSizeOnly is the stackSameSizeOnly setting: stacks hold only
+	// windows of the focused window's size.
+	stackSameSizeOnly bool
+	// stackSession is the stacked-window walk that the next cycle press
+	// continues, or nil when no walk is in progress. stackSessionSameSizeOnly is
+	// the stackSameSizeOnly value stackSession was planned with; a changed
+	// setting starts a new walk, as upstream's sessionSameSizeOnly does.
+	stackSession             *stackCycleSession
+	stackSessionSameSizeOnly bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -195,11 +212,15 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		moveCursor:                      settings.MoveCursor,
 		moveCursorAcrossDisplays:        settings.MoveCursorAcrossDisplays,
 		ignoreShortcutsInMissionControl: settings.IgnoreShortcutsInMissionControl,
+		stackOffsetSize:                 settings.CyclingOverlapOffsetSize,
+		stackMaxCascade:                 settings.CyclingOverlapMaxCascade,
+		stackSameSizeOnly:               settings.StackSameSizeOnly,
 	}
 }
 
 // UpdateSettings replaces the session's behavior settings while keeping its
-// focused-window handles and successful placement history intact.
+// focused-window handles and successful placement history intact. A stacked-window
+// walk is dropped, since the settings it was planned with may have changed.
 func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated := newActionSession(settings)
 	updated.open = s.open
@@ -209,6 +230,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.warpCursor = s.warpCursor
 	updated.missionControlActive = s.missionControlActive
 	updated.logf = s.logf
+	updated.stackNative = s.stackNative
 	updated.states = s.states
 	updated.gridStates = s.gridStates
 	*s = *updated
@@ -391,6 +413,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 				return fmt.Errorf("%s is unavailable in this session", action)
 			}
 			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+		}
+		if d.kind == kindStackCycle {
+			return s.cycleStackedWindows(d.direction == "forward")
 		}
 	}
 	w, err := s.open()
@@ -851,7 +876,7 @@ func oppositeHalf(action string) string {
 	return ""
 }
 func cycleMonitorEligible(d ActionDefinition) bool {
-	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize && d.kind != kindSpecified
+	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize && d.kind != kindSpecified && d.kind != kindStackCycle
 }
 func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Rect {
 	switch action {

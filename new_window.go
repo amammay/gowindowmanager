@@ -64,8 +64,8 @@ func isDisplayActionKind(k actionKind) bool {
 // newWindowActionName resolves a newWindowAction value to its CLI action name,
 // as upstream's NewWindowActionPolicy.action(named:) does. The value may be the
 // CLI name, the upstream case name, the aliasName, or the URL form of either,
-// compared case-insensitively after trimming white space. Multi-window actions,
-// the excluded names above and display transfers are refused, and so is
+// compared case-insensitively after trimming white space. Multi-window and
+// stacked-window actions, the excluded names above and display transfers are refused, and so is
 // anything unknown. Aliases of this CLI are not accepted, since upstream does not
 // accept them.
 func newWindowActionName(value string) (string, bool) {
@@ -78,7 +78,7 @@ func newWindowActionName(value string) (string, bool) {
 			continue
 		}
 		d, ok := LookupAction(u.CLI)
-		if !ok || d.kind == kindMultiWindow || isDisplayActionKind(d.kind) {
+		if !ok || d.kind == kindMultiWindow || d.kind == kindStackCycle || isDisplayActionKind(d.kind) {
 			continue
 		}
 		names := []string{u.Upstream}

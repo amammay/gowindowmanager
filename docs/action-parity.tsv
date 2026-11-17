@@ -140,5 +140,5 @@ display-six	implemented	placement (PARITY.md §Evidence)
 display-seven	implemented	placement (PARITY.md §Evidence)
 display-eight	implemented	placement (PARITY.md §Evidence)
 display-nine	implemented	placement (PARITY.md §Evidence)
-cycle-stacked-windows	pending	[#12](https://github.com/amammay/gowindowmanager/issues/12)
-cycle-stacked-windows-backward	pending	[#12](https://github.com/amammay/gowindowmanager/issues/12)
+cycle-stacked-windows	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; no Todo-window exclusion
+cycle-stacked-windows-backward	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; no Todo-window exclusion

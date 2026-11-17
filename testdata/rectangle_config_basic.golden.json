@@ -203,5 +203,8 @@
     "epp.package.java"
   ],
   "greenButtonOverride": false,
-  "newWindowAction": ""
+  "newWindowAction": "",
+  "cyclingOverlapOffsetSize": 11,
+  "cyclingOverlapMaxCascade": 1,
+  "stackSameSizeOnly": false
 }
