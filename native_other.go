@@ -23,6 +23,8 @@ func (*unavailableHotkeys) Stop() error { return nil }
 
 func cursorLocation() (float64, float64, bool) { return 0, 0, false }
 
+func warpCursor(x, y float64) bool { return false }
+
 func displays() ([]Display, int, error) {
 	return nil, 0, errors.New("window placement requires macOS with cgo enabled")
 }

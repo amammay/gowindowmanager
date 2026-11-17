@@ -83,6 +83,13 @@ func performOneShotAction(action string, settings SettingsSnapshot, open func() 
 // query supplied, so tests can place the cursor. The query is consulted only
 // when useCursorScreenDetection is enabled.
 func performOneShotActionWithCursor(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool)) error {
+	return performOneShotActionWithWarp(action, settings, open, getDisplays, cursor, warpCursor)
+}
+
+// performOneShotActionWithWarp is performOneShotActionWithCursor with the cursor
+// warp supplied as well. Only moveCursorAcrossDisplays can warp here, since a
+// one-shot command is not a keyboard-shortcut source.
+func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
@@ -104,13 +111,19 @@ func performOneShotActionWithCursor(action string, settings SettingsSnapshot, op
 	ds = applyScreenEdgeGaps(ds, primary, screenEdgeGapsFromSettings(settings))
 	session := newActionSession(settings)
 	session.cursorLocation = cursor
+	session.warpCursor = warp
 	session.resolveCursorDisplay(ds)
-	target, err := session.staticPlacement(window.Frame(), ds, primary, action)
+	before := window.Frame()
+	target, err := session.staticPlacement(before, ds, primary, action)
 	if err != nil {
 		return err
 	}
 	target = session.gapTarget(target, ds, primary, action)
-	return window.Apply(target)
+	if err := window.Apply(target); err != nil {
+		return err
+	}
+	session.warpCursorAfter(before, target, ds, primary, false)
+	return nil
 }
 
 func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, func(error)) error) error {
@@ -173,6 +186,7 @@ func main() {
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		session.cursorLocation = cursorLocation
+		session.warpCursor = warpCursor
 		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
 			return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, gaps, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
 		}

@@ -118,6 +118,15 @@ type actionSession struct {
 	// progress; it is meaningful only while cursorResolved is true.
 	cursorIndex    int
 	cursorResolved bool
+	// moveCursor warps the cursor to the center of the new frame after a
+	// successful keyboard-shortcut action; it defaults to false.
+	moveCursor bool
+	// moveCursorAcrossDisplays warps the cursor after any successful action that
+	// leaves the window on a different display; it defaults to false.
+	moveCursorAcrossDisplays bool
+	// warpCursor moves the mouse cursor and reports success. It is nil for
+	// sessions without a cursor sink, which keeps warping off.
+	warpCursor func(x, y float64) bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -152,6 +161,8 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableGapsOnMaximizeHeight:    !settings.ApplyGapsToMaximizeHeight,
 		screensOrderedByX:              settings.ScreensOrderedByX,
 		useCursorScreenDetection:       settings.UseCursorScreenDetection,
+		moveCursor:                     settings.MoveCursor,
+		moveCursorAcrossDisplays:       settings.MoveCursorAcrossDisplays,
 	}
 }
 
@@ -163,6 +174,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.displays = s.displays
 	updated.activeAppArrangement = s.activeAppArrangement
 	updated.cursorLocation = s.cursorLocation
+	updated.warpCursor = s.warpCursor
 	updated.states = s.states
 	*s = *updated
 }
@@ -703,6 +715,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	} else {
 		s.states[idx] = state
 	}
+	s.warpCursorAfter(frame, target, ds, primary, true)
 	return nil
 }
 
