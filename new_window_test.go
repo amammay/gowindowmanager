@@ -27,10 +27,14 @@ type fakeNewWindowNative struct {
 	unobserved   []int
 	enqueued     []int
 	enqueueErr   error
-	queue        []fakeNewWindowItem
-	takes        int
-	buttonDown   bool
-	clock        *time.Time
+	// enqueueScript holds the results of the next EnqueueExisting calls, nil for
+	// success. Once it is empty, enqueueErr applies.
+	enqueueScript []error
+	enqueueTimes  []time.Time
+	queue         []fakeNewWindowItem
+	takes         int
+	buttonDown    bool
+	clock         *time.Time
 }
 
 func (f *fakeNewWindowNative) Start() error {
@@ -65,7 +69,14 @@ func (f *fakeNewWindowNative) Observe(pid int) int {
 func (f *fakeNewWindowNative) Unobserve(pid int) { f.unobserved = append(f.unobserved, pid) }
 
 func (f *fakeNewWindowNative) EnqueueExisting(pid int) error {
-	if f.enqueueErr != nil {
+	f.enqueueTimes = append(f.enqueueTimes, *f.clock)
+	if len(f.enqueueScript) > 0 {
+		err := f.enqueueScript[0]
+		f.enqueueScript = f.enqueueScript[1:]
+		if err != nil {
+			return err
+		}
+	} else if f.enqueueErr != nil {
 		return f.enqueueErr
 	}
 	f.enqueued = append(f.enqueued, pid)
@@ -312,6 +323,97 @@ func TestNewWindowNewAppObservedAndExistingWindowsQueued(t *testing.T) {
 	}
 	if f.native.observeCalls[100] != 1 {
 		t.Errorf("pre-existing pid observed again: %d", f.native.observeCalls[100])
+	}
+}
+
+func TestNewWindowExistingEnqueueRetriesWithBackoffThenSucceeds(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.enqueueScript = []error{errors.New("not ready"), errors.New("not ready"), nil}
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if len(f.native.enqueueTimes) != 1 {
+		t.Fatalf("enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
+	}
+	start := f.clock
+	for _, step := range []struct {
+		advance time.Duration
+		calls   int
+	}{
+		{199 * time.Millisecond, 1},
+		{time.Millisecond, 2},
+		{399 * time.Millisecond, 2},
+		{time.Millisecond, 3},
+		{time.Hour, 3},
+	} {
+		f.advance(step.advance)
+		f.ctrl.Poll()
+		if len(f.native.enqueueTimes) != step.calls {
+			t.Fatalf("at %v: enqueue calls = %d; want %d", f.clock.Sub(start), len(f.native.enqueueTimes), step.calls)
+		}
+	}
+	if got := f.native.enqueueTimes[1].Sub(f.native.enqueueTimes[0]); got != 200*time.Millisecond {
+		t.Errorf("first retry after %v; want 200ms", got)
+	}
+	if got := f.native.enqueueTimes[2].Sub(f.native.enqueueTimes[1]); got != 400*time.Millisecond {
+		t.Errorf("second retry after %v; want 400ms", got)
+	}
+	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 100 {
+		t.Errorf("enqueued %v; want [100] once", f.native.enqueued)
+	}
+	if len(f.logs) != 0 {
+		t.Errorf("logged on a retry that succeeded: %v", f.logs)
+	}
+}
+
+func TestNewWindowExistingEnqueueGivesUpWithOneLog(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.enqueueErr = errors.New("no window list")
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	for i := 0; i < newWindowAttachRetries; i++ {
+		f.advance(time.Hour)
+		f.ctrl.Poll()
+	}
+	if got := len(f.native.enqueueTimes); got != newWindowAttachRetries+1 {
+		t.Fatalf("enqueue calls = %d; want %d", got, newWindowAttachRetries+1)
+	}
+	if len(f.logs) != 1 || f.logs[0] != "new window action could not read the windows of pid 100 after 7 attempts: no window list" {
+		t.Fatalf("logs = %q; want one give-up line", f.logs)
+	}
+	f.advance(time.Hour)
+	f.ctrl.Poll()
+	if got := len(f.native.enqueueTimes); got != newWindowAttachRetries+1 {
+		t.Errorf("enqueue retried after giving up: calls = %d", got)
+	}
+	if len(f.logs) != 1 {
+		t.Errorf("logs after giving up = %q; want still one line", f.logs)
+	}
+}
+
+func TestNewWindowQuitDuringExistingRetryStopsRetries(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.enqueueErr = errors.New("not ready")
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if len(f.native.enqueueTimes) != 1 {
+		t.Fatalf("enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
+	}
+	f.native.apps = nil
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if len(f.native.unobserved) != 1 || f.native.unobserved[0] != 100 {
+		t.Fatalf("unobserved %v; want [100]", f.native.unobserved)
+	}
+	f.advance(time.Hour)
+	f.ctrl.Poll()
+	if got := len(f.native.enqueueTimes); got != 1 {
+		t.Errorf("enqueue retried after the app quit: calls = %d", got)
+	}
+	if len(f.logs) != 0 {
+		t.Errorf("logged for an app that quit: %v", f.logs)
 	}
 }
 
