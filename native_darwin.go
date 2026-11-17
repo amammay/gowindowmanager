@@ -19,15 +19,20 @@ func init() { runtime.LockOSThread() }
 
 func displays() ([]Display, int, error) {
 	var frames, visible [32]C.RGRect
+	var topInsets [32]C.double
 	var primary C.int
 	var buf [512]C.char
-	n := C.rg_displays(&frames[0], &visible[0], C.int(len(frames)), &primary, &buf[0], C.int(len(buf)))
+	n := C.rg_displays(&frames[0], &visible[0], &topInsets[0], C.int(len(frames)), &primary, &buf[0], C.int(len(buf)))
 	if n < 0 {
 		return nil, 0, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
 	ds := make([]Display, n)
 	for i := range ds {
-		ds[i] = Display{Frame: Rect{float64(frames[i].x), float64(frames[i].y), float64(frames[i].w), float64(frames[i].h)}, Visible: Rect{float64(visible[i].x), float64(visible[i].y), float64(visible[i].w), float64(visible[i].h)}}
+		ds[i] = Display{
+			Frame:    Rect{float64(frames[i].x), float64(frames[i].y), float64(frames[i].w), float64(frames[i].h)},
+			Visible:  Rect{float64(visible[i].x), float64(visible[i].y), float64(visible[i].w), float64(visible[i].h)},
+			TopInset: float64(topInsets[i]),
+		}
 	}
 	return ds, int(primary), nil
 }

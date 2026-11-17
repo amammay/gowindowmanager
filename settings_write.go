@@ -55,6 +55,8 @@ type versionedSettingsDocument struct {
 	ScreenEdgeGapLeft                float64                 `json:"screenEdgeGapLeft"`
 	ScreenEdgeGapRight               float64                 `json:"screenEdgeGapRight"`
 	ScreenEdgeGapsOnMainScreenOnly   bool                    `json:"screenEdgeGapsOnMainScreenOnly"`
+	ScreenEdgeGapTopNotch            float64                 `json:"screenEdgeGapTopNotch"`
+	IgnoreMenuBar                    bool                    `json:"ignoreMenuBar"`
 	GapSize                          float64                 `json:"gapSize"`
 	SkipGapTopEdge                   bool                    `json:"skipGapTopEdge"`
 	ApplyGapsToMaximize              bool                    `json:"applyGapsToMaximize"`
@@ -113,6 +115,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,
 		ScreenEdgeGapRight:               valid.ScreenEdgeGapRight,
 		ScreenEdgeGapsOnMainScreenOnly:   valid.ScreenEdgeGapsOnMainScreenOnly,
+		ScreenEdgeGapTopNotch:            valid.ScreenEdgeGapTopNotch,
+		IgnoreMenuBar:                    valid.IgnoreMenuBar,
 		GapSize:                          valid.GapSize,
 		SkipGapTopEdge:                   valid.SkipGapTopEdge,
 		ApplyGapsToMaximize:              valid.ApplyGapsToMaximize,

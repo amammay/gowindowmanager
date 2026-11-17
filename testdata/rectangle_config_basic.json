@@ -40,6 +40,8 @@
     "specifiedWidth": {"float": 1680},
     "specifiedHeight": {"float": 1050},
     "screenEdgeGapTop": {"float": 4},
+    "screenEdgeGapTopNotch": {"double": 6},
+    "ignoreMenuBar": {"int": 1},
     "skipGapTopEdge": {"bool": false},
     "centeredDirectionalMove": {"int": 2},
     "traverseSingleScreen": {"int": 1},

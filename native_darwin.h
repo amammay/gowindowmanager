@@ -1,7 +1,9 @@
 #include <stdbool.h>
 typedef struct { double x, y, w, h; } RGRect;
 typedef struct { void *handle; RGRect frame; } RGWindowInfo;
-int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen);
+// Writes each screen's top safe-area inset (the notch height, 0 without one or
+// before macOS 12) to topInsets, alongside frames and visible.
+int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int *primary, char *err, int errlen);
 // Writes the mouse location in the same global, top-flipped space as rg_displays
 // frames. Returns 0 on success and -1 when there are no screens.
 int rg_cursor_location(double *x, double *y);

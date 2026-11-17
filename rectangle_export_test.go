@@ -144,6 +144,8 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		"almostMaximizeWidth":       `{"float":0}`,
 		"applyGapsToMaximize":       `{"int":1}`,
 		"applyGapsToMaximizeHeight": `{"int":1}`,
+		"ignoreMenuBar":             `{"int":2}`,
+		"screenEdgeGapTopNotch":     `{"double":-1}`,
 	}
 	for key, wantJSON := range want {
 		member, ok := defaults[key]

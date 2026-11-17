@@ -18,7 +18,7 @@ var gapInset = Rect{30, 10, 930, 770}
 
 func TestApplyScreenEdgeGapsZeroReturnsSameSlice(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
-	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{MainScreenOnly: true})
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, MainScreenOnly: true})
 	if len(got) != 1 || &got[0] != &displays[0] {
 		t.Fatal("zero gaps did not return the input slice")
 	}
@@ -129,7 +129,7 @@ func TestScreenEdgeGapsFromSettingsProjection(t *testing.T) {
 	}
 	s = gapTestSettings()
 	s.ScreenEdgeGapsOnMainScreenOnly = true
-	want := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, MainScreenOnly: true}
+	want := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, TopNotch: -1, MainScreenOnly: true}
 	if got := screenEdgeGapsFromSettings(s); got != want {
 		t.Fatalf("projection = %+v; want %+v", got, want)
 	}
@@ -324,14 +324,14 @@ func TestDecodeScreenEdgeGapsValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := screenEdgeGaps{Top: -5.5, Bottom: 0.25, Left: 12, Right: 0, MainScreenOnly: true}
+	want := screenEdgeGaps{Top: -5.5, Bottom: 0.25, Left: 12, Right: 0, TopNotch: -1, MainScreenOnly: true}
 	if got := screenEdgeGapsFromSettings(s); got != want {
 		t.Fatalf("decoded gaps = %+v; want %+v", got, want)
 	}
 }
 
 func TestDecodeScreenEdgeGapsRejectsInvalidValues(t *testing.T) {
-	for _, key := range []string{"screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight"} {
+	for _, key := range []string{"screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapTopNotch"} {
 		for _, value := range []string{`1e400`, `null`, `"10"`, `true`} {
 			input := `{"version":1,"` + key + `":` + value + `}`
 			_, err := DecodeSettings(strings.NewReader(input))
@@ -340,10 +340,13 @@ func TestDecodeScreenEdgeGapsRejectsInvalidValues(t *testing.T) {
 			}
 		}
 	}
-	for _, input := range []string{`{"version":1,"screenEdgeGapsOnMainScreenOnly":null}`, `{"version":1,"screenEdgeGapsOnMainScreenOnly":"yes"}`, `{"version":1,"screenEdgeGapsOnMainScreenOnly":1}`} {
-		_, err := DecodeSettings(strings.NewReader(input))
-		if err == nil || !strings.Contains(err.Error(), "screenEdgeGapsOnMainScreenOnly") {
-			t.Fatalf("DecodeSettings(%s) error = %v; want error naming screenEdgeGapsOnMainScreenOnly", input, err)
+	for _, key := range []string{"screenEdgeGapsOnMainScreenOnly", "ignoreMenuBar"} {
+		for _, value := range []string{`null`, `"yes"`, `1`} {
+			input := `{"version":1,"` + key + `":` + value + `}`
+			_, err := DecodeSettings(strings.NewReader(input))
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			}
 		}
 	}
 }
@@ -357,6 +360,7 @@ func TestValidateScreenEdgeGapsRejectsNonFiniteNamingKey(t *testing.T) {
 		{"screenEdgeGapBottom", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapBottom = v }},
 		{"screenEdgeGapLeft", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapLeft = v }},
 		{"screenEdgeGapRight", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapRight = v }},
+		{"screenEdgeGapTopNotch", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapTopNotch = v }},
 	} {
 		for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 			s := DefaultSettings()
@@ -380,6 +384,12 @@ func TestScreenEdgeGapsLegacyDocumentRejected(t *testing.T) {
 	if _, err := DecodeSettings(strings.NewReader(`{"screenEdgeGapsOnMainScreenOnly":true}`)); err == nil {
 		t.Fatal("legacy document with screenEdgeGapsOnMainScreenOnly succeeded; want rejection")
 	}
+	if _, err := DecodeSettings(strings.NewReader(`{"screenEdgeGapTopNotch":10}`)); err == nil {
+		t.Fatal("legacy document with screenEdgeGapTopNotch succeeded; want rejection")
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"ignoreMenuBar":true}`)); err == nil {
+		t.Fatal("legacy document with ignoreMenuBar succeeded; want rejection")
+	}
 }
 
 func TestScreenEdgeGapsEncodeRoundTrip(t *testing.T) {
@@ -393,5 +403,181 @@ func TestScreenEdgeGapsEncodeRoundTrip(t *testing.T) {
 	}
 	if screenEdgeGapsFromSettings(got) != screenEdgeGapsFromSettings(want) {
 		t.Fatalf("round trip gaps = %+v; want %+v\n%s", screenEdgeGapsFromSettings(got), screenEdgeGapsFromSettings(want), data)
+	}
+}
+
+// notchedDisplay is a 1000x800 display whose top safe-area inset is 32 points,
+// with the usable frame starting below a 37-point menu bar strip.
+func notchedDisplay() Display {
+	return Display{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 37, 1000, 763}, TopInset: 32}
+}
+
+func TestIgnoreMenuBarExtendsToTopWithoutNotch(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true})
+	if want := (Rect{0, 0, 1000, 800}); got[0].Visible != want {
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+	}
+	if displays[0].Visible != (Rect{0, 25, 1000, 775}) {
+		t.Fatalf("input slice mutated: %+v", displays[0].Visible)
+	}
+}
+
+func TestIgnoreMenuBarStopsBelowNotch(t *testing.T) {
+	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true})
+	if want := (Rect{0, 32, 1000, 768}); got[0].Visible != want {
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+	}
+}
+
+func TestIgnoreMenuBarLeavesFrameThatAlreadyReachesLimit(t *testing.T) {
+	full := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	// Both frames already reach the limit, so the extension is a no-op.
+	if got := applyScreenEdgeGaps(full, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true}); got[0].Visible != full[0].Visible {
+		t.Fatalf("full-height Visible = %+v; want unchanged", got[0].Visible)
+	}
+	notch := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 32, 1000, 768}, TopInset: 32}}
+	if got := applyScreenEdgeGaps(notch, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true}); got[0].Visible != notch[0].Visible {
+		t.Fatalf("notch-limited Visible = %+v; want unchanged", got[0].Visible)
+	}
+}
+
+func TestIgnoreMenuBarAppliesToSecondaryWithMainScreenOnly(t *testing.T) {
+	displays := []Display{
+		{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}},
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 25, 1000, 775}},
+	}
+	g := screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true, MainScreenOnly: true}
+	got := applyScreenEdgeGaps(displays, 0, g)
+	if got[1].Visible != (Rect{1000, 0, 1000, 800}) {
+		t.Fatalf("secondary Visible = %+v; want extended to the top", got[1].Visible)
+	}
+	if got[0].Visible != (Rect{0, 0, 1000, 800}) {
+		t.Fatalf("primary Visible = %+v; want extended to the top", got[0].Visible)
+	}
+}
+
+func TestIgnoreMenuBarRunsBeforeGaps(t *testing.T) {
+	// The extension moves the top to Y=32 and the 5-point top gap then applies
+	// from there, giving Y=37 and height 763.
+	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{Top: 5, TopNotch: -1, IgnoreMenuBar: true})
+	if want := (Rect{0, 37, 1000, 763}); got[0].Visible != want {
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+	}
+}
+
+func TestIgnoreMenuBarKeptWhenGapGuardSkipsInset(t *testing.T) {
+	// The extension makes the usable frame {0, 0, 100, 21}; a 25-point top gap
+	// would leave 1 point less than nothing, so the gap is skipped but the
+	// extension stays.
+	display := []Display{{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 20, 100, 1}}}
+	got := applyScreenEdgeGaps(display, 0, screenEdgeGaps{Top: 25, TopNotch: -1, IgnoreMenuBar: true})
+	if want := (Rect{0, 0, 100, 21}); got[0].Visible != want {
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+	}
+}
+
+func TestNotchGapReplacesTopGapOnlyOnNotchedDisplays(t *testing.T) {
+	displays := []Display{
+		notchedDisplay(),
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 25, 1000, 775}},
+	}
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, TopNotch: 50, MainScreenOnly: false})
+	if want := (Rect{0, 87, 1000, 713}); got[0].Visible != want {
+		t.Fatalf("notched Visible = %+v; want %+v", got[0].Visible, want)
+	}
+	if want := (Rect{1000, 35, 1000, 765}); got[1].Visible != want {
+		t.Fatalf("plain Visible = %+v; want %+v", got[1].Visible, want)
+	}
+}
+
+func TestNotchGapNegativeKeepsRegularTopGap(t *testing.T) {
+	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{Top: 10, TopNotch: -1})
+	if want := (Rect{0, 47, 1000, 753}); got[0].Visible != want {
+		t.Fatalf("Visible = %+v; want regular top gap %+v", got[0].Visible, want)
+	}
+}
+
+func TestNotchGapZeroMeansNoTopGapOnNotchedDisplay(t *testing.T) {
+	displays := []Display{notchedDisplay(), {Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 25, 1000, 775}}}
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, TopNotch: 0})
+	if want := (Rect{0, 37, 1000, 763}); got[0].Visible != want {
+		t.Fatalf("notched Visible = %+v; want no top gap %+v", got[0].Visible, want)
+	}
+	if want := (Rect{1000, 35, 1000, 765}); got[1].Visible != want {
+		t.Fatalf("plain Visible = %+v; want regular top gap %+v", got[1].Visible, want)
+	}
+}
+
+func TestNotchGapMainScreenOnlySkipsSecondary(t *testing.T) {
+	secondary := notchedDisplay()
+	secondary.Frame.X, secondary.Visible.X = 1000, 1000
+	displays := []Display{notchedDisplay(), secondary}
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: 50, MainScreenOnly: true})
+	if want := (Rect{0, 87, 1000, 713}); got[0].Visible != want {
+		t.Fatalf("primary Visible = %+v; want %+v", got[0].Visible, want)
+	}
+	if got[1].Visible != displays[1].Visible {
+		t.Fatalf("secondary Visible = %+v; want unchanged %+v", got[1].Visible, displays[1].Visible)
+	}
+}
+
+func TestIgnoreMenuBarAndNotchGapAreNotZero(t *testing.T) {
+	if (screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true}).isZero() {
+		t.Fatal("ignoreMenuBar alone reported zero gaps")
+	}
+	if (screenEdgeGaps{TopNotch: 0}).isZero() {
+		t.Fatal("a notch gap of 0 reported zero gaps")
+	}
+	if !(screenEdgeGaps{TopNotch: -1}).isZero() {
+		t.Fatal("unset notch gap with no other gap reported non-zero")
+	}
+}
+
+func TestDecodeNotchAndMenuBarDefaults(t *testing.T) {
+	s, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ScreenEdgeGapTopNotch != -1 || s.IgnoreMenuBar {
+		t.Fatalf("omitted keys decoded to TopNotch=%v IgnoreMenuBar=%v; want -1 and false", s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar)
+	}
+	if got := screenEdgeGapsFromSettings(s); got.TopNotch != -1 || got.IgnoreMenuBar {
+		t.Fatalf("projection = %+v", got)
+	}
+}
+
+func TestDecodeNotchAndMenuBarValues(t *testing.T) {
+	for _, tc := range []struct {
+		json  string
+		notch float64
+		menu  bool
+	}{
+		{`{"version":1,"screenEdgeGapTopNotch":0,"ignoreMenuBar":true}`, 0, true},
+		{`{"version":1,"screenEdgeGapTopNotch":-3.5,"ignoreMenuBar":false}`, -3.5, false},
+		{`{"version":1,"screenEdgeGapTopNotch":37.25}`, 37.25, false},
+	} {
+		s, err := DecodeSettings(strings.NewReader(tc.json))
+		if err != nil {
+			t.Fatalf("DecodeSettings(%s): %v", tc.json, err)
+		}
+		if s.ScreenEdgeGapTopNotch != tc.notch || s.IgnoreMenuBar != tc.menu {
+			t.Fatalf("DecodeSettings(%s) = TopNotch %v IgnoreMenuBar %v; want %v %v", tc.json, s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar, tc.notch, tc.menu)
+		}
+	}
+}
+
+func TestNotchAndMenuBarEncodeRoundTrip(t *testing.T) {
+	want := DefaultSettings()
+	want.ScreenEdgeGapTopNotch = 7
+	want.IgnoreMenuBar = true
+	data := mustEncode(t, want)
+	got := decodeBytes(t, data)
+	if got.ScreenEdgeGapTopNotch != 7 || !got.IgnoreMenuBar {
+		t.Fatalf("round trip = TopNotch %v IgnoreMenuBar %v\n%s", got.ScreenEdgeGapTopNotch, got.IgnoreMenuBar, data)
+	}
+	defaults := decodeBytes(t, mustEncode(t, DefaultSettings()))
+	if defaults.ScreenEdgeGapTopNotch != -1 || defaults.IgnoreMenuBar {
+		t.Fatalf("default round trip = TopNotch %v IgnoreMenuBar %v", defaults.ScreenEdgeGapTopNotch, defaults.IgnoreMenuBar)
 	}
 }
