@@ -19,6 +19,12 @@ type SettingsSnapshot struct {
 	ShortcutPreset                   string                  `json:"shortcutPreset,omitempty"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
+	// AllowAnyShortcut lifts only the requirement that each shortcut has at
+	// least one modifier, as upstream's allowAnyShortcut does for the recorder.
+	// Key names, duplicate chords, actions, modifier names and the shortcut cap
+	// are still enforced. It is versioned-only and disabled unless explicitly
+	// set to true.
+	AllowAnyShortcut bool `json:"allowAnyShortcut"`
 	// SpecifiedWidth and SpecifiedHeight configure the specified action. A value
 	// <= 1 is a fraction of the visible frame; larger values are points.
 	SpecifiedWidth  float64 `json:"specifiedWidth"`
@@ -184,6 +190,7 @@ type settingsDocument struct {
 	Version                          json.RawMessage `json:"version"`
 	Shortcuts                        json.RawMessage `json:"shortcuts"`
 	ShortcutPreset                   json.RawMessage `json:"shortcutPreset"`
+	AllowAnyShortcut                 json.RawMessage `json:"allowAnyShortcut"`
 	RepeatedMaximizeRestoresPrevious json.RawMessage `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          json.RawMessage `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   json.RawMessage `json:"specifiedWidth"`
@@ -287,6 +294,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.Shortcuts = shortcuts
+	}
+	if len(doc.AllowAnyShortcut) > 0 {
+		value, err := decodeBool("allowAnyShortcut", doc.AllowAnyShortcut)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.AllowAnyShortcut = value
 	}
 	if len(doc.RepeatedMaximizeRestoresPrevious) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.RepeatedMaximizeRestoresPrevious), []byte("null")) {
@@ -708,6 +722,11 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	shortcuts, err := validateShortcuts(settings.Shortcuts)
 	if err != nil {
 		return SettingsSnapshot{}, err
+	}
+	if !settings.AllowAnyShortcut {
+		if err := requireShortcutModifiers(shortcuts); err != nil {
+			return SettingsSnapshot{}, err
+		}
 	}
 	settings.Shortcuts = shortcuts
 	for _, dim := range []struct {

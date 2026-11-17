@@ -104,6 +104,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"repeatedMaximizeRestoresPrevious": s.RepeatedMaximizeRestoresPrevious,
 		"smallerShrinksMaximizedHeight":    s.SmallerShrinksMaximizedHeight,
 		"screenEdgeGapsOnMainScreenOnly":   s.ScreenEdgeGapsOnMainScreenOnly,
+		"allowAnyShortcut":                 s.AllowAnyShortcut,
 
 		"centeredDirectionalMove":        s.CenteredDirectionalMove,
 		"traverseSingleScreen":           s.TraverseSingleScreen,

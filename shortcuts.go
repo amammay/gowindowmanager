@@ -164,6 +164,10 @@ var carbonKeys = func() map[string]uint32 {
 	return m
 }()
 
+// validateShortcuts is the structural check shared by every shortcut consumer:
+// key names, actions, modifier names, duplicate chords and the 32-entry cap. It
+// accepts a shortcut with no modifiers. The modifier requirement is a policy
+// that only validateSettings applies, because it depends on allowAnyShortcut.
 func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 	if len(in) == 0 || len(in) > 32 {
 		return nil, fmt.Errorf("shortcuts must contain between 1 and 32 entries")
@@ -208,9 +212,6 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 			}
 			mods[m] = true
 		}
-		if len(mods) == 0 {
-			return nil, fmt.Errorf("shortcut %d: at least one modifier is required", i+1)
-		}
 		ordered := []string{}
 		for _, m := range []string{"Control", "Option", "Shift", "Command"} {
 			if mods[strings.ToLower(m)] {
@@ -229,6 +230,18 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 		}
 	}
 	return out, nil
+}
+
+// requireShortcutModifiers is the modifier policy applied to validated shortcuts
+// unless allowAnyShortcut is set. Shortcuts are numbered from 1 as in
+// validateShortcuts errors.
+func requireShortcutModifiers(validated []Shortcut) error {
+	for i, s := range validated {
+		if len(s.Modifiers) == 0 {
+			return fmt.Errorf("shortcut %d: at least one modifier is required", i+1)
+		}
+	}
+	return nil
 }
 
 func normalizeShortcutActions(s Shortcut, shortcutNumber int) ([]string, error) {
