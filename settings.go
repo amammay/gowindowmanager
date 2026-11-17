@@ -201,6 +201,21 @@ type SettingsSnapshot struct {
 	// As upstream, it is enabled unless explicitly set to false. It is
 	// versioned-only.
 	ApplyGapsToMaximizeHeight bool `json:"applyGapsToMaximizeHeight"`
+	// DoubleClickTitleBar is the action run by a double click on a window's title
+	// bar, named as in the CLI, or "restore"; "" turns the title bar action off.
+	// It is versioned-only.
+	DoubleClickTitleBar string `json:"doubleClickTitleBar"`
+	// DoubleClickTitleBarRestore makes a repeated title bar double click restore
+	// the window, as upstream's doubleClickTitleBarRestore does. It is enabled
+	// unless explicitly set to false.
+	DoubleClickTitleBarRestore bool `json:"doubleClickTitleBarRestore"`
+	// DoubleClickTitleBarIgnoredApps lists bundle identifiers whose windows the
+	// title bar action ignores. An empty list ignores none.
+	DoubleClickTitleBarIgnoredApps []string `json:"doubleClickTitleBarIgnoredApps"`
+	// DoubleClickToolBarIgnoredApps lists bundle identifiers whose toolbars are
+	// not counted as title bar area. It defaults to ["epp.package.java"]; an
+	// explicit empty list counts every toolbar.
+	DoubleClickToolBarIgnoredApps []string `json:"doubleClickToolBarIgnoredApps"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -231,6 +246,9 @@ func DefaultSettings() SettingsSnapshot {
 		TileRowsMaxWindows:              defaultTileMaxWindows,
 		TileColumnsMaxWindows:           defaultTileMaxWindows,
 		DisabledApps:                    []string{},
+		DoubleClickTitleBarRestore:      true,
+		DoubleClickTitleBarIgnoredApps:  []string{},
+		DoubleClickToolBarIgnoredApps:   []string{"epp.package.java"},
 	}
 }
 
@@ -286,6 +304,10 @@ type settingsDocument struct {
 	ApplyGapsToMaximize              json.RawMessage `json:"applyGapsToMaximize"`
 	ApplyGapsToMaximizeHeight        json.RawMessage `json:"applyGapsToMaximizeHeight"`
 	DisabledApps                     json.RawMessage `json:"disabledApps"`
+	DoubleClickTitleBar              json.RawMessage `json:"doubleClickTitleBar"`
+	DoubleClickTitleBarRestore       json.RawMessage `json:"doubleClickTitleBarRestore"`
+	DoubleClickTitleBarIgnoredApps   json.RawMessage `json:"doubleClickTitleBarIgnoredApps"`
+	DoubleClickToolBarIgnoredApps    json.RawMessage `json:"doubleClickToolBarIgnoredApps"`
 }
 
 type legacySettingsValues struct {
@@ -674,7 +696,68 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid disabledApps: %w", err)
 		}
 	}
+	if len(doc.DoubleClickTitleBar) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.DoubleClickTitleBar), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("doubleClickTitleBar must be a string")
+		}
+		if err := json.Unmarshal(doc.DoubleClickTitleBar, &settings.DoubleClickTitleBar); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid doubleClickTitleBar: %w", err)
+		}
+	}
+	if len(doc.DoubleClickTitleBarRestore) > 0 {
+		value, err := decodeBool("doubleClickTitleBarRestore", doc.DoubleClickTitleBarRestore)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.DoubleClickTitleBarRestore = value
+	}
+	if len(doc.DoubleClickTitleBarIgnoredApps) > 0 {
+		value, err := decodeBundleIDList("doubleClickTitleBarIgnoredApps", doc.DoubleClickTitleBarIgnoredApps)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.DoubleClickTitleBarIgnoredApps = value
+	}
+	if len(doc.DoubleClickToolBarIgnoredApps) > 0 {
+		value, err := decodeBundleIDList("doubleClickToolBarIgnoredApps", doc.DoubleClickToolBarIgnoredApps)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.DoubleClickToolBarIgnoredApps = value
+	}
 	return validateSettings(settings)
+}
+
+// decodeBundleIDList requires a JSON array of strings. Explicit null is rejected;
+// omitting the key selects the default. Entries are checked by validateBundleIDList.
+func decodeBundleIDList(name string, raw json.RawMessage) ([]string, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, fmt.Errorf("%s must be an array of bundle identifiers", name)
+	}
+	var ids []string
+	if err := json.Unmarshal(raw, &ids); err != nil {
+		return nil, fmt.Errorf("invalid %s: %w", name, err)
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return ids, nil
+}
+
+// validateBundleIDList rejects empty entries, entries with surrounding white
+// space and duplicates, naming the key in each message. It returns a copy.
+func validateBundleIDList(name string, ids []string) ([]string, error) {
+	seen := make(map[string]bool, len(ids))
+	for _, bundleID := range ids {
+		if bundleID == "" || strings.TrimSpace(bundleID) != bundleID {
+			return nil, fmt.Errorf("%s entries must be non-empty bundle identifiers without surrounding whitespace", name)
+		}
+		if seen[bundleID] {
+			return nil, fmt.Errorf("%s contains duplicate bundle identifier %q", name, bundleID)
+		}
+		seen[bundleID] = true
+	}
+	return append([]string{}, ids...), nil
 }
 
 // decodeBool requires a JSON boolean. Explicit null is rejected; omitting the
@@ -840,17 +923,26 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be 0 (horizontal) or 1 (vertical); got %d", settings.CornerCycleExpansionAxis)
 	}
-	seenApps := make(map[string]bool, len(settings.DisabledApps))
-	for _, bundleID := range settings.DisabledApps {
-		if bundleID == "" || strings.TrimSpace(bundleID) != bundleID {
-			return SettingsSnapshot{}, fmt.Errorf("disabledApps entries must be non-empty bundle identifiers without surrounding whitespace")
-		}
-		if seenApps[bundleID] {
-			return SettingsSnapshot{}, fmt.Errorf("disabledApps contains duplicate bundle identifier %q", bundleID)
-		}
-		seenApps[bundleID] = true
+	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
+	if err != nil {
+		return SettingsSnapshot{}, err
 	}
-	settings.DisabledApps = append([]string{}, settings.DisabledApps...)
+	settings.DisabledApps = disabledApps
+	if name := settings.DoubleClickTitleBar; name != "" && name != "restore" {
+		if _, ok := LookupAction(name); !ok {
+			return SettingsSnapshot{}, fmt.Errorf("doubleClickTitleBar must be an action name or empty; unknown action %q", name)
+		}
+	}
+	titleBarIgnored, err := validateBundleIDList("doubleClickTitleBarIgnoredApps", settings.DoubleClickTitleBarIgnoredApps)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.DoubleClickTitleBarIgnoredApps = titleBarIgnored
+	toolBarIgnored, err := validateBundleIDList("doubleClickToolBarIgnoredApps", settings.DoubleClickToolBarIgnoredApps)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.DoubleClickToolBarIgnoredApps = toolBarIgnored
 	mode := settings.SubsequentExecutionMode
 	switch mode {
 	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:

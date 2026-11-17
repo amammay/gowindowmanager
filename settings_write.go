@@ -67,6 +67,10 @@ type versionedSettingsDocument struct {
 	ApplyGapsToMaximize              bool                    `json:"applyGapsToMaximize"`
 	ApplyGapsToMaximizeHeight        bool                    `json:"applyGapsToMaximizeHeight"`
 	DisabledApps                     []string                `json:"disabledApps"`
+	DoubleClickTitleBar              string                  `json:"doubleClickTitleBar"`
+	DoubleClickTitleBarRestore       bool                    `json:"doubleClickTitleBarRestore"`
+	DoubleClickTitleBarIgnoredApps   []string                `json:"doubleClickTitleBarIgnoredApps"`
+	DoubleClickToolBarIgnoredApps    []string                `json:"doubleClickToolBarIgnoredApps"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -132,6 +136,10 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ApplyGapsToMaximize:              valid.ApplyGapsToMaximize,
 		ApplyGapsToMaximizeHeight:        valid.ApplyGapsToMaximizeHeight,
 		DisabledApps:                     valid.DisabledApps,
+		DoubleClickTitleBar:              valid.DoubleClickTitleBar,
+		DoubleClickTitleBarRestore:       valid.DoubleClickTitleBarRestore,
+		DoubleClickTitleBarIgnoredApps:   valid.DoubleClickTitleBarIgnoredApps,
+		DoubleClickToolBarIgnoredApps:    valid.DoubleClickToolBarIgnoredApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

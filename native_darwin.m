@@ -379,3 +379,266 @@ int rg_hotkeys_stop(char *err, int errlen) {
         return 0;
     }
 }
+
+// Title bar double-click. The tap is listen-only and runs on the main run loop
+// in common modes, so it is serviced while the listener waits in
+// rg_hotkeys_next. Only the most recent completed double click is kept.
+static CFMachPortRef titleBarTap;
+static CFRunLoopSourceRef titleBarSource;
+static bool titleBarPending;
+static CGPoint titleBarPoint;
+
+static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *userData) {
+    (void)proxy; (void)userData;
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        if (titleBarTap) CGEventTapEnable(titleBarTap, true);
+        return event;
+    }
+    if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
+        titleBarPoint = CGEventGetLocation(event);
+        titleBarPending = true;
+    }
+    return event;
+}
+
+int rg_titlebar_start(char *err, int errlen) {
+    @autoreleasepool {
+        if (titleBarTap) { seterr(err, errlen, "title bar double-click listener is already started"); return -1; }
+        titleBarTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly,
+                                       CGEventMaskBit(kCGEventLeftMouseUp), onTitleBarEvent, NULL);
+        if (!titleBarTap) { seterr(err, errlen, "could not create the mouse event tap; grant Input Monitoring access and retry"); return -1; }
+        titleBarSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, titleBarTap, 0);
+        if (!titleBarSource) {
+            CFMachPortInvalidate(titleBarTap); CFRelease(titleBarTap); titleBarTap = NULL;
+            seterr(err, errlen, "could not create a run loop source for the mouse event tap");
+            return -1;
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), titleBarSource, kCFRunLoopCommonModes);
+        titleBarPending = false;
+        return 0;
+    }
+}
+
+void rg_titlebar_stop(void) {
+    if (titleBarSource) {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), titleBarSource, kCFRunLoopCommonModes);
+        CFRelease(titleBarSource); titleBarSource = NULL;
+    }
+    if (titleBarTap) {
+        CFMachPortInvalidate(titleBarTap);
+        CFRelease(titleBarTap); titleBarTap = NULL;
+    }
+    titleBarPending = false;
+}
+
+int rg_titlebar_take(double *x, double *y) {
+    if (!titleBarPending) return 0;
+    *x = titleBarPoint.x; *y = titleBarPoint.y;
+    titleBarPending = false;
+    return 1;
+}
+
+// Every Accessibility call made for a title bar hit is bounded, so an
+// unresponsive application cannot stall the listener for seconds.
+static void hitBind(AXUIElementRef el) { AXUIElementSetMessagingTimeout(el, 0.1f); }
+
+static bool hitRead(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
+    *v = NULL;
+    hitBind(el);
+    return AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v;
+}
+
+static bool hitRect(AXUIElementRef el, NSRect *r) { hitBind(el); return readRect(el, r); }
+
+static bool hasRole(AXUIElementRef el, CFStringRef role) {
+    CFTypeRef value = NULL;
+    bool same = hitRead(el, CFSTR("AXRole"), &value) && CFGetTypeID(value) == CFStringGetTypeID() && CFEqual(value, role);
+    if (value) CFRelease(value);
+    return same;
+}
+
+static bool rectContainsPoint(NSRect r, CGPoint p) {
+    return p.x >= NSMinX(r) && p.x < NSMaxX(r) && p.y >= NSMinY(r) && p.y < NSMaxY(r);
+}
+
+// deepestElementAt returns a retained element: the smallest descendant of start
+// whose frame contains p, following at most 32 levels and stopping at a cycle.
+static AXUIElementRef deepestElementAt(AXUIElementRef start, CGPoint p) {
+    AXUIElementRef current = (AXUIElementRef)CFRetain(start);
+    for (int depth = 0; depth < 32; depth++) {
+        CFTypeRef children = NULL;
+        if (!hitRead(current, CFSTR("AXChildren"), &children) || CFGetTypeID(children) != CFArrayGetTypeID()) {
+            if (children) CFRelease(children);
+            break;
+        }
+        AXUIElementRef best = NULL;
+        CGFloat bestArea = 0;
+        CFArrayRef list = (CFArrayRef)children;
+        for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+            AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
+            if (!child || CFGetTypeID(child) != AXUIElementGetTypeID()) continue;
+            NSRect frame;
+            if (!hitRect(child, &frame) || !rectContainsPoint(frame, p)) continue;
+            CGFloat area = frame.size.width * frame.size.height;
+            if (!best || area < bestArea) { best = child; bestArea = area; }
+        }
+        if (!best || CFEqual(best, current)) { CFRelease(children); break; }
+        AXUIElementRef next = (AXUIElementRef)CFRetain(best);
+        CFRelease(children);
+        CFRelease(current);
+        current = next;
+    }
+    return current;
+}
+
+// windowElementFor follows upstream's resolveWindowElement order: the element
+// itself when it is a window, else its window attribute, else itself when its
+// subrole is AXStandardWindow. It returns a retained element or NULL.
+static AXUIElementRef windowElementFor(AXUIElementRef el) {
+    if (hasRole(el, CFSTR("AXWindow"))) return (AXUIElementRef)CFRetain(el);
+    CFTypeRef window = NULL;
+    if (hitRead(el, CFSTR("AXWindow"), &window) && CFGetTypeID(window) == AXUIElementGetTypeID()) return (AXUIElementRef)window;
+    if (window) CFRelease(window);
+    CFTypeRef subrole = NULL;
+    bool standard = hitRead(el, CFSTR("AXSubrole"), &subrole) && CFGetTypeID(subrole) == CFStringGetTypeID() && CFEqual(subrole, CFSTR("AXStandardWindow"));
+    if (subrole) CFRelease(subrole);
+    return standard ? (AXUIElementRef)CFRetain(el) : NULL;
+}
+
+// titleBarFor mirrors upstream's titleBarFrame: the window's origin and width,
+// with a height that reaches the bottom of the close button plus the same gap
+// above it as the button has below the window top.
+static bool titleBarFor(AXUIElementRef win, NSRect windowFrame, NSRect *titleBar) {
+    CFTypeRef close = NULL;
+    NSRect closeFrame;
+    bool ok = hitRead(win, CFSTR("AXCloseButton"), &close) && CFGetTypeID(close) == AXUIElementGetTypeID() && hitRect((AXUIElementRef)close, &closeFrame);
+    if (ok) {
+        CGFloat gap = NSMinY(closeFrame) - NSMinY(windowFrame);
+        *titleBar = NSMakeRect(NSMinX(windowFrame), NSMinY(windowFrame), NSWidth(windowFrame), 2 * gap + NSHeight(closeFrame));
+    }
+    if (close) CFRelease(close);
+    return ok;
+}
+
+// toolbarFor reads the frame of the first toolbar child of the window.
+static bool toolbarFor(AXUIElementRef win, NSRect *toolbar) {
+    CFTypeRef children = NULL;
+    bool found = false;
+    if (hitRead(win, CFSTR("AXChildren"), &children) && CFGetTypeID(children) == CFArrayGetTypeID()) {
+        CFArrayRef list = (CFArrayRef)children;
+        for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+            AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
+            if (!child || CFGetTypeID(child) != AXUIElementGetTypeID()) continue;
+            if (hasRole(child, CFSTR("AXToolbar"))) { found = hitRect(child, toolbar); break; }
+        }
+    }
+    if (children) CFRelease(children);
+    return found;
+}
+
+// isTitleBarSpacerElement is upstream's isTitleBarSpacer: an empty splitter that
+// a toolbar owns, without value, orientation or a settable value, lying inside
+// the title bar.
+static bool isTitleBarSpacerElement(AXUIElementRef el, NSRect titleBar) {
+    if (!hasRole(el, CFSTR("AXSplitter"))) return false;
+    CFTypeRef parent = NULL;
+    bool parentToolbar = hitRead(el, CFSTR("AXParent"), &parent) && CFGetTypeID(parent) == AXUIElementGetTypeID() && hasRole((AXUIElementRef)parent, CFSTR("AXToolbar"));
+    if (parent) CFRelease(parent);
+    if (!parentToolbar) return false;
+    CFTypeRef children = NULL;
+    bool noChildren = hitRead(el, CFSTR("AXChildren"), &children) && CFGetTypeID(children) == CFArrayGetTypeID() && CFArrayGetCount((CFArrayRef)children) == 0;
+    if (children) CFRelease(children);
+    if (!noChildren) return false;
+    CFTypeRef value = NULL;
+    bool hasValue = false;
+    if (hitRead(el, CFSTR("AXValue"), &value)) hasValue = !(CFGetTypeID(value) == CFStringGetTypeID() && CFStringGetLength((CFStringRef)value) == 0);
+    if (value) CFRelease(value);
+    if (hasValue) return false;
+    CFTypeRef orientation = NULL;
+    bool hasOrientation = hitRead(el, CFSTR("AXOrientation"), &orientation);
+    if (orientation) CFRelease(orientation);
+    if (hasOrientation) return false;
+    hitBind(el);
+    Boolean settable = false;
+    if (AXUIElementIsAttributeSettable(el, CFSTR("AXValue"), &settable) != kAXErrorSuccess || settable) return false;
+    NSRect frame;
+    if (!hitRect(el, &frame) || NSWidth(frame) <= 0 || NSHeight(frame) <= 0) return false;
+    return NSMinX(frame) >= NSMinX(titleBar) && NSMaxX(frame) <= NSMaxX(titleBar)
+        && NSMinY(frame) >= NSMinY(titleBar) && NSMaxY(frame) <= NSMaxY(titleBar);
+}
+
+static RGRect rgRectFromNS(NSRect r) { return (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height}; }
+
+// titleBarHitResolve fills out from the leaf element and returns its window
+// (retained) and owning process. It returns -1 with err when no window resolves.
+static int titleBarHitResolve(AXUIElementRef leaf, RGTitleBarHit *out, AXUIElementRef *winOut, pid_t *pidOut, char *err, int errlen) {
+    pid_t pid = 0;
+    if (AXUIElementGetPid(leaf, &pid) != kAXErrorSuccess || pid <= 0) { seterr(err, errlen, "clicked element has no owning process"); return -1; }
+    AXUIElementRef win = windowElementFor(leaf);
+    if (!win) { seterr(err, errlen, "no window under the click"); return -1; }
+    NSRect windowFrame;
+    if (!hitRect(win, &windowFrame)) { CFRelease(win); seterr(err, errlen, "clicked window frame is not readable"); return -1; }
+    NSRect titleBar = NSZeroRect, toolbar = NSZeroRect;
+    bool hasTitleBar = titleBarFor(win, windowFrame, &titleBar);
+    bool hasToolbar = toolbarFor(win, &toolbar);
+    out->hasTitleBar = hasTitleBar;
+    out->titleBar = rgRectFromNS(titleBar);
+    out->hasToolbar = hasToolbar;
+    out->toolbar = rgRectFromNS(toolbar);
+    out->isWindow = hasRole(leaf, CFSTR("AXWindow"));
+    out->isToolbar = hasRole(leaf, CFSTR("AXToolbar"));
+    out->isGroup = hasRole(leaf, CFSTR("AXGroup"));
+    out->isTabGroup = hasRole(leaf, CFSTR("AXTabGroup"));
+    out->isStaticText = hasRole(leaf, CFSTR("AXStaticText"));
+    out->isTitleBarSpacer = hasTitleBar && isTitleBarSpacerElement(leaf, titleBar);
+    *winOut = win;
+    *pidOut = pid;
+    return 0;
+}
+
+int rg_titlebar_hit(double x, double y, RGTitleBarHit *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
+    @autoreleasepool {
+        if (!out || !handle || !bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid title bar hit output"); return -1; }
+        memset(out, 0, sizeof(*out));
+        *handle = NULL; bundleID[0] = '\0'; *bundleIDAvailable = false; *processID = 0;
+        AXUIElementRef system = AXUIElementCreateSystemWide();
+        AXUIElementSetMessagingTimeout(system, 0.1f);
+        AXUIElementRef hit = NULL;
+        AXError copied = AXUIElementCopyElementAtPosition(system, (float)x, (float)y, &hit);
+        CFRelease(system);
+        if (copied != kAXErrorSuccess || !hit) {
+            if (hit) CFRelease(hit);
+            seterr(err, errlen, "no accessibility element under the click");
+            return -1;
+        }
+        AXUIElementRef leaf = deepestElementAt(hit, CGPointMake(x, y));
+        CFRelease(hit);
+        AXUIElementRef win = NULL;
+        pid_t pid = 0;
+        int resolved = titleBarHitResolve(leaf, out, &win, &pid, err, errlen);
+        CFRelease(leaf);
+        if (resolved != 0) return -1;
+        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+        NSString *identifier = app.bundleIdentifier;
+        if (identifier) {
+            const char *utf8 = identifier.UTF8String;
+            size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+            if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
+                memcpy(bundleID, utf8, needed + 1);
+                *bundleIDAvailable = true;
+            }
+        }
+        *processID = (int)pid;
+        *handle = (void *)win; // Retained by titleBarHitResolve; released by rg_focused_close.
+        return 0;
+    }
+}
+
+int rg_system_double_click_action_none(void) {
+    @autoreleasepool {
+        CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("AppleActionOnDoubleClick"), kCFPreferencesAnyApplication);
+        bool none = value && CFGetTypeID(value) == CFStringGetTypeID() && CFEqual(value, CFSTR("None"));
+        if (value) CFRelease(value);
+        return none ? 1 : 0;
+    }
+}

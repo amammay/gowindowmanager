@@ -150,6 +150,11 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"subsequentExecutionMode": s.SubsequentExecutionMode,
 		"selectedCycleSizes":      s.SelectedCycleSizes,
 		"disabledApps":            s.DisabledApps,
+
+		"doubleClickTitleBar":            s.DoubleClickTitleBar,
+		"doubleClickTitleBarRestore":     s.DoubleClickTitleBarRestore,
+		"doubleClickTitleBarIgnoredApps": s.DoubleClickTitleBarIgnoredApps,
+		"doubleClickToolBarIgnoredApps":  s.DoubleClickToolBarIgnoredApps,
 	}
 }
 
@@ -195,6 +200,17 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 				return nil, err
 			}
 			return map[string]any{"string": encoded}, nil
+		}
+	case rectTitleBarAction:
+		if v, ok := field.(string); ok {
+			if v == "" {
+				return map[string]any{"int": 0}, nil
+			}
+			raw, found := titleBarRawForAction(v)
+			if !found {
+				return nil, fmt.Errorf("doubleClickTitleBar %q has no Rectangle action", v)
+			}
+			return map[string]any{"int": raw + 1}, nil
 		}
 	}
 	return nil, fmt.Errorf("no export conversion for kind %d and value %T", kind, field)

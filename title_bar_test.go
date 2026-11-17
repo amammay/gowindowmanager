@@ -1,0 +1,541 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+)
+
+type fakeTitleBarNative struct {
+	startErr      error
+	running       bool
+	starts, stops int
+	takes         int
+	pending       []Point
+	hit           titleBarHit
+	hitErr        error
+	hits          int
+	none          bool
+}
+
+func (f *fakeTitleBarNative) Start() error {
+	f.starts++
+	if f.startErr != nil {
+		return f.startErr
+	}
+	f.running = true
+	return nil
+}
+
+func (f *fakeTitleBarNative) Stop() {
+	f.stops++
+	f.running = false
+}
+
+func (f *fakeTitleBarNative) Take() (Point, bool) {
+	f.takes++
+	if len(f.pending) == 0 {
+		return Point{}, false
+	}
+	p := f.pending[0]
+	f.pending = f.pending[1:]
+	return p, true
+}
+
+func (f *fakeTitleBarNative) Hit(Point) (titleBarHit, error) {
+	f.hits++
+	return f.hit, f.hitErr
+}
+
+func (f *fakeTitleBarNative) SystemDoubleClickActionNone() bool { return f.none }
+
+// titleBarWindowHit is a hit on a window's title bar at y 0 to 28 in a window
+// of an application whose bundle identifier is available.
+func titleBarWindowHit(w historyWindow) titleBarHit {
+	return titleBarHit{
+		Window:            w,
+		TitleBar:          Rect{0, 0, 100, 28},
+		HasTitleBar:       true,
+		IsWindow:          true,
+		BundleID:          "com.example.app",
+		BundleIDAvailable: true,
+	}
+}
+
+func TestUpstreamWindowActionTableCoversEnum(t *testing.T) {
+	if got := len(upstreamWindowActions); got != 143 {
+		t.Fatalf("table has %d upstream cases; want 143", got)
+	}
+	seenRaw := map[int]bool{}
+	cli := map[string]bool{}
+	for _, a := range upstreamWindowActions {
+		if seenRaw[a.Raw] {
+			t.Errorf("raw value %d appears twice", a.Raw)
+		}
+		seenRaw[a.Raw] = true
+		if a.CLI == "" {
+			continue
+		}
+		if got := rectangleActionName(a.Upstream); got != a.CLI {
+			t.Errorf("%s maps to %q, want %q", a.Upstream, a.CLI, got)
+		}
+		cli[a.CLI] = true
+	}
+	want := map[string]bool{"restore": true}
+	for _, d := range ActionList() {
+		want[d.Name] = true
+	}
+	if len(cli) != len(want) {
+		t.Errorf("table has %d CLI names; catalogue plus restore has %d", len(cli), len(want))
+	}
+	for name := range want {
+		if !cli[name] {
+			t.Errorf("CLI action %q has no upstream case", name)
+		}
+	}
+}
+
+func TestUpstreamWindowActionSpotChecks(t *testing.T) {
+	cases := []struct {
+		raw  int
+		name string
+	}{
+		{0, "left-half"},
+		{2, "maximize"},
+		{19, "restore"},
+	}
+	for _, c := range cases {
+		if got, ok := titleBarActionName(c.raw); !ok || got != c.name {
+			t.Errorf("raw %d = %q, %v; want %q", c.raw, got, ok, c.name)
+		}
+		if raw, ok := titleBarRawForAction(c.name); !ok || raw != c.raw {
+			t.Errorf("action %q = %d, %v; want %d", c.name, raw, ok, c.raw)
+		}
+	}
+	if _, ok := titleBarActionName(68); ok {
+		t.Error("left-todo (68) has no CLI name but was mapped")
+	}
+	if _, ok := titleBarActionName(7); ok {
+		t.Error("raw 7 is not an upstream case but was mapped")
+	}
+}
+
+func TestTitleBarClickAccepted(t *testing.T) {
+	base := titleBarSettingsFrom(DefaultSettings())
+	inside := Point{50, 10}
+	below := Point{50, 40}
+	toolbarPoint := Point{50, 50}
+	withToolbar := func(h titleBarHit) titleBarHit {
+		h.Toolbar = Rect{0, 28, 100, 40}
+		h.HasToolbar = true
+		return h
+	}
+	withFlag := func(set func(*titleBarHit)) titleBarHit {
+		h := titleBarWindowHit(nil)
+		h.IsWindow = false
+		set(&h)
+		return h
+	}
+	cases := []struct {
+		name     string
+		hit      titleBarHit
+		at       Point
+		settings titleBarSettings
+		want     bool
+	}{
+		{"window inside the title bar", titleBarWindowHit(nil), inside, base, true},
+		{"below the title bar", titleBarWindowHit(nil), below, base, false},
+		{"no title bar frame", func() titleBarHit { h := titleBarWindowHit(nil); h.HasTitleBar = false; return h }(), inside, base, false},
+		{"toolbar joins the title bar", withToolbar(titleBarWindowHit(nil)), toolbarPoint, base, true},
+		{"toolbar ignored by bundle", withToolbar(titleBarWindowHit(nil)), toolbarPoint, titleBarSettings{Restore: true, ToolbarIgnoredApps: []string{"com.example.app"}}, false},
+		{"default toolbar ignore list", withToolbar(func() titleBarHit { h := titleBarWindowHit(nil); h.BundleID = "epp.package.java"; return h }()), toolbarPoint, titleBarSettingsFrom(DefaultSettings()), false},
+		{"toolbar counted when bundle unavailable", func() titleBarHit { h := withToolbar(titleBarWindowHit(nil)); h.BundleIDAvailable = false; return h }(), toolbarPoint, base, true},
+		{"toolbar element", withFlag(func(h *titleBarHit) { h.IsToolbar = true }), inside, base, true},
+		{"group element", withFlag(func(h *titleBarHit) { h.IsGroup = true }), inside, base, true},
+		{"tab group element", withFlag(func(h *titleBarHit) { h.IsTabGroup = true }), inside, base, true},
+		{"static text element", withFlag(func(h *titleBarHit) { h.IsStaticText = true }), inside, base, true},
+		{"title bar spacer", withFlag(func(h *titleBarHit) { h.IsTitleBarSpacer = true }), inside, base, true},
+		{"other element refused", withFlag(func(h *titleBarHit) {}), inside, base, false},
+		{"disabled app refused", titleBarWindowHit(nil), inside, titleBarSettings{Restore: true, DisabledApps: []string{"com.example.app"}}, false},
+		{"ignored app refused", titleBarWindowHit(nil), inside, titleBarSettings{Restore: true, IgnoredApps: []string{"com.example.app"}}, false},
+		{"other app allowed by lists", titleBarWindowHit(nil), inside, titleBarSettings{Restore: true, DisabledApps: []string{"com.other"}, IgnoredApps: []string{"com.other"}}, true},
+		{"lists fail closed without bundle id", func() titleBarHit { h := titleBarWindowHit(nil); h.BundleIDAvailable = false; return h }(), inside, titleBarSettings{IgnoredApps: []string{"com.example.app"}}, false},
+		{"no lists accept without bundle id", func() titleBarHit { h := titleBarWindowHit(nil); h.BundleIDAvailable = false; return h }(), inside, base, true},
+	}
+	for _, c := range cases {
+		if got := titleBarClickAccepted(c.hit, c.at, c.settings); got != c.want {
+			t.Errorf("%s: accepted = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestResolveTitleBarActionRestoresRepeatedAction(t *testing.T) {
+	st := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": st}, next: []string{"a"}}
+	s := newFakeSession(backend, false)
+	defer s.Close()
+	if err := s.Perform("maximize"); err != nil {
+		t.Fatal(err)
+	}
+	maximized := st.frame
+	cases := []struct {
+		name    string
+		frame   Rect
+		action  string
+		enabled bool
+		want    string
+	}{
+		{"repeat restores", maximized, "maximize", true, "restore"},
+		{"restore disabled", maximized, "maximize", false, "maximize"},
+		{"moved since last action", Rect{0, 0, 50, 50}, "maximize", true, "maximize"},
+		{"different action", maximized, "left-half", true, "left-half"},
+		{"explicit restore unchanged", maximized, "restore", true, "restore"},
+	}
+	for _, c := range cases {
+		w := &fakeWindow{state: st, snapshot: c.frame}
+		if got := s.resolveTitleBarAction(w, c.action, c.enabled); got != c.want {
+			t.Errorf("%s: resolved %q, want %q", c.name, got, c.want)
+		}
+	}
+	other := fakeState("b", maximized)
+	if got := s.resolveTitleBarAction(&fakeWindow{state: other, snapshot: maximized}, "maximize", true); got != "maximize" {
+		t.Errorf("untracked window resolved %q, want maximize", got)
+	}
+}
+
+// titleBarFixture wires a controller to a fake native source, a fake window
+// backend and a session with the given settings.
+type titleBarFixture struct {
+	native  *fakeTitleBarNative
+	backend *fakeHistoryBackend
+	session *actionSession
+	ctrl    *titleBarController
+	logs    []string
+	state   *fakeWindowState
+}
+
+func newTitleBarFixture(t *testing.T, s SettingsSnapshot) *titleBarFixture {
+	t.Helper()
+	st := fakeState("a", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": st, "b": fakeState("b", Rect{30, 30, 10, 10})}}
+	session := newFakeSession(backend, false)
+	t.Cleanup(session.Close)
+	f := &titleBarFixture{native: &fakeTitleBarNative{none: true}, backend: backend, session: session, state: st}
+	f.native.hit = titleBarWindowHit(&fakeWindow{state: st, snapshot: st.frame})
+	f.ctrl = &titleBarController{native: f.native, session: session, logf: func(format string, args ...any) {
+		f.logs = append(f.logs, format)
+	}}
+	if err := f.ctrl.Sync(s); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func titleBarSettingsOn(action string) SettingsSnapshot {
+	s := DefaultSettings()
+	s.DoubleClickTitleBar = action
+	return s
+}
+
+func (f *titleBarFixture) click(t *testing.T) {
+	t.Helper()
+	f.native.pending = append(f.native.pending, Point{50, 10})
+	f.ctrl.Poll()
+}
+
+func TestTitleBarNativeNotStartedWhenActionOff(t *testing.T) {
+	native := &fakeTitleBarNative{}
+	c := &titleBarController{native: native}
+	if err := c.Sync(DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if native.starts != 0 || native.running {
+		t.Errorf("tap started %d times while the action is off", native.starts)
+	}
+	c.Poll()
+	if native.takes != 0 {
+		t.Error("Poll consulted the tap while it was not installed")
+	}
+}
+
+func TestTitleBarSyncStartsAndStopsOnReload(t *testing.T) {
+	native := &fakeTitleBarNative{}
+	c := &titleBarController{native: native}
+	if err := c.Sync(titleBarSettingsOn("maximize")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Sync(titleBarSettingsOn("left-half")); err != nil {
+		t.Fatal(err)
+	}
+	if native.starts != 1 || !native.running {
+		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
+	}
+	if err := c.Sync(DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if native.stops != 1 || native.running {
+		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
+	}
+	if err := c.Sync(titleBarSettingsOn("maximize")); err != nil {
+		t.Fatal(err)
+	}
+	if native.starts != 2 || !native.running {
+		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
+	}
+	c.Stop()
+	c.Stop()
+	if native.stops != 2 {
+		t.Errorf("stops = %d after Stop twice; want 2", native.stops)
+	}
+}
+
+func TestTitleBarSyncReportsStartFailure(t *testing.T) {
+	native := &fakeTitleBarNative{startErr: errors.New("no event tap")}
+	c := &titleBarController{native: native}
+	if err := c.Sync(titleBarSettingsOn("maximize")); err == nil {
+		t.Fatal("start failure was not reported")
+	}
+	c.Poll()
+	if native.takes != 0 {
+		t.Error("Poll ran after a failed start")
+	}
+}
+
+func TestTitleBarClickIgnoredWhenSystemSettingIsNotNone(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.native.none = false
+	f.click(t)
+	if f.native.hits != 0 || f.backend.displayCalls != 0 || len(f.state.applied) != 0 {
+		t.Errorf("click acted with the system setting not None: hits=%d applied=%v", f.native.hits, f.state.applied)
+	}
+}
+
+func TestTitleBarClickSkippedWhenWindowNotFocused(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	other := fakeState("b", Rect{30, 30, 10, 10})
+	f.native.hit = titleBarWindowHit(&fakeWindow{state: other, snapshot: other.frame})
+	f.backend.next = []string{"a"}
+	f.click(t)
+	if len(f.state.applied) != 0 || len(other.applied) != 0 {
+		t.Errorf("a window was moved although the clicked window was not focused")
+	}
+	if f.state.closed == 0 || len(f.logs) == 0 {
+		t.Errorf("focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
+	}
+}
+
+func TestTitleBarClickIgnoredForIgnoredApp(t *testing.T) {
+	s := titleBarSettingsOn("maximize")
+	s.DoubleClickTitleBarIgnoredApps = []string{"com.example.app"}
+	f := newTitleBarFixture(t, s)
+	f.backend.next = []string{"a"}
+	f.click(t)
+	if len(f.state.applied) != 0 {
+		t.Errorf("ignored application was moved: %v", f.state.applied)
+	}
+}
+
+func TestTitleBarClickNoHitIsSilent(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.native.hitErr = errors.New("no window under the click")
+	f.click(t)
+	if len(f.state.applied) != 0 || len(f.logs) != 0 {
+		t.Errorf("unresolved click acted or logged: applied=%v logs=%v", f.state.applied, f.logs)
+	}
+}
+
+func TestTitleBarDoubleClickMaximizesThenRestores(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.click(t)
+	if f.state.frame != (Rect{0, 0, 100, 100}) {
+		t.Fatalf("first double click left frame %v; want maximized", f.state.frame)
+	}
+	history := f.session.states
+	if len(history) != 1 || history[0].lastAction != "maximize" {
+		t.Fatalf("history not recorded: %+v", history)
+	}
+
+	f.backend.next = []string{"a"}
+	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
+	f.click(t)
+	if f.state.frame != (Rect{10, 10, 20, 20}) {
+		t.Fatalf("second double click left frame %v; want the original restored", f.state.frame)
+	}
+}
+
+func TestTitleBarDoubleClickWithRestoreDisabledMaximizesAgain(t *testing.T) {
+	s := titleBarSettingsOn("maximize")
+	s.DoubleClickTitleBarRestore = false
+	f := newTitleBarFixture(t, s)
+	f.backend.next = []string{"a"}
+	f.click(t)
+	f.backend.next = []string{"a"}
+	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
+	f.click(t)
+	if f.state.frame != (Rect{0, 0, 100, 100}) {
+		t.Fatalf("second double click with restore off left frame %v; want maximized", f.state.frame)
+	}
+}
+
+func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	source := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left-half"}, {Key: "B", Action: "right-half"}}}
+	polls := 0
+	actions := 0
+	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() { polls++ })
+	if err == nil || err.Error() != "test end" {
+		t.Fatalf("runListenerWithPoll error = %v; want the source's end", err)
+	}
+	if polls != 2 || actions != 2 {
+		t.Errorf("polls = %d, actions = %d; want 2 each", polls, actions)
+	}
+}
+
+func decodeTitleBarSettings(t *testing.T, doc string) (SettingsSnapshot, error) {
+	t.Helper()
+	return DecodeSettings(strings.NewReader(doc))
+}
+
+func TestDoubleClickTitleBarDefaults(t *testing.T) {
+	s, err := decodeTitleBarSettings(t, `{"version":1}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.DoubleClickTitleBar != "" || !s.DoubleClickTitleBarRestore {
+		t.Errorf("defaults: action %q, restore %v", s.DoubleClickTitleBar, s.DoubleClickTitleBarRestore)
+	}
+	if len(s.DoubleClickTitleBarIgnoredApps) != 0 {
+		t.Errorf("title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
+	}
+	if len(s.DoubleClickToolBarIgnoredApps) != 1 || s.DoubleClickToolBarIgnoredApps[0] != "epp.package.java" {
+		t.Errorf("toolbar ignored apps default = %v", s.DoubleClickToolBarIgnoredApps)
+	}
+}
+
+func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
+	s, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore","doubleClickTitleBarRestore":false,"doubleClickTitleBarIgnoredApps":["com.example.a"],"doubleClickToolBarIgnoredApps":[]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.DoubleClickTitleBar != "restore" || s.DoubleClickTitleBarRestore || len(s.DoubleClickTitleBarIgnoredApps) != 1 || len(s.DoubleClickToolBarIgnoredApps) != 0 {
+		t.Fatalf("decoded %+v", s)
+	}
+	data, err := EncodeSettings(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := DecodeSettings(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.DoubleClickTitleBar != "restore" || again.DoubleClickTitleBarRestore || again.DoubleClickTitleBarIgnoredApps[0] != "com.example.a" || len(again.DoubleClickToolBarIgnoredApps) != 0 {
+		t.Errorf("round trip changed settings: %+v", again)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		t.Fatal(err)
+	}
+	if string(keys["doubleClickToolBarIgnoredApps"]) != "[]" {
+		t.Errorf("explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
+	}
+}
+
+func TestDoubleClickTitleBarRejections(t *testing.T) {
+	cases := map[string]string{
+		"unknown action":       `{"version":1,"doubleClickTitleBar":"no-such-action"}`,
+		"null action":          `{"version":1,"doubleClickTitleBar":null}`,
+		"null restore":         `{"version":1,"doubleClickTitleBarRestore":null}`,
+		"non-bool restore":     `{"version":1,"doubleClickTitleBarRestore":"yes"}`,
+		"null title bar apps":  `{"version":1,"doubleClickTitleBarIgnoredApps":null}`,
+		"null toolbar apps":    `{"version":1,"doubleClickToolBarIgnoredApps":null}`,
+		"duplicate toolbar":    `{"version":1,"doubleClickToolBarIgnoredApps":["a","a"]}`,
+		"whitespace title app": `{"version":1,"doubleClickTitleBarIgnoredApps":[" a"]}`,
+		"legacy document":      `{"shortcuts":[],"doubleClickTitleBar":"maximize"}`,
+	}
+	for name, doc := range cases {
+		if _, err := DecodeSettings(strings.NewReader(doc)); err == nil {
+			t.Errorf("%s: decode succeeded", name)
+		}
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"version":1,"doubleClickTitleBar":"no-such-action"}`)); err == nil || !strings.Contains(err.Error(), "doubleClickTitleBar") {
+		t.Errorf("unknown action error does not name the key: %v", err)
+	}
+	ok, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore"}`)
+	if err != nil || ok.DoubleClickTitleBar != "restore" {
+		t.Errorf("restore not accepted: %v", err)
+	}
+	s := DefaultSettings()
+	s.DoubleClickTitleBar = "no-such-action"
+	if _, err := EncodeSettings(s); err == nil {
+		t.Error("EncodeSettings accepted an unknown action")
+	}
+}
+
+func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
+	doc := `{"bundleId":"com.knollsoft.Rectangle","version":"0","shortcuts":{},"defaults":{
+		"doubleClickTitleBar":{"int":3},
+		"doubleClickTitleBarRestore":{"int":2},
+		"doubleClickTitleBarIgnoredApps":{"string":"[\"com.example.app\"]"},
+		"doubleClickToolBarIgnoredApps":{"string":"[]"}}}`
+	settings, notes, err := ImportRectangleConfig(strings.NewReader(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.DoubleClickTitleBar != "maximize" || settings.DoubleClickTitleBarRestore || len(settings.DoubleClickToolBarIgnoredApps) != 0 {
+		t.Errorf("imported %+v", settings)
+	}
+	if len(settings.DoubleClickTitleBarIgnoredApps) != 1 || settings.DoubleClickTitleBarIgnoredApps[0] != "com.example.app" {
+		t.Errorf("imported ignored apps %v", settings.DoubleClickTitleBarIgnoredApps)
+	}
+	if !hasImportNote(notes, importNoteImported, "defaults.doubleClickTitleBar") {
+		t.Errorf("no imported note for the title bar action: %+v", notes)
+	}
+
+	unmappable := strings.Replace(doc, `"int":3`, `"int":7`, 1)
+	settings, notes, err = ImportRectangleConfig(strings.NewReader(unmappable))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.DoubleClickTitleBar != "" || !hasImportNote(notes, importNoteSkipped, "defaults.doubleClickTitleBar") {
+		t.Errorf("unmappable value not reported: action %q, notes %+v", settings.DoubleClickTitleBar, notes)
+	}
+
+	restoreDoc := strings.Replace(doc, `"int":3`, `"int":20`, 1)
+	settings, _, err = ImportRectangleConfig(strings.NewReader(restoreDoc))
+	if err != nil || settings.DoubleClickTitleBar != "restore" {
+		t.Errorf("restore value imported as %q (%v)", settings.DoubleClickTitleBar, err)
+	}
+
+	source := DefaultSettings()
+	source.DoubleClickTitleBar = "left-half"
+	source.DoubleClickTitleBarRestore = false
+	source.DoubleClickTitleBarIgnoredApps = []string{"com.example.b"}
+	data, _, err := ExportRectangleConfig(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)) {
+		t.Errorf("left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
+	}
+	back, _, err := ImportRectangleConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back.DoubleClickTitleBar != "left-half" || back.DoubleClickTitleBarRestore || len(back.DoubleClickTitleBarIgnoredApps) != 1 {
+		t.Errorf("export round trip changed settings: %+v", back)
+	}
+}
+
+func hasImportNote(notes []ImportNote, kind, key string) bool {
+	for _, n := range notes {
+		if n.Kind == kind && n.Key == key {
+			return true
+		}
+	}
+	return false
+}

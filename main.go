@@ -200,10 +200,20 @@ func main() {
 		}
 		session.activeAppArrangement = session.arrangeMultiWindow
 		defer session.Close()
-		if reload != nil {
-			reload.apply = session.UpdateSettings
+		titleBar := &titleBarController{native: newTitleBarNative(), session: session, logf: session.logf}
+		if err := titleBar.Sync(config); err != nil {
+			report(fmt.Errorf("title bar double-click unavailable: %w", err))
 		}
-		return runListener(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, reload)
+		defer titleBar.Stop()
+		if reload != nil {
+			reload.apply = func(next listenerConfig) {
+				session.UpdateSettings(next)
+				if err := titleBar.Sync(next); err != nil {
+					report(fmt.Errorf("title bar double-click unavailable: %w", err))
+				}
+			}
+		}
+		return runListenerWithPoll(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, titleBar.Poll, reload)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)

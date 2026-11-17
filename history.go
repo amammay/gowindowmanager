@@ -397,10 +397,20 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	if err != nil {
 		return err
 	}
+	return s.performWindow(w, action, actionGroup, shortcutGroup, true)
+}
+
+// performWindow runs one placement action on w, which the session takes
+// ownership of: it is closed on every path that does not keep it in the
+// session's history. keyboard reports that the action came from a keyboard
+// shortcut, which alone applies moveCursor.
+func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, keyboard bool) error {
+	d, ok := LookupAction(action)
 	if err := checkApplicationAllowed(w, s.disabledApps); err != nil {
 		w.Close()
 		return err
 	}
+	var err error
 	idx := s.find(w)
 	var state *historyState
 	if idx >= 0 {
@@ -788,7 +798,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	} else {
 		s.states[idx] = state
 	}
-	s.warpCursorAfter(frame, target, ds, primary, true)
+	s.warpCursorAfter(frame, target, ds, primary, keyboard)
 	return nil
 }
 

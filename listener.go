@@ -63,7 +63,14 @@ func replaceShortcutBindings(registrar shortcutRegistrar, old, next []Shortcut) 
 	}
 }
 
-func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), reloadOptions ...*listenerReload) (result error) {
+func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), reloadOptions ...*listenerReload) error {
+	return runListenerWithPoll(ctx, source, action, report, nil, reloadOptions...)
+}
+
+// runListenerWithPoll is runListener with an optional poll, called once per
+// loop iteration after the shortcut source has waited, so that other native
+// event sources (the title bar double-click tap) are serviced at the same rate.
+func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func(), reloadOptions ...*listenerReload) (result error) {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -125,6 +132,9 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 		}
 		if ctx.Err() != nil {
 			return nil
+		}
+		if poll != nil {
+			poll()
 		}
 		if shortcut.Key == "" {
 			continue

@@ -57,6 +57,10 @@ const (
 	// rectCycleSizes reads the "int" member bitmask, but only when
 	// cycleSizesIsChanged is true.
 	rectCycleSizes
+	// rectTitleBarAction reads the "int" member, which holds an upstream
+	// WindowAction raw value plus one, with 0 meaning off, and maps it to a CLI
+	// action name through titleBarActionName.
+	rectTitleBarAction
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -115,6 +119,11 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"subsequentExecutionMode": rectSubsequentMode,
 	"selectedCycleSizes":      rectCycleSizes,
 	"disabledApps":            rectDisabledApps,
+
+	"doubleClickTitleBar":            rectTitleBarAction,
+	"doubleClickTitleBarRestore":     rectOptionalBool,
+	"doubleClickTitleBarIgnoredApps": rectDisabledApps,
+	"doubleClickToolBarIgnoredApps":  rectDisabledApps,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -346,6 +355,19 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, fmt.Errorf("cycleSizesIsChanged is not true, so this project's default cycle sizes apply")
 		}
 		return rectangleRequired(value, "int")
+	case rectTitleBarAction:
+		n, err := rectangleIntMember(value)
+		if err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, nil // Off is this project's default.
+		}
+		name, ok := titleBarActionName(n - 1)
+		if !ok {
+			return nil, fmt.Errorf("doubleClickTitleBar value %d names no action in this project", n)
+		}
+		return json.Marshal(name)
 	}
 	return nil, fmt.Errorf("no conversion defined")
 }
