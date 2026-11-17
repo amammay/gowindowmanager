@@ -56,3 +56,16 @@ int rg_titlebar_hit(double x, double y, RGTitleBarHit *out, void **handle, char 
 // Returns 1 when the system double-click action (AppleActionOnDoubleClick) is
 // "None", the only setting under which the title bar action acts, and 0 otherwise.
 int rg_system_double_click_action_none(void);
+// Green button override. rg_green_button_start installs an ACTIVE tap for left
+// mouse-down and mouse-up events whose run loop source is serviced by a dedicated
+// thread, so the main thread can block while listener actions run. It fails when
+// a tap is already installed or the tap cannot be created. rg_green_button_stop
+// removes the tap, joins the thread and releases every retained window.
+// A mouse-down on an unmodified full-screen button is consumed; the matching
+// mouse-up, if released on the button, is consumed and records the window as one
+// pending click. rg_green_button_take returns 1 and transfers ownership of the
+// pending window handle (released with rg_focused_close), with its frame, bundle
+// identifier and process identifier, or returns 0 when none is pending.
+int rg_green_button_start(char *err, int errlen);
+void rg_green_button_stop(void);
+int rg_green_button_take(RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID);

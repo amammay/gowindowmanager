@@ -205,15 +205,27 @@ func main() {
 			report(fmt.Errorf("title bar double-click unavailable: %w", err))
 		}
 		defer titleBar.Stop()
+		greenButton := &greenButtonController{native: newGreenButtonNative(), session: session, logf: session.logf}
+		if err := greenButton.Sync(config); err != nil {
+			report(fmt.Errorf("green button override unavailable: %w", err))
+		}
+		defer greenButton.Stop()
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
 				if err := titleBar.Sync(next); err != nil {
 					report(fmt.Errorf("title bar double-click unavailable: %w", err))
 				}
+				if err := greenButton.Sync(next); err != nil {
+					report(fmt.Errorf("green button override unavailable: %w", err))
+				}
 			}
 		}
-		return runListenerWithPoll(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, titleBar.Poll, reload)
+		poll := func() {
+			titleBar.Poll()
+			greenButton.Poll()
+		}
+		return runListenerWithPoll(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, poll, reload)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)

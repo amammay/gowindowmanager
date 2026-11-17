@@ -106,6 +106,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"screenEdgeGapsOnMainScreenOnly":   s.ScreenEdgeGapsOnMainScreenOnly,
 		"allowAnyShortcut":                 s.AllowAnyShortcut,
 		"ignoreShortcutsInMissionControl":  s.IgnoreShortcutsInMissionControl,
+		"greenButtonOverride":              s.GreenButtonOverride,
 
 		"centeredDirectionalMove":        s.CenteredDirectionalMove,
 		"traverseSingleScreen":           s.TraverseSingleScreen,

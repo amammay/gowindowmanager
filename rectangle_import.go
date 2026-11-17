@@ -76,6 +76,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"useCursorScreenDetection":         rectBool,
 	"allowAnyShortcut":                 rectBool,
 	"ignoreShortcutsInMissionControl":  rectBool,
+	"greenButtonOverride":              rectBool,
 
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,

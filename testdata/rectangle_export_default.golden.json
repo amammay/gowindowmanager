@@ -64,6 +64,9 @@
     "gapSize": {
       "float": 0
     },
+    "greenButtonOverride": {
+      "bool": false
+    },
     "halvesPreserveOtherAxisSize": {
       "bool": false
     },
