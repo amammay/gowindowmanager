@@ -61,6 +61,10 @@ const (
 	// WindowAction raw value plus one, with 0 meaning off, and maps it to a CLI
 	// action name through titleBarActionName.
 	rectTitleBarAction
+	// rectNewWindowAction reads the "string" member, which holds an upstream
+	// newWindowAction value: a CLI name, an upstream name or the URL form. An
+	// empty string is off. Anything else must resolve through newWindowActionName.
+	rectNewWindowAction
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -125,6 +129,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"doubleClickTitleBarRestore":     rectOptionalBool,
 	"doubleClickTitleBarIgnoredApps": rectDisabledApps,
 	"doubleClickToolBarIgnoredApps":  rectDisabledApps,
+
+	"newWindowAction": rectNewWindowAction,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -367,6 +373,23 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 		name, ok := titleBarActionName(n - 1)
 		if !ok {
 			return nil, fmt.Errorf("doubleClickTitleBar value %d names no action in this project", n)
+		}
+		return json.Marshal(name)
+	case rectNewWindowAction:
+		raw, err := rectangleRequired(value, "string")
+		if err != nil {
+			return nil, err
+		}
+		var encoded string
+		if err := json.Unmarshal(raw, &encoded); err != nil {
+			return nil, fmt.Errorf("string member is not a string: %w", err)
+		}
+		if encoded == "" {
+			return nil, nil // Off is this project's default.
+		}
+		name, ok := newWindowActionName(encoded)
+		if !ok {
+			return nil, fmt.Errorf("newWindowAction %q names no single-window action in this project", encoded)
 		}
 		return json.Marshal(name)
 	}

@@ -69,3 +69,29 @@ int rg_system_double_click_action_none(void);
 int rg_green_button_start(char *err, int errlen);
 void rg_green_button_stop(void);
 int rg_green_button_take(RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID);
+// New window action. rg_new_window_start starts a dedicated thread with its own
+// run loop, which hosts the window-created AXObserver sources and no event tap.
+// It fails when the thread is already running. rg_new_window_stop removes every
+// observer, joins the thread and releases every queued and handled window.
+// rg_running_regular_apps writes the process identifiers of the regular running
+// applications other than this process, with whether each has finished launching,
+// and returns their total count (which may exceed cap, in which case only cap
+// entries are written). rg_new_window_observe attaches an observer to pid and
+// returns 0 on success, 1 when the application is not ready yet (retry later), and
+// -1 otherwise. rg_new_window_unobserve detaches it. rg_app_existing_windows_enqueue
+// queues the application's current windows as new and returns 0 or -1.
+// rg_new_window_take pops the oldest queued window once it is at least minAgeSeconds
+// old, returning 0 when none is ready. It probes the window and writes *verdict:
+// 1 when the window should be placed, which transfers the retained handle to the
+// caller (released with rg_focused_close, with the frame, bundle and process
+// identifier filled in), or 0 when the window was rejected and released. Both
+// return 1 after popping a window. rg_primary_mouse_button_down returns 1 while the
+// left button is held.
+int rg_new_window_start(char *err, int errlen);
+void rg_new_window_stop(void);
+int rg_running_regular_apps(int *pids, bool *finishedLaunching, int cap);
+int rg_new_window_observe(int pid);
+void rg_new_window_unobserve(int pid);
+int rg_app_existing_windows_enqueue(int pid);
+int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
+int rg_primary_mouse_button_down(void);

@@ -608,6 +608,10 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		if key == "doubleClickTitleBar" {
 			return rectTitleBarAction
 		}
+		// newWindowAction is a StringDefault whose string member is a resolved action name.
+		if key == "newWindowAction" {
+			return rectNewWindowAction
+		}
 		return expectedKind(typ)
 	}
 
@@ -747,4 +751,54 @@ func contains(lines []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestRectangleImportNewWindowAction(t *testing.T) {
+	cases := []struct {
+		name    string
+		value   string
+		want    string
+		skipped bool
+	}{
+		{"upstream case name", `{"string":"leftHalf"}`, "left-half", false},
+		{"URL form", `{"string":"left-side"}`, "left-half", false},
+		{"empty is off", `{"string":""}`, "", false},
+		{"multi-window action", `{"string":"tile-all"}`, "", true},
+		{"display transfer", `{"string":"next-display"}`, "", true},
+		{"unknown name", `{"string":"no-such-action"}`, "", true},
+		{"wrong member", `{"int":1}`, "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			settings, notes := importRectangleString(t, rectangleExport("", `"newWindowAction":`+tc.value))
+			if settings.NewWindowAction != tc.want {
+				t.Fatalf("NewWindowAction = %q; want %q", settings.NewWindowAction, tc.want)
+			}
+			skipped := false
+			for _, note := range notes {
+				if note.Key == "defaults.newWindowAction" && note.Kind == importNoteSkipped {
+					skipped = true
+				}
+			}
+			if skipped != tc.skipped {
+				t.Fatalf("skipped note = %v; want %v (notes %+v)", skipped, tc.skipped, notes)
+			}
+		})
+	}
+}
+
+func TestRectangleExportNewWindowActionRoundTrip(t *testing.T) {
+	s := DefaultSettings()
+	s.NewWindowAction = "right-half"
+	data, _, err := ExportRectangleConfig(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"newWindowAction": {`) || !strings.Contains(string(data), `"string": "right-half"`) {
+		t.Fatalf("export lacks the CLI name: %s", data)
+	}
+	back, _, err := ImportRectangleConfig(strings.NewReader(string(data)))
+	if err != nil || back.NewWindowAction != "right-half" {
+		t.Fatalf("round trip = %q, err %v; want right-half", back.NewWindowAction, err)
+	}
 }

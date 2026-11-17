@@ -84,3 +84,24 @@ func (unavailableGreenButton) Start() error {
 }
 func (unavailableGreenButton) Stop()                       {}
 func (unavailableGreenButton) Take() (historyWindow, bool) { return nil, false }
+
+// unavailableNewWindow reports that the new window action needs the native
+// observers, so the listener never places a new window.
+type unavailableNewWindow struct{}
+
+func newNewWindowNative() newWindowNative { return unavailableNewWindow{} }
+
+func (unavailableNewWindow) Start() error {
+	return errors.New("new window action requires macOS with cgo enabled")
+}
+func (unavailableNewWindow) Stop()                       {}
+func (unavailableNewWindow) RunningApps() []newWindowApp { return nil }
+func (unavailableNewWindow) Observe(int) int             { return -1 }
+func (unavailableNewWindow) Unobserve(int)               {}
+func (unavailableNewWindow) EnqueueExisting(int) error {
+	return errors.New("new window action requires macOS with cgo enabled")
+}
+func (unavailableNewWindow) Take(time.Duration) (historyWindow, bool, bool) {
+	return nil, false, false
+}
+func (unavailableNewWindow) PrimaryButtonDown() bool { return false }
