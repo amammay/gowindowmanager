@@ -38,6 +38,8 @@
   "autoMaximize": false,
   "screensOrderedByX": 1,
   "moveFixedSizeToEdge": 3,
+  "tileRowsMaxWindows": 2,
+  "tileColumnsMaxWindows": 4,
   "screenEdgeGapTop": 4,
   "screenEdgeGapBottom": -2,
   "screenEdgeGapLeft": 0,

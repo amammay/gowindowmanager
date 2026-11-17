@@ -105,6 +105,14 @@ type actionSession struct {
 	// screenEdgeGaps. Settings reloads replace it through UpdateSettings.
 	edgeGaps             screenEdgeGaps
 	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
+	// tileRowsMaxWindows and tileColumnsMaxWindows limit the windows per group
+	// for tile-rows and tile-columns, from tileRowsMaxWindows and
+	// tileColumnsMaxWindows. A session built without settings uses 1.
+	tileRowsMaxWindows, tileColumnsMaxWindows int
+	// gridStates keeps each display's last tile-rows or tile-columns stage,
+	// keyed by display index. It holds no window handles; bounds equality guards
+	// a display whose index now names another display.
+	gridStates map[int]gridState
 	// gapSize is the window gap in points applied to gap-eligible placements
 	// (see gapTarget); zero or negative disables gaps. Settings reloads replace
 	// it through UpdateSettings.
@@ -162,6 +170,8 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableAutoMaximize:            !settings.AutoMaximize,
 		disabledApps:                   append([]string{}, settings.DisabledApps...),
 		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
+		tileRowsMaxWindows:             settings.TileRowsMaxWindows,
+		tileColumnsMaxWindows:          settings.TileColumnsMaxWindows,
 		horizontalSplit:                splitFractionFromPercent(settings.HorizontalSplitRatio),
 		verticalSplit:                  splitFractionFromPercent(settings.VerticalSplitRatio),
 		edgeGaps:                       screenEdgeGapsFromSettings(settings),
@@ -187,7 +197,24 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.cursorLocation = s.cursorLocation
 	updated.warpCursor = s.warpCursor
 	updated.states = s.states
+	updated.gridStates = s.gridStates
 	*s = *updated
+}
+
+// arrangeMultiWindow runs a multi-window action for the listener. Successful
+// placements clear repeat state as batch placements do, and tile-rows and
+// tile-columns advance the retained stage of the focused display.
+func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
+	return performMultiWindowActionWithGrid(action, disabledApps, cascadeDelta, gaps, s.open, s.displays, s.recordBatchPlacement, s.gridOptions())
+}
+
+// gridOptions returns the grid limits and the session's retained stage map,
+// creating the map on first use.
+func (s *actionSession) gridOptions() gridTilingOptions {
+	if s.gridStates == nil {
+		s.gridStates = map[int]gridState{}
+	}
+	return gridTilingOptions{rowsLimit: s.tileRowsMaxWindows, columnsLimit: s.tileColumnsMaxWindows, states: s.gridStates}
 }
 
 // minimumWindowFractions returns the shrink minimum fractions for the

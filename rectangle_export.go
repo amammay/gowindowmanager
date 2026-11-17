@@ -142,6 +142,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"cornerCycleExpansionAxis": s.CornerCycleExpansionAxis,
 		"screensOrderedByX":        s.ScreensOrderedByX,
 		"moveFixedSizeToEdge":      s.MoveFixedSizeToEdge,
+		"tileRowsMaxWindows":       s.TileRowsMaxWindows,
+		"tileColumnsMaxWindows":    s.TileColumnsMaxWindows,
 
 		"subsequentExecutionMode": s.SubsequentExecutionMode,
 		"selectedCycleSizes":      s.SelectedCycleSizes,

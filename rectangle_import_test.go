@@ -145,7 +145,10 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteUnsupported, "defaults.installVersion", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.lastVersion", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.launchOnLogin", "no equivalent in this project"},
-		{importNoteUnsupported, "defaults.tileColumnsMaxWindows", "no equivalent in this project"},
+		{importNoteImported, "defaults.tileColumnsMaxWindows", "imported as 4"},
+		{importNoteImported, "defaults.tileRowsMaxWindows", "imported as 2"},
+		{importNoteImported, "shortcuts.Control+Option+Command+C", "imported as tile-columns"},
+		{importNoteImported, "shortcuts.Control+Option+Command+R", "imported as tile-rows"},
 		{importNoteUnsupported, "defaults.todoMode", "no equivalent in this project"},
 		{importNoteWarning, "shortcuts.Control+Option+E", "shares one key combination with several actions; they are imported as one action cycle in this project's catalogue order"},
 		{importNoteWarning, "shortcuts.lastThird", "ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command"},
@@ -181,8 +184,8 @@ func TestRectangleImportGoldenValues(t *testing.T) {
 	if settings.MinimumWindowWidth != 0.3 || settings.MinimumWindowHeight != 0.2 {
 		t.Fatalf("minimum window fractions %v %v", settings.MinimumWindowWidth, settings.MinimumWindowHeight)
 	}
-	if len(settings.Shortcuts) != 15 {
-		t.Fatalf("got %d shortcuts, want 15", len(settings.Shortcuts))
+	if len(settings.Shortcuts) != 17 {
+		t.Fatalf("got %d shortcuts, want 17", len(settings.Shortcuts))
 	}
 	var cycle Shortcut
 	for _, s := range settings.Shortcuts {
@@ -588,7 +591,7 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 			return rectFloat
 		case typ == "DoubleDefault":
 			return rectDouble
-		case typ == "IntDefault" || strings.HasPrefix(typ, "IntEnumDefault<"):
+		case typ == "IntDefault" || typ == "PositiveIntDefault" || strings.HasPrefix(typ, "IntEnumDefault<"):
 			return rectInt
 		case typ == "SubsequentExecutionDefault":
 			return rectSubsequentMode

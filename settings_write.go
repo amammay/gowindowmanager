@@ -51,6 +51,8 @@ type versionedSettingsDocument struct {
 	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              int                     `json:"moveFixedSizeToEdge"`
+	TileRowsMaxWindows               int                     `json:"tileRowsMaxWindows"`
+	TileColumnsMaxWindows            int                     `json:"tileColumnsMaxWindows"`
 	ScreenEdgeGapTop                 float64                 `json:"screenEdgeGapTop"`
 	ScreenEdgeGapBottom              float64                 `json:"screenEdgeGapBottom"`
 	ScreenEdgeGapLeft                float64                 `json:"screenEdgeGapLeft"`
@@ -112,6 +114,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		MoveFixedSizeToEdge:              valid.MoveFixedSizeToEdge,
+		TileRowsMaxWindows:               valid.TileRowsMaxWindows,
+		TileColumnsMaxWindows:            valid.TileColumnsMaxWindows,
 		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,
 		ScreenEdgeGapBottom:              valid.ScreenEdgeGapBottom,
 		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,

@@ -18,6 +18,8 @@
     "centerTwoThirds": {"keyCode": 14, "modifierFlags": 786432},
     "almostMaximize": {"keyCode": -1, "modifierFlags": 0},
     "tileAll": {"keyCode": 17, "modifierFlags": 1835008},
+    "tileRows": {"keyCode": 15, "modifierFlags": 1835008},
+    "tileColumns": {"keyCode": 8, "modifierFlags": 1835008},
     "lastThird": {"keyCode": 5, "modifierFlags": 9175040}
   },
   "defaults": {
@@ -31,6 +33,8 @@
     "cornerCycleExpansionAxis": {"int": 1},
     "screensOrderedByX": {"int": 3},
     "moveFixedSizeToEdge": {"int": 3},
+    "tileRowsMaxWindows": {"int": 2},
+    "tileColumnsMaxWindows": {"int": 4},
     "almostMaximizeWidth": {"float": 0.9},
     "almostMaximizeHeight": {"float": 0},
     "gapSize": {"float": 10},
@@ -52,7 +56,6 @@
     "applyGapsToMaximizeHeight": {"int": 2},
     "centerAcrossDisplays": {"int": 1},
     "attemptMatchOnNextPrevDisplay": {"int": 0},
-    "tileColumnsMaxWindows": {"int": 3},
     "lastVersion": {"string": "95"},
     "installVersion": {"string": "95"},
     "footprintAlpha": {"double": 0.5},
