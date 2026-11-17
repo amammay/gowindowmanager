@@ -83,7 +83,7 @@ func (s *actionSession) displayMatchReplay(d ActionDefinition, frame Rect, ds []
 		return displayReplay{}, false
 	}
 	ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
-	current := orderedDisplayIndex(ds, ordered, BestDisplay(frame, ds, primary))
+	current := orderedDisplayIndex(ds, ordered, s.currentDisplay(frame, ds, primary))
 	dest, ok := displayMatchDestination(d, current, len(ordered))
 	if !ok {
 		return displayReplay{}, false
@@ -184,7 +184,7 @@ func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []D
 		return Rect{}, false, false
 	}
 	ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
-	current := orderedDisplayIndex(ds, ordered, BestDisplay(frame, ds, primary))
+	current := orderedDisplayIndex(ds, ordered, s.currentDisplay(frame, ds, primary))
 	dest, ok := displayMatchDestination(d, current, len(ordered))
 	if !ok {
 		return Rect{}, false, false

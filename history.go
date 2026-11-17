@@ -107,6 +107,17 @@ type actionSession struct {
 	// session built without settings keeps gaps on maximize and maximize-height.
 	disableGapsOnMaximize       bool
 	disableGapsOnMaximizeHeight bool
+	// useCursorScreenDetection makes placements treat the display under the
+	// mouse cursor as the window's current display when the cursor lies on one
+	// of several displays; it defaults to false.
+	useCursorScreenDetection bool
+	// cursorLocation reports the mouse position in display-frame coordinates.
+	// It is nil for sessions without a cursor source, which keeps detection off.
+	cursorLocation func() (float64, float64, bool)
+	// cursorIndex is the display under the cursor for the placement call in
+	// progress; it is meaningful only while cursorResolved is true.
+	cursorIndex    int
+	cursorResolved bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -140,6 +151,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableGapsOnMaximize:          !settings.ApplyGapsToMaximize,
 		disableGapsOnMaximizeHeight:    !settings.ApplyGapsToMaximizeHeight,
 		screensOrderedByX:              settings.ScreensOrderedByX,
+		useCursorScreenDetection:       settings.UseCursorScreenDetection,
 	}
 }
 
@@ -150,6 +162,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.open = s.open
 	updated.displays = s.displays
 	updated.activeAppArrangement = s.activeAppArrangement
+	updated.cursorLocation = s.cursorLocation
 	updated.states = s.states
 	*s = *updated
 }
@@ -226,7 +239,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		}
 	}
 	if !ok || d.kind != kindSpecified {
-		return placementWithScreenOrderingTolerance(frame, ds, primary, action, s.screensOrderedByX, s.displayTolerance())
+		return placementWithCurrentDisplay(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX, s.displayTolerance())
 	}
 	defaults := DefaultSettings()
 	width, height := s.specifiedWidth, s.specifiedHeight
@@ -240,7 +253,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 }
 
 func (s *actionSession) selectedVisibleFrame(frame Rect, ds []Display, primary int) Rect {
-	return ds[BestDisplay(frame, ds, primary)].Visible
+	return ds[s.currentDisplay(frame, ds, primary)].Visible
 }
 
 func (s *actionSession) Close() {
@@ -401,6 +414,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			return err
 		}
 		ds = applyScreenEdgeGaps(ds, primary, s.edgeGaps)
+		s.resolveCursorDisplay(ds)
 		if len(ds) == 0 {
 			if idx < 0 {
 				state.window.Close()
@@ -454,7 +468,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			state.halfCycleIndex = baseCycleIndex
 		} else if s.subsequentExecutionMode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "" {
 			resultingAction = oppositeHalf(action)
-			target, err = PlacementWithScreenOrdering(frame, ds, primary, resultingAction, s.screensOrderedByX)
+			target, err = placementWithCurrentDisplay(frame, ds, s.currentDisplay(frame, ds, primary), resultingAction, s.screensOrderedByX, displayMoveTolerance)
 			if err != nil {
 				if idx < 0 {
 					state.window.Close()
@@ -492,7 +506,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			resultingAction = oppositeHalf(action)
 			target = placeOn(frame, ds[0].Visible, mustAction(resultingAction))
 		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && isHalf(action) {
-			target, resultingAction = planAcrossHalf(frame, ds, primary, action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions)
+			target, resultingAction = planAcrossHalf(frame, ds, s.currentDisplay(frame, ds, primary), action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions)
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = baseCycleIndex
 			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
@@ -508,7 +522,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			if len(ordered) == 1 {
 				target = s.placeOnDisplay(frame, ordered[0].Visible, d)
 			} else {
-				current := orderedDisplayIndex(ds, ordered, BestDisplay(frame, ds, primary))
+				current := orderedDisplayIndex(ds, ordered, s.currentDisplay(frame, ds, primary))
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
@@ -533,7 +547,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			target, resultingPositionAction = gridEighthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridNinthRepeatOrder, action) {
-			bounds := ds[BestDisplay(frame, ds, primary)].Visible
+			bounds := ds[s.currentDisplay(frame, ds, primary)].Visible
 			target, resultingPositionAction = gridNinthPlacement(action, state.lastSubPosition, repeated, frame, bounds)
 			gridRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedGridAction(gridTwelfthRepeatOrder, action) {
@@ -546,7 +560,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 			gridRepeatApplied = true
 		} else if s.thirdsAndFourthsAcrossDisplays && s.subsequentExecutionMode == SubsequentAcrossMonitor && len(ds) > 1 && isAcrossEdgeThirdFourthAction(action) {
 			if repeated {
-				target, resultingAction = planAcrossThirdFourth(frame, ds, primary, action, s.screensOrderedByX)
+				target, resultingAction = planAcrossThirdFourth(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX)
 				resultingPositionAction = resultingAction
 			} else {
 				target = placeOn(frame, s.selectedVisibleFrame(frame, ds, primary), d)
@@ -762,9 +776,11 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 	}
 }
 
-func planAcrossHalf(window Rect, displays []Display, primary int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64) (Rect, string) {
+// planAcrossHalf plans a half action across the ordered displays. currentIndex
+// is the window's display as an index into displays.
+func planAcrossHalf(window Rect, displays []Display, currentIndex int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64) (Rect, string) {
 	ordered := OrderedDisplaysByX(displays, ordering)
-	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
+	current := orderedDisplayIndex(displays, ordered, currentIndex)
 	if action == "left-half" || action == "right-half" {
 		if len(ordered) == 1 {
 			if mode == SubsequentAcrossAndResize {

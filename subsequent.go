@@ -450,9 +450,10 @@ func isAcrossEdgeThirdFourthAction(action string) bool {
 // planAcrossThirdFourth traverses the same configured ordered display ring as
 // across-monitor halves. First-edge actions move to the previous display at
 // its last edge; last-edge actions move to the next display at its first edge.
-func planAcrossThirdFourth(window Rect, displays []Display, primary int, action string, ordering int) (Rect, string) {
+// currentIndex is the window's display as an index into displays.
+func planAcrossThirdFourth(window Rect, displays []Display, currentIndex int, action string, ordering int) (Rect, string) {
 	ordered := OrderedDisplaysByX(displays, ordering)
-	current := orderedDisplayIndex(displays, ordered, BestDisplay(window, displays, primary))
+	current := orderedDisplayIndex(displays, ordered, currentIndex)
 	step, opposite := 1, "first-third"
 	switch action {
 	case "first-third":

@@ -43,6 +43,18 @@ int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *er
     }
 }
 
+int rg_cursor_location(double *x, double *y) {
+    @autoreleasepool {
+        NSArray<NSScreen *> *screens = [NSScreen screens];
+        if (!screens.count) return -1;
+        CGFloat top = NSMaxY(screens[0].frame);
+        NSPoint loc = [NSEvent mouseLocation];
+        RGRect point = convert(NSMakeRect(loc.x, loc.y, 0, 0), top);
+        *x = point.x; *y = point.y;
+        return 0;
+    }
+}
+
 int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
         if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
