@@ -80,6 +80,38 @@ func PlanCascadeActiveAppFrames(bounds Rect, input []Rect, delta float64) ([]Rec
 	return frames, nil
 }
 
+// PlanCascadeAllFrames returns cascade-all targets, one per input window in the
+// same order. Each window keeps its own size, and its origin is bounds' origin
+// offset by delta*index on both axes, as upstream cascadeAllWindowsOnScreen.
+// Unlike PlanCascadeActiveAppFrames, nothing is rotated, resized or clamped, so
+// targets may extend past bounds when windows or offsets are large.
+func PlanCascadeAllFrames(bounds Rect, input []Rect, delta float64) ([]Rect, error) {
+	if len(input) == 0 {
+		return []Rect{}, nil
+	}
+	if !validPlanBounds(bounds) {
+		return nil, fmt.Errorf("cascade bounds must have finite positive dimensions")
+	}
+	if math.IsNaN(delta) || math.IsInf(delta, 0) || delta < 0 {
+		return nil, fmt.Errorf("cascade offset must be finite and nonnegative")
+	}
+	for index, window := range input {
+		if !finitePlanFrame(window) || window.Width <= 0 || window.Height <= 0 {
+			return nil, fmt.Errorf("cascade window %d must have a finite positive frame", index+1)
+		}
+	}
+	frames := make([]Rect, len(input))
+	for index, window := range input {
+		offset := delta * float64(index)
+		frames[index] = Rect{X: bounds.X + offset, Y: bounds.Y + offset, Width: window.Width, Height: window.Height}
+	}
+	return frames, nil
+}
+
+func finitePlanFrame(r Rect) bool {
+	return !math.IsNaN(r.X) && !math.IsInf(r.X, 0) && !math.IsNaN(r.Y) && !math.IsInf(r.Y, 0) && !math.IsNaN(r.Width) && !math.IsInf(r.Width, 0) && !math.IsNaN(r.Height) && !math.IsInf(r.Height, 0)
+}
+
 func validPlanBounds(bounds Rect) bool {
 	return !math.IsNaN(bounds.X) && !math.IsInf(bounds.X, 0) && !math.IsNaN(bounds.Y) && !math.IsInf(bounds.Y, 0) && !math.IsNaN(bounds.Width) && !math.IsInf(bounds.Width, 0) && !math.IsNaN(bounds.Height) && !math.IsInf(bounds.Height, 0) && bounds.Width > 0 && bounds.Height > 0
 }

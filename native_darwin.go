@@ -98,6 +98,47 @@ func (w *focusedWindow) ApplicationWindows() ([]historyWindow, error) {
 	return windows, nil
 }
 
+// AllWindows enumerates the eligible windows of every regular running
+// application, stably sorted by process ID descending so that each application's
+// Accessibility order is kept. Applications whose window lists are unavailable
+// are skipped by the native enumeration.
+func (w *focusedWindow) AllWindows() ([]historyWindow, error) {
+	var records *C.RGWindowInfo
+	var count C.int
+	var buf [512]C.char
+	if C.rg_all_windows_open(&records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	defer C.rg_app_windows_records_free(records)
+	windows := make([]*focusedWindow, int(count))
+	for i := range windows {
+		record := (*C.RGWindowInfo)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		windows[i] = &focusedWindow{
+			handle:    unsafe.Pointer(record.handle),
+			frame:     Rect{float64(record.frame.x), float64(record.frame.y), float64(record.frame.w), float64(record.frame.h)},
+			processID: int(record.processID),
+		}
+	}
+	sortByPIDDescending(windows, func(window *focusedWindow) int { return window.processID })
+	out := make([]historyWindow, len(windows))
+	for i, window := range windows {
+		out[i] = window
+	}
+	return out, nil
+}
+
+// Raise raises the window within its application (AXRaise). It does not
+// activate the application; see raisableWindow.
+func (w *focusedWindow) Raise() error {
+	var buf [512]C.char
+	rc := C.rg_focused_raise(w.handle, &buf[0], C.int(len(buf)))
+	runtime.KeepAlive(w)
+	if rc != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
 func (w *focusedWindow) Same(other historyWindow) bool {
 	o, ok := other.(*focusedWindow)
 	return ok && bool(C.rg_focused_equal(w.handle, o.handle))

@@ -1,0 +1,297 @@
+package main
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// logWindow records placements and raises into a shared log so tests can check
+// the order of operations across windows. Raise failures are configurable.
+type logWindow struct {
+	historyWindow
+	name     string
+	log      *[]string
+	raiseErr error
+}
+
+func (w *logWindow) Apply(r Rect) error {
+	*w.log = append(*w.log, "apply:"+w.name)
+	return w.historyWindow.Apply(r)
+}
+
+func (w *logWindow) Raise() error {
+	*w.log = append(*w.log, "raise:"+w.name)
+	return w.raiseErr
+}
+
+// plainWindow hides every method except the historyWindow ones, so it is not an
+// allWindowsProvider.
+type plainWindow struct{ historyWindow }
+
+type pidItem struct {
+	pid  int
+	name string
+}
+
+func TestSortByPIDDescendingIsStable(t *testing.T) {
+	items := []pidItem{{10, "a1"}, {30, "b1"}, {10, "a2"}, {20, "c1"}, {30, "b2"}, {10, "a3"}}
+	sortByPIDDescending(items, func(item pidItem) int { return item.pid })
+	want := []pidItem{{30, "b1"}, {30, "b2"}, {20, "c1"}, {10, "a1"}, {10, "a2"}, {10, "a3"}}
+	if !reflect.DeepEqual(items, want) {
+		t.Fatalf("sorted = %v; want %v", items, want)
+	}
+	var none []pidItem
+	sortByPIDDescending(none, func(item pidItem) int { return item.pid })
+	if len(none) != 0 {
+		t.Fatalf("empty sort produced %v", none)
+	}
+}
+
+// allWindowsFixture is a focused window on the left display of two side by
+// side displays, plus windows of several applications in provider order.
+func allWindowsFixture(t *testing.T) (*fakeWindow, []Display) {
+	t.Helper()
+	displays := []Display{
+		{Frame: Rect{0, 0, 200, 100}, Visible: Rect{0, 0, 200, 100}},
+		{Frame: Rect{200, 0, 200, 100}, Visible: Rect{200, 0, 200, 100}},
+	}
+	focusState := fakeState("focus", Rect{10, 10, 50, 50})
+	focusState.bundleID, focusState.bundleAvailable = "com.example.focus", true
+	focus := &fakeWindow{state: focusState, snapshot: focusState.frame}
+	return focus, displays
+}
+
+func TestTileAllFiltersAllApplicationsToFocusedDisplayInProviderOrder(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	a1 := fakeState("a1", Rect{10, 10, 50, 50})
+	b1 := fakeState("b1", Rect{250, 10, 50, 50})
+	a2 := fakeState("a2", Rect{100, 20, 50, 50})
+	c1 := fakeState("c1", Rect{300, 50, 40, 40})
+	b1.bundleID, c1.bundleID = "com.example.other", "com.example.third"
+	states := []*fakeWindowState{a1, b1, a2, c1}
+	windows := make([]historyWindow, len(states))
+	for i, state := range states {
+		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
+	}
+	focus.allWindows = windows
+	err := performAllWindowsMultiWindow("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a1.applied[0] != (Rect{0, 0, 100, 100}) || a2.applied[0] != (Rect{100, 0, 100, 100}) {
+		t.Fatalf("tile-all targets a1=%+v a2=%+v", a1.applied, a2.applied)
+	}
+	if b1.applyCalls != 0 || c1.applyCalls != 0 {
+		t.Fatalf("windows on the other display were placed: b1=%d c1=%d", b1.applyCalls, c1.applyCalls)
+	}
+	if focus.enumerationCalls != 0 || focus.allWindowsCalls != 1 {
+		t.Fatalf("enumeration calls active=%d all=%d", focus.enumerationCalls, focus.allWindowsCalls)
+	}
+	for _, state := range append(states, focus.state) {
+		if state.closed != 1 {
+			t.Errorf("%s closed %d times", state.id, state.closed)
+		}
+	}
+}
+
+func TestCascadeAllUsesOwnSizesOffsetsAndRaisesEachWindowInOrder(t *testing.T) {
+	bounds := Rect{0, 0, 300, 300}
+	focus, _ := allWindowsFixture(t)
+	focus.state.frame = Rect{10, 10, 50, 50}
+	displays := []Display{{Frame: bounds, Visible: bounds}}
+	var log []string
+	frames := []Rect{{10, 10, 100, 80}, {20, 20, 50, 60}, {30, 30, 70, 90}}
+	var windows []historyWindow
+	for i, frame := range frames {
+		name := []string{"x", "y", "z"}[i]
+		state := fakeState(name, frame)
+		state.bundleID, state.bundleAvailable = "com.example.other", true
+		windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: frame}, name: name, log: &log})
+	}
+	focus.allWindows = windows
+	err := performMultiWindowAction("cascade-all", nil, cascadeDelta(0), screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFrames := []Rect{{0, 0, 100, 80}, {30, 30, 50, 60}, {60, 60, 70, 90}}
+	for i, w := range windows {
+		state := w.(*logWindow).historyWindow.(*fakeWindow).state
+		if state.applied[0] != wantFrames[i] {
+			t.Errorf("window %d target %+v; want %+v", i, state.applied[0], wantFrames[i])
+		}
+	}
+	wantLog := []string{"apply:x", "raise:x", "apply:y", "raise:y", "apply:z", "raise:z"}
+	if !reflect.DeepEqual(log, wantLog) {
+		t.Fatalf("operation order %v; want %v", log, wantLog)
+	}
+	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
+		t.Fatalf("cascade-all enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+	}
+}
+
+func TestCascadeAllRaiseFailureDoesNotFailPlacement(t *testing.T) {
+	bounds := Rect{0, 0, 300, 300}
+	var log []string
+	state := fakeState("solo", Rect{50, 50, 40, 40})
+	window := &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: "solo", log: &log, raiseErr: errors.New("raise refused")}
+	if err := arrangeApplicationWindows("cascade-all", []historyWindow{window}, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil); err != nil {
+		t.Fatalf("raise failure failed the action: %v", err)
+	}
+	if state.applied[0] != (Rect{0, 0, 40, 40}) || state.closed != 1 {
+		t.Fatalf("placement applied=%+v closed=%d", state.applied, state.closed)
+	}
+}
+
+func TestAllWindowsPartialFailureReportedOthersAppliedAndHandlesClosed(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	states := []*fakeWindowState{
+		fakeState("one", Rect{10, 10, 20, 20}),
+		fakeState("two", Rect{30, 10, 20, 20}),
+		fakeState("three", Rect{60, 10, 20, 20}),
+	}
+	states[1].applyErr = errors.New("window disappeared")
+	windows := make([]historyWindow, len(states))
+	for i, state := range states {
+		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
+	}
+	focus.allWindows = windows
+	err := performAllWindowsMultiWindow("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected partial failure, got %v", err)
+	}
+	for i, state := range states {
+		if state.applyCalls != 1 {
+			t.Errorf("window %d applied %d times; batch must continue", i+1, state.applyCalls)
+		}
+		if state.closed != 1 {
+			t.Errorf("window %d closed %d times", i+1, state.closed)
+		}
+	}
+	if focus.state.closed != 1 {
+		t.Errorf("focused handle closed %d times", focus.state.closed)
+	}
+}
+
+func TestAllWindowsNoEligibleWindowsIsError(t *testing.T) {
+	for _, action := range []string{"tile-all", "cascade-all"} {
+		focus, displays := allWindowsFixture(t)
+		state := fakeState("elsewhere", Rect{250, 10, 50, 50})
+		focus.allWindows = []historyWindow{&fakeWindow{state: state, snapshot: state.frame}}
+		err := performAllWindowsMultiWindow(action, nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+			return displays, 0, nil
+		}, nil)
+		if err == nil || !strings.Contains(err.Error(), action+" found no eligible windows") {
+			t.Fatalf("%s error = %v", action, err)
+		}
+		if state.applyCalls != 0 || state.closed != 1 || focus.state.closed != 1 {
+			t.Fatalf("%s: ineligible window applies=%d closed=%d focus closed=%d", action, state.applyCalls, state.closed, focus.state.closed)
+		}
+	}
+}
+
+func TestAllWindowsFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
+	focus, _ := allWindowsFixture(t)
+	focus.state.bundleID, focus.state.bundleAvailable = "com.example.focus", true
+	displayCalls := 0
+	err := performAllWindowsMultiWindow("tile-all", []string{"com.example.focus"}, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		displayCalls++
+		return nil, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "com.example.focus") {
+		t.Fatalf("expected focused-app exclusion, got %v", err)
+	}
+	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
+		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
+	}
+}
+
+func TestAllWindowsExclusionDoesNotFilterOtherApplications(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	blocked := fakeState("blocked-other", Rect{10, 10, 50, 50})
+	blocked.bundleID, blocked.bundleAvailable = "com.example.blocked", true
+	focus.allWindows = []historyWindow{&fakeWindow{state: blocked, snapshot: blocked.frame}}
+	err := performAllWindowsMultiWindow("tile-all", []string{"com.example.blocked"}, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err != nil || blocked.applyCalls != 1 {
+		t.Fatalf("other application's window err=%v applies=%d; disabledApps must only gate the focused app", err, blocked.applyCalls)
+	}
+}
+
+func TestAllWindowsRequiresProviderAndPropagatesEnumerationError(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	err := performAllWindowsMultiWindow("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return plainWindow{focus}, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration") {
+		t.Fatalf("unsupported provider error = %v", err)
+	}
+	if focus.state.closed != 1 {
+		t.Fatalf("focused handle closed %d times", focus.state.closed)
+	}
+
+	focus.allWindowsErr = errors.New("window server unavailable")
+	err = performAllWindowsMultiWindow("cascade-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "window server unavailable") {
+		t.Fatalf("enumeration error = %v", err)
+	}
+}
+
+func TestMultiWindowRoutingSelectsEnumerationByAction(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	state := fakeState("all", Rect{10, 10, 50, 50})
+	focus.allWindows = []historyWindow{&fakeWindow{state: state, snapshot: state.frame}}
+	get := func() ([]Display, int, error) { return displays, 0, nil }
+	open := func() (historyWindow, error) { return focus, nil }
+	if err := performMultiWindowAction("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil); err != nil {
+		t.Fatal(err)
+	}
+	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
+		t.Fatalf("tile-all routed all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+	}
+	// An empty active-app enumeration still fails, showing the focused path was used.
+	if err := performMultiWindowAction("tile-active-app", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil); err == nil || focus.enumerationCalls != 1 {
+		t.Fatalf("tile-active-app routing err=%v active=%d", err, focus.enumerationCalls)
+	}
+}
+
+func TestTileAllAndCascadeAllAreCatalogueMultiWindowActions(t *testing.T) {
+	for _, action := range []string{"tile-all", "cascade-all"} {
+		if !IsAction(action) {
+			t.Fatalf("%s missing from action catalogue", action)
+		}
+		if _, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, action); err == nil {
+			t.Fatalf("single-window placement accepted %s", action)
+		}
+		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}}); err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+			t.Fatalf("%s cycle err=%v", action, err)
+		}
+	}
+}
+
+func TestTileAllAndCascadeAllDispatchFromListenerSession(t *testing.T) {
+	s := newActionSession(DefaultSettings())
+	var got []string
+	s.activeAppArrangement = func(action string, _ []string, _ float64, _ screenEdgeGaps) error {
+		got = append(got, action)
+		return nil
+	}
+	for _, action := range []string{"tile-all", "cascade-all"} {
+		if err := s.Perform(action); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+	if !reflect.DeepEqual(got, []string{"tile-all", "cascade-all"}) {
+		t.Fatalf("listener routed %v", got)
+	}
+}

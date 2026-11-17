@@ -41,7 +41,8 @@ type SettingsSnapshot struct {
 	// WidthStepSize is the step for larger-width and smaller-width in the
 	// listener. It defaults to 30; 0 selects 30 and negative values are rejected.
 	WidthStepSize float64 `json:"widthStepSize"`
-	// CascadeAllDeltaSize is the offset in points used by cascade-active-app.
+	// CascadeAllDeltaSize is the offset in points used by cascade-active-app and
+	// cascade-all.
 	// It defaults to 30; 0 also selects 30 (see cascadeDelta) and negative
 	// values are rejected.
 	CascadeAllDeltaSize float64 `json:"cascadeAllDeltaSize"`

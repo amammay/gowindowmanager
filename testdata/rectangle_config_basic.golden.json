@@ -103,6 +103,15 @@
       "action": "smaller"
     },
     {
+      "key": "T",
+      "modifiers": [
+        "Control",
+        "Option",
+        "Command"
+      ],
+      "action": "tile-all"
+    },
+    {
       "key": "Up",
       "modifiers": [
         "Control",
