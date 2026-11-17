@@ -132,6 +132,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"specifiedWidth":       s.SpecifiedWidth,
 		"specifiedHeight":      s.SpecifiedHeight,
 		"cascadeAllDeltaSize":  s.CascadeAllDeltaSize,
+		"horizontalSplitRatio": s.HorizontalSplitRatio,
+		"verticalSplitRatio":   s.VerticalSplitRatio,
 		"minimumWindowWidth":   s.MinimumWindowWidth,
 		"minimumWindowHeight":  s.MinimumWindowHeight,
 

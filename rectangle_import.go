@@ -97,6 +97,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"specifiedWidth":       rectFloat,
 	"specifiedHeight":      rectFloat,
 	"cascadeAllDeltaSize":  rectFloat,
+	"horizontalSplitRatio": rectFloat,
+	"verticalSplitRatio":   rectFloat,
 	"minimumWindowWidth":   rectDouble,
 	"minimumWindowHeight":  rectDouble,
 

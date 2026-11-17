@@ -129,6 +129,8 @@
   "sizeOffset": 30,
   "widthStepSize": 30,
   "cascadeAllDeltaSize": 30,
+  "horizontalSplitRatio": 50,
+  "verticalSplitRatio": 50,
   "minimumWindowWidth": 0.3,
   "minimumWindowHeight": 0.2,
   "curtainChangeSize": true,

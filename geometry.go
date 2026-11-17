@@ -258,6 +258,12 @@ func placementWithScreenOrderingTolerance(window Rect, displays []Display, prima
 // window's current display supplied as an index into displays, so callers can
 // substitute another display (for example the one under the cursor).
 func placementWithCurrentDisplay(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64) (Rect, error) {
+	return placementWithCurrentDisplaySplit(window, displays, currentDisplay, action, ordering, tolerance, defaultSideSplit)
+}
+
+// placementWithCurrentDisplaySplit is placementWithCurrentDisplay with the
+// half and basic-corner split ratios supplied by the caller.
+func placementWithCurrentDisplaySplit(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64, r sideSplit) (Rect, error) {
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
@@ -273,7 +279,7 @@ func placementWithCurrentDisplay(window Rect, displays []Display, currentDisplay
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
 		return transferPlacementWithTolerance(window, ordered, current, d, tolerance)
 	}
-	return placeOn(window, ordered[current].Visible, d), nil
+	return placeOnSplit(window, ordered[current].Visible, d, r), nil
 }
 
 func orderedDisplayIndex(displays, ordered []Display, index int) int {
@@ -288,29 +294,37 @@ func orderedDisplayIndex(displays, ordered []Display, index int) int {
 	return 0
 }
 
+// placeOn places d on frame at the default even split.
 func placeOn(window, frame Rect, d ActionDefinition) Rect {
+	return placeOnSplit(window, frame, d, defaultSideSplit)
+}
+
+// placeOnSplit is placeOn with the split ratios used by the half actions and
+// the four basic corners. Other actions do not depend on the ratios.
+func placeOnSplit(window, frame Rect, d ActionDefinition, r sideSplit) Rect {
 	switch d.kind {
 	case kindMax:
 		return frame
 	case kindHalf:
 		switch d.direction {
 		case "left":
-			return halfRect(frame, 0, false)
+			return halfSplitRect(frame, 0, false, r)
 		case "right":
-			return halfRect(frame, 1, false)
+			return halfSplitRect(frame, 1, false, r)
 		case "top":
-			return halfRect(frame, 0, true)
+			return halfSplitRect(frame, 0, true, r)
 		default:
-			return halfRect(frame, 1, true)
+			return halfSplitRect(frame, 1, true, r)
 		}
 	case kindCorner:
-		wf, hf := .5, .5
-		if d.span > 0 {
-			if frame.Width > frame.Height {
-				wf, hf = 2.0/3, .5
-			} else {
-				wf, hf = .5, 2.0/3
-			}
+		if d.span == 0 {
+			return cornerSplitRect(frame, trailingSide(d.cornerX), trailingSide(d.cornerY), r)
+		}
+		var wf, hf float64
+		if frame.Width > frame.Height {
+			wf, hf = 2.0/3, .5
+		} else {
+			wf, hf = .5, 2.0/3
 		}
 		return cornerRect(frame, wf, hf, d.cornerX, d.cornerY)
 	case kindCenteredFraction:
@@ -532,23 +546,6 @@ func constrainResize(r, bounds Rect) Rect {
 	r.X = clamp(r.X, bounds.X, bounds.maxX()-r.Width)
 	r.Y = clamp(r.Y, bounds.Y, bounds.maxY()-r.Height)
 	return r
-}
-
-func halfRect(f Rect, side int, vertical bool) Rect {
-	if !vertical {
-		w := math.Floor(f.Width / 2)
-		x := f.X
-		if side == 1 {
-			x = f.maxX() - w
-		}
-		return Rect{x, f.Y, w, f.Height}
-	}
-	h := math.Floor(f.Height / 2)
-	y := f.Y
-	if side == 1 {
-		y = f.maxY() - h
-	}
-	return Rect{f.X, y, f.Width, h}
 }
 
 func cornerRect(f Rect, wFrac, hFrac float64, xside, yside int) Rect {

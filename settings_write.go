@@ -29,6 +29,8 @@ type versionedSettingsDocument struct {
 	SizeOffset                       float64                 `json:"sizeOffset"`
 	WidthStepSize                    float64                 `json:"widthStepSize"`
 	CascadeAllDeltaSize              float64                 `json:"cascadeAllDeltaSize"`
+	HorizontalSplitRatio             float64                 `json:"horizontalSplitRatio"`
+	VerticalSplitRatio               float64                 `json:"verticalSplitRatio"`
 	MinimumWindowWidth               float64                 `json:"minimumWindowWidth"`
 	MinimumWindowHeight              float64                 `json:"minimumWindowHeight"`
 	CurtainChangeSize                bool                    `json:"curtainChangeSize"`
@@ -85,6 +87,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		SizeOffset:                       valid.SizeOffset,
 		WidthStepSize:                    valid.WidthStepSize,
 		CascadeAllDeltaSize:              valid.CascadeAllDeltaSize,
+		HorizontalSplitRatio:             valid.HorizontalSplitRatio,
+		VerticalSplitRatio:               valid.VerticalSplitRatio,
 		MinimumWindowWidth:               valid.MinimumWindowWidth,
 		MinimumWindowHeight:              valid.MinimumWindowHeight,
 		CurtainChangeSize:                valid.CurtainChangeSize,
