@@ -184,8 +184,8 @@ var upstreamWindowActions = []upstreamWindowAction{
 	{128, "displayNine", "display-nine"},
 	{129, "tileRows", "tile-rows"},
 	{130, "tileColumns", "tile-columns"},
-	{131, "cycleStackedWindows", ""},
-	{132, "cycleStackedWindowsBackward", ""},
+	{131, "cycleStackedWindows", "cycle-stacked-windows"},
+	{132, "cycleStackedWindowsBackward", "cycle-stacked-windows-backward"},
 	{133, "firstVerticalEighth", "first-vertical-eighth"},
 	{134, "secondVerticalEighth", "second-vertical-eighth"},
 	{135, "thirdVerticalEighth", "third-vertical-eighth"},
@@ -318,8 +318,8 @@ func (s *actionSession) resolveTitleBarAction(w historyWindow, action string, re
 
 // performTitleBarAction runs the configured title bar action on the focused
 // window w, which the session takes ownership of. Multi-window actions act on the
-// focused application as in the listener. Keyboard-only cursor behaviour does
-// not apply.
+// focused application as in the listener, and stacked-window actions cycle the
+// stack of w. Keyboard-only cursor behaviour does not apply.
 func (s *actionSession) performTitleBarAction(w historyWindow, action string, restoreEnabled bool) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
 		w.Close()
@@ -327,6 +327,9 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 			return fmt.Errorf("%s is unavailable in this session", action)
 		}
 		return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+	}
+	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
+		return s.cycleStackedFrom(w, d.direction == "forward")
 	}
 	resolved := s.resolveTitleBarAction(w, action, restoreEnabled)
 	return s.performWindow(w, resolved, nil, "", false)

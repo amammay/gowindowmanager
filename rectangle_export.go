@@ -158,6 +158,10 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"doubleClickToolBarIgnoredApps":  s.DoubleClickToolBarIgnoredApps,
 
 		"newWindowAction": s.NewWindowAction,
+
+		"cyclingOverlapOffsetSize": s.CyclingOverlapOffsetSize,
+		"cyclingOverlapMaxCascade": s.CyclingOverlapMaxCascade,
+		"stackSameSizeOnly":        s.StackSameSizeOnly,
 	}
 }
 

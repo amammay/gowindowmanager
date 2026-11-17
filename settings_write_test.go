@@ -155,8 +155,8 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 56 {
-		t.Errorf("encoded settings have %d keys; want 56: %s", len(keys), data)
+	if len(keys) != 59 {
+		t.Errorf("encoded settings have %d keys; want 59: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")

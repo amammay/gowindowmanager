@@ -131,6 +131,10 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"doubleClickToolBarIgnoredApps":  rectDisabledApps,
 
 	"newWindowAction": rectNewWindowAction,
+
+	"cyclingOverlapOffsetSize": rectFloat,
+	"cyclingOverlapMaxCascade": rectInt,
+	"stackSameSizeOnly":        rectOptionalBool,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -417,7 +421,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 	chords := map[string]*rectangleChord{}
 	for _, upstream := range sortedRawKeys(objects) {
 		label := "shortcuts." + upstream
-		name, multiWindow, pos, ok := rectangleActionFor(upstream)
+		name, rejectedInCycle, pos, ok := rectangleActionFor(upstream)
 		if !ok {
 			notes = append(notes, ImportNote{importNoteUnsupported, label, "no matching action in this project"})
 			continue
@@ -452,7 +456,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 			chord = &rectangleChord{key: chordKey, keyName: keyName, mods: mods}
 			chords[chordKey] = chord
 		}
-		chord.actions = append(chord.actions, rectangleChordAction{upstream: upstream, name: name, multiWindow: multiWindow, pos: pos})
+		chord.actions = append(chord.actions, rectangleChordAction{upstream: upstream, name: name, rejectedInCycle: rejectedInCycle, pos: pos})
 	}
 
 	var kept []*rectangleChord
@@ -461,8 +465,8 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 		if len(chord.actions) > 1 {
 			var remaining []rectangleChordAction
 			for _, action := range chord.actions {
-				if action.multiWindow {
-					notes = append(notes, ImportNote{importNoteSkipped, "shortcuts." + action.upstream, fmt.Sprintf("not imported: multi-window action %q cannot be part of an action cycle", action.name)})
+				if action.rejectedInCycle {
+					notes = append(notes, ImportNote{importNoteSkipped, "shortcuts." + action.upstream, fmt.Sprintf("not imported: action %q cannot be part of an action cycle", action.name)})
 					continue
 				}
 				remaining = append(remaining, action)
@@ -523,16 +527,20 @@ type rectangleChord struct {
 }
 
 type rectangleChordAction struct {
-	upstream    string
-	name        string
-	multiWindow bool
-	pos         int
+	upstream string
+	name     string
+	// rejectedInCycle marks an action that cannot be part of an action cycle:
+	// a multi-window or stacked-window action.
+	rejectedInCycle bool
+	pos             int
 }
 
 // rectangleActionFor maps an upstream camelCase action to this project's action
-// name and its position in the action catalogue. restore is session-only and
-// is placed after the catalogue, as the actions command lists it.
-func rectangleActionFor(upstream string) (name string, multiWindow bool, pos int, ok bool) {
+// name and its position in the action catalogue. The bool reports whether the
+// action may not be part of an action cycle (multi-window and stacked-window
+// actions). restore is session-only and is placed after the catalogue, as the
+// actions command lists it.
+func rectangleActionFor(upstream string) (name string, rejectedInCycle bool, pos int, ok bool) {
 	action := rectangleActionName(upstream)
 	catalogue := ActionList()
 	if action == "restore" {
@@ -544,7 +552,7 @@ func rectangleActionFor(upstream string) (name string, multiWindow bool, pos int
 	}
 	for i, d := range catalogue {
 		if d.Name == def.Name {
-			return def.Name, def.kind == kindMultiWindow, i, true
+			return def.Name, def.kind == kindMultiWindow || def.kind == kindStackCycle, i, true
 		}
 	}
 	return "", false, 0, false

@@ -185,7 +185,7 @@ func TestNewWindowActionNameResolution(t *testing.T) {
 }
 
 func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
-	excluded := map[string]bool{"reverse-all": true, "tile-all": true, "tile-rows": true, "tile-columns": true, "cascade-all": true, "cascade-active-app": true, "tile-active-app": true, "restore": true}
+	excluded := map[string]bool{"reverse-all": true, "tile-all": true, "tile-rows": true, "tile-columns": true, "cascade-all": true, "cascade-active-app": true, "tile-active-app": true, "restore": true, "cycle-stacked-windows": true, "cycle-stacked-windows-backward": true}
 	for _, u := range upstreamWindowActions {
 		if u.CLI == "" {
 			continue
@@ -195,7 +195,7 @@ func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
 		}
 		d, known := LookupAction(u.CLI)
 		display := known && isDisplayActionKind(d.kind)
-		multi := known && d.kind == kindMultiWindow
+		multi := known && (d.kind == kindMultiWindow || d.kind == kindStackCycle)
 		want := !excluded[u.CLI] && !display && !multi && known
 		got, ok := newWindowActionName(u.Upstream)
 		if ok != want || (ok && got != u.CLI) {

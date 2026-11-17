@@ -46,6 +46,12 @@
     "cycleSizesIsChanged": {
       "bool": false
     },
+    "cyclingOverlapMaxCascade": {
+      "int": 1
+    },
+    "cyclingOverlapOffsetSize": {
+      "float": 11
+    },
     "disabledApps": {
       "string": "[]"
     },
@@ -141,6 +147,9 @@
     },
     "specifiedWidth": {
       "float": 1680
+    },
+    "stackSameSizeOnly": {
+      "int": 2
     },
     "subsequentExecutionMode": {
       "int": 2

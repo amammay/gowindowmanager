@@ -72,10 +72,10 @@ centerAcrossDisplays	OptionalBoolDefault	none	supported	versioned-only boolean d
 altThirdCycle	OptionalBoolDefault	none	unsupported	declared and listed in Defaults.array but never read at the pinned commit, so it has no behavior to port
 centerHalfCycles	OptionalBoolDefault	none	supported	same key and meaning in versioned settings as a boolean defaulting to false (upstream treats unset as disabled); when true the listener cycles center-half in every repeat mode, and when false the resize, across-and-resize and resize-and-cycle-quadrants modes still cycle it by default; one-shot commands never cycle, and cycle-monitor takes precedence across multiple displays; [#4](https://github.com/amammay/gowindowmanager/issues/4)
 cyclingOverlapOffset	OptionalBoolDefault	none	planned	stacked-window overlap offset; [#12](https://github.com/amammay/gowindowmanager/issues/12)
-cyclingOverlapOffsetSize	FloatDefault	11	planned	stacked-window overlap offset size; [#12](https://github.com/amammay/gowindowmanager/issues/12)
-cyclingOverlapMaxCascade	IntDefault	1	planned	stacked-window max cascade; [#12](https://github.com/amammay/gowindowmanager/issues/12)
+cyclingOverlapOffsetSize	FloatDefault	11	supported	versioned-only cascade step in points used by cycle-stacked-windows; omitted selects 11, the planner floors the step at one point, and non-finite values are rejected; the cyclingOverlapOffset boolean stays planned; [#12](https://github.com/amammay/gowindowmanager/issues/12)
+cyclingOverlapMaxCascade	IntDefault	1	supported	versioned-only cascade count used by cycle-stacked-windows; omitted selects 1, any integer is accepted, and the planner clamps it to 1 through 5; [#12](https://github.com/amammay/gowindowmanager/issues/12)
 stackBadge	OptionalBoolDefault	none	planned	stack badge; [#12](https://github.com/amammay/gowindowmanager/issues/12)
-stackSameSizeOnly	OptionalBoolDefault	none	planned	stack same-size-only; [#12](https://github.com/amammay/gowindowmanager/issues/12)
+stackSameSizeOnly	OptionalBoolDefault	none	supported	versioned-only boolean, false by default, that limits cycle-stacked-windows stacks to windows of the focused window's size; changing it restarts the walk; [#12](https://github.com/amammay/gowindowmanager/issues/12)
 fullIgnoreBundleIds	JSONDefault<[String]>	none	planned	fully ignored bundle ids; [#16](https://github.com/amammay/gowindowmanager/issues/16)
 notifiedOfProblemApps	BoolDefault	false	unsupported	one-time notification state for problem-app prompt; not a user setting
 specifiedHeight	FloatDefault	1050	supported	same key, default and meaning in versioned settings; the listener and configured one-shot commands apply the value; no-config one-shot commands use the default

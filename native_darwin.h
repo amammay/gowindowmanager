@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <stdint.h>
 typedef struct { double x, y, w, h; } RGRect;
 typedef struct { void *handle; RGRect frame; int processID; } RGWindowInfo;
 // Writes each screen's top safe-area inset (the notch height, 0 without one or
@@ -31,6 +32,22 @@ int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char
 int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errlen);
 // Raises one window with kAXRaiseAction. Returns 0 on success and -1 otherwise.
 int rg_focused_raise(void *handle, char *err, int errlen);
+// Stacked-window cycle. rg_stack_windows lists the on-screen normal windows (layer
+// 0, alpha above 0) of every application other than this process, front to back,
+// with each window's CGWindowID, owner process identifier and top-left bounds. It
+// writes a buffer that rg_stack_windows_free releases. Returns 0 on success and -1
+// otherwise, with the reason in err.
+typedef struct { uint32_t id; int pid; RGRect frame; } RGStackWindow;
+int rg_stack_windows(RGStackWindow **windows, int *count, char *err, int errlen);
+void rg_stack_windows_free(RGStackWindow *windows);
+// rg_window_id writes the CGWindowID of a retained Accessibility window handle, as
+// rg_focused_open returns one. Returns 0 on success and -1 when it is unavailable.
+int rg_window_id(void *handle, uint32_t *out);
+// rg_stack_raise raises the window windowID of process pid, synchronously, with
+// Accessibility timeouts of 0.25 seconds. It sets the window's main state, raises
+// it, and activates the application only when the frontmost application is one of
+// the cyclePIDs. Returns 0 on success and -1 otherwise, with the reason in err.
+int rg_stack_raise(int pid, uint32_t windowID, const int *cyclePIDs, int cyclePIDCount, char *err, int errlen);
 void rg_app_windows_records_free(RGWindowInfo *windows);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
