@@ -156,6 +156,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"doubleClickTitleBarRestore":     s.DoubleClickTitleBarRestore,
 		"doubleClickTitleBarIgnoredApps": s.DoubleClickTitleBarIgnoredApps,
 		"doubleClickToolBarIgnoredApps":  s.DoubleClickToolBarIgnoredApps,
+
+		"newWindowAction": s.NewWindowAction,
 	}
 }
 
@@ -201,6 +203,10 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 				return nil, err
 			}
 			return map[string]any{"string": encoded}, nil
+		}
+	case rectNewWindowAction:
+		if v, ok := field.(string); ok {
+			return map[string]any{"string": v}, nil
 		}
 	case rectTitleBarAction:
 		if v, ok := field.(string); ok {

@@ -151,6 +151,9 @@ func (w *focusedWindow) Raise() error {
 	return nil
 }
 
+// ProcessIdentifier is the process that owns the window, for the new window log line.
+func (w *focusedWindow) ProcessIdentifier() int { return w.processID }
+
 func (w *focusedWindow) Same(other historyWindow) bool {
 	o, ok := other.(*focusedWindow)
 	return ok && bool(C.rg_focused_equal(w.handle, o.handle))
@@ -328,3 +331,76 @@ func (darwinGreenButton) Take() (historyWindow, bool) {
 		processID:         int(processID),
 	}, true
 }
+
+// darwinNewWindow is the new window action source backed by the native observer
+// thread and the Accessibility window-created notification.
+type darwinNewWindow struct{}
+
+func newNewWindowNative() newWindowNative { return darwinNewWindow{} }
+
+func (darwinNewWindow) Start() error {
+	var buf [512]C.char
+	if C.rg_new_window_start(&buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+func (darwinNewWindow) Stop() { C.rg_new_window_stop() }
+
+// RunningApps reads the regular running applications, growing its buffer when
+// more applications run than it holds.
+func (darwinNewWindow) RunningApps() []newWindowApp {
+	capacity := 64
+	for {
+		pids := make([]C.int, capacity)
+		finished := make([]C.bool, capacity)
+		n := int(C.rg_running_regular_apps(&pids[0], &finished[0], C.int(capacity)))
+		if n <= capacity {
+			apps := make([]newWindowApp, n)
+			for i := range apps {
+				apps[i] = newWindowApp{PID: int(pids[i]), Finished: bool(finished[i])}
+			}
+			return apps
+		}
+		capacity = n
+	}
+}
+
+func (darwinNewWindow) Observe(pid int) int {
+	return int(C.rg_new_window_observe(C.int(pid)))
+}
+
+func (darwinNewWindow) Unobserve(pid int) { C.rg_new_window_unobserve(C.int(pid)) }
+
+func (darwinNewWindow) EnqueueExisting(pid int) error {
+	if C.rg_app_existing_windows_enqueue(C.int(pid)) != 0 {
+		return fmt.Errorf("the application's window list is unavailable")
+	}
+	return nil
+}
+
+// Take returns the applied window, which the caller owns, when the verdict is
+// to place it. A rejected window is released by the native side.
+func (darwinNewWindow) Take(minAge time.Duration) (historyWindow, bool, bool) {
+	var out C.RGRect
+	var handle unsafe.Pointer
+	var bundleID [512]C.char
+	var bundleIDAvailable C.bool
+	var processID, verdict C.int
+	if C.rg_new_window_take(C.double(minAge.Seconds()), &out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &verdict) == 0 {
+		return nil, false, false
+	}
+	if verdict == 0 {
+		return nil, false, true
+	}
+	return &focusedWindow{
+		handle:            handle,
+		frame:             Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)},
+		bundleID:          C.GoString(&bundleID[0]),
+		bundleIDAvailable: bool(bundleIDAvailable),
+		processID:         int(processID),
+	}, true, true
+}
+
+func (darwinNewWindow) PrimaryButtonDown() bool { return C.rg_primary_mouse_button_down() != 0 }

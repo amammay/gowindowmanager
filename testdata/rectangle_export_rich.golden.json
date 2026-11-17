@@ -94,6 +94,9 @@
     "moveFixedSizeToEdge": {
       "int": 3
     },
+    "newWindowAction": {
+      "string": ""
+    },
     "repeatedMaximizeRestoresPrevious": {
       "bool": true
     },

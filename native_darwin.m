@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static void seterr(char *e, int n, const char *s) { if (n > 0) snprintf(e, n, "%s", s); }
 static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
@@ -901,4 +902,374 @@ int rg_green_button_take(RGRect *frame, void **handle, char *bundleID, int bundl
         }
         return 1;
     }
+}
+
+// New window action. The observer thread has its own run loop and hosts one
+// AXObserver source per observed application; it has no event tap. Observers
+// are attached from the listener thread, and their callbacks run on the observer
+// thread, which queues each created window with a retained element. Every shared
+// field is guarded by nwMutex. The mutex is never held across an Accessibility
+// call, except for the run-loop source add and remove, which must be atomic with
+// the observer list so that stop cannot leave a source on a dead loop.
+#define NW_QUEUE_CAP 64
+#define NW_HANDLED_CAP 512
+typedef struct nwObserver {
+    pid_t pid;
+    AXObserverRef observer;      // owned
+    AXUIElementRef app;          // owned
+    CFRunLoopSourceRef source;   // owned by observer, not retained here
+    struct nwObserver *next;
+} nwObserver;
+typedef struct {
+    AXUIElementRef element;      // retained
+    pid_t pid;
+    CFAbsoluteTime when;
+} nwQueued;
+
+static pthread_mutex_t nwMutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t nwReadyCond = PTHREAD_COND_INITIALIZER;
+static pthread_t nwThread;
+static CFRunLoopRef nwRunLoop;               // the observer thread's loop while it runs
+static bool nwRunning, nwStopping, nwReady;
+static nwObserver *nwObservers;
+static nwQueued nwQueue[NW_QUEUE_CAP];
+static int nwQueueCount;
+static AXUIElementRef nwHandled[NW_HANDLED_CAP];   // retained, FIFO-evicted
+static int nwHandledCount;
+
+static nwObserver *nwFindLocked(pid_t pid) {
+    for (nwObserver *o = nwObservers; o; o = o->next) if (o->pid == pid) return o;
+    return NULL;
+}
+
+static bool nwIsHandledLocked(AXUIElementRef win) {
+    for (int i = 0; i < nwHandledCount; i++) if (CFEqual(nwHandled[i], win)) return true;
+    return false;
+}
+
+// nwRecordHandledLocked retains win in the bounded list of acted-on windows.
+static void nwRecordHandledLocked(AXUIElementRef win) {
+    if (nwHandledCount == NW_HANDLED_CAP) {
+        CFRelease(nwHandled[0]);
+        memmove(&nwHandled[0], &nwHandled[1], (NW_HANDLED_CAP - 1) * sizeof(nwHandled[0]));
+        nwHandledCount--;
+    }
+    nwHandled[nwHandledCount++] = (AXUIElementRef)CFRetain(win);
+}
+
+// nwEnqueue retains element and queues it. When the queue is full the oldest
+// entry is dropped. Nothing is queued unless the source is running.
+static void nwEnqueue(AXUIElementRef element, pid_t pid, CFAbsoluteTime when) {
+    if (!element) return;
+    pthread_mutex_lock(&nwMutex);
+    if (!nwRunning || nwStopping) {
+        pthread_mutex_unlock(&nwMutex);
+        return;
+    }
+    if (nwQueueCount == NW_QUEUE_CAP) {
+        CFRelease(nwQueue[0].element);
+        memmove(&nwQueue[0], &nwQueue[1], (NW_QUEUE_CAP - 1) * sizeof(nwQueue[0]));
+        nwQueueCount--;
+    }
+    nwQueue[nwQueueCount].element = (AXUIElementRef)CFRetain(element);
+    nwQueue[nwQueueCount].pid = pid;
+    nwQueue[nwQueueCount].when = when;
+    nwQueueCount++;
+    pthread_mutex_unlock(&nwMutex);
+}
+
+// The observer refcon is the process identifier.
+static void onNewWindowCreated(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
+    (void)observer; (void)notification;
+    nwEnqueue(element, (pid_t)(intptr_t)refcon, CFAbsoluteTimeGetCurrent());
+}
+
+static void nwNoop(CFRunLoopTimerRef timer, void *info) { (void)timer; (void)info; }
+
+// nwThreadMain services the run loop until stop asks it to finish. A timer that
+// never fires keeps CFRunLoopRunInMode from returning immediately while no
+// observer is attached. On exit it removes the remaining observer sources from
+// this loop, while the loop still exists.
+static void *nwThreadMain(void *arg) {
+    (void)arg;
+    @autoreleasepool {
+        CFRunLoopRef loop = CFRunLoopGetCurrent();
+        CFRunLoopTimerRef keepAlive = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 1e9, 1e9, 0, 0, nwNoop, NULL);
+        CFRunLoopAddTimer(loop, keepAlive, kCFRunLoopCommonModes);
+        pthread_mutex_lock(&nwMutex);
+        nwRunLoop = loop;
+        nwReady = true;
+        pthread_cond_broadcast(&nwReadyCond);
+        pthread_mutex_unlock(&nwMutex);
+        for (;;) {
+            pthread_mutex_lock(&nwMutex);
+            bool stop = nwStopping;
+            pthread_mutex_unlock(&nwMutex);
+            if (stop) break;
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.5, false);
+        }
+        pthread_mutex_lock(&nwMutex);
+        for (nwObserver *o = nwObservers; o; o = o->next) CFRunLoopRemoveSource(loop, o->source, kCFRunLoopCommonModes);
+        nwRunLoop = NULL;
+        pthread_mutex_unlock(&nwMutex);
+        CFRunLoopRemoveTimer(loop, keepAlive, kCFRunLoopCommonModes);
+        CFRelease(keepAlive);
+    }
+    return NULL;
+}
+
+int rg_new_window_start(char *err, int errlen) {
+    @autoreleasepool {
+        pthread_mutex_lock(&nwMutex);
+        bool running = nwRunning;
+        if (!running) {
+            nwRunning = true;
+            nwStopping = false;
+            nwReady = false;
+            nwRunLoop = NULL;
+        }
+        pthread_mutex_unlock(&nwMutex);
+        if (running) { seterr(err, errlen, "new window action is already started"); return -1; }
+        if (pthread_create(&nwThread, NULL, nwThreadMain, NULL) != 0) {
+            pthread_mutex_lock(&nwMutex);
+            nwRunning = false;
+            pthread_mutex_unlock(&nwMutex);
+            seterr(err, errlen, "could not start the new window observer thread");
+            return -1;
+        }
+        // Start returns only once the thread's run loop exists, so observers can be attached.
+        pthread_mutex_lock(&nwMutex);
+        while (!nwReady) pthread_cond_wait(&nwReadyCond, &nwMutex);
+        pthread_mutex_unlock(&nwMutex);
+        return 0;
+    }
+}
+
+void rg_new_window_stop(void) {
+    pthread_mutex_lock(&nwMutex);
+    if (!nwRunning) {
+        pthread_mutex_unlock(&nwMutex);
+        return;
+    }
+    nwStopping = true;
+    if (nwRunLoop) CFRunLoopStop(nwRunLoop);
+    pthread_mutex_unlock(&nwMutex);
+    // Not held across the join, since a callback may be waiting for the mutex.
+    pthread_join(nwThread, NULL);
+    // With the thread joined, the observer list and queues are detached under the
+    // mutex and released after it is dropped, since AX calls may take time.
+    pthread_mutex_lock(&nwMutex);
+    nwObserver *observers = nwObservers;
+    nwObservers = NULL;
+    int queued = nwQueueCount;
+    nwQueued queue[NW_QUEUE_CAP];
+    memcpy(queue, nwQueue, sizeof(queue));
+    nwQueueCount = 0;
+    int handled = nwHandledCount;
+    AXUIElementRef handledWindows[NW_HANDLED_CAP];
+    memcpy(handledWindows, nwHandled, sizeof(handledWindows));
+    nwHandledCount = 0;
+    nwRunning = false;
+    nwStopping = false;
+    nwReady = false;
+    pthread_mutex_unlock(&nwMutex);
+    for (nwObserver *o = observers; o;) {
+        nwObserver *next = o->next;
+        AXObserverRemoveNotification(o->observer, o->app, kAXWindowCreatedNotification);
+        CFRelease(o->app);
+        CFRelease(o->observer);
+        free(o);
+        o = next;
+    }
+    for (int i = 0; i < queued; i++) CFRelease(queue[i].element);
+    for (int i = 0; i < handled; i++) CFRelease(handledWindows[i]);
+}
+
+int rg_new_window_observe(int pid) {
+    @autoreleasepool {
+        if (pid <= 0) return -1;
+        pthread_mutex_lock(&nwMutex);
+        bool ready = nwRunning && !nwStopping && nwRunLoop != NULL;
+        bool known = nwFindLocked((pid_t)pid) != NULL;
+        pthread_mutex_unlock(&nwMutex);
+        if (!ready) return -1;
+        if (known) return 0;
+        AXObserverRef observer = NULL;
+        if (AXObserverCreate((pid_t)pid, onNewWindowCreated, &observer) != kAXErrorSuccess || !observer) return -1;
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)pid);
+        AXUIElementSetMessagingTimeout(app, 0.25f);
+        AXError added = AXObserverAddNotification(observer, app, kAXWindowCreatedNotification, (void *)(intptr_t)pid);
+        if (added != kAXErrorSuccess) {
+            CFRelease(app);
+            CFRelease(observer);
+            // A newly launched application may not have its accessibility server up yet.
+            return added == kAXErrorCannotComplete ? 1 : -1;
+        }
+        nwObserver *entry = malloc(sizeof(*entry));
+        if (!entry) {
+            AXObserverRemoveNotification(observer, app, kAXWindowCreatedNotification);
+            CFRelease(app);
+            CFRelease(observer);
+            return -1;
+        }
+        entry->pid = (pid_t)pid;
+        entry->observer = observer;
+        entry->app = app;
+        entry->source = AXObserverGetRunLoopSource(observer);
+        pthread_mutex_lock(&nwMutex);
+        bool usable = nwRunning && !nwStopping && nwRunLoop != NULL;
+        if (usable) {
+            entry->next = nwObservers;
+            nwObservers = entry;
+            CFRunLoopAddSource(nwRunLoop, entry->source, kCFRunLoopCommonModes);
+            CFRunLoopWakeUp(nwRunLoop);
+        }
+        pthread_mutex_unlock(&nwMutex);
+        if (usable) return 0;
+        free(entry);
+        AXObserverRemoveNotification(observer, app, kAXWindowCreatedNotification);
+        CFRelease(app);
+        CFRelease(observer);
+        return -1;
+    }
+}
+
+void rg_new_window_unobserve(int pid) {
+    pthread_mutex_lock(&nwMutex);
+    nwObserver **link = &nwObservers;
+    while (*link && (*link)->pid != (pid_t)pid) link = &(*link)->next;
+    nwObserver *entry = *link;
+    if (entry) {
+        *link = entry->next;
+        // Once the thread has exited it has already removed the sources, so none is left to remove.
+        if (nwRunLoop) CFRunLoopRemoveSource(nwRunLoop, entry->source, kCFRunLoopCommonModes);
+    }
+    pthread_mutex_unlock(&nwMutex);
+    if (!entry) return;
+    AXObserverRemoveNotification(entry->observer, entry->app, kAXWindowCreatedNotification);
+    CFRelease(entry->app);
+    CFRelease(entry->observer);
+    free(entry);
+}
+
+int rg_running_regular_apps(int *pids, bool *finishedLaunching, int cap) {
+    @autoreleasepool {
+        pid_t own = getpid();
+        int count = 0;
+        for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
+            if (app.activationPolicy != NSApplicationActivationPolicyRegular) continue;
+            pid_t pid = app.processIdentifier;
+            if (pid <= 0 || pid == own) continue;
+            if (pids && finishedLaunching && count < cap) {
+                pids[count] = (int)pid;
+                finishedLaunching[count] = app.isFinishedLaunching;
+            }
+            count++;
+        }
+        return count;
+    }
+}
+
+int rg_app_existing_windows_enqueue(int pid) {
+    @autoreleasepool {
+        if (pid <= 0) return -1;
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)pid);
+        if (!app) return -1;
+        AXUIElementSetMessagingTimeout(app, 0.1f);
+        CFTypeRef rawWindows = NULL;
+        bool listed = readValue(app, kAXWindowsAttribute, &rawWindows) && CFGetTypeID(rawWindows) == CFArrayGetTypeID();
+        CFRelease(app);
+        if (!listed) {
+            if (rawWindows) CFRelease(rawWindows);
+            return -1;
+        }
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        CFArrayRef list = (CFArrayRef)rawWindows;
+        for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+            AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
+            if (window && CFGetTypeID(window) == AXUIElementGetTypeID()) nwEnqueue(window, (pid_t)pid, now);
+        }
+        CFRelease(rawWindows);
+        return 0;
+    }
+}
+
+// nwProbe reports whether win is an ordinary window that can be placed: a
+// standard window, not a sheet, not minimized or full screen, with a readable
+// frame. Each read is bounded to 0.1 s, and the timeout is then reset to the
+// default, as the placement itself uses it.
+static bool nwProbe(AXUIElementRef win, NSRect *frame) {
+    AXUIElementSetMessagingTimeout(win, 0.1f);
+    CFTypeRef role = NULL, subrole = NULL;
+    bool isWindow = false, standard = false, sheet = false;
+    if (readValue(win, kAXRoleAttribute, &role)) {
+        isWindow = CFEqual(role, kAXWindowRole);
+        sheet = CFEqual(role, CFSTR("AXSheet"));
+    }
+    if (readValue(win, kAXSubroleAttribute, &subrole)) {
+        standard = CFEqual(subrole, kAXStandardWindowSubrole);
+        sheet = sheet || CFEqual(subrole, CFSTR("AXSheet"));
+    }
+    if (role) CFRelease(role);
+    if (subrole) CFRelease(subrole);
+    bool ok = isWindow && standard && !sheet;
+    if (ok) {
+        bool minimized = false, fullScreen = false;
+        ok = !(axBoolValue(win, kAXMinimizedAttribute, &minimized) && minimized)
+            && !(axBoolValue(win, CFSTR("AXFullScreen"), &fullScreen) && fullScreen)
+            && readRect(win, frame);
+    }
+    AXUIElementSetMessagingTimeout(win, 0);
+    return ok;
+}
+
+int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict) {
+    @autoreleasepool {
+        if (!frame || !handle || !bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID || !verdict) return 0;
+        *handle = NULL;
+        bundleID[0] = '\0';
+        *bundleIDAvailable = false;
+        *processID = 0;
+        *verdict = 0;
+        pthread_mutex_lock(&nwMutex);
+        if (nwQueueCount == 0 || CFAbsoluteTimeGetCurrent() - nwQueue[0].when < minAgeSeconds) {
+            pthread_mutex_unlock(&nwMutex);
+            return 0;
+        }
+        nwQueued item = nwQueue[0];
+        memmove(&nwQueue[0], &nwQueue[1], (NW_QUEUE_CAP - 1) * sizeof(nwQueue[0]));
+        nwQueueCount--;
+        pthread_mutex_unlock(&nwMutex);
+
+        NSRect windowFrame = NSZeroRect;
+        bool probed = nwProbe(item.element, &windowFrame);
+        pthread_mutex_lock(&nwMutex);
+        bool apply = probed && !nwIsHandledLocked(item.element);
+        if (apply) nwRecordHandledLocked(item.element);
+        pthread_mutex_unlock(&nwMutex);
+        if (!apply) {
+            CFRelease(item.element);
+            return 1;
+        }
+        *verdict = 1;
+        *frame = rgRectFromNS(windowFrame);
+        // The queue's reference now belongs to the caller, released with rg_focused_close.
+        *handle = (void *)item.element;
+        *processID = (int)item.pid;
+        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:item.pid];
+        NSString *identifier = app.bundleIdentifier;
+        if (identifier) {
+            const char *utf8 = identifier.UTF8String;
+            size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+            if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
+                memcpy(bundleID, utf8, needed + 1);
+                *bundleIDAvailable = true;
+            }
+        }
+        return 1;
+    }
+}
+
+int rg_primary_mouse_button_down(void) {
+    return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft) ? 1 : 0;
 }

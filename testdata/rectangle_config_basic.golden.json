@@ -202,5 +202,6 @@
   "doubleClickToolBarIgnoredApps": [
     "epp.package.java"
   ],
-  "greenButtonOverride": false
+  "greenButtonOverride": false,
+  "newWindowAction": ""
 }

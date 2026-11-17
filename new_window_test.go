@@ -1,0 +1,535 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+type fakeNewWindowItem struct {
+	created time.Time
+	state   *fakeWindowState
+	applied bool
+}
+
+type fakeNewWindowNative struct {
+	startErr     error
+	running      bool
+	starts       int
+	stops        int
+	apps         []newWindowApp
+	appsCalls    int
+	script       map[int][]int
+	observeCalls map[int]int
+	observeTimes map[int][]time.Time
+	unobserved   []int
+	enqueued     []int
+	enqueueErr   error
+	queue        []fakeNewWindowItem
+	takes        int
+	buttonDown   bool
+	clock        *time.Time
+}
+
+func (f *fakeNewWindowNative) Start() error {
+	f.starts++
+	if f.startErr != nil {
+		return f.startErr
+	}
+	f.running = true
+	return nil
+}
+
+func (f *fakeNewWindowNative) Stop() {
+	f.stops++
+	f.running = false
+}
+
+func (f *fakeNewWindowNative) RunningApps() []newWindowApp {
+	f.appsCalls++
+	return append([]newWindowApp(nil), f.apps...)
+}
+
+func (f *fakeNewWindowNative) Observe(pid int) int {
+	f.observeCalls[pid]++
+	f.observeTimes[pid] = append(f.observeTimes[pid], *f.clock)
+	if rc := f.script[pid]; len(rc) > 0 {
+		f.script[pid] = rc[1:]
+		return rc[0]
+	}
+	return 0
+}
+
+func (f *fakeNewWindowNative) Unobserve(pid int) { f.unobserved = append(f.unobserved, pid) }
+
+func (f *fakeNewWindowNative) EnqueueExisting(pid int) error {
+	if f.enqueueErr != nil {
+		return f.enqueueErr
+	}
+	f.enqueued = append(f.enqueued, pid)
+	return nil
+}
+
+func (f *fakeNewWindowNative) Take(minAge time.Duration) (historyWindow, bool, bool) {
+	f.takes++
+	if len(f.queue) == 0 || f.clock.Sub(f.queue[0].created) < minAge {
+		return nil, false, false
+	}
+	item := f.queue[0]
+	f.queue = f.queue[1:]
+	if !item.applied {
+		return nil, false, true
+	}
+	return &fakeWindow{state: item.state, snapshot: item.state.frame}, true, true
+}
+
+func (f *fakeNewWindowNative) PrimaryButtonDown() bool { return f.buttonDown }
+
+type newWindowFixture struct {
+	t       *testing.T
+	native  *fakeNewWindowNative
+	session *actionSession
+	ctrl    *newWindowController
+	clock   time.Time
+	logs    []string
+	state   *fakeWindowState
+}
+
+func newWindowSettings(action string) SettingsSnapshot {
+	s := DefaultSettings()
+	s.NewWindowAction = action
+	return s
+}
+
+// newNewWindowFixture starts the controller with settings s and reports a failed
+// start. The session's only window is "w", at frame {10, 10, 20, 20} on a
+// 100 x 100 display.
+func newNewWindowFixture(t *testing.T, s SettingsSnapshot) *newWindowFixture {
+	t.Helper()
+	st := fakeState("w", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": st}}
+	session := newFakeSession(backend, false)
+	t.Cleanup(session.Close)
+	f := &newWindowFixture{t: t, session: session, clock: time.Unix(1000, 0), state: st}
+	f.native = &fakeNewWindowNative{
+		script:       map[int][]int{},
+		observeCalls: map[int]int{},
+		observeTimes: map[int][]time.Time{},
+		clock:        &f.clock,
+	}
+	f.ctrl = &newWindowController{
+		native:  f.native,
+		session: session,
+		logf:    func(format string, args ...any) { f.logs = append(f.logs, fmt.Sprintf(format, args...)) },
+		now:     func() time.Time { return f.clock },
+	}
+	if err := f.ctrl.Sync(s); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func (f *fakeNewWindowNative) queueWindow(created time.Time, st *fakeWindowState, applied bool) {
+	f.queue = append(f.queue, fakeNewWindowItem{created: created, state: st, applied: applied})
+}
+
+func (f *newWindowFixture) advance(d time.Duration) { f.clock = f.clock.Add(d) }
+
+func TestNewWindowActionNameResolution(t *testing.T) {
+	accepted := map[string]string{
+		"left-half":        "left-half",
+		"leftHalf":         "left-half",
+		"LEFT-HALF":        "left-half",
+		"  Left-Half  ":    "left-half",
+		"leftSide":         "left-half",
+		"left-side":        "left-half",
+		"centerSection":    "center-half",
+		"maximize":         "maximize",
+		"maximize-height":  "maximize-height",
+		"specified":        "specified",
+		"larger":           "larger",
+		"first-third":      "first-third",
+		"topLeftSixteenth": "top-left-sixteenth",
+		"almost-maximize":  "almost-maximize",
+	}
+	for in, want := range accepted {
+		got, ok := newWindowActionName(in)
+		if !ok || got != want {
+			t.Errorf("newWindowActionName(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	rejected := []string{
+		"", "   ", "no-such-action", "left", "max", "tile-all", "tileAll", "tile-rows",
+		"tile-columns", "cascade-all", "cascadeActiveApp", "tile-active-app", "reverse-all",
+		"restore", "left-todo", "rightTodo", "cycle-stacked-windows", "next-display", "nextDisplay",
+		"previous-display", "display-one", "displayOne", "display-9", "display-nine",
+	}
+	for _, in := range rejected {
+		if got, ok := newWindowActionName(in); ok {
+			t.Errorf("newWindowActionName(%q) = %q; want rejected", in, got)
+		}
+	}
+}
+
+func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
+	excluded := map[string]bool{"reverse-all": true, "tile-all": true, "tile-rows": true, "tile-columns": true, "cascade-all": true, "cascade-active-app": true, "tile-active-app": true, "restore": true}
+	for _, u := range upstreamWindowActions {
+		if u.CLI == "" {
+			continue
+		}
+		if newWindowURLName(u.Upstream) != u.CLI {
+			t.Errorf("URL form of %s is %q; the CLI name is %q", u.Upstream, newWindowURLName(u.Upstream), u.CLI)
+		}
+		d, known := LookupAction(u.CLI)
+		display := known && isDisplayActionKind(d.kind)
+		multi := known && d.kind == kindMultiWindow
+		want := !excluded[u.CLI] && !display && !multi && known
+		got, ok := newWindowActionName(u.Upstream)
+		if ok != want || (ok && got != u.CLI) {
+			t.Errorf("newWindowActionName(%s) = %q, %v; want accepted=%v for %s", u.Upstream, got, ok, want, u.CLI)
+		}
+	}
+}
+
+func TestNewWindowSettingsDecodeEncode(t *testing.T) {
+	if DefaultSettings().NewWindowAction != "" {
+		t.Fatal("DefaultSettings newWindowAction is not off")
+	}
+	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil || got.NewWindowAction != "" {
+		t.Fatalf("omitted newWindowAction = %q, err %v; want off", got.NewWindowAction, err)
+	}
+	for in, want := range map[string]string{
+		`{"version":1,"newWindowAction":"leftHalf"}`:    "left-half",
+		`{"version":1,"newWindowAction":"  Maximize "}`: "maximize",
+		`{"version":1,"newWindowAction":""}`:            "",
+	} {
+		got, err := DecodeSettings(strings.NewReader(in))
+		if err != nil || got.NewWindowAction != want {
+			t.Errorf("DecodeSettings(%s) = %q, err %v; want %q", in, got.NewWindowAction, err, want)
+		}
+	}
+	for _, input := range []string{
+		`{"version":1,"newWindowAction":null}`,
+		`{"version":1,"newWindowAction":1}`,
+		`{"version":1,"newWindowAction":"tile-all"}`,
+		`{"version":1,"newWindowAction":"next-display"}`,
+		`{"version":1,"newWindowAction":"   "}`,
+		`{"version":1,"newWindowAction":"no-such-action"}`,
+	} {
+		_, err := DecodeSettings(strings.NewReader(input))
+		if err == nil || !strings.Contains(err.Error(), "newWindowAction") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error naming newWindowAction", input, err)
+		}
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"newWindowAction":"left-half"}`)); err == nil {
+		t.Fatal("legacy newWindowAction succeeded; want legacy rejection")
+	}
+	on := DefaultSettings()
+	on.NewWindowAction = "right-half"
+	data := mustEncode(t, on)
+	if !strings.Contains(string(data), `"newWindowAction": "right-half"`) {
+		t.Fatalf("encoded settings lack newWindowAction: %s", data)
+	}
+	back, err := DecodeSettings(strings.NewReader(string(data)))
+	if err != nil || back.NewWindowAction != "right-half" {
+		t.Fatalf("round trip = %q, err %v; want right-half", back.NewWindowAction, err)
+	}
+	if _, err := EncodeSettings(SettingsSnapshot{ShortcutPreset: shortcutPresetGo, NewWindowAction: "tile-all"}); err == nil {
+		t.Fatal("EncodeSettings accepted an unusable newWindowAction")
+	}
+}
+
+func TestNewWindowOffStartsNothing(t *testing.T) {
+	native := &fakeNewWindowNative{}
+	c := &newWindowController{native: native}
+	if err := c.Sync(DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+	c.Poll()
+	if native.starts != 0 || native.appsCalls != 0 || native.takes != 0 {
+		t.Fatalf("off source touched the native layer: starts %d, apps %d, takes %d", native.starts, native.appsCalls, native.takes)
+	}
+}
+
+func TestNewWindowSyncStartFailureIsReported(t *testing.T) {
+	native := &fakeNewWindowNative{startErr: errors.New("no observer thread")}
+	c := &newWindowController{native: native}
+	if err := c.Sync(newWindowSettings("left-half")); err == nil {
+		t.Fatal("start failure was not reported")
+	}
+	c.Poll()
+	if native.appsCalls != 0 || native.takes != 0 {
+		t.Error("Poll ran after a failed start")
+	}
+}
+
+func TestNewWindowSyncRejectsUnusableActionWithoutStarting(t *testing.T) {
+	native := &fakeNewWindowNative{}
+	c := &newWindowController{native: native}
+	if err := c.Sync(newWindowSettings("tile-all")); err == nil {
+		t.Fatal("multi-window action was accepted")
+	}
+	if native.starts != 0 {
+		t.Fatal("source started for an unusable action")
+	}
+}
+
+func TestNewWindowPreExistingAppsObservedWithoutEnqueue(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}, {PID: 200, Finished: false}}
+	f.ctrl.Stop()
+	f.ctrl = &newWindowController{native: f.native, session: f.session, now: func() time.Time { return f.clock }}
+	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
+		t.Fatal(err)
+	}
+	if f.native.observeCalls[100] != 1 || f.native.observeCalls[200] != 0 {
+		t.Errorf("observe calls 100=%d 200=%d; want 1 and 0", f.native.observeCalls[100], f.native.observeCalls[200])
+	}
+	if len(f.native.enqueued) != 0 {
+		t.Errorf("pre-existing windows were enqueued: %v", f.native.enqueued)
+	}
+}
+
+func TestNewWindowNewAppObservedAndExistingWindowsQueued(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
+	f.ctrl.Stop()
+	f.ctrl = &newWindowController{native: f.native, session: f.session, now: func() time.Time { return f.clock }}
+	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
+		t.Fatal(err)
+	}
+	f.advance(time.Second)
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}, {PID: 300, Finished: true}}
+	f.ctrl.Poll()
+	if f.native.observeCalls[300] != 1 {
+		t.Fatalf("new pid observed %d times; want 1", f.native.observeCalls[300])
+	}
+	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 300 {
+		t.Fatalf("enqueued %v; want the new app's windows only", f.native.enqueued)
+	}
+	if f.native.observeCalls[100] != 1 {
+		t.Errorf("pre-existing pid observed again: %d", f.native.observeCalls[100])
+	}
+}
+
+func TestNewWindowAppLaunchingAtStartIsTreatedAsNew(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 500, Finished: false}}
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.native.apps = []newWindowApp{{PID: 500, Finished: true}}
+	f.ctrl.Poll()
+	if f.native.observeCalls[500] != 1 || len(f.native.enqueued) != 1 || f.native.enqueued[0] != 500 {
+		t.Fatalf("observe %d, enqueued %v; want the finished launch treated as new", f.native.observeCalls[500], f.native.enqueued)
+	}
+}
+
+func TestNewWindowScanRunsAtMostOncePerSecond(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 300, Finished: true}}
+	f.ctrl.Poll()
+	f.ctrl.Poll()
+	if f.native.observeCalls[300] != 0 {
+		t.Fatal("app was scanned before one second had passed")
+	}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	f.ctrl.Poll()
+	if f.native.observeCalls[300] != 1 {
+		t.Fatalf("observe calls = %d after one scan; want 1", f.native.observeCalls[300])
+	}
+}
+
+func TestNewWindowVanishedAppIsUnobserved(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 300, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.native.apps = nil
+	f.ctrl.Poll()
+	if len(f.native.unobserved) != 1 || f.native.unobserved[0] != 300 {
+		t.Fatalf("unobserved %v; want [300]", f.native.unobserved)
+	}
+	if _, ok := f.ctrl.observed[300]; ok {
+		t.Fatal("vanished app still tracked")
+	}
+}
+
+func TestNewWindowObserveRetriesWithBackoffThenGivesUp(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[400] = []int{1, 1, 1, 1, 1, 1, 1, 1}
+	f.native.apps = []newWindowApp{{PID: 400, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if f.native.observeCalls[400] != 1 {
+		t.Fatalf("first attempt count = %d; want 1", f.native.observeCalls[400])
+	}
+	for i, delay := range []time.Duration{200, 400, 800, 1600, 3200, 6400} {
+		d := delay * time.Millisecond
+		f.advance(d - time.Millisecond)
+		f.ctrl.Poll()
+		if f.native.observeCalls[400] != i+1 {
+			t.Fatalf("retry %d ran early: calls = %d", i+1, f.native.observeCalls[400])
+		}
+		f.advance(time.Millisecond)
+		f.ctrl.Poll()
+		if f.native.observeCalls[400] != i+2 {
+			t.Fatalf("retry %d did not run after %v: calls = %d", i+1, d, f.native.observeCalls[400])
+		}
+	}
+	f.advance(time.Hour)
+	f.ctrl.Poll()
+	if f.native.observeCalls[400] != 7 {
+		t.Fatalf("observe calls = %d; want 7 (one attempt and six retries)", f.native.observeCalls[400])
+	}
+	if len(f.logs) == 0 {
+		t.Error("giving up was not logged")
+	}
+}
+
+func TestNewWindowObserveSucceedsAfterRetry(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[400] = []int{1, 1, 0}
+	f.native.apps = []newWindowApp{{PID: 400, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if f.native.observeCalls[400] != 3 {
+		t.Fatalf("observe calls = %d; want 3", f.native.observeCalls[400])
+	}
+	f.advance(time.Hour)
+	f.ctrl.Poll()
+	if f.native.observeCalls[400] != 3 {
+		t.Fatalf("observed app retried after success: %d", f.native.observeCalls[400])
+	}
+}
+
+func TestNewWindowObserveImpossibleIsNotRetried(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[400] = []int{-1}
+	f.native.apps = []newWindowApp{{PID: 400, Finished: true}}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	f.advance(time.Hour)
+	f.ctrl.Poll()
+	if f.native.observeCalls[400] != 1 {
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[400])
+	}
+}
+
+func TestNewWindowTakeRespectsMinimumAge(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	f.native.queueWindow(f.clock, f.state, true)
+	f.ctrl.Poll()
+	if f.state.applyCalls != 0 {
+		t.Fatal("window placed before its minimum age")
+	}
+	f.advance(newWindowMinAge - time.Millisecond)
+	f.ctrl.Poll()
+	if f.state.applyCalls != 0 {
+		t.Fatal("window placed 1 ms early")
+	}
+	f.advance(time.Millisecond)
+	f.ctrl.Poll()
+	if f.state.applyCalls != 1 {
+		t.Fatalf("window not placed at its minimum age; apply calls = %d", f.state.applyCalls)
+	}
+}
+
+func TestNewWindowMouseDownLeavesWindowQueued(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
+	f.native.buttonDown = true
+	f.ctrl.Poll()
+	if f.native.takes != 0 || f.state.applyCalls != 0 || len(f.native.queue) != 1 {
+		t.Fatalf("button down: takes %d, applies %d, queued %d; want the window left queued", f.native.takes, f.state.applyCalls, len(f.native.queue))
+	}
+	f.native.buttonDown = false
+	f.ctrl.Poll()
+	if f.state.applyCalls != 1 {
+		t.Fatalf("queued window not placed after release; apply calls = %d", f.state.applyCalls)
+	}
+}
+
+func TestNewWindowAppliedWindowGetsActionAndLogsBundle(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	f.state.bundleID = "com.example.editor"
+	f.state.bundleAvailable = true
+	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
+	f.ctrl.Poll()
+	if f.state.frame != (Rect{50, 0, 50, 100}) {
+		t.Fatalf("frame = %v; want the right half", f.state.frame)
+	}
+	if len(f.logs) != 1 || f.logs[0] != "applying right-half to a new window of com.example.editor" {
+		t.Fatalf("logs = %q", f.logs)
+	}
+	f.session.Close()
+	if f.state.closed != 1 {
+		t.Errorf("handle closed %d times; want 1", f.state.closed)
+	}
+}
+
+func TestNewWindowDisabledAppIsNotMovedAndHandleIsClosed(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	f.session.disabledApps = []string{"com.example.app"}
+	f.state.bundleID = "com.example.app"
+	f.state.bundleAvailable = true
+	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
+	f.ctrl.Poll()
+	if f.state.applyCalls != 0 {
+		t.Errorf("disabled application was moved: %v", f.state.applied)
+	}
+	if f.state.closed != 1 {
+		t.Errorf("handle closed %d times; want 1", f.state.closed)
+	}
+	if len(f.logs) != 1 || !strings.HasPrefix(f.logs[0], "new window action skipped for com.example.app") {
+		t.Errorf("refusal not logged as a skip: %v", f.logs)
+	}
+}
+
+func TestNewWindowRejectedVerdictDoesNothing(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	f.native.queueWindow(f.clock.Add(-time.Second), f.state, false)
+	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
+	f.ctrl.Poll()
+	if f.state.applyCalls != 1 {
+		t.Fatalf("apply calls = %d; want only the accepted window placed", f.state.applyCalls)
+	}
+	if f.native.takes < 2 {
+		t.Errorf("drain stopped at the rejected window: takes = %d", f.native.takes)
+	}
+}
+
+func TestNewWindowReloadToOffStops(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
+		t.Fatal(err)
+	}
+	if f.native.starts != 1 {
+		t.Fatalf("starts = %d; want one start across a same-action reload", f.native.starts)
+	}
+	if err := f.ctrl.Sync(DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if f.native.stops != 1 || f.native.running {
+		t.Fatalf("stops = %d, running = %v; want the reload to stop the source", f.native.stops, f.native.running)
+	}
+	if err := f.ctrl.Sync(newWindowSettings("maximize")); err != nil {
+		t.Fatal(err)
+	}
+	if f.native.starts != 2 || !f.native.running || f.ctrl.action != "maximize" {
+		t.Fatalf("starts = %d, running = %v, action %q; want a restart with the new action", f.native.starts, f.native.running, f.ctrl.action)
+	}
+	f.ctrl.Stop()
+	f.ctrl.Stop()
+	if f.native.stops != 2 {
+		t.Errorf("stops = %d after Stop twice; want 2", f.native.stops)
+	}
+}

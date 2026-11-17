@@ -72,6 +72,7 @@ type versionedSettingsDocument struct {
 	DoubleClickTitleBarIgnoredApps   []string                `json:"doubleClickTitleBarIgnoredApps"`
 	DoubleClickToolBarIgnoredApps    []string                `json:"doubleClickToolBarIgnoredApps"`
 	GreenButtonOverride              bool                    `json:"greenButtonOverride"`
+	NewWindowAction                  string                  `json:"newWindowAction"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -142,6 +143,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		DoubleClickTitleBarIgnoredApps:   valid.DoubleClickTitleBarIgnoredApps,
 		DoubleClickToolBarIgnoredApps:    valid.DoubleClickToolBarIgnoredApps,
 		GreenButtonOverride:              valid.GreenButtonOverride,
+		NewWindowAction:                  valid.NewWindowAction,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

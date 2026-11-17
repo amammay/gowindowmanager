@@ -210,6 +210,11 @@ func main() {
 			report(fmt.Errorf("green button override unavailable: %w", err))
 		}
 		defer greenButton.Stop()
+		newWindow := &newWindowController{native: newNewWindowNative(), session: session, logf: session.logf}
+		if err := newWindow.Sync(config); err != nil {
+			report(fmt.Errorf("new window action unavailable: %w", err))
+		}
+		defer newWindow.Stop()
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -219,11 +224,15 @@ func main() {
 				if err := greenButton.Sync(next); err != nil {
 					report(fmt.Errorf("green button override unavailable: %w", err))
 				}
+				if err := newWindow.Sync(next); err != nil {
+					report(fmt.Errorf("new window action unavailable: %w", err))
+				}
 			}
 		}
 		poll := func() {
 			titleBar.Poll()
 			greenButton.Poll()
+			newWindow.Poll()
 		}
 		return runListenerWithPoll(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, poll, reload)
 	}

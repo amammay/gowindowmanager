@@ -221,6 +221,11 @@ type SettingsSnapshot struct {
 	// the unchanged maximized window restore it, as upstream's greenButtonOverride
 	// does. It is versioned-only and disabled unless set to true.
 	GreenButtonOverride bool `json:"greenButtonOverride"`
+	// NewWindowAction is the single-window action applied to every window that
+	// other applications open while the listener runs, named as in the CLI, or ""
+	// to turn the feature off, as upstream's newWindowAction does. It is
+	// versioned-only and stored in its normalised CLI form.
+	NewWindowAction string `json:"newWindowAction"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -314,6 +319,7 @@ type settingsDocument struct {
 	DoubleClickTitleBarIgnoredApps   json.RawMessage `json:"doubleClickTitleBarIgnoredApps"`
 	DoubleClickToolBarIgnoredApps    json.RawMessage `json:"doubleClickToolBarIgnoredApps"`
 	GreenButtonOverride              json.RawMessage `json:"greenButtonOverride"`
+	NewWindowAction                  json.RawMessage `json:"newWindowAction"`
 }
 
 type legacySettingsValues struct {
@@ -738,6 +744,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.GreenButtonOverride = value
 	}
+	if len(doc.NewWindowAction) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.NewWindowAction), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("newWindowAction must be a string")
+		}
+		if err := json.Unmarshal(doc.NewWindowAction, &settings.NewWindowAction); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid newWindowAction: %w", err)
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -956,6 +970,15 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.DoubleClickToolBarIgnoredApps = toolBarIgnored
+	// An empty value turns the feature off; anything else must name a single-window
+	// action, and is stored in its CLI form.
+	if settings.NewWindowAction != "" {
+		name, ok := newWindowActionName(settings.NewWindowAction)
+		if !ok {
+			return SettingsSnapshot{}, fmt.Errorf("newWindowAction must be a single-window action name or empty; unsupported value %q", settings.NewWindowAction)
+		}
+		settings.NewWindowAction = name
+	}
 	mode := settings.SubsequentExecutionMode
 	switch mode {
 	case SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize:
