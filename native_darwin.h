@@ -14,6 +14,9 @@ int rg_warp_cursor(double x, double y);
 // group with identifier "mc" under the Dock process, and 0 otherwise. Any failed
 // read, or a missing Dock, reads as 0 so shortcuts are not suppressed.
 int rg_mission_control_active(void);
+// Returns 1 when the displays use separate Spaces (System Settings > Desktop &
+// Dock > Displays have separate Spaces), and 0 when they share one Space.
+int rg_screens_have_separate_spaces(void);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.

@@ -53,6 +53,12 @@ func missionControlActive() bool {
 	return C.rg_mission_control_active() != 0
 }
 
+// screensHaveSeparateSpaces reports whether macOS gives each display its own
+// Space. Combined display mode only applies when it is false.
+func screensHaveSeparateSpaces() bool {
+	return C.rg_screens_have_separate_spaces() != 0
+}
+
 // warpCursor moves the mouse cursor to (x, y) in the display-frame space and
 // reports whether the native call succeeded.
 func warpCursor(x, y float64) bool {

@@ -16,6 +16,21 @@ type screenEdgeGaps struct {
 	IgnoreMenuBar bool
 	// MainScreenOnly limits the gaps to the primary display.
 	MainScreenOnly bool
+	// CombinedDisplays replaces every display's usable frame with the union of
+	// all displays' usable frames, before the other adjustments. It is set only
+	// when combinedDisplayMode is on and the displays do not have separate
+	// Spaces; see combinedDisplaysActive.
+	CombinedDisplays bool
+}
+
+// screensHaveSeparateSpacesFunc reports whether macOS gives each display its
+// own Space. It is a variable so tests can substitute the native query.
+var screensHaveSeparateSpacesFunc = screensHaveSeparateSpaces
+
+// combinedDisplaysActive reports whether combined display mode applies to s.
+// The native query runs only when the setting is on.
+func combinedDisplaysActive(s SettingsSnapshot) bool {
+	return s.CombinedDisplayMode && !screensHaveSeparateSpacesFunc()
 }
 
 // minimumGappedVisibleSize is the smallest usable width or height a display may
@@ -24,22 +39,37 @@ type screenEdgeGaps struct {
 const minimumGappedVisibleSize = 1.0
 
 // isZero reports whether the gaps leave every display unchanged: no edge
-// carries a non-zero gap, no notch gap is set and the menu bar is not ignored.
+// carries a non-zero gap, no notch gap is set, the menu bar is not ignored and
+// the displays are not combined.
 func (g screenEdgeGaps) isZero() bool {
-	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar
+	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar && !g.CombinedDisplays
 }
 
 // screenEdgeGapsFromSettings projects the validated settings into gaps.
 func screenEdgeGapsFromSettings(s SettingsSnapshot) screenEdgeGaps {
 	return screenEdgeGaps{
-		Top:            s.ScreenEdgeGapTop,
-		Bottom:         s.ScreenEdgeGapBottom,
-		Left:           s.ScreenEdgeGapLeft,
-		Right:          s.ScreenEdgeGapRight,
-		TopNotch:       s.ScreenEdgeGapTopNotch,
-		IgnoreMenuBar:  s.IgnoreMenuBar,
-		MainScreenOnly: s.ScreenEdgeGapsOnMainScreenOnly,
+		Top:              s.ScreenEdgeGapTop,
+		Bottom:           s.ScreenEdgeGapBottom,
+		Left:             s.ScreenEdgeGapLeft,
+		Right:            s.ScreenEdgeGapRight,
+		TopNotch:         s.ScreenEdgeGapTopNotch,
+		IgnoreMenuBar:    s.IgnoreMenuBar,
+		MainScreenOnly:   s.ScreenEdgeGapsOnMainScreenOnly,
+		CombinedDisplays: combinedDisplaysActive(s),
 	}
+}
+
+// unionVisible returns the smallest rectangle containing every display's
+// usable frame.
+func unionVisible(displays []Display) Rect {
+	minX, minY := displays[0].Visible.X, displays[0].Visible.Y
+	maxX, maxY := minX+displays[0].Visible.Width, minY+displays[0].Visible.Height
+	for _, d := range displays[1:] {
+		v := d.Visible
+		minX, minY = min(minX, v.X), min(minY, v.Y)
+		maxX, maxY = max(maxX, v.X+v.Width), max(maxY, v.Y+v.Height)
+	}
+	return Rect{X: minX, Y: minY, Width: maxX - minX, Height: maxY - minY}
 }
 
 // ignoreMenuBarVisible extends d's usable frame upward to the top of the
@@ -60,9 +90,10 @@ func ignoreMenuBarVisible(d Display) Rect {
 // itself is returned; otherwise a new slice is returned and the input is not
 // mutated.
 //
-// IgnoreMenuBar runs first, on every display. Then, for each display the gaps
-// apply to (all of them, or only the primary display when g.MainScreenOnly is
-// set), the top inset is g.TopNotch instead of g.Top when the display has a
+// CombinedDisplays runs first when there are at least two displays: every usable
+// frame becomes the union of all of them. IgnoreMenuBar runs next, on every
+// display. Then, for each display the gaps apply to (all of them, or only the
+// primary display when g.MainScreenOnly is set), the top inset is g.TopNotch instead of g.Top when the display has a
 // notch (TopInset != 0) and g.TopNotch is non-negative. A display whose inset
 // width or height would fall below minimumGappedVisibleSize keeps the frame it
 // had before the gap step, which still includes any menu-bar extension.
@@ -72,6 +103,12 @@ func applyScreenEdgeGaps(displays []Display, primary int, g screenEdgeGaps) []Di
 	}
 	out := make([]Display, len(displays))
 	copy(out, displays)
+	if g.CombinedDisplays && len(out) >= 2 {
+		union := unionVisible(out)
+		for i := range out {
+			out[i].Visible = union
+		}
+	}
 	if g.IgnoreMenuBar {
 		for i := range out {
 			out[i].Visible = ignoreMenuBarVisible(out[i])

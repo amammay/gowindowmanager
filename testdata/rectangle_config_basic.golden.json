@@ -177,6 +177,7 @@
   "moveCursorAcrossDisplays": false,
   "ignoreShortcutsInMissionControl": true,
   "autoMaximize": true,
+  "combinedDisplayMode": false,
   "screensOrderedByX": 3,
   "moveFixedSizeToEdge": 3,
   "tileRowsMaxWindows": 2,

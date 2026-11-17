@@ -197,8 +197,16 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		return err
 	}
 	defer closeHistoryWindows(windows)
-	eligible := eligibleWindowsOnDisplay(windows, ctx.displays, ctx.primary, ctx.selected)
+	var eligible []historyWindow
+	if gaps.CombinedDisplays {
+		eligible = windowsOnAnyDisplay(windows, ctx.displays)
+	} else {
+		eligible = eligibleWindowsOnDisplay(windows, ctx.displays, ctx.primary, ctx.selected)
+	}
 	if len(eligible) == 0 {
+		if gaps.CombinedDisplays {
+			return fmt.Errorf("%s found no eligible windows on any display", action)
+		}
 		return fmt.Errorf("%s found no eligible windows on the focused display", action)
 	}
 	bounds := boundsOf(ctx.displays[ctx.selected].Visible)
@@ -260,6 +268,21 @@ func eligibleWindowsOnDisplay(windows []historyWindow, displays []Display, prima
 	for _, window := range windows {
 		if overlapArea(window.Frame(), displays[selected].Frame) > 0 && BestDisplay(window.Frame(), displays, primary) == selected {
 			eligible = append(eligible, window)
+		}
+	}
+	return eligible
+}
+
+// windowsOnAnyDisplay keeps the windows that overlap any display, preserving
+// their order. Combined display mode uses it for tile-rows and tile-columns.
+func windowsOnAnyDisplay(windows []historyWindow, displays []Display) []historyWindow {
+	eligible := make([]historyWindow, 0, len(windows))
+	for _, window := range windows {
+		for _, d := range displays {
+			if overlapArea(window.Frame(), d.Frame) > 0 {
+				eligible = append(eligible, window)
+				break
+			}
 		}
 	}
 	return eligible

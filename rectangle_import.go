@@ -78,6 +78,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"thirdsAndFourthsAcrossDisplays": rectOptionalBool,
 	"attemptMatchOnNextPrevDisplay":  rectOptionalBool,
 	"centerAcrossDisplays":           rectOptionalBool,
+	"combinedDisplayMode":            rectOptionalBool,
 	"centerHalfCycles":               rectOptionalBool,
 	"ignoreMenuBar":                  rectOptionalBool,
 	"moveCursor":                     rectOptionalBool,

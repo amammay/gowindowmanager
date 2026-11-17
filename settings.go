@@ -141,6 +141,11 @@ type SettingsSnapshot struct {
 	// maximized on the destination display, and chains maximize across repeated
 	// display moves. It is versioned-only and enabled unless explicitly set to false.
 	AutoMaximize bool `json:"autoMaximize"`
+	// CombinedDisplayMode makes the usable frame of every display the union of
+	// all displays' usable frames, and lets tile-rows and tile-columns take
+	// windows from every display, when macOS does not give the displays separate
+	// Spaces. It is versioned-only and disabled unless set to true.
+	CombinedDisplayMode bool `json:"combinedDisplayMode"`
 	// ScreensOrderedByX selects how displays are ordered for transfer and
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
@@ -264,6 +269,7 @@ type settingsDocument struct {
 	MoveCursorAcrossDisplays         json.RawMessage `json:"moveCursorAcrossDisplays"`
 	IgnoreShortcutsInMissionControl  json.RawMessage `json:"ignoreShortcutsInMissionControl"`
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
+	CombinedDisplayMode              json.RawMessage `json:"combinedDisplayMode"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              json.RawMessage `json:"moveFixedSizeToEdge"`
 	TileRowsMaxWindows               json.RawMessage `json:"tileRowsMaxWindows"`
@@ -571,6 +577,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.AutoMaximize = value
+	}
+	if len(doc.CombinedDisplayMode) > 0 {
+		value, err := decodeBool("combinedDisplayMode", doc.CombinedDisplayMode)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CombinedDisplayMode = value
 	}
 	if len(doc.ScreensOrderedByX) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
