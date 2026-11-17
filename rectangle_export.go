@@ -112,6 +112,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"thirdsAndFourthsAcrossDisplays": s.ThirdsAndFourthsAcrossDisplays,
 		"attemptMatchOnNextPrevDisplay":  s.AttemptMatchOnNextPrevDisplay,
 		"centerAcrossDisplays":           s.CenterAcrossDisplays,
+		"combinedDisplayMode":            s.CombinedDisplayMode,
 		"useCursorScreenDetection":       s.UseCursorScreenDetection,
 		"moveCursor":                     s.MoveCursor,
 		"moveCursorAcrossDisplays":       s.MoveCursorAcrossDisplays,

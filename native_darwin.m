@@ -65,6 +65,12 @@ int rg_warp_cursor(double x, double y) {
     return CGWarpMouseCursorPosition(CGPointMake(x, y)) == kCGErrorSuccess ? 0 : -1;
 }
 
+int rg_screens_have_separate_spaces(void) {
+    @autoreleasepool {
+        return [NSScreen screensHaveSeparateSpaces] ? 1 : 0;
+    }
+}
+
 int rg_mission_control_active(void) {
     @autoreleasepool {
         NSArray<NSRunningApplication *> *docks = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"];

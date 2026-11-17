@@ -27,6 +27,10 @@ func warpCursor(x, y float64) bool { return false }
 
 func missionControlActive() bool { return false }
 
+// screensHaveSeparateSpaces reports macOS's default, so combined display mode
+// never activates without the native query.
+func screensHaveSeparateSpaces() bool { return true }
+
 func displays() ([]Display, int, error) {
 	return nil, 0, errors.New("window placement requires macOS with cgo enabled")
 }
