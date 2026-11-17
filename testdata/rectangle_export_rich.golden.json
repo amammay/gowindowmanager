@@ -55,6 +55,12 @@
     "minimumWindowWidth": {
       "double": 0.2
     },
+    "moveCursor": {
+      "int": 2
+    },
+    "moveCursorAcrossDisplays": {
+      "int": 2
+    },
     "repeatedMaximizeRestoresPrevious": {
       "bool": true
     },

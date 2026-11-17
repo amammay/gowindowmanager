@@ -106,6 +106,16 @@ type SettingsSnapshot struct {
 	// the window overlaps most, when the cursor lies on one of several displays.
 	// It is versioned-only and disabled unless explicitly set to true.
 	UseCursorScreenDetection bool `json:"useCursorScreenDetection"`
+	// MoveCursor warps the mouse cursor to the center of the window's new frame
+	// after a successful keyboard-shortcut action in the listener. Upstream
+	// applies it only to the keyboard-shortcut source, so one-shot commands do
+	// not warp for it. It is versioned-only and disabled unless set to true.
+	MoveCursor bool `json:"moveCursor"`
+	// MoveCursorAcrossDisplays warps the mouse cursor to the center of the
+	// window's new frame after a successful action that moves the window to a
+	// different display, from any source: the listener and one-shot commands
+	// given a --config file. It is versioned-only and disabled unless set to true.
+	MoveCursorAcrossDisplays bool `json:"moveCursorAcrossDisplays"`
 	// AutoMaximize keeps a window that touches all edges of its display
 	// maximized on the destination display, and chains maximize across repeated
 	// display moves. It is versioned-only and enabled unless explicitly set to false.
@@ -198,6 +208,8 @@ type settingsDocument struct {
 	AttemptMatchOnNextPrevDisplay    json.RawMessage `json:"attemptMatchOnNextPrevDisplay"`
 	CenterAcrossDisplays             json.RawMessage `json:"centerAcrossDisplays"`
 	UseCursorScreenDetection         json.RawMessage `json:"useCursorScreenDetection"`
+	MoveCursor                       json.RawMessage `json:"moveCursor"`
+	MoveCursorAcrossDisplays         json.RawMessage `json:"moveCursorAcrossDisplays"`
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	ScreenEdgeGapTop                 json.RawMessage `json:"screenEdgeGapTop"`
@@ -452,6 +464,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.UseCursorScreenDetection = value
+	}
+	if len(doc.MoveCursor) > 0 {
+		value, err := decodeBool("moveCursor", doc.MoveCursor)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.MoveCursor = value
+	}
+	if len(doc.MoveCursorAcrossDisplays) > 0 {
+		value, err := decodeBool("moveCursorAcrossDisplays", doc.MoveCursorAcrossDisplays)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.MoveCursorAcrossDisplays = value
 	}
 	if len(doc.AutoMaximize) > 0 {
 		value, err := decodeBool("autoMaximize", doc.AutoMaximize)

@@ -55,6 +55,12 @@ int rg_cursor_location(double *x, double *y) {
     }
 }
 
+int rg_warp_cursor(double x, double y) {
+    // Display frames are already in the global top-left-origin space that
+    // CGWarpMouseCursorPosition expects, so the point needs no conversion.
+    return CGWarpMouseCursorPosition(CGPointMake(x, y)) == kCGErrorSuccess ? 0 : -1;
+}
+
 int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
         if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }

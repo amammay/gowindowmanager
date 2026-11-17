@@ -42,6 +42,12 @@ func cursorLocation() (float64, float64, bool) {
 	return float64(x), float64(y), true
 }
 
+// warpCursor moves the mouse cursor to (x, y) in the display-frame space and
+// reports whether the native call succeeded.
+func warpCursor(x, y float64) bool {
+	return C.rg_warp_cursor(C.double(x), C.double(y)) == 0
+}
+
 type focusedWindow struct {
 	handle            unsafe.Pointer
 	frame             Rect

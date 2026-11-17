@@ -77,6 +77,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"attemptMatchOnNextPrevDisplay":  rectOptionalBool,
 	"centerAcrossDisplays":           rectOptionalBool,
 	"centerHalfCycles":               rectOptionalBool,
+	"moveCursor":                     rectOptionalBool,
+	"moveCursorAcrossDisplays":       rectOptionalBool,
 	"autoMaximize":                   rectOptionalBool,
 	"curtainChangeSize":              rectOptionalBool,
 	"applyGapsToMaximize":            rectOptionalBool,

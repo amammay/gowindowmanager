@@ -5,6 +5,9 @@ int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *er
 // Writes the mouse location in the same global, top-flipped space as rg_displays
 // frames. Returns 0 on success and -1 when there are no screens.
 int rg_cursor_location(double *x, double *y);
+// Warps the mouse cursor to the global point (x, y) in the display-frame space.
+// Returns 0 on success and -1 when CoreGraphics reports an error.
+int rg_warp_cursor(double x, double y);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.
