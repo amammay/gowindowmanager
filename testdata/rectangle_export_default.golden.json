@@ -58,6 +58,9 @@
     "ignoreMenuBar": {
       "int": 2
     },
+    "ignoreShortcutsInMissionControl": {
+      "bool": true
+    },
     "minimumWindowHeight": {
       "double": 0.25
     },

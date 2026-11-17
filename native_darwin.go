@@ -47,6 +47,12 @@ func cursorLocation() (float64, float64, bool) {
 	return float64(x), float64(y), true
 }
 
+// missionControlActive reports whether Mission Control is showing. Failed
+// Accessibility reads count as inactive, so no shortcut is suppressed by error.
+func missionControlActive() bool {
+	return C.rg_mission_control_active() != 0
+}
+
 // warpCursor moves the mouse cursor to (x, y) in the display-frame space and
 // reports whether the native call succeeded.
 func warpCursor(x, y float64) bool {

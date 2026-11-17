@@ -194,6 +194,10 @@ func main() {
 		session.displays = displays
 		session.cursorLocation = cursorLocation
 		session.warpCursor = warpCursor
+		session.missionControlActive = missionControlActive
+		session.logf = func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
+		}
 		session.activeAppArrangement = session.arrangeMultiWindow
 		defer session.Close()
 		if reload != nil {
