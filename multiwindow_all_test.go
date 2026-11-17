@@ -295,3 +295,43 @@ func TestTileAllAndCascadeAllDispatchFromListenerSession(t *testing.T) {
 		t.Fatalf("listener routed %v", got)
 	}
 }
+
+func TestReverseAllMirrorsOnlyFocusedDisplayKeepsSizesAndDoesNotRaise(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	var log []string
+	mk := func(name, bundle string, frame Rect) (*logWindow, *fakeWindowState) {
+		state := fakeState(name, frame)
+		state.bundleID, state.bundleAvailable = bundle, true
+		return &logWindow{historyWindow: &fakeWindow{state: state, snapshot: frame}, name: name, log: &log}, state
+	}
+	a1, sa1 := mk("a1", "com.example.focus", Rect{0, 10, 50, 40})
+	a2, sa2 := mk("a2", "com.example.other", Rect{100, 20, 50, 50})
+	b1, sb1 := mk("b1", "com.example.third", Rect{250, 10, 50, 50})
+	focus.allWindows = []historyWindow{a1, b1, a2}
+	err := performMultiWindowAction("reverse-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
+		return displays, 0, nil
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sa1.applied[0] != (Rect{150, 10, 50, 40}) {
+		t.Errorf("a1 target %+v; want mirrored to right edge with size kept", sa1.applied[0])
+	}
+	if sa2.applied[0] != (Rect{50, 20, 50, 50}) {
+		t.Errorf("a2 target %+v; want {50 20 50 50}", sa2.applied[0])
+	}
+	if sb1.applyCalls != 0 || sb1.closed != 1 {
+		t.Errorf("window on other display: applies=%d closed=%d", sb1.applyCalls, sb1.closed)
+	}
+	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
+		t.Errorf("enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+	}
+	for _, entry := range log {
+		if strings.HasPrefix(entry, "raise:") {
+			t.Fatalf("reverse-all raised a window: %v", log)
+		}
+	}
+	if want := []string{"apply:a1", "apply:a2"}; !reflect.DeepEqual(log, want) {
+		t.Fatalf("operation log %v; want %v", log, want)
+	}
+}

@@ -108,6 +108,32 @@ func PlanCascadeAllFrames(bounds Rect, input []Rect, delta float64) ([]Rect, err
 	return frames, nil
 }
 
+// PlanReverseAllFrames returns reverse-all targets, one per input window in the
+// same order. Each window keeps its size and Y origin, and its X is mirrored
+// within bounds, as upstream ReverseAllManager:
+// newX = bounds.maxX - (window.minX - bounds.minX) - window.width.
+// Nothing is clamped, reordered or raised, so a window that extends past bounds
+// mirrors to a position that extends past the opposite edge.
+func PlanReverseAllFrames(bounds Rect, input []Rect) ([]Rect, error) {
+	if len(input) == 0 {
+		return []Rect{}, nil
+	}
+	if !validPlanBounds(bounds) {
+		return nil, fmt.Errorf("reverse bounds must have finite positive dimensions")
+	}
+	for index, window := range input {
+		if !finitePlanFrame(window) || window.Width <= 0 || window.Height <= 0 {
+			return nil, fmt.Errorf("reverse window %d must have a finite positive frame", index+1)
+		}
+	}
+	frames := make([]Rect, len(input))
+	for index, window := range input {
+		x := bounds.maxX() - (window.X - bounds.X) - window.Width
+		frames[index] = Rect{X: x, Y: window.Y, Width: window.Width, Height: window.Height}
+	}
+	return frames, nil
+}
+
 func finitePlanFrame(r Rect) bool {
 	return !math.IsNaN(r.X) && !math.IsInf(r.X, 0) && !math.IsNaN(r.Y) && !math.IsInf(r.Y, 0) && !math.IsNaN(r.Width) && !math.IsInf(r.Width, 0) && !math.IsNaN(r.Height) && !math.IsInf(r.Height, 0)
 }

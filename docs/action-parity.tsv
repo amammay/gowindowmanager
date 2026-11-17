@@ -51,7 +51,7 @@ bottom-left-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowm
 bottom-center-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-right-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 specified	partial	placement with configured size in listener only; one-shot uses defaults; app constraints and gaps open ([#5](https://github.com/amammay/gowindowmanager/issues/5))
-reverse-all	pending	[#11](https://github.com/amammay/gowindowmanager/issues/11)
+reverse-all	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display mirrored horizontally within the gap-adjusted visible frame, sizes and Y kept, unclamped; no Todo-window exclusion
 top-left-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 top-right-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-left-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))

@@ -18,8 +18,8 @@ type allWindowsProvider interface {
 }
 
 // raisableWindow is implemented by windows that can be raised within their
-// application. cascade-all raises each window after placing it; a failed raise
-// never fails the placement.
+// application. cascade-all raises each window after placing it; reverse-all
+// never raises. A failed raise never fails the placement.
 type raisableWindow interface {
 	Raise() error
 }
@@ -51,8 +51,8 @@ func (o gridTilingOptions) limit(direction gridDirection) int {
 	return o.columnsLimit
 }
 
-// performMultiWindowAction routes the multi-window actions: tile-all and
-// cascade-all use every regular application's windows, tile-rows and
+// performMultiWindowAction routes the multi-window actions: tile-all,
+// cascade-all and reverse-all use every regular application's windows, tile-rows and
 // tile-columns use them with grid stages retained in grid, and the active-app
 // actions use the focused application only.
 func performMultiWindowAction(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
@@ -64,7 +64,7 @@ func performMultiWindowAction(action string, disabledApps []string, cascadeDelta
 // tile-columns.
 func performMultiWindowActionWithGrid(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), grid gridTilingOptions) error {
 	switch action {
-	case "tile-all", "cascade-all":
+	case "tile-all", "cascade-all", "reverse-all":
 		return performAllWindowsMultiWindow(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied)
 	case "tile-rows", "tile-columns":
 		return performGridTiling(action, disabledApps, gaps, open, getDisplays, grid, applied)
@@ -116,7 +116,7 @@ func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDe
 	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, cascadeDelta, applied)
 }
 
-// performAllWindowsMultiWindow implements tile-all and cascade-all. The focused
+// performAllWindowsMultiWindow implements tile-all, cascade-all and reverse-all. The focused
 // window identifies the display and is the only application whose exclusion
 // applies; windows of other applications are not filtered by disabledApps.
 // Enumeration is not limited to the focused application or to the current Space.
@@ -296,6 +296,8 @@ func arrangeApplicationWindows(action string, windows []historyWindow, displays 
 		frames, err = PlanCascadeActiveAppFrames(bounds, inputFrames, cascadeDelta)
 	case "cascade-all":
 		frames, err = PlanCascadeAllFrames(bounds, inputFrames, cascadeDelta)
+	case "reverse-all":
+		frames, err = PlanReverseAllFrames(bounds, inputFrames)
 	default:
 		return fmt.Errorf("unsupported active-app arrangement: %s", action)
 	}
