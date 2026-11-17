@@ -69,6 +69,8 @@ func makeActionDefinitions() []ActionDefinition {
 	for _, d := range []ActionDefinition{
 		{Name: "tile-active-app", kind: kindMultiWindow},
 		{Name: "cascade-active-app", kind: kindMultiWindow},
+		{Name: "tile-all", kind: kindMultiWindow},
+		{Name: "cascade-all", kind: kindMultiWindow},
 		{Name: "maximize", Aliases: []string{"max"}, kind: kindMax},
 		{Name: "left-half", Aliases: []string{"left"}, kind: kindHalf, direction: "left"},
 		{Name: "right-half", Aliases: []string{"right"}, kind: kindHalf, direction: "right"},

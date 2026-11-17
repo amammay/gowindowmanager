@@ -256,6 +256,9 @@ type fakeWindow struct {
 	applicationWindows []historyWindow
 	enumerationErr     error
 	enumerationCalls   int
+	allWindows         []historyWindow
+	allWindowsErr      error
+	allWindowsCalls    int
 }
 
 func (w *fakeWindow) Frame() Rect                 { return w.snapshot }
@@ -263,6 +266,10 @@ func (w *fakeWindow) AppBundleID() (string, bool) { return w.state.bundleID, w.s
 func (w *fakeWindow) ApplicationWindows() ([]historyWindow, error) {
 	w.enumerationCalls++
 	return w.applicationWindows, w.enumerationErr
+}
+func (w *fakeWindow) AllWindows() ([]historyWindow, error) {
+	w.allWindowsCalls++
+	return w.allWindows, w.allWindowsErr
 }
 func (w *fakeWindow) Apply(r Rect) error {
 	w.state.applyCalls++

@@ -1,6 +1,6 @@
 #include <stdbool.h>
 typedef struct { double x, y, w, h; } RGRect;
-typedef struct { void *handle; RGRect frame; } RGWindowInfo;
+typedef struct { void *handle; RGRect frame; int processID; } RGWindowInfo;
 // Writes each screen's top safe-area inset (the notch height, 0 without one or
 // before macOS 12) to topInsets, alongside frames and visible.
 int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int *primary, char *err, int errlen);
@@ -17,6 +17,13 @@ int rg_focused_apply(void *handle, RGRect target, RGRect *actual, char *err, int
 void rg_focused_close(void *handle);
 bool rg_focused_equal(void *a, void *b);
 int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char *err, int errlen);
+// Enumerates the eligible windows of every regular, unhidden running application
+// in NSWorkspace order; each application's windows stay in Accessibility order.
+// An application whose window list is unavailable is skipped. Returns -1 only
+// when Accessibility is not trusted or memory cannot be allocated.
+int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errlen);
+// Raises one window with kAXRaiseAction. Returns 0 on success and -1 otherwise.
+int rg_focused_raise(void *handle, char *err, int errlen);
 void rg_app_windows_records_free(RGWindowInfo *windows);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);

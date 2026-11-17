@@ -126,6 +126,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "shortcuts.Control+Option+C", "imported as center"},
 		{importNoteImported, "shortcuts.Control+Option+Command+Left", "imported as previous-display"},
 		{importNoteImported, "shortcuts.Control+Option+Command+Right", "imported as next-display"},
+		{importNoteImported, "shortcuts.Control+Option+Command+T", "imported as tile-all"},
 		{importNoteImported, "shortcuts.Control+Option+D", "imported as first-third"},
 		{importNoteImported, "shortcuts.Control+Option+Delete", "imported as restore"},
 		{importNoteImported, "shortcuts.Control+Option+Down", "imported as bottom-half"},
@@ -146,7 +147,6 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteUnsupported, "defaults.launchOnLogin", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.tileColumnsMaxWindows", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.todoMode", "no equivalent in this project"},
-		{importNoteUnsupported, "shortcuts.tileAll", "no matching action in this project"},
 		{importNoteWarning, "shortcuts.Control+Option+E", "shares one key combination with several actions; they are imported as one action cycle in this project's catalogue order"},
 		{importNoteWarning, "shortcuts.lastThird", "ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command"},
 	}
@@ -181,8 +181,8 @@ func TestRectangleImportGoldenValues(t *testing.T) {
 	if settings.MinimumWindowWidth != 0.3 || settings.MinimumWindowHeight != 0.2 {
 		t.Fatalf("minimum window fractions %v %v", settings.MinimumWindowWidth, settings.MinimumWindowHeight)
 	}
-	if len(settings.Shortcuts) != 14 {
-		t.Fatalf("got %d shortcuts, want 14", len(settings.Shortcuts))
+	if len(settings.Shortcuts) != 15 {
+		t.Fatalf("got %d shortcuts, want 15", len(settings.Shortcuts))
 	}
 	var cycle Shortcut
 	for _, s := range settings.Shortcuts {
@@ -311,8 +311,8 @@ func TestRectangleImportSkipsUnusableShortcuts(t *testing.T) {
 
 func TestRectangleImportUnboundAndUnsupportedShortcuts(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport(
-		`"almostMaximize":{"keyCode":-1,"modifierFlags":0},"tileAll":{"keyCode":-1,"modifierFlags":786432}`, ""))
-	if _, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.tileAll"); !ok {
+		`"almostMaximize":{"keyCode":-1,"modifierFlags":0},"reverseAll":{"keyCode":-1,"modifierFlags":786432}`, ""))
+	if _, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.reverseAll"); !ok {
 		t.Fatalf("pending action must be unsupported: %+v", notes)
 	}
 	for _, note := range notes {
