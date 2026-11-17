@@ -65,6 +65,36 @@ int rg_warp_cursor(double x, double y) {
     return CGWarpMouseCursorPosition(CGPointMake(x, y)) == kCGErrorSuccess ? 0 : -1;
 }
 
+int rg_mission_control_active(void) {
+    @autoreleasepool {
+        NSArray<NSRunningApplication *> *docks = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"];
+        NSRunningApplication *dock = docks.firstObject;
+        if (!dock) return 0;
+        AXUIElementRef app = AXUIElementCreateApplication(dock.processIdentifier);
+        if (!app) return 0;
+        // Bound each Accessibility call so a stalled Dock cannot block a keypress.
+        AXUIElementSetMessagingTimeout(app, 0.05f);
+        CFTypeRef children = NULL;
+        int active = 0;
+        if (readValue(app, kAXChildrenAttribute, &children) && CFGetTypeID(children) == CFArrayGetTypeID()) {
+            CFArrayRef list = (CFArrayRef)children;
+            for (CFIndex i = 0; i < CFArrayGetCount(list) && !active; i++) {
+                AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
+                CFTypeRef role = NULL, identifier = NULL;
+                if (readValue(child, kAXRoleAttribute, &role) && CFGetTypeID(role) == CFStringGetTypeID() && CFEqual(role, kAXGroupRole) &&
+                    readValue(child, kAXIdentifierAttribute, &identifier) && CFGetTypeID(identifier) == CFStringGetTypeID() && CFEqual(identifier, CFSTR("mc"))) {
+                    active = 1;
+                }
+                if (identifier) CFRelease(identifier);
+                if (role) CFRelease(role);
+            }
+        }
+        if (children) CFRelease(children);
+        CFRelease(app);
+        return active;
+    }
+}
+
 int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
         if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }

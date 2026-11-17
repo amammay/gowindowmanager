@@ -131,6 +131,12 @@ type SettingsSnapshot struct {
 	// different display, from any source: the listener and one-shot commands
 	// given a --config file. It is versioned-only and disabled unless set to true.
 	MoveCursorAcrossDisplays bool `json:"moveCursorAcrossDisplays"`
+	// IgnoreShortcutsInMissionControl makes the listener skip keyboard-shortcut
+	// actions while Mission Control is showing, as upstream's
+	// ignoreShortcutsInMissionControl does. One-shot commands and open-url are
+	// never suppressed. It is versioned-only and enabled unless explicitly set
+	// to false.
+	IgnoreShortcutsInMissionControl bool `json:"ignoreShortcutsInMissionControl"`
 	// AutoMaximize keeps a window that touches all edges of its display
 	// maximized on the destination display, and chains maximize across repeated
 	// display moves. It is versioned-only and enabled unless explicitly set to false.
@@ -196,29 +202,30 @@ type SettingsSnapshot struct {
 // settings documents, as well as the listener's built-in configuration.
 func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
-		Shortcuts:                 []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
-		ShortcutPreset:            shortcutPresetGo,
-		SubsequentExecutionMode:   SubsequentNone,
-		SelectedCycleSizes:        defaultCycleSizeBits,
-		SpecifiedWidth:            1680,
-		SpecifiedHeight:           1050,
-		WidthStepSize:             resizeWidthStep,
-		CascadeAllDeltaSize:       defaultCascadeDelta,
-		HorizontalSplitRatio:      defaultSplitPercent,
-		VerticalSplitRatio:        defaultSplitPercent,
-		MinimumWindowWidth:        defaultMinimumWindowFraction,
-		MinimumWindowHeight:       defaultMinimumWindowFraction,
-		CurtainChangeSize:         true,
-		CenteredDirectionalMove:   true,
-		AutoMaximize:              true,
-		ApplyGapsToMaximize:       true,
-		ApplyGapsToMaximizeHeight: true,
-		ScreenEdgeGapTopNotch:     -1,
-		ScreensOrderedByX:         screenOrderingYThenMinX,
-		MoveFixedSizeToEdge:       int(defaultEdgeAlignment),
-		TileRowsMaxWindows:        defaultTileMaxWindows,
-		TileColumnsMaxWindows:     defaultTileMaxWindows,
-		DisabledApps:              []string{},
+		Shortcuts:                       []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
+		ShortcutPreset:                  shortcutPresetGo,
+		SubsequentExecutionMode:         SubsequentNone,
+		SelectedCycleSizes:              defaultCycleSizeBits,
+		SpecifiedWidth:                  1680,
+		SpecifiedHeight:                 1050,
+		WidthStepSize:                   resizeWidthStep,
+		CascadeAllDeltaSize:             defaultCascadeDelta,
+		HorizontalSplitRatio:            defaultSplitPercent,
+		VerticalSplitRatio:              defaultSplitPercent,
+		MinimumWindowWidth:              defaultMinimumWindowFraction,
+		MinimumWindowHeight:             defaultMinimumWindowFraction,
+		CurtainChangeSize:               true,
+		CenteredDirectionalMove:         true,
+		AutoMaximize:                    true,
+		IgnoreShortcutsInMissionControl: true,
+		ApplyGapsToMaximize:             true,
+		ApplyGapsToMaximizeHeight:       true,
+		ScreenEdgeGapTopNotch:           -1,
+		ScreensOrderedByX:               screenOrderingYThenMinX,
+		MoveFixedSizeToEdge:             int(defaultEdgeAlignment),
+		TileRowsMaxWindows:              defaultTileMaxWindows,
+		TileColumnsMaxWindows:           defaultTileMaxWindows,
+		DisabledApps:                    []string{},
 	}
 }
 
@@ -255,6 +262,7 @@ type settingsDocument struct {
 	UseCursorScreenDetection         json.RawMessage `json:"useCursorScreenDetection"`
 	MoveCursor                       json.RawMessage `json:"moveCursor"`
 	MoveCursorAcrossDisplays         json.RawMessage `json:"moveCursorAcrossDisplays"`
+	IgnoreShortcutsInMissionControl  json.RawMessage `json:"ignoreShortcutsInMissionControl"`
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              json.RawMessage `json:"moveFixedSizeToEdge"`
@@ -549,6 +557,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.MoveCursorAcrossDisplays = value
+	}
+	if len(doc.IgnoreShortcutsInMissionControl) > 0 {
+		value, err := decodeBool("ignoreShortcutsInMissionControl", doc.IgnoreShortcutsInMissionControl)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.IgnoreShortcutsInMissionControl = value
 	}
 	if len(doc.AutoMaximize) > 0 {
 		value, err := decodeBool("autoMaximize", doc.AutoMaximize)

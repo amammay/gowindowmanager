@@ -10,6 +10,10 @@ int rg_cursor_location(double *x, double *y);
 // Warps the mouse cursor to the global point (x, y) in the display-frame space.
 // Returns 0 on success and -1 when CoreGraphics reports an error.
 int rg_warp_cursor(double x, double y);
+// Returns 1 when Mission Control is showing, detected as an accessibility child
+// group with identifier "mc" under the Dock process, and 0 otherwise. Any failed
+// read, or a missing Dock, reads as 0 so shortcuts are not suppressed.
+int rg_mission_control_active(void);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.

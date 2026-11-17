@@ -48,6 +48,7 @@ type versionedSettingsDocument struct {
 	UseCursorScreenDetection         bool                    `json:"useCursorScreenDetection"`
 	MoveCursor                       bool                    `json:"moveCursor"`
 	MoveCursorAcrossDisplays         bool                    `json:"moveCursorAcrossDisplays"`
+	IgnoreShortcutsInMissionControl  bool                    `json:"ignoreShortcutsInMissionControl"`
 	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              int                     `json:"moveFixedSizeToEdge"`
@@ -111,6 +112,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		UseCursorScreenDetection:         valid.UseCursorScreenDetection,
 		MoveCursor:                       valid.MoveCursor,
 		MoveCursorAcrossDisplays:         valid.MoveCursorAcrossDisplays,
+		IgnoreShortcutsInMissionControl:  valid.IgnoreShortcutsInMissionControl,
 		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		MoveFixedSizeToEdge:              valid.MoveFixedSizeToEdge,

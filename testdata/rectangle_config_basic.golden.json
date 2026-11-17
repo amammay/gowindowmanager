@@ -175,6 +175,7 @@
   "useCursorScreenDetection": false,
   "moveCursor": false,
   "moveCursorAcrossDisplays": false,
+  "ignoreShortcutsInMissionControl": true,
   "autoMaximize": true,
   "screensOrderedByX": 3,
   "moveFixedSizeToEdge": 3,

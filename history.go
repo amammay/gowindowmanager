@@ -143,6 +143,16 @@ type actionSession struct {
 	// warpCursor moves the mouse cursor and reports success. It is nil for
 	// sessions without a cursor sink, which keeps warping off.
 	warpCursor func(x, y float64) bool
+	// ignoreShortcutsInMissionControl makes PerformShortcut skip a keyboard
+	// shortcut while missionControlActive reports true. The setting defaults to
+	// true; a session built without settings leaves it false.
+	ignoreShortcutsInMissionControl bool
+	// missionControlActive reports whether Mission Control is showing. It is
+	// nil for sessions without a detector, which keeps suppression off.
+	missionControlActive func() bool
+	// logf reports a suppressed shortcut. It is nil for sessions without a log
+	// sink, which keeps the suppression silent.
+	logf func(format string, args ...any)
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -156,34 +166,35 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		sizeOffset: settings.SizeOffset, widthStepSize: settings.WidthStepSize,
 		minimumWindowWidth: settings.MinimumWindowWidth, minimumWindowHeight: settings.MinimumWindowHeight,
 		minimumWindowConfigured: true, disableResizeCurtain: !settings.CurtainChangeSize,
-		smallerShrinksMaximizedHeight:  settings.SmallerShrinksMaximizedHeight,
-		uncenteredDirectionalMove:      !settings.CenteredDirectionalMove,
-		resizeOnDirectionalMove:        settings.ResizeOnDirectionalMove,
-		centerHalfCycles:               settings.CenterHalfCycles,
-		selectedCycleSizes:             settings.SelectedCycleSizes,
-		thirdsAndFourthsAcrossDisplays: settings.ThirdsAndFourthsAcrossDisplays,
-		halvesPreserveOtherAxisSize:    settings.HalvesPreserveOtherAxisSize,
-		cornerCycleExpansionAxis:       settings.CornerCycleExpansionAxis,
-		traverseSingleScreen:           settings.TraverseSingleScreen,
-		attemptMatchOnNextPrevDisplay:  settings.AttemptMatchOnNextPrevDisplay,
-		centerAcrossDisplays:           settings.CenterAcrossDisplays,
-		disableAutoMaximize:            !settings.AutoMaximize,
-		disabledApps:                   append([]string{}, settings.DisabledApps...),
-		cascadeDelta:                   cascadeDelta(settings.CascadeAllDeltaSize),
-		tileRowsMaxWindows:             settings.TileRowsMaxWindows,
-		tileColumnsMaxWindows:          settings.TileColumnsMaxWindows,
-		horizontalSplit:                splitFractionFromPercent(settings.HorizontalSplitRatio),
-		verticalSplit:                  splitFractionFromPercent(settings.VerticalSplitRatio),
-		edgeGaps:                       screenEdgeGapsFromSettings(settings),
-		gapSize:                        settings.GapSize,
-		skipGapTopEdge:                 settings.SkipGapTopEdge,
-		disableGapsOnMaximize:          !settings.ApplyGapsToMaximize,
-		disableGapsOnMaximizeHeight:    !settings.ApplyGapsToMaximizeHeight,
-		screensOrderedByX:              settings.ScreensOrderedByX,
-		moveFixedSizeToEdge:            edgeAlignmentFromSetting(settings.MoveFixedSizeToEdge),
-		useCursorScreenDetection:       settings.UseCursorScreenDetection,
-		moveCursor:                     settings.MoveCursor,
-		moveCursorAcrossDisplays:       settings.MoveCursorAcrossDisplays,
+		smallerShrinksMaximizedHeight:   settings.SmallerShrinksMaximizedHeight,
+		uncenteredDirectionalMove:       !settings.CenteredDirectionalMove,
+		resizeOnDirectionalMove:         settings.ResizeOnDirectionalMove,
+		centerHalfCycles:                settings.CenterHalfCycles,
+		selectedCycleSizes:              settings.SelectedCycleSizes,
+		thirdsAndFourthsAcrossDisplays:  settings.ThirdsAndFourthsAcrossDisplays,
+		halvesPreserveOtherAxisSize:     settings.HalvesPreserveOtherAxisSize,
+		cornerCycleExpansionAxis:        settings.CornerCycleExpansionAxis,
+		traverseSingleScreen:            settings.TraverseSingleScreen,
+		attemptMatchOnNextPrevDisplay:   settings.AttemptMatchOnNextPrevDisplay,
+		centerAcrossDisplays:            settings.CenterAcrossDisplays,
+		disableAutoMaximize:             !settings.AutoMaximize,
+		disabledApps:                    append([]string{}, settings.DisabledApps...),
+		cascadeDelta:                    cascadeDelta(settings.CascadeAllDeltaSize),
+		tileRowsMaxWindows:              settings.TileRowsMaxWindows,
+		tileColumnsMaxWindows:           settings.TileColumnsMaxWindows,
+		horizontalSplit:                 splitFractionFromPercent(settings.HorizontalSplitRatio),
+		verticalSplit:                   splitFractionFromPercent(settings.VerticalSplitRatio),
+		edgeGaps:                        screenEdgeGapsFromSettings(settings),
+		gapSize:                         settings.GapSize,
+		skipGapTopEdge:                  settings.SkipGapTopEdge,
+		disableGapsOnMaximize:           !settings.ApplyGapsToMaximize,
+		disableGapsOnMaximizeHeight:     !settings.ApplyGapsToMaximizeHeight,
+		screensOrderedByX:               settings.ScreensOrderedByX,
+		moveFixedSizeToEdge:             edgeAlignmentFromSetting(settings.MoveFixedSizeToEdge),
+		useCursorScreenDetection:        settings.UseCursorScreenDetection,
+		moveCursor:                      settings.MoveCursor,
+		moveCursorAcrossDisplays:        settings.MoveCursorAcrossDisplays,
+		ignoreShortcutsInMissionControl: settings.IgnoreShortcutsInMissionControl,
 	}
 }
 
@@ -196,6 +207,8 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.activeAppArrangement = s.activeAppArrangement
 	updated.cursorLocation = s.cursorLocation
 	updated.warpCursor = s.warpCursor
+	updated.missionControlActive = s.missionControlActive
+	updated.logf = s.logf
 	updated.states = s.states
 	updated.gridStates = s.gridStates
 	*s = *updated
@@ -350,6 +363,15 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 	}
 	shortcut = validated[0]
 	actions := shortcutActionList(shortcut)
+	// Checked before any window access, so a suppressed shortcut leaves the
+	// window and its placement history untouched. Only this keyboard path
+	// consults the detector; the non-keyboard Perform entry never does.
+	if s.ignoreShortcutsInMissionControl && s.missionControlActive != nil && s.missionControlActive() {
+		if s.logf != nil {
+			s.logf("ignoring %s while Mission Control is active", strings.Join(actions, ", "))
+		}
+		return nil
+	}
 	if len(actions) == 1 {
 		return s.perform(actions[0], nil, "")
 	}
