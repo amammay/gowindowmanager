@@ -155,6 +155,8 @@
   "screenEdgeGapLeft": 0,
   "screenEdgeGapRight": 0,
   "screenEdgeGapsOnMainScreenOnly": false,
+  "screenEdgeGapTopNotch": 6,
+  "ignoreMenuBar": true,
   "gapSize": 10,
   "skipGapTopEdge": false,
   "applyGapsToMaximize": true,

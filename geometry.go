@@ -9,7 +9,14 @@ import (
 )
 
 type Rect struct{ X, Y, Width, Height float64 }
-type Display struct{ Frame, Visible Rect }
+
+// Display is one screen. TopInset is the top safe-area inset in points, which
+// is non-zero only for a display with a notch (and always zero where macOS
+// does not report safe-area insets).
+type Display struct {
+	Frame, Visible Rect
+	TopInset       float64
+}
 
 func (r Rect) maxX() float64 { return r.X + r.Width }
 func (r Rect) maxY() float64 { return r.Y + r.Height }

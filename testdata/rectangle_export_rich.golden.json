@@ -55,6 +55,9 @@
     "horizontalSplitRatio": {
       "float": 50
     },
+    "ignoreMenuBar": {
+      "int": 1
+    },
     "minimumWindowHeight": {
       "double": 0.3
     },
@@ -84,6 +87,9 @@
     },
     "screenEdgeGapTop": {
       "float": 4
+    },
+    "screenEdgeGapTopNotch": {
+      "double": 12
     },
     "screenEdgeGapsOnMainScreenOnly": {
       "bool": true

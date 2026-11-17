@@ -30,7 +30,7 @@ static AXError put(AXUIElementRef win, CFStringRef attr, AXValueType type, void 
     AXError e = AXUIElementSetAttributeValue(win, attr, v); CFRelease(v); return e;
 }
 
-int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *err, int errlen) {
+int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int *primary, char *err, int errlen) {
     @autoreleasepool {
         NSArray<NSScreen *> *screens = [NSScreen screens];
         if (!screens.count || screens.count > cap) { seterr(err, errlen, "unsupported display count"); return -1; }
@@ -38,6 +38,10 @@ int rg_displays(RGRect *frames, RGRect *visible, int cap, int *primary, char *er
         for (NSUInteger i=0; i<screens.count; i++) {
             frames[i] = convert(screens[i].frame, top);
             visible[i] = convert(screens[i].visibleFrame, top);
+            topInsets[i] = 0;
+            if (@available(macOS 12.0, *)) {
+                topInsets[i] = screens[i].safeAreaInsets.top;
+            }
         }
         return (int)screens.count;
     }

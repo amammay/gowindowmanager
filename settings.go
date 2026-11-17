@@ -152,6 +152,16 @@ type SettingsSnapshot struct {
 	// ScreenEdgeGapsOnMainScreenOnly applies the screen edge gaps only to the
 	// primary display. It is versioned-only and disabled unless set to true.
 	ScreenEdgeGapsOnMainScreenOnly bool `json:"screenEdgeGapsOnMainScreenOnly"`
+	// ScreenEdgeGapTopNotch replaces ScreenEdgeGapTop on a display with a notch
+	// (a non-zero top safe-area inset; macOS 12 or later). Its default is -1,
+	// which means unset so the regular top gap applies; any finite value is
+	// accepted, and a value of 0 or more is used. It is versioned-only.
+	ScreenEdgeGapTopNotch float64 `json:"screenEdgeGapTopNotch"`
+	// IgnoreMenuBar extends each display's usable frame to the top of the
+	// screen, staying below a notch, so windows can use the menu bar strip.
+	// It applies before the screen edge gaps on every display. It is
+	// versioned-only and disabled unless set to true.
+	IgnoreMenuBar bool `json:"ignoreMenuBar"`
 	// GapSize is the gap in points kept between windows and between windows
 	// and the screen edges for gap-eligible placements, as upstream's gapSize.
 	// It defaults to 0; zero and negative values disable gaps, and NaN or
@@ -191,6 +201,7 @@ func DefaultSettings() SettingsSnapshot {
 		AutoMaximize:              true,
 		ApplyGapsToMaximize:       true,
 		ApplyGapsToMaximizeHeight: true,
+		ScreenEdgeGapTopNotch:     -1,
 		ScreensOrderedByX:         screenOrderingYThenMinX,
 		DisabledApps:              []string{},
 	}
@@ -236,6 +247,8 @@ type settingsDocument struct {
 	ScreenEdgeGapLeft                json.RawMessage `json:"screenEdgeGapLeft"`
 	ScreenEdgeGapRight               json.RawMessage `json:"screenEdgeGapRight"`
 	ScreenEdgeGapsOnMainScreenOnly   json.RawMessage `json:"screenEdgeGapsOnMainScreenOnly"`
+	ScreenEdgeGapTopNotch            json.RawMessage `json:"screenEdgeGapTopNotch"`
+	IgnoreMenuBar                    json.RawMessage `json:"ignoreMenuBar"`
 	GapSize                          json.RawMessage `json:"gapSize"`
 	SkipGapTopEdge                   json.RawMessage `json:"skipGapTopEdge"`
 	ApplyGapsToMaximize              json.RawMessage `json:"applyGapsToMaximize"`
@@ -543,6 +556,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"screenEdgeGapBottom", doc.ScreenEdgeGapBottom, &settings.ScreenEdgeGapBottom},
 		{"screenEdgeGapLeft", doc.ScreenEdgeGapLeft, &settings.ScreenEdgeGapLeft},
 		{"screenEdgeGapRight", doc.ScreenEdgeGapRight, &settings.ScreenEdgeGapRight},
+		{"screenEdgeGapTopNotch", doc.ScreenEdgeGapTopNotch, &settings.ScreenEdgeGapTopNotch},
 	} {
 		if len(gap.raw) > 0 {
 			value, err := decodeNumber(gap.name, gap.raw)
@@ -574,6 +588,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"skipGapTopEdge", doc.SkipGapTopEdge, &settings.SkipGapTopEdge},
 		{"applyGapsToMaximize", doc.ApplyGapsToMaximize, &settings.ApplyGapsToMaximize},
 		{"applyGapsToMaximizeHeight", doc.ApplyGapsToMaximizeHeight, &settings.ApplyGapsToMaximizeHeight},
+		{"ignoreMenuBar", doc.IgnoreMenuBar, &settings.IgnoreMenuBar},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)
@@ -769,7 +784,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"gapSize", settings.GapSize}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
