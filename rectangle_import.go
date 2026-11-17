@@ -106,6 +106,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 
 	"cornerCycleExpansionAxis": rectInt,
 	"screensOrderedByX":        rectInt,
+	"moveFixedSizeToEdge":      rectInt,
 
 	"subsequentExecutionMode": rectSubsequentMode,
 	"selectedCycleSizes":      rectCycleSizes,

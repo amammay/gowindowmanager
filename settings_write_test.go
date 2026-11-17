@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "autoMaximize", "screensOrderedByX", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "autoMaximize", "screensOrderedByX", "moveFixedSizeToEdge", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 45 {
-		t.Errorf("encoded settings have %d keys; want 45: %s", len(keys), data)
+	if len(keys) != 46 {
+		t.Errorf("encoded settings have %d keys; want 46: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -571,4 +571,72 @@ func TestCenterHalfCyclesSettingEncodeDecode(t *testing.T) {
 	if !got.CenterHalfCycles {
 		t.Fatalf("custom round trip centerHalfCycles = %v; want true", got.CenterHalfCycles)
 	}
+}
+
+func TestMoveFixedSizeToEdgeDecode(t *testing.T) {
+	ok := []struct {
+		json string
+		want int
+	}{
+		{`{"version":1}`, 1},
+		{`{"version":1,"moveFixedSizeToEdge":0}`, 1},
+		{`{"version":1,"moveFixedSizeToEdge":1}`, 1},
+		{`{"version":1,"moveFixedSizeToEdge":2}`, 2},
+		{`{"version":1,"moveFixedSizeToEdge":3}`, 3},
+		{`{"version":1,"moveFixedSizeToEdge":4}`, 4},
+	}
+	for _, tc := range ok {
+		got, err := DecodeSettings(strings.NewReader(tc.json))
+		if err != nil {
+			t.Fatalf("DecodeSettings(%s): %v", tc.json, err)
+		}
+		if got.MoveFixedSizeToEdge != tc.want {
+			t.Fatalf("DecodeSettings(%s) moveFixedSizeToEdge = %d; want %d", tc.json, got.MoveFixedSizeToEdge, tc.want)
+		}
+	}
+	rejected := []string{
+		`{"version":1,"moveFixedSizeToEdge":5}`,
+		`{"version":1,"moveFixedSizeToEdge":-1}`,
+		`{"version":1,"moveFixedSizeToEdge":null}`,
+		`{"version":1,"moveFixedSizeToEdge":1.5}`,
+		`{"version":1,"moveFixedSizeToEdge":"2"}`,
+		`{"moveFixedSizeToEdge":2}`,
+	}
+	for _, doc := range rejected {
+		_, err := DecodeSettings(strings.NewReader(doc))
+		if err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge") {
+			t.Fatalf("DecodeSettings(%s) err=%v; want rejection naming moveFixedSizeToEdge", doc, err)
+		}
+	}
+}
+
+func TestMoveFixedSizeToEdgeEncodeRoundTrip(t *testing.T) {
+	defaults := mustEncode(t, DefaultSettings())
+	if got := decodeBytes(t, defaults).MoveFixedSizeToEdge; got != 1 {
+		t.Fatalf("default round trip moveFixedSizeToEdge = %d; want 1", got)
+	}
+	s := DefaultSettings()
+	s.MoveFixedSizeToEdge = 4
+	data := mustEncode(t, s)
+	if !strings.Contains(string(data), `"moveFixedSizeToEdge": 4`) {
+		t.Fatalf("encoded settings omit moveFixedSizeToEdge 4:\n%s", data)
+	}
+	if got := decodeBytes(t, data).MoveFixedSizeToEdge; got != 4 {
+		t.Fatalf("round trip moveFixedSizeToEdge = %d; want 4", got)
+	}
+	// A zero-valued snapshot, as built in code, encodes the default.
+	zero := DefaultSettings()
+	zero.MoveFixedSizeToEdge = 0
+	if got := decodeBytes(t, mustEncode(t, zero)).MoveFixedSizeToEdge; got != 1 {
+		t.Fatalf("zero snapshot round trip = %d; want 1", got)
+	}
+	if _, err := validateSettings(withMoveFixedSizeToEdge(5)); err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge") {
+		t.Fatalf("validateSettings(5) err=%v; want rejection naming moveFixedSizeToEdge", err)
+	}
+}
+
+func withMoveFixedSizeToEdge(v int) SettingsSnapshot {
+	s := DefaultSettings()
+	s.MoveFixedSizeToEdge = v
+	return s
 }
