@@ -89,6 +89,9 @@ type actionSession struct {
 	// session built without settings keeps auto-maximize enabled.
 	disableAutoMaximize bool
 	screensOrderedByX   int
+	// moveFixedSizeToEdge selects how a constrained resizing write is realigned
+	// inside its zone; see realignConstrained. The zero value is the default.
+	moveFixedSizeToEdge edgeAlignment
 	disabledApps        []string
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
@@ -167,6 +170,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		disableGapsOnMaximize:          !settings.ApplyGapsToMaximize,
 		disableGapsOnMaximizeHeight:    !settings.ApplyGapsToMaximizeHeight,
 		screensOrderedByX:              settings.ScreensOrderedByX,
+		moveFixedSizeToEdge:            edgeAlignmentFromSetting(settings.MoveFixedSizeToEdge),
 		useCursorScreenDetection:       settings.UseCursorScreenDetection,
 		moveCursor:                     settings.MoveCursor,
 		moveCursorAcrossDisplays:       settings.MoveCursorAcrossDisplays,
@@ -670,21 +674,32 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		}
 	}
 	// Gaps apply to the final target of the resulting action; restores keep their recorded frame.
+	initial := target
 	if action != "restore" && !repeatedRestore {
 		target = s.gapTarget(target, ds, primary, resultingAction)
 	}
-	if err := w.Apply(target); err != nil {
+	applyErr := w.Apply(target)
+	if applyErr != nil {
+		// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
+		realigned, realignErr := s.realignConstrained(w, applyErr, action, initial, target, ds, primary)
+		if realignErr == nil {
+			target, applyErr = realigned, nil
+		} else {
+			applyErr = realignErr
+		}
+	}
+	if applyErr != nil {
 		var constrained *constrainedPlacementError
 		if idx < 0 {
 			state.window.Close()
-		} else if errors.As(err, &constrained) {
+		} else if errors.As(applyErr, &constrained) {
 			// Record only the marker on the stored state; the working copy holds speculative changes.
 			stored := *s.states[idx]
 			stored.constrainedFrame = constrained.Actual
 			stored.constrainedValid = true
 			s.states[idx] = &stored
 		}
-		return err
+		return applyErr
 	}
 	state.lastFrame = target
 	state.cycleSizes = s.selectedCycleSizes

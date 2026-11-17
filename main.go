@@ -118,9 +118,14 @@ func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open
 	if err != nil {
 		return err
 	}
+	initial := target
 	target = session.gapTarget(target, ds, primary, action)
 	if err := window.Apply(target); err != nil {
-		return err
+		realigned, realignErr := session.realignConstrained(window, err, action, initial, target, ds, primary)
+		if realignErr != nil {
+			return realignErr
+		}
+		target = realigned
 	}
 	session.warpCursorAfter(before, target, ds, primary, false)
 	return nil

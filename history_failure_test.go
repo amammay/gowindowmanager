@@ -751,7 +751,7 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
 	}
@@ -766,6 +766,13 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 		t.Fatalf("restore after constrained failure frame=%+v want pre-session %+v", a.frame, orig)
 	}
 	s.Close()
+}
+
+// ffConstrainRefusedRealign scripts a constrained write whose realignment write the
+// application refuses. Realignment then leaves the constrained error as the reported
+// failure, which these tests cover; the refused write leaves the frame unchanged.
+func ffConstrainRefusedRealign(frame Rect) []ffApply {
+	return []ffApply{{kind: ffConstrain, frame: frame}, {kind: ffReject, err: ffErrReject}}
 }
 
 // ffIsConstrained reports whether err is a constrained placement error whose Actual frame is want.
@@ -816,7 +823,7 @@ func TestFFConstrainedFailureThenUserMoveRebasesRestore(t *testing.T) {
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
-	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
@@ -845,7 +852,7 @@ func TestFFConstrainedFailureThenRestoreReturnsOriginalAndClearsMarker(t *testin
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
-	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
@@ -874,7 +881,7 @@ func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
-	a.script = []ffApply{{kind: ffConstrain, frame: c1}}
+	a.script = ffConstrainRefusedRealign(c1)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, c1) {
 		t.Fatalf("first constrained err=%v", err)
 	}
@@ -909,7 +916,7 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
-	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
@@ -985,7 +992,7 @@ func TestFFMarkerClearedBySuccessMakesOldConstrainedFrameAUserMove(t *testing.T)
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
-	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
+	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}

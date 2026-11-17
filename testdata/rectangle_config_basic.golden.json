@@ -150,6 +150,7 @@
   "moveCursorAcrossDisplays": false,
   "autoMaximize": true,
   "screensOrderedByX": 3,
+  "moveFixedSizeToEdge": 3,
   "screenEdgeGapTop": 4,
   "screenEdgeGapBottom": 0,
   "screenEdgeGapLeft": 0,

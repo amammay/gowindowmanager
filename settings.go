@@ -138,6 +138,11 @@ type SettingsSnapshot struct {
 	// repeat-based display selection. Values match Rectangle's ScreenOrdering:
 	// 1=midX, 2=minX, 3=yThenMinX (the default).
 	ScreensOrderedByX int `json:"screensOrderedByX"`
+	// MoveFixedSizeToEdge selects how a window the application constrained is
+	// realigned inside its zone after a resizing action. Values match Rectangle's
+	// EdgeAlignment: 1=edgesAndCorners (the default), 2=corners, 3=centered and
+	// 4=leadingCorner. Zero selects the default. It is versioned-only.
+	MoveFixedSizeToEdge int `json:"moveFixedSizeToEdge"`
 	// DisabledApps lists bundle identifiers excluded from focused-window
 	// one-shot and keyboard actions. An empty list disables no applications.
 	DisabledApps []string `json:"disabledApps"`
@@ -203,6 +208,7 @@ func DefaultSettings() SettingsSnapshot {
 		ApplyGapsToMaximizeHeight: true,
 		ScreenEdgeGapTopNotch:     -1,
 		ScreensOrderedByX:         screenOrderingYThenMinX,
+		MoveFixedSizeToEdge:       int(defaultEdgeAlignment),
 		DisabledApps:              []string{},
 	}
 }
@@ -242,6 +248,7 @@ type settingsDocument struct {
 	MoveCursorAcrossDisplays         json.RawMessage `json:"moveCursorAcrossDisplays"`
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
+	MoveFixedSizeToEdge              json.RawMessage `json:"moveFixedSizeToEdge"`
 	ScreenEdgeGapTop                 json.RawMessage `json:"screenEdgeGapTop"`
 	ScreenEdgeGapBottom              json.RawMessage `json:"screenEdgeGapBottom"`
 	ScreenEdgeGapLeft                json.RawMessage `json:"screenEdgeGapLeft"`
@@ -547,6 +554,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid screensOrderedByX: %w", err)
 		}
 	}
+	if len(doc.MoveFixedSizeToEdge) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.MoveFixedSizeToEdge), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("moveFixedSizeToEdge must be an integer")
+		}
+		if err := json.Unmarshal(doc.MoveFixedSizeToEdge, &settings.MoveFixedSizeToEdge); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid moveFixedSizeToEdge: %w", err)
+		}
+	}
 	for _, gap := range []struct {
 		name  string
 		raw   json.RawMessage
@@ -735,6 +750,15 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	case screenOrderingMidX, screenOrderingMinX, screenOrderingYThenMinX:
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be one of 1 (midX), 2 (minX), or 3 (yThenMinX); got %d", settings.ScreensOrderedByX)
+	}
+	// Zero selects the default, as upstream's IntEnumDefault does for a missing value.
+	if settings.MoveFixedSizeToEdge == 0 {
+		settings.MoveFixedSizeToEdge = int(defaultEdgeAlignment)
+	}
+	switch edgeAlignment(settings.MoveFixedSizeToEdge) {
+	case edgeAlignmentEdgesAndCorners, edgeAlignmentCorners, edgeAlignmentCentered, edgeAlignmentLeadingCorner:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("moveFixedSizeToEdge must be one of 1 (edgesAndCorners), 2 (corners), 3 (centered), or 4 (leadingCorner); got %d", settings.MoveFixedSizeToEdge)
 	}
 	// Deliberate difference from upstream, which falls back to horizontal for an
 	// unknown value: unknown values are rejected here, like screensOrderedByX.

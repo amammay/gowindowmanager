@@ -30,6 +30,7 @@
     "cycleSizesIsChanged": {"bool": true},
     "cornerCycleExpansionAxis": {"int": 1},
     "screensOrderedByX": {"int": 3},
+    "moveFixedSizeToEdge": {"int": 3},
     "almostMaximizeWidth": {"float": 0.9},
     "almostMaximizeHeight": {"float": 0},
     "gapSize": {"float": 10},

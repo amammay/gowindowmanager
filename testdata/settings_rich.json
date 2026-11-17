@@ -37,6 +37,7 @@
   "centerAcrossDisplays": true,
   "autoMaximize": false,
   "screensOrderedByX": 1,
+  "moveFixedSizeToEdge": 3,
   "screenEdgeGapTop": 4,
   "screenEdgeGapBottom": -2,
   "screenEdgeGapLeft": 0,

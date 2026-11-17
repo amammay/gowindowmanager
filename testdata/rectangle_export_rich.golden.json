@@ -70,6 +70,9 @@
     "moveCursorAcrossDisplays": {
       "int": 2
     },
+    "moveFixedSizeToEdge": {
+      "int": 3
+    },
     "repeatedMaximizeRestoresPrevious": {
       "bool": true
     },

@@ -50,6 +50,7 @@ type versionedSettingsDocument struct {
 	MoveCursorAcrossDisplays         bool                    `json:"moveCursorAcrossDisplays"`
 	AutoMaximize                     bool                    `json:"autoMaximize"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
+	MoveFixedSizeToEdge              int                     `json:"moveFixedSizeToEdge"`
 	ScreenEdgeGapTop                 float64                 `json:"screenEdgeGapTop"`
 	ScreenEdgeGapBottom              float64                 `json:"screenEdgeGapBottom"`
 	ScreenEdgeGapLeft                float64                 `json:"screenEdgeGapLeft"`
@@ -110,6 +111,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		MoveCursorAcrossDisplays:         valid.MoveCursorAcrossDisplays,
 		AutoMaximize:                     valid.AutoMaximize,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
+		MoveFixedSizeToEdge:              valid.MoveFixedSizeToEdge,
 		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,
 		ScreenEdgeGapBottom:              valid.ScreenEdgeGapBottom,
 		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,

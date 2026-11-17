@@ -111,6 +111,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "defaults.ignoreMenuBar", "imported as true"},
 		{importNoteImported, "defaults.minimumWindowHeight", "imported as 0.2"},
 		{importNoteImported, "defaults.minimumWindowWidth", "imported as 0.3"},
+		{importNoteImported, "defaults.moveFixedSizeToEdge", "imported as 3"},
 		{importNoteImported, "defaults.screenEdgeGapTop", "imported as 4"},
 		{importNoteImported, "defaults.screenEdgeGapTopNotch", "imported as 6"},
 		{importNoteImported, "defaults.screensOrderedByX", "imported as 3"},
