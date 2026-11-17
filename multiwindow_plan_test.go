@@ -235,3 +235,82 @@ func TestPlanCascadeAllFramesRejectsInvalidInputs(t *testing.T) {
 }
 
 func bounds100() Rect { return Rect{Width: 100, Height: 100} }
+
+func TestPlanReverseAllFramesTable(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		bounds Rect
+		in     []Rect
+		want   []Rect
+	}{
+		{
+			name:   "left edge goes to right edge",
+			bounds: Rect{X: 0, Y: 0, Width: 200, Height: 100},
+			in:     []Rect{{X: 0, Y: 10, Width: 50, Height: 40}},
+			want:   []Rect{{X: 150, Y: 10, Width: 50, Height: 40}},
+		},
+		{
+			name:   "centered window stays",
+			bounds: Rect{X: 0, Y: 0, Width: 200, Height: 100},
+			in:     []Rect{{X: 75, Y: 20, Width: 50, Height: 60}},
+			want:   []Rect{{X: 75, Y: 20, Width: 50, Height: 60}},
+		},
+		{
+			name:   "partly off-screen mirrors unclamped",
+			bounds: Rect{X: 0, Y: 0, Width: 200, Height: 100},
+			in:     []Rect{{X: -30, Y: 5, Width: 80, Height: 20}, {X: 170, Y: 5, Width: 60, Height: 20}},
+			want:   []Rect{{X: 150, Y: 5, Width: 80, Height: 20}, {X: -30, Y: 5, Width: 60, Height: 20}},
+		},
+		{
+			name:   "non-zero bounds origin",
+			bounds: Rect{X: -300, Y: -100, Width: 300, Height: 200},
+			in:     []Rect{{X: -300, Y: -90, Width: 100, Height: 50}, {X: -150, Y: 0, Width: 40, Height: 30}},
+			want:   []Rect{{X: -100, Y: -90, Width: 100, Height: 50}, {X: -190, Y: 0, Width: 40, Height: 30}},
+		},
+		{
+			name:   "order preserved across mixed windows",
+			bounds: Rect{X: 0, Y: 0, Width: 100, Height: 100},
+			in:     []Rect{{X: 10, Y: 0, Width: 20, Height: 10}, {X: 0, Y: 50, Width: 100, Height: 50}, {X: 60, Y: 60, Width: 10, Height: 10}},
+			want:   []Rect{{X: 70, Y: 0, Width: 20, Height: 10}, {X: 0, Y: 50, Width: 100, Height: 50}, {X: 30, Y: 60, Width: 10, Height: 10}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PlanReverseAllFrames(tc.bounds, tc.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %d frames; want %d", len(got), len(tc.want))
+			}
+			for i := range got {
+				assertRectNear(t, got[i], tc.want[i])
+			}
+		})
+	}
+}
+
+func TestPlanReverseAllFramesEmptyAndRejectsInvalidInputs(t *testing.T) {
+	got, err := PlanReverseAllFrames(bounds100(), nil)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty plan = %v, err=%v", got, err)
+	}
+	ok := []Rect{{Width: 10, Height: 10}}
+	for _, tc := range []struct {
+		name   string
+		bounds Rect
+		in     []Rect
+	}{
+		{"zero width bounds", Rect{Height: 10}, ok},
+		{"NaN bounds origin", Rect{X: math.NaN(), Width: 10, Height: 10}, ok},
+		{"infinite bounds height", Rect{Width: 10, Height: math.Inf(1)}, ok},
+		{"zero width window", bounds100(), []Rect{{Width: 0, Height: 10}}},
+		{"NaN window height", bounds100(), []Rect{{Width: 10, Height: math.NaN()}}},
+		{"second window invalid", bounds100(), []Rect{{Width: 10, Height: 10}, {Width: -1, Height: 10}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := PlanReverseAllFrames(tc.bounds, tc.in); err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
