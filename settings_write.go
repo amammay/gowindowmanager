@@ -19,6 +19,7 @@ type versionedSettingsDocument struct {
 	Version                          int                     `json:"version"`
 	Shortcuts                        []Shortcut              `json:"shortcuts"`
 	ShortcutPreset                   string                  `json:"shortcutPreset,omitempty"`
+	AllowAnyShortcut                 bool                    `json:"allowAnyShortcut"`
 	RepeatedMaximizeRestoresPrevious bool                    `json:"repeatedMaximizeRestoresPrevious"`
 	SubsequentExecutionMode          SubsequentExecutionMode `json:"subsequentExecutionMode"`
 	SpecifiedWidth                   float64                 `json:"specifiedWidth"`
@@ -74,6 +75,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		Version:                          CurrentSettingsVersion,
 		Shortcuts:                        valid.Shortcuts,
 		ShortcutPreset:                   encodedPreset,
+		AllowAnyShortcut:                 valid.AllowAnyShortcut,
 		RepeatedMaximizeRestoresPrevious: valid.RepeatedMaximizeRestoresPrevious,
 		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
 		SpecifiedWidth:                   valid.SpecifiedWidth,

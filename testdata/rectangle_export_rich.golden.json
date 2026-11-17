@@ -1,6 +1,9 @@
 {
   "bundleId": "com.knollsoft.Rectangle",
   "defaults": {
+    "allowAnyShortcut": {
+      "bool": false
+    },
     "almostMaximizeHeight": {
       "float": 0.75
     },

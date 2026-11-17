@@ -119,6 +119,7 @@
       "action": "restore"
     }
   ],
+  "allowAnyShortcut": false,
   "repeatedMaximizeRestoresPrevious": false,
   "subsequentExecutionMode": "across-monitor",
   "specifiedWidth": 1680,

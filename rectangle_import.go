@@ -70,6 +70,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"smallerShrinksMaximizedHeight":    rectBool,
 	"screenEdgeGapsOnMainScreenOnly":   rectBool,
 	"useCursorScreenDetection":         rectBool,
+	"allowAnyShortcut":                 rectBool,
 
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,
@@ -197,7 +198,11 @@ func ImportRectangleConfig(r io.Reader) (SettingsSnapshot, []ImportNote, error) 
 	doc := map[string]json.RawMessage{"version": json.RawMessage("1")}
 	prefNotes := importRectangleDefaults(defaults, doc)
 	notes = append(notes, prefNotes...)
-	shortcutNotes := importRectangleShortcuts(shortcutObjects, doc)
+	// A modifier-less shortcut is importable only when the file's own
+	// allowAnyShortcut default is on; the converted document then carries the
+	// same flag, so DecodeSettings accepts it.
+	allowAnyShortcut := rectangleBoolDefault(defaults, "allowAnyShortcut")
+	shortcutNotes := importRectangleShortcuts(shortcutObjects, doc, allowAnyShortcut)
 	notes = append(notes, shortcutNotes...)
 
 	data, err = json.Marshal(doc)
@@ -348,8 +353,11 @@ func validateRectangleValue(key string, raw json.RawMessage) error {
 }
 
 // importRectangleShortcuts converts the upstream shortcuts into doc["shortcuts"].
-// Chords that share a key and modifiers become one action cycle.
-func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string]json.RawMessage) []ImportNote {
+// importRectangleShortcuts converts the bound shortcuts. Chords that share a key
+// and modifiers become one action cycle. When allowAnyShortcut is set, a
+// shortcut without modifiers imports with an empty modifier list; otherwise it
+// is skipped with a note.
+func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string]json.RawMessage, allowAnyShortcut bool) []ImportNote {
 	var notes []ImportNote
 	chords := map[string]*rectangleChord{}
 	for _, upstream := range sortedRawKeys(objects) {
@@ -377,8 +385,11 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 			notes = append(notes, ImportNote{importNoteWarning, label, fmt.Sprintf("ignored modifier flag bits 0x%x; this project supports only Shift, Control, Option and Command", unknown)})
 		}
 		if len(mods) == 0 {
-			notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: shortcut has no Shift, Control, Option or Command modifier"})
-			continue
+			if !allowAnyShortcut {
+				notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: shortcut has no Shift, Control, Option or Command modifier"})
+				continue
+			}
+			mods = []string{} // Encode as [] rather than null.
 		}
 		chordKey := strings.Join(mods, "+") + "+" + keyName
 		chord := chords[chordKey]
