@@ -195,5 +195,11 @@
   "applyGapsToMaximizeHeight": false,
   "disabledApps": [
     "com.example.app"
+  ],
+  "doubleClickTitleBar": "",
+  "doubleClickTitleBarRestore": true,
+  "doubleClickTitleBarIgnoredApps": [],
+  "doubleClickToolBarIgnoredApps": [
+    "epp.package.java"
   ]
 }

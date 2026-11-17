@@ -49,6 +49,18 @@
     "disabledApps": {
       "string": "[]"
     },
+    "doubleClickTitleBar": {
+      "int": 0
+    },
+    "doubleClickTitleBarIgnoredApps": {
+      "string": "[]"
+    },
+    "doubleClickTitleBarRestore": {
+      "int": 1
+    },
+    "doubleClickToolBarIgnoredApps": {
+      "string": "[\"epp.package.java\"]"
+    },
     "gapSize": {
       "float": 0
     },

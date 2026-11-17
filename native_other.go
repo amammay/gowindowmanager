@@ -56,3 +56,19 @@ func (*focusedWindow) close() {}
 func (*focusedWindow) apply(Rect) error {
 	return errors.New("window placement requires macOS with cgo enabled")
 }
+
+// unavailableTitleBar reports that title bar double-click needs the native
+// tap, so the listener never acts on a click.
+type unavailableTitleBar struct{}
+
+func newTitleBarNative() titleBarNative { return unavailableTitleBar{} }
+
+func (unavailableTitleBar) Start() error {
+	return errors.New("title bar double-click requires macOS with cgo enabled")
+}
+func (unavailableTitleBar) Stop()                             {}
+func (unavailableTitleBar) Take() (Point, bool)               { return Point{}, false }
+func (unavailableTitleBar) SystemDoubleClickActionNone() bool { return false }
+func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {
+	return titleBarHit{}, errors.New("title bar double-click requires macOS with cgo enabled")
+}

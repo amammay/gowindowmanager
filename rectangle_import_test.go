@@ -597,10 +597,18 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 			return rectSubsequentMode
 		case typ == "CycleSizesDefault":
 			return rectCycleSizes
-		case strings.HasPrefix(typ, "JSONDefault<Set<String>>"):
+		case strings.HasPrefix(typ, "JSONDefault<Set<String>>"), strings.HasPrefix(typ, "JSONDefault<[String]>"):
 			return rectDisabledApps
 		}
 		return 0
+	}
+	// doubleClickTitleBar is an IntDefault in upstream, but its int member is
+	// an action selector, so it has its own kind rather than rectInt.
+	expectedKindFor := func(key, typ string) rectangleValueKind {
+		if key == "doubleClickTitleBar" {
+			return rectTitleBarAction
+		}
+		return expectedKind(typ)
 	}
 
 	lines := strings.Split(strings.TrimSpace(string(mustReadFile(t, "docs/preference-inventory.tsv"))), "\n")
@@ -622,7 +630,7 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 			if importable == notImported {
 				t.Errorf("%s (%s) must be in exactly one static table", key, status)
 			}
-			if importable && rectangleImportableKeys[key] != expectedKind(typ) {
+			if importable && rectangleImportableKeys[key] != expectedKindFor(key, typ) {
 				t.Errorf("%s has type %s but the importer converts it as kind %d", key, typ, rectangleImportableKeys[key])
 			}
 		default:

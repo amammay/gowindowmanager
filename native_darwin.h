@@ -35,3 +35,24 @@ void rg_app_windows_records_free(RGWindowInfo *windows);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
 int rg_hotkeys_stop(char *err, int errlen);
+// Title bar double-click. rg_titlebar_start installs a listen-only tap for left
+// mouse-up events and fails when a tap is already installed. rg_titlebar_take
+// returns 1 and clears the pending click (global top-left coordinates) that the
+// tap recorded for a second click in a double click, or 0 when none is pending.
+int rg_titlebar_start(char *err, int errlen);
+void rg_titlebar_stop(void);
+int rg_titlebar_take(double *x, double *y);
+// Describes the window under (x, y): its title bar frame (from the close button
+// and window frame), the frame of its first toolbar child, and the role flags of
+// the deepest element at the point. The window handle has the same type as
+// rg_focused_open's and must be released with rg_focused_close. Returns 0 on
+// success and -1 when no window resolves, with the reason in err.
+typedef struct {
+    RGRect titleBar; bool hasTitleBar;
+    RGRect toolbar; bool hasToolbar;
+    bool isWindow, isToolbar, isGroup, isTabGroup, isStaticText, isTitleBarSpacer;
+} RGTitleBarHit;
+int rg_titlebar_hit(double x, double y, RGTitleBarHit *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
+// Returns 1 when the system double-click action (AppleActionOnDoubleClick) is
+// "None", the only setting under which the title bar action acts, and 0 otherwise.
+int rg_system_double_click_action_none(void);
