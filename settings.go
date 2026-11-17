@@ -216,6 +216,11 @@ type SettingsSnapshot struct {
 	// not counted as title bar area. It defaults to ["epp.package.java"]; an
 	// explicit empty list counts every toolbar.
 	DoubleClickToolBarIgnoredApps []string `json:"doubleClickToolBarIgnoredApps"`
+	// GreenButtonOverride makes a click on a window's full-screen button maximize
+	// the window instead of entering native full screen, and a repeated click on
+	// the unchanged maximized window restore it, as upstream's greenButtonOverride
+	// does. It is versioned-only and disabled unless set to true.
+	GreenButtonOverride bool `json:"greenButtonOverride"`
 }
 
 // DefaultSettings is the single source of defaults for legacy and versioned
@@ -308,6 +313,7 @@ type settingsDocument struct {
 	DoubleClickTitleBarRestore       json.RawMessage `json:"doubleClickTitleBarRestore"`
 	DoubleClickTitleBarIgnoredApps   json.RawMessage `json:"doubleClickTitleBarIgnoredApps"`
 	DoubleClickToolBarIgnoredApps    json.RawMessage `json:"doubleClickToolBarIgnoredApps"`
+	GreenButtonOverride              json.RawMessage `json:"greenButtonOverride"`
 }
 
 type legacySettingsValues struct {
@@ -724,6 +730,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.DoubleClickToolBarIgnoredApps = value
+	}
+	if len(doc.GreenButtonOverride) > 0 {
+		value, err := decodeBool("greenButtonOverride", doc.GreenButtonOverride)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.GreenButtonOverride = value
 	}
 	return validateSettings(settings)
 }

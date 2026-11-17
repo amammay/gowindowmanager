@@ -72,3 +72,15 @@ func (unavailableTitleBar) SystemDoubleClickActionNone() bool { return false }
 func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {
 	return titleBarHit{}, errors.New("title bar double-click requires macOS with cgo enabled")
 }
+
+// unavailableGreenButton reports that the green button override needs the
+// native tap, so the listener never consumes a click.
+type unavailableGreenButton struct{}
+
+func newGreenButtonNative() greenButtonNative { return unavailableGreenButton{} }
+
+func (unavailableGreenButton) Start() error {
+	return errors.New("green button override requires macOS with cgo enabled")
+}
+func (unavailableGreenButton) Stop()                       {}
+func (unavailableGreenButton) Take() (historyWindow, bool) { return nil, false }
