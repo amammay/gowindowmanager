@@ -162,6 +162,13 @@ type newWindowObservation struct {
 	state newWindowAttachState
 	calls int
 	due   time.Time
+
+	// existingPending is set while the windows that existed when the application
+	// first appeared are still to be queued. existingCalls counts the attempts
+	// and existingDue is the next attempt time.
+	existingPending bool
+	existingCalls   int
+	existingDue     time.Time
 }
 
 // newWindowController runs the new window source for one listener session. It
@@ -238,8 +245,8 @@ func (c *newWindowController) Stop() {
 }
 
 // Poll rescans applications at most once per newWindowScanInterval, retries
-// observers that are due, and then handles queued windows. It is a no-op while
-// the source is stopped.
+// observers and existing-window enqueues that are due, and then handles queued
+// windows. It is a no-op while the source is stopped.
 func (c *newWindowController) Poll() {
 	if !c.started {
 		return
@@ -253,6 +260,9 @@ func (c *newWindowController) Poll() {
 		if obs.state == attachRetrying && !now.Before(obs.due) {
 			c.attach(pid, obs, now)
 		}
+		if obs.existingPending && !now.Before(obs.existingDue) {
+			c.enqueueExisting(pid, obs, now)
+		}
 	}
 	c.drain()
 }
@@ -260,7 +270,10 @@ func (c *newWindowController) Poll() {
 // scan observes applications that are new since the last scan and forgets those
 // that have quit. A new application's windows are queued as new, since they
 // were opened after the session started, as are the windows an application
-// restores while launching.
+// restores while launching. The accessibility window list of a just-launched
+// application is often not ready yet, so a failed enqueue is retried with the
+// same doubling backoff as an observer attach, and logged only when the last
+// attempt fails. Applications recorded by Sync at start are not enqueued.
 func (c *newWindowController) scan(now time.Time) {
 	running := map[int]bool{}
 	for _, app := range c.native.RunningApps() {
@@ -268,12 +281,10 @@ func (c *newWindowController) scan(now time.Time) {
 		if _, known := c.observed[app.PID]; known || !app.Finished {
 			continue
 		}
-		obs := &newWindowObservation{}
+		obs := &newWindowObservation{existingPending: true}
 		c.observed[app.PID] = obs
 		c.attach(app.PID, obs, now)
-		if err := c.native.EnqueueExisting(app.PID); err != nil {
-			c.log("new window action could not read the windows of pid %d: %v", app.PID, err)
-		}
+		c.enqueueExisting(app.PID, obs, now)
 	}
 	for pid := range c.observed {
 		if !running[pid] {
@@ -303,6 +314,25 @@ func (c *newWindowController) attach(pid int, obs *newWindowObservation, now tim
 		obs.state = attachGivenUp
 		c.log("unable to observe new windows of pid %d", pid)
 	}
+}
+
+// enqueueExisting makes one attempt to queue the current windows of an
+// application. A failure schedules a retry with doubling delay. After the last
+// retry the failure is logged and the application's existing windows are
+// abandoned; the observer may still catch later windows.
+func (c *newWindowController) enqueueExisting(pid int, obs *newWindowObservation, now time.Time) {
+	obs.existingCalls++
+	err := c.native.EnqueueExisting(pid)
+	if err == nil {
+		obs.existingPending = false
+		return
+	}
+	if obs.existingCalls > newWindowAttachRetries {
+		obs.existingPending = false
+		c.log("new window action could not read the windows of pid %d after %d attempts: %v", pid, obs.existingCalls, err)
+		return
+	}
+	obs.existingDue = now.Add(newWindowRetryBase * time.Duration(1<<(obs.existingCalls-1)))
 }
 
 // drain applies queued windows, at most newWindowMaxTakesPerPoll per pass. While
