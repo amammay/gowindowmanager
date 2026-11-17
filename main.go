@@ -69,8 +69,10 @@ func parseCommand(args []string) (string, string, bool, error) {
 }
 
 func performAction(action string, settings SettingsSnapshot) error {
-	if action == "tile-active-app" || action == "cascade-active-app" || action == "tile-all" || action == "cascade-all" {
-		return performMultiWindowAction(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings), func() (historyWindow, error) { return openFocused() }, displays, nil)
+	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
+		// One-shot runs have no earlier stage, so no grid state is retained.
+		grid := gridTilingOptions{rowsLimit: settings.TileRowsMaxWindows, columnsLimit: settings.TileColumnsMaxWindows}
+		return performMultiWindowActionWithGrid(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings), func() (historyWindow, error) { return openFocused() }, displays, nil, grid)
 	}
 	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
 }
@@ -192,9 +194,7 @@ func main() {
 		session.displays = displays
 		session.cursorLocation = cursorLocation
 		session.warpCursor = warpCursor
-		session.activeAppArrangement = func(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
-			return performMultiWindowAction(action, disabledApps, cascadeDelta, gaps, func() (historyWindow, error) { return openFocused() }, displays, session.recordBatchPlacement)
-		}
+		session.activeAppArrangement = session.arrangeMultiWindow
 		defer session.Close()
 		if reload != nil {
 			reload.apply = session.UpdateSettings

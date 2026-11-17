@@ -71,6 +71,8 @@ func makeActionDefinitions() []ActionDefinition {
 		{Name: "cascade-active-app", kind: kindMultiWindow},
 		{Name: "tile-all", kind: kindMultiWindow},
 		{Name: "cascade-all", kind: kindMultiWindow},
+		{Name: "tile-rows", kind: kindMultiWindow},
+		{Name: "tile-columns", kind: kindMultiWindow},
 		{Name: "maximize", Aliases: []string{"max"}, kind: kindMax},
 		{Name: "left-half", Aliases: []string{"left"}, kind: kindHalf, direction: "left"},
 		{Name: "right-half", Aliases: []string{"right"}, kind: kindHalf, direction: "right"},

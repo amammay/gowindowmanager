@@ -1,0 +1,330 @@
+package main
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// cappedGridWindow accepts at most maxHeight points of height and reports the
+// clamp as a constrained placement, as the native backend does.
+type cappedGridWindow struct {
+	*fakeWindow
+	maxHeight float64
+}
+
+func (w *cappedGridWindow) Apply(r Rect) error {
+	if r.Height > w.maxHeight {
+		r.Height = w.maxHeight
+		if err := w.fakeWindow.Apply(r); err != nil {
+			return err
+		}
+		return &constrainedPlacementError{Actual: r, msg: "height constrained"}
+	}
+	return w.fakeWindow.Apply(r)
+}
+
+// gridFixture is a focused window on the left display of two displays, and
+// three windows of different applications on that display in spatial order
+// (rows: top to bottom), plus one window on the other display.
+func gridFixture(t *testing.T) (*fakeWindow, []Display, []*fakeWindowState) {
+	t.Helper()
+	focus, displays := allWindowsFixture(t)
+	states := []*fakeWindowState{
+		fakeState("a", Rect{10, 10, 50, 50}),
+		fakeState("b", Rect{100, 20, 50, 50}),
+		fakeState("c", Rect{20, 60, 50, 30}),
+	}
+	windows := make([]historyWindow, 0, len(states)+1)
+	for _, state := range states {
+		state.bundleID, state.bundleAvailable = "com.example."+state.id, true
+		windows = append(windows, &fakeWindow{state: state, snapshot: state.frame})
+	}
+	elsewhere := fakeState("elsewhere", Rect{250, 10, 50, 50})
+	windows = append(windows, &fakeWindow{state: elsewhere, snapshot: elsewhere.frame})
+	focus.allWindows = windows
+	return focus, displays, append(states, elsewhere)
+}
+
+// syncSnapshots makes each window report the frame it was last placed at, as a
+// real window would between two invocations.
+func syncSnapshots(t *testing.T, focus *fakeWindow) {
+	t.Helper()
+	for _, w := range focus.allWindows {
+		fw := w.(*fakeWindow)
+		fw.snapshot = fw.state.frame
+	}
+}
+
+func runGrid(action string, focus *fakeWindow, displays []Display, options gridTilingOptions) error {
+	return performMultiWindowActionWithGrid(action, nil, defaultCascadeDelta, screenEdgeGaps{},
+		func() (historyWindow, error) { return focus, nil },
+		func() ([]Display, int, error) { return displays, 0, nil },
+		nil, options)
+}
+
+func TestTileRowsOneShotPlacesOneWindowPerRow(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatal(err)
+	}
+	// Ordered by minY: a, b, c. Visible is 200x100, so rows are 34, 33, 33 high.
+	want := map[string]Rect{
+		"a": {0, 0, 200, 34},
+		"b": {0, 34, 200, 33},
+		"c": {0, 67, 200, 33},
+	}
+	for _, state := range states[:3] {
+		if state.frame != want[state.id] {
+			t.Errorf("%s frame %+v; want %+v", state.id, state.frame, want[state.id])
+		}
+	}
+	if states[3].applyCalls != 0 {
+		t.Fatalf("window on the other display was placed %d times", states[3].applyCalls)
+	}
+	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
+		t.Fatalf("enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+	}
+}
+
+func TestTileColumnsOneShotPlacesOneWindowPerColumnInSpatialOrder(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	if err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatal(err)
+	}
+	// Ordered by minX: a (10), c (20), b (100). Visible is 200x100.
+	want := map[string]Rect{
+		"a": {0, 0, 67, 100},
+		"c": {67, 0, 67, 100},
+		"b": {134, 0, 66, 100},
+	}
+	for _, state := range states[:3] {
+		if state.frame != want[state.id] {
+			t.Errorf("%s frame %+v; want %+v", state.id, state.frame, want[state.id])
+		}
+	}
+}
+
+func TestListenerRepeatCyclesStagesPerDisplay(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	options := gridTilingOptions{rowsLimit: 3, columnsLimit: 3, states: map[int]gridState{}}
+	wantByCall := [][3]Rect{
+		{{0, 0, 200, 34}, {0, 34, 200, 33}, {0, 67, 200, 33}},
+		{{0, 0, 100, 50}, {100, 0, 100, 50}, {0, 50, 200, 50}},
+		{{0, 0, 67, 100}, {67, 0, 67, 100}, {134, 0, 66, 100}},
+		{{0, 0, 200, 34}, {0, 34, 200, 33}, {0, 67, 200, 33}},
+	}
+	for call, want := range wantByCall {
+		if err := runGrid("tile-rows", focus, displays, options); err != nil {
+			t.Fatalf("call %d: %v", call+1, err)
+		}
+		got := [3]Rect{states[0].frame, states[1].frame, states[2].frame}
+		if got != want {
+			t.Fatalf("call %d frames %+v; want %+v", call+1, got, want)
+		}
+		syncSnapshots(t, focus)
+	}
+	if options.states[0].subdivision != 1 {
+		t.Fatalf("retained stage %d after wrap; want 1", options.states[0].subdivision)
+	}
+}
+
+func TestGridStageStateIsNotSharedAcrossActions(t *testing.T) {
+	focus, displays, _ := gridFixture(t)
+	options := gridTilingOptions{rowsLimit: 3, columnsLimit: 3, states: map[int]gridState{}}
+	if err := runGrid("tile-rows", focus, displays, options); err != nil {
+		t.Fatal(err)
+	}
+	syncSnapshots(t, focus)
+	// Columns after rows is a new direction, so it starts a fresh layout at stage 1.
+	if err := runGrid("tile-columns", focus, displays, options); err != nil {
+		t.Fatal(err)
+	}
+	if options.states[0].direction != gridColumns || options.states[0].subdivision != 1 {
+		t.Fatalf("state after tile-columns = %+v", options.states[0])
+	}
+}
+
+func TestGridLimitOfOneNeverAdvances(t *testing.T) {
+	focus, displays, _ := gridFixture(t)
+	options := gridTilingOptions{rowsLimit: 1, columnsLimit: 1, states: map[int]gridState{}}
+	for call := 0; call < 3; call++ {
+		if err := runGrid("tile-rows", focus, displays, options); err != nil {
+			t.Fatal(err)
+		}
+		syncSnapshots(t, focus)
+		if options.states[0].subdivision != 1 {
+			t.Fatalf("call %d stage %d; a limit of 1 has only stage 1", call+1, options.states[0].subdivision)
+		}
+	}
+}
+
+func TestGridConstrainedWindowIsLearnedAndNotAFailure(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	capped := &cappedGridWindow{fakeWindow: &fakeWindow{state: states[0], snapshot: states[0].frame}, maxHeight: 20}
+	focus.allWindows[0] = capped
+	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatalf("a constrained placement failed the action: %v", err)
+	}
+	// The clamped window keeps 20 points; the others share the remaining 100 by balance.
+	want := [3]Rect{{0, 0, 200, 20}, {0, 20, 200, 40}, {0, 60, 200, 40}}
+	got := [3]Rect{states[0].frame, states[1].frame, states[2].frame}
+	if got != want {
+		t.Fatalf("frames %+v; want %+v", got, want)
+	}
+	if states[0].closed != 1 || states[1].closed != 1 || states[2].closed != 1 || focus.state.closed != 1 {
+		t.Fatalf("handles closed a=%d b=%d c=%d focus=%d", states[0].closed, states[1].closed, states[2].closed, focus.state.closed)
+	}
+}
+
+func TestGridPlacementFailureReportedAfterOthersApplied(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	states[1].applyErr = errors.New("window disappeared")
+	err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
+	if err == nil || !strings.Contains(err.Error(), "tile-rows placement failures") || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("error = %v; want the second window's failure", err)
+	}
+	for _, state := range states[:3] {
+		if state.applyCalls != 1 {
+			t.Errorf("%s applied %d times; the batch must continue past a failure", state.id, state.applyCalls)
+		}
+		if state.closed != 1 {
+			t.Errorf("%s closed %d times", state.id, state.closed)
+		}
+	}
+	if states[0].frame != (Rect{0, 0, 200, 34}) || states[2].frame != (Rect{0, 67, 200, 33}) {
+		t.Fatalf("other windows not placed: a=%+v c=%+v", states[0].frame, states[2].frame)
+	}
+}
+
+func TestGridPlacementFailureLeavesNoLearnedStateAndRetries(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	states[1].applyErr = errors.New("window disappeared")
+	options := gridTilingOptions{rowsLimit: 3, columnsLimit: 3, states: map[int]gridState{}}
+	_ = runGrid("tile-rows", focus, displays, options)
+	if !isUnknownFrame(options.states[0].frames[1]) {
+		t.Fatalf("failed window recorded as %+v; want unknown", options.states[0].frames[1])
+	}
+	syncSnapshots(t, focus)
+	// The failed window's snapshot is its old frame, so the next run reapplies the stage.
+	if err := runGrid("tile-rows", focus, displays, options); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if options.states[0].subdivision != 1 {
+		t.Fatalf("stage %d after a failed run; a failure must not advance the cycle", options.states[0].subdivision)
+	}
+}
+
+func TestGridFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
+	focus, displays, _ := gridFixture(t)
+	focus.state.bundleID, focus.state.bundleAvailable = "com.example.focus", true
+	displayCalls := 0
+	err := performMultiWindowActionWithGrid("tile-columns", []string{"com.example.focus"}, defaultCascadeDelta, screenEdgeGaps{},
+		func() (historyWindow, error) { return focus, nil },
+		func() ([]Display, int, error) {
+			displayCalls++
+			return displays, 0, nil
+		}, nil, gridTilingOptions{})
+	if err == nil || !strings.Contains(err.Error(), "com.example.focus") {
+		t.Fatalf("expected focused-app exclusion, got %v", err)
+	}
+	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
+		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
+	}
+}
+
+func TestGridNoEligibleWindowsIsErrorAndClosesHandles(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	focus.allWindows = focus.allWindows[3:]
+	err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
+	if err == nil || !strings.Contains(err.Error(), "tile-rows found no eligible windows") {
+		t.Fatalf("error = %v", err)
+	}
+	if states[3].applyCalls != 0 || states[3].closed != 1 || focus.state.closed != 1 {
+		t.Fatalf("elsewhere window applies=%d closed=%d focus closed=%d", states[3].applyCalls, states[3].closed, focus.state.closed)
+	}
+}
+
+func TestGridEnumerationErrorIsPropagated(t *testing.T) {
+	focus, displays, _ := gridFixture(t)
+	focus.allWindowsErr = errors.New("window server unavailable")
+	err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
+	if err == nil || !strings.Contains(err.Error(), "window server unavailable") || focus.state.closed != 1 {
+		t.Fatalf("enumeration error = %v closed=%d", err, focus.state.closed)
+	}
+}
+
+func TestGridRequiresAllApplicationProvider(t *testing.T) {
+	focus, displays, _ := gridFixture(t)
+	err := performMultiWindowActionWithGrid("tile-rows", nil, defaultCascadeDelta, screenEdgeGaps{},
+		func() (historyWindow, error) { return plainWindow{focus}, nil },
+		func() ([]Display, int, error) { return displays, 0, nil }, nil, gridTilingOptions{})
+	if err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration") {
+		t.Fatalf("provider error = %v", err)
+	}
+}
+
+func TestGridListenerRoutingRetainsStagesAndSurvivesReload(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	s := newActionSession(DefaultSettings())
+	s.open = func() (historyWindow, error) { return focus, nil }
+	s.displays = func() ([]Display, int, error) { return displays, 0, nil }
+	s.activeAppArrangement = s.arrangeMultiWindow
+	defer s.Close()
+	if err := s.Perform("tile-rows"); err != nil {
+		t.Fatal(err)
+	}
+	syncSnapshots(t, focus)
+	s.UpdateSettings(DefaultSettings())
+	if err := s.Perform("tile-rows"); err != nil {
+		t.Fatal(err)
+	}
+	if states[0].frame != (Rect{0, 0, 100, 50}) {
+		t.Fatalf("second listener repeat a=%+v; want stage 2 retained across a settings reload", states[0].frame)
+	}
+	if s.gridStates[0].subdivision != 2 {
+		t.Fatalf("retained subdivision %d; want 2", s.gridStates[0].subdivision)
+	}
+}
+
+func TestGridListenerLimitsComeFromSettings(t *testing.T) {
+	s := newActionSession(DefaultSettings())
+	if s.tileRowsMaxWindows != 3 || s.tileColumnsMaxWindows != 3 {
+		t.Fatalf("default limits rows=%d columns=%d; want 3", s.tileRowsMaxWindows, s.tileColumnsMaxWindows)
+	}
+	settings := DefaultSettings()
+	settings.TileRowsMaxWindows, settings.TileColumnsMaxWindows = 2, 4
+	s = newActionSession(settings)
+	if got := s.gridOptions(); got.rowsLimit != 2 || got.columnsLimit != 4 || got.states == nil {
+		t.Fatalf("gridOptions() = %+v", got)
+	}
+}
+
+func TestTileRowsAndColumnsAreCatalogueMultiWindowActions(t *testing.T) {
+	for _, action := range []string{"tile-rows", "tile-columns"} {
+		if !IsAction(action) {
+			t.Fatalf("%s missing from action catalogue", action)
+		}
+		if _, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, action); err == nil {
+			t.Fatalf("single-window placement accepted %s", action)
+		}
+		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}}); err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+			t.Fatalf("%s cycle err=%v", action, err)
+		}
+	}
+	s := newActionSession(DefaultSettings())
+	var got []string
+	s.activeAppArrangement = func(action string, _ []string, _ float64, _ screenEdgeGaps) error {
+		got = append(got, action)
+		return nil
+	}
+	for _, action := range []string{"tile-rows", "tile-columns"} {
+		if err := s.Perform(action); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+	if !reflect.DeepEqual(got, []string{"tile-rows", "tile-columns"}) {
+		t.Fatalf("listener routed %v", got)
+	}
+}

@@ -124,6 +124,12 @@
     "thirdsAndFourthsAcrossDisplays": {
       "int": 1
     },
+    "tileColumnsMaxWindows": {
+      "int": 4
+    },
+    "tileRowsMaxWindows": {
+      "int": 2
+    },
     "traverseSingleScreen": {
       "int": 1
     },

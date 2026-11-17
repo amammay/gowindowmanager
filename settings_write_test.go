@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "autoMaximize", "screensOrderedByX", "moveFixedSizeToEdge", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "autoMaximize", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 46 {
-		t.Errorf("encoded settings have %d keys; want 46: %s", len(keys), data)
+	if len(keys) != 48 {
+		t.Errorf("encoded settings have %d keys; want 48: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -639,4 +639,58 @@ func withMoveFixedSizeToEdge(v int) SettingsSnapshot {
 	s := DefaultSettings()
 	s.MoveFixedSizeToEdge = v
 	return s
+}
+
+func TestTileMaxWindowsDecode(t *testing.T) {
+	defaults := decodeBytes(t, []byte(`{"version":1}`))
+	if defaults.TileRowsMaxWindows != 3 || defaults.TileColumnsMaxWindows != 3 {
+		t.Fatalf("omitted tile limits rows=%d columns=%d; want 3", defaults.TileRowsMaxWindows, defaults.TileColumnsMaxWindows)
+	}
+	tests := []struct {
+		json               string
+		wantRows, wantCols int
+	}{
+		{`{"version":1,"tileRowsMaxWindows":2,"tileColumnsMaxWindows":4}`, 2, 4},
+		{`{"version":1,"tileRowsMaxWindows":0,"tileColumnsMaxWindows":-5}`, 1, 1},
+		{`{"version":1,"tileRowsMaxWindows":1}`, 1, 3},
+	}
+	for _, tc := range tests {
+		got := decodeBytes(t, []byte(tc.json))
+		if got.TileRowsMaxWindows != tc.wantRows || got.TileColumnsMaxWindows != tc.wantCols {
+			t.Errorf("DecodeSettings(%s) rows=%d columns=%d; want %d and %d", tc.json, got.TileRowsMaxWindows, got.TileColumnsMaxWindows, tc.wantRows, tc.wantCols)
+		}
+	}
+	rejected := []string{
+		`{"version":1,"tileRowsMaxWindows":null}`,
+		`{"version":1,"tileColumnsMaxWindows":null}`,
+		`{"version":1,"tileRowsMaxWindows":1.5}`,
+		`{"version":1,"tileColumnsMaxWindows":2.0}`,
+		`{"version":1,"tileRowsMaxWindows":"2"}`,
+		`{"tileRowsMaxWindows":2}`,
+		`{"tileColumnsMaxWindows":2}`,
+	}
+	for _, doc := range rejected {
+		_, err := DecodeSettings(strings.NewReader(doc))
+		if err == nil || !(strings.Contains(err.Error(), "tileRowsMaxWindows") || strings.Contains(err.Error(), "tileColumnsMaxWindows")) {
+			t.Errorf("DecodeSettings(%s) err=%v; want rejection naming the key", doc, err)
+		}
+	}
+}
+
+func TestTileMaxWindowsEncodeRoundTrip(t *testing.T) {
+	s := DefaultSettings()
+	s.TileRowsMaxWindows, s.TileColumnsMaxWindows = 5, 2
+	data := mustEncode(t, s)
+	if !strings.Contains(string(data), `"tileRowsMaxWindows": 5`) || !strings.Contains(string(data), `"tileColumnsMaxWindows": 2`) {
+		t.Fatalf("encoded settings omit tile limits:\n%s", data)
+	}
+	got := decodeBytes(t, data)
+	if got.TileRowsMaxWindows != 5 || got.TileColumnsMaxWindows != 2 {
+		t.Fatalf("round trip rows=%d columns=%d", got.TileRowsMaxWindows, got.TileColumnsMaxWindows)
+	}
+	zero := DefaultSettings()
+	zero.TileRowsMaxWindows = 0
+	if got := decodeBytes(t, mustEncode(t, zero)).TileRowsMaxWindows; got != 1 {
+		t.Fatalf("zero tile limit encoded as %d; want clamp to 1", got)
+	}
 }

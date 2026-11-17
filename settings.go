@@ -144,6 +144,12 @@ type SettingsSnapshot struct {
 	// EdgeAlignment: 1=edgesAndCorners (the default), 2=corners, 3=centered and
 	// 4=leadingCorner. Zero selects the default. It is versioned-only.
 	MoveFixedSizeToEdge int `json:"moveFixedSizeToEdge"`
+	// TileRowsMaxWindows and TileColumnsMaxWindows limit the windows per group
+	// for tile-rows and tile-columns, which cycle through the stages of
+	// subdivisions up to the limit. They default to 3; as upstream's
+	// PositiveIntDefault, a value below 1 is raised to 1. They are versioned-only.
+	TileRowsMaxWindows    int `json:"tileRowsMaxWindows"`
+	TileColumnsMaxWindows int `json:"tileColumnsMaxWindows"`
 	// DisabledApps lists bundle identifiers excluded from focused-window
 	// one-shot and keyboard actions. An empty list disables no applications.
 	DisabledApps []string `json:"disabledApps"`
@@ -210,6 +216,8 @@ func DefaultSettings() SettingsSnapshot {
 		ScreenEdgeGapTopNotch:     -1,
 		ScreensOrderedByX:         screenOrderingYThenMinX,
 		MoveFixedSizeToEdge:       int(defaultEdgeAlignment),
+		TileRowsMaxWindows:        defaultTileMaxWindows,
+		TileColumnsMaxWindows:     defaultTileMaxWindows,
 		DisabledApps:              []string{},
 	}
 }
@@ -250,6 +258,8 @@ type settingsDocument struct {
 	AutoMaximize                     json.RawMessage `json:"autoMaximize"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              json.RawMessage `json:"moveFixedSizeToEdge"`
+	TileRowsMaxWindows               json.RawMessage `json:"tileRowsMaxWindows"`
+	TileColumnsMaxWindows            json.RawMessage `json:"tileColumnsMaxWindows"`
 	ScreenEdgeGapTop                 json.RawMessage `json:"screenEdgeGapTop"`
 	ScreenEdgeGapBottom              json.RawMessage `json:"screenEdgeGapBottom"`
 	ScreenEdgeGapLeft                json.RawMessage `json:"screenEdgeGapLeft"`
@@ -563,6 +573,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid moveFixedSizeToEdge: %w", err)
 		}
 	}
+	if len(doc.TileRowsMaxWindows) > 0 {
+		value, err := decodePositiveInt("tileRowsMaxWindows", doc.TileRowsMaxWindows)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TileRowsMaxWindows = value
+	}
+	if len(doc.TileColumnsMaxWindows) > 0 {
+		value, err := decodePositiveInt("tileColumnsMaxWindows", doc.TileColumnsMaxWindows)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TileColumnsMaxWindows = value
+	}
 	for _, gap := range []struct {
 		name  string
 		raw   json.RawMessage
@@ -634,6 +658,23 @@ func decodeBool(name string, raw json.RawMessage) (bool, error) {
 	var value bool
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return false, fmt.Errorf("invalid %s: %w", name, err)
+	}
+	return value, nil
+}
+
+// defaultTileMaxWindows is the default tileRowsMaxWindows and
+// tileColumnsMaxWindows value, as upstream's PositiveIntDefault.
+const defaultTileMaxWindows = 3
+
+// decodePositiveInt requires a JSON integer. Explicit null, fractions and other
+// non-integer values are rejected naming the key; omitting the key selects the default.
+func decodePositiveInt(name string, raw json.RawMessage) (int, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return 0, fmt.Errorf("%s must be an integer", name)
+	}
+	var value int
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return 0, fmt.Errorf("invalid %s: %w", name, err)
 	}
 	return value, nil
 }
@@ -761,6 +802,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("moveFixedSizeToEdge must be one of 1 (edgesAndCorners), 2 (corners), 3 (centered), or 4 (leadingCorner); got %d", settings.MoveFixedSizeToEdge)
 	}
+	// As upstream's PositiveIntDefault, values below 1 are raised to 1.
+	settings.TileRowsMaxWindows = max(1, settings.TileRowsMaxWindows)
+	settings.TileColumnsMaxWindows = max(1, settings.TileColumnsMaxWindows)
 	// Deliberate difference from upstream, which falls back to horizontal for an
 	// unknown value: unknown values are rejected here, like screensOrderedByX.
 	switch settings.CornerCycleExpansionAxis {
