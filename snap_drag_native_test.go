@@ -428,6 +428,30 @@ func TestSnapControllerSyncStartsStopsWithoutRestarting(t *testing.T) {
 	}
 }
 
+func TestSnapControllerDeliversAnimationMouseDownWithSnappingOff(t *testing.T) {
+	tap := &fakeSnapTap{}
+	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
+	downs := 0
+	c.onMouseDown = func() { downs++ }
+	settings := snapSettings(func(s *SettingsSnapshot) {
+		s.WindowSnapping = false
+		s.ExperimentalWindowAnimations = true
+		s.MissionControlDragging = false
+	})
+	if err := c.Sync(settings); err != nil {
+		t.Fatal(err)
+	}
+	tap.events = []snapDragEvent{{Kind: snapDragDown}}
+	c.Poll()
+	if tap.starts != 1 || tap.lastStart.Filter || downs != 1 || tap.hits != 0 {
+		t.Fatalf("starts=%d filter=%v downs=%d drag lookups=%d", tap.starts, tap.lastStart.Filter, downs, tap.hits)
+	}
+	settings.ExperimentalWindowAnimations = false
+	if err := c.Sync(settings); err != nil || tap.stops != 1 {
+		t.Fatalf("disabling animation: stops=%d err=%v", tap.stops, err)
+	}
+}
+
 func TestSnapControllerStartFailureLeavesTapStopped(t *testing.T) {
 	tap := &fakeSnapTap{startErr: errors.New("no input monitoring")}
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)

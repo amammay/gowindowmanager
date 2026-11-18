@@ -224,6 +224,19 @@ type actionSession struct {
 	// native panel. showSizeWarning is the showMinimumWindowSizeWarning setting.
 	sizeWarning     sizeWarningNative
 	showSizeWarning bool
+	// experimentalWindowAnimations is the setting of that name, and
+	// directAnimationNativeResizeApps lists the applications that resize themselves.
+	// animator glides placements to their target; it is nil for one-shot commands and
+	// for sessions without a window animator, which keeps every placement immediate.
+	experimentalWindowAnimations    bool
+	directAnimationNativeResizeApps []string
+	animator                        *windowAnimator
+	// animationAccessibility reports Reduce Motion, VoiceOver or Switch Control, which
+	// turn animation off as upstream's WindowAnimator.enabled does. Nil reports none.
+	animationAccessibility func() bool
+	// separateSpaces reports whether displays have separate Spaces, which decides
+	// whether an animated placement stays on its screen. Nil reports combined Spaces.
+	separateSpaces func() bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -262,6 +275,8 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		horizontalSplitPercent:          settings.HorizontalSplitRatio,
 		verticalSplitPercent:            settings.VerticalSplitRatio,
 		cooperativeCornerResize:         settings.CooperativeCornerResize,
+		experimentalWindowAnimations:    settings.ExperimentalWindowAnimations,
+		directAnimationNativeResizeApps: settings.DirectAnimationNativeResizeApps,
 		edgeGaps:                        screenEdgeGapsFromSettings(settings),
 		gapSize:                         settings.GapSize,
 		skipGapTopEdge:                  settings.SkipGapTopEdge,
@@ -312,6 +327,9 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.sideRatios = s.sideRatios
 	updated.cooperativeWindows = s.cooperativeWindows
 	updated.sizeWarning = s.sizeWarning
+	updated.animator = s.animator
+	updated.animationAccessibility = s.animationAccessibility
+	updated.separateSpaces = s.separateSpaces
 	*s = *updated
 }
 
@@ -324,6 +342,10 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 // windows, so no window is exempt from the reservation (actedOn is nil). The
 // Todo window is excluded from the candidates whenever the todo setting is on.
 func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
+	// Batch placements are synchronous and can overwrite the animated window.
+	if s.animator != nil {
+		s.animator.Cancel()
+	}
 	getDisplays := s.displays
 	var exclude windowExclusion
 	gaps.Todo = todoReservation{}
@@ -462,6 +484,9 @@ func (s *actionSession) Close() {
 		state.window.Close()
 	}
 	s.states = nil
+	if s.animator != nil {
+		s.animator.Close()
+	}
 }
 
 func sameFrame(a, b Rect) bool {
@@ -572,11 +597,11 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		state = s.states[idx]
 		defer w.Close()
 	} else {
-		state = &historyState{window: w, restoreFrame: w.Frame(), cycleSizes: s.selectedCycleSizes}
+		state = &historyState{window: w, restoreFrame: s.frameOf(w), cycleSizes: s.selectedCycleSizes}
 	}
 	working := *state
 	state = &working
-	frame := w.Frame()
+	frame := s.frameOf(w)
 	// The last action is read before a move the window made on its own clears it.
 	coopLast := s.cooperativeLastAction(state, idx, frame)
 	fractions := cycleSizeFractions(s.selectedCycleSizes)
@@ -917,12 +942,30 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	// warning compares the achieved frame with, as upstream's calcResult.rect is.
 	requested := target
 	var applyErr error
+	var settledFrame Rect
+	var settled, historyRecorded bool
+	onSettlement := func(actual Rect) {
+		if !winAnimValid(actual) {
+			return
+		}
+		settledFrame, settled = actual, true
+		if historyRecorded {
+			state.lastFrame = actual
+		}
+	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
 	if coop.planned() {
+		if s.animator != nil {
+			s.animator.Cancel()
+		}
 		target, applyErr = coop.run()
 		achieved = target
+	} else if s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement) {
+		// The animator moves the window. The destination is recorded as the window's frame.
+		achieved = target
 	} else {
+		s.cancelAnimationFor(w)
 		achieved, applyErr = writeAchievedFrame(w, target)
 		if applyErr != nil {
 			// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
@@ -970,6 +1013,10 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		target = coop.focusedNow()
 	}
 	state.lastFrame = target
+	if settled {
+		state.lastFrame = settledFrame
+	}
+	historyRecorded = true
 	state.cycleSizes = s.selectedCycleSizes
 	state.constrainedFrame = Rect{}
 	state.constrainedValid = false

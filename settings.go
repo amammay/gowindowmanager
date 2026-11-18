@@ -461,6 +461,23 @@ type SettingsSnapshot struct {
 	// identifiers whose windows are looked up system-wide when SystemWideMouseDown
 	// is notSet. It defaults to upstream's two identifiers. It is versioned-only.
 	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
+	// ExperimentalWindowAnimations is upstream's experimentalWindowAnimations. When
+	// on, placements the listener makes glide to their target through the window
+	// animator (window_animator.go) instead of being written at once. It is off by
+	// default, and animation stays off while cooperative corner resize, Reduce
+	// Motion, VoiceOver or Switch Control is on, as upstream's WindowAnimator.enabled
+	// does. It is versioned-only.
+	ExperimentalWindowAnimations bool `json:"experimentalWindowAnimations"`
+	// FootprintAnimationDurationMultiplier is upstream's footprintAnimationDurationMultiplier,
+	// which scales the duration of the drag-snap preview's geometry animation. It is
+	// finite and non-negative, and defaults to 0. The geometry animation is not
+	// ported; the value is kept and round-trips. It is versioned-only.
+	FootprintAnimationDurationMultiplier float64 `json:"footprintAnimationDurationMultiplier"`
+	// DirectAnimationNativeResizeApps is upstream's directAnimationNativeResizeApps: the
+	// bundle identifiers of applications that apply their own resize, such as IINA, which
+	// the animator resizes once and then aligns. It defaults to upstream's set and may be
+	// empty. It is versioned-only.
+	DirectAnimationNativeResizeApps []string `json:"directAnimationNativeResizeApps"`
 }
 
 // footprintColor is upstream's CodableColor: the fill's red, green, blue and
@@ -549,7 +566,14 @@ func DefaultSettings() SettingsSnapshot {
 		FootprintFade:                                  true,
 		BlurAppearance:                                 blurAppearanceSystem,
 		SystemWideMouseDownApps:                        defaultSystemWideMouseDownApps(),
+		DirectAnimationNativeResizeApps:                defaultDirectAnimationNativeResizeApps(),
 	}
+}
+
+// defaultDirectAnimationNativeResizeApps is upstream's directAnimationNativeResizeApps
+// default. Each call returns a new slice.
+func defaultDirectAnimationNativeResizeApps() []string {
+	return []string{"com.colliderli.iina"}
 }
 
 // defaultSystemWideMouseDownApps is upstream's systemWideMouseDownApps default. It
@@ -695,6 +719,9 @@ type settingsDocument struct {
 	BlurAppearance                                 json.RawMessage `json:"blurAppearance"`
 	SystemWideMouseDown                            json.RawMessage `json:"systemWideMouseDown"`
 	SystemWideMouseDownApps                        json.RawMessage `json:"systemWideMouseDownApps"`
+	ExperimentalWindowAnimations                   json.RawMessage `json:"experimentalWindowAnimations"`
+	FootprintAnimationDurationMultiplier           json.RawMessage `json:"footprintAnimationDurationMultiplier"`
+	DirectAnimationNativeResizeApps                json.RawMessage `json:"directAnimationNativeResizeApps"`
 }
 
 type legacySettingsValues struct {
@@ -1108,6 +1135,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.GapSize = value
 	}
+	if len(doc.FootprintAnimationDurationMultiplier) > 0 {
+		value, err := decodeNumber("footprintAnimationDurationMultiplier", doc.FootprintAnimationDurationMultiplier)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.FootprintAnimationDurationMultiplier = value
+	}
 	for _, flag := range []struct {
 		name  string
 		raw   json.RawMessage
@@ -1284,6 +1318,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"launchOnLogin", doc.LaunchOnLogin, &settings.LaunchOnLogin},
 		{"hideMenubarIcon", doc.HideMenubarIcon, &settings.HideMenubarIcon},
 		{"relaunchOpensMenu", doc.RelaunchOpensMenu, &settings.RelaunchOpensMenu},
+		{"experimentalWindowAnimations", doc.ExperimentalWindowAnimations, &settings.ExperimentalWindowAnimations},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)
@@ -1395,6 +1430,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.SystemWideMouseDownApps = value
+	}
+	if len(doc.DirectAnimationNativeResizeApps) > 0 {
+		value, err := decodeBundleIDList("directAnimationNativeResizeApps", doc.DirectAnimationNativeResizeApps)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.DirectAnimationNativeResizeApps = value
 	}
 	return validateSettings(settings)
 }
@@ -1795,6 +1837,11 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.SystemWideMouseDownApps = systemWideApps
+	animationApps, err := validateBundleIDList("directAnimationNativeResizeApps", settings.DirectAnimationNativeResizeApps)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.DirectAnimationNativeResizeApps = animationApps
 	if settings.SystemWideMouseDown != nil {
 		value := *settings.SystemWideMouseDown
 		settings.SystemWideMouseDown = &value
@@ -1843,7 +1890,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}, {"stageSize", settings.StageSize}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}, {"stageSize", settings.StageSize}, {"footprintAnimationDurationMultiplier", settings.FootprintAnimationDurationMultiplier}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
@@ -1852,6 +1899,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	// but a negative step here would invert larger-width and smaller-width.
 	if settings.WidthStepSize < 0 {
 		return SettingsSnapshot{}, fmt.Errorf("widthStepSize must not be negative")
+	}
+	if settings.FootprintAnimationDurationMultiplier < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("footprintAnimationDurationMultiplier must not be negative")
 	}
 	if settings.CascadeAllDeltaSize < 0 {
 		return SettingsSnapshot{}, fmt.Errorf("cascadeAllDeltaSize must not be negative")

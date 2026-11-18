@@ -223,14 +223,17 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"landscapeSnapAreas":                             s.LandscapeSnapAreas,
 		"portraitSnapAreas":                              s.PortraitSnapAreas,
 		// Upstream stores the effective values, which depend on footprintBlur when unset.
-		"footprintAlpha":          effectiveFootprintAlpha(s, s.FootprintBlur),
-		"footprintBorderWidth":    effectiveFootprintBorderWidth(s, s.FootprintBlur),
-		"footprintColor":          s.FootprintColor,
-		"footprintFade":           s.FootprintFade,
-		"footprintBlur":           s.FootprintBlur,
-		"blurAppearance":          s.BlurAppearance,
-		"systemWideMouseDown":     s.SystemWideMouseDown,
-		"systemWideMouseDownApps": s.SystemWideMouseDownApps,
+		"footprintAlpha":                       effectiveFootprintAlpha(s, s.FootprintBlur),
+		"footprintBorderWidth":                 effectiveFootprintBorderWidth(s, s.FootprintBlur),
+		"footprintColor":                       s.FootprintColor,
+		"footprintFade":                        s.FootprintFade,
+		"footprintBlur":                        s.FootprintBlur,
+		"blurAppearance":                       s.BlurAppearance,
+		"systemWideMouseDown":                  s.SystemWideMouseDown,
+		"systemWideMouseDownApps":              s.SystemWideMouseDownApps,
+		"experimentalWindowAnimations":         s.ExperimentalWindowAnimations,
+		"footprintAnimationDurationMultiplier": s.FootprintAnimationDurationMultiplier,
+		"directAnimationNativeResizeApps":      s.DirectAnimationNativeResizeApps,
 	}
 }
 

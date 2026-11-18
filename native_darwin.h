@@ -376,6 +376,26 @@ int rg_pid_bundle_id(int processID, char *bundleID, int bundleIDLen, bool *avail
 // the activation policy does for the application that became frontmost. Returns 0 on
 // success and -1 otherwise, with the reason in err.
 int rg_enhanced_ui_set(int processID, bool enabled, char *err, int errlen);
+// Window animation element. The raw calls take a retained window handle, as
+// rg_focused_open returns one, and return the AXError of the call (0 on success).
+// rg_window_geometry_read reads the position and size, in one call when the application
+// supports it. rg_window_position_read and rg_window_size_read read one each. The writes
+// do not verify the result. rg_window_fullscreen_read reads AXFullScreen, false unless the
+// read is a boolean. rg_window_set_timeout sets the messaging timeout in seconds.
+// rg_window_adjust_begin opens the Enhanced UI bracket of the window's application, as
+// upstream's beginAnimatedAdjustment does, and returns its scope, which
+// rg_window_adjust_end closes; restoreAfter decides whether Enhanced UI is written back.
+int rg_window_position_read(void *handle, double *x, double *y);
+int rg_window_size_read(void *handle, double *w, double *h);
+int rg_window_geometry_read(void *handle, RGRect *out);
+int rg_window_write_position(void *handle, double x, double y);
+int rg_window_write_size(void *handle, double w, double h);
+int rg_window_fullscreen_read(void *handle, bool *fullScreen);
+void rg_window_set_timeout(void *handle, double seconds);
+void *rg_window_adjust_begin(void *handle, bool restoreAfter);
+void rg_window_adjust_end(void *scope);
+// rg_reduce_motion_enabled reports the Reduce Motion display setting.
+bool rg_reduce_motion_enabled(void);
 // rg_builtin_assistive_enabled returns 1 when VoiceOver or Switch Control is enabled.
 int rg_builtin_assistive_enabled(void);
 // rg_footprint_window_id writes the window number of the drag-snap overlay and returns 1,

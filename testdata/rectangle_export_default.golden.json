@@ -67,6 +67,9 @@
     "cyclingOverlapOffsetSize": {
       "float": 11
     },
+    "directAnimationNativeResizeApps": {
+      "string": "[\"com.colliderli.iina\"]"
+    },
     "disabledApps": {
       "string": "[]"
     },
@@ -88,8 +91,14 @@
     "enhancedUI": {
       "int": 4
     },
+    "experimentalWindowAnimations": {
+      "bool": false
+    },
     "footprintAlpha": {
       "double": 0.3
+    },
+    "footprintAnimationDurationMultiplier": {
+      "float": 0
     },
     "footprintBlur": {
       "bool": false

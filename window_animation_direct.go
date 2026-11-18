@@ -177,6 +177,9 @@ type winAnimAnimateRequest struct {
 	ResizeOnly bool
 	// ReleasedSnap waits for WindowServer to settle, then animates from the frame it reports.
 	ReleasedSnap bool
+	// ReleasedSnapFallback places the window immediately when a released snap cannot animate.
+	// Nil completes with a null frame.
+	ReleasedSnapFallback func() Rect
 	// Placement places the window at the end of the motion. Nil moves it directly.
 	Placement *winAnimPlacement
 	// Profile is the standard or keyboard profile.
@@ -722,6 +725,13 @@ func (c *winAnimDirect) animate(element winAnimElement, req winAnimAnimateReques
 	}
 
 	if req.ReleasedSnap && !req.ResizeOnly {
+		fallback := func() {
+			frame := winAnimNullFrame
+			if req.ReleasedSnapFallback != nil {
+				frame = req.ReleasedSnapFallback()
+			}
+			completion(frame)
+		}
 		c.window = element
 		c.lastEnvironmentCheck = c.clock()
 		c.pendingRelease = &winAnimPendingRelease{
@@ -734,13 +744,13 @@ func (c *winAnimDirect) animate(element winAnimElement, req winAnimAnimateReques
 				// Native display adjustments can replay old geometry during direct
 				// motion. Let the caller place a cross-display snap normally.
 				if c.crossesDisplays != nil && c.crossesDisplays(origin, req.To) {
-					completion(winAnimNullFrame)
+					fallback()
 					return
 				}
 				c.startAnimation(element, &origin, req.To, duration, req.ResizeOnly, req.Placement,
 					req.Profile, offset, curve, completion)
 			},
-			fallback: func() { completion(winAnimNullFrame) },
+			fallback: fallback,
 		}
 		c.startDriving()
 		c.advance(c.clock(), nil)

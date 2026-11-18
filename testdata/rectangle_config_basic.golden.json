@@ -292,5 +292,10 @@
   "systemWideMouseDownApps": [
     "com.microsoft.teams2",
     "org.languagetool.desktop"
+  ],
+  "experimentalWindowAnimations": false,
+  "footprintAnimationDurationMultiplier": 0,
+  "directAnimationNativeResizeApps": [
+    "com.colliderli.iina"
   ]
 }

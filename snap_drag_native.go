@@ -182,6 +182,10 @@ type snapDragController struct {
 	// footprintSettings are the footprint settings of the latest Sync. Each show
 	// builds its presentation from them and the display's accessibility flags.
 	footprintSettings SettingsSnapshot
+	snapping          bool
+	// onMouseDown, when set, is called for each left mouse-down the tap delivers, so the
+	// window animator can cancel a motion the user grabs.
+	onMouseDown func()
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
@@ -208,8 +212,7 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 	return c
 }
 
-// Sync applies settings. It starts the tap while windowSnapping is on and stops
-// it when not. The machine keeps any gesture in progress, and only its config
+// Sync applies settings. The tap serves drag snapping and animation cancellation. The machine keeps any gesture in progress, and only its config
 // changes. A start failure is returned and leaves the tap stopped.
 func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.machine.SetConfig(snapDragConfigFrom(s))
@@ -218,13 +221,17 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.fullIgnoreBundleIds = s.FullIgnoreBundleIds
 	c.footprintSettings = s
 	c.cursor = cursorLookupOptionsFor(s)
-	if !s.WindowSnapping {
+	snapping := s.WindowSnapping
+	if !snapping && !(s.ExperimentalWindowAnimations && c.onMouseDown != nil) {
 		c.Stop()
 		return nil
 	}
-	mc := snapMissionControlFor(s)
+	mc := snapMissionControl{}
+	if snapping {
+		mc = snapMissionControlFor(s)
+	}
 	if c.started {
-		if mc == c.mc {
+		if mc == c.mc && snapping == c.snapping {
 			return nil
 		}
 		// The tap's mode or filter parameters changed, so it is installed again.
@@ -235,6 +242,7 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 		return err
 	}
 	c.started = true
+	c.snapping = snapping
 	c.mc = mc
 	return nil
 }
@@ -278,7 +286,8 @@ func (c *snapDragController) Poll() {
 	if len(events) == 0 {
 		return
 	}
-	if c.suppressed() {
+	if !c.snapping || c.suppressed() {
+		c.notifyMouseDowns(events)
 		c.machine.Reset()
 		c.releaseUnreferenced()
 		return
@@ -286,14 +295,24 @@ func (c *snapDragController) Poll() {
 	if hasSnapDragDown(events) {
 		c.refreshFullScreenGate()
 		if c.machine.fullScreenGate.suspendsListening {
+			c.notifyMouseDowns(events)
 			c.machine.Reset()
 			c.releaseUnreferenced()
 			return
 		}
 	}
 	for _, ev := range coalesceSnapDragEvents(events) {
+		if ev.Kind == snapDragDown && c.onMouseDown != nil {
+			c.onMouseDown()
+		}
 		c.machine.Handle(ev)
 		c.releaseUnreferenced()
+	}
+}
+
+func (c *snapDragController) notifyMouseDowns(events []snapDragEvent) {
+	if c.onMouseDown != nil && hasSnapDragDown(events) {
+		c.onMouseDown()
 	}
 }
 
