@@ -163,6 +163,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"subsequentExecutionMode": s.SubsequentExecutionMode,
 		"selectedCycleSizes":      s.SelectedCycleSizes,
 		"disabledApps":            s.DisabledApps,
+		"fullIgnoreBundleIds":     s.FullIgnoreBundleIds,
 
 		"doubleClickTitleBar":            s.DoubleClickTitleBar,
 		"doubleClickTitleBarRestore":     s.DoubleClickTitleBarRestore,
@@ -183,6 +184,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"todoSidebarSide":      int(s.TodoSidebarSide),
 
 		"windowSnapping":              s.WindowSnapping,
+		"obtainWindowOnClick":         s.ObtainWindowOnClick,
+		"hapticFeedbackOnSnap":        s.HapticFeedbackOnSnap,
 		"snapEdgeMarginTop":           s.SnapEdgeMarginTop,
 		"snapEdgeMarginBottom":        s.SnapEdgeMarginBottom,
 		"snapEdgeMarginLeft":          s.SnapEdgeMarginLeft,
@@ -238,6 +241,14 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 				return nil, fmt.Errorf("unknown subsequentExecutionMode %q", v)
 			}
 			return map[string]any{"int": n}, nil
+		}
+	case rectBundleIDList:
+		if v, ok := field.([]string); ok {
+			encoded, err := compactRectangleArray(v)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"string": encoded}, nil
 		}
 	case rectDisabledApps:
 		if v, ok := field.([]string); ok {
@@ -308,10 +319,16 @@ func rectangleFootprintColorJSON(c footprintColor) (string, error) {
 func compactRectangleStrings(values []string) (string, error) {
 	sorted := append([]string{}, values...)
 	sort.Strings(sorted)
+	return compactRectangleArray(sorted)
+}
+
+// compactRectangleArray returns a compact JSON array of the strings in the
+// given order, as Rectangle stores an upstream array such as fullIgnoreBundleIds.
+func compactRectangleArray(values []string) (string, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(sorted); err != nil {
+	if err := enc.Encode(values); err != nil {
 		return "", err
 	}
 	return strings.TrimSuffix(buf.String(), "\n"), nil

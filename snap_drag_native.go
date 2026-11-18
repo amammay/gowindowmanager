@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 )
 
 // This file wires the drag-to-snap machine (snap_drag.go) to the listener. A
@@ -36,7 +37,6 @@ import (
 // Not ported in this slice, each with a TODO where the code would sit:
 //   - the blur, animation, fade and blurAppearance of upstream's footprint, which
 //     the footprint settings reach only without blur;
-//   - upstream's fullIgnoreBundleIds;
 //   - the event window ID lookup. The window is found by the point, as the title
 //     bar lookup does, and the event's window ID is recorded but not used.
 
@@ -183,6 +183,11 @@ type snapDragController struct {
 	// the setting that pauses listening for a disabled frontmost application.
 	opts              snapAreaOptions
 	ignoreDragSnapToo bool
+	// fullIgnoreBundleIds are the prefixes that pause listening for a disabled
+	// frontmost application when ignoreDragSnapToo is off.
+	fullIgnoreBundleIds []string
+	// haptic plays the alignment haptic. It is the native call, or a fake in tests.
+	haptic func()
 	// draggedTodo is true when the window under the latest lookup is the Todo
 	// window, which the Todo exception of the resolver needs.
 	draggedTodo bool
@@ -207,8 +212,9 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		opts:           defaultSnapAreaOptions(),
 		footprint:      newSnapFootprintNative(),
 		footprintStyle: snapFootprintStyleFor(DefaultSettings()),
+		haptic:         hapticAlignment,
 	}
-	c.machine = newSnapDragMachine(snapDragConfig{}, snapDragDeps{
+	c.machine = newSnapDragMachine(snapDragConfigFrom(DefaultSettings()), snapDragDeps{
 		Native:  snapDragEnv{c: c},
 		History: snapDragHistoryEnv{c: c},
 		Sink:    c,
@@ -225,6 +231,7 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.machine.SetConfig(snapDragConfigFrom(s))
 	c.opts = snapAreaOptionsFor(s)
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
+	c.fullIgnoreBundleIds = s.FullIgnoreBundleIds
 	c.footprintStyle = snapFootprintStyleFor(s)
 	if !s.WindowSnapping {
 		c.Stop()
@@ -297,16 +304,46 @@ func (c *snapDragController) Poll() {
 	}
 }
 
-// suppressed reports whether listening is paused: IgnoreDragSnapToo is on and
-// the frontmost application is in disabledApps. The frontmost application is read
-// only when there are events to decide about.
-// TODO: upstream's fullIgnoreBundleIds, which pauses listening for a second list.
+// suppressed reports whether listening is paused for the frontmost application.
+// That application must be in disabledApps. Then listening pauses under
+// ignoreDragSnapToo, and otherwise only when its bundle identifier starts with
+// an entry of fullIgnoreBundleIds, as upstream's frontAppChanged decides. The
+// frontmost application is read only when there are events to decide about.
 func (c *snapDragController) suppressed() bool {
-	if !c.ignoreDragSnapToo || c.frontmost == nil || len(c.session.disabledApps) == 0 {
+	if c.frontmost == nil || len(c.session.disabledApps) == 0 {
 		return false
 	}
 	bundleID, available := c.frontmost()
-	return shortcutsSuspendedFor(bundleID, available, c.session.disabledApps)
+	if !shortcutsSuspendedFor(bundleID, available, c.session.disabledApps) {
+		return false
+	}
+	if c.ignoreDragSnapToo {
+		return true
+	}
+	return bundleIDHasPrefix(bundleID, available, c.fullIgnoreBundleIds)
+}
+
+// bundleIDHasPrefix reports whether the bundle identifier is available and starts
+// with one of the prefixes. Upstream's starts(with:) matches an empty prefix too,
+// but settings reject empty entries, so an empty prefix never reaches here.
+func bundleIDHasPrefix(bundleID string, available bool, prefixes []string) bool {
+	if !available {
+		return false
+	}
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(bundleID, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// Haptic plays the alignment haptic. It is the snapDragHaptics method that the
+// machine calls when a drag enters a new zone.
+func (c *snapDragController) Haptic() {
+	if c.haptic != nil {
+		c.haptic()
+	}
 }
 
 // hasSnapDragDown reports whether a batch holds a mouse-down, the only event

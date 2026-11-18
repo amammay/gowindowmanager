@@ -623,6 +623,10 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		if key == "todoApplication" {
 			return rectString
 		}
+		// fullIgnoreBundleIds is a JSON array of bundle identifiers that keeps its order on export.
+		if key == "fullIgnoreBundleIds" {
+			return rectBundleIDList
+		}
 		return expectedKind(typ)
 	}
 
@@ -911,5 +915,35 @@ func TestRectangleImportFootprint(t *testing.T) {
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"not json"}`))
 	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
 		t.Fatalf("a color that is not JSON must be skipped: %+v %+v", settings.FootprintColor, notes)
+	}
+}
+
+func TestRectangleImportFullIgnoreAndHapticKeys(t *testing.T) {
+	settings, _ := importRectangleString(t, rectangleExport("", `
+		"fullIgnoreBundleIds":{"string":"[\"com.zeta\",\"com.alpha\"]"},
+		"obtainWindowOnClick":{"int":2},
+		"hapticFeedbackOnSnap":{"int":1}`))
+	if !reflect.DeepEqual(settings.FullIgnoreBundleIds, []string{"com.zeta", "com.alpha"}) ||
+		settings.ObtainWindowOnClick || !settings.HapticFeedbackOnSnap {
+		t.Fatalf("values not imported: list %v obtain %v haptic %v",
+			settings.FullIgnoreBundleIds, settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
+	}
+
+	// An explicit empty array is kept as empty, not replaced by the default list.
+	settings, _ = importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[]"}`))
+	if settings.FullIgnoreBundleIds == nil || len(settings.FullIgnoreBundleIds) != 0 {
+		t.Fatalf("empty list imported as %v; want an empty list", settings.FullIgnoreBundleIds)
+	}
+
+	// Unset optional bools keep this project's effective defaults.
+	settings, _ = importRectangleString(t, rectangleExport("", `"obtainWindowOnClick":{"int":0},"hapticFeedbackOnSnap":{"int":0}`))
+	if !settings.ObtainWindowOnClick || settings.HapticFeedbackOnSnap {
+		t.Fatalf("unset optional bools: obtain %v haptic %v; want on and off", settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
+	}
+
+	// A list that fails validation keeps the default list and is reported as a note.
+	settings, notes := importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[\" com.zeta\"]"}`))
+	if !reflect.DeepEqual(settings.FullIgnoreBundleIds, defaultFullIgnoreBundleIds()) || len(notes) == 0 {
+		t.Fatalf("invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIds, notes)
 	}
 }

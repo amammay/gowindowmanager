@@ -689,6 +689,10 @@ func (darwinFootprint) Hide() { C.rg_footprint_hide() }
 
 func (darwinFootprint) Close() { C.rg_footprint_close() }
 
+// hapticAlignment performs the alignment haptic that upstream plays when a drag
+// enters a new snap zone.
+func hapticAlignment() { C.rg_haptic_alignment() }
+
 // rectFromNative converts a native rectangle, which is already in the flipped
 // space that Rect uses.
 func rectFromNative(r C.RGRect) Rect {

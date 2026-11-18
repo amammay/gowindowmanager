@@ -177,3 +177,7 @@ void rg_footprint_show(double x, double y, double w, double h, double alpha, dou
                        double r, double g, double b, double a);
 void rg_footprint_hide(void);
 void rg_footprint_close(void);
+// rg_haptic_alignment performs the alignment haptic on the default performer, as
+// upstream does when a drag enters a snap zone. It does nothing on hardware
+// without haptic feedback. Runs on the main thread.
+void rg_haptic_alignment(void);

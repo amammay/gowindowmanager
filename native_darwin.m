@@ -1783,3 +1783,10 @@ void rg_footprint_close(void) {
         [CATransaction flush];
     }
 }
+
+void rg_haptic_alignment(void) {
+    @autoreleasepool {
+        [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:NSHapticFeedbackPatternAlignment
+                                                           performanceTime:NSHapticFeedbackPerformanceTimeNow];
+    }
+}

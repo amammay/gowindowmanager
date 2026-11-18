@@ -310,6 +310,21 @@ type SettingsSnapshot struct {
 	// is frontmost, as upstream's ignoreDragSnapToo does. Upstream reads only an
 	// explicit false as off, so the default is true. It is versioned-only.
 	IgnoreDragSnapToo bool `json:"ignoreDragSnapToo"`
+	// FullIgnoreBundleIds is upstream's fullIgnoreBundleIds: bundle identifier
+	// prefixes that pause drag snapping while the frontmost application is in
+	// disabledApps and ignoreDragSnapToo is off. It defaults to upstream's list,
+	// and an empty list matches nothing. Each entry is a prefix, so an entry
+	// "com.adobe" also matches "com.adobe.illustrator". It is versioned-only.
+	FullIgnoreBundleIds []string `json:"fullIgnoreBundleIds"`
+	// ObtainWindowOnClick looks up the window under the pointer on mouse-down, as
+	// upstream's obtainWindowOnClick does. Upstream reads only an explicit false
+	// as off, so the default is true. When off, the lookup happens on the first
+	// drag instead. It is versioned-only.
+	ObtainWindowOnClick bool `json:"obtainWindowOnClick"`
+	// HapticFeedbackOnSnap plays the alignment haptic when a drag enters a snap
+	// zone, as upstream's hapticFeedbackOnSnap does. It defaults to off, since
+	// upstream stores no value for it. It is versioned-only.
+	HapticFeedbackOnSnap bool `json:"hapticFeedbackOnSnap"`
 	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
 	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
 	// unconfigured: upstream stores no value, so the default map applies after the
@@ -406,8 +421,23 @@ func DefaultSettings() SettingsSnapshot {
 		UnsnapRestore:                   true,
 		UnsnapRestoreFromSizeChange:     true,
 		IgnoreDragSnapToo:               true,
+		FullIgnoreBundleIds:             defaultFullIgnoreBundleIds(),
+		ObtainWindowOnClick:             true,
 		FootprintAlpha:                  defaultFootprintAlpha,
 		FootprintBorderWidth:            defaultFootprintBorderWidth,
+	}
+}
+
+// defaultFullIgnoreBundleIds is upstream's fullIgnoreBundleIds default, in
+// upstream's order. Each call returns a new slice.
+func defaultFullIgnoreBundleIds() []string {
+	return []string{
+		"com.install4j",
+		"com.mathworks.matlab",
+		"com.live2d.cubism.CECubismEditorApp",
+		"com.aquafold.datastudio.DataStudio",
+		"com.adobe.illustrator",
+		"com.adobe.AfterEffects",
 	}
 }
 
@@ -501,6 +531,9 @@ type settingsDocument struct {
 	UnsnapRestore                    json.RawMessage `json:"unsnapRestore"`
 	UnsnapRestoreFromSizeChange      json.RawMessage `json:"unsnapRestoreFromSizeChange"`
 	IgnoreDragSnapToo                json.RawMessage `json:"ignoreDragSnapToo"`
+	FullIgnoreBundleIds              json.RawMessage `json:"fullIgnoreBundleIds"`
+	ObtainWindowOnClick              json.RawMessage `json:"obtainWindowOnClick"`
+	HapticFeedbackOnSnap             json.RawMessage `json:"hapticFeedbackOnSnap"`
 	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
 	FootprintAlpha                   json.RawMessage `json:"footprintAlpha"`
@@ -938,6 +971,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.DoubleClickTitleBarIgnoredApps = value
 	}
+	if len(doc.FullIgnoreBundleIds) > 0 {
+		value, err := decodeBundleIDList("fullIgnoreBundleIds", doc.FullIgnoreBundleIds)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.FullIgnoreBundleIds = value
+	}
 	if len(doc.DoubleClickToolBarIgnoredApps) > 0 {
 		value, err := decodeBundleIDList("doubleClickToolBarIgnoredApps", doc.DoubleClickToolBarIgnoredApps)
 		if err != nil {
@@ -1031,6 +1071,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"unsnapRestore", doc.UnsnapRestore, &settings.UnsnapRestore},
 		{"unsnapRestoreFromSizeChange", doc.UnsnapRestoreFromSizeChange, &settings.UnsnapRestoreFromSizeChange},
 		{"ignoreDragSnapToo", doc.IgnoreDragSnapToo, &settings.IgnoreDragSnapToo},
+		{"obtainWindowOnClick", doc.ObtainWindowOnClick, &settings.ObtainWindowOnClick},
+		{"hapticFeedbackOnSnap", doc.HapticFeedbackOnSnap, &settings.HapticFeedbackOnSnap},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)
@@ -1459,6 +1501,11 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.DoubleClickTitleBarIgnoredApps = titleBarIgnored
+	fullIgnore, err := validateBundleIDList("fullIgnoreBundleIds", settings.FullIgnoreBundleIds)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.FullIgnoreBundleIds = fullIgnore
 	toolBarIgnored, err := validateBundleIDList("doubleClickToolBarIgnoredApps", settings.DoubleClickToolBarIgnoredApps)
 	if err != nil {
 		return SettingsSnapshot{}, err

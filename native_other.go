@@ -148,6 +148,9 @@ func (unavailableSnapFootprint) Show(Rect, snapFootprintStyle) {}
 func (unavailableSnapFootprint) Hide()                         {}
 func (unavailableSnapFootprint) Close()                        {}
 
+// hapticAlignment does nothing without macOS, where the drag tap never starts.
+func hapticAlignment() {}
+
 // unavailableSnapTap reports that drag snapping needs the native tap, so the
 // listener never acts on a drag.
 type unavailableSnapTap struct{}
