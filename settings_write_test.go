@@ -150,16 +150,22 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "cooperativeCornerResize", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "mouseButtonShortcutsUseWindowUnderCursor", "newWindowAction", "cyclingOverlapOffset", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "stackBadge", "toggleStackBadge", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo", "footprintAlpha", "footprintBorderWidth", "fullIgnoreBundleIds", "obtainWindowOnClick", "hapticFeedbackOnSnap", "launchOnLogin", "systemWideMouseDownApps", "enhancedUI"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "cooperativeCornerResize", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "mouseButtonShortcutsUseWindowUnderCursor", "newWindowAction", "cyclingOverlapOffset", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "stackBadge", "toggleStackBadge", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo", "footprintFade", "footprintBlur", "blurAppearance", "fullIgnoreBundleIds", "obtainWindowOnClick", "hapticFeedbackOnSnap", "launchOnLogin", "systemWideMouseDownApps", "enhancedUI"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 96 {
-		t.Errorf("encoded settings have %d keys; want 96: %s", len(keys), data)
+	if len(keys) != 97 {
+		t.Errorf("encoded settings have %d keys; want 97: %s", len(keys), data)
 	}
 	if _, ok := keys["footprintColor"]; ok {
 		t.Errorf("unset footprintColor was written: %s", data)
+	}
+	// Unset alpha and border are omitted, as upstream stores no value for them.
+	for _, k := range []string{"footprintAlpha", "footprintBorderWidth"} {
+		if _, ok := keys[k]; ok {
+			t.Errorf("unset %s was written: %s", k, data)
+		}
 	}
 	if _, ok := keys["systemWideMouseDown"]; ok {
 		t.Errorf("notSet systemWideMouseDown was written: %s", data)
@@ -960,7 +966,9 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defaults.FootprintAlpha != 0.3 || defaults.FootprintBorderWidth != 2 || defaults.FootprintColor != nil {
+	// Alpha and border are unset, so their effective values come from footprintBlur.
+	if defaults.FootprintAlpha != nil || defaults.FootprintBorderWidth != nil || defaults.FootprintColor != nil ||
+		!defaults.FootprintFade || defaults.FootprintBlur || defaults.BlurAppearance != blurAppearanceSystem {
 		t.Fatalf("footprint defaults = %+v", defaults)
 	}
 
@@ -969,9 +977,15 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 		json string
 		want func(SettingsSnapshot) bool
 	}{
-		{"alpha zero", `{"version":1,"footprintAlpha":0}`, func(s SettingsSnapshot) bool { return s.FootprintAlpha == 0 }},
-		{"alpha one", `{"version":1,"footprintAlpha":1}`, func(s SettingsSnapshot) bool { return s.FootprintAlpha == 1 }},
-		{"border zero", `{"version":1,"footprintBorderWidth":0}`, func(s SettingsSnapshot) bool { return s.FootprintBorderWidth == 0 }},
+		{"alpha zero", `{"version":1,"footprintAlpha":0}`, func(s SettingsSnapshot) bool { return s.FootprintAlpha != nil && *s.FootprintAlpha == 0 }},
+		{"alpha one", `{"version":1,"footprintAlpha":1}`, func(s SettingsSnapshot) bool { return s.FootprintAlpha != nil && *s.FootprintAlpha == 1 }},
+		{"border zero", `{"version":1,"footprintBorderWidth":0}`, func(s SettingsSnapshot) bool {
+			return s.FootprintBorderWidth != nil && *s.FootprintBorderWidth == 0
+		}},
+		{"blur keys", `{"version":1,"footprintFade":false,"footprintBlur":true,"blurAppearance":1}`, func(s SettingsSnapshot) bool {
+			return !s.FootprintFade && s.FootprintBlur && s.BlurAppearance == blurAppearanceLight
+		}},
+		{"blur appearance dark", `{"version":1,"blurAppearance":2}`, func(s SettingsSnapshot) bool { return s.BlurAppearance == blurAppearanceDark }},
 		{"color", `{"version":1,"footprintColor":{"red":0.2,"green":0.4,"blue":0.6,"alpha":1}}`, func(s SettingsSnapshot) bool {
 			return s.FootprintColor != nil && *s.FootprintColor == footprintColor{Red: 0.2, Green: 0.4, Blue: 0.6, Alpha: 1}
 		}},
@@ -999,6 +1013,11 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 		{`{"version":1,"footprintBorderWidth":-1}`, "footprintBorderWidth"},
 		{`{"version":1,"footprintBorderWidth":null}`, "footprintBorderWidth"},
 		{`{"version":1,"footprintColor":null}`, "footprintColor"},
+		{`{"version":1,"footprintFade":null}`, "footprintFade"},
+		{`{"version":1,"footprintBlur":"yes"}`, "footprintBlur"},
+		{`{"version":1,"blurAppearance":3}`, "blurAppearance"},
+		{`{"version":1,"blurAppearance":-1}`, "blurAppearance"},
+		{`{"version":1,"blurAppearance":null}`, "blurAppearance"},
 		{`{"version":1,"footprintColor":[]}`, "footprintColor"},
 		{`{"version":1,"footprintColor":{"red":0,"green":0,"blue":0}}`, "footprintColor.alpha"},
 		{`{"version":1,"footprintColor":{"red":0,"green":0,"alpha":1}}`, "footprintColor.blue"},
@@ -1011,16 +1030,19 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 			t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 		}
 	}
-	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor"} {
+	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor", "footprintFade", "footprintBlur", "blurAppearance"} {
 		if _, err := DecodeSettings(strings.NewReader(`{"` + key + `":1}`)); err == nil {
 			t.Errorf("legacy document with %s was accepted", key)
 		}
 	}
 
 	s := DefaultSettings()
-	s.FootprintAlpha = 0.75
-	s.FootprintBorderWidth = 0
+	s.FootprintAlpha = footprintFloat(0.75)
+	s.FootprintBorderWidth = footprintFloat(0)
 	s.FootprintColor = &footprintColor{Red: 0.1, Green: 0.5, Blue: 1, Alpha: 0.5}
+	s.FootprintFade = false
+	s.FootprintBlur = true
+	s.BlurAppearance = blurAppearanceDark
 	data := mustEncode(t, s)
 	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, s)) {
 		t.Fatalf("footprint round trip = %+v; want %+v", got, s)
@@ -1029,15 +1051,21 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 		t.Fatalf("default round trip = %+v", got)
 	}
 
+	// Unset alpha and border are omitted, as upstream stores no value for them.
+	if strings.Contains(string(mustEncode(t, DefaultSettings())), `"footprintAlpha"`) {
+		t.Fatal("unset footprintAlpha was written")
+	}
+
 	for _, tc := range []struct {
 		name   string
 		mutate func(*SettingsSnapshot)
 		key    string
 	}{
-		{"alpha above one", func(s *SettingsSnapshot) { s.FootprintAlpha = 1.01 }, "footprintAlpha"},
-		{"NaN alpha", func(s *SettingsSnapshot) { s.FootprintAlpha = math.NaN() }, "footprintAlpha"},
-		{"negative border", func(s *SettingsSnapshot) { s.FootprintBorderWidth = -1 }, "footprintBorderWidth"},
-		{"infinite border", func(s *SettingsSnapshot) { s.FootprintBorderWidth = math.Inf(1) }, "footprintBorderWidth"},
+		{"alpha above one", func(s *SettingsSnapshot) { s.FootprintAlpha = footprintFloat(1.01) }, "footprintAlpha"},
+		{"NaN alpha", func(s *SettingsSnapshot) { s.FootprintAlpha = footprintFloat(math.NaN()) }, "footprintAlpha"},
+		{"negative border", func(s *SettingsSnapshot) { s.FootprintBorderWidth = footprintFloat(-1) }, "footprintBorderWidth"},
+		{"infinite border", func(s *SettingsSnapshot) { s.FootprintBorderWidth = footprintFloat(math.Inf(1)) }, "footprintBorderWidth"},
+		{"blur appearance 3", func(s *SettingsSnapshot) { s.BlurAppearance = 3 }, "blurAppearance"},
 		{"red above one", func(s *SettingsSnapshot) { s.FootprintColor = &footprintColor{Red: 2, Alpha: 1} }, "footprintColor.red"},
 		{"NaN blue", func(s *SettingsSnapshot) { s.FootprintColor = &footprintColor{Blue: math.NaN(), Alpha: 1} }, "footprintColor.blue"},
 	} {

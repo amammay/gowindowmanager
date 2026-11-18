@@ -35,8 +35,9 @@ import (
 // press.
 //
 // Not ported in this slice, each with a TODO where the code would sit:
-//   - the blur, animation, fade and blurAppearance of upstream's footprint, which
-//     the footprint settings reach only without blur;
+//   - the animation of upstream's footprint geometry, which waits on
+//     footprintAnimationDurationMultiplier (#13). The blur, fade and
+//     blurAppearance are ported in footprint_presentation.go and native_darwin.m;
 //   - the Stage Manager branch of upstream's window lookup (dragFromStage), which
 //     the window lookup of window_under_cursor.go omits. The lookup itself is
 //     upstream's, with the event's window identifier when the mouse-down names one.
@@ -132,43 +133,14 @@ func (a *snapDragWindowAdapter) transfer() historyWindow {
 // a stub.
 type snapFootprintNative interface {
 	// Show orders the overlay in over the flipped, top-left-origin frame, with the
-	// style. It replaces any frame shown.
-	Show(frame Rect, style snapFootprintStyle)
+	// presentation. It replaces any frame shown.
+	Show(frame Rect, presentation footprintPresentation)
 	// Hide orders the overlay out. It is safe when the overlay is not shown.
 	Hide()
 	// Close removes the overlay. A later Show creates it again.
 	Close()
-}
-
-// snapFootprintStyle is the non-blur appearance of the overlay, from the
-// footprint settings. Alpha is the window alpha, and BorderWidth the border.
-// Fill is the fill color's components, with its alpha set to the tint upstream
-// uses without blur, which is 1, so the fill's own alpha has no effect.
-type snapFootprintStyle struct {
-	Alpha       float64
-	BorderWidth float64
-	Fill        snapFootprintColor
-}
-
-// snapFootprintColor is a fill in red, green, blue and alpha, each from 0 to 1.
-type snapFootprintColor struct {
-	Red, Green, Blue, Alpha float64
-}
-
-// snapFootprintStyleFor returns the non-blur style of the settings. An unset
-// footprint color is black, as upstream fills it.
-func snapFootprintStyleFor(s SettingsSnapshot) snapFootprintStyle {
-	style := snapFootprintStyle{
-		Alpha:       s.FootprintAlpha,
-		BorderWidth: s.FootprintBorderWidth,
-		Fill:        snapFootprintColor{Alpha: 1},
-	}
-	if s.FootprintColor != nil {
-		style.Fill.Red = s.FootprintColor.Red
-		style.Fill.Green = s.FootprintColor.Green
-		style.Fill.Blue = s.FootprintColor.Blue
-	}
-	return style
+	// Accessibility reads the display's accessibility flags, which each show uses.
+	Accessibility() footprintAccessibility
 }
 
 // snapDragController runs drag snapping for one listener session. It starts the
@@ -202,23 +174,24 @@ type snapDragController struct {
 	// ordered in, so that a hide with nothing shown makes no native call.
 	footprint      snapFootprintNative
 	footprintShown bool
-	// footprintStyle is the style of the next show, from the latest Sync.
-	footprintStyle snapFootprintStyle
+	// footprintSettings are the footprint settings of the latest Sync. Each show
+	// builds its presentation from them and the display's accessibility flags.
+	footprintSettings SettingsSnapshot
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
 // identifier of the frontmost application, and it may be nil.
 func newSnapDragController(native snapTapNative, session *actionSession, frontmost func() (string, bool), logf func(format string, args ...any)) *snapDragController {
 	c := &snapDragController{
-		native:         native,
-		session:        session,
-		frontmost:      frontmost,
-		logf:           logf,
-		opts:           defaultSnapAreaOptions(),
-		footprint:      newSnapFootprintNative(),
-		footprintStyle: snapFootprintStyleFor(DefaultSettings()),
-		haptic:         hapticAlignment,
-		cursor:         cursorLookupOptionsFor(DefaultSettings()),
+		native:            native,
+		session:           session,
+		frontmost:         frontmost,
+		logf:              logf,
+		opts:              defaultSnapAreaOptions(),
+		footprint:         newSnapFootprintNative(),
+		footprintSettings: DefaultSettings(),
+		haptic:            hapticAlignment,
+		cursor:            cursorLookupOptionsFor(DefaultSettings()),
 	}
 	c.machine = newSnapDragMachine(snapDragConfigFrom(DefaultSettings()), snapDragDeps{
 		Native:  snapDragEnv{c: c},
@@ -238,7 +211,7 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.opts = snapAreaOptionsFor(s)
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
 	c.fullIgnoreBundleIds = s.FullIgnoreBundleIds
-	c.footprintStyle = snapFootprintStyleFor(s)
+	c.footprintSettings = s
 	c.cursor = cursorLookupOptionsFor(s)
 	if !s.WindowSnapping {
 		c.Stop()
@@ -639,7 +612,7 @@ func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, curren
 		c.HidePreview()
 		return
 	}
-	c.footprint.Show(target, c.footprintStyle)
+	c.footprint.Show(target, footprintPresentationFor(c.footprintSettings, c.footprint.Accessibility()))
 	c.footprintShown = true
 }
 

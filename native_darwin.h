@@ -212,14 +212,37 @@ void *rg_focused_retain(void *handle);
 // there is no focused window or Accessibility is not trusted.
 int rg_focused_fullscreen(bool *fullScreen, RGRect *frame);
 // Drag-snap preview footprint. rg_footprint_show orders a borderless, non-activating
-// panel over the flipped, top-left-origin rectangle (x, y, w, h) at the window alpha,
-// with the border width and the fill color (r, g, b, a), creating the panel on first
-// use. rg_footprint_hide orders it out and is safe when it is not shown.
-// rg_footprint_close removes the panel. Every call runs on the main thread.
-void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth,
-                       double r, double g, double b, double a);
+// panel over the flipped, top-left-origin rectangle (x, y, w, h), drawn as style
+// describes, creating the panel on first use. rg_footprint_hide orders it out and
+// is safe when it is not shown. rg_footprint_close removes the panel. Every call
+// runs on the main thread. The fields are footprintPresentation's, in
+// footprint_presentation.go: the light and dark variants are indexed 0 and 1, and
+// the native side picks the one the panel's appearance matches.
+typedef struct {
+    double red, green, blue, alpha;
+} RGFootprintColor;
+
+typedef struct {
+    bool usesBlur;
+    // alpha is the opacity the content fades to. fadeIn and fadeOut are the fade
+    // durations in seconds, both zero when the fade is off.
+    double alpha;
+    double fadeIn;
+    double fadeOut;
+    double borderWidth;
+    // blurAppearance is 0 for the system appearance, 1 for light and 2 for dark.
+    int blurAppearance;
+    RGFootprintColor fill[2];
+    RGFootprintColor border[2];
+    double shadowOpacity[2];
+} RGFootprintStyle;
+
+void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle style);
 void rg_footprint_hide(void);
 void rg_footprint_close(void);
+// rg_footprint_accessibility reads the reduce-motion and reduce-transparency flags
+// of the display, as NSWorkspace reports them.
+void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency);
 // rg_haptic_alignment performs the alignment haptic on the default performer, as
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.

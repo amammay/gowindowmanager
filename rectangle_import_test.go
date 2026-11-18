@@ -627,6 +627,10 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		if key == "fullIgnoreBundleIds" {
 			return rectBundleIDList
 		}
+		// blurAppearance is an IntEnumDefault whose out-of-range values are refused, not passed through.
+		if key == "blurAppearance" {
+			return rectBlurAppearance
+		}
 		return expectedKind(typ)
 	}
 
@@ -864,12 +868,11 @@ func TestRectangleImportSnapping(t *testing.T) {
 }
 
 func TestRectangleImportFootprint(t *testing.T) {
-	defaults := DefaultSettings()
 	settings, notes := importRectangleString(t, rectangleExport("", `
 		"footprintAlpha":{"double":0.5},
 		"footprintBorderWidth":{"float":0},
 		"footprintColor":{"string":"{\"red\":1,\"green\":0.5,\"blue\":0}"}`))
-	if settings.FootprintAlpha != 0.5 || settings.FootprintBorderWidth != 0 ||
+	if settings.FootprintAlpha == nil || *settings.FootprintAlpha != 0.5 || settings.FootprintBorderWidth == nil || *settings.FootprintBorderWidth != 0 ||
 		settings.FootprintColor == nil || *settings.FootprintColor != (footprintColor{Red: 1, Green: 0.5, Blue: 0, Alpha: 1}) {
 		t.Fatalf("footprint values not imported: %+v", settings)
 	}
@@ -881,7 +884,7 @@ func TestRectangleImportFootprint(t *testing.T) {
 
 	// An unset color keeps black, without a note, and absent keys keep their defaults.
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":null}`))
-	if settings.FootprintColor != nil || settings.FootprintAlpha != defaults.FootprintAlpha || settings.FootprintBorderWidth != defaults.FootprintBorderWidth {
+	if settings.FootprintColor != nil || settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil {
 		t.Fatalf("unset footprint color must keep black and the defaults: %+v", settings)
 	}
 	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); ok {
@@ -898,7 +901,7 @@ func TestRectangleImportFootprint(t *testing.T) {
 			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
 		}
 	}
-	if settings.FootprintAlpha != defaults.FootprintAlpha || settings.FootprintBorderWidth != defaults.FootprintBorderWidth || settings.FootprintColor != nil {
+	if settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil || settings.FootprintColor != nil {
 		t.Fatalf("rejected footprint values must keep defaults: %+v", settings)
 	}
 
@@ -915,6 +918,43 @@ func TestRectangleImportFootprint(t *testing.T) {
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"not json"}`))
 	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
 		t.Fatalf("a color that is not JSON must be skipped: %+v %+v", settings.FootprintColor, notes)
+	}
+}
+
+// TestRectangleImportBlurKeys checks footprintFade (an optional bool, unset
+// keeps on), footprintBlur and blurAppearance, which an out-of-range value
+// refuses so that the default applies with a skipped note.
+func TestRectangleImportBlurKeys(t *testing.T) {
+	defaults := DefaultSettings()
+	settings, notes := importRectangleString(t, rectangleExport("", `
+		"footprintFade":{"int":2},
+		"footprintBlur":{"bool":true},
+		"blurAppearance":{"int":2}`))
+	if settings.FootprintFade || !settings.FootprintBlur || settings.BlurAppearance != blurAppearanceDark {
+		t.Fatalf("blur keys not imported: fade %v blur %v appearance %v", settings.FootprintFade, settings.FootprintBlur, settings.BlurAppearance)
+	}
+	for _, key := range []string{"footprintFade", "footprintBlur", "blurAppearance"} {
+		if _, ok := findRectangleNote(notes, importNoteImported, "defaults."+key); !ok {
+			t.Fatalf("%s: expected an imported note, got %+v", key, notes)
+		}
+	}
+
+	// Unset footprintFade keeps the default, on, without a note.
+	settings, notes = importRectangleString(t, rectangleExport("", `"footprintFade":{"int":0}`))
+	if !settings.FootprintFade || settings.FootprintFade != defaults.FootprintFade {
+		t.Fatalf("unset footprintFade must keep on: %+v", settings)
+	}
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintFade"); ok {
+		t.Fatalf("unset footprintFade should not be skipped: %+v", notes)
+	}
+
+	// An unknown blurAppearance is skipped and the default, system, applies.
+	settings, notes = importRectangleString(t, rectangleExport("", `"blurAppearance":{"int":7}`))
+	if settings.BlurAppearance != blurAppearanceSystem {
+		t.Fatalf("out-of-range blurAppearance must keep the default: %+v", settings)
+	}
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.blurAppearance"); !ok {
+		t.Fatalf("out-of-range blurAppearance: expected skipped note, got %+v", notes)
 	}
 }
 

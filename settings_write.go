@@ -114,12 +114,16 @@ type versionedSettingsDocument struct {
 	LaunchOnLogin               bool                 `json:"launchOnLogin"`
 	// The snap-area maps are omitted when unconfigured. A configured empty map is
 	// written as {}, which Go's omitempty would drop, so they are raw JSON.
-	LandscapeSnapAreas   json.RawMessage `json:"landscapeSnapAreas,omitempty"`
-	PortraitSnapAreas    json.RawMessage `json:"portraitSnapAreas,omitempty"`
-	FootprintAlpha       float64         `json:"footprintAlpha"`
-	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
-	// The footprint color is omitted when unset, since upstream stores no value.
-	FootprintColor *footprintColor `json:"footprintColor,omitempty"`
+	LandscapeSnapAreas json.RawMessage `json:"landscapeSnapAreas,omitempty"`
+	PortraitSnapAreas  json.RawMessage `json:"portraitSnapAreas,omitempty"`
+	// The footprint alpha and border width are omitted when unset, as upstream
+	// stores no value for them, and so is the footprint color.
+	FootprintAlpha       *float64        `json:"footprintAlpha,omitempty"`
+	FootprintBorderWidth *float64        `json:"footprintBorderWidth,omitempty"`
+	FootprintColor       *footprintColor `json:"footprintColor,omitempty"`
+	FootprintFade        bool            `json:"footprintFade"`
+	FootprintBlur        bool            `json:"footprintBlur"`
+	BlurAppearance       int             `json:"blurAppearance"`
 	// SystemWideMouseDown is omitted when not set, which is upstream's notSet.
 	SystemWideMouseDown     *bool    `json:"systemWideMouseDown,omitempty"`
 	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
@@ -246,6 +250,9 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		FootprintAlpha:              valid.FootprintAlpha,
 		FootprintBorderWidth:        valid.FootprintBorderWidth,
 		FootprintColor:              valid.FootprintColor,
+		FootprintFade:               valid.FootprintFade,
+		FootprintBlur:               valid.FootprintBlur,
+		BlurAppearance:              valid.BlurAppearance,
 		SystemWideMouseDown:         valid.SystemWideMouseDown,
 		SystemWideMouseDownApps:     valid.SystemWideMouseDownApps,
 	}

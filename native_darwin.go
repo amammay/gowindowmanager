@@ -1002,11 +1002,32 @@ type darwinFootprint struct{}
 
 func newSnapFootprintNative() snapFootprintNative { return darwinFootprint{} }
 
-func (darwinFootprint) Show(frame Rect, style snapFootprintStyle) {
-	fill := style.Fill
-	C.rg_footprint_show(C.double(frame.X), C.double(frame.Y), C.double(frame.Width), C.double(frame.Height),
-		C.double(style.Alpha), C.double(style.BorderWidth),
-		C.double(fill.Red), C.double(fill.Green), C.double(fill.Blue), C.double(fill.Alpha))
+func (darwinFootprint) Show(frame Rect, p footprintPresentation) {
+	var style C.RGFootprintStyle
+	style.usesBlur = C.bool(p.UsesBlur)
+	style.alpha = C.double(p.Alpha)
+	style.fadeIn = C.double(p.FadeInSeconds)
+	style.fadeOut = C.double(p.FadeOutSeconds)
+	style.borderWidth = C.double(p.BorderWidth)
+	style.blurAppearance = C.int(p.BlurAppearance)
+	for i := range 2 {
+		style.fill[i] = footprintColorC(p.Fill[i])
+		style.border[i] = footprintColorC(p.Border[i])
+		style.shadowOpacity[i] = C.double(p.ShadowOpacity[i])
+	}
+	C.rg_footprint_show(C.double(frame.X), C.double(frame.Y), C.double(frame.Width), C.double(frame.Height), style)
+}
+
+// footprintColorC converts a footprint color to its C form.
+func footprintColorC(c footprintRGBA) C.RGFootprintColor {
+	return C.RGFootprintColor{red: C.double(c.Red), green: C.double(c.Green), blue: C.double(c.Blue), alpha: C.double(c.Alpha)}
+}
+
+// Accessibility reads the display's reduce-motion and reduce-transparency flags.
+func (darwinFootprint) Accessibility() footprintAccessibility {
+	var reduceMotion, reduceTransparency C.bool
+	C.rg_footprint_accessibility(&reduceMotion, &reduceTransparency)
+	return footprintAccessibility{ReduceMotion: bool(reduceMotion), ReduceTransparency: bool(reduceTransparency)}
 }
 
 func (darwinFootprint) Hide() { C.rg_footprint_hide() }

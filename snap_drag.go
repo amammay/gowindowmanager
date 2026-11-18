@@ -22,7 +22,9 @@ import "math"
 //   - WindowAnimator calls (finishForNewDrag, finish), the footprint animation
 //     origin and duration, and the blur completion of snapPreviewCompletion.
 //     Without blur, upstream orders the footprint out before posting the snap,
-//     so the machine hides the preview before every Commit.
+//     so the machine hides the preview before every Commit. With blur, upstream
+//     keeps the footprint until the placement completes; this port hides it
+//     before the commit in both paths, so the blur fades out first.
 //   - traceNativeInput diagnostics.
 //   - the footprint's waitingForPlacement state, which keyDown and the
 //     window-activation notification also clear.
@@ -699,8 +701,9 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 }
 
 // commitSnap posts the snap. The preview is hidden first, as the non-blur path
-// of snapPreviewCompletion does.
-// TODO: the footprint blur completion (completionForSnap) when blur is enabled.
+// of snapPreviewCompletion does, and the blur path is hidden here too.
+// TODO: the footprint blur completion (completionForSnap), which keeps the blur
+// until the placement completes. The blur is hidden before the commit, as above.
 func (m *snapDragMachine) commitSnap(area snapArea) {
 	// A commit hands the window to the session, so no size restore may follow
 	// it. Upstream's restore is cleared by a snap posted from the zone branch,

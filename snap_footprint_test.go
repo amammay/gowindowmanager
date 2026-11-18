@@ -7,18 +7,27 @@ import "testing"
 type fakeFootprint struct {
 	shown  bool
 	frame  Rect
-	style  snapFootprintStyle
+	style  footprintPresentation
 	calls  []string
 	closes int
+	// access is the accessibility the fake reports, which each show reads.
+	access footprintAccessibility
 	// onHide runs when the overlay is ordered out, so a test can check the order
 	// against other effects.
 	onHide func()
 }
 
-func (f *fakeFootprint) Show(frame Rect, style snapFootprintStyle) {
+func (f *fakeFootprint) Show(frame Rect, style footprintPresentation) {
 	f.calls = append(f.calls, "show")
 	f.shown, f.frame, f.style = true, frame, style
 }
+
+func (f *fakeFootprint) Accessibility() footprintAccessibility {
+	return f.access
+}
+
+// footprintFloat returns a pointer to v, for the optional footprint settings.
+func footprintFloat(v float64) *float64 { return &v }
 
 func (f *fakeFootprint) Hide() {
 	f.calls = append(f.calls, "hide")
@@ -55,11 +64,13 @@ func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 	if !fp.shown || fp.frame != (Rect{0, 0, 500, 400}) {
 		t.Fatalf("footprint shown %v at %+v, want the top-left quarter", fp.shown, fp.frame)
 	}
-	// The defaults are upstream's: alpha 0.3, border 2, and black, since the fill's
-	// alpha is the tint 1.
-	want := snapFootprintStyle{Alpha: 0.3, BorderWidth: 2, Fill: snapFootprintColor{Alpha: 1}}
-	if fp.style != want {
-		t.Fatalf("style %+v, want the upstream defaults %+v", fp.style, want)
+	// The defaults are upstream's: no blur, alpha 0.3, border 2, and black at tint 1
+	// in both appearances, with the fade on.
+	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.BorderWidth != 2 || fp.style.Fill[footprintLight] != (footprintRGBA{Alpha: 1}) || fp.style.Fill[footprintDark] != (footprintRGBA{Alpha: 1}) {
+		t.Fatalf("style %+v, want the upstream defaults without blur", fp.style)
+	}
+	if !fp.style.Fades || fp.style.FadeInSeconds != 0.12 || fp.style.FadeOutSeconds != 0.09 {
+		t.Fatalf("fades %v in %v out %v, want the upstream fades", fp.style.Fades, fp.style.FadeInSeconds, fp.style.FadeOutSeconds)
 	}
 }
 
@@ -67,8 +78,8 @@ func TestSnapFootprintSettingsReachShow(t *testing.T) {
 	c, s, _, tap, fp := footprintEnvironment(t)
 	defer s.Close()
 	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
-		x.FootprintAlpha = 0.6
-		x.FootprintBorderWidth = 5
+		x.FootprintAlpha = footprintFloat(0.6)
+		x.FootprintBorderWidth = footprintFloat(5)
 		x.FootprintColor = &footprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 0.4}
 	})); err != nil {
 		t.Fatal(err)
@@ -76,9 +87,9 @@ func TestSnapFootprintSettingsReachShow(t *testing.T) {
 	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	// The color's own alpha is replaced by the tint, so the fill is opaque.
-	want := snapFootprintStyle{Alpha: 0.6, BorderWidth: 5, Fill: snapFootprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 1}}
-	if !fp.shown || fp.style != want {
-		t.Fatalf("shown %v style %+v, want %+v", fp.shown, fp.style, want)
+	want := footprintRGBA{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 1}
+	if !fp.shown || fp.style.Alpha != 0.6 || fp.style.BorderWidth != 5 || fp.style.Fill[footprintLight] != want || fp.style.Fill[footprintDark] != want {
+		t.Fatalf("shown %v style %+v, want alpha 0.6, border 5 and fill %+v", fp.shown, fp.style, want)
 	}
 }
 
@@ -89,7 +100,7 @@ func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
-	if fill := fp.style.Fill; fill != (snapFootprintColor{Alpha: 1}) {
+	if fill := fp.style.Fill[footprintLight]; fill != (footprintRGBA{Alpha: 1}) {
 		t.Fatalf("fill %+v, want black at tint 1 when the color is unset", fill)
 	}
 }
@@ -99,7 +110,7 @@ func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 	defer s.Close()
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	calls := len(fp.calls)
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = 0.9 })); err != nil {
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = footprintFloat(0.9) })); err != nil {
 		t.Fatal(err)
 	}
 	if len(fp.calls) != calls {
@@ -215,5 +226,24 @@ func TestSnapFootprintStopClosesOverlay(t *testing.T) {
 		// Stop closes the overlay each time it is called; the native close is a no-op
 		// once the panel is gone.
 		t.Fatalf("closes = %d after a second stop, want 2", fp.closes)
+	}
+}
+
+func TestSnapFootprintBlurAndAccessibilityReachShow(t *testing.T) {
+	c, s, _, _, fp := footprintEnvironment(t)
+	defer s.Close()
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintBlur = true })); err != nil {
+		t.Fatal(err)
+	}
+	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	if !fp.style.UsesBlur || fp.style.Alpha != 1 || fp.style.Fill[footprintLight].Alpha != 0 {
+		t.Fatalf("blur style %+v, want the blurred window with a tint of the unset alpha 0", fp.style)
+	}
+
+	// Reduce transparency is read at each show, and turns the blur off.
+	fp.access = footprintAccessibility{ReduceTransparency: true}
+	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.Fades {
+		t.Fatalf("reduce transparency style %+v, want the flat fill at the default alpha without fades", fp.style)
 	}
 }

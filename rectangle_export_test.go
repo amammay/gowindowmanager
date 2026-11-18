@@ -673,7 +673,9 @@ func TestRectangleExportRoundTrip(t *testing.T) {
 			// The importer orders shortcuts by catalogue position, so the default
 			// Left, Right, Return order becomes Left, Return, Right. Settings
 			// without a changed cycle bitmask also make the importer skip it.
-			fields: []string{"Shortcuts"},
+			// An unset footprint alpha and border export their effective values, which
+			// import as set, so they differ too.
+			fields: []string{"Shortcuts", "FootprintAlpha", "FootprintBorderWidth"},
 			notes:  []string{"skipped defaults.selectedCycleSizes", "unsupported defaults.cycleSizesIsChanged"},
 		},
 		{
@@ -691,7 +693,7 @@ func TestRectangleExportRoundTrip(t *testing.T) {
 			settings: spectacle,
 			// Rectangle has no shortcut preset, so only the resolved list is
 			// written and the import reports the project default "go".
-			fields: []string{"Shortcuts", "ShortcutPreset"},
+			fields: []string{"Shortcuts", "ShortcutPreset", "FootprintAlpha", "FootprintBorderWidth"},
 			notes:  []string{"skipped defaults.selectedCycleSizes", "unsupported defaults.cycleSizesIsChanged"},
 		},
 	}
@@ -963,14 +965,20 @@ func snapFieldsOf(s SettingsSnapshot) snapFields {
 
 func TestRectangleExportFootprint(t *testing.T) {
 	s := DefaultSettings()
-	s.FootprintAlpha = 0.25
-	s.FootprintBorderWidth = 4.5
+	s.FootprintAlpha = footprintFloat(0.25)
+	s.FootprintBorderWidth = footprintFloat(4.5)
 	s.FootprintColor = &footprintColor{Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 0.4}
+	s.FootprintFade = false
+	s.FootprintBlur = true
+	s.BlurAppearance = blurAppearanceDark
 	defaults := exportedRectangleDefaults(t, s)
 	want := map[string]string{
 		"footprintAlpha":       `{"double":0.25}`,
 		"footprintBorderWidth": `{"float":4.5}`,
 		"footprintColor":       `{"string":"{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":0.4}"}`,
+		"footprintFade":        `{"int":2}`,
+		"footprintBlur":        `{"bool":true}`,
+		"blurAppearance":       `{"int":2}`,
 	}
 	for key, wantJSON := range want {
 		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
@@ -984,12 +992,41 @@ func TestRectangleExportFootprint(t *testing.T) {
 	}
 }
 
+// TestRectangleExportFootprintUnsetUsesEffectiveValues checks that an unset
+// alpha and border are exported as upstream's effective values, which depend on
+// footprintBlur: 0.3 and 2 without blur, and 0 and 1 with it.
+func TestRectangleExportFootprintUnsetUsesEffectiveValues(t *testing.T) {
+	cases := []struct {
+		name   string
+		blur   bool
+		alpha  string
+		border string
+	}{
+		{"without blur", false, `{"double":0.3}`, `{"float":2}`},
+		{"with blur", true, `{"double":0}`, `{"float":1}`},
+	}
+	for _, c := range cases {
+		s := DefaultSettings()
+		s.FootprintBlur = c.blur
+		defaults := exportedRectangleDefaults(t, s)
+		if got := string(encodeRectangleTestMember(t, defaults["footprintAlpha"])); got != c.alpha {
+			t.Errorf("%s: footprintAlpha = %s, want %s", c.name, got, c.alpha)
+		}
+		if got := string(encodeRectangleTestMember(t, defaults["footprintBorderWidth"])); got != c.border {
+			t.Errorf("%s: footprintBorderWidth = %s, want %s", c.name, got, c.border)
+		}
+	}
+}
+
 func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 	for _, color := range []*footprintColor{nil, {Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 1}} {
 		settings := DefaultSettings()
-		settings.FootprintAlpha = 0.6
-		settings.FootprintBorderWidth = 0
+		settings.FootprintAlpha = footprintFloat(0.6)
+		settings.FootprintBorderWidth = footprintFloat(0)
 		settings.FootprintColor = color
+		settings.FootprintFade = false
+		settings.FootprintBlur = true
+		settings.BlurAppearance = blurAppearanceLight
 		data, _, err := ExportRectangleConfig(settings)
 		if err != nil {
 			t.Fatal(err)
@@ -998,9 +1035,13 @@ func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.FootprintAlpha != 0.6 || got.FootprintBorderWidth != 0 || !reflect.DeepEqual(got.FootprintColor, color) {
+		if got.FootprintAlpha == nil || *got.FootprintAlpha != 0.6 || got.FootprintBorderWidth == nil || *got.FootprintBorderWidth != 0 ||
+			!reflect.DeepEqual(got.FootprintColor, color) {
 			t.Fatalf("footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v",
 				got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
+		}
+		if got.FootprintFade || !got.FootprintBlur || got.BlurAppearance != blurAppearanceLight {
+			t.Fatalf("blur round trip = fade %v blur %v appearance %v", got.FootprintFade, got.FootprintBlur, got.BlurAppearance)
 		}
 	}
 }

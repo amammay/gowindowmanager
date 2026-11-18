@@ -80,6 +80,10 @@ const (
 	// an upstream CodableColor: red, green and blue, with alpha optional and 1 when
 	// absent. An absent or null member is Rectangle's unset value and keeps black.
 	rectFootprintColor
+	// rectBlurAppearance reads the "int" member, an upstream BlurAppearance raw
+	// value: 0 system, 1 light or 2 dark. Any other value is refused, so this
+	// project's default applies, as upstream's IntEnumDefault falls back.
+	rectBlurAppearance
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -191,6 +195,9 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"footprintAlpha":              rectDouble,
 	"footprintBorderWidth":        rectFloat,
 	"footprintColor":              rectFootprintColor,
+	"footprintFade":               rectOptionalBool,
+	"footprintBlur":               rectBool,
+	"blurAppearance":              rectBlurAppearance,
 	"systemWideMouseDown":         rectOptionalBool,
 }
 
@@ -423,6 +430,16 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, fmt.Errorf("cycleSizesIsChanged is not true, so this project's default cycle sizes apply")
 		}
 		return rectangleRequired(value, "int")
+	case rectBlurAppearance:
+		n, err := rectangleIntMember(value)
+		if err != nil {
+			return nil, err
+		}
+		switch n {
+		case 0, 1, 2:
+			return json.Marshal(n)
+		}
+		return nil, fmt.Errorf("blurAppearance value %d must be 0 (system), 1 (light) or 2 (dark)", n)
 	case rectTitleBarAction:
 		n, err := rectangleIntMember(value)
 		if err != nil {
