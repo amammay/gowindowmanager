@@ -170,6 +170,23 @@ type actionSession struct {
 	// setting starts a new walk, as upstream's sessionSameSizeOnly does.
 	stackSession             *stackCycleSession
 	stackSessionSameSizeOnly bool
+	// todoNative finds the Todo application's windows for left-todo and
+	// right-todo. It is nil for sessions without a Todo source, which keeps the
+	// reflow unavailable there.
+	todoNative todoNative
+	// todoEnabled and todoModeOn are the todo and todoMode settings. The sidebar
+	// is reserved, and other windows shifted off it, only when both are on.
+	todoEnabled, todoModeOn bool
+	// todoApplication is the bundle identifier of the Todo application, and
+	// todoSidebarWidth, todoWidthUnit and todoSidebarSide describe its sidebar.
+	todoApplication  string
+	todoSidebarWidth float64
+	todoWidthUnit    todoWidthUnit
+	todoSidebarSide  todoSide
+	// todoWindowID is the CGWindowID of the Todo window this session last used,
+	// kept while it still exists; todoWindowKnown is false when none is kept.
+	todoWindowID    stackWindowID
+	todoWindowKnown bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -215,12 +232,19 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		stackOffsetSize:                 settings.CyclingOverlapOffsetSize,
 		stackMaxCascade:                 settings.CyclingOverlapMaxCascade,
 		stackSameSizeOnly:               settings.StackSameSizeOnly,
+		todoEnabled:                     settings.Todo,
+		todoModeOn:                      settings.TodoMode,
+		todoApplication:                 settings.TodoApplication,
+		todoSidebarWidth:                settings.TodoSidebarWidth,
+		todoWidthUnit:                   settings.TodoSidebarWidthUnit,
+		todoSidebarSide:                 settings.TodoSidebarSide,
 	}
 }
 
 // UpdateSettings replaces the session's behavior settings while keeping its
 // focused-window handles and successful placement history intact. A stacked-window
-// walk is dropped, since the settings it was planned with may have changed.
+// walk is dropped, since the settings it was planned with may have changed. The
+// remembered Todo window is kept too, unless the Todo application itself changed.
 func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated := newActionSession(settings)
 	updated.open = s.open
@@ -231,6 +255,9 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.missionControlActive = s.missionControlActive
 	updated.logf = s.logf
 	updated.stackNative = s.stackNative
+	updated.todoNative = s.todoNative
+	updated.todoWindowID = s.todoWindowID
+	updated.todoWindowKnown = s.todoWindowKnown && s.todoApplication == updated.todoApplication
 	updated.states = s.states
 	updated.gridStates = s.gridStates
 	*s = *updated
@@ -416,6 +443,9 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		}
 		if d.kind == kindStackCycle {
 			return s.cycleStackedWindows(d.direction == "forward")
+		}
+		if d.kind == kindTodo {
+			return s.reflowTodo(true)
 		}
 	}
 	w, err := s.open()
@@ -876,7 +906,7 @@ func oppositeHalf(action string) string {
 	return ""
 }
 func cycleMonitorEligible(d ActionDefinition) bool {
-	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize && d.kind != kindSpecified && d.kind != kindStackCycle
+	return d.kind != kindDisplayNext && d.kind != kindDisplayPrev && d.kind != kindDisplayIndex && d.kind != kindResize && d.kind != kindSpecified && d.kind != kindStackCycle && d.kind != kindTodo
 }
 func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Rect {
 	switch action {

@@ -121,8 +121,8 @@ var upstreamWindowActions = []upstreamWindowAction{
 	{65, "bottomRightEighth", "bottom-right-eighth"},
 	{66, "tileAll", "tile-all"},
 	{67, "cascadeAll", "cascade-all"},
-	{68, "leftTodo", ""},
-	{69, "rightTodo", ""},
+	{68, "leftTodo", "left-todo"},
+	{69, "rightTodo", "right-todo"},
 	{70, "cascadeActiveApp", "cascade-active-app"},
 	{71, "centerProminently", "center-prominently"},
 	{72, "doubleHeightUp", "double-height-up"},
@@ -318,8 +318,9 @@ func (s *actionSession) resolveTitleBarAction(w historyWindow, action string, re
 
 // performTitleBarAction runs the configured title bar action on the focused
 // window w, which the session takes ownership of. Multi-window actions act on the
-// focused application as in the listener, and stacked-window actions cycle the
-// stack of w. Keyboard-only cursor behaviour does not apply.
+// focused application as in the listener, stacked-window actions cycle the
+// stack of w, and Todo actions reflow with w as the focused window. Keyboard-only
+// cursor behaviour does not apply.
 func (s *actionSession) performTitleBarAction(w historyWindow, action string, restoreEnabled bool) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
 		w.Close()
@@ -330,6 +331,9 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
 		return s.cycleStackedFrom(w, d.direction == "forward")
+	}
+	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
+		return s.reflowTodoFrom(w, true)
 	}
 	resolved := s.resolveTitleBarAction(w, action, restoreEnabled)
 	return s.performWindow(w, resolved, nil, "", false)

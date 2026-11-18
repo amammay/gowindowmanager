@@ -77,6 +77,9 @@ func performAction(action string, settings SettingsSnapshot) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
 		return performStackCycleOneShot(d.direction == "forward", settings, func() (historyWindow, error) { return openFocused() }, newStackCycleNative())
 	}
+	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
+		return performTodoOneShot(settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
+	}
 	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
 }
 
@@ -203,6 +206,7 @@ func main() {
 		}
 		session.activeAppArrangement = session.arrangeMultiWindow
 		session.stackNative = newStackCycleNative()
+		session.todoNative = newTodoNative()
 		defer session.Close()
 		titleBar := &titleBarController{native: newTitleBarNative(), session: session, logf: session.logf}
 		if err := titleBar.Sync(config); err != nil {

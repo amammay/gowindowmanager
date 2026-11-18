@@ -30,6 +30,10 @@ int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char
 // An application whose window list is unavailable is skipped. Returns -1 only
 // when Accessibility is not trusted or memory cannot be allocated.
 int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errlen);
+// Todo window lookup. rg_running_app_pid writes the process identifier of the
+// first running application with the bundle identifier. It returns 1 when one is
+// running, 0 when none is, and -1 when the identifier cannot be read.
+int rg_running_app_pid(const char *bundleID, int *pid);
 // Raises one window with kAXRaiseAction. Returns 0 on success and -1 otherwise.
 int rg_focused_raise(void *handle, char *err, int errlen);
 // Stacked-window cycle. rg_stack_windows lists the on-screen normal windows (layer

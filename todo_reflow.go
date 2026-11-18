@@ -1,0 +1,223 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+)
+
+// Todo reflow (upstream issue #15, TodoManager.moveAll). left-todo and right-todo
+// both run this reflow, and the sidebar side comes from todoSidebarSide, not from
+// the action name. The Todo window is placed as a full-height strip at that side
+// of its display. When Todo mode is on, the other windows on the display are
+// shifted off the strip, and the strip is reserved from the usable frame of that
+// display for the other actions. The reserved area is not applied to the other
+// actions yet, so this reflow alone uses it.
+//
+// Upstream silently does nothing without a Todo application. This port returns
+// an error instead, which is more useful to a command-line caller.
+//
+// Upstream's keepOnScreen correction for an application that refuses a small
+// size is not ported. A window the application constrains is accepted as placed.
+
+// errTodoApplicationUnset is returned when no Todo application is configured.
+var errTodoApplicationUnset = errors.New("todo reflow requires todoApplication to be set")
+
+// errTodoUnavailable is returned when a session has no Todo source.
+var errTodoUnavailable = errors.New("todo reflow is unavailable in this session")
+
+// todoNative finds the windows of the Todo application. The other windows come
+// from the focused window's all-application enumeration, as tile-all uses it.
+// Tests substitute a fake.
+type todoNative interface {
+	// TodoWindows lists the windows of the first running application with the
+	// bundle identifier, in Accessibility order. It returns no windows when the
+	// application is not running.
+	TodoWindows(bundleID string) ([]historyWindow, error)
+	// WindowID returns the window identifier of w, which the caller still owns.
+	WindowID(w historyWindow) (stackWindowID, error)
+}
+
+// reflowTodo runs the Todo reflow from a fresh focused window. It is the path
+// for keyboard shortcuts and one-shot commands.
+func (s *actionSession) reflowTodo(bringToFront bool) error {
+	if s.open == nil {
+		return errTodoUnavailable
+	}
+	focused, err := s.open()
+	if err != nil {
+		return err
+	}
+	return s.reflowTodoFrom(focused, bringToFront)
+}
+
+// reflowTodoFrom runs the Todo reflow with focused, which the session takes
+// ownership of. Its application decides the disabledApps refusal, and its
+// all-application enumeration supplies the other windows. The Todo window is
+// raised last when bringToFront is set.
+func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool) error {
+	defer focused.Close()
+	if s.todoApplication == "" {
+		return errTodoApplicationUnset
+	}
+	if s.todoNative == nil {
+		return errTodoUnavailable
+	}
+	if err := checkApplicationAllowed(focused, s.disabledApps); err != nil {
+		return err
+	}
+	provider, ok := focused.(allWindowsProvider)
+	if !ok {
+		return fmt.Errorf("todo reflow requires all-application window enumeration")
+	}
+	if s.displays == nil {
+		return errNoDisplays
+	}
+	displays, primary, err := s.displays()
+	if err != nil {
+		return err
+	}
+	if len(displays) == 0 {
+		return errNoDisplays
+	}
+	todoWin, todoWindows, err := s.findTodoWindow()
+	if err != nil {
+		return err
+	}
+	defer closeHistoryWindows(todoWindows)
+
+	todoScreen := BestDisplay(todoWin.Frame(), displays, primary)
+	active := s.todoEnabled && s.todoModeOn
+	reserved := applyScreenEdgeGaps(displays, primary, s.todoGaps(active, todoScreen))[todoScreen].Visible
+	side := s.todoSidebarSide
+
+	windows, err := provider.AllWindows()
+	if err != nil {
+		closeHistoryWindows(windows)
+		return err
+	}
+	defer closeHistoryWindows(windows)
+
+	var failures []error
+	// Only the windows on the Todo display are shifted, and never the Todo window.
+	// As upstream, the shift always runs: with Todo mode off the frame is not
+	// reserved, so only windows reaching past the usable frame move.
+	for index, w := range eligibleWindowsOnDisplay(windows, displays, primary, todoScreen) {
+		if isOwnProcess(w) || w.Same(todoWin) || s.isTodoWindowID(w) {
+			continue
+		}
+		frame, ok := todoShiftOffSidebar(w.Frame(), reserved, side, s.gapSize)
+		if !ok {
+			continue
+		}
+		if err := w.Apply(frame); err != nil {
+			failures = append(failures, fmt.Errorf("window %d: %w", index+1, err))
+		}
+	}
+
+	// The strip is placed within the usable frame that ignores the Todo sidebar,
+	// with the sidebar width measured against that frame.
+	ignoring := applyScreenEdgeGaps(displays, primary, s.todoGaps(false, todoScreen))[todoScreen].Visible
+	target := todoWindowTarget(ignoring, todoSidebarWidthFor(s.todoSidebarWidth, s.todoWidthUnit, ignoring.Width), side, s.gapSize)
+	if err := todoWin.Apply(target); err != nil {
+		// A window the application constrains is accepted as placed, as noted above.
+		var constrained *constrainedPlacementError
+		if !errors.As(err, &constrained) {
+			failures = append(failures, fmt.Errorf("todo window: %w", err))
+		}
+	}
+	if bringToFront {
+		raiseWindow(todoWin)
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("todo placement failures: %w", errors.Join(failures...))
+	}
+	return nil
+}
+
+// todoGaps returns the session's edge gaps with the Todo sidebar reserved on
+// display when active. The reservation uses the session's sidebar settings.
+func (s *actionSession) todoGaps(active bool, display int) screenEdgeGaps {
+	g := s.edgeGaps
+	g.Todo = todoReservation{Active: active, Display: display, Width: s.todoSidebarWidth, Unit: s.todoWidthUnit, Side: s.todoSidebarSide}
+	return g
+}
+
+// findTodoWindow chooses the Todo window among the application's windows. It
+// keeps the remembered window while that window exists, and otherwise takes the
+// first window and remembers it. It returns every window listed, which the caller
+// closes, and the chosen one among them.
+func (s *actionSession) findTodoWindow() (historyWindow, []historyWindow, error) {
+	windows, err := s.todoNative.TodoWindows(s.todoApplication)
+	if err != nil {
+		closeHistoryWindows(windows)
+		return nil, nil, err
+	}
+	if len(windows) == 0 {
+		closeHistoryWindows(windows)
+		s.todoWindowKnown = false
+		return nil, nil, fmt.Errorf("todo application %s has no window", s.todoApplication)
+	}
+	chosen := -1
+	if s.todoWindowKnown {
+		for i, w := range windows {
+			if id, err := s.todoNative.WindowID(w); err == nil && id == s.todoWindowID {
+				chosen = i
+				break
+			}
+		}
+	}
+	if chosen < 0 {
+		id, err := s.todoNative.WindowID(windows[0])
+		if err != nil {
+			closeHistoryWindows(windows)
+			s.todoWindowKnown = false
+			return nil, nil, fmt.Errorf("todo window identifier is unavailable: %w", err)
+		}
+		s.todoWindowID, s.todoWindowKnown = id, true
+		chosen = 0
+	}
+	return windows[chosen], windows, nil
+}
+
+// isTodoWindowID reports whether w is the remembered Todo window. A window whose
+// identifier cannot be read is not the Todo window.
+func (s *actionSession) isTodoWindowID(w historyWindow) bool {
+	if !s.todoWindowKnown || s.todoNative == nil {
+		return false
+	}
+	id, err := s.todoNative.WindowID(w)
+	return err == nil && id == s.todoWindowID
+}
+
+// isOwnProcess reports whether w belongs to this process, which owns no window
+// the reflow should move.
+func isOwnProcess(w historyWindow) bool {
+	p, ok := w.(interface{ ProcessIdentifier() int })
+	return ok && p.ProcessIdentifier() == os.Getpid()
+}
+
+// isTodoModeWindow reports whether w belongs to the Todo application while Todo
+// mode is on. Upstream's NewWindowActionManager leaves those windows alone, so the
+// new window action skips them.
+func (s *actionSession) isTodoModeWindow(w historyWindow) bool {
+	if !s.todoEnabled || !s.todoModeOn || s.todoApplication == "" {
+		return false
+	}
+	identified, ok := w.(bundleIdentifierWindow)
+	if !ok {
+		return false
+	}
+	bundleID, available := identified.AppBundleID()
+	return available && bundleID == s.todoApplication
+}
+
+// performTodoOneShot runs a Todo reflow as a one-shot command. It has no earlier
+// press, so the remembered Todo window is unknown and the first window is used.
+func performTodoOneShot(settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), native todoNative) error {
+	session := newActionSession(settings)
+	session.open = open
+	session.displays = getDisplays
+	session.todoNative = native
+	return session.reflowTodo(true)
+}

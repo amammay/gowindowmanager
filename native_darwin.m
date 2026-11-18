@@ -270,6 +270,19 @@ int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int
     }
 }
 
+int rg_running_app_pid(const char *bundleID, int *pid) {
+    @autoreleasepool {
+        if (!bundleID || !pid) return -1;
+        *pid = 0;
+        NSString *identifier = [NSString stringWithUTF8String:bundleID];
+        if (!identifier) return -1;
+        NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier].firstObject;
+        if (!app || app.processIdentifier <= 0) return 0;
+        *pid = (int)app.processIdentifier;
+        return 1;
+    }
+}
+
 int rg_focused_raise(void *handle, char *err, int errlen) {
     @autoreleasepool {
         if (!handle) { seterr(err, errlen, "window is not available to raise"); return -1; }

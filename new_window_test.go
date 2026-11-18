@@ -195,7 +195,7 @@ func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
 		}
 		d, known := LookupAction(u.CLI)
 		display := known && isDisplayActionKind(d.kind)
-		multi := known && (d.kind == kindMultiWindow || d.kind == kindStackCycle)
+		multi := known && (d.kind == kindMultiWindow || d.kind == kindStackCycle || d.kind == kindTodo)
 		want := !excluded[u.CLI] && !display && !multi && known
 		got, ok := newWindowActionName(u.Upstream)
 		if ok != want || (ok && got != u.CLI) {

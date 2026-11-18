@@ -78,7 +78,7 @@ func newWindowActionName(value string) (string, bool) {
 			continue
 		}
 		d, ok := LookupAction(u.CLI)
-		if !ok || d.kind == kindMultiWindow || d.kind == kindStackCycle || isDisplayActionKind(d.kind) {
+		if !ok || d.kind == kindMultiWindow || d.kind == kindStackCycle || d.kind == kindTodo || isDisplayActionKind(d.kind) {
 			continue
 		}
 		names := []string{u.Upstream}
@@ -360,6 +360,11 @@ func (c *newWindowController) apply(w historyWindow) {
 	if err := checkApplicationAllowed(w, c.session.disabledApps); err != nil {
 		w.Close()
 		c.log("new window action skipped for %s: %v", newWindowLabel(w), err)
+		return
+	}
+	if c.session.isTodoModeWindow(w) {
+		w.Close()
+		c.log("new window action skipped for %s: it is the Todo application's window in Todo mode", newWindowLabel(w))
 		return
 	}
 	c.log("applying %s to a new window of %s", c.action, newWindowLabel(w))

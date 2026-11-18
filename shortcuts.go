@@ -275,6 +275,9 @@ func normalizeShortcutActions(s Shortcut, shortcutNumber int) ([]string, error) 
 		if len(rawActions) > 1 && def.kind == kindStackCycle {
 			return nil, fmt.Errorf("shortcut %d: stacked-window action %q cannot be used in an action cycle", shortcutNumber, def.Name)
 		}
+		if len(rawActions) > 1 && def.kind == kindTodo {
+			return nil, fmt.Errorf("shortcut %d: Todo action %q cannot be used in an action cycle", shortcutNumber, def.Name)
+		}
 		if seen[def.Name] {
 			return nil, fmt.Errorf("shortcut %d: duplicate action %q in cycle", shortcutNumber, def.Name)
 		}

@@ -314,9 +314,9 @@ func TestRectangleImportSkipsUnusableShortcuts(t *testing.T) {
 
 func TestRectangleImportUnboundAndUnsupportedShortcuts(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport(
-		`"almostMaximize":{"keyCode":-1,"modifierFlags":0},"leftTodo":{"keyCode":-1,"modifierFlags":786432}`, ""))
-	if _, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.leftTodo"); !ok {
-		t.Fatalf("pending action must be unsupported: %+v", notes)
+		`"almostMaximize":{"keyCode":-1,"modifierFlags":0},"noSuchUpstreamAction":{"keyCode":-1,"modifierFlags":786432}`, ""))
+	if _, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.noSuchUpstreamAction"); !ok {
+		t.Fatalf("unmatched action must be unsupported: %+v", notes)
 	}
 	for _, note := range notes {
 		if strings.HasPrefix(note.Key, "shortcuts.almostMaximize") {

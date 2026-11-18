@@ -119,3 +119,16 @@ func (unavailableStackCycle) WindowID(historyWindow) (stackWindowID, error) {
 	return 0, errStackCycleNative
 }
 func (unavailableStackCycle) Raise(int, stackWindowID, []int) error { return errStackCycleNative }
+
+// unavailableTodo reports that the Todo reflow needs the Accessibility windows of
+// the Todo application, so the reflow never moves a window.
+type unavailableTodo struct{}
+
+var errTodoNative = errors.New("left-todo and right-todo require macOS with cgo enabled")
+
+func newTodoNative() todoNative { return unavailableTodo{} }
+
+func (unavailableTodo) TodoWindows(string) ([]historyWindow, error) { return nil, errTodoNative }
+func (unavailableTodo) WindowID(historyWindow) (stackWindowID, error) {
+	return 0, errTodoNative
+}
