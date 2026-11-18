@@ -42,6 +42,7 @@ type versionedSettingsDocument struct {
 	ThirdsAndFourthsAcrossDisplays   bool                    `json:"thirdsAndFourthsAcrossDisplays"`
 	HalvesPreserveOtherAxisSize      bool                    `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         int                     `json:"cornerCycleExpansionAxis"`
+	CooperativeCornerResize          bool                    `json:"cooperativeCornerResize"`
 	TraverseSingleScreen             bool                    `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    bool                    `json:"attemptMatchOnNextPrevDisplay"`
 	CenterAcrossDisplays             bool                    `json:"centerAcrossDisplays"`
@@ -160,6 +161,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ThirdsAndFourthsAcrossDisplays:   valid.ThirdsAndFourthsAcrossDisplays,
 		HalvesPreserveOtherAxisSize:      valid.HalvesPreserveOtherAxisSize,
 		CornerCycleExpansionAxis:         valid.CornerCycleExpansionAxis,
+		CooperativeCornerResize:          valid.CooperativeCornerResize,
 		TraverseSingleScreen:             valid.TraverseSingleScreen,
 		AttemptMatchOnNextPrevDisplay:    valid.AttemptMatchOnNextPrevDisplay,
 		CenterAcrossDisplays:             valid.CenterAcrossDisplays,

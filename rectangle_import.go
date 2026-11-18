@@ -89,6 +89,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"skipGapTopEdge":                   rectBool,
 	"resizeOnDirectionalMove":          rectBool,
 	"halvesPreserveOtherAxisSize":      rectBool,
+	"cooperativeCornerResize":          rectBool,
 	"repeatedMaximizeRestoresPrevious": rectBool,
 	"smallerShrinksMaximizedHeight":    rectBool,
 	"screenEdgeGapsOnMainScreenOnly":   rectBool,

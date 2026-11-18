@@ -280,12 +280,13 @@ func placementWithScreenOrderingTolerance(window Rect, displays []Display, prima
 // window's current display supplied as an index into displays, so callers can
 // substitute another display (for example the one under the cursor).
 func placementWithCurrentDisplay(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64) (Rect, error) {
-	return placementWithCurrentDisplaySplit(window, displays, currentDisplay, action, ordering, tolerance, defaultSideSplit)
+	return placementWithCurrentDisplaySplit(window, displays, currentDisplay, action, ordering, tolerance, fixedSplit(defaultSideSplit))
 }
 
 // placementWithCurrentDisplaySplit is placementWithCurrentDisplay with the
-// half and basic-corner split ratios supplied by the caller.
-func placementWithCurrentDisplaySplit(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64, r sideSplit) (Rect, error) {
+// half and basic-corner split ratios supplied by the caller for the display the
+// placement lands on.
+func placementWithCurrentDisplaySplit(window Rect, displays []Display, currentDisplay int, action string, ordering int, tolerance float64, split func(Rect) sideSplit) (Rect, error) {
 	d, ok := LookupAction(action)
 	if !ok {
 		return Rect{}, fmt.Errorf("%w: %s", errUnknownAction, action)
@@ -307,7 +308,7 @@ func placementWithCurrentDisplaySplit(window Rect, displays []Display, currentDi
 	if d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex {
 		return transferPlacementWithTolerance(window, ordered, current, d, tolerance)
 	}
-	return placeOnSplit(window, ordered[current].Visible, d, r), nil
+	return placeOnSplit(window, ordered[current].Visible, d, split(ordered[current].Visible)), nil
 }
 
 func orderedDisplayIndex(displays, ordered []Display, index int) int {

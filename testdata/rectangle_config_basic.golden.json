@@ -169,6 +169,7 @@
   "thirdsAndFourthsAcrossDisplays": false,
   "halvesPreserveOtherAxisSize": false,
   "cornerCycleExpansionAxis": 1,
+  "cooperativeCornerResize": false,
   "traverseSingleScreen": true,
   "attemptMatchOnNextPrevDisplay": false,
   "centerAcrossDisplays": true,
