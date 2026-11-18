@@ -201,3 +201,21 @@ func (unavailableSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) { return 
 // newCooperativeWindowsNative is nil without the native layer, which keeps
 // cooperative corner resize off there: no window can take part.
 func newCooperativeWindowsNative() coopWindowSource { return nil }
+
+// unavailableMouseButtons reports that mouse-button shortcuts need the native
+// event tap, which exists only with macOS and cgo.
+type unavailableMouseButtons struct{}
+
+func newMouseButtonNative() mouseButtonNative { return unavailableMouseButtons{} }
+
+func (unavailableMouseButtons) Start() error {
+	return errors.New("mouse button shortcuts require macOS with cgo enabled")
+}
+func (unavailableMouseButtons) Stop()                           {}
+func (unavailableMouseButtons) Bind([]mouseButtonBinding) error { return nil }
+func (unavailableMouseButtons) Held() bool                      { return false }
+func (unavailableMouseButtons) Take() (mouseButtonPress, bool)  { return mouseButtonPress{}, false }
+func (unavailableMouseButtons) Beep()                           {}
+func (unavailableMouseButtons) WindowAt(Point, uint32) (historyWindow, error) {
+	return nil, errors.New("mouse button shortcuts require macOS with cgo enabled")
+}

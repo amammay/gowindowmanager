@@ -492,10 +492,7 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 	// Checked before any window access, so a suppressed shortcut leaves the
 	// window and its placement history untouched. Only this keyboard path
 	// consults the detector; the non-keyboard Perform entry never does.
-	if s.ignoreShortcutsInMissionControl && s.missionControlActive != nil && s.missionControlActive() {
-		if s.logf != nil {
-			s.logf("ignoring %s while Mission Control is active", strings.Join(actions, ", "))
-		}
+	if s.suppressForMissionControl(actions) {
 		return nil
 	}
 	if len(actions) == 1 {

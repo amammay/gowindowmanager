@@ -204,7 +204,9 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 }
 
 // shortcutKeyName returns the canonical key name for raw. Names are
-// case-insensitive, and Enter is accepted for Return. Errors use prefix.
+// case-insensitive, and Enter is accepted for Return. A mouse-button name
+// (MiddleButton, Button4 to Button32) is accepted too; see mouse_button_shortcut.go.
+// Errors use prefix.
 func shortcutKeyName(raw, prefix string) (string, error) {
 	key := strings.ToUpper(strings.TrimSpace(raw))
 	if key == "ENTER" {
@@ -214,6 +216,10 @@ func shortcutKeyName(raw, prefix string) (string, error) {
 		if strings.ToUpper(k) == key {
 			return k, nil
 		}
+	}
+	if button, ok := mouseButtonNumber(key); ok {
+		name, _ := mouseButtonName(button)
+		return name, nil
 	}
 	return "", fmt.Errorf("%s: unsupported key %q", prefix, raw)
 }
@@ -263,10 +269,11 @@ func shortcutChord(key string, mods []string) string {
 
 // requireShortcutModifiers is the modifier policy applied to validated shortcuts
 // unless allowAnyShortcut is set. Shortcuts are numbered from 1 as in
-// validateShortcuts errors.
+// validateShortcuts errors. A mouse-button shortcut needs no modifier, as upstream's
+// recorder accepts a bare button press.
 func requireShortcutModifiers(validated []Shortcut) error {
 	for i, s := range validated {
-		if len(s.Modifiers) == 0 {
+		if len(s.Modifiers) == 0 && !isMouseButtonKey(s.Key) {
 			return fmt.Errorf("shortcut %d: at least one modifier is required", i+1)
 		}
 	}
@@ -326,19 +333,9 @@ func shortcutActionList(s Shortcut) []string {
 func carbonShortcutValues(shortcuts []Shortcut) ([]uint32, []uint32) {
 	keys, mods := make([]uint32, len(shortcuts)), make([]uint32, len(shortcuts))
 	for i, s := range shortcuts {
+		// A mouse-button shortcut has no Carbon key; the listener never registers one.
 		keys[i] = carbonKeys[s.Key]
-		for _, m := range s.Modifiers {
-			switch m {
-			case "Control":
-				mods[i] |= 1 << 12
-			case "Option":
-				mods[i] |= 1 << 11
-			case "Shift":
-				mods[i] |= 1 << 9
-			case "Command":
-				mods[i] |= 1 << 8
-			}
-		}
+		mods[i] = carbonModifierMask(s.Modifiers)
 	}
 	return keys, mods
 }
