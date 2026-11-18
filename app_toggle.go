@@ -36,11 +36,15 @@ func shortcutsSuspendedFor(bundleID string, available bool, disabledApps []strin
 }
 
 // withoutConfiguredShortcuts keeps only the Todo bindings of set, in order. It is
-// the registration while the configured shortcuts are suspended.
+// the registration while the configured shortcuts are suspended. The stack badge
+// toggle is a configured-style binding for this purpose, so it is dropped too: the
+// disabled application receives its chord, as it does the window actions.
 func withoutConfiguredShortcuts(set []Shortcut) []Shortcut {
 	out := make([]Shortcut, 0, len(set))
 	for _, s := range set {
-		if s.Action == todoToggleMarker || s.Action == todoReflowMarker {
+		// The internal toggles stay bound, as upstream's TodoManager and
+		// StackBadgeManager keep their own keys while an app is ignored.
+		if s.Action == todoToggleMarker || s.Action == todoReflowMarker || s.Action == stackBadgeToggleMarker {
 			out = append(out, s)
 		}
 	}

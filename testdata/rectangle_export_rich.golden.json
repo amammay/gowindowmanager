@@ -226,6 +226,9 @@
     "specifiedWidth": {
       "float": 1440.5
     },
+    "stackBadge": {
+      "int": 2
+    },
     "stackSameSizeOnly": {
       "int": 2
     },

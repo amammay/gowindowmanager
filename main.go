@@ -376,6 +376,9 @@ func main() {
 		}
 		defer snapDrag.Stop()
 		enhancedUI := newEnhancedUIActivation(newEnhancedUINative(), session.logf)
+		// The stacked window badge (upstream issue #12). Its poll reads nothing while
+		// the stackBadge setting is off.
+		stackBadge := newStackBadgeController(newStackBadgeNative(), config, nil)
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -392,6 +395,7 @@ func main() {
 				if err := snapDrag.Sync(next); err != nil {
 					report(fmt.Errorf("drag snapping unavailable: %w", err))
 				}
+				stackBadge.Sync(next)
 				if menuBar != nil {
 					menuBar.Sync(next)
 				}
@@ -402,6 +406,7 @@ func main() {
 		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
 		todo := newTodoHotkeys(session, config)
 		todo.frontmost = frontmostBundleID
+		todo.stackBadge = stackBadge
 		mouseButtons.perform = todo.PerformShortcut
 		todo.mouse = mouseButtons
 		mouseButtons.SetShortcuts(todo.registered)
@@ -417,7 +422,7 @@ func main() {
 			if menuBar != nil {
 				menuErr = menuBar.Poll()
 			}
-			return errors.Join(menuErr, todo.Poll())
+			return errors.Join(menuErr, todo.Poll(), stackBadge.Poll())
 		}
 		source := newHotkeySource(todo.registered)
 		todo.registrar, _ = source.(shortcutRegistrar)

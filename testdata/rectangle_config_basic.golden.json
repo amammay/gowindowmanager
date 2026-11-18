@@ -210,6 +210,8 @@
   "cyclingOverlapOffsetSize": 11,
   "cyclingOverlapMaxCascade": 1,
   "stackSameSizeOnly": false,
+  "stackBadge": false,
+  "toggleStackBadge": {},
   "cyclingOverlapOffset": false,
   "todo": false,
   "todoMode": false,
