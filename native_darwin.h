@@ -177,10 +177,15 @@ void rg_new_window_unobserve(int pid);
 int rg_app_existing_windows_enqueue(int pid);
 int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
 int rg_primary_mouse_button_down(void);
-// Drag snapping. rg_snap_start installs a listen-only tap for left mouse-down,
-// left mouse-up, left mouse-dragged and key-down events, on the main run loop in
-// common modes, so it is serviced while the listener waits in rg_hotkeys_next. It
-// fails when a tap is already installed or the tap cannot be created. Events are
+// Drag snapping. rg_snap_start installs a tap for left mouse-down, left mouse-up,
+// left mouse-dragged and key-down events, on the main run loop in common modes, so
+// it is serviced while the listener waits in rg_hotkeys_next. It fails when a tap
+// is already installed or the tap cannot be created. When active is false the tap
+// is listen-only (Input Monitoring). When it is true the tap is active (Accessibility)
+// and filters the drag events as upstream's missionControlDragging filter does
+// (rgMCDragStep): the location of a drag held at the main screen's top edge is moved
+// one point down, using allowedOffscreen points and disallowedMs milliseconds. The
+// filter state resets on each start and stop. Events are
 // recorded in a fixed ring buffer that rg_snap_take drains oldest first. When the
 // ring is full, the oldest dragged event is dropped first, so no down, up or
 // key-down event is lost while a dragged event is queued. rg_snap_stop removes the
@@ -199,9 +204,14 @@ typedef struct {
     uint32_t windowID;
 } RGSnapEvent;
 enum { RG_SNAP_DOWN = 0, RG_SNAP_UP = 1, RG_SNAP_DRAGGED = 2, RG_SNAP_KEYDOWN = 3 };
-int rg_snap_start(char *err, int errlen);
+int rg_snap_start(bool active, double allowedOffscreen, int disallowedMs, char *err, int errlen);
 void rg_snap_stop(void);
 int rg_snap_take(RGSnapEvent *out, int max);
+// rg_mc_filter_reset and rg_mc_filter_step run the drag filter without a tap, for
+// the parity test. rg_mc_filter_step takes an RG_SNAP_UP or RG_SNAP_DRAGGED kind,
+// and returns 1 when it moved the event, writing the kept y to outY.
+void rg_mc_filter_reset(double allowedOffscreen, int disallowedMs);
+int rg_mc_filter_step(int kind, double y, double deltaY, double minY, uint64_t nowMs, double *outY);
 // rg_window_server_frame writes the WindowServer bounds of the window windowID and
 // returns true, or returns false when the window is not listed.
 bool rg_window_server_frame(uint32_t windowID, RGRect *out);

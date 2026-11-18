@@ -13,11 +13,13 @@ type fakeSnapTap struct {
 	hits          int
 	starts, stops int
 	startErr      error
-	ids           map[string]uint32
-	servers       map[uint32]Rect
-	cursor        snapPoint
-	retains       int
-	sets          []Rect
+	// lastStart is the Mission Control configuration of the latest Start.
+	lastStart snapMissionControl
+	ids       map[string]uint32
+	servers   map[uint32]Rect
+	cursor    snapPoint
+	retains   int
+	sets      []Rect
 	// fullScreen and fullFrame are the focused window's full-screen read. fullFail
 	// makes the read fail, and fullReads counts the reads.
 	fullScreen bool
@@ -34,8 +36,9 @@ func (f *fakeSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) {
 	return f.fullScreen, f.fullFrame, true
 }
 
-func (f *fakeSnapTap) Start() error {
+func (f *fakeSnapTap) Start(mc snapMissionControl) error {
 	f.starts++
+	f.lastStart = mc
 	if f.startErr != nil {
 		return f.startErr
 	}

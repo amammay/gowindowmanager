@@ -142,6 +142,15 @@
     "minimumWindowWidth": {
       "double": 0.2
     },
+    "missionControlDragging": {
+      "int": 1
+    },
+    "missionControlDraggingAllowedOffscreenDistance": {
+      "float": 25
+    },
+    "missionControlDraggingDisallowedDuration": {
+      "int": 250
+    },
     "mouseButtonShortcutsUseWindowUnderCursor": {
       "bool": false
     },

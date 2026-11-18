@@ -328,6 +328,21 @@ type SettingsSnapshot struct {
 	// snap areas listed by snapAreaOption. Bits outside those twelve are
 	// rejected. It defaults to 0 (none ignored) and is versioned-only.
 	IgnoredSnapAreas int `json:"ignoredSnapAreas"`
+	// MissionControlDragging is upstream's missionControlDragging. Upstream reads
+	// an explicit false as "prevent dragging during Mission Control", which filters
+	// the drag events of an active tap, and an unset or true value as a passive
+	// listener. This port keeps a bool that defaults to true, so false selects the
+	// filter. The filter is in native_darwin.m (rg_mc_filter_step). It is
+	// versioned-only.
+	MissionControlDragging bool `json:"missionControlDragging"`
+	// MissionControlDraggingAllowedOffscreenDistance is upstream's
+	// missionControlDraggingAllowedOffscreenDistance, in points, and
+	// MissionControlDraggingDisallowedDuration is upstream's
+	// missionControlDraggingDisallowedDuration, in milliseconds. Both are read
+	// only while MissionControlDragging is false. They default to 25 and 250, and
+	// must be finite and non-negative. They are versioned-only.
+	MissionControlDraggingAllowedOffscreenDistance float64 `json:"missionControlDraggingAllowedOffscreenDistance"`
+	MissionControlDraggingDisallowedDuration       int     `json:"missionControlDraggingDisallowedDuration"`
 	// SixthsSnapArea adds the top and bottom sixths areas to the landscape
 	// snap areas, as upstream's sixthsSnapArea does. Upstream reads only an
 	// explicit true, so the default is false. It is versioned-only.
@@ -501,20 +516,23 @@ func DefaultSettings() SettingsSnapshot {
 		TodoToggleShortcut:              &Shortcut{Key: "B", Modifiers: []string{"Control", "Option"}},
 		TodoReflowShortcut:              &Shortcut{Key: "N", Modifiers: []string{"Control", "Option"}},
 		WindowSnapping:                  true,
-		SnapEdgeMarginTop:               defaultSnapEdgeMargin,
-		SnapEdgeMarginBottom:            defaultSnapEdgeMargin,
-		SnapEdgeMarginLeft:              defaultSnapEdgeMargin,
-		SnapEdgeMarginRight:             defaultSnapEdgeMargin,
-		CornerSnapAreaSize:              defaultCornerSnapAreaSize,
-		ShortEdgeSnapAreaSize:           defaultShortEdgeSnapAreaSize,
-		UnsnapRestore:                   true,
-		UnsnapRestoreFromSizeChange:     true,
-		IgnoreDragSnapToo:               true,
-		FullIgnoreBundleIds:             defaultFullIgnoreBundleIds(),
-		ObtainWindowOnClick:             true,
-		FootprintFade:                   true,
-		BlurAppearance:                  blurAppearanceSystem,
-		SystemWideMouseDownApps:         defaultSystemWideMouseDownApps(),
+		MissionControlDragging:          true,
+		MissionControlDraggingAllowedOffscreenDistance: 25,
+		MissionControlDraggingDisallowedDuration:       250,
+		SnapEdgeMarginTop:                              defaultSnapEdgeMargin,
+		SnapEdgeMarginBottom:                           defaultSnapEdgeMargin,
+		SnapEdgeMarginLeft:                             defaultSnapEdgeMargin,
+		SnapEdgeMarginRight:                            defaultSnapEdgeMargin,
+		CornerSnapAreaSize:                             defaultCornerSnapAreaSize,
+		ShortEdgeSnapAreaSize:                          defaultShortEdgeSnapAreaSize,
+		UnsnapRestore:                                  true,
+		UnsnapRestoreFromSizeChange:                    true,
+		IgnoreDragSnapToo:                              true,
+		FullIgnoreBundleIds:                            defaultFullIgnoreBundleIds(),
+		ObtainWindowOnClick:                            true,
+		FootprintFade:                                  true,
+		BlurAppearance:                                 blurAppearanceSystem,
+		SystemWideMouseDownApps:                        defaultSystemWideMouseDownApps(),
 	}
 }
 
@@ -607,54 +625,57 @@ type settingsDocument struct {
 
 	MouseButtonShortcutsUseWindowUnderCursor json.RawMessage `json:"mouseButtonShortcutsUseWindowUnderCursor"`
 
-	NewWindowAction              json.RawMessage `json:"newWindowAction"`
-	CyclingOverlapOffsetSize     json.RawMessage `json:"cyclingOverlapOffsetSize"`
-	CyclingOverlapMaxCascade     json.RawMessage `json:"cyclingOverlapMaxCascade"`
-	StackSameSizeOnly            json.RawMessage `json:"stackSameSizeOnly"`
-	StackBadge                   json.RawMessage `json:"stackBadge"`
-	ToggleStackBadge             json.RawMessage `json:"toggleStackBadge"`
-	ShowMinimumWindowSizeWarning json.RawMessage `json:"showMinimumWindowSizeWarning"`
-	CyclingOverlapOffset         json.RawMessage `json:"cyclingOverlapOffset"`
-	Todo                         json.RawMessage `json:"todo"`
-	TodoMode                     json.RawMessage `json:"todoMode"`
-	TodoApplication              json.RawMessage `json:"todoApplication"`
-	TodoSidebarWidth             json.RawMessage `json:"todoSidebarWidth"`
-	TodoSidebarWidthUnit         json.RawMessage `json:"todoSidebarWidthUnit"`
-	TodoSidebarSide              json.RawMessage `json:"todoSidebarSide"`
-	ToggleTodo                   json.RawMessage `json:"toggleTodo"`
-	ReflowTodo                   json.RawMessage `json:"reflowTodo"`
-	WindowSnapping               json.RawMessage `json:"windowSnapping"`
-	SnapEdgeMarginTop            json.RawMessage `json:"snapEdgeMarginTop"`
-	SnapEdgeMarginBottom         json.RawMessage `json:"snapEdgeMarginBottom"`
-	SnapEdgeMarginLeft           json.RawMessage `json:"snapEdgeMarginLeft"`
-	SnapEdgeMarginRight          json.RawMessage `json:"snapEdgeMarginRight"`
-	CornerSnapAreaSize           json.RawMessage `json:"cornerSnapAreaSize"`
-	ShortEdgeSnapAreaSize        json.RawMessage `json:"shortEdgeSnapAreaSize"`
-	SnapBeforeReachingEdges      json.RawMessage `json:"snapBeforeReachingEdges"`
-	IgnoredSnapAreas             json.RawMessage `json:"ignoredSnapAreas"`
-	SixthsSnapArea               json.RawMessage `json:"sixthsSnapArea"`
-	SnapModifiers                json.RawMessage `json:"snapModifiers"`
-	UnsnapRestore                json.RawMessage `json:"unsnapRestore"`
-	UnsnapRestoreFromSizeChange  json.RawMessage `json:"unsnapRestoreFromSizeChange"`
-	IgnoreDragSnapToo            json.RawMessage `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds          json.RawMessage `json:"fullIgnoreBundleIds"`
-	ObtainWindowOnClick          json.RawMessage `json:"obtainWindowOnClick"`
-	HapticFeedbackOnSnap         json.RawMessage `json:"hapticFeedbackOnSnap"`
-	ShowAllActionsInMenu         json.RawMessage `json:"showAllActionsInMenu"`
-	ShowAdditionalSizesInMenu    json.RawMessage `json:"showAdditionalSizesInMenu"`
-	LaunchOnLogin                json.RawMessage `json:"launchOnLogin"`
-	HideMenubarIcon              json.RawMessage `json:"hideMenubarIcon"`
-	RelaunchOpensMenu            json.RawMessage `json:"relaunchOpensMenu"`
-	LandscapeSnapAreas           json.RawMessage `json:"landscapeSnapAreas"`
-	PortraitSnapAreas            json.RawMessage `json:"portraitSnapAreas"`
-	FootprintAlpha               json.RawMessage `json:"footprintAlpha"`
-	FootprintBorderWidth         json.RawMessage `json:"footprintBorderWidth"`
-	FootprintColor               json.RawMessage `json:"footprintColor"`
-	FootprintFade                json.RawMessage `json:"footprintFade"`
-	FootprintBlur                json.RawMessage `json:"footprintBlur"`
-	BlurAppearance               json.RawMessage `json:"blurAppearance"`
-	SystemWideMouseDown          json.RawMessage `json:"systemWideMouseDown"`
-	SystemWideMouseDownApps      json.RawMessage `json:"systemWideMouseDownApps"`
+	NewWindowAction                                json.RawMessage `json:"newWindowAction"`
+	CyclingOverlapOffsetSize                       json.RawMessage `json:"cyclingOverlapOffsetSize"`
+	CyclingOverlapMaxCascade                       json.RawMessage `json:"cyclingOverlapMaxCascade"`
+	StackSameSizeOnly                              json.RawMessage `json:"stackSameSizeOnly"`
+	StackBadge                                     json.RawMessage `json:"stackBadge"`
+	ToggleStackBadge                               json.RawMessage `json:"toggleStackBadge"`
+	ShowMinimumWindowSizeWarning                   json.RawMessage `json:"showMinimumWindowSizeWarning"`
+	CyclingOverlapOffset                           json.RawMessage `json:"cyclingOverlapOffset"`
+	Todo                                           json.RawMessage `json:"todo"`
+	TodoMode                                       json.RawMessage `json:"todoMode"`
+	TodoApplication                                json.RawMessage `json:"todoApplication"`
+	TodoSidebarWidth                               json.RawMessage `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit                           json.RawMessage `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide                                json.RawMessage `json:"todoSidebarSide"`
+	ToggleTodo                                     json.RawMessage `json:"toggleTodo"`
+	ReflowTodo                                     json.RawMessage `json:"reflowTodo"`
+	WindowSnapping                                 json.RawMessage `json:"windowSnapping"`
+	SnapEdgeMarginTop                              json.RawMessage `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom                           json.RawMessage `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft                             json.RawMessage `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight                            json.RawMessage `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize                             json.RawMessage `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize                          json.RawMessage `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges                        json.RawMessage `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas                               json.RawMessage `json:"ignoredSnapAreas"`
+	MissionControlDragging                         json.RawMessage `json:"missionControlDragging"`
+	MissionControlDraggingAllowedOffscreenDistance json.RawMessage `json:"missionControlDraggingAllowedOffscreenDistance"`
+	MissionControlDraggingDisallowedDuration       json.RawMessage `json:"missionControlDraggingDisallowedDuration"`
+	SixthsSnapArea                                 json.RawMessage `json:"sixthsSnapArea"`
+	SnapModifiers                                  json.RawMessage `json:"snapModifiers"`
+	UnsnapRestore                                  json.RawMessage `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange                    json.RawMessage `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo                              json.RawMessage `json:"ignoreDragSnapToo"`
+	FullIgnoreBundleIds                            json.RawMessage `json:"fullIgnoreBundleIds"`
+	ObtainWindowOnClick                            json.RawMessage `json:"obtainWindowOnClick"`
+	HapticFeedbackOnSnap                           json.RawMessage `json:"hapticFeedbackOnSnap"`
+	ShowAllActionsInMenu                           json.RawMessage `json:"showAllActionsInMenu"`
+	ShowAdditionalSizesInMenu                      json.RawMessage `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin                                  json.RawMessage `json:"launchOnLogin"`
+	HideMenubarIcon                                json.RawMessage `json:"hideMenubarIcon"`
+	RelaunchOpensMenu                              json.RawMessage `json:"relaunchOpensMenu"`
+	LandscapeSnapAreas                             json.RawMessage `json:"landscapeSnapAreas"`
+	PortraitSnapAreas                              json.RawMessage `json:"portraitSnapAreas"`
+	FootprintAlpha                                 json.RawMessage `json:"footprintAlpha"`
+	FootprintBorderWidth                           json.RawMessage `json:"footprintBorderWidth"`
+	FootprintColor                                 json.RawMessage `json:"footprintColor"`
+	FootprintFade                                  json.RawMessage `json:"footprintFade"`
+	FootprintBlur                                  json.RawMessage `json:"footprintBlur"`
+	BlurAppearance                                 json.RawMessage `json:"blurAppearance"`
+	SystemWideMouseDown                            json.RawMessage `json:"systemWideMouseDown"`
+	SystemWideMouseDownApps                        json.RawMessage `json:"systemWideMouseDownApps"`
 }
 
 type legacySettingsValues struct {
@@ -1221,6 +1242,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		field *bool
 	}{
 		{"windowSnapping", doc.WindowSnapping, &settings.WindowSnapping},
+		{"missionControlDragging", doc.MissionControlDragging, &settings.MissionControlDragging},
 		{"sixthsSnapArea", doc.SixthsSnapArea, &settings.SixthsSnapArea},
 		{"unsnapRestore", doc.UnsnapRestore, &settings.UnsnapRestore},
 		{"unsnapRestoreFromSizeChange", doc.UnsnapRestoreFromSizeChange, &settings.UnsnapRestoreFromSizeChange},
@@ -1255,6 +1277,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", doc.CornerSnapAreaSize, &settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", doc.ShortEdgeSnapAreaSize, &settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", doc.SnapBeforeReachingEdges, &settings.SnapBeforeReachingEdges},
+		{"missionControlDraggingAllowedOffscreenDistance", doc.MissionControlDraggingAllowedOffscreenDistance, &settings.MissionControlDraggingAllowedOffscreenDistance},
 	} {
 		if len(number.raw) > 0 {
 			value, err := decodeNumber(number.name, number.raw)
@@ -1271,6 +1294,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 	}{
 		{"ignoredSnapAreas", doc.IgnoredSnapAreas, &settings.IgnoredSnapAreas},
 		{"snapModifiers", doc.SnapModifiers, &settings.SnapModifiers},
+		{"missionControlDraggingDisallowedDuration", doc.MissionControlDraggingDisallowedDuration, &settings.MissionControlDraggingDisallowedDuration},
 	} {
 		if len(integer.raw) > 0 {
 			// Sign and mask rules are checked by validateSettings, so any integer decodes here.
@@ -1654,6 +1678,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", settings.SnapBeforeReachingEdges},
+		{"missionControlDraggingAllowedOffscreenDistance", settings.MissionControlDraggingAllowedOffscreenDistance},
 	} {
 		if math.IsNaN(length.value) || math.IsInf(length.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", length.name)
@@ -1661,6 +1686,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		if length.value < 0 {
 			return SettingsSnapshot{}, fmt.Errorf("%s must not be negative", length.name)
 		}
+	}
+	if settings.MissionControlDraggingDisallowedDuration < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("missionControlDraggingDisallowedDuration must not be negative; got %d", settings.MissionControlDraggingDisallowedDuration)
 	}
 	// NaN fails both comparisons, so it is rejected with the out-of-range values.
 	// A nil pointer is unset and is not checked.
