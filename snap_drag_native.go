@@ -21,8 +21,12 @@ import (
 // (Retain), which the session owns and closes on its own. Stop releases every
 // handle the controller still holds.
 //
+// The preview overlay is shown through snapFootprintNative. Its target comes from
+// snapPreviewRect, which uses the same display steps as the commit.
+//
 // Not ported in this slice, each with a TODO where the code would sit:
-//   - the preview overlay, so ShowPreview and HidePreview do nothing;
+//   - the footprint settings (footprintAlpha, footprintBorderWidth) and the blur,
+//     animation and fade of upstream's footprint;
 //   - the fullscreen gate, which stays inactive;
 //   - upstream's fullIgnoreBundleIds;
 //   - the event window ID lookup. The window is found by the point, as the title
@@ -107,6 +111,27 @@ func (a *snapDragWindowAdapter) transfer() historyWindow {
 	return a.w
 }
 
+// snapFootprintNative is the preview overlay's native surface. Tests substitute a
+// fake. The native implementation is in native_darwin.go, and native_other.go has
+// a stub.
+type snapFootprintNative interface {
+	// Show orders the overlay in over the flipped, top-left-origin frame, at the
+	// window alpha, with a border of borderWidth. It replaces any frame shown.
+	Show(frame Rect, alpha, borderWidth float64)
+	// Hide orders the overlay out. It is safe when the overlay is not shown.
+	Hide()
+	// Close removes the overlay. A later Show creates it again.
+	Close()
+}
+
+// Footprint style values, the upstream defaults for a footprint without blur:
+// effectiveFootprintAlpha(usesBlur: false) is 0.3 and footprintBorderWidth is 2.
+// TODO: read footprintAlpha and footprintBorderWidth from the settings.
+const (
+	snapFootprintAlpha       = 0.3
+	snapFootprintBorderWidth = 2.0
+)
+
 // snapDragController runs drag snapping for one listener session. It starts the
 // native tap while windowSnapping is on, and it feeds the queued events to the
 // machine on every Poll.
@@ -127,6 +152,10 @@ type snapDragController struct {
 	draggedTodo bool
 	// live holds the handles handed out since the last release pass.
 	live []*snapDragWindowAdapter
+	// footprint is the preview overlay, and footprintShown is true while it is
+	// ordered in, so that a hide with nothing shown makes no native call.
+	footprint      snapFootprintNative
+	footprintShown bool
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
@@ -138,6 +167,7 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		frontmost: frontmost,
 		logf:      logf,
 		opts:      defaultSnapAreaOptions(),
+		footprint: newSnapFootprintNative(),
 	}
 	c.machine = newSnapDragMachine(snapDragConfig{}, snapDragDeps{
 		Native:  snapDragEnv{c: c},
@@ -178,6 +208,15 @@ func (c *snapDragController) Stop() {
 	}
 	c.machine.Reset()
 	c.releaseUnreferenced()
+	c.closeFootprint()
+}
+
+// closeFootprint removes the preview overlay, which a later show creates again.
+func (c *snapDragController) closeFootprint() {
+	if c.footprint != nil {
+		c.footprint.Close()
+	}
+	c.footprintShown = false
 }
 
 // Poll feeds the queued events to the machine. While the frontmost application
@@ -437,12 +476,35 @@ var snapSizeActions = map[string]bool{
 // snapSizeAction reports whether the action is one of the .size actions.
 func snapSizeAction(name string) bool { return snapSizeActions[name] }
 
-// ShowPreview is the preview overlay, which is not ported yet.
-// TODO: the footprint overlay of upstream's showSnapPreview.
-func (c *snapDragController) ShowPreview(area snapArea, window snapDragWindow, current Rect) {}
+// ShowPreview shows the footprint of area over the dragged window's zone. The
+// target is snapPreviewRect's, and the Todo state is the one the lookup recorded
+// for this gesture. When no target can be computed, the footprint is hidden
+// instead, so no stale zone is left on screen. The machine calls it when the
+// zone changes, so a zone change re-shows the overlay at the new target.
+// TODO: upstream's showSnapPreview recreates the window when the screen changes.
+// The frame move covers the same case here, since the panel is not tied to a screen.
+func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, current Rect) {
+	if c.footprint == nil {
+		return
+	}
+	target, ok := c.session.snapPreviewRect(current, area, c.draggedTodo)
+	if !ok {
+		c.HidePreview()
+		return
+	}
+	c.footprint.Show(target, snapFootprintAlpha, snapFootprintBorderWidth)
+	c.footprintShown = true
+}
 
-// HidePreview is the preview overlay's hide, which is not ported yet.
-func (c *snapDragController) HidePreview() {}
+// HidePreview orders the footprint out. It does nothing when none is shown, so
+// the machine's frequent hides cost no native call.
+func (c *snapDragController) HidePreview() {
+	if c.footprint == nil || !c.footprintShown {
+		return
+	}
+	c.footprintShown = false
+	c.footprint.Hide()
+}
 
 // Commit runs the snap of area on the dragged window. The handle moves to the
 // session, which closes it or keeps it in history. The machine's window ID and

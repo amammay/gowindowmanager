@@ -291,7 +291,7 @@ func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string,
 		getDisplays = func() ([]Display, int, error) { return ds, primary, err }
 		if err == nil {
 			if info, ok := s.todoWindowInfoFor(); ok {
-				gaps.Todo = s.todoReservationOn(info, ds, primary, nil)
+				gaps.Todo = s.todoReservationOn(info, ds, primary, false)
 				exclude = excludeTodoWindow(s.todoNative, info.id)
 			}
 		}
@@ -391,6 +391,23 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 		height = defaults.SpecifiedHeight
 	}
 	return specifiedRect(s.selectedVisibleFrame(frame, ds, primary), width, height), nil
+}
+
+// placementDisplays returns the displays a placement acts on: ds with the
+// session's screen edge gaps applied and todo reserved. It also records the
+// display under the cursor for the placement, which a drag-to-snap placement
+// overrides. It returns errNoDisplays when there are no displays. performWindow
+// and the drag-snap preview both use it, so the preview computes the same
+// usable frames as the commit.
+func (s *actionSession) placementDisplays(ds []Display, primary int, todo todoReservation) ([]Display, error) {
+	gaps := s.edgeGaps
+	gaps.Todo = todo
+	ds = applyScreenEdgeGaps(ds, primary, gaps)
+	s.resolveCursorDisplay(ds)
+	if len(ds) == 0 {
+		return nil, errNoDisplays
+	}
+	return ds, nil
 }
 
 func (s *actionSession) selectedVisibleFrame(frame Rect, ds []Display, primary int) Rect {
@@ -580,15 +597,12 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			return err
 		}
 		// The Todo sidebar is reserved on its display unless w is the Todo window.
-		gaps := s.edgeGaps
-		gaps.Todo = s.todoReservationFor(ds, primary, w)
-		ds = applyScreenEdgeGaps(ds, primary, gaps)
-		s.resolveCursorDisplay(ds)
-		if len(ds) == 0 {
+		ds, err = s.placementDisplays(ds, primary, s.todoReservationFor(ds, primary, w))
+		if err != nil {
 			if idx < 0 {
 				state.window.Close()
 			}
-			return errNoDisplays
+			return err
 		}
 	}
 	var preserveTarget Rect

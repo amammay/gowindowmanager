@@ -138,6 +138,16 @@ func (unavailableTodo) WindowID(historyWindow) (stackWindowID, error) {
 	return 0, errTodoNative
 }
 
+// unavailableSnapFootprint is the preview overlay without macOS. The drag tap
+// never starts here, so the overlay is never shown.
+type unavailableSnapFootprint struct{}
+
+func newSnapFootprintNative() snapFootprintNative { return unavailableSnapFootprint{} }
+
+func (unavailableSnapFootprint) Show(Rect, float64, float64) {}
+func (unavailableSnapFootprint) Hide()                       {}
+func (unavailableSnapFootprint) Close()                      {}
+
 // unavailableSnapTap reports that drag snapping needs the native tap, so the
 // listener never acts on a drag.
 type unavailableSnapTap struct{}
