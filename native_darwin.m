@@ -1801,13 +1801,14 @@ void rg_haptic_alignment(void) {
 // open, in a small queue that rg_status_take drains.
 //
 // Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
-// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators. The unauthorized menu, shown
+// 4 Reflow Todo, 5 Quit, 6 Launch at Login. Tags 10, 11 and 12 are separators. The unauthorized menu, shown
 // while Accessibility access is missing, uses tags 20 (disabled notice), 21
 // (Authorize) and 22 (separator), with 5 for Quit. Window-action items have
 // tags from RG_STATUS_TAG_ACTION_BASE (1000) to RG_STATUS_TAG_SUBMENU_BASE (2000),
 // and submenus have tags from RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them.
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
 #define RG_STATUS_TAG_SEPARATOR_TODO 11
+#define RG_STATUS_TAG_LAUNCH_AT_LOGIN 6
 #define RG_STATUS_TAG_ACTION_BASE 1000
 #define RG_STATUS_TAG_SUBMENU_BASE 2000
 #define RG_STATUS_TAG_PREVIOUS_DISPLAY 1004
@@ -1828,6 +1829,7 @@ static bool statusTodoMode = false;
 static bool statusHasConfig = false;
 static bool statusCombinedDisplay = false;
 static bool statusShowKeyEquivalents = false;
+static bool statusLaunchAtLogin = false;
 // statusActionKeys maps an action item's tag to its @[keyEquivalent, modifierMask].
 // The key equivalents are shown only while the menu is open and shortcuts are not
 // paused, as upstream's updateWindowActionMenuItems does.
@@ -1930,6 +1932,10 @@ static void rgStatusRefresh(NSMenu *menu) {
 
     [menu itemWithTag:4].hidden = !statusTodoEnabled;
     [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_TODO].hidden = !statusTodoEnabled;
+
+    NSMenuItem *login = [menu itemWithTag:RG_STATUS_TAG_LAUNCH_AT_LOGIN];
+    login.state = statusLaunchAtLogin ? NSControlStateValueOn : NSControlStateValueOff;
+    login.enabled = statusHasConfig;
 }
 
 @interface RGStatusTarget : NSObject <NSMenuDelegate>
@@ -2066,8 +2072,9 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
 }
 
 // rg_status_set_state records the state the next menu opening shows. disabledApps
-// is the bundle identifiers, one per line.
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents) {
+// is the bundle identifiers, one per line. launchAtLogin checks the Launch at Login
+// item, which needs a configuration file like the Ignore item.
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin) {
     @autoreleasepool {
         NSMutableSet<NSString *> *set = [NSMutableSet set];
         if (disabledApps) {
@@ -2082,6 +2089,7 @@ void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMo
         statusHasConfig = hasConfig;
         statusCombinedDisplay = combinedDisplay;
         statusShowKeyEquivalents = showKeyEquivalents;
+        statusLaunchAtLogin = launchAtLogin;
     }
 }
 

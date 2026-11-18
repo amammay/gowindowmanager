@@ -335,6 +335,12 @@ type SettingsSnapshot struct {
 	// showAdditionalSizesInMenu does. Upstream reads only an explicit true as on,
 	// so the default is false. It is versioned-only.
 	ShowAdditionalSizesInMenu bool `json:"showAdditionalSizesInMenu"`
+	// LaunchOnLogin asks for the listener to start at login, as upstream's
+	// launchOnLogin does. This project has no app bundle, so the listener installs
+	// a per-user LaunchAgent in place of SMAppService (see login_item.go). The
+	// listener installs it at start when this is true and it is not installed, and
+	// never removes it. Upstream's default is false. It is versioned-only.
+	LaunchOnLogin bool `json:"launchOnLogin"`
 	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
 	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
 	// unconfigured: upstream stores no value, so the default map applies after the
@@ -546,6 +552,7 @@ type settingsDocument struct {
 	HapticFeedbackOnSnap             json.RawMessage `json:"hapticFeedbackOnSnap"`
 	ShowAllActionsInMenu             json.RawMessage `json:"showAllActionsInMenu"`
 	ShowAdditionalSizesInMenu        json.RawMessage `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin                    json.RawMessage `json:"launchOnLogin"`
 	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
 	FootprintAlpha                   json.RawMessage `json:"footprintAlpha"`
@@ -1087,6 +1094,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"hapticFeedbackOnSnap", doc.HapticFeedbackOnSnap, &settings.HapticFeedbackOnSnap},
 		{"showAllActionsInMenu", doc.ShowAllActionsInMenu, &settings.ShowAllActionsInMenu},
 		{"showAdditionalSizesInMenu", doc.ShowAdditionalSizesInMenu, &settings.ShowAdditionalSizesInMenu},
+		{"launchOnLogin", doc.LaunchOnLogin, &settings.LaunchOnLogin},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)

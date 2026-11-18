@@ -17,6 +17,8 @@ const usage = `rectanglego <action>
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions
   listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item
+  login-item install [--config file.json] [--menu-bar]  Write the per-user LaunchAgent that runs listen at login (the options are for install only)
+  login-item remove|status  Delete the LaunchAgent, or print whether it is installed (read-only for status)
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
@@ -51,6 +53,13 @@ func parseCommand(args []string) (string, string, bool, error) {
 			return "", "", false, err
 		}
 		return openURLCommand, configPath, false, nil
+	}
+	if args[0] == loginItemCommand {
+		parsed, err := parseLoginItemArgs(args)
+		if err != nil {
+			return "", "", false, err
+		}
+		return loginItemCommand, parsed.configPath, false, nil
 	}
 	if args[0] == "listen" {
 		configPath, _, err := parseListenArgs(args)
@@ -218,6 +227,17 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	if command == openURLCommand {
 		return runOpenURL(args, out, action, openURLDeps{frontmost: commandFrontmostBundleID, write: WriteSettingsFile})
 	}
+	if command == loginItemCommand {
+		parsed, err := parseLoginItemArgs(args)
+		if err != nil {
+			return err
+		}
+		agent, err := defaultLoginItemAgent()
+		if err != nil {
+			return err
+		}
+		return runLoginItemCommand(parsed, agent, out)
+	}
 	if command != "listen" {
 		settings, err := loadListenerConfig(configPath)
 		if err != nil {
@@ -245,6 +265,15 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		return err
 	}
 	defer lock.Release()
+	// Launch at login, as upstream's checkLaunchOnLogin: once the lock is held, a
+	// listener with the setting on installs the LaunchAgent when it is missing.
+	if configPath != "" && config.LaunchOnLogin {
+		if agent, err := defaultLoginItemAgent(); err != nil {
+			fmt.Fprintln(errOut, "rectanglego:", err)
+		} else {
+			ensureLaunchAtLogin(agent, configPath, menuBar, config, errOut)
+		}
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	var reload *listenerReload
@@ -280,7 +309,11 @@ func main() {
 		// are attached below, once they exist.
 		var menuBar *menuBarController
 		if options.menuBar {
-			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf}
+			loginItem, err := defaultLoginItemAgent()
+			if err != nil {
+				logf("%v", err)
+			}
+			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
 			if err := menuBar.Start(); err != nil {
 				report(fmt.Errorf("menu bar unavailable: %w", err))
 			} else {

@@ -218,7 +218,19 @@ The menu is tracked by macOS while it is open, and the listener loop waits until
 
 Accessibility onboarding: when `--menu-bar` starts without Accessibility access, the status item shows a disabled **Not Authorized to Control Your Computer** notice, **Authorize…** and **Quit rectanglego**. The system prompt is shown once, and the listener logs `waiting for Accessibility access; grant it in System Settings > Privacy & Security > Accessibility`. **Authorize…** opens the Accessibility pane of System Settings directly; upstream's authorization window is not shown. The listener checks trust every 300 ms, and once access is granted it registers the shortcuts and replaces the menu with the main one. **Quit** or Ctrl-C ends the listener with status 0. Without `--menu-bar`, a missing permission is reported as an error with the guidance text, as before.
 
-Not yet: item images, localized titles, the settings window, launch at login, `hideMenubarIcon`, and upstream's welcome and authorization windows.
+Not yet: item images, localized titles, the settings window, `hideMenubarIcon`, and upstream's welcome and authorization windows.
+
+## Launch at login
+
+`launchOnLogin` (default `false`, as upstream) starts the listener at login. Upstream registers the app with `SMAppService`, which needs an app bundle that this project does not have, so the login item is a per-user LaunchAgent instead.
+
+- **Launch at Login** in the menu (`listen --config file.json --menu-bar`, above Quit) is checked while the agent is installed. Choosing it writes `launchOnLogin` to the `--config` file, installs or removes the agent, and then reloads the listener, as Ignore does. Without `--config` it is disabled.
+- `rectanglego login-item install [--config file.json] [--menu-bar]` writes the agent and prints `installed: <path>`. The two options are for install only, and install checks that a `--config` file loads. `rectanglego login-item status` prints `installed: <path>` or `not installed`; when the agent names a program that no longer exists, it adds a line saying so. `rectanglego login-item remove` deletes the agent, or prints `not installed` when there is none. None of the three runs `launchctl`.
+- `listen --config` with `launchOnLogin` true installs the agent at start when it is missing, and logs one line to stderr. It never removes the agent. Turning the setting off leaves an installed agent in place, as upstream does; remove it with the menu item or `login-item remove`.
+
+The agent is `~/Library/LaunchAgents/io.github.amammay.rectanglego.plist`, mode 0644, written atomically; the directory is created when needed. It sets `Label` to `io.github.amammay.rectanglego`, `RunAtLoad` to true and `ProcessType` to `Interactive`, and its `ProgramArguments` are the absolute path of the binary with symbolic links resolved, `listen`, then `--config` with the absolute path of the config file when the installing command had one, then `--menu-bar` when it had that flag. Standard output and standard error go to `~/Library/Logs/rectanglego/listener.out.log` and `listener.err.log`, in a directory created with mode 0700.
+
+Install writes the file but does not load it, so no second listener starts now; the single-instance lock would refuse one anyway. The agent takes effect at the next login. Remove deletes the file only. A listener that the agent started keeps running until it is quit (Quit in the menu, or Ctrl-C) or until logout, which also unloads the agent.
 
 ## Importing and exporting a Rectangle configuration
 
