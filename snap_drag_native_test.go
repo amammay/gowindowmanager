@@ -592,3 +592,89 @@ func TestSnapCocoaZoneIsResolvedOnDisplayOfEvent(t *testing.T) {
 		t.Fatalf("area = %+v, want top-right on display 1", area)
 	}
 }
+
+// suppressedFor reports the controller's suppression for a frontmost application
+// with the given identifier, the disabledApps list above and the settings.
+func suppressedFor(t *testing.T, ignore bool, ids []string, bundleID string, available bool) bool {
+	t.Helper()
+	st := &fakeWindowState{id: "w", frame: Rect{100, 100, 400, 300}}
+	tap := &fakeSnapTap{ids: map[string]uint32{"w": 1}, hit: &fakeWindow{state: st, snapshot: st.frame}}
+	c, s := newSnapTestController(t, tap, singleScreenBackend(st), func() (string, bool) { return bundleID, available })
+	defer s.Close()
+	s.disabledApps = []string{"com.example.game", "com.install4j.installer"}
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+		x.IgnoreDragSnapToo = ignore
+		x.FullIgnoreBundleIds = ids
+	})); err != nil {
+		t.Fatal(err)
+	}
+	return c.suppressed()
+}
+
+func TestSnapControllerFullIgnoreBundleIdsMatrix(t *testing.T) {
+	defaults := defaultFullIgnoreBundleIds()
+	cases := []struct {
+		name      string
+		ignore    bool
+		ids       []string
+		bundleID  string
+		available bool
+		want      bool
+	}{
+		{"ignore on, disabled app", true, defaults, "com.example.game", true, true},
+		{"ignore on, enabled app", true, defaults, "com.example.editor", true, false},
+		{"ignore on, unavailable identity", true, defaults, "", false, false},
+		{"ignore off, disabled app on the full list", false, defaults, "com.install4j.installer", true, true},
+		{"ignore off, disabled app not on the full list", false, defaults, "com.example.game", true, false},
+		{"ignore off, full-list app not in disabledApps", false, defaults, "com.adobe.illustrator", true, false},
+		{"ignore off, empty full list", false, []string{}, "com.install4j.installer", true, false},
+		{"ignore off, shorter prefix", false, []string{"com.install"}, "com.install4j.installer", true, true},
+		{"ignore off, other prefix", false, []string{"com.other"}, "com.install4j.installer", true, false},
+		{"ignore off, prefix is not a substring", false, []string{"install4j"}, "com.install4j.installer", true, false},
+		{"ignore off, unavailable identity", false, defaults, "com.install4j.installer", false, false},
+		{"ignore off, prefix of a disabled app", false, []string{"com.example"}, "com.example.game", true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := suppressedFor(t, tc.ignore, tc.ids, tc.bundleID, tc.available); got != tc.want {
+				t.Fatalf("suppressed = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSnapControllerObtainWindowOnClickSyncsLookup(t *testing.T) {
+	run := func(obtain bool) int {
+		st := &fakeWindowState{id: "w", frame: Rect{100, 100, 400, 300}}
+		tap := &fakeSnapTap{ids: map[string]uint32{"w": 1}, hit: &fakeWindow{state: st, snapshot: st.frame}}
+		c, s := newSnapTestController(t, tap, singleScreenBackend(st), nil)
+		defer s.Close()
+		if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.ObtainWindowOnClick = obtain })); err != nil {
+			t.Fatal(err)
+		}
+		tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+		c.Poll()
+		return tap.hits
+	}
+	if hits := run(true); hits != 1 {
+		t.Fatalf("with obtainWindowOnClick, the mouse-down looks up the window, hits = %d", hits)
+	}
+	if hits := run(false); hits != 0 {
+		t.Fatalf("without obtainWindowOnClick, the mouse-down makes no lookup, hits = %d", hits)
+	}
+}
+
+func TestSnapControllerHapticCallsNative(t *testing.T) {
+	st := &fakeWindowState{id: "w", frame: Rect{100, 100, 400, 300}}
+	tap := &fakeSnapTap{ids: map[string]uint32{"w": 1}, hit: &fakeWindow{state: st, snapshot: st.frame}}
+	c, s := newSnapTestController(t, tap, singleScreenBackend(st), nil)
+	defer s.Close()
+	calls := 0
+	c.haptic = func() { calls++ }
+	c.Haptic()
+	if calls != 1 {
+		t.Fatalf("haptic calls = %d, want 1", calls)
+	}
+	c.haptic = nil
+	c.Haptic() // no native call configured: must not panic
+}

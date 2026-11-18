@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo", "footprintAlpha", "footprintBorderWidth"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo", "footprintAlpha", "footprintBorderWidth", "fullIgnoreBundleIds", "obtainWindowOnClick", "hapticFeedbackOnSnap"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 83 {
-		t.Errorf("encoded settings have %d keys; want 83: %s", len(keys), data)
+	if len(keys) != 86 {
+		t.Errorf("encoded settings have %d keys; want 86: %s", len(keys), data)
 	}
 	if _, ok := keys["footprintColor"]; ok {
 		t.Errorf("unset footprintColor was written: %s", data)
@@ -834,6 +834,14 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 			return !s.UnsnapRestore && !s.UnsnapRestoreFromSizeChange
 		}},
 		{"drag snap too off", `{"version":1,"ignoreDragSnapToo":false}`, func(s SettingsSnapshot) bool { return !s.IgnoreDragSnapToo }},
+		{"full ignore empty", `{"version":1,"fullIgnoreBundleIds":[]}`, func(s SettingsSnapshot) bool {
+			return s.FullIgnoreBundleIds != nil && len(s.FullIgnoreBundleIds) == 0
+		}},
+		{"full ignore custom", `{"version":1,"fullIgnoreBundleIds":["com.example.app","com.example.tool"]}`, func(s SettingsSnapshot) bool {
+			return reflect.DeepEqual(s.FullIgnoreBundleIds, []string{"com.example.app", "com.example.tool"})
+		}},
+		{"obtain window off", `{"version":1,"obtainWindowOnClick":false}`, func(s SettingsSnapshot) bool { return !s.ObtainWindowOnClick }},
+		{"haptic on", `{"version":1,"hapticFeedbackOnSnap":true}`, func(s SettingsSnapshot) bool { return s.HapticFeedbackOnSnap }},
 	}
 	for _, tc := range ok {
 		t.Run(tc.name, func(t *testing.T) {
@@ -857,6 +865,14 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 		{`{"version":1,"unsnapRestore":null}`, "unsnapRestore"},
 		{`{"version":1,"unsnapRestoreFromSizeChange":1}`, "unsnapRestoreFromSizeChange"},
 		{`{"version":1,"ignoreDragSnapToo":null}`, "ignoreDragSnapToo"},
+		{`{"version":1,"fullIgnoreBundleIds":null}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"fullIgnoreBundleIds":"com.example"}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"fullIgnoreBundleIds":[1]}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"fullIgnoreBundleIds":[""]}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"fullIgnoreBundleIds":[" com.example"]}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"fullIgnoreBundleIds":["com.example","com.example"]}`, "fullIgnoreBundleIds"},
+		{`{"version":1,"obtainWindowOnClick":null}`, "obtainWindowOnClick"},
+		{`{"version":1,"hapticFeedbackOnSnap":"yes"}`, "hapticFeedbackOnSnap"},
 		{`{"version":1,"snapEdgeMarginTop":-1}`, "snapEdgeMarginTop"},
 		{`{"version":1,"snapEdgeMarginBottom":null}`, "snapEdgeMarginBottom"},
 		{`{"version":1,"snapEdgeMarginLeft":"5"}`, "snapEdgeMarginLeft"},
@@ -1029,5 +1045,45 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 				t.Fatalf("EncodeSettings err=%v; want rejection naming %s", err, tc.key)
 			}
 		})
+	}
+}
+
+func TestFullIgnoreBundleIdsDefaults(t *testing.T) {
+	want := []string{"com.install4j", "com.mathworks.matlab", "com.live2d.cubism.CECubismEditorApp", "com.aquafold.datastudio.DataStudio", "com.adobe.illustrator", "com.adobe.AfterEffects"}
+	if got := DefaultSettings().FullIgnoreBundleIds; !reflect.DeepEqual(got, want) {
+		t.Fatalf("default fullIgnoreBundleIds = %v; want upstream's list in upstream's order", got)
+	}
+	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.FullIgnoreBundleIds, want) || !got.ObtainWindowOnClick || got.HapticFeedbackOnSnap {
+		t.Fatalf("absent keys = %v obtain %v haptic %v; want the upstream list, obtain on, haptic off",
+			got.FullIgnoreBundleIds, got.ObtainWindowOnClick, got.HapticFeedbackOnSnap)
+	}
+	// Each default is a fresh slice, so one snapshot cannot change another.
+	a := DefaultSettings()
+	a.FullIgnoreBundleIds[0] = "changed"
+	if DefaultSettings().FullIgnoreBundleIds[0] != "com.install4j" {
+		t.Fatal("DefaultSettings shares its fullIgnoreBundleIds slice")
+	}
+}
+
+func TestFullIgnoreBundleIdsEncodeKeepsEmptyAndOrder(t *testing.T) {
+	s := DefaultSettings()
+	s.FullIgnoreBundleIds = []string{}
+	data := mustEncode(t, s)
+	if !strings.Contains(string(data), `"fullIgnoreBundleIds": []`) {
+		t.Fatalf("empty list not encoded as []: %s", data)
+	}
+	if got := decodeBytes(t, data).FullIgnoreBundleIds; got == nil || len(got) != 0 {
+		t.Fatalf("empty list decoded as %v; want a non-nil empty list", got)
+	}
+
+	s.FullIgnoreBundleIds = []string{"com.zeta", "com.alpha"}
+	s.ObtainWindowOnClick = false
+	s.HapticFeedbackOnSnap = true
+	if got := decodeBytes(t, mustEncode(t, s)); !reflect.DeepEqual(got, mustValidated(t, s)) {
+		t.Fatalf("round trip = %+v; want %+v", got, s)
 	}
 }

@@ -241,6 +241,16 @@
   "unsnapRestore": true,
   "unsnapRestoreFromSizeChange": true,
   "ignoreDragSnapToo": true,
+  "fullIgnoreBundleIds": [
+    "com.install4j",
+    "com.mathworks.matlab",
+    "com.live2d.cubism.CECubismEditorApp",
+    "com.aquafold.datastudio.DataStudio",
+    "com.adobe.illustrator",
+    "com.adobe.AfterEffects"
+  ],
+  "obtainWindowOnClick": true,
+  "hapticFeedbackOnSnap": false,
   "landscapeSnapAreas": {
     "bottom": {},
     "left": {

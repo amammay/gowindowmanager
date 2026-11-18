@@ -76,6 +76,9 @@
     "footprintBorderWidth": {
       "float": 2
     },
+    "fullIgnoreBundleIds": {
+      "string": "[\"com.install4j\",\"com.mathworks.matlab\",\"com.live2d.cubism.CECubismEditorApp\",\"com.aquafold.datastudio.DataStudio\",\"com.adobe.illustrator\",\"com.adobe.AfterEffects\"]"
+    },
     "gapSize": {
       "float": 0
     },
@@ -84,6 +87,9 @@
     },
     "halvesPreserveOtherAxisSize": {
       "bool": false
+    },
+    "hapticFeedbackOnSnap": {
+      "int": 2
     },
     "horizontalSplitRatio": {
       "float": 50
@@ -117,6 +123,9 @@
     },
     "newWindowAction": {
       "string": ""
+    },
+    "obtainWindowOnClick": {
+      "int": 1
     },
     "repeatedMaximizeRestoresPrevious": {
       "bool": false

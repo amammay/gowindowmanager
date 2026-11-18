@@ -79,6 +79,9 @@
     "footprintColor": {
       "string": "{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":1}"
     },
+    "fullIgnoreBundleIds": {
+      "string": "[\"com.install4j\",\"com.mathworks.matlab\",\"com.live2d.cubism.CECubismEditorApp\",\"com.aquafold.datastudio.DataStudio\",\"com.adobe.illustrator\",\"com.adobe.AfterEffects\"]"
+    },
     "gapSize": {
       "float": 10
     },
@@ -87,6 +90,9 @@
     },
     "halvesPreserveOtherAxisSize": {
       "bool": true
+    },
+    "hapticFeedbackOnSnap": {
+      "int": 2
     },
     "horizontalSplitRatio": {
       "float": 50
@@ -123,6 +129,9 @@
     },
     "newWindowAction": {
       "string": ""
+    },
+    "obtainWindowOnClick": {
+      "int": 1
     },
     "portraitSnapAreas": {
       "string": "[4,{\"compound\":-5},5,{\"compound\":-5},7,{\"action\":2}]"

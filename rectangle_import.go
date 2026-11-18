@@ -54,6 +54,9 @@ const (
 	// rectDisabledApps reads the "string" member, which holds a JSON array of
 	// bundle identifiers.
 	rectDisabledApps
+	// rectBundleIDList reads the "string" member like rectDisabledApps, for an
+	// upstream array whose order is kept on export, as fullIgnoreBundleIds is.
+	rectBundleIDList
 	// rectCycleSizes reads the "int" member bitmask, but only when
 	// cycleSizesIsChanged is true.
 	rectCycleSizes
@@ -136,6 +139,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"subsequentExecutionMode": rectSubsequentMode,
 	"selectedCycleSizes":      rectCycleSizes,
 	"disabledApps":            rectDisabledApps,
+	"fullIgnoreBundleIds":     rectBundleIDList,
 
 	"doubleClickTitleBar":            rectTitleBarAction,
 	"doubleClickTitleBarRestore":     rectOptionalBool,
@@ -156,6 +160,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"todoSidebarSide":      rectInt,
 
 	"windowSnapping":              rectOptionalBool,
+	"obtainWindowOnClick":         rectOptionalBool,
+	"hapticFeedbackOnSnap":        rectOptionalBool,
 	"snapEdgeMarginTop":           rectFloat,
 	"snapEdgeMarginBottom":        rectFloat,
 	"snapEdgeMarginLeft":          rectFloat,
@@ -386,7 +392,7 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, fmt.Errorf("unknown subsequentExecutionMode value %d", n)
 		}
 		return json.Marshal(string(mode))
-	case rectDisabledApps:
+	case rectDisabledApps, rectBundleIDList:
 		raw, err := rectangleRequired(value, "string")
 		if err != nil {
 			return nil, err

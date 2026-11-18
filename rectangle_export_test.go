@@ -965,3 +965,28 @@ func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
+	s := DefaultSettings()
+	s.FullIgnoreBundleIds = []string{"com.zeta", "com.alpha"}
+	s.ObtainWindowOnClick = false
+	s.HapticFeedbackOnSnap = true
+	defaults := exportedRectangleDefaults(t, s)
+	// The list keeps its order, unlike disabledApps, which Rectangle stores sorted.
+	want := map[string]string{
+		"fullIgnoreBundleIds":  `{"string":"[\"com.zeta\",\"com.alpha\"]"}`,
+		"obtainWindowOnClick":  `{"int":2}`,
+		"hapticFeedbackOnSnap": `{"int":1}`,
+	}
+	for key, wantJSON := range want {
+		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
+			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		}
+	}
+
+	s.FullIgnoreBundleIds = []string{}
+	defaults = exportedRectangleDefaults(t, s)
+	if got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"])); got != `{"string":"[]"}` {
+		t.Errorf("empty fullIgnoreBundleIds = %s, want an empty array string", got)
+	}
+}

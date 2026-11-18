@@ -213,9 +213,9 @@ func withMods(ev snapDragEvent, mods uint64) snapDragEvent {
 }
 
 // previewOnly disables the restore paths, so a test sees only zone effects.
-var previewOnly = snapDragConfig{UnsnapRestore: false, UnsnapRestoreFromSizeChange: true}
+var previewOnly = snapDragConfig{UnsnapRestore: false, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 
-var restoreOn = snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: true}
+var restoreOn = snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 
 func TestSnapDragPreviewShowsOncePerZone(t *testing.T) {
 	f := newDragFixture(previewOnly)
@@ -348,7 +348,7 @@ func TestSnapDragResizeIsNotAMove(t *testing.T) {
 }
 
 func TestSnapDragModifiersMismatchHidesAndPreventsCommit(t *testing.T) {
-	cfg := snapDragConfig{SnapModifiers: 0x100000, UnsnapRestoreFromSizeChange: true}
+	cfg := snapDragConfig{SnapModifiers: 0x100000, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 	const cmd = uint64(0x100000)
 	f := newDragFixture(cfg)
 	f.send(withMods(dragDown(150, 110, 1.00), cmd))
@@ -567,7 +567,7 @@ func TestSnapDragUnsnapRestoreDisabledDoesNothing(t *testing.T) {
 }
 
 func TestSnapDragSizeChangeSuppressesRestoreOnlyForSizeActions(t *testing.T) {
-	cfg := snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: false}
+	cfg := snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: false, ObtainWindowOnClick: true}
 
 	t.Run("size action", func(t *testing.T) {
 		f := newDragFixture(cfg)
@@ -902,7 +902,111 @@ func TestSnapDragConfigFrom(t *testing.T) {
 	if cfg.SnapModifiers != 0x100000 || !cfg.UnsnapRestore || cfg.UnsnapRestoreFromSizeChange {
 		t.Fatalf("config = %+v", cfg)
 	}
+	if cfg.ObtainWindowOnClick || cfg.HapticFeedbackOnSnap {
+		t.Fatalf("zero settings must leave the lookup and haptic fields false: %+v", cfg)
+	}
+	def := snapDragConfigFrom(DefaultSettings())
+	if !def.ObtainWindowOnClick || def.HapticFeedbackOnSnap {
+		t.Fatalf("defaults = %+v; obtainWindowOnClick is on and hapticFeedbackOnSnap is off", def)
+	}
+	on := snapDragConfigFrom(SettingsSnapshot{ObtainWindowOnClick: false, HapticFeedbackOnSnap: true})
+	if on.ObtainWindowOnClick || !on.HapticFeedbackOnSnap {
+		t.Fatalf("config = %+v", on)
+	}
 	if got := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: -5}).SnapModifiers; got != 0 {
 		t.Fatalf("negative snap modifiers = %d, want 0", got)
 	}
+}
+
+// hapticDragSink is the fake sink with the optional haptic method.
+type hapticDragSink struct{ *fakeDragSink }
+
+func (s hapticDragSink) Haptic() { s.rec.add("haptic") }
+
+func TestSnapDragObtainWindowOnClickOffLooksUpOnFirstDrag(t *testing.T) {
+	cfg := previewOnly
+	cfg.ObtainWindowOnClick = false
+	f := newDragFixture(cfg)
+	f.send(dragDown(150, 110, 1.00))
+	f.expect(t) // no lookup on mouse-down
+	if f.m.windowElement != nil || f.m.windowId != nil {
+		t.Fatalf("mouse-down with the lookup off must not hold a window")
+	}
+
+	// The first drag makes the lookup at the mouse-down location, through the
+	// retry path. The window has not moved yet, so the drag is not a move.
+	f.send(dragDragged(150, 110, 1.02))
+	f.expect(t, "lookup 150,110 eid=0")
+	if f.m.windowId == nil || *f.m.windowId != 7 {
+		t.Fatalf("window ID after the first drag = %v, want 7", f.m.windowId)
+	}
+
+	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	f.send(dragDragged(300, 160, 1.04))
+	f.expect(t, "resolve 300,160 prior=none")
+}
+
+func TestSnapDragObtainWindowOnClickOnLooksUpOnDown(t *testing.T) {
+	f := newDragFixture(previewOnly)
+	f.send(dragDown(150, 110, 1.00))
+	f.expect(t, "lookup 150,110 eid=0")
+	if f.m.windowId == nil || *f.m.windowId != 7 {
+		t.Fatalf("window ID after mouse-down = %v, want 7", f.m.windowId)
+	}
+}
+
+func TestSnapDragHapticOnNewZoneEntryOnly(t *testing.T) {
+	cfg := previewOnly
+	cfg.HapticFeedbackOnSnap = true
+	f := newDragFixture(cfg)
+	f.m.sink = hapticDragSink{&fakeDragSink{rec: f.rec}}
+	f.send(dragDown(150, 110, 1.00))
+	f.expect(t, "lookup 150,110 eid=0")
+	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	f.send(dragDragged(300, 160, 1.02))
+	f.expect(t, "resolve 300,160 prior=none")
+
+	// Entering a zone plays one haptic before the preview is shown.
+	f.send(dragDragged(520, 160, 1.04))
+	f.expect(t, "resolve 520,160 prior=none", "haptic", "show rightHalf")
+
+	// Moving within the same zone plays nothing.
+	f.send(dragDragged(530, 165, 1.06))
+	f.send(dragDragged(600, 170, 1.08))
+	f.expect(t, "resolve 530,165 prior=rightHalf", "resolve 600,170 prior=rightHalf")
+
+	// Leaving the zone hides the preview without a haptic.
+	f.send(dragDragged(300, 170, 1.10))
+	f.expect(t, "resolve 300,170 prior=rightHalf", "hide")
+
+	// Re-entering the zone is a new entry, and a switch to another zone is one too.
+	f.send(dragDragged(520, 180, 1.12))
+	f.expect(t, "resolve 520,180 prior=none", "haptic", "show rightHalf")
+	f.send(dragDragged(300, 5, 1.14))
+	f.expect(t, "resolve 300,5 prior=rightHalf", "haptic", "show maximize")
+}
+
+func TestSnapDragHapticOffOrWithoutSinkMethodIsSilent(t *testing.T) {
+	// Off: the sink offers the method, but the setting is off.
+	f := newDragFixture(previewOnly)
+	f.m.sink = hapticDragSink{&fakeDragSink{rec: f.rec}}
+	f.send(dragDown(150, 110, 1.00))
+	f.expect(t, "lookup 150,110 eid=0")
+	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	f.send(dragDragged(300, 160, 1.02))
+	f.expect(t, "resolve 300,160 prior=none")
+	f.send(dragDragged(520, 160, 1.04))
+	f.expect(t, "resolve 520,160 prior=none", "show rightHalf")
+
+	// On, with a sink that has no haptic method: the zone still shows, with no call.
+	cfg := previewOnly
+	cfg.HapticFeedbackOnSnap = true
+	g := newDragFixture(cfg)
+	g.send(dragDown(150, 110, 1.00))
+	g.expect(t, "lookup 150,110 eid=0")
+	g.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	g.send(dragDragged(300, 160, 1.02))
+	g.expect(t, "resolve 300,160 prior=none")
+	g.send(dragDragged(520, 160, 1.04))
+	g.expect(t, "resolve 520,160 prior=none", "show rightHalf")
 }

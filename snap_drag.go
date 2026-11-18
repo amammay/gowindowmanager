@@ -23,13 +23,12 @@ import "math"
 //     origin and duration, and the blur completion of snapPreviewCompletion.
 //     Without blur, upstream orders the footprint out before posting the snap,
 //     so the machine hides the preview before every Commit.
-//   - haptic feedback on snap.
 //   - traceNativeInput diagnostics.
 //   - the footprint's waitingForPlacement state, which keyDown and the
 //     window-activation notification also clear.
 //   - the Stage Manager check in canSnap.
-//   - the obtainWindowOnClick setting. The upstream default (enabled) is used,
-//     and the setting is not ported yet.
+//   - reading the event's target window. The lookup is by the point, and the
+//     event's window ID is recorded only.
 
 type snapDragEventKind int
 
@@ -74,6 +73,13 @@ type snapDragConfig struct {
 	SnapModifiers               uint64
 	UnsnapRestore               bool
 	UnsnapRestoreFromSizeChange bool
+	// ObtainWindowOnClick looks up the window at mouse-down, as upstream's
+	// obtainWindowOnClick does. When it is false, the lookup happens on the
+	// first drag, through the window-ID retry path.
+	ObtainWindowOnClick bool
+	// HapticFeedbackOnSnap plays the alignment haptic when a drag enters a new
+	// snap zone.
+	HapticFeedbackOnSnap bool
 }
 
 // snapDragConfigFrom reads the drag settings from a snapshot.
@@ -86,6 +92,8 @@ func snapDragConfigFrom(s SettingsSnapshot) snapDragConfig {
 		SnapModifiers:               mods,
 		UnsnapRestore:               s.UnsnapRestore,
 		UnsnapRestoreFromSizeChange: s.UnsnapRestoreFromSizeChange,
+		ObtainWindowOnClick:         s.ObtainWindowOnClick,
+		HapticFeedbackOnSnap:        s.HapticFeedbackOnSnap,
 	}
 }
 
@@ -134,6 +142,14 @@ type snapDragSink interface {
 	HidePreview()
 	// Commit is action.postSnap. window and the id may be absent.
 	Commit(area snapArea, window snapDragWindow, id uint32, hasID bool)
+}
+
+// snapDragHaptics is an optional sink method. The machine calls it when
+// HapticFeedbackOnSnap is set and a drag enters a new zone, as upstream plays
+// the alignment haptic before it shows the preview. A sink without the method
+// gets no haptic.
+type snapDragHaptics interface {
+	Haptic()
 }
 
 // snapDragDeps bundles the machine's collaborators.
@@ -553,8 +569,10 @@ func (m *snapDragMachine) mouseDown(ev snapDragEvent) {
 	m.initialCursorLocation = ev.locationPtr()
 	// The event's original target is kept for every window-ID retry.
 	m.initialEventWindowID = ev.EventWindowID
-	m.windowElement = m.windowUnderCursor()
-	m.readWindowIdentity()
+	if m.cfg.ObtainWindowOnClick {
+		m.windowElement = m.windowUnderCursor()
+		m.readWindowIdentity()
+	}
 	// TODO: traceNativeInput(event, phase: "down").
 }
 
@@ -669,7 +687,9 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 			current := geometry.currentFrame
 			currentRect = &current
 		}
-		// TODO: haptic feedback on snap.
+		if m.cfg.HapticFeedbackOnSnap {
+			m.haptic()
+		}
 		m.showPreview(*area, *currentRect)
 		m.currentSnapArea = area
 	} else if m.currentSnapArea != nil {
@@ -689,6 +709,13 @@ func (m *snapDragMachine) commitSnap(area snapArea) {
 	m.hidePreview()
 	id, hasID := idValue(m.windowId)
 	m.sink.Commit(area, m.windowElement, id, hasID)
+}
+
+// haptic plays the alignment haptic through the sink, when it offers one.
+func (m *snapDragMachine) haptic() {
+	if h, ok := m.sink.(snapDragHaptics); ok {
+		h.Haptic()
+	}
 }
 
 func (m *snapDragMachine) showPreview(area snapArea, current Rect) {
