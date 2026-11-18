@@ -142,8 +142,9 @@ func reloadedTodoMode(effective, fileAtLastLoad, fileNow bool) bool {
 // validateRegistrationShortcuts validates a set handed to a registrar. The
 // configured shortcuts go through validateShortcuts, and the two internal Todo
 // bindings are checked for a valid chord only. The 32-entry cap counts the
-// configured shortcuts alone. The result is the configured shortcuts followed by
-// the Todo bindings, and no chord may appear twice.
+// configured shortcuts alone, and a set holding only Todo bindings is accepted.
+// The result is the configured shortcuts followed by the Todo bindings, and no
+// chord may appear twice.
 func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 	var configured, todo []Shortcut
 	for _, s := range in {
@@ -165,9 +166,15 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 			configured = append(configured, s)
 		}
 	}
-	validated, err := validateShortcuts(configured)
-	if err != nil {
-		return nil, err
+	// Todo bindings alone are a valid set while the configured shortcuts are
+	// suspended, so the 1-entry minimum applies only when no Todo binding is given.
+	var validated []Shortcut
+	if len(configured) > 0 || len(todo) == 0 {
+		var err error
+		validated, err = validateShortcuts(configured)
+		if err != nil {
+			return nil, err
+		}
 	}
 	out := append(validated, todo...)
 	seen := map[string]bool{}
@@ -184,12 +191,22 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 // todoHotkeys owns the Todo bindings of a running listener. It holds the
 // registrar, the set currently registered and the last applied config. It
 // performs the two internal bindings itself and hands every other shortcut to
-// the session.
+// the session. While a disabled application is frontmost, the configured
+// shortcuts are unregistered and only the Todo bindings stay registered; see
+// app_toggle.go.
 type todoHotkeys struct {
 	session    *actionSession
 	registrar  shortcutRegistrar
 	config     listenerConfig
 	registered []Shortcut
+	// frontmost reports the frontmost application's bundle identifier. Nil
+	// means the configured shortcuts are never suspended.
+	frontmost func() (string, bool)
+	// suspended is true while the configured shortcuts are unregistered.
+	suspended bool
+	// failed is the frontmost state of a suspension change that could not be
+	// registered. Poll does not retry that state until it changes.
+	failed *appToggleState
 }
 
 // newTodoHotkeys computes the set to register at start from config, with Todo
@@ -223,10 +240,12 @@ func (h *todoHotkeys) replace(next listenerConfig) error {
 	}
 	mode := reloadedTodoMode(h.session.todoModeOn, h.session.todoFileMode, next.TodoMode)
 	set := h.bindingsFor(next, mode)
-	if err := replaceShortcutBindings(h.registrar, h.registered, set); err != nil {
+	target := registrationFor(set, h.suspended)
+	if err := h.applyRegistration(target); err != nil {
 		return err
 	}
-	h.registered, h.config = set, next
+	h.registered, h.config = target, next
+	h.failed = nil
 	return nil
 }
 
@@ -261,11 +280,12 @@ func (h *todoHotkeys) toggle() error {
 	previous := h.session.todoModeOn
 	h.session.todoModeOn = !previous
 	set := h.bindingsFor(h.config, h.session.todoModeOn)
-	if err := replaceShortcutBindings(h.registrar, h.registered, set); err != nil {
+	target := registrationFor(set, h.suspended)
+	if err := h.applyRegistration(target); err != nil {
 		h.session.todoModeOn = previous
 		return err
 	}
-	h.registered = set
+	h.registered = target
 	if h.session.todoEnabled && h.session.todoModeOn {
 		return h.session.reflowTodo(true)
 	}

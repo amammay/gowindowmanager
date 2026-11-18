@@ -389,7 +389,7 @@ func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
 	source := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left-half"}, {Key: "B", Action: "right-half"}}}
 	polls := 0
 	actions := 0
-	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() { polls++ })
+	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() error { polls++; return nil })
 	if err == nil || err.Error() != "test end" {
 		t.Fatalf("runListenerWithPoll error = %v; want the source's end", err)
 	}

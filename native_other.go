@@ -27,6 +27,9 @@ func warpCursor(x, y float64) bool { return false }
 
 func missionControlActive() bool { return false }
 
+// frontmostBundleID reports no frontmost application, so no shortcut is paused.
+func frontmostBundleID() (string, bool) { return "", false }
+
 // screensHaveSeparateSpaces reports macOS's default, so combined display mode
 // never activates without the native query.
 func screensHaveSeparateSpaces() bool { return true }

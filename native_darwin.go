@@ -53,6 +53,18 @@ func missionControlActive() bool {
 	return C.rg_mission_control_active() != 0
 }
 
+// frontmostBundleID returns the bundle identifier of the frontmost application,
+// and false when there is none, it has no identifier, or the identifier does not
+// fit the native buffer.
+func frontmostBundleID() (string, bool) {
+	var bundleID [512]C.char
+	var available C.bool
+	if C.rg_frontmost_bundle_id(&bundleID[0], C.int(len(bundleID)), &available) != 0 || !bool(available) {
+		return "", false
+	}
+	return C.GoString(&bundleID[0]), true
+}
+
 // screensHaveSeparateSpaces reports whether macOS gives each display its own
 // Space. Combined display mode only applies when it is false.
 func screensHaveSeparateSpaces() bool {
