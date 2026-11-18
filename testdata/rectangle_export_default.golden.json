@@ -37,6 +37,9 @@
     "combinedDisplayMode": {
       "int": 2
     },
+    "cooperativeCornerResize": {
+      "bool": false
+    },
     "cornerCycleExpansionAxis": {
       "int": 0
     },

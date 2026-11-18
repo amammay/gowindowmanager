@@ -99,6 +99,10 @@ type SettingsSnapshot struct {
 	// CornerCycleExpansionAxis: 0=horizontal (width, the default), 1=vertical
 	// (height).
 	CornerCycleExpansionAxis int `json:"cornerCycleExpansionAxis"`
+	// CooperativeCornerResize makes repeated cycles continue from the window's
+	// current frame and learns each display's side split ratios. Neighbor
+	// resizing is not implemented yet. As upstream, it defaults to false.
+	CooperativeCornerResize bool `json:"cooperativeCornerResize"`
 	// TraverseSingleScreen makes a lone display its own adjacent display for
 	// repeat-based display traversal: in across-monitor mode a repeated
 	// left-half or right-half alternates sides on the single display, and in
@@ -491,6 +495,7 @@ type settingsDocument struct {
 	ThirdsAndFourthsAcrossDisplays   json.RawMessage `json:"thirdsAndFourthsAcrossDisplays"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
+	CooperativeCornerResize          json.RawMessage `json:"cooperativeCornerResize"`
 	TraverseSingleScreen             json.RawMessage `json:"traverseSingleScreen"`
 	AttemptMatchOnNextPrevDisplay    json.RawMessage `json:"attemptMatchOnNextPrevDisplay"`
 	CenterAcrossDisplays             json.RawMessage `json:"centerAcrossDisplays"`
@@ -785,6 +790,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.HalvesPreserveOtherAxisSize = value
+	}
+	if len(doc.CooperativeCornerResize) > 0 {
+		value, err := decodeBool("cooperativeCornerResize", doc.CooperativeCornerResize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CooperativeCornerResize = value
 	}
 	if len(doc.CornerCycleExpansionAxis) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.CornerCycleExpansionAxis), []byte("null")) {

@@ -113,6 +113,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"skipGapTopEdge":                   s.SkipGapTopEdge,
 		"resizeOnDirectionalMove":          s.ResizeOnDirectionalMove,
 		"halvesPreserveOtherAxisSize":      s.HalvesPreserveOtherAxisSize,
+		"cooperativeCornerResize":          s.CooperativeCornerResize,
 		"repeatedMaximizeRestoresPrevious": s.RepeatedMaximizeRestoresPrevious,
 		"smallerShrinksMaximizedHeight":    s.SmallerShrinksMaximizedHeight,
 		"screenEdgeGapsOnMainScreenOnly":   s.ScreenEdgeGapsOnMainScreenOnly,
