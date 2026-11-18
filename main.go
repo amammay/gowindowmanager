@@ -112,6 +112,9 @@ func parseListenArgs(args []string) (configPath string, menuBar bool, err error)
 type listenOptions struct {
 	configPath string
 	menuBar    bool
+	// relaunch delivers SIGUSR1, which a second launch sends to ask for the menu or
+	// the settings. Nil in tests, which never receive it.
+	relaunch <-chan os.Signal
 }
 
 func performAction(action string, settings SettingsSnapshot) error {
@@ -253,7 +256,6 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	if err != nil {
 		return err
 	}
-	options := listenOptions{configPath: configPath, menuBar: menuBar}
 	config, err := loadListenerConfig(configPath)
 	if err != nil {
 		return err
@@ -264,11 +266,20 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	if err != nil {
 		return err
 	}
+	// SIGUSR1 is routed before the lock is taken, so a second launch that finds the
+	// lock held never signals a listener that still has the default action.
+	relaunchSignals, stopRelaunch := notifyListenerRelaunch()
+	defer stopRelaunch()
 	lock, err := acquireListenLock(lockPath)
 	if err != nil {
+		var running *listenerRunningError
+		if errors.As(err, &running) {
+			return askRunningListener(lockPath, config.RelaunchOpensMenu, out, err)
+		}
 		return err
 	}
 	defer lock.Release()
+	options := listenOptions{configPath: configPath, menuBar: menuBar, relaunch: relaunchSignals}
 	// Launch at login, as upstream's checkLaunchOnLogin: once the lock is held, a
 	// listener with the setting on installs the LaunchAgent when it is missing.
 	if configPath != "" && config.LaunchOnLogin {
@@ -308,6 +319,8 @@ func main() {
 		logf := func(format string, args ...any) {
 			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
 		}
+		// current is the configuration in effect, which a reload replaces.
+		current := config
 		// The status item is created before the session, so that the unauthorized
 		// menu can show while Accessibility access is missing. The session and Todo
 		// are attached below, once they exist.
@@ -318,11 +331,11 @@ func main() {
 				logf("%v", err)
 			}
 			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
-			if err := menuBar.Start(); err != nil {
+			// hideMenubarIcon keeps the item out of the menu bar, so it is not started.
+			if err := menuBar.applyVisibility(config.HideMenubarIcon); err != nil {
 				report(fmt.Errorf("menu bar unavailable: %w", err))
-			} else {
-				defer menuBar.Stop()
 			}
+			defer menuBar.Stop()
 			if menuBar.started && !accessibilityTrusted() {
 				menuBar.ShowUnauthorized()
 				trusted, err := awaitAccessibility(ctx, accessibilityWait{
@@ -384,6 +397,7 @@ func main() {
 		stackBadge := newStackBadgeController(newStackBadgeNative(), config, nil)
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
+				current = next
 				session.UpdateSettings(next)
 				if err := titleBar.Sync(next); err != nil {
 					report(fmt.Errorf("title bar double-click unavailable: %w", err))
@@ -413,6 +427,15 @@ func main() {
 		mouseButtons.perform = todo.PerformShortcut
 		todo.mouse = mouseButtons
 		mouseButtons.SetShortcuts(todo.registered)
+		relaunch := &relaunchHandler{
+			configPath: options.configPath,
+			opensMenu:  func() bool { return current.RelaunchOpensMenu },
+			openFile:   openFileWithDefaultApp,
+			logf:       logf,
+		}
+		if menuBar != nil {
+			relaunch.openMenu = menuBar.OpenMenu
+		}
 		poll := func() error {
 			titleBar.Poll()
 			greenButton.Poll()
@@ -425,7 +448,8 @@ func main() {
 			if menuBar != nil {
 				menuErr = menuBar.Poll()
 			}
-			return errors.Join(menuErr, todo.Poll(), stackBadge.Poll())
+			relaunchErr := pollRelaunch(options.relaunch, relaunch)
+			return errors.Join(menuErr, relaunchErr, todo.Poll(), stackBadge.Poll())
 		}
 		source := newHotkeySource(todo.registered)
 		todo.registrar, _ = source.(shortcutRegistrar)

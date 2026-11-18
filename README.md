@@ -24,7 +24,7 @@ The catalogue covers halves, corners, orientation-aware thirds and fourths, sixt
 
 Resize actions use 30-point steps by default and treat windows within 5 points of an edge as edge-pinned. Shrinking is rejected if either dimension would fall below 25% of the visible display dimension by default (minimum 1 point); height-only shrinking may shrink a full-height window. A fully maximized window has a centered shrink path. The prototype clamps resize results inside the visible display and caps an oversized doubled dimension to fit; Rectangle's cross-display-space behavior can allow oversized doubled windows outside the current display.
 
-`rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. Only one listener runs at a time: it takes an exclusive lock on `listen.lock` in the user cache directory (`~/Library/Caches/rectanglego/` on macOS, created with mode 0700, the file 0600) and writes its PID into the file. A second `listen` exits with `another rectanglego listener is already running (pid N)` before it registers any shortcut or event tap; the PID is omitted when the file cannot be read. The lock is held for the listener's life and the kernel releases it when the process exits, so a crashed listener never blocks the next one. One-shot commands are not affected. It registers these default shortcuts:
+`rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. Only one listener runs at a time: it takes an exclusive lock on `listen.lock` in the user cache directory (`~/Library/Caches/rectanglego/` on macOS, created with mode 0700, the file 0600) and writes its PID into the file. A second `listen` exits with `another rectanglego listener is already running (pid N)` before it registers any shortcut or event tap, unless it can ask the running listener to open its menu, as described under [Menu bar](#menu-bar); the PID is omitted when the file cannot be read. The lock is held for the listener's life and the kernel releases it when the process exits, so a crashed listener never blocks the next one. One-shot commands are not affected. It registers these default shortcuts:
 
 | Shortcut | Action |
 | --- | --- |
@@ -220,7 +220,7 @@ Not yet: the blur, animation and fade of the preview outline, the Mission Contro
 
 ## Menu bar
 
-`rectanglego listen [--config settings.json] --menu-bar` adds a status item to the menu bar while the listener runs. It is opt-in: without the flag the listener is unchanged, and upstream's `hideMenubarIcon` preference is not read. The menu starts with the window actions, and then has these items:
+`rectanglego listen [--config settings.json] --menu-bar` adds a status item to the menu bar while the listener runs. It is opt-in: without the flag the listener is unchanged. Upstream's `hideMenubarIcon` and `relaunchOpensMenu` preferences apply to the item, as described below. The menu starts with the window actions, and then has these items:
 
 - **Ignore *App*** toggles the frontmost application in `disabledApps`, as upstream's ignore item does. It is checked while that application is listed. The item is hidden when no frontmost application has a bundle identifier.
 - **Enable Todo Mode** toggles Todo mode for this session only, as the toggle shortcut does. It is checked while Todo mode is on.
@@ -238,7 +238,16 @@ The menu is tracked by macOS while it is open, and the listener loop waits until
 
 Accessibility onboarding: when `--menu-bar` starts without Accessibility access, the status item shows a disabled **Not Authorized to Control Your Computer** notice, **Authorize…** and **Quit rectanglego**. The system prompt is shown once, and the listener logs `waiting for Accessibility access; grant it in System Settings > Privacy & Security > Accessibility`. **Authorize…** opens the Accessibility pane of System Settings directly; upstream's authorization window is not shown. The listener checks trust every 300 ms, and once access is granted it registers the shortcuts and replaces the menu with the main one. **Quit** or Ctrl-C ends the listener with status 0. Without `--menu-bar`, a missing permission is reported as an error with the guidance text, as before.
 
-Not yet: item images, localized titles, the settings window, `hideMenubarIcon`, and upstream's welcome and authorization windows.
+`hideMenubarIcon` (default `false`, with upstream's key spelling) removes the status item while it is on. The item follows the setting when the listener starts and on each reload. When the user removes the item from the menu bar with Command-drag, the listener writes `hideMenubarIcon: true` to the `--config` file and reloads, so the item stays away; without `--config` it stays away for that session only, and the log says so. macOS also reports an item as not visible when the menu bar has no room for it, and the listener reads that as a removal, as upstream does.
+
+`relaunchOpensMenu` (default `false`) applies when the app is launched a second time while a listener runs, which is upstream's reopen. The second `listen` finds the lock held, checks that it is still held with a non-blocking probe, reads the holder's PID from the lock file, sends `SIGUSR1` to that PID and exits with status 0, printing `asked the running listener (pid N) to open its menu`, or `to open its settings` when the setting is off. It signals nothing when the lock is free, when the PID cannot be read, or when the PID is its own, and in those cases it reports the usual already-running error. A listener that was started before this build has no handler for `SIGUSR1`, so restart it before relaunching.
+
+The listener handles `SIGUSR1` on its loop:
+
+- With `relaunchOpensMenu` on, it opens the menu as upstream's `openMenu` does. A hidden item is added for that one opening and removed again afterwards. Without `--menu-bar` there is no menu, so the listener logs that and opens nothing.
+- With `relaunchOpensMenu` off, upstream opens the Preferences window. This project has no settings window, so Preferences maps to the `--config` file, which the listener opens in its default application. Without `--config` the menu opens instead when there is one, and otherwise the listener only logs.
+
+Not yet: item images, localized titles, the settings window, and upstream's welcome and authorization windows.
 
 ## Launch at login
 

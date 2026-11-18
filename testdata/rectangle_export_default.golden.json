@@ -109,6 +109,9 @@
     "hapticFeedbackOnSnap": {
       "int": 2
     },
+    "hideMenubarIcon": {
+      "bool": false
+    },
     "horizontalSplitRatio": {
       "float": 50
     },
@@ -150,6 +153,9 @@
     },
     "obtainWindowOnClick": {
       "int": 1
+    },
+    "relaunchOpensMenu": {
+      "bool": false
     },
     "repeatedMaximizeRestoresPrevious": {
       "bool": false

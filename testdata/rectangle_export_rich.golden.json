@@ -112,6 +112,9 @@
     "hapticFeedbackOnSnap": {
       "int": 2
     },
+    "hideMenubarIcon": {
+      "bool": false
+    },
     "horizontalSplitRatio": {
       "float": 50
     },
@@ -159,6 +162,9 @@
     },
     "portraitSnapAreas": {
       "string": "[4,{\"compound\":-5},5,{\"compound\":-5},7,{\"action\":2}]"
+    },
+    "relaunchOpensMenu": {
+      "bool": false
     },
     "repeatedMaximizeRestoresPrevious": {
       "bool": true

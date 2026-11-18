@@ -113,6 +113,8 @@ type versionedSettingsDocument struct {
 	ShowAllActionsInMenu         bool                 `json:"showAllActionsInMenu"`
 	ShowAdditionalSizesInMenu    bool                 `json:"showAdditionalSizesInMenu"`
 	LaunchOnLogin                bool                 `json:"launchOnLogin"`
+	HideMenubarIcon              bool                 `json:"hideMenubarIcon"`
+	RelaunchOpensMenu            bool                 `json:"relaunchOpensMenu"`
 	// The snap-area maps are omitted when unconfigured. A configured empty map is
 	// written as {}, which Go's omitempty would drop, so they are raw JSON.
 	LandscapeSnapAreas json.RawMessage `json:"landscapeSnapAreas,omitempty"`
@@ -247,6 +249,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		ShowAllActionsInMenu:         valid.ShowAllActionsInMenu,
 		ShowAdditionalSizesInMenu:    valid.ShowAdditionalSizesInMenu,
 		LaunchOnLogin:                valid.LaunchOnLogin,
+		HideMenubarIcon:              valid.HideMenubarIcon,
+		RelaunchOpensMenu:            valid.RelaunchOpensMenu,
 		LandscapeSnapAreas:           landscapeSnapAreas,
 		PortraitSnapAreas:            portraitSnapAreas,
 		FootprintAlpha:               valid.FootprintAlpha,

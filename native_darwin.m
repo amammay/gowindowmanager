@@ -2528,6 +2528,10 @@ static bool statusHasConfig = false;
 static bool statusCombinedDisplay = false;
 static bool statusShowKeyEquivalents = false;
 static bool statusLaunchAtLogin = false;
+// statusRemovedByUser is set when the item leaves the menu bar while it is started,
+// which is the user removing it. Stop removes the observer first, so Go's own
+// removal does not set it.
+static bool statusRemovedByUser = false;
 // statusActionKeys maps an action item's tag to its @[keyEquivalent, modifierMask].
 // The key equivalents are shown only while the menu is open and shortcuts are not
 // paused, as upstream's updateWindowActionMenuItems does.
@@ -2641,6 +2645,16 @@ static void rgStatusRefresh(NSMenu *menu) {
 @end
 
 @implementation RGStatusTarget
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
+    if (![keyPath isEqualToString:@"isVisible"]) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    BOOL wasVisible = [change[NSKeyValueChangeOldKey] boolValue];
+    BOOL nowVisible = [change[NSKeyValueChangeNewKey] boolValue];
+    if (wasVisible && !nowVisible) { statusRemovedByUser = true; }
+}
+
 - (void)menuWillOpen:(NSMenu *)menu {
     rgStatusRefresh(menu);
 }
@@ -2670,6 +2684,7 @@ int rg_status_start(char *err, int errlen) {
         NSStatusItem *item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
         if (!item) { seterr(err, errlen, "could not create the menu bar status item"); return -1; }
         statusItem = [item retain];
+        statusItem.behavior = NSStatusItemBehaviorRemovalAllowed;
         NSStatusBarButton *button = statusItem.button;
         NSImage *image = nil;
         if (@available(macOS 11.0, *)) {
@@ -2686,6 +2701,7 @@ int rg_status_start(char *err, int errlen) {
         }
 
         statusTarget = [[RGStatusTarget alloc] init];
+        [statusItem addObserver:statusTarget forKeyPath:@"isVisible" options:(NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew) context:NULL];
         statusMenu = [[NSMenu alloc] initWithTitle:@"rectanglego"];
         statusMenu.autoenablesItems = NO;
         statusMenu.delegate = statusTarget;
@@ -2697,7 +2713,9 @@ int rg_status_start(char *err, int errlen) {
 void rg_status_stop(void) {
     @autoreleasepool {
         if (!statusItem) { return; }
+        [statusItem removeObserver:statusTarget forKeyPath:@"isVisible"];
         [[NSStatusBar systemStatusBar] removeStatusItem:statusItem];
+        statusRemovedByUser = false;
         statusItem.menu = nil;
         [statusItem release];
         statusItem = nil;
@@ -2801,6 +2819,34 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen) {
     *tag = click.tag;
     snprintf(bundleID, bundleIDLen, "%s", click.bundleID);
     return 1;
+}
+
+// rg_status_click performs the status button's click (listen --menu-bar), which
+// opens the menu modally, so the call returns when the menu closes. Clicks made in
+// it are queued for rg_status_take, which the listener drains afterwards.
+void rg_status_click(void) {
+    @autoreleasepool {
+        if (!statusItem || !statusItem.button) { return; }
+        [statusItem.button performClick:nil];
+    }
+}
+
+// rg_status_take_removed returns 1 once after the user removed the status item from
+// the menu bar, and clears the flag.
+int rg_status_take_removed(void) {
+    if (!statusRemovedByUser) { return 0; }
+    statusRemovedByUser = false;
+    return 1;
+}
+
+// rg_open_file opens path with its default application, as Finder does on a
+// double-click. It returns 1 when NSWorkspace accepts the file.
+int rg_open_file(const char *path) {
+    @autoreleasepool {
+        if (!path) { return 0; }
+        NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+        return [[NSWorkspace sharedWorkspace] openURL:url] ? 1 : 0;
+    }
 }
 
 // Accessibility onboarding (listen --menu-bar). rg_accessibility_trusted reports

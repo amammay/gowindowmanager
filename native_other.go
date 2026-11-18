@@ -103,6 +103,14 @@ func (unavailableMenuBar) Stop()                      {}
 func (unavailableMenuBar) SetMenu([]menuEntry)        {}
 func (unavailableMenuBar) SetState(menuBarState)      {}
 func (unavailableMenuBar) Take() (menuBarClick, bool) { return menuBarClick{}, false }
+func (unavailableMenuBar) ClickButton()               {}
+func (unavailableMenuBar) TakeRemoved() bool          { return false }
+
+// openFileWithDefaultApp needs the native open; without it a relaunch cannot open
+// the configuration file.
+func openFileWithDefaultApp(string) error {
+	return errors.New("opening a file needs macOS with cgo enabled")
+}
 
 // unavailableGreenButton reports that the green button override needs the
 // native tap, so the listener never consumes a click.

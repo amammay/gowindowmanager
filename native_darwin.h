@@ -289,6 +289,16 @@ void rg_status_stop(void);
 void rg_status_set_menu(const RGMenuEntry *entries, int count);
 void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin);
 int rg_status_take(int *tag, char *bundleID, int bundleIDLen);
+// rg_status_click performs the status button's click, which opens the menu the
+// way a click on the item does, and returns when the menu closes; its clicks are
+// queued for rg_status_take. It does nothing when the item is not started.
+// rg_status_take_removed returns 1 once after the user removed the item from the
+// menu bar (Command-drag), which is seen as isVisible going from true to false.
+// rg_open_file opens a file with its default application and returns 1 when
+// NSWorkspace accepts it.
+void rg_status_click(void);
+int rg_status_take_removed(void);
+int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
 // rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions
 // with kAXTrustedCheckOptionPrompt) and returns the trust state. rg_open_accessibility_settings
