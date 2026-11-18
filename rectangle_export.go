@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -50,11 +51,12 @@ func ExportRectangleConfig(settings SettingsSnapshot) ([]byte, []ImportNote, err
 	if err != nil {
 		return nil, nil, fmt.Errorf("export Rectangle config: %w", err)
 	}
-	defaults, err := exportRectangleDefaults(valid)
+	defaults, notes, err := exportRectangleDefaults(valid)
 	if err != nil {
 		return nil, nil, fmt.Errorf("export Rectangle config: %w", err)
 	}
-	shortcuts, notes := exportRectangleShortcuts(valid.Shortcuts)
+	shortcuts, shortcutNotes := exportRectangleShortcuts(valid.Shortcuts)
+	notes = append(notes, shortcutNotes...)
 	if valid.ShortcutPreset != shortcutPresetGo {
 		notes = append(notes, ImportNote{importNoteWarning, "shortcutPreset", fmt.Sprintf("preset %q has no Rectangle equivalent; only its resolved shortcut list is exported", valid.ShortcutPreset)})
 	}
@@ -75,23 +77,33 @@ func ExportRectangleConfig(settings SettingsSnapshot) ([]byte, []ImportNote, err
 // exportRectangleDefaults returns one value object per importable key, plus the
 // cycleSizesIsChanged companion. This project cannot tell an explicit bitmask
 // from the default, so the companion is true exactly when the bitmask differs
-// from defaultCycleSizeBits.
-func exportRectangleDefaults(s SettingsSnapshot) (map[string]any, error) {
+// from defaultCycleSizeBits. An unconfigured snap-area map is left out, since
+// Rectangle stores nothing for it. A map that names an action Rectangle has no
+// case for is left out with a skipped note, so Rectangle's default map applies.
+func exportRectangleDefaults(s SettingsSnapshot) (map[string]any, []ImportNote, error) {
 	fields := rectangleExportFields(s)
 	out := make(map[string]any, len(rectangleImportableKeys)+1)
+	var notes []ImportNote
 	for key, kind := range rectangleImportableKeys {
 		field, ok := fields[key]
 		if !ok {
-			return nil, fmt.Errorf("no exported value for defaults.%s", key)
+			return nil, nil, fmt.Errorf("no exported value for defaults.%s", key)
 		}
 		value, err := encodeRectangleDefault(kind, field)
+		if errors.Is(err, errRectangleNotExportable) {
+			notes = append(notes, ImportNote{importNoteSkipped, "defaults." + key, "not exported: " + err.Error() + "; Rectangle's default applies"})
+			continue
+		}
 		if err != nil {
-			return nil, fmt.Errorf("defaults.%s: %w", key, err)
+			return nil, nil, fmt.Errorf("defaults.%s: %w", key, err)
+		}
+		if value == nil {
+			continue // An unconfigured value is absent from the document.
 		}
 		out[key] = value
 	}
 	out["cycleSizesIsChanged"] = map[string]any{"bool": s.SelectedCycleSizes != defaultCycleSizeBits}
-	return out, nil
+	return out, notes, nil
 }
 
 // rectangleExportFields returns the Go value of every key in
@@ -184,6 +196,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"unsnapRestore":               s.UnsnapRestore,
 		"unsnapRestoreFromSizeChange": s.UnsnapRestoreFromSizeChange,
 		"ignoreDragSnapToo":           s.IgnoreDragSnapToo,
+		"landscapeSnapAreas":          s.LandscapeSnapAreas,
+		"portraitSnapAreas":           s.PortraitSnapAreas,
 	}
 }
 
@@ -233,6 +247,17 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 	case rectNewWindowAction, rectString:
 		if v, ok := field.(string); ok {
 			return map[string]any{"string": v}, nil
+		}
+	case rectSnapAreas:
+		if v, ok := field.(map[directional]snapAreaConfig); ok {
+			if v == nil {
+				return nil, nil // Unconfigured: Rectangle stores no value.
+			}
+			encoded, err := rectangleSnapAreaJSON(v)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"string": encoded}, nil
 		}
 	case rectTitleBarAction:
 		if v, ok := field.(string); ok {

@@ -310,6 +310,14 @@ type SettingsSnapshot struct {
 	// is frontmost, as upstream's ignoreDragSnapToo does. Upstream reads only an
 	// explicit false as off, so the default is true. It is versioned-only.
 	IgnoreDragSnapToo bool `json:"ignoreDragSnapToo"`
+	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
+	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
+	// unconfigured: upstream stores no value, so the default map applies after the
+	// migration that snapAreaOptionsFor performs. A non-nil map is complete, as
+	// upstream reads it: a directional it does not name does not snap, and an empty
+	// map means nothing snaps. They are versioned-only.
+	LandscapeSnapAreas map[directional]snapAreaConfig `json:"landscapeSnapAreas"`
+	PortraitSnapAreas  map[directional]snapAreaConfig `json:"portraitSnapAreas"`
 }
 
 // defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
@@ -464,6 +472,8 @@ type settingsDocument struct {
 	UnsnapRestore                    json.RawMessage `json:"unsnapRestore"`
 	UnsnapRestoreFromSizeChange      json.RawMessage `json:"unsnapRestoreFromSizeChange"`
 	IgnoreDragSnapToo                json.RawMessage `json:"ignoreDragSnapToo"`
+	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
+	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
 }
 
 type legacySettingsValues struct {
@@ -1036,6 +1046,22 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			*integer.field = value
 		}
 	}
+	for _, area := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *map[directional]snapAreaConfig
+	}{
+		{"landscapeSnapAreas", doc.LandscapeSnapAreas, &settings.LandscapeSnapAreas},
+		{"portraitSnapAreas", doc.PortraitSnapAreas, &settings.PortraitSnapAreas},
+	} {
+		if len(area.raw) > 0 {
+			value, err := decodeSnapAreaMap(area.name, area.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*area.field = value
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -1306,6 +1332,16 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	if settings.SnapModifiers < 0 || settings.SnapModifiers&^deviceIndependentModifierMask != 0 {
 		return SettingsSnapshot{}, fmt.Errorf("snapModifiers must be zero or device-independent modifier flags within 0x%x; got %d", deviceIndependentModifierMask, settings.SnapModifiers)
 	}
+	landscapeSnapAreas, err := validateSnapAreaMap("landscapeSnapAreas", settings.LandscapeSnapAreas, orientationLandscape)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.LandscapeSnapAreas = landscapeSnapAreas
+	portraitSnapAreas, err := validateSnapAreaMap("portraitSnapAreas", settings.PortraitSnapAreas, orientationPortrait)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.PortraitSnapAreas = portraitSnapAreas
 	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
 	if err != nil {
 		return SettingsSnapshot{}, err

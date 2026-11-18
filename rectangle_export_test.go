@@ -172,13 +172,20 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 			t.Errorf("%s = %s, want %s", key, got, wantJSON)
 		}
 	}
+	// An unconfigured snap-area map has no Rectangle value, so it is not exported.
+	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true}
 	for key := range rectangleImportableKeys {
-		if _, ok := defaults[key]; !ok {
+		if _, ok := defaults[key]; !ok && !unconfigured[key] {
 			t.Errorf("importable key %s not exported", key)
 		}
 	}
-	if len(defaults) != len(rectangleImportableKeys)+1 {
-		t.Errorf("exported %d defaults, want %d importable keys plus cycleSizesIsChanged", len(defaults), len(rectangleImportableKeys))
+	for key := range unconfigured {
+		if _, ok := defaults[key]; ok {
+			t.Errorf("unconfigured %s must not be exported", key)
+		}
+	}
+	if want := len(rectangleImportableKeys) - len(unconfigured) + 1; len(defaults) != want {
+		t.Errorf("exported %d defaults, want %d importable keys plus cycleSizesIsChanged", len(defaults), want)
 	}
 }
 

@@ -98,6 +98,10 @@ type versionedSettingsDocument struct {
 	UnsnapRestore                    bool                    `json:"unsnapRestore"`
 	UnsnapRestoreFromSizeChange      bool                    `json:"unsnapRestoreFromSizeChange"`
 	IgnoreDragSnapToo                bool                    `json:"ignoreDragSnapToo"`
+	// The snap-area maps are omitted when unconfigured. A configured empty map is
+	// written as {}, which Go's omitempty would drop, so they are raw JSON.
+	LandscapeSnapAreas json.RawMessage `json:"landscapeSnapAreas,omitempty"`
+	PortraitSnapAreas  json.RawMessage `json:"portraitSnapAreas,omitempty"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -110,6 +114,14 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 	encodedPreset := valid.ShortcutPreset
 	if encodedPreset == shortcutPresetGo {
 		encodedPreset = "" // Preserve the pre-preset versioned document for standard Go defaults.
+	}
+	landscapeSnapAreas, err := snapAreaMapJSON(valid.LandscapeSnapAreas)
+	if err != nil {
+		return nil, err
+	}
+	portraitSnapAreas, err := snapAreaMapJSON(valid.PortraitSnapAreas)
+	if err != nil {
+		return nil, err
 	}
 	doc := versionedSettingsDocument{
 		Version:                          CurrentSettingsVersion,
@@ -194,6 +206,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		UnsnapRestore:                    valid.UnsnapRestore,
 		UnsnapRestoreFromSizeChange:      valid.UnsnapRestoreFromSizeChange,
 		IgnoreDragSnapToo:                valid.IgnoreDragSnapToo,
+		LandscapeSnapAreas:               landscapeSnapAreas,
+		PortraitSnapAreas:                portraitSnapAreas,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

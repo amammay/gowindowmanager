@@ -59,6 +59,7 @@
     "lastVersion": {"string": "95"},
     "installVersion": {"string": "95"},
     "footprintAlpha": {"double": 0.5},
-    "todoMode": {"bool": false}
+    "todoMode": {"bool": false},
+    "landscapeSnapAreas": {"string": "[2,{\"action\":2},4,{\"compound\":-2},7,{}]"}
   }
 }
