@@ -641,3 +641,45 @@ func TestTodoOwnProcessWindowIsNotShifted(t *testing.T) {
 		t.Errorf("own-process window shifted to %v", own.state.applied)
 	}
 }
+
+func TestTodoReflowConstrainedRightSidebarAlignsToZoneEdge(t *testing.T) {
+	todo := newTodoTestWindow("todo", Rect{0, 0, 100, 100})
+	todo.state.applyErr = &constrainedPlacementError{Actual: Rect{600, 0, 500, 800}, msg: "minimum width"}
+	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
+	if err := r.s.reflowTodo(false); err != nil {
+		t.Fatal(err)
+	}
+	want := []Rect{{600, 0, 400, 800}, {500, 0, 500, 800}}
+	if !slices.Equal(todo.state.applied, want) {
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
+	}
+	if got := todo.state.frame; got.maxX() > 1000 || got.X < 0 {
+		t.Errorf("todo window ends at %+v, not on screen", got)
+	}
+}
+
+func TestTodoReflowConstrainedLeftSidebarAlignsToZoneEdge(t *testing.T) {
+	settings := todoTestSettings()
+	settings.TodoSidebarSide = todoSideLeft
+	todo := newTodoTestWindow("todo", Rect{0, 0, 100, 100})
+	todo.state.applyErr = &constrainedPlacementError{Actual: Rect{100, 0, 500, 800}, msg: "minimum width"}
+	r := newTodoTestRig(settings, todoOneDisplay, 0, todo)
+	if err := r.s.reflowTodo(false); err != nil {
+		t.Fatal(err)
+	}
+	want := []Rect{{0, 0, 400, 800}, {0, 0, 500, 800}}
+	if !slices.Equal(todo.state.applied, want) {
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
+	}
+}
+
+func TestTodoReflowSuccessfulWriteIsNotCorrected(t *testing.T) {
+	todo := newTodoTestWindow("todo", Rect{0, 0, 100, 100})
+	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
+	if err := r.s.reflowTodo(false); err != nil {
+		t.Fatal(err)
+	}
+	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
+		t.Errorf("todo window applied %v; want one write %v", todo.state.applied, want)
+	}
+}

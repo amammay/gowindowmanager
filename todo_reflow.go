@@ -17,9 +17,6 @@ import (
 // Upstream silently does nothing without a Todo application. This port returns
 // an error instead, which is more useful to a command-line caller.
 //
-// Upstream's keepOnScreen correction for an application that refuses a small
-// size is not ported. A window the application constrains is accepted as placed.
-
 // errTodoApplicationUnset is returned when no Todo application is configured.
 var errTodoApplicationUnset = errors.New("todo reflow requires todoApplication to be set")
 
@@ -119,11 +116,21 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool)
 	// with the sidebar width measured against that frame.
 	ignoring := applyScreenEdgeGaps(displays, primary, s.todoGaps(false, todoScreen))[todoScreen].Visible
 	target := todoWindowTarget(ignoring, todoSidebarWidthFor(s.todoSidebarWidth, s.todoWidthUnit, ignoring.Width), side, s.gapSize)
+	// A window that the application constrains keeps the size it accepted. As
+	// upstream's keepOnScreen does, it is then aligned with the outer edge of its
+	// zone and kept on screen. A successful write is not re-read: Frame is a
+	// snapshot from enumeration, so the target is taken as achieved, which needs
+	// no correction.
 	if err := todoWin.Apply(target); err != nil {
-		// A window the application constrains is accepted as placed, as noted above.
 		var constrained *constrainedPlacementError
 		if !errors.As(err, &constrained) {
 			failures = append(failures, fmt.Errorf("todo window: %w", err))
+		} else if corrected, ok := todoKeepOnScreen(constrained.Actual, target, ignoring, side == todoSideRight, s.gapSize); ok {
+			// A constrained second write is accepted, as the first one is.
+			var again *constrainedPlacementError
+			if err := todoWin.Apply(corrected); err != nil && !errors.As(err, &again) {
+				failures = append(failures, fmt.Errorf("todo window kept on screen: %w", err))
+			}
 		}
 	}
 	if bringToFront {
