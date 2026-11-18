@@ -517,3 +517,152 @@ func (darwinTodo) TodoWindows(bundleID string) ([]historyWindow, error) {
 func (darwinTodo) WindowID(w historyWindow) (stackWindowID, error) {
 	return darwinStackCycle{}.WindowID(w)
 }
+
+// darwinSnapTap is the drag snapping tap and the window access that the drag
+// controller needs. It is stateless: the tap and its ring live in native_darwin.m.
+type darwinSnapTap struct{}
+
+func newSnapTapNative() snapTapNative { return darwinSnapTap{} }
+
+func (darwinSnapTap) Start() error {
+	var buf [512]C.char
+	if C.rg_snap_start(&buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+func (darwinSnapTap) Stop() { C.rg_snap_stop() }
+
+// Take drains every queued event, oldest first.
+func (darwinSnapTap) Take() []snapDragEvent {
+	var batch [128]C.RGSnapEvent
+	var out []snapDragEvent
+	for {
+		n := int(C.rg_snap_take(&batch[0], C.int(len(batch))))
+		for i := 0; i < n; i++ {
+			out = append(out, snapDragEventFromNative(batch[i]))
+		}
+		if n < len(batch) {
+			return out
+		}
+	}
+}
+
+// snapDragEventFromNative converts one recorded event. Kinds the machine does
+// not read are returned with an unknown kind, which the machine ignores.
+func snapDragEventFromNative(e C.RGSnapEvent) snapDragEvent {
+	ev := snapDragEvent{
+		Location:      snapPoint{X: float64(e.x), Y: float64(e.y)},
+		HasLocation:   bool(e.hasLocation),
+		Modifiers:     uint64(e.flags),
+		KeyCode:       int(e.keycode),
+		Timestamp:     float64(e.timestamp),
+		EventWindowID: uint32(e.windowID),
+		Kind:          snapDragEventKind(-1),
+	}
+	switch int(e.kind) {
+	case int(C.RG_SNAP_DOWN):
+		ev.Kind = snapDragDown
+	case int(C.RG_SNAP_UP):
+		ev.Kind = snapDragUp
+	case int(C.RG_SNAP_DRAGGED):
+		ev.Kind = snapDragDragged
+	case int(C.RG_SNAP_KEYDOWN):
+		ev.Kind = snapDragKeyDown
+	}
+	return ev
+}
+
+// Hit returns the window under at, as the title bar hit test resolves it. The
+// handle is retained and the caller closes it.
+func (darwinSnapTap) Hit(at snapPoint) (historyWindow, bool) {
+	hit, err := darwinTitleBar{}.Hit(Point(at))
+	if err != nil || hit.Window == nil {
+		return nil, false
+	}
+	return hit.Window, true
+}
+
+func (darwinSnapTap) CursorLocation() (snapPoint, bool) {
+	x, y, ok := cursorLocation()
+	return snapPoint{X: x, Y: y}, ok
+}
+
+func (darwinSnapTap) ServerFrame(id uint32) (Rect, bool) {
+	var out C.RGRect
+	if !bool(C.rg_window_server_frame(C.uint32_t(id), &out)) {
+		return Rect{}, false
+	}
+	return rectFromNative(out), true
+}
+
+func (darwinSnapTap) WindowID(w historyWindow) (uint32, bool) {
+	id, err := darwinStackCycle{}.WindowID(w)
+	if err != nil {
+		return 0, false
+	}
+	return uint32(id), true
+}
+
+// CurrentFrame reads the Accessibility frame now, not the frame captured at
+// enumeration.
+func (darwinSnapTap) CurrentFrame(w historyWindow) (Rect, bool) {
+	fw, ok := w.(*focusedWindow)
+	if !ok {
+		return Rect{}, false
+	}
+	var out C.RGRect
+	rc := C.rg_focused_frame(fw.handle, &out)
+	runtime.KeepAlive(fw)
+	if rc != 0 {
+		return Rect{}, false
+	}
+	return rectFromNative(out), true
+}
+
+func (darwinSnapTap) SetFrame(w historyWindow, frame Rect, adjustPosition bool) error {
+	fw, ok := w.(*focusedWindow)
+	if !ok {
+		return fmt.Errorf("window move is unavailable for this window")
+	}
+	c := C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)}
+	var buf [512]C.char
+	rc := C.rg_focused_set_frame(fw.handle, c, C.bool(adjustPosition), &buf[0], C.int(len(buf)))
+	runtime.KeepAlive(fw)
+	if rc != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+// Retain returns a second handle to the same window, which the caller closes.
+func (darwinSnapTap) Retain(w historyWindow) (historyWindow, bool) {
+	fw, ok := w.(*focusedWindow)
+	if !ok || fw.handle == nil {
+		return nil, false
+	}
+	handle := C.rg_focused_retain(fw.handle)
+	runtime.KeepAlive(fw)
+	return &focusedWindow{handle: handle, frame: fw.frame, bundleID: fw.bundleID, bundleIDAvailable: fw.bundleIDAvailable, processID: fw.processID}, true
+}
+
+// Refresh wraps the handle in a window whose cached frame is the frame now. The
+// old wrapper is dropped without a close, so the handle has one owner.
+func (d darwinSnapTap) Refresh(w historyWindow) historyWindow {
+	fw, ok := w.(*focusedWindow)
+	if !ok {
+		return w
+	}
+	frame, ok := d.CurrentFrame(fw)
+	if !ok {
+		return w
+	}
+	return &focusedWindow{handle: fw.handle, frame: frame, bundleID: fw.bundleID, bundleIDAvailable: fw.bundleIDAvailable, processID: fw.processID}
+}
+
+// rectFromNative converts a native rectangle, which is already in the flipped
+// space that Rect uses.
+func rectFromNative(r C.RGRect) Rect {
+	return Rect{X: float64(r.x), Y: float64(r.y), Width: float64(r.w), Height: float64(r.h)}
+}

@@ -125,3 +125,42 @@ void rg_new_window_unobserve(int pid);
 int rg_app_existing_windows_enqueue(int pid);
 int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
 int rg_primary_mouse_button_down(void);
+// Drag snapping. rg_snap_start installs a listen-only tap for left mouse-down,
+// left mouse-up, left mouse-dragged and key-down events, on the main run loop in
+// common modes, so it is serviced while the listener waits in rg_hotkeys_next. It
+// fails when a tap is already installed or the tap cannot be created. Events are
+// recorded in a fixed ring buffer that rg_snap_take drains oldest first. When the
+// ring is full, the oldest dragged event is dropped first, so no down, up or
+// key-down event is lost while a dragged event is queued. rg_snap_stop removes the
+// tap and empties the ring. Locations are in the global, top-left-origin space.
+// windowID is the window under the pointer for a mouse-down, from
+// kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent, and 0 otherwise.
+// flags keeps the device-independent modifier bits (0xffff0000 mask). keycode is
+// set for key-down only, and hasLocation is false for it.
+typedef struct {
+    int kind;
+    double x, y;
+    bool hasLocation;
+    uint64_t flags;
+    int64_t keycode;
+    double timestamp;
+    uint32_t windowID;
+} RGSnapEvent;
+enum { RG_SNAP_DOWN = 0, RG_SNAP_UP = 1, RG_SNAP_DRAGGED = 2, RG_SNAP_KEYDOWN = 3 };
+int rg_snap_start(char *err, int errlen);
+void rg_snap_stop(void);
+int rg_snap_take(RGSnapEvent *out, int max);
+// rg_window_server_frame writes the WindowServer bounds of the window windowID and
+// returns true, or returns false when the window is not listed.
+bool rg_window_server_frame(uint32_t windowID, RGRect *out);
+// rg_focused_frame reads the Accessibility frame of a window handle as
+// rg_focused_open returns one. Returns 0 on success and -1 otherwise.
+int rg_focused_frame(void *handle, RGRect *out);
+// rg_focused_set_frame writes the position (when adjustPosition is set) and then
+// the size of a window handle, without verifying the result, as upstream's
+// setFrame(adjustSizeFirst: false) does. Returns 0 on success and -1 when a write
+// fails, with the reason in err.
+int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char *err, int errlen);
+// rg_focused_retain returns a second retained reference to a window handle, to be
+// released with rg_focused_close.
+void *rg_focused_retain(void *handle);

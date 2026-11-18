@@ -191,6 +191,11 @@ type actionSession struct {
 	// kept while it still exists; todoWindowKnown is false when none is kept.
 	todoWindowID    stackWindowID
 	todoWindowKnown bool
+	// forcedDisplay is the display index a drag-to-snap placement acts on, which
+	// is set only for the duration of performSnap. It overrides the cursor and
+	// the window's own display, as upstream's postSnap passes the zone's screen.
+	forcedDisplay    int
+	forcedDisplaySet bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -595,6 +600,9 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		if idx < 0 {
 			w.Close()
 			return fmt.Errorf("restore unavailable: this window has no successful placement in the current listener session")
+		}
+		if rectIsEmpty(state.restoreFrame) {
+			return fmt.Errorf("restore unavailable: this window has no saved frame")
 		}
 		target = state.restoreFrame
 	} else {
