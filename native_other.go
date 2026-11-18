@@ -197,3 +197,7 @@ func (unavailableSnapTap) Retain(historyWindow) (historyWindow, bool)  { return 
 func (unavailableSnapTap) SetFrame(historyWindow, Rect, bool) error    { return errSnapTapNative }
 func (unavailableSnapTap) Refresh(w historyWindow) historyWindow       { return w }
 func (unavailableSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) { return false, Rect{}, false }
+
+// newCooperativeWindowsNative is nil without the native layer, which keeps
+// cooperative corner resize off there: no window can take part.
+func newCooperativeWindowsNative() coopWindowSource { return nil }

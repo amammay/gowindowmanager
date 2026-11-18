@@ -161,6 +161,101 @@ func (w *focusedWindow) AllWindows() ([]historyWindow, error) {
 	return out, nil
 }
 
+// freshFrame reads the window's frame now, in top-left coordinates. It is the
+// cooperative coordinator's read, which must not use the frame cached at open.
+func (w *focusedWindow) freshFrame() (Rect, bool) {
+	var out C.RGRect
+	rc := C.rg_focused_frame(w.handle, &out)
+	runtime.KeepAlive(w)
+	if rc != 0 {
+		return Rect{}, false
+	}
+	return rectFromNative(out), true
+}
+
+// writeFrame sets the frame in upstream's setFrame order: size, then position and
+// size. Each write is a separate AX call, and neither is verified, as upstream's
+// neighbour writes are not.
+func (w *focusedWindow) writeFrame(frame Rect) error {
+	c := C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)}
+	var buf [512]C.char
+	if C.rg_focused_set_frame(w.handle, c, C.bool(false), &buf[0], C.int(len(buf))) != 0 {
+		runtime.KeepAlive(w)
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	rc := C.rg_focused_set_frame(w.handle, c, C.bool(true), &buf[0], C.int(len(buf)))
+	runtime.KeepAlive(w)
+	if rc != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+// windowID is the CGWindowID of the window, false when macOS does not vend one.
+func (w *focusedWindow) windowID() (uint32, bool) {
+	var id C.uint32_t
+	rc := C.rg_window_id(w.handle, &id)
+	runtime.KeepAlive(w)
+	if rc != 0 {
+		return 0, false
+	}
+	return uint32(id), true
+}
+
+// traits reads the resizability, minimum size and system-dialog role of the
+// window. A failed read counts the window as resizable, as upstream does.
+func (w *focusedWindow) traits() coopWindowTraits {
+	var t C.RGWindowTraits
+	rc := C.rg_window_traits(w.handle, &t)
+	runtime.KeepAlive(w)
+	if rc != 0 {
+		return coopWindowTraits{resizable: true}
+	}
+	return nativeWindowTraits(t)
+}
+
+func nativeWindowTraits(t C.RGWindowTraits) coopWindowTraits {
+	out := coopWindowTraits{resizable: bool(t.resizable), systemDialog: bool(t.systemDialog)}
+	if bool(t.hasMinimumSize) {
+		out.minimumSize = &coopSize{Width: float64(t.minWidth), Height: float64(t.minHeight)}
+	}
+	return out
+}
+
+// darwinCooperativeWindows enumerates the windows the cooperative coordinator
+// works over. Every record is wrapped in a focusedWindow, which owns its handle.
+type darwinCooperativeWindows struct{}
+
+func newCooperativeWindowsNative() coopWindowSource { return darwinCooperativeWindows{} }
+
+func (darwinCooperativeWindows) Windows() ([]coopLiveWindow, error) {
+	var records *C.RGCoopWindow
+	var count C.int
+	var buf [512]C.char
+	if C.rg_coop_windows_open(&records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	defer C.rg_coop_windows_free(records)
+	out := make([]coopLiveWindow, int(count))
+	for i := range out {
+		record := (*C.RGCoopWindow)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		traits := nativeWindowTraits(record.traits)
+		frame := rectFromNative(record.frame)
+		out[i] = coopLiveWindow{
+			ID:          uint32(record.windowID),
+			Frame:       frame,
+			Resizable:   traits.resizable,
+			MinimumSize: traits.minimumSize,
+			Window: &focusedWindow{
+				handle:    unsafe.Pointer(record.handle),
+				frame:     frame,
+				processID: int(record.processID),
+			},
+		}
+	}
+	return out, nil
+}
+
 // Raise raises the window within its application (AXRaise). It does not
 // activate the application; see raisableWindow.
 func (w *focusedWindow) Raise() error {

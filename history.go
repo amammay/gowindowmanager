@@ -37,6 +37,9 @@ type historyState struct {
 	// this window at; constrainedValid is false when no such write is pending.
 	constrainedFrame Rect
 	constrainedValid bool
+	// actionCount is how many times lastAction has run in a row on this window,
+	// as upstream's RectangleAction.count, which cooperative cleanup reads.
+	actionCount int
 }
 
 // actionSession owns retained window identities and all history for one listener run.
@@ -108,6 +111,10 @@ type actionSession struct {
 	// current frame and makes split placements use the ratios learned per
 	// display (active_side_split.go); it defaults to false.
 	cooperativeCornerResize bool
+	// cooperativeWindows enumerates the windows that cooperative corner resize
+	// may move. It is set only by the listener, so a session without it, such as
+	// a one-shot command or a test, keeps the placement it had before.
+	cooperativeWindows coopWindowSource
 	// sideRatios holds the learned split ratios. It is nil until the session
 	// first needs them and is carried across UpdateSettings.
 	sideRatios *activeSideSplitRatios
@@ -285,6 +292,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.states = s.states
 	updated.gridStates = s.gridStates
 	updated.sideRatios = s.sideRatios
+	updated.cooperativeWindows = s.cooperativeWindows
 	*s = *updated
 }
 
@@ -461,7 +469,7 @@ func (s *actionSession) recordBatchPlacement(w historyWindow, frame Rect) {
 }
 
 func (s *actionSession) Perform(action string) error {
-	return s.perform(action, nil, "", true)
+	return s.perform(action, nil, "", coopSourceKeyboardShortcut)
 }
 
 // PerformMenu runs one action chosen from the status menu. It is a non-keyboard
@@ -469,7 +477,7 @@ func (s *actionSession) Perform(action string) error {
 // the Mission Control suppression, which applies to shortcuts alone. It still
 // checks disabledApps through performWindow.
 func (s *actionSession) PerformMenu(action string) error {
-	return s.perform(action, nil, "", false)
+	return s.perform(action, nil, "", coopSourceMenuItem)
 }
 
 // PerformShortcut executes one configured shortcut. A shortcut may contain a
@@ -491,15 +499,15 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 		return nil
 	}
 	if len(actions) == 1 {
-		return s.perform(actions[0], nil, "", true)
+		return s.perform(actions[0], nil, "", coopSourceKeyboardShortcut)
 	}
 	identity := strings.Join(shortcut.Modifiers, "+") + "+" + shortcut.Key
-	return s.perform(actions[0], actions, identity, true)
+	return s.perform(actions[0], actions, identity, coopSourceKeyboardShortcut)
 }
 
-// perform runs an action on the focused window. keyboard is passed to
-// performWindow, and it is true for shortcut and one-shot actions.
-func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, keyboard bool) error {
+// perform runs an action on the focused window from source, which performWindow
+// takes as the origin of the action.
+func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, source coopSource) error {
 	d, ok := LookupAction(action)
 	if !ok && action != "restore" {
 		return fmt.Errorf("invalid action: %s", action)
@@ -523,14 +531,16 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	if err != nil {
 		return err
 	}
-	return s.performWindow(w, action, actionGroup, shortcutGroup, keyboard)
+	return s.performWindow(w, action, actionGroup, shortcutGroup, source)
 }
 
 // performWindow runs one placement action on w, which the session takes
 // ownership of: it is closed on every path that does not keep it in the
-// session's history. keyboard reports that the action came from a keyboard
-// shortcut, which alone applies moveCursor.
-func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, keyboard bool) error {
+// session's history. source is where the action came from. Only a keyboard
+// shortcut applies moveCursor, and cooperative corner resize resizes neighbours
+// only for the sources upstream allows.
+func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) error {
+	keyboard := source == coopSourceKeyboardShortcut
 	d, ok := LookupAction(action)
 	if err := checkApplicationAllowed(w, s.disabledApps); err != nil {
 		w.Close()
@@ -548,6 +558,8 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	working := *state
 	state = &working
 	frame := w.Frame()
+	// The last action is read before a move the window made on its own clears it.
+	coopLast := s.cooperativeLastAction(state, idx, frame)
 	fractions := cycleSizeFractions(s.selectedCycleSizes)
 	baseCycleIndex := firstCycleSizeIndex(fractions)
 	cycleSizesChanged := idx >= 0 && state.cycleSizes != s.selectedCycleSizes
@@ -871,14 +883,26 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	if action != "restore" && !repeatedRestore {
 		target = s.gapTarget(target, ds, primary, resultingAction)
 	}
-	applyErr := w.Apply(target)
-	if applyErr != nil {
-		// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
-		realigned, realignErr := s.realignConstrained(w, applyErr, action, initial, target, ds, primary)
-		if realignErr == nil {
-			target, applyErr = realigned, nil
-		} else {
-			applyErr = realignErr
+	// Cooperative corner resize moves the window's neighbours with it. Its move is
+	// released on every path, after the history it may hand over is stored.
+	var coop *coopMove
+	if s.cooperativeCornerResize && action != "restore" && !repeatedRestore && len(ds) > 0 {
+		coop = s.beginCooperativeMove(w, action, source, frame, target, ds, primary, coopLast)
+	}
+	defer coop.release(s)
+	var applyErr error
+	if coop.planned() {
+		target, applyErr = coop.run()
+	} else {
+		applyErr = w.Apply(target)
+		if applyErr != nil {
+			// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
+			realigned, realignErr := s.realignConstrained(w, applyErr, action, initial, target, ds, primary)
+			if realignErr == nil {
+				target, applyErr = realigned, nil
+			} else {
+				applyErr = realignErr
+			}
 		}
 	}
 	if applyErr != nil {
@@ -894,15 +918,27 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		}
 		return applyErr
 	}
-	if s.cooperativeCornerResize && action != "restore" && !repeatedRestore {
+	if coop.planned() {
+		// Learns the split from the frame the placement achieved, before the cleanup of the layout it left.
+		s.sideRatioStore().recordAchievedCooperativeAction(action, target, coop.screenTL, coop.rt.cfg.GapSize, s.configuredSplitPercents())
+	} else if s.cooperativeCornerResize && action != "restore" && !repeatedRestore {
 		// Learns the side split of a successful placement on the display it landed on.
 		screen := ds[BestDisplay(target, ds, primary)].Visible
 		s.sideRatioStore().recordSideAction(resultingAction, initial, screen, s.configuredSplitPercents())
+	}
+	if coop != nil && !coop.crossesDisplays() {
+		// Tidies the layout the window left, then reads the frame it now has, as upstream's completion does.
+		coop.cleanUp(coop.focusedNow())
+		target = coop.focusedNow()
 	}
 	state.lastFrame = target
 	state.cycleSizes = s.selectedCycleSizes
 	state.constrainedFrame = Rect{}
 	state.constrainedValid = false
+	nextCount := 1
+	if !repeatedRestore && action != "restore" && state.lastAction == resultingAction {
+		nextCount = state.actionCount + 1
+	}
 	if repeatedRestore {
 		state.lastAction = ""
 		state.preMaxValid = false
@@ -912,6 +948,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	} else {
 		state.lastAction = resultingAction
 	}
+	state.actionCount = nextCount
 	state.lastShortcutGroup = shortcutGroup
 	state.lastShortcutAction = groupAction
 	if action == "restore" || !isCornerHalf(action) {
@@ -937,6 +974,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	} else {
 		s.states[idx] = state
 	}
+	s.applyCooperativeRecords(coop)
 	s.warpCursorAfter(frame, target, ds, primary, keyboard)
 	return nil
 }

@@ -26,7 +26,7 @@ type greenButtonNative interface {
 // applies. disabledApps is enforced by performWindow.
 func (s *actionSession) performGreenButtonAction(w historyWindow) error {
 	resolved := s.resolveTitleBarAction(w, "maximize", true)
-	return s.performWindow(w, resolved, nil, "", false)
+	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)
 }
 
 // greenButtonController runs the green button source for one listener session.

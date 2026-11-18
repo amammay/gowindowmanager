@@ -345,6 +345,7 @@ func main() {
 		session.activeAppArrangement = session.arrangeMultiWindow
 		session.stackNative = newStackCycleNative()
 		session.todoNative = newTodoNative()
+		session.cooperativeWindows = newCooperativeWindowsNative()
 		defer session.Close()
 		titleBar := &titleBarController{native: newTitleBarNative(), session: session, logf: session.logf}
 		if err := titleBar.Sync(config); err != nil {

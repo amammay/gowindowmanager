@@ -51,6 +51,20 @@ int rg_focused_raise(void *handle, char *err, int errlen);
 // writes a buffer that rg_stack_windows_free releases. Returns 0 on success and -1
 // otherwise, with the reason in err.
 typedef struct { uint32_t id; int pid; RGRect frame; } RGStackWindow;
+// Cooperative corner resize. rg_window_traits reads whether a window's size can be
+// set (true when unknown, as upstream's isResizable), its minimum size from AXMinSize
+// or AXMinimumSize, and whether it is a system dialog. It returns 0 on success and -1
+// for an invalid handle. rg_coop_windows_open enumerates the windows of every regular,
+// unhidden running application that are standard AXWindow elements, not minimized and
+// not full screen, with a readable frame, in the same order as rg_all_windows_open. Each
+// record carries its retained handle, frame, process identifier, CGWindowID (0 when
+// unavailable) and traits. rg_coop_windows_free releases the array only; the handles
+// belong to the caller, which releases each with rg_focused_close.
+typedef struct { bool resizable; bool hasMinimumSize; double minWidth, minHeight; bool systemDialog; } RGWindowTraits;
+typedef struct { void *handle; RGRect frame; int processID; uint32_t windowID; RGWindowTraits traits; } RGCoopWindow;
+int rg_window_traits(void *handle, RGWindowTraits *out);
+int rg_coop_windows_open(RGCoopWindow **windows, int *count, char *err, int errlen);
+void rg_coop_windows_free(RGCoopWindow *windows);
 int rg_stack_windows(RGStackWindow **windows, int *count, char *err, int errlen);
 void rg_stack_windows_free(RGStackWindow *windows);
 // rg_window_id writes the CGWindowID of a retained Accessibility window handle, as

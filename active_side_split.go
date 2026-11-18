@@ -90,6 +90,49 @@ func (a *activeSideSplitRatios) recordSideAction(action string, target, screen R
 	}
 }
 
+// recordAchievedCooperativeAction ports ActiveSideSplitRatios.recordAchievedCooperativeAction.
+// It learns the split a cooperative placement achieved, from the frame the window
+// actually took, rather than from the requested target. achieved and screen are
+// top-left frames, the screen being the display's visible frame (the key the
+// split lookups use). gap is the window gap; each side of the split boundary
+// keeps half of it, as GapCalculation leaves it.
+//
+// Upstream computes the boundaries in y-up space. The top and bottom boundaries
+// reduce to the same ratios in top-left space: a top window's bottom edge plus
+// half a gap, measured down from the screen's top, and a bottom window's top edge
+// minus half a gap. Corners record both of their sides.
+func (a *activeSideSplitRatios) recordAchievedCooperativeAction(action string, achieved, screen Rect, gap float64, cfg splitPercents) {
+	a.resetChangedConfiguredDefaults(cfg)
+	if achieved.isNull() || screen.isNull() || screen.Width <= 0 || screen.Height <= 0 {
+		return
+	}
+	halfGap := math.Max(0, gap) / 2
+	leadingX := func(boundary float64) { a.setHorizontal((boundary-screen.X)/screen.Width, screen) }
+	leadingY := func(boundary float64) { a.setVertical((boundary-screen.Y)/screen.Height, screen) }
+	switch action {
+	case "left-half":
+		leadingX(achieved.maxX() + halfGap)
+	case "right-half":
+		leadingX(achieved.X - halfGap)
+	case "top-half":
+		leadingY(achieved.maxY() + halfGap)
+	case "bottom-half":
+		leadingY(achieved.Y - halfGap)
+	case "top-left":
+		leadingX(achieved.maxX() + halfGap)
+		leadingY(achieved.maxY() + halfGap)
+	case "top-right":
+		leadingX(achieved.X - halfGap)
+		leadingY(achieved.maxY() + halfGap)
+	case "bottom-left":
+		leadingX(achieved.maxX() + halfGap)
+		leadingY(achieved.Y - halfGap)
+	case "bottom-right":
+		leadingX(achieved.X - halfGap)
+		leadingY(achieved.Y - halfGap)
+	}
+}
+
 // resetChangedConfiguredDefaults clears the learned ratios of a side whose
 // configured percent has changed since the store last saw it.
 func (a *activeSideSplitRatios) resetChangedConfiguredDefaults(cfg splitPercents) {
