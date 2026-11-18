@@ -187,6 +187,12 @@ type actionSession struct {
 	// setting starts a new walk, as upstream's sessionSameSizeOnly does.
 	stackSession             *stackCycleSession
 	stackSessionSameSizeOnly bool
+	// cyclingOverlapOffset is the setting that offsets a placement landing exactly
+	// on another window (overlap_offset.go). overlapNative lists the on-screen
+	// windows it avoids and reads the focused window's identifier; it is nil for
+	// sessions without a window list, which keeps the offset off there.
+	cyclingOverlapOffset bool
+	overlapNative        overlapWindowNative
 	// todoNative finds the Todo application's windows for left-todo and
 	// right-todo. It is nil for sessions without a Todo source, which keeps the
 	// reflow unavailable there.
@@ -265,6 +271,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		stackOffsetSize:                 settings.CyclingOverlapOffsetSize,
 		stackMaxCascade:                 settings.CyclingOverlapMaxCascade,
 		stackSameSizeOnly:               settings.StackSameSizeOnly,
+		cyclingOverlapOffset:            settings.CyclingOverlapOffset,
 		todoEnabled:                     settings.Todo,
 		todoModeOn:                      settings.TodoMode,
 		todoFileMode:                    settings.TodoMode,
@@ -290,6 +297,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.missionControlActive = s.missionControlActive
 	updated.logf = s.logf
 	updated.stackNative = s.stackNative
+	updated.overlapNative = s.overlapNative
 	updated.todoNative = s.todoNative
 	updated.todoWindowID = s.todoWindowID
 	updated.todoWindowKnown = s.todoWindowKnown && s.todoApplication == updated.todoApplication
@@ -883,6 +891,10 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	initial := target
 	if action != "restore" && !repeatedRestore {
 		target = s.gapTarget(target, ds, primary, resultingAction)
+		// The overlap offset follows the gaps, as upstream's WindowManager applies it to the gapped rect.
+		if overlapOffsetApplies(action) {
+			target = s.overlapOffsetTarget(w, target, ds, primary)
+		}
 	}
 	// Cooperative corner resize moves the window's neighbours with it. Its move is
 	// released on every path, after the history it may hand over is stored.
@@ -1196,4 +1208,32 @@ func checkApplicationAllowed(w historyWindow, disabledApps []string) error {
 		}
 	}
 	return nil
+}
+
+// overlapOffsetTarget applies the cyclingOverlapOffset setting to target, the
+// gapped placement on the display it lands on. It returns target unchanged when
+// the setting is off, the session has no window list, or the focused window's
+// identifier or the window list cannot be read; upstream likewise does nothing
+// without the focused window's identifier.
+func (s *actionSession) overlapOffsetTarget(w historyWindow, target Rect, ds []Display, primary int) Rect {
+	if !s.cyclingOverlapOffset || s.overlapNative == nil || len(ds) == 0 {
+		return target
+	}
+	id, err := s.overlapNative.WindowID(w)
+	if err != nil {
+		return target
+	}
+	listed, err := s.overlapNative.Windows()
+	if err != nil {
+		if s.logf != nil {
+			s.logf("overlap offset skipped: %v", err)
+		}
+		return target
+	}
+	windows := make([]overlapWindow, len(listed))
+	for i, window := range listed {
+		windows[i] = overlapWindow{ID: window.ID, Frame: window.Frame}
+	}
+	screen := ds[BestDisplay(target, ds, primary)].Visible
+	return applyOverlapOffset(target, id, true, screen, windows, ds[primary].Frame.maxY(), s.stackOffsetSize, s.stackMaxCascade)
 }
