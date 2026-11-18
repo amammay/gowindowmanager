@@ -1635,6 +1635,32 @@ void *rg_focused_retain(void *handle) {
     return handle ? (void *)CFRetain((CFTypeRef)handle) : NULL;
 }
 
+// rg_focused_fullscreen reads whether the focused window of the frontmost application
+// is in full screen, and its Accessibility frame. It returns 0 on success and -1 when
+// Accessibility is not trusted or there is no focused window. A frame that cannot be
+// read is reported as an empty rectangle, which the drag gate treats as unknown.
+int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
+    @autoreleasepool {
+        if (!fullScreen || !frame) return -1;
+        *fullScreen = false;
+        *frame = (RGRect){0, 0, 0, 0};
+        if (!AXIsProcessTrusted()) return -1;
+        NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
+        if (!app) return -1;
+        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
+        AXUIElementSetMessagingTimeout(appEl, 0.1f);
+        bool found = readValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win);
+        CFRelease(appEl);
+        if (!found || !win) return -1;
+        bool flag = false;
+        *fullScreen = axBoolValue(win, CFSTR("AXFullScreen"), &flag) && flag;
+        NSRect r;
+        if (readRect(win, &r)) *frame = (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height};
+        CFRelease(win);
+        return 0;
+    }
+}
+
 // Drag-snap preview footprint. This is a port of upstream FootprintWindow without
 // blur, animation or fade: a borderless, non-activating panel with a light gray
 // border, filled with the color and alpha each show passes (black by default). The

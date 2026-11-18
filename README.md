@@ -194,7 +194,9 @@ Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.ts
 
 With `ignoreDragSnapToo` on, drag snapping pauses while the frontmost application is in `disabledApps`.
 
-Not yet: the preview outline shown while dragging, `fullIgnoreBundleIds`, the fullscreen and Mission Control special cases, and reading the window the event targets (the window is found under the pointer).
+Drag snapping does not act on a gesture that starts on a display where the focused window is in full screen. When that display is the only one, drag snapping is off until the window leaves full screen. The state is read at each mouse-down rather than when the window changes, so a window that goes full screen or leaves it mid-drag takes effect from the next press.
+
+Not yet: the blur, animation and fade of the preview outline, `fullIgnoreBundleIds`, the Mission Control special case, and reading the window the event targets (the window is found under the pointer).
 
 ## Importing and exporting a Rectangle configuration
 

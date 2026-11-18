@@ -156,14 +156,15 @@ var errSnapTapNative = errors.New("drag snapping requires macOS with cgo enabled
 
 func newSnapTapNative() snapTapNative { return unavailableSnapTap{} }
 
-func (unavailableSnapTap) Start() error                               { return errSnapTapNative }
-func (unavailableSnapTap) Stop()                                      {}
-func (unavailableSnapTap) Take() []snapDragEvent                      { return nil }
-func (unavailableSnapTap) Hit(snapPoint) (historyWindow, bool)        { return nil, false }
-func (unavailableSnapTap) CursorLocation() (snapPoint, bool)          { return snapPoint{}, false }
-func (unavailableSnapTap) ServerFrame(uint32) (Rect, bool)            { return Rect{}, false }
-func (unavailableSnapTap) WindowID(historyWindow) (uint32, bool)      { return 0, false }
-func (unavailableSnapTap) CurrentFrame(historyWindow) (Rect, bool)    { return Rect{}, false }
-func (unavailableSnapTap) Retain(historyWindow) (historyWindow, bool) { return nil, false }
-func (unavailableSnapTap) SetFrame(historyWindow, Rect, bool) error   { return errSnapTapNative }
-func (unavailableSnapTap) Refresh(w historyWindow) historyWindow      { return w }
+func (unavailableSnapTap) Start() error                                { return errSnapTapNative }
+func (unavailableSnapTap) Stop()                                       {}
+func (unavailableSnapTap) Take() []snapDragEvent                       { return nil }
+func (unavailableSnapTap) Hit(snapPoint) (historyWindow, bool)         { return nil, false }
+func (unavailableSnapTap) CursorLocation() (snapPoint, bool)           { return snapPoint{}, false }
+func (unavailableSnapTap) ServerFrame(uint32) (Rect, bool)             { return Rect{}, false }
+func (unavailableSnapTap) WindowID(historyWindow) (uint32, bool)       { return 0, false }
+func (unavailableSnapTap) CurrentFrame(historyWindow) (Rect, bool)     { return Rect{}, false }
+func (unavailableSnapTap) Retain(historyWindow) (historyWindow, bool)  { return nil, false }
+func (unavailableSnapTap) SetFrame(historyWindow, Rect, bool) error    { return errSnapTapNative }
+func (unavailableSnapTap) Refresh(w historyWindow) historyWindow       { return w }
+func (unavailableSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) { return false, Rect{}, false }

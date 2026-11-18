@@ -647,6 +647,17 @@ func (darwinSnapTap) Retain(w historyWindow) (historyWindow, bool) {
 	return &focusedWindow{handle: handle, frame: fw.frame, bundleID: fw.bundleID, bundleIDAvailable: fw.bundleIDAvailable, processID: fw.processID}, true
 }
 
+// FocusedWindowFullScreen reads the full-screen state and frame of the focused
+// window of the frontmost application. The drag gate reads it at a mouse-down.
+func (darwinSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) {
+	var full C.bool
+	var out C.RGRect
+	if C.rg_focused_fullscreen(&full, &out) != 0 {
+		return false, Rect{}, false
+	}
+	return bool(full), rectFromNative(out), true
+}
+
 // Refresh wraps the handle in a window whose cached frame is the frame now. The
 // old wrapper is dropped without a close, so the handle has one owner.
 func (d darwinSnapTap) Refresh(w historyWindow) historyWindow {

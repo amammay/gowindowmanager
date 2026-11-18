@@ -164,6 +164,10 @@ int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char 
 // rg_focused_retain returns a second retained reference to a window handle, to be
 // released with rg_focused_close.
 void *rg_focused_retain(void *handle);
+// rg_focused_fullscreen reads whether the focused window of the frontmost application
+// is in full screen, and its Accessibility frame. Returns 0 on success and -1 when
+// there is no focused window or Accessibility is not trusted.
+int rg_focused_fullscreen(bool *fullScreen, RGRect *frame);
 // Drag-snap preview footprint. rg_footprint_show orders a borderless, non-activating
 // panel over the flipped, top-left-origin rectangle (x, y, w, h) at the window alpha,
 // with the border width and the fill color (r, g, b, a), creating the panel on first

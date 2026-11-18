@@ -14,10 +14,10 @@ import "math"
 // to Cocoa coordinates and calls snapAreaContainingCursor with
 // snapAreaOptionsFor.
 //
+// The released size restore runs from RunDeferred, which the controller calls
+// at the start of its next poll, not from a main-queue turn as upstream does.
+//
 // Not ported in this slice. Each call site that the slice omits has a TODO:
-//   - retryNativeSizeRestore and finishNativeSizeRestore. The nativeSizeRestore
-//     record is kept, and mouse-up does not clear it. pendingReleasedRestore
-//     is added with finishNativeSizeRestore.
 //   - filter(event:), the Mission Control drag clamp.
 //   - WindowAnimator calls (finishForNewDrag, finish), the footprint animation
 //     origin and duration, and the blur completion of snapPreviewCompletion.
@@ -142,6 +142,8 @@ type snapDragDeps struct {
 	History snapDragHistory
 	Sink    snapDragSink
 	Resolve func(loc snapPoint, prior *snapArea) *snapArea
+	// Screens returns the displays, flipped, for the size restores.
+	Screens func() []snapDragScreen
 }
 
 // nativeSnapGesture is upstream's NativeSnapGesture. generation is a counter
@@ -402,11 +404,48 @@ func rectContainsPoint(r Rect, p snapPoint) bool {
 
 // snapDragNativeSizeRestore is the NativeSizeRestore record. A native drag
 // can leave a window short of its saved size, and the record keeps that size
-// pending for the retry that a later slice ports.
+// pending for the retries while the drag continues.
 type snapDragNativeSizeRestore struct {
 	windowID          uint32
 	size              snapDragSize
 	lastAttemptOrigin snapPoint
+}
+
+// snapDragScreen is one display for the size restores: its flipped frame, which
+// picks the display that holds a point, and its flipped visible frame.
+type snapDragScreen struct{ Frame, Visible Rect }
+
+// snapDragReleasedRestore is upstream's pendingReleasedRestore operation. It
+// is recorded at mouse-up and runs once native tracking has ended. token
+// identifies the operation, as upstream's UUID does.
+type snapDragReleasedRestore struct {
+	token    uint64
+	windowID uint32
+	size     snapDragSize
+	element  snapDragWindow
+}
+
+// constrainFrameToBounds is WindowFrameBounds.constrained. It moves frame
+// into bounds, and keeps the gap quirk of upstream: the right edge keeps the
+// gap, the bottom edge is kept inside by the gap, and the left and top edges
+// use no gap at all.
+func constrainFrameToBounds(frame, bounds Rect, gap float64) Rect {
+	if !rectFinite(frame) || !rectFinite(bounds) {
+		return frame
+	}
+	result := frame
+	if result.X < bounds.X {
+		result.X = bounds.X
+	} else if result.maxX() > bounds.maxX() {
+		result.X = bounds.maxX() - result.Width - gap
+	}
+	// Window coordinates grow downwards; the bottom-first correction is kept.
+	if result.maxY() > bounds.maxY() {
+		result.Y = bounds.maxY() - result.Height
+	} else if result.Y < bounds.Y {
+		result.Y = bounds.Y + gap
+	}
+	return result
 }
 
 // snapDragMachine is upstream's SnappingManager drag state. Field names follow
@@ -434,6 +473,11 @@ type snapDragMachine struct {
 	initialEventWindowID    uint32 // 0 when the event named no window
 	currentSnapArea         *snapArea
 	nativeSizeRestore       *snapDragNativeSizeRestore
+	// releasedRestore is the size restore that runs after mouse-up. It keeps
+	// its window handle until RunDeferred consumes it.
+	releasedRestore *snapDragReleasedRestore
+	releaseToken    uint64
+	screens         func() []snapDragScreen
 }
 
 func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine {
@@ -443,6 +487,7 @@ func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine 
 		history: deps.History,
 		sink:    deps.Sink,
 		resolve: deps.Resolve,
+		screens: deps.Screens,
 	}
 }
 
@@ -454,13 +499,16 @@ func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine 
 func (m *snapDragMachine) Reset() {
 	m.nativeGesture.end()
 	m.resetNativeDragState()
+	// Listening stopped drops the released restore, as stopEventMonitor does.
+	m.releasedRestore = nil
 	m.ignoringGesture = true
 }
 
 // SetConfig replaces the settings that the next event reads.
 func (m *snapDragMachine) SetConfig(cfg snapDragConfig) { m.cfg = cfg }
 
-// SetFullScreenGate replaces the fullscreen gate. checkFullScreen calls it.
+// SetFullScreenGate replaces the fullscreen gate. The controller calls it at
+// each mouse-down, where upstream's checkFullScreen recomputes it on notifications.
 func (m *snapDragMachine) SetFullScreenGate(gate fullScreenSnapGate) { m.fullScreenGate = gate }
 
 // Handle is handle(event:) for keyDown, leftMouseDown, leftMouseUp and
@@ -549,7 +597,7 @@ func (m *snapDragMachine) mouseUp(ev snapDragEvent) {
 			}
 		}
 	}
-	// TODO: finishNativeSizeRestore(). It keeps the nativeSizeRestore record for now.
+	m.finishNativeSizeRestore()
 	m.windowElement = nil
 	m.windowId = nil
 	m.windowMoving = false
@@ -601,7 +649,7 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 	if !m.windowMoving {
 		return
 	}
-	// TODO: retryNativeSizeRestore(cursor: event.cgEvent?.location).
+	m.retryNativeSizeRestore(ev.locationPtr())
 	if !m.canSnap(ev) {
 		if m.currentSnapArea != nil {
 			m.hidePreview()
@@ -634,6 +682,10 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 // of snapPreviewCompletion does.
 // TODO: the footprint blur completion (completionForSnap) when blur is enabled.
 func (m *snapDragMachine) commitSnap(area snapArea) {
+	// A commit hands the window to the session, so no size restore may follow
+	// it. Upstream's restore is cleared by a snap posted from the zone branch,
+	// and the same holds for the moved-without-resizing branch here.
+	m.nativeSizeRestore = nil
 	m.hidePreview()
 	id, hasID := idValue(m.windowId)
 	m.sink.Commit(area, m.windowElement, id, hasID)
@@ -652,6 +704,7 @@ func (m *snapDragMachine) hidePreview() {
 
 // beginNativeDrag starts a gesture and returns its generation.
 func (m *snapDragMachine) beginNativeDrag() uint64 {
+	m.releasedRestore = nil
 	m.nativeGesture.begin()
 	m.resetNativeDragState()
 	return m.nativeGesture.generation
@@ -858,4 +911,130 @@ func idValue(p *uint32) (uint32, bool) {
 		return 0, false
 	}
 	return *p, true
+}
+
+// screenContaining is the first display whose flipped frame holds the point,
+// as upstream's NSScreen.screens.first(where:) finds it.
+func (m *snapDragMachine) screenContaining(p snapPoint) (snapDragScreen, bool) {
+	if m.screens == nil {
+		return snapDragScreen{}, false
+	}
+	for _, screen := range m.screens() {
+		if rectContainsPoint(screen.Frame, p) {
+			return screen, true
+		}
+	}
+	return snapDragScreen{}, false
+}
+
+// retryNativeSizeRestore is upstream's retryNativeSizeRestore. It runs on each
+// drag event while the window moves. The pending size is applied again when
+// the window has moved since the last attempt, unless the growth cannot fit at
+// the current origin on the display under the cursor. Position stays with the
+// app, so only the size is written.
+func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
+	pending := m.nativeSizeRestore
+	if pending == nil || m.windowId == nil || pending.windowID != *m.windowId ||
+		m.windowElement == nil || !m.cfg.UnsnapRestore {
+		return
+	}
+	current, ok := m.windowElement.Frame()
+	if !ok || !animationRectValid(current) {
+		return
+	}
+	if !needsNativeSizeRestore(current.dragSize(), pending.size) {
+		m.nativeSizeRestore = nil
+		return
+	}
+	if current.X == pending.lastAttemptOrigin.X && current.Y == pending.lastAttemptOrigin.Y {
+		return
+	}
+	point := snapPoint{X: current.X + current.Width/2, Y: current.Y + current.Height/2}
+	if cursor != nil {
+		point = *cursor
+	}
+	if screen, ok := m.screenContaining(point); ok {
+		// Do not repeatedly ask for growth that still cannot fit at the native
+		// drag's current origin.
+		if current.Width < pending.size.Width-1 && current.X+pending.size.Width > screen.Visible.maxX() {
+			return
+		}
+		if current.Height < pending.size.Height-1 && current.Y+pending.size.Height > screen.Visible.maxY() {
+			return
+		}
+	}
+	pending.lastAttemptOrigin = snapPoint{X: current.X, Y: current.Y}
+	_ = m.windowElement.SetFrame(Rect{X: current.X, Y: current.Y, Width: pending.size.Width, Height: pending.size.Height}, false)
+	achieved, ok := m.windowElement.Frame()
+	if !ok {
+		achieved = Rect{}
+	}
+	if !needsNativeSizeRestore(achieved.dragSize(), pending.size) {
+		m.nativeSizeRestore = nil
+	}
+}
+
+// finishNativeSizeRestore is upstream's finishNativeSizeRestore. At mouse-up
+// the pending size is handed to RunDeferred, when the history has no last
+// action for the window. The window handle stays with the machine until then.
+// The record is cleared either way.
+func (m *snapDragMachine) finishNativeSizeRestore() {
+	pending := m.nativeSizeRestore
+	if pending == nil || m.windowElement == nil {
+		m.nativeSizeRestore = nil
+		return
+	}
+	if _, _, ok := m.history.LastAction(pending.windowID); ok {
+		m.nativeSizeRestore = nil
+		return
+	}
+	m.nativeSizeRestore = nil
+	m.releaseToken++
+	m.releasedRestore = &snapDragReleasedRestore{
+		token:    m.releaseToken,
+		windowID: pending.windowID,
+		size:     pending.size,
+		element:  m.windowElement,
+	}
+}
+
+// RunDeferred runs the released size restore that mouse-up recorded. The
+// controller calls it at the start of its next poll, which is the next
+// listener loop, not the next main-queue turn as upstream's
+// DispatchQueue.main.async is. The guards are checked here, when the work runs.
+// The record is consumed either way, as a failed guard leaves nothing pending
+// upstream either.
+func (m *snapDragMachine) RunDeferred() {
+	rr := m.releasedRestore
+	if rr == nil {
+		return
+	}
+	m.releasedRestore = nil
+	if m.nativeGesture.held || !m.cfg.UnsnapRestore {
+		return
+	}
+	if _, _, ok := m.history.LastAction(rr.windowID); ok {
+		return
+	}
+	current, ok := rr.element.Frame()
+	if !ok || !animationRectValid(current) || !needsNativeSizeRestore(current.dragSize(), rr.size) {
+		return
+	}
+	target := Rect{X: current.X, Y: current.Y, Width: rr.size.Width, Height: rr.size.Height}
+	if screen, ok := m.screenContaining(snapPoint{X: current.X, Y: current.Y}); ok {
+		target = constrainFrameToBounds(target, screen.Visible, 0)
+	}
+	_ = rr.element.SetFrame(target, true)
+}
+
+// holdsWindow reports whether the machine still references w. The controller
+// keeps the handle open while this is true.
+func (m *snapDragMachine) holdsWindow(w snapDragWindow) bool {
+	if w == nil {
+		return false
+	}
+	if w == m.windowElement {
+		return true
+	}
+	return m.releasedRestore != nil && w == m.releasedRestore.element
 }
