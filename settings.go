@@ -371,6 +371,18 @@ type SettingsSnapshot struct {
 	FootprintAlpha       float64         `json:"footprintAlpha"`
 	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
 	FootprintColor       *footprintColor `json:"footprintColor"`
+	// SystemWideMouseDown is upstream's systemWideMouseDown, which chooses the
+	// system-wide Accessibility lookup for the window under a mouse-down before the
+	// window-server lookup. Nil is notSet, which upstream's OptionalBoolDefault
+	// reads as "decide by the frontmost application through
+	// SystemWideMouseDownApps"; a value is explicit. The versioned document omits
+	// the key when notSet, and Rectangle import and export write 0 for it. It is
+	// versioned-only.
+	SystemWideMouseDown *bool `json:"systemWideMouseDown"`
+	// SystemWideMouseDownApps is upstream's systemWideMouseDownApps: the bundle
+	// identifiers whose windows are looked up system-wide when SystemWideMouseDown
+	// is notSet. It defaults to upstream's two identifiers. It is versioned-only.
+	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
 }
 
 // footprintColor is upstream's CodableColor: the fill's red, green, blue and
@@ -452,7 +464,15 @@ func DefaultSettings() SettingsSnapshot {
 		ObtainWindowOnClick:             true,
 		FootprintAlpha:                  defaultFootprintAlpha,
 		FootprintBorderWidth:            defaultFootprintBorderWidth,
+		SystemWideMouseDownApps:         defaultSystemWideMouseDownApps(),
 	}
+}
+
+// defaultSystemWideMouseDownApps is upstream's systemWideMouseDownApps default. It
+// is a set, so it is kept in the sorted order that Rectangle stores it in, which
+// makes an export and import round trip exact. Each call returns a new slice.
+func defaultSystemWideMouseDownApps() []string {
+	return []string{"com.microsoft.teams2", "org.languagetool.desktop"}
 }
 
 // defaultFullIgnoreBundleIds is upstream's fullIgnoreBundleIds default, in
@@ -573,6 +593,8 @@ type settingsDocument struct {
 	FootprintAlpha              json.RawMessage `json:"footprintAlpha"`
 	FootprintBorderWidth        json.RawMessage `json:"footprintBorderWidth"`
 	FootprintColor              json.RawMessage `json:"footprintColor"`
+	SystemWideMouseDown         json.RawMessage `json:"systemWideMouseDown"`
+	SystemWideMouseDownApps     json.RawMessage `json:"systemWideMouseDownApps"`
 }
 
 type legacySettingsValues struct {
@@ -1196,6 +1218,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.FootprintColor = color
 	}
+	if len(doc.SystemWideMouseDown) > 0 {
+		value, err := decodeBool("systemWideMouseDown", doc.SystemWideMouseDown)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SystemWideMouseDown = &value
+	}
+	if len(doc.SystemWideMouseDownApps) > 0 {
+		value, err := decodeBundleIDList("systemWideMouseDownApps", doc.SystemWideMouseDownApps)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.SystemWideMouseDownApps = value
+	}
 	return validateSettings(settings)
 }
 
@@ -1557,6 +1593,15 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.FullIgnoreBundleIds = fullIgnore
+	systemWideApps, err := validateBundleIDList("systemWideMouseDownApps", settings.SystemWideMouseDownApps)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.SystemWideMouseDownApps = systemWideApps
+	if settings.SystemWideMouseDown != nil {
+		value := *settings.SystemWideMouseDown
+		settings.SystemWideMouseDown = &value
+	}
 	toolBarIgnored, err := validateBundleIDList("doubleClickToolBarIgnoredApps", settings.DoubleClickToolBarIgnoredApps)
 	if err != nil {
 		return SettingsSnapshot{}, err

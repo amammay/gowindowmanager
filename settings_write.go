@@ -116,6 +116,9 @@ type versionedSettingsDocument struct {
 	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
 	// The footprint color is omitted when unset, since upstream stores no value.
 	FootprintColor *footprintColor `json:"footprintColor,omitempty"`
+	// SystemWideMouseDown is omitted when not set, which is upstream's notSet.
+	SystemWideMouseDown     *bool    `json:"systemWideMouseDown,omitempty"`
+	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -235,6 +238,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		FootprintAlpha:              valid.FootprintAlpha,
 		FootprintBorderWidth:        valid.FootprintBorderWidth,
 		FootprintColor:              valid.FootprintColor,
+		SystemWideMouseDown:         valid.SystemWideMouseDown,
+		SystemWideMouseDownApps:     valid.SystemWideMouseDownApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

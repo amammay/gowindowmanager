@@ -37,8 +37,9 @@ import (
 // Not ported in this slice, each with a TODO where the code would sit:
 //   - the blur, animation, fade and blurAppearance of upstream's footprint, which
 //     the footprint settings reach only without blur;
-//   - the event window ID lookup. The window is found by the point, as the title
-//     bar lookup does, and the event's window ID is recorded but not used.
+//   - the Stage Manager branch of upstream's window lookup (dragFromStage), which
+//     the window lookup of window_under_cursor.go omits. The lookup itself is
+//     upstream's, with the event's window identifier when the mouse-down names one.
 
 // snapTapNative is the native surface of the drag controller. Tests substitute
 // a fake. The native implementation is in native_darwin.go, and a stub that
@@ -52,8 +53,10 @@ type snapTapNative interface {
 	Stop()
 	// Take returns every queued event, oldest first, and empties the queue.
 	Take() []snapDragEvent
-	// Hit returns the window under the point, retained for the caller.
-	Hit(at snapPoint) (historyWindow, bool)
+	// Hit returns the window under the point, as upstream's window-under-cursor
+	// lookup finds it: eventWindowID is the window the mouse-down names, 0 when none,
+	// and opts are the system-wide settings. The handle is retained for the caller.
+	Hit(at snapPoint, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool)
 	// CursorLocation is the mouse position in the flipped global space.
 	CursorLocation() (snapPoint, bool)
 	// ServerFrame is the WindowServer bounds of the window with the identifier.
@@ -188,6 +191,8 @@ type snapDragController struct {
 	fullIgnoreBundleIds []string
 	// haptic plays the alignment haptic. It is the native call, or a fake in tests.
 	haptic func()
+	// cursor are the window-under-cursor settings, from the latest Sync.
+	cursor cursorLookupOptions
 	// draggedTodo is true when the window under the latest lookup is the Todo
 	// window, which the Todo exception of the resolver needs.
 	draggedTodo bool
@@ -213,6 +218,7 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		footprint:      newSnapFootprintNative(),
 		footprintStyle: snapFootprintStyleFor(DefaultSettings()),
 		haptic:         hapticAlignment,
+		cursor:         cursorLookupOptionsFor(DefaultSettings()),
 	}
 	c.machine = newSnapDragMachine(snapDragConfigFrom(DefaultSettings()), snapDragDeps{
 		Native:  snapDragEnv{c: c},
@@ -233,6 +239,7 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
 	c.fullIgnoreBundleIds = s.FullIgnoreBundleIds
 	c.footprintStyle = snapFootprintStyleFor(s)
+	c.cursor = cursorLookupOptionsFor(s)
 	if !s.WindowSnapping {
 		c.Stop()
 		return nil
@@ -428,10 +435,10 @@ func coalesceSnapDragEvents(events []snapDragEvent) []snapDragEvent {
 	return out
 }
 
-// windowUnderCursor is the machine's window lookup. The event's own window
-// identifier is not used: the window is found by the point, as the title bar
-// lookup finds it. The handle is recorded so that releaseUnreferenced can close it.
-func (c *snapDragController) windowUnderCursor(loc snapPoint, hasLoc bool) (snapDragWindow, bool) {
+// windowUnderCursor is the machine's window lookup, upstream's
+// getWindowElementUnderCursor with the mouse-down's event window identifier. The
+// handle is recorded so that releaseUnreferenced can close it.
+func (c *snapDragController) windowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
 	c.draggedTodo = false
 	at := loc
 	if !hasLoc {
@@ -441,7 +448,7 @@ func (c *snapDragController) windowUnderCursor(loc snapPoint, hasLoc bool) (snap
 		}
 		at = p
 	}
-	w, ok := c.native.Hit(at)
+	w, ok := c.native.Hit(at, eventWindowID, c.cursor)
 	if !ok {
 		return nil, false
 	}
@@ -513,8 +520,8 @@ func snapFlippedToCocoa(p snapPoint, top float64) snapPoint {
 // snapDragEnv is the machine's native surface, backed by the controller.
 type snapDragEnv struct{ c *snapDragController }
 
-func (e snapDragEnv) WindowUnderCursor(loc snapPoint, hasLoc bool, _ uint32) (snapDragWindow, bool) {
-	return e.c.windowUnderCursor(loc, hasLoc)
+func (e snapDragEnv) WindowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
+	return e.c.windowUnderCursor(loc, hasLoc, eventWindowID)
 }
 
 func (e snapDragEnv) ServerFrame(id uint32) (Rect, bool) { return e.c.native.ServerFrame(id) }

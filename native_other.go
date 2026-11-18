@@ -185,10 +185,12 @@ var errSnapTapNative = errors.New("drag snapping requires macOS with cgo enabled
 
 func newSnapTapNative() snapTapNative { return unavailableSnapTap{} }
 
-func (unavailableSnapTap) Start() error                                { return errSnapTapNative }
-func (unavailableSnapTap) Stop()                                       {}
-func (unavailableSnapTap) Take() []snapDragEvent                       { return nil }
-func (unavailableSnapTap) Hit(snapPoint) (historyWindow, bool)         { return nil, false }
+func (unavailableSnapTap) Start() error          { return errSnapTapNative }
+func (unavailableSnapTap) Stop()                 {}
+func (unavailableSnapTap) Take() []snapDragEvent { return nil }
+func (unavailableSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
+	return nil, false
+}
 func (unavailableSnapTap) CursorLocation() (snapPoint, bool)           { return snapPoint{}, false }
 func (unavailableSnapTap) ServerFrame(uint32) (Rect, bool)             { return Rect{}, false }
 func (unavailableSnapTap) WindowID(historyWindow) (uint32, bool)       { return 0, false }
@@ -216,6 +218,6 @@ func (unavailableMouseButtons) Bind([]mouseButtonBinding) error { return nil }
 func (unavailableMouseButtons) Held() bool                      { return false }
 func (unavailableMouseButtons) Take() (mouseButtonPress, bool)  { return mouseButtonPress{}, false }
 func (unavailableMouseButtons) Beep()                           {}
-func (unavailableMouseButtons) WindowAt(Point, uint32) (historyWindow, error) {
+func (unavailableMouseButtons) WindowAt(Point, uint32, cursorLookupOptions) (historyWindow, error) {
 	return nil, errors.New("mouse button shortcuts require macOS with cgo enabled")
 }

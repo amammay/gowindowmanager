@@ -145,6 +145,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"selectedCycleSizes":      rectCycleSizes,
 	"disabledApps":            rectDisabledApps,
 	"fullIgnoreBundleIds":     rectBundleIDList,
+	"systemWideMouseDownApps": rectDisabledApps,
 
 	"doubleClickTitleBar":            rectTitleBarAction,
 	"doubleClickTitleBarRestore":     rectOptionalBool,
@@ -187,6 +188,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"footprintAlpha":              rectDouble,
 	"footprintBorderWidth":        rectFloat,
 	"footprintColor":              rectFootprintColor,
+	"systemWideMouseDown":         rectOptionalBool,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that

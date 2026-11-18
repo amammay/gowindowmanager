@@ -159,6 +159,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		"ignoreDragSnapToo":           `{"int":1}`,
 		"footprintAlpha":              `{"double":0.3}`,
 		"footprintBorderWidth":        `{"float":2}`,
+		"systemWideMouseDownApps":     `{"string":"[\"com.microsoft.teams2\",\"org.languagetool.desktop\"]"}`,
 	}
 	for key, wantJSON := range want {
 		member, ok := defaults[key]
@@ -175,7 +176,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		}
 	}
 	// An unconfigured snap-area map has no Rectangle value, so it is not exported.
-	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true, "footprintColor": true}
+	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true, "footprintColor": true, "systemWideMouseDown": true}
 	for key := range rectangleImportableKeys {
 		if _, ok := defaults[key]; !ok && !unconfigured[key] {
 			t.Errorf("importable key %s not exported", key)
@@ -191,11 +192,49 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 	}
 }
 
+// TestRectangleExportSystemWideMouseDownTriState checks that the notSet state of
+// systemWideMouseDown is absent from the export, and that true and false are
+// exported as Rectangle's 1 and 2.
+func TestRectangleExportSystemWideMouseDownTriState(t *testing.T) {
+	yes, no := true, false
+	cases := []struct {
+		name  string
+		value *bool
+		want  string // empty means absent
+	}{
+		{"not set is absent", nil, ""},
+		{"true is 1", &yes, `{"int":1}`},
+		{"false is 2", &no, `{"int":2}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := DefaultSettings()
+			s.SystemWideMouseDown = tc.value
+			defaults := exportedRectangleDefaults(t, s)
+			member, ok := defaults["systemWideMouseDown"]
+			if tc.want == "" {
+				if ok {
+					t.Fatalf("exported %v; want absent", member)
+				}
+				return
+			}
+			got, err := json.Marshal(member)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf("systemWideMouseDown = %s; want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 	for _, settings := range []SettingsSnapshot{DefaultSettings(), decodeRectangleTestSettings(t, rectangleRichSettingsPath)} {
 		defaults := exportedRectangleDefaults(t, settings)
 		for key, kind := range rectangleImportableKeys {
-			if kind != rectOptionalBool {
+			// systemWideMouseDown is absent when notSet, which TestRectangleExportSystemWideMouseDownTriState checks.
+			if kind != rectOptionalBool || key == "systemWideMouseDown" && defaults[key] == nil {
 				continue
 			}
 			var got struct {

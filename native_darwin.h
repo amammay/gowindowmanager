@@ -261,11 +261,38 @@ void rg_mouse_buttons_stop(void);
 int rg_mouse_buttons_bind(const RGMouseBinding *bindings, int count);
 int rg_mouse_buttons_held(void);
 int rg_mouse_buttons_take(RGMousePress *out);
-// rg_window_under_point returns the window under the global point (x, y), as a retained
-// handle released with rg_focused_close, with its frame, owning process and bundle
-// identifier. A non-zero windowID selects that window when the owning application has
-// it. It returns -1 with the reason in err when no window is found. It never activates
-// the application.
-int rg_window_under_point(double x, double y, uint32_t windowID, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen);
+// Window under a point, for upstream's getWindowElementUnderCursor. rg_window_list_open
+// lists the on-screen windows in stacking order, front first, from CoreGraphics with
+// the on-screen and desktop-element exclusions. Each record has the CGWindowID, the
+// owning process, the window layer, the alpha, the owner name (empty when unavailable)
+// and the bounds in the flipped space of rg_displays. A non-zero windowID lists only
+// that window. rg_window_list_free releases the array. It returns -1 with the reason in
+// err when the list is unavailable.
+typedef struct { uint32_t windowID; int processID; int level; double alpha; RGRect bounds; char ownerName[256]; } RGListedWindow;
+int rg_window_list_open(uint32_t windowID, RGListedWindow **windows, int *count, char *err, int errlen);
+void rg_window_list_free(RGListedWindow *windows);
+// rg_ax_window_at_point finds the Accessibility element under (x, y) and walks up to its
+// window, as the title bar hit test does. It writes the window's retained handle, which
+// the caller releases with rg_focused_close, its CGWindowID (0 when unavailable), its
+// owning process and its frame. It returns -1 with the reason in err when there is no
+// window. It never activates the application.
+int rg_ax_window_at_point(double x, double y, void **handle, uint32_t *windowID, int *processID, RGRect *frame, char *err, int errlen);
+// rg_pid_windows_open lists the Accessibility windows of a process, each with a retained
+// handle, its CGWindowID (0 when unavailable) and its frame (empty when unreadable). The
+// handles belong to the caller, which releases each with rg_focused_close, and
+// rg_pid_windows_free releases the array only.
+typedef struct { void *handle; uint32_t windowID; RGRect frame; } RGPidWindow;
+int rg_pid_windows_open(int processID, RGPidWindow **windows, int *count, char *err, int errlen);
+void rg_pid_windows_free(RGPidWindow *windows);
+// rg_frontmost_pid writes the process identifier of the focused application, read
+// through Accessibility as rg_frontmost_bundle_id reads its bundle. It returns -1 when
+// there is none.
+int rg_frontmost_pid(int *processID);
+// rg_pid_bundle_id writes the bundle identifier of a running process, and available
+// when it is set and fits. It returns -1 for an invalid buffer and 0 otherwise.
+int rg_pid_bundle_id(int processID, char *bundleID, int bundleIDLen, bool *available);
+// rg_footprint_window_id writes the window number of the drag-snap overlay and returns 1,
+// or returns 0 when the overlay has not been created, so the lookup never selects it.
+int rg_footprint_window_id(uint32_t *windowID);
 // rg_beep sounds the system alert, as upstream does when no window is under the pointer.
 void rg_beep(void);

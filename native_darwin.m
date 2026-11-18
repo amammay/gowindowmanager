@@ -1883,6 +1883,15 @@ void rg_footprint_close(void) {
     }
 }
 
+// rg_footprint_window_id writes the window number of the overlay when it exists.
+int rg_footprint_window_id(uint32_t *windowID) {
+    @autoreleasepool {
+        if (!windowID || !footprintPanel) { return 0; }
+        *windowID = (uint32_t)footprintPanel.windowNumber;
+        return 1;
+    }
+}
+
 void rg_haptic_alignment(void) {
     @autoreleasepool {
         [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:NSHapticFeedbackPatternAlignment
@@ -2396,39 +2405,60 @@ int rg_mouse_buttons_take(RGMousePress *out) {
     return 0;
 }
 
-// windowWithID returns the retained window of pid whose CGWindowID is windowID, or NULL.
-static AXUIElementRef windowWithID(pid_t pid, uint32_t windowID) {
-    AXUIElementRef app = AXUIElementCreateApplication(pid);
-    if (!app) return NULL;
-    AXUIElementSetMessagingTimeout(app, 0.1f);
-    CFTypeRef windows = NULL;
-    AXUIElementRef found = NULL;
-    if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &windows) == kAXErrorSuccess && windows && CFGetTypeID(windows) == CFArrayGetTypeID()) {
-        CFArrayRef list = (CFArrayRef)windows;
-        for (CFIndex i = 0; i < CFArrayGetCount(list) && !found; i++) {
-            AXUIElementRef candidate = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
-            CGWindowID id = 0;
-            if (candidate && CFGetTypeID(candidate) == AXUIElementGetTypeID() &&
-                _AXUIElementGetWindow(candidate, &id) == kAXErrorSuccess && id == windowID) {
-                found = (AXUIElementRef)CFRetain(candidate);
-            }
+// rg_window_list_open lists the on-screen windows in stacking order, front first, with
+// the fields upstream's window info carries. With a non-zero windowID only that window
+// is listed.
+int rg_window_list_open(uint32_t windowID, RGListedWindow **outWindows, int *outCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (!outWindows || !outCount) { seterr(err, errlen, "invalid window list request"); return -1; }
+        *outWindows = NULL; *outCount = 0;
+        CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+        if (!list) { seterr(err, errlen, "the window list is unavailable"); return -1; }
+        CFIndex total = CFArrayGetCount(list);
+        RGListedWindow *out = calloc(total > 0 ? total : 1, sizeof(RGListedWindow));
+        if (!out) { CFRelease(list); seterr(err, errlen, "could not allocate the window list"); return -1; }
+        int count = 0;
+        for (CFIndex i = 0; i < total; i++) {
+            CFDictionaryRef info = (CFDictionaryRef)CFArrayGetValueAtIndex(list, i);
+            CFNumberRef number = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowNumber);
+            int64_t listed = 0;
+            if (!number || !CFNumberGetValue(number, kCFNumberSInt64Type, &listed)) continue;
+            if (windowID != 0 && (uint32_t)listed != windowID) continue;
+            CFDictionaryRef boundsRef = (CFDictionaryRef)CFDictionaryGetValue(info, kCGWindowBounds);
+            CGRect bounds;
+            if (!boundsRef || !CGRectMakeWithDictionaryRepresentation(boundsRef, &bounds)) continue;
+            RGListedWindow *record = &out[count];
+            record->windowID = (uint32_t)listed;
+            record->processID = 0;
+            record->level = 0;
+            record->alpha = 0;
+            record->ownerName[0] = '\0';
+            CFNumberRef pid = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowOwnerPID);
+            if (pid) { int value = 0; if (CFNumberGetValue(pid, kCFNumberIntType, &value)) record->processID = value; }
+            CFNumberRef layer = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowLayer);
+            if (layer) { int value = 0; if (CFNumberGetValue(layer, kCFNumberIntType, &value)) record->level = value; }
+            CFNumberRef alpha = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowAlpha);
+            if (alpha) { double value = 0; if (CFNumberGetValue(alpha, kCFNumberDoubleType, &value)) record->alpha = value; }
+            CFStringRef owner = (CFStringRef)CFDictionaryGetValue(info, kCGWindowOwnerName);
+            if (owner && CFGetTypeID(owner) == CFStringGetTypeID()) CFStringGetCString(owner, record->ownerName, sizeof record->ownerName, kCFStringEncodingUTF8);
+            record->bounds = (RGRect){bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height};
+            count++;
         }
+        CFRelease(list);
+        *outWindows = out; *outCount = count;
+        return 0;
     }
-    if (windows) CFRelease(windows);
-    CFRelease(app);
-    return found;
 }
 
-// rg_window_under_point resolves the window under the global point (x, y), as the
-// title bar hit test does, but it returns the window and not the title bar. When
-// windowID is not zero, the window must have that CGWindowID: the window found at
-// the point is used when it matches, and otherwise the owning application's window
-// with that identifier is used. It never activates the application.
-int rg_window_under_point(double x, double y, uint32_t windowID, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
+void rg_window_list_free(RGListedWindow *windows) { free(windows); }
+
+// rg_ax_window_at_point resolves the window under (x, y) through the Accessibility
+// element at the point, as the title bar hit test does, but it returns the window
+// itself. It never activates the application.
+int rg_ax_window_at_point(double x, double y, void **handle, uint32_t *windowID, int *processID, RGRect *frame, char *err, int errlen) {
     @autoreleasepool {
-        if (!frame || !handle || !bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid window hit output"); return -1; }
-        memset(frame, 0, sizeof(*frame));
-        *handle = NULL; bundleID[0] = '\0'; *bundleIDAvailable = false; *processID = 0;
+        if (!handle || !windowID || !processID || !frame) { seterr(err, errlen, "invalid window lookup output"); return -1; }
+        *handle = NULL; *windowID = 0; *processID = 0; memset(frame, 0, sizeof(*frame));
         AXUIElementRef system = AXUIElementCreateSystemWide();
         AXUIElementSetMessagingTimeout(system, 0.1f);
         AXUIElementRef hit = NULL;
@@ -2449,33 +2479,96 @@ int rg_window_under_point(double x, double y, uint32_t windowID, RGRect *frame, 
         }
         AXUIElementRef win = windowElementFor(leaf);
         CFRelease(leaf);
-        if (windowID != 0) {
-            bool same = false;
-            if (win) {
-                CGWindowID id = 0;
-                same = _AXUIElementGetWindow(win, &id) == kAXErrorSuccess && id == windowID;
-            }
-            if (!same) {
-                if (win) CFRelease(win);
-                win = windowWithID(pid, windowID);
-            }
-        }
         if (!win) { seterr(err, errlen, "no window under the pointer"); return -1; }
         NSRect windowFrame;
         if (!hitRect(win, &windowFrame)) { CFRelease(win); seterr(err, errlen, "window frame under the pointer is not readable"); return -1; }
+        CGWindowID id = 0;
+        *windowID = _AXUIElementGetWindow(win, &id) == kAXErrorSuccess ? (uint32_t)id : 0;
         *frame = rgRectFromNS(windowFrame);
-        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+        *processID = (int)pid;
+        *handle = (void *)win; // Retained by windowElementFor; released by rg_focused_close.
+        return 0;
+    }
+}
+
+int rg_pid_windows_open(int processID, RGPidWindow **outWindows, int *outCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (!outWindows || !outCount || processID <= 0) { seterr(err, errlen, "invalid application window request"); return -1; }
+        *outWindows = NULL; *outCount = 0;
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)processID);
+        if (!app) { seterr(err, errlen, "could not open the application's Accessibility object"); return -1; }
+        AXUIElementSetMessagingTimeout(app, 0.1f);
+        CFTypeRef raw = NULL;
+        if (!readValue(app, kAXWindowsAttribute, &raw) || CFGetTypeID(raw) != CFArrayGetTypeID()) {
+            if (raw) CFRelease(raw);
+            CFRelease(app);
+            seterr(err, errlen, "the application's window list is unavailable");
+            return -1;
+        }
+        CFArrayRef elements = (CFArrayRef)raw;
+        CFIndex total = CFArrayGetCount(elements);
+        RGPidWindow *out = calloc(total > 0 ? total : 1, sizeof(RGPidWindow));
+        if (!out) { CFRelease(elements); CFRelease(app); seterr(err, errlen, "could not allocate the application's window records"); return -1; }
+        int count = 0;
+        for (CFIndex i = 0; i < total; i++) {
+            AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
+            if (!window || CFGetTypeID(window) != AXUIElementGetTypeID()) continue;
+            CFTypeRef role = NULL;
+            bool isWindow = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
+            if (role) CFRelease(role);
+            if (!isWindow) continue;
+            NSRect frame = NSZeroRect;
+            readRect(window, &frame); // An unreadable frame stays empty; the identifier still matches.
+            CGWindowID id = 0;
+            RGPidWindow *record = &out[count];
+            record->handle = (void *)CFRetain(window);
+            record->windowID = _AXUIElementGetWindow(window, &id) == kAXErrorSuccess ? (uint32_t)id : 0;
+            record->frame = rgRectFromNS(frame);
+            count++;
+        }
+        CFRelease(elements); CFRelease(app);
+        *outWindows = out; *outCount = count;
+        return 0;
+    }
+}
+
+void rg_pid_windows_free(RGPidWindow *windows) { free(windows); }
+
+int rg_frontmost_pid(int *processID) {
+    @autoreleasepool {
+        if (!processID) return -1;
+        *processID = 0;
+        AXUIElementRef system = AXUIElementCreateSystemWide();
+        AXUIElementSetMessagingTimeout(system, 0.1f);
+        CFTypeRef app = NULL;
+        bool found = readValue(system, kAXFocusedApplicationAttribute, &app);
+        CFRelease(system);
+        if (!found) return -1;
+        if (CFGetTypeID(app) != AXUIElementGetTypeID()) { CFRelease(app); return -1; }
+        pid_t pid = 0;
+        AXError e = AXUIElementGetPid((AXUIElementRef)app, &pid);
+        CFRelease(app);
+        if (e != kAXErrorSuccess || pid <= 0) return -1;
+        *processID = (int)pid;
+        return 0;
+    }
+}
+
+int rg_pid_bundle_id(int processID, char *bundleID, int bundleIDLen, bool *available) {
+    @autoreleasepool {
+        if (!bundleID || bundleIDLen < 1 || !available) return -1;
+        bundleID[0] = '\0';
+        *available = false;
+        NSRunningApplication *app = processID > 0 ? [NSRunningApplication runningApplicationWithProcessIdentifier:(pid_t)processID] : nil;
         NSString *identifier = app.bundleIdentifier;
         if (identifier) {
             const char *utf8 = identifier.UTF8String;
             size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
             if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
                 memcpy(bundleID, utf8, needed + 1);
-                *bundleIDAvailable = true;
+                *available = true;
             }
         }
-        *processID = (int)pid;
-        *handle = (void *)win; // Retained; released by rg_focused_close.
         return 0;
     }
 }

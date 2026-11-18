@@ -217,6 +217,9 @@
     "subsequentExecutionMode": {
       "int": 2
     },
+    "systemWideMouseDownApps": {
+      "string": "[\"com.microsoft.teams2\",\"org.languagetool.desktop\"]"
+    },
     "thirdsAndFourthsAcrossDisplays": {
       "int": 2
     },

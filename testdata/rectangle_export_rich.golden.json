@@ -226,6 +226,12 @@
     "subsequentExecutionMode": {
       "int": 3
     },
+    "systemWideMouseDown": {
+      "int": 1
+    },
+    "systemWideMouseDownApps": {
+      "string": "[\"com.example.alpha\",\"com.example.zeta\"]"
+    },
     "thirdsAndFourthsAcrossDisplays": {
       "int": 1
     },

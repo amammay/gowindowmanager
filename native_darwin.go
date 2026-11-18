@@ -755,14 +755,10 @@ func snapDragEventFromNative(e C.RGSnapEvent) snapDragEvent {
 	return ev
 }
 
-// Hit returns the window under at, as the title bar hit test resolves it. The
-// handle is retained and the caller closes it.
-func (darwinSnapTap) Hit(at snapPoint) (historyWindow, bool) {
-	hit, err := darwinTitleBar{}.Hit(Point(at))
-	if err != nil || hit.Window == nil {
-		return nil, false
-	}
-	return hit.Window, true
+// Hit returns the window under at, through windowUnderCursor with the event's
+// window identifier. The handle is retained and the caller closes it.
+func (darwinSnapTap) Hit(at snapPoint, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool) {
+	return windowUnderCursor(darwinCursorSource{}, opts, Point(at), eventWindowID)
 }
 
 func (darwinSnapTap) CursorLocation() (snapPoint, bool) {
@@ -853,6 +849,111 @@ func (d darwinSnapTap) Refresh(w historyWindow) historyWindow {
 	return &focusedWindow{handle: fw.handle, frame: frame, bundleID: fw.bundleID, bundleIDAvailable: fw.bundleIDAvailable, processID: fw.processID}
 }
 
+// darwinCursorSource is the native surface of the window-under-cursor lookup. It
+// holds no state: each call reads the system at the time it runs.
+type darwinCursorSource struct{}
+
+func (darwinCursorSource) FrontmostBundleID() (string, bool) { return frontmostBundleID() }
+
+func (darwinCursorSource) FrontmostPID() (int, bool) {
+	var pid C.int
+	if C.rg_frontmost_pid(&pid) != 0 {
+		return 0, false
+	}
+	return int(pid), true
+}
+
+func (darwinCursorSource) WindowList(windowID uint32) []cursorWindowInfo {
+	var records *C.RGListedWindow
+	var count C.int
+	var buf [512]C.char
+	if C.rg_window_list_open(C.uint32_t(windowID), &records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil
+	}
+	defer C.rg_window_list_free(records)
+	out := make([]cursorWindowInfo, int(count))
+	for i := range out {
+		record := (*C.RGListedWindow)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		out[i] = cursorWindowInfo{
+			ID:        uint32(record.windowID),
+			PID:       int(record.processID),
+			Level:     int(record.level),
+			Alpha:     float64(record.alpha),
+			OwnerName: C.GoString(&record.ownerName[0]),
+			Frame:     rectFromNative(record.bounds),
+		}
+	}
+	return out
+}
+
+// OwnWindowIDs is the drag-snap overlay's window number, when the overlay exists.
+func (darwinCursorSource) OwnWindowIDs() []uint32 {
+	var id C.uint32_t
+	if C.rg_footprint_window_id(&id) == 0 {
+		return nil
+	}
+	return []uint32{uint32(id)}
+}
+
+func (darwinCursorSource) ElementWindow(at Point) (cursorWindow, bool) {
+	var handle unsafe.Pointer
+	var windowID C.uint32_t
+	var processID C.int
+	var frame C.RGRect
+	var buf [512]C.char
+	if C.rg_ax_window_at_point(C.double(at.X), C.double(at.Y), &handle, &windowID, &processID, &frame, &buf[0], C.int(len(buf))) != 0 {
+		return cursorWindow{}, false
+	}
+	pid := int(processID)
+	bundleID, available := pidBundleID(pid)
+	return cursorWindow{
+		ID:    uint32(windowID),
+		PID:   pid,
+		Frame: rectFromNative(frame),
+		Window: &focusedWindow{
+			handle: handle, frame: rectFromNative(frame), bundleID: bundleID, bundleIDAvailable: available, processID: pid,
+		},
+	}, true
+}
+
+// AppWindows wraps each Accessibility window of the process. Each wrapper owns its
+// handle, so the lookup closes the ones it does not choose.
+func (darwinCursorSource) AppWindows(pid int) []cursorWindow {
+	var records *C.RGPidWindow
+	var count C.int
+	var buf [512]C.char
+	if C.rg_pid_windows_open(C.int(pid), &records, &count, &buf[0], C.int(len(buf))) != 0 {
+		return nil
+	}
+	defer C.rg_pid_windows_free(records)
+	bundleID, available := pidBundleID(pid)
+	out := make([]cursorWindow, int(count))
+	for i := range out {
+		record := (*C.RGPidWindow)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
+		frame := rectFromNative(record.frame)
+		out[i] = cursorWindow{
+			ID:    uint32(record.windowID),
+			PID:   pid,
+			Frame: frame,
+			Window: &focusedWindow{
+				handle: unsafe.Pointer(record.handle), frame: frame, bundleID: bundleID, bundleIDAvailable: available, processID: pid,
+			},
+		}
+	}
+	return out
+}
+
+// pidBundleID is the bundle identifier of a running process, and false when it has
+// none or it does not fit the buffer.
+func pidBundleID(pid int) (string, bool) {
+	var buf [512]C.char
+	var available C.bool
+	if C.rg_pid_bundle_id(C.int(pid), &buf[0], C.int(len(buf)), &available) != 0 || !bool(available) {
+		return "", false
+	}
+	return C.GoString(&buf[0]), true
+}
+
 // darwinFootprint is the drag-snap preview overlay. The panel lives in
 // native_darwin.m, so this type holds no state.
 type darwinFootprint struct{}
@@ -927,23 +1028,14 @@ func (darwinMouseButtons) Take() (mouseButtonPress, bool) {
 	}, true
 }
 
-func (darwinMouseButtons) WindowAt(at Point, windowID uint32) (historyWindow, error) {
-	var out C.RGRect
-	var handle unsafe.Pointer
-	var bundleID [512]C.char
-	var bundleIDAvailable C.bool
-	var processID C.int
-	var buf [512]C.char
-	if C.rg_window_under_point(C.double(at.X), C.double(at.Y), C.uint32_t(windowID), &out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &buf[0], C.int(len(buf))) != 0 {
-		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+// WindowAt returns the window under the press, through windowUnderCursor. The
+// caller closes it.
+func (darwinMouseButtons) WindowAt(at Point, windowID uint32, opts cursorLookupOptions) (historyWindow, error) {
+	w, ok := windowUnderCursor(darwinCursorSource{}, opts, at, windowID)
+	if !ok {
+		return nil, errors.New("no window under the pointer")
 	}
-	return &focusedWindow{
-		handle:            handle,
-		frame:             rectFromNative(out),
-		bundleID:          C.GoString(&bundleID[0]),
-		bundleIDAvailable: bool(bundleIDAvailable),
-		processID:         int(processID),
-	}, nil
+	return w, nil
 }
 
 func (darwinMouseButtons) Beep() { C.rg_beep() }

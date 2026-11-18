@@ -64,7 +64,7 @@ func (f *fakeMouseButtonNative) Take() (mouseButtonPress, bool) {
 	return p, true
 }
 
-func (f *fakeMouseButtonNative) WindowAt(at Point, windowID uint32) (historyWindow, error) {
+func (f *fakeMouseButtonNative) WindowAt(at Point, windowID uint32, _ cursorLookupOptions) (historyWindow, error) {
 	f.lookups = append(f.lookups, mouseButtonLookup{at: at, windowID: windowID})
 	if f.windowErr != nil {
 		return nil, f.windowErr
