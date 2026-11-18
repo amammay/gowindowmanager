@@ -97,7 +97,10 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"allowAnyShortcut":                 rectBool,
 	"ignoreShortcutsInMissionControl":  rectBool,
 	"greenButtonOverride":              rectBool,
-	"launchOnLogin":                    rectBool,
+
+	"mouseButtonShortcutsUseWindowUnderCursor": rectBool,
+
+	"launchOnLogin": rectBool,
 
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,
@@ -554,7 +557,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 			notes = append(notes, ImportNote{importNoteWarning, label, fmt.Sprintf("ignored modifier flag bits 0x%x; this project supports only Shift, Control, Option and Command", unknown)})
 		}
 		if len(mods) == 0 {
-			if !allowAnyShortcut {
+			if !allowAnyShortcut && !isMouseButtonKey(keyName) {
 				notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: shortcut has no Shift, Control, Option or Command modifier"})
 				continue
 			}
@@ -685,6 +688,9 @@ func rectangleActionName(upstream string) string {
 func rectangleKeyName(code int64) (string, bool) {
 	if code < 0 || code > 0xFFFF {
 		return "", false
+	}
+	if name, ok := mouseButtonForKeyCode(code); ok {
+		return name, true
 	}
 	name, ok := carbonKeyNames[uint32(code)]
 	return name, ok

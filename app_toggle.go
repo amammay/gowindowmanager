@@ -61,33 +61,54 @@ func registrationFor(full []Shortcut, suspended bool) []Shortcut {
 // replaceShortcutBindings does. An empty target unregisters everything, and an
 // empty current set starts from nothing, since StartWithShortcuts rejects an
 // empty list and a restore has nothing to return to.
+//
+// target is split: its keyboard shortcuts move the Carbon registration, and its
+// mouse-button shortcuts are handed to the mouse-button controller once the keyboard
+// side has succeeded. The keyboard side is compared against the keyboard shortcuts
+// of h.registered, so a mouse-only change leaves the Carbon set as it is.
 func (h *todoHotkeys) applyRegistration(target []Shortcut) error {
 	if h.registrar == nil {
 		return errors.New("shortcut source does not support reconfiguration")
 	}
+	keys, _ := splitMouseButtonShortcuts(target)
+	registered, _ := splitMouseButtonShortcuts(h.registered)
+	if err := applyKeyboardRegistration(h.registrar, registered, keys); err != nil {
+		return err
+	}
+	if h.mouse != nil {
+		h.mouse.SetShortcuts(target)
+	}
+	return nil
+}
+
+// applyKeyboardRegistration moves the Carbon registrar from the keyboard set
+// registered to target. The rules are those of applyRegistration: a recoverable error
+// leaves the previous registration in place.
+func applyKeyboardRegistration(registrar shortcutRegistrar, registered, target []Shortcut) error {
 	if len(target) == 0 {
-		if len(h.registered) == 0 {
+		if len(registered) == 0 {
 			return nil
 		}
-		if err := h.registrar.Stop(); err != nil {
+		if err := registrar.Stop(); err != nil {
 			return &fatalShortcutReloadError{fmt.Errorf("could not unregister shortcuts: %w", err)}
 		}
 		return nil
 	}
-	if len(h.registered) == 0 {
+	if len(registered) == 0 {
 		validated, err := validateRegistrationShortcuts(target)
 		if err != nil {
 			return fmt.Errorf("invalid shortcut configuration: %w", err)
 		}
-		if err := h.registrar.StartWithShortcuts(validated); err != nil {
-			if cleanupErr := h.registrar.Stop(); cleanupErr != nil {
+		validated, _ = splitMouseButtonShortcuts(validated)
+		if err := registrar.StartWithShortcuts(validated); err != nil {
+			if cleanupErr := registrar.Stop(); cleanupErr != nil {
 				return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and partial registrations could not be cleaned up: %w", err, cleanupErr)}
 			}
 			return fmt.Errorf("new shortcut registration failed: %w", err)
 		}
 		return nil
 	}
-	return replaceShortcutBindings(h.registrar, h.registered, target)
+	return replaceShortcutBindings(registrar, registered, target)
 }
 
 // Poll suspends or resumes the configured shortcuts to match the frontmost

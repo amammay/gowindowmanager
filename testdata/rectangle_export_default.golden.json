@@ -118,6 +118,9 @@
     "minimumWindowWidth": {
       "double": 0.25
     },
+    "mouseButtonShortcutsUseWindowUnderCursor": {
+      "bool": false
+    },
     "moveCursor": {
       "int": 2
     },

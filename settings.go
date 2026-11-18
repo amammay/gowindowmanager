@@ -225,6 +225,13 @@ type SettingsSnapshot struct {
 	// the unchanged maximized window restore it, as upstream's greenButtonOverride
 	// does. It is versioned-only and disabled unless set to true.
 	GreenButtonOverride bool `json:"greenButtonOverride"`
+
+	// MouseButtonShortcutsUseWindowUnderCursor makes a mouse-button shortcut act on
+	// the window under the pointer, without focusing it, instead of the focused
+	// window, as upstream's mouseButtonShortcutsUseWindowUnderCursor does. It is
+	// versioned-only and disabled unless set to true.
+	MouseButtonShortcutsUseWindowUnderCursor bool `json:"mouseButtonShortcutsUseWindowUnderCursor"`
+
 	// NewWindowAction is the single-window action applied to every window that
 	// other applications open while the listener runs, named as in the CLI, or ""
 	// to turn the feature off, as upstream's newWindowAction does. It is
@@ -526,43 +533,46 @@ type settingsDocument struct {
 	DoubleClickTitleBarIgnoredApps   json.RawMessage `json:"doubleClickTitleBarIgnoredApps"`
 	DoubleClickToolBarIgnoredApps    json.RawMessage `json:"doubleClickToolBarIgnoredApps"`
 	GreenButtonOverride              json.RawMessage `json:"greenButtonOverride"`
-	NewWindowAction                  json.RawMessage `json:"newWindowAction"`
-	CyclingOverlapOffsetSize         json.RawMessage `json:"cyclingOverlapOffsetSize"`
-	CyclingOverlapMaxCascade         json.RawMessage `json:"cyclingOverlapMaxCascade"`
-	StackSameSizeOnly                json.RawMessage `json:"stackSameSizeOnly"`
-	Todo                             json.RawMessage `json:"todo"`
-	TodoMode                         json.RawMessage `json:"todoMode"`
-	TodoApplication                  json.RawMessage `json:"todoApplication"`
-	TodoSidebarWidth                 json.RawMessage `json:"todoSidebarWidth"`
-	TodoSidebarWidthUnit             json.RawMessage `json:"todoSidebarWidthUnit"`
-	TodoSidebarSide                  json.RawMessage `json:"todoSidebarSide"`
-	ToggleTodo                       json.RawMessage `json:"toggleTodo"`
-	ReflowTodo                       json.RawMessage `json:"reflowTodo"`
-	WindowSnapping                   json.RawMessage `json:"windowSnapping"`
-	SnapEdgeMarginTop                json.RawMessage `json:"snapEdgeMarginTop"`
-	SnapEdgeMarginBottom             json.RawMessage `json:"snapEdgeMarginBottom"`
-	SnapEdgeMarginLeft               json.RawMessage `json:"snapEdgeMarginLeft"`
-	SnapEdgeMarginRight              json.RawMessage `json:"snapEdgeMarginRight"`
-	CornerSnapAreaSize               json.RawMessage `json:"cornerSnapAreaSize"`
-	ShortEdgeSnapAreaSize            json.RawMessage `json:"shortEdgeSnapAreaSize"`
-	SnapBeforeReachingEdges          json.RawMessage `json:"snapBeforeReachingEdges"`
-	IgnoredSnapAreas                 json.RawMessage `json:"ignoredSnapAreas"`
-	SixthsSnapArea                   json.RawMessage `json:"sixthsSnapArea"`
-	SnapModifiers                    json.RawMessage `json:"snapModifiers"`
-	UnsnapRestore                    json.RawMessage `json:"unsnapRestore"`
-	UnsnapRestoreFromSizeChange      json.RawMessage `json:"unsnapRestoreFromSizeChange"`
-	IgnoreDragSnapToo                json.RawMessage `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds              json.RawMessage `json:"fullIgnoreBundleIds"`
-	ObtainWindowOnClick              json.RawMessage `json:"obtainWindowOnClick"`
-	HapticFeedbackOnSnap             json.RawMessage `json:"hapticFeedbackOnSnap"`
-	ShowAllActionsInMenu             json.RawMessage `json:"showAllActionsInMenu"`
-	ShowAdditionalSizesInMenu        json.RawMessage `json:"showAdditionalSizesInMenu"`
-	LaunchOnLogin                    json.RawMessage `json:"launchOnLogin"`
-	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
-	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
-	FootprintAlpha                   json.RawMessage `json:"footprintAlpha"`
-	FootprintBorderWidth             json.RawMessage `json:"footprintBorderWidth"`
-	FootprintColor                   json.RawMessage `json:"footprintColor"`
+
+	MouseButtonShortcutsUseWindowUnderCursor json.RawMessage `json:"mouseButtonShortcutsUseWindowUnderCursor"`
+
+	NewWindowAction             json.RawMessage `json:"newWindowAction"`
+	CyclingOverlapOffsetSize    json.RawMessage `json:"cyclingOverlapOffsetSize"`
+	CyclingOverlapMaxCascade    json.RawMessage `json:"cyclingOverlapMaxCascade"`
+	StackSameSizeOnly           json.RawMessage `json:"stackSameSizeOnly"`
+	Todo                        json.RawMessage `json:"todo"`
+	TodoMode                    json.RawMessage `json:"todoMode"`
+	TodoApplication             json.RawMessage `json:"todoApplication"`
+	TodoSidebarWidth            json.RawMessage `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit        json.RawMessage `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide             json.RawMessage `json:"todoSidebarSide"`
+	ToggleTodo                  json.RawMessage `json:"toggleTodo"`
+	ReflowTodo                  json.RawMessage `json:"reflowTodo"`
+	WindowSnapping              json.RawMessage `json:"windowSnapping"`
+	SnapEdgeMarginTop           json.RawMessage `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom        json.RawMessage `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft          json.RawMessage `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight         json.RawMessage `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize          json.RawMessage `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize       json.RawMessage `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges     json.RawMessage `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas            json.RawMessage `json:"ignoredSnapAreas"`
+	SixthsSnapArea              json.RawMessage `json:"sixthsSnapArea"`
+	SnapModifiers               json.RawMessage `json:"snapModifiers"`
+	UnsnapRestore               json.RawMessage `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange json.RawMessage `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo           json.RawMessage `json:"ignoreDragSnapToo"`
+	FullIgnoreBundleIds         json.RawMessage `json:"fullIgnoreBundleIds"`
+	ObtainWindowOnClick         json.RawMessage `json:"obtainWindowOnClick"`
+	HapticFeedbackOnSnap        json.RawMessage `json:"hapticFeedbackOnSnap"`
+	ShowAllActionsInMenu        json.RawMessage `json:"showAllActionsInMenu"`
+	ShowAdditionalSizesInMenu   json.RawMessage `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin               json.RawMessage `json:"launchOnLogin"`
+	LandscapeSnapAreas          json.RawMessage `json:"landscapeSnapAreas"`
+	PortraitSnapAreas           json.RawMessage `json:"portraitSnapAreas"`
+	FootprintAlpha              json.RawMessage `json:"footprintAlpha"`
+	FootprintBorderWidth        json.RawMessage `json:"footprintBorderWidth"`
+	FootprintColor              json.RawMessage `json:"footprintColor"`
 }
 
 type legacySettingsValues struct {
@@ -1022,6 +1032,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.GreenButtonOverride = value
+	}
+	if len(doc.MouseButtonShortcutsUseWindowUnderCursor) > 0 {
+		value, err := decodeBool("mouseButtonShortcutsUseWindowUnderCursor", doc.MouseButtonShortcutsUseWindowUnderCursor)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.MouseButtonShortcutsUseWindowUnderCursor = value
 	}
 	if len(doc.NewWindowAction) > 0 {
 		if bytes.Equal(bytes.TrimSpace(doc.NewWindowAction), []byte("null")) {

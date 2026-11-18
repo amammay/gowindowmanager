@@ -237,3 +237,35 @@ int rg_accessibility_trusted(void);
 int rg_accessibility_prompt(void);
 int rg_open_accessibility_settings(void);
 void rg_pump_events(int timeout_ms);
+// Mouse-button shortcuts (upstream issue #8). rg_mouse_route is the C copy of the
+// Go router. It decides one other-mouse event. event is RG_MOUSE_EVENT_*, button is
+// the event button number, mods the Carbon modifier bits, and bound the bindings
+// with count entries. held is the bit set of buttons with a swallowed press still
+// down, which the call updates. It returns RG_MOUSE_PASS, RG_MOUSE_SWALLOW, or
+// RG_MOUSE_TRIGGER with *index set to the matched binding.
+typedef struct { int button; uint32_t mods; } RGMouseBinding;
+typedef struct { int index; double x, y; uint32_t windowID; } RGMousePress;
+enum { RG_MOUSE_EVENT_DOWN = 1, RG_MOUSE_EVENT_DRAGGED = 2, RG_MOUSE_EVENT_UP = 3 };
+enum { RG_MOUSE_PASS = 0, RG_MOUSE_SWALLOW = 1, RG_MOUSE_TRIGGER = 2 };
+int rg_mouse_route(int event, int button, uint32_t mods, const RGMouseBinding *bound, int count, uint32_t *held, int *index);
+// rg_mouse_buttons_start installs the active tap on the main run loop, for other-mouse
+// down, dragged and up events, and fails when it is already installed or cannot be
+// created. rg_mouse_buttons_stop removes it and empties the queue. rg_mouse_buttons_bind
+// replaces the bound set (at most 32 entries, -1 otherwise) and bumps the generation,
+// so presses queued under the old set are dropped when taken. rg_mouse_buttons_held
+// returns 1 while a swallowed press is still down. rg_mouse_buttons_take pops the
+// oldest press of the current generation, with its location and the window under the
+// pointer (0 when unknown), and returns 1, or 0 when none is queued.
+int rg_mouse_buttons_start(char *err, int errlen);
+void rg_mouse_buttons_stop(void);
+int rg_mouse_buttons_bind(const RGMouseBinding *bindings, int count);
+int rg_mouse_buttons_held(void);
+int rg_mouse_buttons_take(RGMousePress *out);
+// rg_window_under_point returns the window under the global point (x, y), as a retained
+// handle released with rg_focused_close, with its frame, owning process and bundle
+// identifier. A non-zero windowID selects that window when the owning application has
+// it. It returns -1 with the reason in err when no window is found. It never activates
+// the application.
+int rg_window_under_point(double x, double y, uint32_t windowID, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen);
+// rg_beep sounds the system alert, as upstream does when no window is under the pointer.
+void rg_beep(void);

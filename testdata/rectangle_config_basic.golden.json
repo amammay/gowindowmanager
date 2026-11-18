@@ -204,6 +204,7 @@
     "epp.package.java"
   ],
   "greenButtonOverride": false,
+  "mouseButtonShortcutsUseWindowUnderCursor": false,
   "newWindowAction": "",
   "cyclingOverlapOffsetSize": 11,
   "cyclingOverlapMaxCascade": 1,

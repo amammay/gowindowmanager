@@ -357,6 +357,9 @@ func main() {
 			report(fmt.Errorf("green button override unavailable: %w", err))
 		}
 		defer greenButton.Stop()
+		mouseButtons := &mouseButtonController{native: newMouseButtonNative(), session: session, logf: session.logf}
+		mouseButtons.Sync(config)
+		defer mouseButtons.Stop()
 		newWindow := &newWindowController{native: newNewWindowNative(), session: session, logf: session.logf}
 		if err := newWindow.Sync(config); err != nil {
 			report(fmt.Errorf("new window action unavailable: %w", err))
@@ -376,6 +379,7 @@ func main() {
 				if err := greenButton.Sync(next); err != nil {
 					report(fmt.Errorf("green button override unavailable: %w", err))
 				}
+				mouseButtons.Sync(next)
 				if err := newWindow.Sync(next); err != nil {
 					report(fmt.Errorf("new window action unavailable: %w", err))
 				}
@@ -392,9 +396,13 @@ func main() {
 		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
 		todo := newTodoHotkeys(session, config)
 		todo.frontmost = frontmostBundleID
+		mouseButtons.perform = todo.PerformShortcut
+		todo.mouse = mouseButtons
+		mouseButtons.SetShortcuts(todo.registered)
 		poll := func() error {
 			titleBar.Poll()
 			greenButton.Poll()
+			mouseButtons.Poll()
 			newWindow.Poll()
 			snapDrag.Poll()
 			todoDisplays.Poll()

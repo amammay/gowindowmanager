@@ -55,7 +55,7 @@ func validateTodoShortcut(name string, s *Shortcut, allowAnyShortcut bool) (*Sho
 	if err != nil {
 		return nil, err
 	}
-	if len(mods) == 0 && !allowAnyShortcut {
+	if len(mods) == 0 && !allowAnyShortcut && !isMouseButtonKey(key) {
 		return nil, fmt.Errorf("%s: at least one modifier is required", name)
 	}
 	return &Shortcut{Key: key, Modifiers: mods}, nil
@@ -195,8 +195,11 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 // shortcuts are unregistered and only the Todo bindings stay registered; see
 // app_toggle.go.
 type todoHotkeys struct {
-	session    *actionSession
-	registrar  shortcutRegistrar
+	session   *actionSession
+	registrar shortcutRegistrar
+	// mouse receives the mouse-button shortcuts of every registration. Nil leaves
+	// mouse-button shortcuts unbound, as a listener without the active tap does.
+	mouse      *mouseButtonController
 	config     listenerConfig
 	registered []Shortcut
 	// frontmost reports the frontmost application's bundle identifier. Nil

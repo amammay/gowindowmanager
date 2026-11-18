@@ -99,7 +99,11 @@ func runListenerReload(ctx context.Context, source hotkeySource, reload *listene
 	if reload.replace != nil {
 		replaceErr = reload.replace(nextConfig)
 	} else {
-		replaceErr = replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts)
+		// Without the Todo replace hook there is no mouse-button controller, so only
+		// the keyboard shortcuts are registered with Carbon.
+		oldKeys, _ := splitMouseButtonShortcuts(reload.config.Shortcuts)
+		nextKeys, _ := splitMouseButtonShortcuts(nextConfig.Shortcuts)
+		replaceErr = replaceShortcutBindings(registrar, oldKeys, nextKeys)
 	}
 	if replaceErr != nil {
 		var fatalErr *fatalShortcutReloadError

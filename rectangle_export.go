@@ -120,7 +120,10 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"allowAnyShortcut":                 s.AllowAnyShortcut,
 		"ignoreShortcutsInMissionControl":  s.IgnoreShortcutsInMissionControl,
 		"greenButtonOverride":              s.GreenButtonOverride,
-		"launchOnLogin":                    s.LaunchOnLogin,
+
+		"mouseButtonShortcutsUseWindowUnderCursor": s.MouseButtonShortcutsUseWindowUnderCursor,
+
+		"launchOnLogin": s.LaunchOnLogin,
 
 		"centeredDirectionalMove":        s.CenteredDirectionalMove,
 		"traverseSingleScreen":           s.TraverseSingleScreen,
@@ -350,6 +353,9 @@ func exportRectangleShortcuts(shortcuts []Shortcut) (map[string]any, []ImportNot
 	for _, s := range shortcuts {
 		flags := rectangleExportFlags(s.Modifiers)
 		keyCode := int(carbonKeys[s.Key])
+		if code, ok := mouseButtonKeyCode(s.Key); ok {
+			keyCode = int(code)
+		}
 		for _, action := range shortcutActionList(s) {
 			upstream := rectangleUpstreamName(action)
 			label := "shortcuts." + upstream
