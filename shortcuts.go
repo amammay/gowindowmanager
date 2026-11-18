@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -175,50 +176,20 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 	seen := map[string]bool{}
 	out := make([]Shortcut, len(in))
 	for i, s := range in {
-		key := strings.ToUpper(strings.TrimSpace(s.Key))
-		if key == "ENTER" {
-			key = "RETURN"
-		}
-		var canonical string
-		for k := range carbonKeys {
-			if strings.ToUpper(k) == key {
-				canonical = k
-				break
-			}
-		}
-		if canonical == "" {
-			return nil, fmt.Errorf("shortcut %d: unsupported key %q", i+1, s.Key)
+		prefix := fmt.Sprintf("shortcut %d", i+1)
+		canonical, err := shortcutKeyName(s.Key, prefix)
+		if err != nil {
+			return nil, err
 		}
 		actions, err := normalizeShortcutActions(s, i+1)
 		if err != nil {
 			return nil, err
 		}
-		mods := map[string]bool{}
-		for _, raw := range s.Modifiers {
-			m := strings.ToLower(strings.TrimSpace(raw))
-			if m == "cmd" || m == "meta" {
-				m = "command"
-			}
-			if m == "ctrl" {
-				m = "control"
-			}
-			switch m {
-			case "control", "option", "shift", "command":
-			default:
-				return nil, fmt.Errorf("shortcut %d: unsupported modifier %q", i+1, raw)
-			}
-			if mods[m] {
-				return nil, fmt.Errorf("shortcut %d: duplicate modifier %q", i+1, raw)
-			}
-			mods[m] = true
+		ordered, err := shortcutModifierList(s.Modifiers, prefix)
+		if err != nil {
+			return nil, err
 		}
-		ordered := []string{}
-		for _, m := range []string{"Control", "Option", "Shift", "Command"} {
-			if mods[strings.ToLower(m)] {
-				ordered = append(ordered, m)
-			}
-		}
-		combo := strings.Join(ordered, "+") + "+" + canonical
+		combo := shortcutChord(canonical, ordered)
 		if seen[combo] {
 			return nil, fmt.Errorf("shortcut %d: duplicate shortcut %s", i+1, combo)
 		}
@@ -230,6 +201,64 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 		}
 	}
 	return out, nil
+}
+
+// shortcutKeyName returns the canonical key name for raw. Names are
+// case-insensitive, and Enter is accepted for Return. Errors use prefix.
+func shortcutKeyName(raw, prefix string) (string, error) {
+	key := strings.ToUpper(strings.TrimSpace(raw))
+	if key == "ENTER" {
+		key = "RETURN"
+	}
+	for k := range carbonKeys {
+		if strings.ToUpper(k) == key {
+			return k, nil
+		}
+	}
+	return "", fmt.Errorf("%s: unsupported key %q", prefix, raw)
+}
+
+// shortcutModifierList returns the modifiers in the canonical order Control,
+// Option, Shift, Command. It rejects unknown and duplicate names. Errors use prefix.
+func shortcutModifierList(raw []string, prefix string) ([]string, error) {
+	mods := map[string]bool{}
+	for _, r := range raw {
+		m := strings.ToLower(strings.TrimSpace(r))
+		if m == "cmd" || m == "meta" {
+			m = "command"
+		}
+		if m == "ctrl" {
+			m = "control"
+		}
+		switch m {
+		case "control", "option", "shift", "command":
+		default:
+			return nil, fmt.Errorf("%s: unsupported modifier %q", prefix, r)
+		}
+		if mods[m] {
+			return nil, fmt.Errorf("%s: duplicate modifier %q", prefix, r)
+		}
+		mods[m] = true
+	}
+	ordered := []string{}
+	for _, m := range []string{"Control", "Option", "Shift", "Command"} {
+		if mods[strings.ToLower(m)] {
+			ordered = append(ordered, m)
+		}
+	}
+	return ordered, nil
+}
+
+// shortcutChord is the identity of a key and modifier set, with the modifiers in
+// canonical order. Two shortcuts with the same chord cannot both be bound.
+func shortcutChord(key string, mods []string) string {
+	ordered := []string{}
+	for _, m := range []string{"Control", "Option", "Shift", "Command"} {
+		if slices.Contains(mods, m) {
+			ordered = append(ordered, m)
+		}
+	}
+	return strings.Join(ordered, "+") + "+" + key
 }
 
 // requireShortcutModifiers is the modifier policy applied to validated shortcuts

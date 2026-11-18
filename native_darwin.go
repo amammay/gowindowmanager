@@ -192,7 +192,7 @@ func (h *darwinHotkeys) Start() error {
 }
 
 func (h *darwinHotkeys) StartWithShortcuts(shortcuts []Shortcut) error {
-	validated, err := validateShortcuts(shortcuts)
+	validated, err := validateRegistrationShortcuts(shortcuts)
 	if err != nil {
 		return err
 	}

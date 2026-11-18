@@ -260,6 +260,12 @@ type SettingsSnapshot struct {
 	// the types in todo_plan.go; both are versioned-only.
 	TodoSidebarWidthUnit todoWidthUnit `json:"todoSidebarWidthUnit"`
 	TodoSidebarSide      todoSide      `json:"todoSidebarSide"`
+	// TodoToggleShortcut and TodoReflowShortcut are upstream's toggleTodo and
+	// reflowTodo shortcuts. Each is parsed and validated like the key and
+	// modifiers of a shortcut entry, without an action. Nil means unbound, which
+	// the document spells as an empty object. They are versioned-only.
+	TodoToggleShortcut *Shortcut `json:"toggleTodo"`
+	TodoReflowShortcut *Shortcut `json:"reflowTodo"`
 }
 
 // defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
@@ -301,6 +307,8 @@ func DefaultSettings() SettingsSnapshot {
 		TodoSidebarWidth:                defaultTodoSidebarWidth,
 		TodoSidebarWidthUnit:            todoWidthPixels,
 		TodoSidebarSide:                 todoSideRight,
+		TodoToggleShortcut:              &Shortcut{Key: "B", Modifiers: []string{"Control", "Option"}},
+		TodoReflowShortcut:              &Shortcut{Key: "N", Modifiers: []string{"Control", "Option"}},
 	}
 }
 
@@ -378,6 +386,8 @@ type settingsDocument struct {
 	TodoSidebarWidth                 json.RawMessage `json:"todoSidebarWidth"`
 	TodoSidebarWidthUnit             json.RawMessage `json:"todoSidebarWidthUnit"`
 	TodoSidebarSide                  json.RawMessage `json:"todoSidebarSide"`
+	ToggleTodo                       json.RawMessage `json:"toggleTodo"`
+	ReflowTodo                       json.RawMessage `json:"reflowTodo"`
 }
 
 type legacySettingsValues struct {
@@ -879,6 +889,20 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid todoSidebarSide: %w", err)
 		}
 	}
+	if len(doc.ToggleTodo) > 0 {
+		shortcut, err := decodeTodoShortcut("toggleTodo", doc.ToggleTodo)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TodoToggleShortcut = shortcut
+	}
+	if len(doc.ReflowTodo) > 0 {
+		shortcut, err := decodeTodoShortcut("reflowTodo", doc.ReflowTodo)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TodoReflowShortcut = shortcut
+	}
 	return validateSettings(settings)
 }
 
@@ -1111,6 +1135,16 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("todoSidebarSide must be one of 1 (right) or 2 (left); got %d", settings.TodoSidebarSide)
 	}
+	toggleTodo, err := validateTodoShortcut("toggleTodo", settings.TodoToggleShortcut, settings.AllowAnyShortcut)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.TodoToggleShortcut = toggleTodo
+	reflowTodo, err := validateTodoShortcut("reflowTodo", settings.TodoReflowShortcut, settings.AllowAnyShortcut)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.TodoReflowShortcut = reflowTodo
 	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
 	if err != nil {
 		return SettingsSnapshot{}, err

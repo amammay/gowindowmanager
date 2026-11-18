@@ -262,7 +262,13 @@ func main() {
 			greenButton.Poll()
 			newWindow.Poll()
 		}
-		return runListenerWithPoll(ctx, newHotkeySource(config.Shortcuts), session.PerformShortcut, report, poll, reload)
+		todo := newTodoHotkeys(session, config)
+		source := newHotkeySource(todo.registered)
+		todo.registrar, _ = source.(shortcutRegistrar)
+		if reload != nil {
+			reload.replace = todo.replace
+		}
+		return runListenerWithPoll(ctx, source, todo.PerformShortcut, report, poll, reload)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)
