@@ -542,10 +542,12 @@ func TestTodoReflowRemembersIDAcrossSettingsReload(t *testing.T) {
 	}
 }
 
-func TestTodoReservationIsNotAppliedToOtherActions(t *testing.T) {
+// The reservation is computed per action from the Todo window (see
+// todoReservationFor), so the session's configured gaps never carry it.
+func TestTodoSettingsLeaveSessionEdgeGapsUnreserved(t *testing.T) {
 	s := newActionSession(todoTestSettings())
 	if s.edgeGaps.Todo.Active {
-		t.Fatal("settings activated the Todo reservation for placements")
+		t.Fatal("settings activated the Todo reservation in the session gaps")
 	}
 	if !s.edgeGaps.isZero() {
 		t.Fatal("Todo settings changed the zero gaps of other actions")

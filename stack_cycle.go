@@ -69,6 +69,9 @@ func (s *actionSession) cycleStackedFrom(w historyWindow, forward bool) error {
 		s.stackSession = nil
 		return err
 	}
+	// The Todo window is never part of a stack while the todo setting is on. A
+	// focused Todo window is then missing from the list, so it has no stack.
+	windows = s.withoutTodoStackWindow(windows)
 	// A changed same-size setting starts a new walk, as upstream's
 	// sessionSameSizeOnly reset does.
 	if s.stackSessionSameSizeOnly != s.stackSameSizeOnly {
@@ -91,8 +94,16 @@ func (s *actionSession) cycleStackedFrom(w historyWindow, forward bool) error {
 // performStackCycleOneShot runs a stacked-window cycle as a one-shot command.
 // It has no earlier press, so the walk starts fresh.
 func performStackCycleOneShot(forward bool, settings SettingsSnapshot, open func() (historyWindow, error), native stackCycleNative) error {
+	return performStackCycleOneShotWithTodo(forward, settings, open, native, nil)
+}
+
+// performStackCycleOneShotWithTodo is performStackCycleOneShot with the Todo
+// source supplied, so the Todo window is kept out of the stack when the todo
+// setting is on. A nil todo source keeps it in.
+func performStackCycleOneShotWithTodo(forward bool, settings SettingsSnapshot, open func() (historyWindow, error), native stackCycleNative, todo todoNative) error {
 	session := newActionSession(settings)
 	session.open = open
 	session.stackNative = native
+	session.todoNative = todo
 	return session.cycleStackedWindows(forward)
 }

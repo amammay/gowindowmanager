@@ -63,13 +63,43 @@ func performMultiWindowAction(action string, disabledApps []string, cascadeDelta
 // tiling options supplied. The options are consulted only by tile-rows and
 // tile-columns.
 func performMultiWindowActionWithGrid(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), grid gridTilingOptions) error {
+	return performMultiWindowActionExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, grid, nil)
+}
+
+// windowExclusion reports a window that a multi-window or stacked-window action
+// must leave alone, such as the Todo window while the todo setting is on.
+type windowExclusion func(historyWindow) bool
+
+// excludeWindows returns the windows that exclude does not reject, in their
+// original order. Each rejected window is closed, since the caller hands the
+// returned slice on as the owner of every handle. A nil exclude keeps them all.
+// It is the single place where multi-window candidates are filtered.
+func excludeWindows(windows []historyWindow, exclude windowExclusion) []historyWindow {
+	if exclude == nil {
+		return windows
+	}
+	kept := make([]historyWindow, 0, len(windows))
+	for _, w := range windows {
+		if w != nil && exclude(w) {
+			w.Close()
+			continue
+		}
+		kept = append(kept, w)
+	}
+	return kept
+}
+
+// performMultiWindowActionExcluding is performMultiWindowActionWithGrid with the
+// candidate exclusion supplied. The exclusion applies to every multi-window
+// action's candidate windows, the focused application's included.
+func performMultiWindowActionExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), grid gridTilingOptions, exclude windowExclusion) error {
 	switch action {
 	case "tile-all", "cascade-all", "reverse-all":
-		return performAllWindowsMultiWindow(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied)
+		return performAllWindowsMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, exclude)
 	case "tile-rows", "tile-columns":
-		return performGridTiling(action, disabledApps, gaps, open, getDisplays, grid, applied)
+		return performGridTiling(action, disabledApps, gaps, open, getDisplays, grid, applied, exclude)
 	default:
-		return performActiveAppMultiWindow(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied)
+		return performActiveAppMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, exclude)
 	}
 }
 
@@ -87,6 +117,12 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 // cascadeDelta is the cascade-active-app offset in points (see cascadeDelta).
 // gaps insets each display's usable frame before the layout is planned.
 func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+	return performActiveAppMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, nil)
+}
+
+// performActiveAppMultiWindowExcluding is performActiveAppMultiWindow with the
+// candidate exclusion supplied.
+func performActiveAppMultiWindowExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), exclude windowExclusion) error {
 	focused, err := open()
 	if err != nil {
 		return err
@@ -113,6 +149,7 @@ func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDe
 		closeHistoryWindows(windows)
 		return err
 	}
+	windows = excludeWindows(windows, exclude)
 	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, cascadeDelta, applied)
 }
 
@@ -121,6 +158,12 @@ func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDe
 // applies; windows of other applications are not filtered by disabledApps.
 // Enumeration is not limited to the focused application or to the current Space.
 func performAllWindowsMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+	return performAllWindowsMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, nil)
+}
+
+// performAllWindowsMultiWindowExcluding is performAllWindowsMultiWindow with the
+// candidate exclusion supplied.
+func performAllWindowsMultiWindowExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), exclude windowExclusion) error {
 	ctx, err := openAllWindowsContext(action, disabledApps, gaps, open, getDisplays)
 	if err != nil {
 		return err
@@ -131,6 +174,7 @@ func performAllWindowsMultiWindow(action string, disabledApps []string, cascadeD
 		closeHistoryWindows(windows)
 		return err
 	}
+	windows = excludeWindows(windows, exclude)
 	return arrangeApplicationWindows(action, windows, ctx.displays, ctx.primary, ctx.selected, ctx.displays[ctx.selected].Visible, cascadeDelta, applied)
 }
 
@@ -179,7 +223,7 @@ func openAllWindowsContext(action string, disabledApps []string, gaps screenEdge
 // its last stage in options.states, so repeats cycle through the stages.
 // Constrained placements are learned from, not reported as failures; other
 // placement errors are reported after every window has been attempted.
-func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), options gridTilingOptions, applied func(historyWindow, Rect)) error {
+func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), options gridTilingOptions, applied func(historyWindow, Rect), exclude windowExclusion) error {
 	direction := gridRows
 	if action == "tile-columns" {
 		direction = gridColumns
@@ -196,6 +240,7 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		closeHistoryWindows(windows)
 		return err
 	}
+	windows = excludeWindows(windows, exclude)
 	defer closeHistoryWindows(windows)
 	var eligible []historyWindow
 	if gaps.CombinedDisplays {
