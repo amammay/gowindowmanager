@@ -136,6 +136,10 @@ type versionedSettingsDocument struct {
 	// SystemWideMouseDown is omitted when not set, which is upstream's notSet.
 	SystemWideMouseDown     *bool    `json:"systemWideMouseDown,omitempty"`
 	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
+	// The window animation settings are written in full, as the other versioned settings are.
+	ExperimentalWindowAnimations         bool     `json:"experimentalWindowAnimations"`
+	FootprintAnimationDurationMultiplier float64  `json:"footprintAnimationDurationMultiplier"`
+	DirectAnimationNativeResizeApps      []string `json:"directAnimationNativeResizeApps"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -273,6 +277,9 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		BlurAppearance:                                 valid.BlurAppearance,
 		SystemWideMouseDown:                            valid.SystemWideMouseDown,
 		SystemWideMouseDownApps:                        valid.SystemWideMouseDownApps,
+		ExperimentalWindowAnimations:                   valid.ExperimentalWindowAnimations,
+		FootprintAnimationDurationMultiplier:           valid.FootprintAnimationDurationMultiplier,
+		DirectAnimationNativeResizeApps:                valid.DirectAnimationNativeResizeApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

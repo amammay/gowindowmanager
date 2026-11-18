@@ -126,6 +126,28 @@ func runListenerReload(ctx context.Context, source hotkeySource, reload *listene
 // A poll error is reported, except a fatal shortcut reload error, which stops the
 // loop like a fatal action error.
 func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func() error, reloadOptions ...*listenerReload) (result error) {
+	return runListenerWithWake(ctx, source, action, report, poll, nil, reloadOptions...)
+}
+
+// listenerWait is how long the loop waits for input. It is the hotkey poll interval,
+// shortened to nextWake when that reports an earlier deadline, such as the next frame of a
+// running window animation. It never returns less than a millisecond, the source's unit.
+func listenerWait(nextWake func() (time.Duration, bool)) time.Duration {
+	wait := hotkeyPollInterval
+	if nextWake != nil {
+		if d, ok := nextWake(); ok && d < wait {
+			wait = d
+		}
+	}
+	if wait < time.Millisecond {
+		wait = time.Millisecond
+	}
+	return wait
+}
+
+// runListenerWithWake is runListenerWithPoll with nextWake, which shortens the wait of each
+// loop when it reports a deadline. A nil nextWake keeps the hotkey poll interval.
+func runListenerWithWake(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func() error, nextWake func() (time.Duration, bool), reloadOptions ...*listenerReload) (result error) {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -159,7 +181,7 @@ func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(S
 			default:
 			}
 		}
-		shortcut, err := source.Next(hotkeyPollInterval)
+		shortcut, err := source.Next(listenerWait(nextWake))
 		if err != nil {
 			return err
 		}

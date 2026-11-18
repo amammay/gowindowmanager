@@ -107,6 +107,7 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool)
 		if !ok {
 			continue
 		}
+		s.cancelAnimationFor(w)
 		if err := w.Apply(frame); err != nil {
 			failures = append(failures, fmt.Errorf("window %d: %w", index+1, err))
 		}
@@ -121,6 +122,7 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool)
 	// zone and kept on screen. A successful write is not re-read: Frame is a
 	// snapshot from enumeration, so the target is taken as achieved, which needs
 	// no correction.
+	s.cancelAnimationFor(todoWin)
 	if err := todoWin.Apply(target); err != nil {
 		var constrained *constrainedPlacementError
 		if !errors.As(err, &constrained) {

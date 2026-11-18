@@ -218,6 +218,16 @@ Drag snapping does not act on a gesture that starts on a display where the focus
 
 Not yet: the animation of the preview outline (the blur and fade are ported). A window in a Stage Manager strip group cannot be snapped. The window at the press is found by the lookup described under [Mouse button shortcuts](#mouse-button-shortcuts), which uses the event's window identifier when the press names one.
 
+## Window animations
+
+Window animations are experimental and off by default. Set the versioned `experimentalWindowAnimations` boolean to `true` to glide a window to its new frame, over about 0.24 s, instead of placing it at once. Keyboard, menu, URL, title-bar, new-window and drag-to-snap placements all glide, and a left mouse-down cancels a glide, where it stops. Mouse-down cancellation uses the listener’s mouse event tap, which requires Input Monitoring in listen-only mode and also runs with `windowSnapping` off. A second action on the same window while it glides retargets it from where it is. History uses the destination during motion and records the achieved frame when settlement verifies it.
+
+Animation stays off, and the placement is written at once, for a fixed-size window, when cooperative corner resize is on, while Reduce Motion, VoiceOver or Switch Control is on, for a move that leaves its display unless it is a drag to snap, and for one-shot commands, which exit before a glide ends. A window with no CGWindowID is also placed at once. After a snap release, the listener waits for the native frame to stabilize and falls back to immediate placement if the frame cannot be verified or the move crosses displays. The motion is driven by the listener loop at up to 60 frames a second, and the loop waits only for the next frame while a glide runs.
+
+`directAnimationNativeResizeApps` lists bundle identifiers, matched exactly, of applications that apply their own resize, such as IINA. Their window is resized once and then aligned to the size the application settles on. The default is `["com.colliderli.iina"]`. `footprintAnimationDurationMultiplier` is accepted and round-trips through import and export, but the drag-snap preview does not yet animate its outline, so it has no effect.
+
+The animation has not been verified on hardware. The design and its differences from upstream are described in [PARITY.md](PARITY.md) under [#13](https://github.com/amammay/gowindowmanager/issues/13).
+
 ## Stage Manager
 
 Stage Manager (upstream issues #9 and #6) is read from the system, never written. The strip's side follows the Dock's orientation: a Dock on the left puts the strip on the right, a Dock on the right puts it on the left, and at the bottom it is on the left unless the locale reads right to left. The strip is shown on a display only when Stage Manager is enabled, the strip is not hidden by auto-hide and at least two of the window server's windows owned by WindowManager belong to that display.

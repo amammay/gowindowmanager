@@ -285,3 +285,15 @@ func (unavailableSizeWarning) Hide()     {}
 func nativeStageState() stageState         { return stageState{} }
 func nativeStageStripWindowFrames() []Rect { return nil }
 func nativeStageGroups(*Rect) [][]uint32   { return nil }
+
+// windowServerFrame has no WindowServer to read without native support.
+func windowServerFrame(uint32) (Rect, bool) { return Rect{}, false }
+
+// reduceMotionEnabled reports no Reduce Motion without native support.
+func reduceMotionEnabled() bool { return false }
+
+// builtInAssistiveTechnologyEnabled reports no VoiceOver or Switch Control without native support.
+func builtInAssistiveTechnologyEnabled() bool { return false }
+
+// frontmostProcessID reports no focused application without native support.
+func frontmostProcessID() (int32, bool) { return 0, false }

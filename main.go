@@ -364,6 +364,28 @@ func main() {
 		session.overlapNative = newStackCycleNative()
 		session.todoNative = newTodoNative()
 		session.cooperativeWindows = newCooperativeWindowsNative()
+		// Window animation (upstream issue #13). The animator is off unless the
+		// experimentalWindowAnimations setting is on; its gate reads the session's settings.
+		session.animator = newWindowAnimator(windowAnimatorOptions{
+			Enabled: session.animationEnabled,
+			DisplayFrames: func() []Rect {
+				ds, _, err := displays()
+				if err != nil {
+					return nil
+				}
+				return displayFrames(ds)
+			},
+			ServerFrame:          windowServerFrame,
+			Frontmost:            frontmostProcessID,
+			MissionControlActive: missionControlActive,
+			IsNativeResizeApp: func(bundle string, known bool) bool {
+				return known && containsBundleID(session.directAnimationNativeResizeApps, bundle)
+			},
+		})
+		session.animationAccessibility = func() bool {
+			return reduceMotionEnabled() || builtInAssistiveTechnologyEnabled()
+		}
+		session.separateSpaces = screensHaveSeparateSpaces
 		// The minimum window size notice. One-shot commands leave it nil, since they
 		// exit right after the placement and cannot keep the notice up for its 3 seconds.
 		session.sizeWarning = newSizeWarningNative()
@@ -387,8 +409,10 @@ func main() {
 		}
 		defer newWindow.Stop()
 		snapDrag := newSnapDragController(newSnapTapNative(), session, frontmostBundleID, session.logf)
+		// A left mouse-down cancels a running window animation, as upstream's mouse monitor does.
+		snapDrag.onMouseDown = session.animator.MouseDown
 		if err := snapDrag.Sync(config); err != nil {
-			report(fmt.Errorf("drag snapping unavailable: %w", err))
+			report(fmt.Errorf("mouse event tap unavailable: %w", err))
 		}
 		defer snapDrag.Stop()
 		enhancedUI := newEnhancedUIActivation(newEnhancedUINative(), session.logf)
@@ -410,7 +434,7 @@ func main() {
 					report(fmt.Errorf("new window action unavailable: %w", err))
 				}
 				if err := snapDrag.Sync(next); err != nil {
-					report(fmt.Errorf("drag snapping unavailable: %w", err))
+					report(fmt.Errorf("mouse event tap unavailable: %w", err))
 				}
 				stackBadge.Sync(next)
 				if menuBar != nil {
@@ -444,6 +468,7 @@ func main() {
 			snapDrag.Poll()
 			todoDisplays.Poll()
 			enhancedUI.Poll()
+			session.animator.Poll()
 			var menuErr error
 			if menuBar != nil {
 				menuErr = menuBar.Poll()
@@ -471,7 +496,7 @@ func main() {
 			// Sync also replaces the unauthorized menu shown while waiting.
 			menuBar.Sync(config)
 		}
-		return runListenerWithPoll(ctx, source, todo.PerformShortcut, report, poll, reload)
+		return runListenerWithWake(ctx, source, todo.PerformShortcut, report, poll, session.animator.NextDeadline, reload)
 	}
 	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)

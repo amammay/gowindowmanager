@@ -282,11 +282,16 @@ func (w *focusedWindow) Apply(target Rect) error { _, err := w.ApplyAchieved(tar
 // after the write. A write the application constrained returns that frame in a
 // *constrainedPlacementError.
 func (w *focusedWindow) ApplyAchieved(target Rect) (Rect, error) {
+	achieved, err := applyNativeWindow(w.handle, w.processID, target)
+	runtime.KeepAlive(w)
+	return achieved, err
+}
+
+func applyNativeWindow(handle unsafe.Pointer, processID int, target Rect) (Rect, error) {
 	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
 	var actual C.RGRect
 	var buf [512]C.char
-	rc := C.rg_focused_apply(w.handle, c, C.bool(enhancedUIRestoreFor(w.processID)), &actual, &buf[0], C.int(len(buf)))
-	runtime.KeepAlive(w)
+	rc := C.rg_focused_apply(handle, c, C.bool(enhancedUIRestoreFor(processID)), &actual, &buf[0], C.int(len(buf)))
 	achieved := Rect{float64(actual.x), float64(actual.y), float64(actual.w), float64(actual.h)}
 	switch rc {
 	case 0:
@@ -1344,4 +1349,117 @@ func (darwinCursorSource) StageGroup(id uint32) ([]uint32, bool) {
 		return nil, false
 	}
 	return stageGroupContaining(nativeStageGroups(nil), id)
+}
+
+// darwinWindowRaw is the Accessibility window behind a window animation element. It owns
+// one retained reference to the window, released by release. A released raw reports
+// kAXErrorIllegalArgument for every call, which the element treats as a failed write.
+type darwinWindowRaw struct {
+	handle    unsafe.Pointer
+	processID int
+}
+
+func (r *darwinWindowRaw) position() (winAnimPoint, winAnimAXResult) {
+	var x, y C.double
+	rc := C.rg_window_position_read(r.handle, &x, &y)
+	runtime.KeepAlive(r)
+	return winAnimPoint{X: float64(x), Y: float64(y)}, winAnimAXResult(rc)
+}
+
+func (r *darwinWindowRaw) size() (winAnimSize, winAnimAXResult) {
+	var w, h C.double
+	rc := C.rg_window_size_read(r.handle, &w, &h)
+	runtime.KeepAlive(r)
+	return winAnimSize{Width: float64(w), Height: float64(h)}, winAnimAXResult(rc)
+}
+
+func (r *darwinWindowRaw) geometry() (Rect, winAnimAXResult) {
+	var out C.RGRect
+	rc := C.rg_window_geometry_read(r.handle, &out)
+	runtime.KeepAlive(r)
+	return rectFromNative(out), winAnimAXResult(rc)
+}
+
+func (r *darwinWindowRaw) writePosition(p winAnimPoint) winAnimAXResult {
+	rc := C.rg_window_write_position(r.handle, C.double(p.X), C.double(p.Y))
+	runtime.KeepAlive(r)
+	return winAnimAXResult(rc)
+}
+
+func (r *darwinWindowRaw) writeSize(s winAnimSize) winAnimAXResult {
+	rc := C.rg_window_write_size(r.handle, C.double(s.Width), C.double(s.Height))
+	runtime.KeepAlive(r)
+	return winAnimAXResult(rc)
+}
+
+func (r *darwinWindowRaw) fullScreen() (bool, bool) {
+	var full C.bool
+	rc := C.rg_window_fullscreen_read(r.handle, &full)
+	runtime.KeepAlive(r)
+	return bool(full), rc == 0
+}
+
+// minimumSize reads the minimum size hint that window traits report, from AXMinSize or
+// AXMinimumSize.
+func (r *darwinWindowRaw) minimumSize() (winAnimSize, bool) {
+	var t C.RGWindowTraits
+	rc := C.rg_window_traits(r.handle, &t)
+	runtime.KeepAlive(r)
+	if rc != 0 || !bool(t.hasMinimumSize) {
+		return winAnimSize{}, false
+	}
+	return winAnimSize{Width: float64(t.minWidth), Height: float64(t.minHeight)}, true
+}
+
+// beginAdjustment opens the Enhanced UI bracket of the window's application, with the
+// restore decision of the current Enhanced UI mode, and returns the function that closes it.
+func (r *darwinWindowRaw) beginAdjustment() func() {
+	scope := C.rg_window_adjust_begin(r.handle, C.bool(enhancedUIRestoreFor(r.processID)))
+	runtime.KeepAlive(r)
+	return func() { C.rg_window_adjust_end(scope) }
+}
+
+func (r *darwinWindowRaw) applyAchieved(target Rect) (Rect, error) {
+	achieved, err := applyNativeWindow(r.handle, r.processID, target)
+	runtime.KeepAlive(r)
+	return achieved, err
+}
+
+func (r *darwinWindowRaw) release() {
+	if r.handle != nil {
+		C.rg_focused_close(r.handle)
+		r.handle = nil
+	}
+}
+
+// animationRaw returns the window's Accessibility handle for an animation element. The
+// element keeps this retained reference, so the window can be closed while a motion runs.
+func (w *focusedWindow) animationRaw() winAnimWindowRaw {
+	handle := C.rg_focused_retain(w.handle)
+	runtime.KeepAlive(w)
+	// Upstream's animation element bounds each call to 50 ms, so one unresponsive
+	// application cannot stall every frame of a motion.
+	C.rg_window_set_timeout(handle, 0.05)
+	return &darwinWindowRaw{handle: handle, processID: w.processID}
+}
+
+// windowServerFrame reads the WindowServer bounds of a CGWindowID, false when it is not listed.
+func windowServerFrame(id uint32) (Rect, bool) {
+	var out C.RGRect
+	if !bool(C.rg_window_server_frame(C.uint32_t(id), &out)) {
+		return Rect{}, false
+	}
+	return rectFromNative(out), true
+}
+
+// reduceMotionEnabled reports the Reduce Motion display setting.
+func reduceMotionEnabled() bool { return bool(C.rg_reduce_motion_enabled()) }
+
+// frontmostProcessID is the process of the focused application, false when there is none.
+func frontmostProcessID() (int32, bool) {
+	var pid C.int
+	if C.rg_frontmost_pid(&pid) != 0 {
+		return 0, false
+	}
+	return int32(pid), true
 }

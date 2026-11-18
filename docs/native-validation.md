@@ -73,6 +73,16 @@ Record one result row per case; use separate rows for different machines, app ve
 | AX-04 | PENDING |  |  |  |
 | HK-01 | PENDING |  |  |  |
 
+## Experimental animation smoke test
+
+Use a temporary versioned listener config with `experimentalWindowAnimations` enabled, `windowSnapping` disabled, and available shortcuts for `left-half`, `right-half` and `restore`. Start it from a session with Accessibility and Input Monitoring access.
+
+- **AN-01 Rapid retarget and restore.** On a disposable resizable document window, trigger left-half then right-half while it is still moving. Verify the window settles at right-half and stays there. Trigger restore and compare with the original frame.
+- **AN-02 Mouse-down cancellation.** Trigger left-half and press and hold the mouse button on the title bar while the window is moving. Verify the frame stops changing while held. Repeat as needed to catch the motion, then release and restore the window.
+- **AN-03 Constrained settlement.** Repeat on a resizable window whose minimum width exceeds half of the test display. Record the achieved frame after the first action, then run right-half and restore. Verify restore returns to the original frame after the constrained action and the follow-up action.
+
+Record each result using the fields above. All three cases are pending.
+
 ## Confirmed automated coverage
 
 The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 through AX-04 and HK-01 remain pending until their live outcomes are recorded above; passing fake checks must not be copied into the native result fields.

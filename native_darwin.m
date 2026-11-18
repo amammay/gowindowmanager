@@ -280,6 +280,125 @@ int rg_enhanced_ui_set(int processID, bool enabled, char *err, int errlen) {
     }
 }
 
+// Window animation element (upstream WindowAnimationElement). The raw calls below take a
+// retained window handle, as rg_focused_open returns one, and return the AXError of the
+// call (kAXErrorSuccess is 0). The animator owns its own retained handle, so a history
+// window can close while an animation runs.
+static AXError rgCopyAXValue(AXUIElementRef el, CFStringRef attr, AXValueType type, void *out) {
+    CFTypeRef raw = NULL;
+    AXError e = AXUIElementCopyAttributeValue(el, attr, &raw);
+    if (e != kAXErrorSuccess) return e;
+    bool ok = raw && CFGetTypeID(raw) == AXValueGetTypeID() && AXValueGetValue((AXValueRef)raw, type, out);
+    if (raw) CFRelease(raw);
+    return ok ? kAXErrorSuccess : kAXErrorFailure;
+}
+
+int rg_window_position_read(void *handle, double *x, double *y) {
+    @autoreleasepool {
+        if (!handle || !x || !y) return kAXErrorIllegalArgument;
+        CGPoint p = CGPointZero;
+        AXError e = rgCopyAXValue((__bridge AXUIElementRef)handle, kAXPositionAttribute, kAXValueCGPointType, &p);
+        *x = p.x; *y = p.y;
+        return e;
+    }
+}
+
+int rg_window_size_read(void *handle, double *w, double *h) {
+    @autoreleasepool {
+        if (!handle || !w || !h) return kAXErrorIllegalArgument;
+        CGSize s = CGSizeZero;
+        AXError e = rgCopyAXValue((__bridge AXUIElementRef)handle, kAXSizeAttribute, kAXValueCGSizeType, &s);
+        *w = s.width; *h = s.height;
+        return e;
+    }
+}
+
+// rg_window_geometry_read reads the position and size in one multiple-attribute call,
+// and falls back to two reads when that call does not return both values.
+int rg_window_geometry_read(void *handle, RGRect *out) {
+    @autoreleasepool {
+        if (!handle || !out) return kAXErrorIllegalArgument;
+        AXUIElementRef win = (__bridge AXUIElementRef)handle;
+        CFArrayRef values = NULL;
+        NSArray *keys = @[(__bridge NSString *)kAXPositionAttribute, (__bridge NSString *)kAXSizeAttribute];
+        CGPoint p = CGPointZero; CGSize s = CGSizeZero;
+        bool got = AXUIElementCopyMultipleAttributeValues(win, (__bridge CFArrayRef)keys, 0, &values) == kAXErrorSuccess
+            && values && CFArrayGetCount(values) == 2;
+        if (got) {
+            CFTypeRef pv = CFArrayGetValueAtIndex(values, 0), sv = CFArrayGetValueAtIndex(values, 1);
+            got = pv && sv && CFGetTypeID(pv) == AXValueGetTypeID() && CFGetTypeID(sv) == AXValueGetTypeID()
+                && AXValueGetValue((AXValueRef)pv, kAXValueCGPointType, &p)
+                && AXValueGetValue((AXValueRef)sv, kAXValueCGSizeType, &s);
+        }
+        if (values) CFRelease(values);
+        if (!got) {
+            AXError e = rgCopyAXValue(win, kAXPositionAttribute, kAXValueCGPointType, &p);
+            if (e != kAXErrorSuccess) return e;
+            e = rgCopyAXValue(win, kAXSizeAttribute, kAXValueCGSizeType, &s);
+            if (e != kAXErrorSuccess) return e;
+        }
+        *out = (RGRect){p.x, p.y, s.width, s.height};
+        return kAXErrorSuccess;
+    }
+}
+
+int rg_window_write_position(void *handle, double x, double y) {
+    @autoreleasepool {
+        if (!handle) return kAXErrorIllegalArgument;
+        CGPoint p = CGPointMake(x, y);
+        return put((__bridge AXUIElementRef)handle, kAXPositionAttribute, kAXValueCGPointType, &p);
+    }
+}
+
+int rg_window_write_size(void *handle, double w, double h) {
+    @autoreleasepool {
+        if (!handle) return kAXErrorIllegalArgument;
+        CGSize s = CGSizeMake(w, h);
+        return put((__bridge AXUIElementRef)handle, kAXSizeAttribute, kAXValueCGSizeType, &s);
+    }
+}
+
+// rg_window_fullscreen_read writes AXFullScreen. It returns the AXError of the read, and
+// the value is false unless the read succeeds with a boolean.
+int rg_window_fullscreen_read(void *handle, bool *fullScreen) {
+    @autoreleasepool {
+        if (!handle || !fullScreen) return kAXErrorIllegalArgument;
+        *fullScreen = false;
+        CFTypeRef raw = NULL;
+        AXError e = AXUIElementCopyAttributeValue((__bridge AXUIElementRef)handle, CFSTR("AXFullScreen"), &raw);
+        if (e != kAXErrorSuccess) return e;
+        if (raw && CFGetTypeID(raw) == CFBooleanGetTypeID()) *fullScreen = CFBooleanGetValue((CFBooleanRef)raw);
+        if (raw) CFRelease(raw);
+        return kAXErrorSuccess;
+    }
+}
+
+void rg_window_set_timeout(void *handle, double seconds) {
+    if (handle) AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)handle, (float)seconds);
+}
+
+// rg_window_adjust_begin starts the Enhanced UI bracket of an animation (upstream
+// beginAnimatedAdjustment) for the window's application, and returns the scope that
+// rg_window_adjust_end closes. It returns NULL when the scope cannot be allocated.
+void *rg_window_adjust_begin(void *handle, bool restoreAfter) {
+    if (!handle) return NULL;
+    rgEnhancedUIScope *scope = calloc(1, sizeof(*scope));
+    if (!scope) return NULL;
+    rgEnhancedUIBegin((__bridge AXUIElementRef)handle, restoreAfter, scope);
+    return scope;
+}
+
+void rg_window_adjust_end(void *scope) {
+    if (!scope) return;
+    rgEnhancedUIEnd((rgEnhancedUIScope *)scope);
+    free(scope);
+}
+
+// rg_reduce_motion_enabled reports the Reduce Motion display setting.
+bool rg_reduce_motion_enabled(void) {
+    @autoreleasepool { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion; }
+}
+
 // rg_builtin_assistive_enabled reports 1 when VoiceOver or Switch Control is enabled.
 int rg_builtin_assistive_enabled(void) {
     @autoreleasepool {
