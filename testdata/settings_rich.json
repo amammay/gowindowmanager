@@ -62,5 +62,8 @@
     "left": {"compound": "portrait-thirds-side"},
     "right": {"compound": "portrait-thirds-side"},
     "bottom": {"action": "maximize"}
-  }
+  },
+  "footprintAlpha": 0.25,
+  "footprintBorderWidth": 4.5,
+  "footprintColor": {"red": 0.1, "green": 0.5, "blue": 0.9, "alpha": 1}
 }

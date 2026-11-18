@@ -165,10 +165,11 @@ int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char 
 // released with rg_focused_close.
 void *rg_focused_retain(void *handle);
 // Drag-snap preview footprint. rg_footprint_show orders a borderless, non-activating
-// panel over the flipped, top-left-origin rectangle (x, y, w, h) at the window alpha
-// and with the border width, creating the panel on first use. rg_footprint_hide
-// orders it out and is safe when it is not shown. rg_footprint_close removes the
-// panel. Every call runs on the main thread.
-void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth);
+// panel over the flipped, top-left-origin rectangle (x, y, w, h) at the window alpha,
+// with the border width and the fill color (r, g, b, a), creating the panel on first
+// use. rg_footprint_hide orders it out and is safe when it is not shown.
+// rg_footprint_close removes the panel. Every call runs on the main thread.
+void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth,
+                       double r, double g, double b, double a);
 void rg_footprint_hide(void);
 void rg_footprint_close(void);

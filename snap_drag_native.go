@@ -25,8 +25,8 @@ import (
 // snapPreviewRect, which uses the same display steps as the commit.
 //
 // Not ported in this slice, each with a TODO where the code would sit:
-//   - the footprint settings (footprintAlpha, footprintBorderWidth) and the blur,
-//     animation and fade of upstream's footprint;
+//   - the blur, animation, fade and blurAppearance of upstream's footprint, which
+//     the footprint settings reach only without blur;
 //   - the fullscreen gate, which stays inactive;
 //   - upstream's fullIgnoreBundleIds;
 //   - the event window ID lookup. The window is found by the point, as the title
@@ -115,22 +115,45 @@ func (a *snapDragWindowAdapter) transfer() historyWindow {
 // fake. The native implementation is in native_darwin.go, and native_other.go has
 // a stub.
 type snapFootprintNative interface {
-	// Show orders the overlay in over the flipped, top-left-origin frame, at the
-	// window alpha, with a border of borderWidth. It replaces any frame shown.
-	Show(frame Rect, alpha, borderWidth float64)
+	// Show orders the overlay in over the flipped, top-left-origin frame, with the
+	// style. It replaces any frame shown.
+	Show(frame Rect, style snapFootprintStyle)
 	// Hide orders the overlay out. It is safe when the overlay is not shown.
 	Hide()
 	// Close removes the overlay. A later Show creates it again.
 	Close()
 }
 
-// Footprint style values, the upstream defaults for a footprint without blur:
-// effectiveFootprintAlpha(usesBlur: false) is 0.3 and footprintBorderWidth is 2.
-// TODO: read footprintAlpha and footprintBorderWidth from the settings.
-const (
-	snapFootprintAlpha       = 0.3
-	snapFootprintBorderWidth = 2.0
-)
+// snapFootprintStyle is the non-blur appearance of the overlay, from the
+// footprint settings. Alpha is the window alpha, and BorderWidth the border.
+// Fill is the fill color's components, with its alpha set to the tint upstream
+// uses without blur, which is 1, so the fill's own alpha has no effect.
+type snapFootprintStyle struct {
+	Alpha       float64
+	BorderWidth float64
+	Fill        snapFootprintColor
+}
+
+// snapFootprintColor is a fill in red, green, blue and alpha, each from 0 to 1.
+type snapFootprintColor struct {
+	Red, Green, Blue, Alpha float64
+}
+
+// snapFootprintStyleFor returns the non-blur style of the settings. An unset
+// footprint color is black, as upstream fills it.
+func snapFootprintStyleFor(s SettingsSnapshot) snapFootprintStyle {
+	style := snapFootprintStyle{
+		Alpha:       s.FootprintAlpha,
+		BorderWidth: s.FootprintBorderWidth,
+		Fill:        snapFootprintColor{Alpha: 1},
+	}
+	if s.FootprintColor != nil {
+		style.Fill.Red = s.FootprintColor.Red
+		style.Fill.Green = s.FootprintColor.Green
+		style.Fill.Blue = s.FootprintColor.Blue
+	}
+	return style
+}
 
 // snapDragController runs drag snapping for one listener session. It starts the
 // native tap while windowSnapping is on, and it feeds the queued events to the
@@ -156,18 +179,21 @@ type snapDragController struct {
 	// ordered in, so that a hide with nothing shown makes no native call.
 	footprint      snapFootprintNative
 	footprintShown bool
+	// footprintStyle is the style of the next show, from the latest Sync.
+	footprintStyle snapFootprintStyle
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
 // identifier of the frontmost application, and it may be nil.
 func newSnapDragController(native snapTapNative, session *actionSession, frontmost func() (string, bool), logf func(format string, args ...any)) *snapDragController {
 	c := &snapDragController{
-		native:    native,
-		session:   session,
-		frontmost: frontmost,
-		logf:      logf,
-		opts:      defaultSnapAreaOptions(),
-		footprint: newSnapFootprintNative(),
+		native:         native,
+		session:        session,
+		frontmost:      frontmost,
+		logf:           logf,
+		opts:           defaultSnapAreaOptions(),
+		footprint:      newSnapFootprintNative(),
+		footprintStyle: snapFootprintStyleFor(DefaultSettings()),
 	}
 	c.machine = newSnapDragMachine(snapDragConfig{}, snapDragDeps{
 		Native:  snapDragEnv{c: c},
@@ -185,6 +211,7 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 	c.machine.SetConfig(snapDragConfigFrom(s))
 	c.opts = snapAreaOptionsFor(s)
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
+	c.footprintStyle = snapFootprintStyleFor(s)
 	if !s.WindowSnapping {
 		c.Stop()
 		return nil
@@ -492,7 +519,7 @@ func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, curren
 		c.HidePreview()
 		return
 	}
-	c.footprint.Show(target, snapFootprintAlpha, snapFootprintBorderWidth)
+	c.footprint.Show(target, c.footprintStyle)
 	c.footprintShown = true
 }
 

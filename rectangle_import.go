@@ -73,6 +73,10 @@ const (
 	// upstream [Directional: SnapAreaConfig] as alternating keys and values. An
 	// absent or null member is Rectangle's unset value and keeps the default.
 	rectSnapAreas
+	// rectFootprintColor reads the "string" member, which holds the JSON text of
+	// an upstream CodableColor: red, green and blue, with alpha optional and 1 when
+	// absent. An absent or null member is Rectangle's unset value and keeps black.
+	rectFootprintColor
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -167,6 +171,9 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"ignoreDragSnapToo":           rectOptionalBool,
 	"landscapeSnapAreas":          rectSnapAreas,
 	"portraitSnapAreas":           rectSnapAreas,
+	"footprintAlpha":              rectDouble,
+	"footprintBorderWidth":        rectFloat,
+	"footprintColor":              rectFootprintColor,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -438,6 +445,16 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, err
 		}
 		return json.Marshal(doc)
+	case rectFootprintColor:
+		raw, ok := rectangleMember(value, "string")
+		if !ok {
+			return nil, nil // Rectangle stores no value, so black applies.
+		}
+		var encoded string
+		if err := json.Unmarshal(raw, &encoded); err != nil {
+			return nil, fmt.Errorf("string member is not a string: %w", err)
+		}
+		return rectangleFootprintColorDocument(encoded)
 	case rectNewWindowAction:
 		raw, err := rectangleRequired(value, "string")
 		if err != nil {
@@ -457,6 +474,30 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 		return json.Marshal(name)
 	}
 	return nil, fmt.Errorf("no conversion defined")
+}
+
+// rectangleFootprintColorDocument converts the JSON text of an upstream
+// CodableColor into this project's footprintColor object. Alpha is optional and
+// is 1 when absent, as CodableColor's nil alpha is. The components are checked
+// by the settings decoder.
+func rectangleFootprintColorDocument(encoded string) (json.RawMessage, error) {
+	var members struct {
+		Red   *float64 `json:"red"`
+		Green *float64 `json:"green"`
+		Blue  *float64 `json:"blue"`
+		Alpha *float64 `json:"alpha"`
+	}
+	if err := json.Unmarshal([]byte(encoded), &members); err != nil {
+		return nil, fmt.Errorf("string member must hold a JSON color object: %w", err)
+	}
+	if members.Red == nil || members.Green == nil || members.Blue == nil {
+		return nil, fmt.Errorf("string member must hold red, green and blue components")
+	}
+	alpha := 1.0
+	if members.Alpha != nil {
+		alpha = *members.Alpha
+	}
+	return json.Marshal(footprintColor{Red: *members.Red, Green: *members.Green, Blue: *members.Blue, Alpha: alpha})
 }
 
 // validateRectangleValue checks one converted value with this project's

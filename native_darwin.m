@@ -1636,10 +1636,10 @@ void *rg_focused_retain(void *handle) {
 }
 
 // Drag-snap preview footprint. This is a port of upstream FootprintWindow without
-// blur, animation, fade, or the footprint settings: a borderless, non-activating
-// panel with a black layer and a light gray border. The panel is created on the
-// first show and kept until rg_footprint_close. Every call runs on the main
-// thread, as the rest of this file does.
+// blur, animation or fade: a borderless, non-activating panel with a light gray
+// border, filled with the color and alpha each show passes (black by default). The
+// panel is created on the first show and kept until rg_footprint_close. Every call
+// runs on the main thread, as the rest of this file does.
 //
 // Frames are in the flipped, top-left-origin space of rg_displays. The panel uses
 // Cocoa's bottom-left space, so each frame is converted with convert, which is its
@@ -1718,7 +1718,8 @@ static void footprintCreate(void) {
     footprintView = content;
 }
 
-void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth) {
+void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth,
+                       double r, double g, double b, double a) {
     @autoreleasepool {
         if (!(w > 0) || !(h > 0)) { rg_footprint_hide(); return; }
         footprintCreate();
@@ -1728,6 +1729,8 @@ void rg_footprint_show(double x, double y, double w, double h, double alpha, dou
         RGRect cocoa = convert(NSMakeRect(x, y, w, h), top);
         footprintPanel.alphaValue = alpha;
         footprintView.layer.borderWidth = borderWidth > 0 ? borderWidth : 0;
+        // NSColor(red:green:blue:alpha:) in Swift is colorWithRed:green:blue:alpha:.
+        footprintView.layer.backgroundColor = [NSColor colorWithRed:r green:g blue:b alpha:a].CGColor;
         [footprintPanel setFrame:NSMakeRect(cocoa.x, cocoa.y, cocoa.w, cocoa.h) display:YES];
         [footprintPanel orderFrontRegardless];
         [footprintPanel displayIfNeeded];

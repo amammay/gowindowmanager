@@ -100,8 +100,12 @@ type versionedSettingsDocument struct {
 	IgnoreDragSnapToo                bool                    `json:"ignoreDragSnapToo"`
 	// The snap-area maps are omitted when unconfigured. A configured empty map is
 	// written as {}, which Go's omitempty would drop, so they are raw JSON.
-	LandscapeSnapAreas json.RawMessage `json:"landscapeSnapAreas,omitempty"`
-	PortraitSnapAreas  json.RawMessage `json:"portraitSnapAreas,omitempty"`
+	LandscapeSnapAreas   json.RawMessage `json:"landscapeSnapAreas,omitempty"`
+	PortraitSnapAreas    json.RawMessage `json:"portraitSnapAreas,omitempty"`
+	FootprintAlpha       float64         `json:"footprintAlpha"`
+	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
+	// The footprint color is omitted when unset, since upstream stores no value.
+	FootprintColor *footprintColor `json:"footprintColor,omitempty"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -208,6 +212,9 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		IgnoreDragSnapToo:                valid.IgnoreDragSnapToo,
 		LandscapeSnapAreas:               landscapeSnapAreas,
 		PortraitSnapAreas:                portraitSnapAreas,
+		FootprintAlpha:                   valid.FootprintAlpha,
+		FootprintBorderWidth:             valid.FootprintBorderWidth,
+		FootprintColor:                   valid.FootprintColor,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

@@ -70,6 +70,15 @@
     "doubleClickToolBarIgnoredApps": {
       "string": "[\"epp.package.java\"]"
     },
+    "footprintAlpha": {
+      "double": 0.25
+    },
+    "footprintBorderWidth": {
+      "float": 4.5
+    },
+    "footprintColor": {
+      "string": "{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":1}"
+    },
     "gapSize": {
       "float": 10
     },

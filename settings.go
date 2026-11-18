@@ -318,7 +318,34 @@ type SettingsSnapshot struct {
 	// map means nothing snaps. They are versioned-only.
 	LandscapeSnapAreas map[directional]snapAreaConfig `json:"landscapeSnapAreas"`
 	PortraitSnapAreas  map[directional]snapAreaConfig `json:"portraitSnapAreas"`
+	// FootprintAlpha, FootprintBorderWidth and FootprintColor are upstream's
+	// footprintAlpha, footprintBorderWidth and footprintColor, which style the
+	// drag-snap preview without blur. FootprintAlpha is the window alpha, from 0
+	// to 1, and defaults to 0.3, the effective value upstream uses without blur.
+	// FootprintBorderWidth is finite and non-negative and defaults to 2. A nil
+	// FootprintColor is unset, which upstream fills black. The fill's own alpha is
+	// not used by the non-blur fill, since upstream tints it with 1. They are
+	// versioned-only.
+	FootprintAlpha       float64         `json:"footprintAlpha"`
+	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
+	FootprintColor       *footprintColor `json:"footprintColor"`
 }
+
+// footprintColor is upstream's CodableColor: the fill's red, green, blue and
+// alpha components, each from 0 to 1.
+type footprintColor struct {
+	Red   float64 `json:"red"`
+	Green float64 `json:"green"`
+	Blue  float64 `json:"blue"`
+	Alpha float64 `json:"alpha"`
+}
+
+// Upstream's footprint defaults without blur, from Config/Defaults.swift:
+// effectiveFootprintAlpha(usesBlur: false) and footprintBorderWidth.
+const (
+	defaultFootprintAlpha       = 0.3
+	defaultFootprintBorderWidth = 2
+)
 
 // defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
 const defaultTodoSidebarWidth = 400
@@ -379,6 +406,8 @@ func DefaultSettings() SettingsSnapshot {
 		UnsnapRestore:                   true,
 		UnsnapRestoreFromSizeChange:     true,
 		IgnoreDragSnapToo:               true,
+		FootprintAlpha:                  defaultFootprintAlpha,
+		FootprintBorderWidth:            defaultFootprintBorderWidth,
 	}
 }
 
@@ -474,6 +503,9 @@ type settingsDocument struct {
 	IgnoreDragSnapToo                json.RawMessage `json:"ignoreDragSnapToo"`
 	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
+	FootprintAlpha                   json.RawMessage `json:"footprintAlpha"`
+	FootprintBorderWidth             json.RawMessage `json:"footprintBorderWidth"`
+	FootprintColor                   json.RawMessage `json:"footprintColor"`
 }
 
 type legacySettingsValues struct {
@@ -1020,6 +1052,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", doc.CornerSnapAreaSize, &settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", doc.ShortEdgeSnapAreaSize, &settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", doc.SnapBeforeReachingEdges, &settings.SnapBeforeReachingEdges},
+		{"footprintAlpha", doc.FootprintAlpha, &settings.FootprintAlpha},
+		{"footprintBorderWidth", doc.FootprintBorderWidth, &settings.FootprintBorderWidth},
 	} {
 		if len(number.raw) > 0 {
 			value, err := decodeNumber(number.name, number.raw)
@@ -1062,7 +1096,55 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			*area.field = value
 		}
 	}
+	if len(doc.FootprintColor) > 0 {
+		color, err := decodeFootprintColor("footprintColor", doc.FootprintColor)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.FootprintColor = color
+	}
 	return validateSettings(settings)
+}
+
+// decodeFootprintColor requires an object with red, green, blue and alpha, each
+// a number, and no other member. Explicit null is rejected, and omitting the key
+// leaves the footprint color unset. Ranges are checked by validateSettings.
+func decodeFootprintColor(name string, raw json.RawMessage) (*footprintColor, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, fmt.Errorf("%s must be an object", name)
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil || members == nil {
+		return nil, fmt.Errorf("%s must be an object with red, green, blue and alpha", name)
+	}
+	for _, key := range sortedRawKeys(members) {
+		switch key {
+		case "red", "green", "blue", "alpha":
+		default:
+			return nil, fmt.Errorf("%s: %q is not a color component; use red, green, blue and alpha", name, key)
+		}
+	}
+	var color footprintColor
+	for _, component := range []struct {
+		name  string
+		field *float64
+	}{
+		{"red", &color.Red},
+		{"green", &color.Green},
+		{"blue", &color.Blue},
+		{"alpha", &color.Alpha},
+	} {
+		member, ok := members[component.name]
+		if !ok {
+			return nil, fmt.Errorf("%s.%s is required", name, component.name)
+		}
+		value, err := decodeNumber(name+"."+component.name, member)
+		if err != nil {
+			return nil, err
+		}
+		*component.field = value
+	}
+	return &color, nil
 }
 
 // decodeBundleIDList requires a JSON array of strings. Explicit null is rejected;
@@ -1315,12 +1397,32 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", settings.SnapBeforeReachingEdges},
+		{"footprintBorderWidth", settings.FootprintBorderWidth},
 	} {
 		if math.IsNaN(length.value) || math.IsInf(length.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", length.name)
 		}
 		if length.value < 0 {
 			return SettingsSnapshot{}, fmt.Errorf("%s must not be negative", length.name)
+		}
+	}
+	// NaN fails both comparisons, so it is rejected with the out-of-range values.
+	if !(settings.FootprintAlpha >= 0 && settings.FootprintAlpha <= 1) {
+		return SettingsSnapshot{}, fmt.Errorf("footprintAlpha must be a number from 0 to 1; got %v", settings.FootprintAlpha)
+	}
+	if settings.FootprintColor != nil {
+		for _, component := range []struct {
+			name  string
+			value float64
+		}{
+			{"red", settings.FootprintColor.Red},
+			{"green", settings.FootprintColor.Green},
+			{"blue", settings.FootprintColor.Blue},
+			{"alpha", settings.FootprintColor.Alpha},
+		} {
+			if !(component.value >= 0 && component.value <= 1) {
+				return SettingsSnapshot{}, fmt.Errorf("footprintColor.%s must be a number from 0 to 1; got %v", component.name, component.value)
+			}
 		}
 	}
 	// Only the twelve snap areas named by snapAreaOption may be ignored.

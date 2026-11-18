@@ -144,9 +144,9 @@ type unavailableSnapFootprint struct{}
 
 func newSnapFootprintNative() snapFootprintNative { return unavailableSnapFootprint{} }
 
-func (unavailableSnapFootprint) Show(Rect, float64, float64) {}
-func (unavailableSnapFootprint) Hide()                       {}
-func (unavailableSnapFootprint) Close()                      {}
+func (unavailableSnapFootprint) Show(Rect, snapFootprintStyle) {}
+func (unavailableSnapFootprint) Hide()                         {}
+func (unavailableSnapFootprint) Close()                        {}
 
 // unavailableSnapTap reports that drag snapping needs the native tap, so the
 // listener never acts on a drag.

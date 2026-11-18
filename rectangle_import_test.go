@@ -141,7 +141,9 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "shortcuts.Control+Option+Up", "imported as top-half"},
 		{importNoteUnsupported, "defaults.alternateDefaultShortcuts", rectangleNotImportedKeys["alternateDefaultShortcuts"]},
 		{importNoteUnsupported, "defaults.cycleSizesIsChanged", rectangleNotImportedKeys["cycleSizesIsChanged"]},
-		{importNoteUnsupported, "defaults.footprintAlpha", "no equivalent in this project"},
+		{importNoteImported, "defaults.footprintAlpha", "imported as 0.5"},
+		{importNoteImported, "defaults.footprintBorderWidth", "imported as 3"},
+		{importNoteImported, "defaults.footprintColor", `imported as {"red":0.2,"green":0.4,"blue":0.6,"alpha":1}`},
 		{importNoteUnsupported, "defaults.hideMenubarIcon", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.installVersion", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.lastVersion", "no equivalent in this project"},
@@ -602,6 +604,8 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 			return rectDisabledApps
 		case strings.HasPrefix(typ, "JSONDefault<[Directional:SnapAreaConfig]>"):
 			return rectSnapAreas
+		case strings.HasPrefix(typ, "JSONDefault<CodableColor>"):
+			return rectFootprintColor
 		}
 		return 0
 	}
@@ -852,5 +856,60 @@ func TestRectangleImportSnapping(t *testing.T) {
 	}
 	if settings.IgnoredSnapAreas != 0 || settings.SnapModifiers != 0 || settings.CornerSnapAreaSize != defaults.CornerSnapAreaSize || settings.ShortEdgeSnapAreaSize != defaults.ShortEdgeSnapAreaSize {
 		t.Fatalf("rejected snapping values must keep defaults: %+v", settings)
+	}
+}
+
+func TestRectangleImportFootprint(t *testing.T) {
+	defaults := DefaultSettings()
+	settings, notes := importRectangleString(t, rectangleExport("", `
+		"footprintAlpha":{"double":0.5},
+		"footprintBorderWidth":{"float":0},
+		"footprintColor":{"string":"{\"red\":1,\"green\":0.5,\"blue\":0}"}`))
+	if settings.FootprintAlpha != 0.5 || settings.FootprintBorderWidth != 0 ||
+		settings.FootprintColor == nil || *settings.FootprintColor != (footprintColor{Red: 1, Green: 0.5, Blue: 0, Alpha: 1}) {
+		t.Fatalf("footprint values not imported: %+v", settings)
+	}
+	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor"} {
+		if _, ok := findRectangleNote(notes, importNoteImported, "defaults."+key); !ok {
+			t.Fatalf("%s: expected an imported note, got %+v", key, notes)
+		}
+	}
+
+	// An unset color keeps black, without a note, and absent keys keep their defaults.
+	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":null}`))
+	if settings.FootprintColor != nil || settings.FootprintAlpha != defaults.FootprintAlpha || settings.FootprintBorderWidth != defaults.FootprintBorderWidth {
+		t.Fatalf("unset footprint color must keep black and the defaults: %+v", settings)
+	}
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); ok {
+		t.Fatalf("unset footprint color should not be skipped: %+v", notes)
+	}
+
+	// Values outside the settings rules are skipped and keep the default.
+	settings, notes = importRectangleString(t, rectangleExport("", `
+		"footprintAlpha":{"double":1.5},
+		"footprintBorderWidth":{"float":-1},
+		"footprintColor":{"string":"{\"red\":2,\"green\":0,\"blue\":0}"}`))
+	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor"} {
+		if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key); !ok {
+			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
+		}
+	}
+	if settings.FootprintAlpha != defaults.FootprintAlpha || settings.FootprintBorderWidth != defaults.FootprintBorderWidth || settings.FootprintColor != nil {
+		t.Fatalf("rejected footprint values must keep defaults: %+v", settings)
+	}
+
+	// CodableColor's alpha is optional and is 1 when absent. A color without
+	// red, green or blue, or one that is not JSON, is skipped.
+	settings, _ = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"{\"red\":0.3,\"green\":0.3,\"blue\":0.3}"}`))
+	if settings.FootprintColor == nil || settings.FootprintColor.Alpha != 1 {
+		t.Fatalf("absent alpha must import as 1: %+v", settings.FootprintColor)
+	}
+	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"{\"red\":0.3,\"green\":0.3}"}`))
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
+		t.Fatalf("a color without blue must be skipped: %+v %+v", settings.FootprintColor, notes)
+	}
+	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"not json"}`))
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
+		t.Fatalf("a color that is not JSON must be skipped: %+v %+v", settings.FootprintColor, notes)
 	}
 }
