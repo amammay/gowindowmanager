@@ -136,7 +136,7 @@ func gapClassByName() map[string]gapClassName {
 	}
 	add(gapClassNone,
 		"tile-active-app", "cascade-active-app", "tile-all", "cascade-all", "reverse-all", "tile-rows", "tile-columns",
-		"cycle-stacked-windows", "cycle-stacked-windows-backward",
+		"cycle-stacked-windows", "cycle-stacked-windows-backward", "left-todo", "right-todo",
 		"almost-maximize", "center", "center-prominently", "specified",
 		"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height",
 		"next-display", "previous-display",

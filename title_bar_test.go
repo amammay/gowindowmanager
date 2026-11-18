@@ -115,8 +115,10 @@ func TestUpstreamWindowActionSpotChecks(t *testing.T) {
 			t.Errorf("action %q = %d, %v; want %d", c.name, raw, ok, c.raw)
 		}
 	}
-	if _, ok := titleBarActionName(68); ok {
-		t.Error("left-todo (68) has no CLI name but was mapped")
+	for raw, name := range map[int]string{68: "left-todo", 69: "right-todo"} {
+		if got, ok := titleBarActionName(raw); !ok || got != name {
+			t.Errorf("raw %d = %q, %v; want %q", raw, got, ok, name)
+		}
 	}
 	if _, ok := titleBarActionName(7); ok {
 		t.Error("raw 7 is not an upstream case but was mapped")

@@ -576,7 +576,7 @@ func rectangleActionFor(upstream string) (name string, rejectedInCycle bool, pos
 	}
 	for i, d := range catalogue {
 		if d.Name == def.Name {
-			return def.Name, def.kind == kindMultiWindow || def.kind == kindStackCycle, i, true
+			return def.Name, def.kind == kindMultiWindow || def.kind == kindStackCycle || def.kind == kindTodo, i, true
 		}
 	}
 	return "", false, 0, false

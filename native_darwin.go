@@ -464,3 +464,37 @@ func (darwinStackCycle) Raise(pid int, id stackWindowID, cyclePIDs []int) error 
 	}
 	return nil
 }
+
+// darwinTodo finds the Todo application's windows through the same Accessibility
+// enumeration the other window actions use.
+type darwinTodo struct{}
+
+func newTodoNative() todoNative { return darwinTodo{} }
+
+// TodoWindows finds the first running application with bundleID and lists its
+// windows. It returns no windows when the application is not running.
+func (darwinTodo) TodoWindows(bundleID string) ([]historyWindow, error) {
+	if bundleID == "" || len(bundleID) >= 512 {
+		return nil, fmt.Errorf("todoApplication %q is not a usable bundle identifier", bundleID)
+	}
+	var cBundle [512]C.char
+	for i := 0; i < len(bundleID); i++ {
+		cBundle[i] = C.char(bundleID[i])
+	}
+	var pid C.int
+	switch C.rg_running_app_pid(&cBundle[0], &pid) {
+	case 1:
+	case 0:
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("todo application %s could not be looked up", bundleID)
+	}
+	app := &focusedWindow{processID: int(pid), bundleID: bundleID, bundleIDAvailable: true}
+	return app.ApplicationWindows()
+}
+
+// WindowID returns the CGWindowID of an Accessibility window, as the stacked-window
+// cycle reads it.
+func (darwinTodo) WindowID(w historyWindow) (stackWindowID, error) {
+	return darwinStackCycle{}.WindowID(w)
+}

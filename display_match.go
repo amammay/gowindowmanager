@@ -46,7 +46,7 @@ func replayableLastAction(state *historyState) (ActionDefinition, bool) {
 		return ActionDefinition{}, false
 	}
 	last, ok := LookupAction(state.lastAction)
-	if !ok || !cycleMonitorEligible(last) || last.kind == kindMove || last.kind == kindMultiWindow || last.kind == kindStackCycle {
+	if !ok || !cycleMonitorEligible(last) || last.kind == kindMove || last.kind == kindMultiWindow || last.kind == kindStackCycle || last.kind == kindTodo {
 		return ActionDefinition{}, false
 	}
 	return last, true

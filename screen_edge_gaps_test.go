@@ -581,3 +581,106 @@ func TestNotchAndMenuBarEncodeRoundTrip(t *testing.T) {
 		t.Fatalf("default round trip = TopNotch %v IgnoreMenuBar %v", defaults.ScreenEdgeGapTopNotch, defaults.IgnoreMenuBar)
 	}
 }
+
+func todoReservationGaps(display int, width float64, unit todoWidthUnit, side todoSide) screenEdgeGaps {
+	return screenEdgeGaps{TopNotch: -1, Todo: todoReservation{Active: true, Display: display, Width: width, Unit: unit, Side: side}}
+}
+
+func TestTodoReservationNarrowsRightSide(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 400, todoWidthPixels, todoSideRight))
+	if got[0].Visible != (Rect{0, 0, 600, 800}) {
+		t.Fatalf("Visible = %+v; want the left 600 points", got[0].Visible)
+	}
+	if got[0].Frame != displays[0].Frame {
+		t.Fatalf("Frame changed to %+v", got[0].Frame)
+	}
+}
+
+func TestTodoReservationNarrowsLeftSide(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 400, todoWidthPixels, todoSideLeft))
+	if got[0].Visible != (Rect{400, 0, 600, 800}) {
+		t.Fatalf("Visible = %+v; want the right 600 points", got[0].Visible)
+	}
+}
+
+func TestTodoReservationPercentAndFractionWidths(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	percent := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 25, todoWidthPercent, todoSideRight))
+	if percent[0].Visible.Width != 750 {
+		t.Fatalf("25 percent reserved width = %v; want 750", percent[0].Visible.Width)
+	}
+	fraction := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 0.2, todoWidthPixels, todoSideRight))
+	if fraction[0].Visible.Width != 800 {
+		t.Fatalf("0.2 fraction reserved width = %v; want 800", fraction[0].Visible.Width)
+	}
+}
+
+func TestTodoReservationOnlyOnItsDisplay(t *testing.T) {
+	displays := []Display{
+		{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+	}
+	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(1, 400, todoWidthPixels, todoSideRight))
+	if got[0].Visible != displays[0].Visible {
+		t.Fatalf("display 0 changed to %+v", got[0].Visible)
+	}
+	if got[1].Visible != (Rect{1000, 0, 600, 800}) {
+		t.Fatalf("display 1 Visible = %+v", got[1].Visible)
+	}
+}
+
+func TestTodoReservationRunsBeforeGapsOnSameDisplay(t *testing.T) {
+	// The sidebar width is 10 percent of the usable width at its step. Reserving
+	// first gives 100 of 1000 points; gaps first would give 93 of 930.
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	g := todoReservationGaps(0, 10, todoWidthPercent, todoSideRight)
+	g.Left, g.Right = 30, 40
+	got := applyScreenEdgeGaps(displays, 0, g)
+	if got[0].Visible != (Rect{30, 0, 830, 800}) {
+		t.Fatalf("Visible = %+v; want {30 0 830 800}", got[0].Visible)
+	}
+}
+
+func TestTodoReservationIgnoresMainScreenOnly(t *testing.T) {
+	displays := []Display{
+		{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}},
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
+	}
+	g := todoReservationGaps(1, 400, todoWidthPixels, todoSideRight)
+	g.Left = 30
+	g.MainScreenOnly = true
+	got := applyScreenEdgeGaps(displays, 0, g)
+	if got[1].Visible != (Rect{1000, 0, 600, 800}) {
+		t.Fatalf("secondary display with MainScreenOnly = %+v; want the reservation alone", got[1].Visible)
+	}
+	if got[0].Visible != (Rect{30, 0, 970, 800}) {
+		t.Fatalf("primary display = %+v; want the left gap alone", got[0].Visible)
+	}
+}
+
+func TestTodoReservationInactiveAndNotZero(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	inactive := screenEdgeGaps{TopNotch: -1, Todo: todoReservation{Display: 0, Width: 400, Side: todoSideRight}}
+	if got := applyScreenEdgeGaps(displays, 0, inactive); &got[0] != &displays[0] {
+		t.Fatal("inactive reservation did not return the input slice")
+	}
+	active := todoReservationGaps(0, 400, todoWidthPixels, todoSideRight)
+	if active.isZero() {
+		t.Fatal("active reservation reported as zero")
+	}
+	if got := applyScreenEdgeGaps(displays, 0, active); &got[0] == &displays[0] {
+		t.Fatal("active reservation returned the input backing array")
+	}
+}
+
+func TestTodoReservationOutOfRangeDisplayIsIgnored(t *testing.T) {
+	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
+	for _, index := range []int{-1, 1} {
+		got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(index, 400, todoWidthPixels, todoSideRight))
+		if got[0].Visible != displays[0].Visible {
+			t.Fatalf("display %d reservation changed display 0 to %+v", index, got[0].Visible)
+		}
+	}
+}

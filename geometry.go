@@ -48,6 +48,9 @@ const (
 	// kindStackCycle is a stacked-window cycle (cycle-stacked-windows). It raises
 	// windows of another stack and is never a placement.
 	kindStackCycle
+	// kindTodo is a Todo reflow (left-todo, right-todo). It moves the Todo window
+	// and the windows on its display, and is never a placement.
+	kindTodo
 )
 
 type ActionDefinition struct {
@@ -79,6 +82,8 @@ func makeActionDefinitions() []ActionDefinition {
 		{Name: "tile-columns", kind: kindMultiWindow},
 		{Name: "cycle-stacked-windows", kind: kindStackCycle, direction: "forward"},
 		{Name: "cycle-stacked-windows-backward", kind: kindStackCycle, direction: "backward"},
+		{Name: "left-todo", kind: kindTodo},
+		{Name: "right-todo", kind: kindTodo},
 		{Name: "maximize", Aliases: []string{"max"}, kind: kindMax},
 		{Name: "left-half", Aliases: []string{"left"}, kind: kindHalf, direction: "left"},
 		{Name: "right-half", Aliases: []string{"right"}, kind: kindHalf, direction: "right"},
@@ -290,6 +295,9 @@ func placementWithCurrentDisplaySplit(window Rect, displays []Display, currentDi
 	}
 	if d.kind == kindStackCycle {
 		return Rect{}, fmt.Errorf("%s requires stacked-window execution", d.Name)
+	}
+	if d.kind == kindTodo {
+		return Rect{}, fmt.Errorf("%s requires Todo reflow execution", d.Name)
 	}
 	if len(displays) == 0 {
 		return Rect{}, errNoDisplays

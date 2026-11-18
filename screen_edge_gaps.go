@@ -21,6 +21,21 @@ type screenEdgeGaps struct {
 	// when combinedDisplayMode is on and the displays do not have separate
 	// Spaces; see combinedDisplaysActive.
 	CombinedDisplays bool
+	// Todo reserves the Todo sidebar on one display; see todoReservation.
+	Todo todoReservation
+}
+
+// todoReservation is the Todo sidebar's share of a display's usable frame. When
+// Active, the usable frame of display index Display is narrowed by the sidebar
+// before the edge gaps apply, as upstream's adjustedVisibleFrame does for the
+// Todo window's screen. It is not limited by MainScreenOnly. Only the Todo
+// reflow sets it; the placements leave it inactive.
+type todoReservation struct {
+	Active  bool
+	Display int
+	Width   float64
+	Unit    todoWidthUnit
+	Side    todoSide
 }
 
 // screensHaveSeparateSpacesFunc reports whether macOS gives each display its
@@ -40,9 +55,9 @@ const minimumGappedVisibleSize = 1.0
 
 // isZero reports whether the gaps leave every display unchanged: no edge
 // carries a non-zero gap, no notch gap is set, the menu bar is not ignored and
-// the displays are not combined.
+// the displays are not combined and no Todo sidebar is reserved.
 func (g screenEdgeGaps) isZero() bool {
-	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar && !g.CombinedDisplays
+	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar && !g.CombinedDisplays && !g.Todo.Active
 }
 
 // screenEdgeGapsFromSettings projects the validated settings into gaps.
@@ -92,8 +107,10 @@ func ignoreMenuBarVisible(d Display) Rect {
 //
 // CombinedDisplays runs first when there are at least two displays: every usable
 // frame becomes the union of all of them. IgnoreMenuBar runs next, on every
-// display. Then, for each display the gaps apply to (all of them, or only the
-// primary display when g.MainScreenOnly is set), the top inset is g.TopNotch instead of g.Top when the display has a
+// display. An active Todo reservation then narrows the usable frame of its
+// display, and it is not limited by MainScreenOnly. Then, for each display the
+// gaps apply to (all of them, or only the primary display when g.MainScreenOnly
+// is set), the top inset is g.TopNotch instead of g.Top when the display has a
 // notch (TopInset != 0) and g.TopNotch is non-negative. A display whose inset
 // width or height would fall below minimumGappedVisibleSize keeps the frame it
 // had before the gap step, which still includes any menu-bar extension.
@@ -113,6 +130,10 @@ func applyScreenEdgeGaps(displays []Display, primary int, g screenEdgeGaps) []Di
 		for i := range out {
 			out[i].Visible = ignoreMenuBarVisible(out[i])
 		}
+	}
+	if g.Todo.Active && g.Todo.Display >= 0 && g.Todo.Display < len(out) {
+		v := out[g.Todo.Display].Visible
+		out[g.Todo.Display].Visible = todoReservedVisible(v, todoSidebarWidthFor(g.Todo.Width, g.Todo.Unit, v.Width), g.Todo.Side)
 	}
 	for i := range out {
 		if g.MainScreenOnly && i != primary {
