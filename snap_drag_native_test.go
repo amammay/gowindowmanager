@@ -18,6 +18,20 @@ type fakeSnapTap struct {
 	cursor        snapPoint
 	retains       int
 	sets          []Rect
+	// fullScreen and fullFrame are the focused window's full-screen read. fullFail
+	// makes the read fail, and fullReads counts the reads.
+	fullScreen bool
+	fullFrame  Rect
+	fullFail   bool
+	fullReads  int
+}
+
+func (f *fakeSnapTap) FocusedWindowFullScreen() (bool, Rect, bool) {
+	f.fullReads++
+	if f.fullFail {
+		return false, Rect{}, false
+	}
+	return f.fullScreen, f.fullFrame, true
 }
 
 func (f *fakeSnapTap) Start() error {

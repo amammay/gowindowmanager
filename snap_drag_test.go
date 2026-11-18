@@ -611,19 +611,23 @@ func TestSnapDragAchievedSizeMismatchKeepsNativeSizeRestorePending(t *testing.T)
 	}
 
 	// The window is now 600x600, so the release is not a movement without
-	// resizing and does not look up a zone. The record is not cleared, since
-	// its finish step is not ported.
+	// resizing and does not look up a zone. Mouse-up moves the pending size to
+	// the released restore, which runs on the next poll.
 	f.send(dragUp(300, 160, 1.10))
 	f.expect(t)
-	if f.m.nativeSizeRestore == nil {
-		t.Fatalf("nativeSizeRestore cleared on release")
+	if f.m.nativeSizeRestore != nil {
+		t.Fatalf("nativeSizeRestore not cleared on release")
+	}
+	rr := f.m.releasedRestore
+	if rr == nil || rr.windowID != 7 || rr.size != (snapDragSize{Width: 800, Height: 600}) {
+		t.Fatalf("releasedRestore = %+v, want window 7 at 800x600", rr)
 	}
 
-	// The next mouse-down starts a fresh gesture and clears it.
+	// The next mouse-down starts a fresh gesture and clears the released restore.
 	f.send(dragDown(150, 110, 2.00))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.nativeSizeRestore != nil {
-		t.Fatalf("nativeSizeRestore survived a new mouse-down")
+	if f.m.releasedRestore != nil {
+		t.Fatalf("releasedRestore survived a new mouse-down")
 	}
 }
 

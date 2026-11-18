@@ -18,16 +18,24 @@ import (
 // session's history, and marks it not owned so that the controller never closes
 // it again. The history adapter never shares a handle: when a dragged window
 // needs a history entry it creates one from a second retained handle
-// (Retain), which the session owns and closes on its own. Stop releases every
-// handle the controller still holds.
+// (Retain), which the session owns and closes on its own. A size restore that
+// runs after mouse-up keeps its handle while the machine holds it in
+// releasedRestore, so the handle is closed only once RunDeferred has run, or
+// when the restore is cleared. Stop releases every handle the controller still
+// holds.
 //
 // The preview overlay is shown through snapFootprintNative. Its target comes from
 // snapPreviewRect, which uses the same display steps as the commit.
 //
+// The fullscreen gate is read at each mouse-down rather than on the window
+// notifications upstream uses, so a fullscreen change between two presses is
+// seen at the next press only. Upstream also stops listening at once when a
+// window goes fullscreen during a drag, which this port applies from the next
+// press.
+//
 // Not ported in this slice, each with a TODO where the code would sit:
 //   - the blur, animation, fade and blurAppearance of upstream's footprint, which
 //     the footprint settings reach only without blur;
-//   - the fullscreen gate, which stays inactive;
 //   - upstream's fullIgnoreBundleIds;
 //   - the event window ID lookup. The window is found by the point, as the title
 //     bar lookup does, and the event's window ID is recorded but not used.
@@ -54,6 +62,11 @@ type snapTapNative interface {
 	WindowID(w historyWindow) (uint32, bool)
 	// CurrentFrame reads the window's Accessibility frame now.
 	CurrentFrame(w historyWindow) (Rect, bool)
+	// FocusedWindowFullScreen reads whether the focused window of the frontmost
+	// application is in full screen, and its frame. ok is false when the read
+	// fails or there is no focused window; the gate then treats the window as
+	// not fullscreen.
+	FocusedWindowFullScreen() (fullScreen bool, frame Rect, ok bool)
 	// SetFrame writes the window's position when adjustPosition is set, then its size.
 	SetFrame(w historyWindow, frame Rect, adjustPosition bool) error
 	// Retain returns a second retained handle to the same window, which the
@@ -200,6 +213,7 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		History: snapDragHistoryEnv{c: c},
 		Sink:    c,
 		Resolve: c.resolve,
+		Screens: c.screenList,
 	})
 	return c
 }
@@ -246,14 +260,20 @@ func (c *snapDragController) closeFootprint() {
 	c.footprintShown = false
 }
 
-// Poll feeds the queued events to the machine. While the frontmost application
-// is one whose drag snapping is paused, the queued events are dropped and the
-// gesture is reset. Runs of consecutive dragged events are coalesced to the last
-// of each run first, so the machine sees the latest position of each run.
+// Poll feeds the queued events to the machine. It first runs the size restore
+// that the previous mouse-up recorded, so that restore runs on the next loop
+// after the release. While the frontmost application is one whose drag
+// snapping is paused, the queued events are dropped and the gesture is reset.
+// A batch with a mouse-down first refreshes the fullscreen gate, and is dropped
+// with a reset while the gate suspends listening. Runs of consecutive dragged
+// events are coalesced to the last of each run, so the machine sees the latest
+// position of each run.
 func (c *snapDragController) Poll() {
 	if !c.started {
 		return
 	}
+	c.machine.RunDeferred()
+	c.releaseUnreferenced()
 	events := c.native.Take()
 	if len(events) == 0 {
 		return
@@ -262,6 +282,14 @@ func (c *snapDragController) Poll() {
 		c.machine.Reset()
 		c.releaseUnreferenced()
 		return
+	}
+	if hasSnapDragDown(events) {
+		c.refreshFullScreenGate()
+		if c.machine.fullScreenGate.suspendsListening {
+			c.machine.Reset()
+			c.releaseUnreferenced()
+			return
+		}
 	}
 	for _, ev := range coalesceSnapDragEvents(events) {
 		c.machine.Handle(ev)
@@ -281,15 +309,63 @@ func (c *snapDragController) suppressed() bool {
 	return shortcutsSuspendedFor(bundleID, available, c.session.disabledApps)
 }
 
+// hasSnapDragDown reports whether a batch holds a mouse-down, the only event
+// that the fullscreen gate decides on.
+func hasSnapDragDown(events []snapDragEvent) bool {
+	for _, ev := range events {
+		if ev.Kind == snapDragDown {
+			return true
+		}
+	}
+	return false
+}
+
+// refreshFullScreenGate reads the focused window's fullscreen state and the
+// display frames, and gives the machine the gate. Upstream recomputes the gate
+// on space, app, session and screen notifications. Here it is read at a
+// mouse-down, which is when the gate decides.
+func (c *snapDragController) refreshFullScreenGate() {
+	fullScreen, frame, ok := c.native.FocusedWindowFullScreen()
+	fullScreen = fullScreen && ok
+	var windowFrame *Rect
+	if fullScreen {
+		windowFrame = &frame
+	}
+	var displayFrames []Rect
+	for _, screen := range c.screenList() {
+		displayFrames = append(displayFrames, screen.Frame)
+	}
+	c.machine.SetFullScreenGate(newFullScreenSnapGate(fullScreen, windowFrame, displayFrames))
+}
+
+// screenList returns the session's displays, flipped, for the size restores and
+// the fullscreen gate. It is empty when the displays cannot be read.
+func (c *snapDragController) screenList() []snapDragScreen {
+	s := c.session
+	if s.displays == nil {
+		return nil
+	}
+	ds, _, err := s.displays()
+	if err != nil {
+		return nil
+	}
+	out := make([]snapDragScreen, len(ds))
+	for i, d := range ds {
+		out[i] = snapDragScreen{Frame: d.Frame, Visible: d.Visible}
+	}
+	return out
+}
+
 // releaseUnreferenced closes the handles that the machine no longer holds and
-// forgets the handles that were transferred.
+// forgets the handles that were transferred. A handle that a pending released
+// size restore holds is kept.
 func (c *snapDragController) releaseUnreferenced() {
 	kept := c.live[:0]
 	for _, a := range c.live {
 		if !a.owned {
 			continue
 		}
-		if snapDragWindow(a) == c.machine.windowElement {
+		if c.machine.holdsWindow(a) {
 			kept = append(kept, a)
 			continue
 		}
