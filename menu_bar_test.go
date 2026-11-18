@@ -25,10 +25,28 @@ type fakeMenuBar struct {
 	states   []menuBarState
 	clicks   []menuBarClick
 	takes    int
+	// buttonClicks counts ClickButton calls, and onButtonClick runs in place of
+	// the menu when it is set, so a test can queue the clicks the menu makes.
+	buttonClicks  int
+	onButtonClick func()
+	// removed is set when the test removes the item from the menu bar, and
+	// TakeRemoved reports it once.
+	removed bool
 }
 
 func (f *fakeMenuBar) Start() error { f.starts++; return f.startErr }
 func (f *fakeMenuBar) Stop()        { f.stops++ }
+func (f *fakeMenuBar) ClickButton() {
+	f.buttonClicks++
+	if f.onButtonClick != nil {
+		f.onButtonClick()
+	}
+}
+func (f *fakeMenuBar) TakeRemoved() bool {
+	removed := f.removed
+	f.removed = false
+	return removed
+}
 func (f *fakeMenuBar) SetMenu(entries []menuEntry) {
 	f.menus = append(f.menus, entries)
 }
@@ -86,9 +104,7 @@ func newMenuRig(t *testing.T, configured bool, settings SettingsSnapshot) *menuR
 			return nil
 		}
 	}
-	if err := r.c.Start(); err != nil {
-		t.Fatal(err)
-	}
+	// Sync creates the item unless hideMenubarIcon removes it.
 	r.c.Sync(settings)
 	return r
 }
@@ -175,7 +191,7 @@ func TestExecutePassesListenOptions(t *testing.T) {
 		got = options
 		return nil
 	})
-	if err != nil || got != (listenOptions{configPath: path, menuBar: true}) {
+	if err != nil || got.configPath != path || !got.menuBar || got.relaunch == nil {
 		t.Fatalf("options=%+v err=%v", got, err)
 	}
 }

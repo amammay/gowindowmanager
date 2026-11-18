@@ -475,6 +475,22 @@ func (darwinMenuBar) SetState(state menuBarState) {
 	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents), C.bool(state.LaunchAtLogin))
 }
 
+// ClickButton opens the menu as a click on the item does, and returns when it closes.
+func (darwinMenuBar) ClickButton() { C.rg_status_click() }
+
+// TakeRemoved reports once that the user removed the item from the menu bar.
+func (darwinMenuBar) TakeRemoved() bool { return C.rg_status_take_removed() != 0 }
+
+// openFileWithDefaultApp opens path with its default application (Finder's open).
+func openFileWithDefaultApp(path string) error {
+	cPath := C.CString(path)
+	defer C.free(unsafe.Pointer(cPath))
+	if C.rg_open_file(cPath) == 0 {
+		return fmt.Errorf("could not open %s", path)
+	}
+	return nil
+}
+
 func (darwinMenuBar) Take() (menuBarClick, bool) {
 	var tag C.int
 	var bundleID [512]C.char

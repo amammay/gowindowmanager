@@ -378,6 +378,18 @@ type SettingsSnapshot struct {
 	// listener installs it at start when this is true and it is not installed, and
 	// never removes it. Upstream's default is false. It is versioned-only.
 	LaunchOnLogin bool `json:"launchOnLogin"`
+	// HideMenubarIcon hides the menu bar status item of listen --menu-bar, as
+	// upstream's hideMenubarIcon does. The key is spelled hideMenubarIcon upstream,
+	// and the item is also hidden when the user removes it from the menu bar, which
+	// writes this setting (see menu_bar.go). Upstream's default is false. It is
+	// versioned-only.
+	HideMenubarIcon bool `json:"hideMenubarIcon"`
+	// RelaunchOpensMenu makes a second launch of the app open the menu bar menu,
+	// as upstream's relaunchOpensMenu does for applicationShouldHandleReopen. With
+	// it off, the relaunch opens the --config file instead, since this port has no
+	// settings window (see relaunch.go). Upstream's default is false. It is
+	// versioned-only.
+	RelaunchOpensMenu bool `json:"relaunchOpensMenu"`
 	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
 	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
 	// unconfigured: upstream stores no value, so the default map applies after the
@@ -631,6 +643,8 @@ type settingsDocument struct {
 	ShowAllActionsInMenu         json.RawMessage `json:"showAllActionsInMenu"`
 	ShowAdditionalSizesInMenu    json.RawMessage `json:"showAdditionalSizesInMenu"`
 	LaunchOnLogin                json.RawMessage `json:"launchOnLogin"`
+	HideMenubarIcon              json.RawMessage `json:"hideMenubarIcon"`
+	RelaunchOpensMenu            json.RawMessage `json:"relaunchOpensMenu"`
 	LandscapeSnapAreas           json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas            json.RawMessage `json:"portraitSnapAreas"`
 	FootprintAlpha               json.RawMessage `json:"footprintAlpha"`
@@ -1218,6 +1232,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"showAllActionsInMenu", doc.ShowAllActionsInMenu, &settings.ShowAllActionsInMenu},
 		{"showAdditionalSizesInMenu", doc.ShowAdditionalSizesInMenu, &settings.ShowAdditionalSizesInMenu},
 		{"launchOnLogin", doc.LaunchOnLogin, &settings.LaunchOnLogin},
+		{"hideMenubarIcon", doc.HideMenubarIcon, &settings.HideMenubarIcon},
+		{"relaunchOpensMenu", doc.RelaunchOpensMenu, &settings.RelaunchOpensMenu},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)

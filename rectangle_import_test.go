@@ -145,7 +145,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "defaults.footprintAlpha", "imported as 0.5"},
 		{importNoteImported, "defaults.footprintBorderWidth", "imported as 3"},
 		{importNoteImported, "defaults.footprintColor", `imported as {"red":0.2,"green":0.4,"blue":0.6,"alpha":1}`},
-		{importNoteUnsupported, "defaults.hideMenubarIcon", "no equivalent in this project"},
+		{importNoteImported, "defaults.hideMenubarIcon", "imported as false"},
 		{importNoteUnsupported, "defaults.installVersion", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.lastVersion", "no equivalent in this project"},
 		{importNoteImported, "defaults.tileColumnsMaxWindows", "imported as 4"},

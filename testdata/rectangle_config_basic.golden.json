@@ -261,6 +261,8 @@
   "showAllActionsInMenu": false,
   "showAdditionalSizesInMenu": false,
   "launchOnLogin": true,
+  "hideMenubarIcon": false,
+  "relaunchOpensMenu": false,
   "landscapeSnapAreas": {
     "bottom": {},
     "left": {

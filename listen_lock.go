@@ -5,7 +5,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -52,7 +54,7 @@ func acquireListenLock(path string) (*listenLock, error) {
 	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		file.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, listenerRunningError(path)
+			return nil, newListenerRunningError(path)
 		}
 		return nil, fmt.Errorf("lock listener: %w", err)
 	}
@@ -69,16 +71,70 @@ func acquireListenLock(path string) (*listenLock, error) {
 	return &listenLock{file: file}, nil
 }
 
-// listenerRunningError names the holder's PID when the lock file holds a readable
-// positive PID.
-func listenerRunningError(path string) error {
-	data, err := os.ReadFile(path)
-	if err == nil {
-		if pid, convErr := strconv.Atoi(strings.TrimSpace(string(data))); convErr == nil && pid > 0 {
-			return fmt.Errorf("another rectanglego listener is already running (pid %d)", pid)
-		}
+// listenerRunningError is returned when another listener holds the lock. PID is
+// the holder's PID from the lock file, or zero when the file cannot be read. A
+// second launch uses it to ask the holder to open its menu (relaunch.go).
+type listenerRunningError struct {
+	PID int
+}
+
+func (e *listenerRunningError) Error() string {
+	if e.PID > 0 {
+		return fmt.Sprintf("another rectanglego listener is already running (pid %d)", e.PID)
 	}
-	return errors.New("another rectanglego listener is already running")
+	return "another rectanglego listener is already running"
+}
+
+// newListenerRunningError reads the holder's PID from the lock file.
+func newListenerRunningError(path string) error {
+	pid, _, _ := listenLockHolder(path)
+	return &listenerRunningError{PID: pid}
+}
+
+// listenLockHolder reports whether the lock at path is held by another process and,
+// when it is, the PID the holder wrote. A missing lock file is not held. The
+// probe takes the lock without blocking and gives it back at once: a failure to
+// take it means a holder has it. The PID is read only after that, so it is the
+// holder's, and a zero PID means the file does not hold a positive number.
+func listenLockHolder(path string) (pid int, held bool, err error) {
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("open listener lock: %w", err)
+	}
+	defer file.Close()
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
+		syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		return 0, false, nil
+	} else if !errors.Is(err, syscall.EWOULDBLOCK) {
+		return 0, false, fmt.Errorf("probe listener lock: %w", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		return 0, true, nil
+	}
+	pid, convErr := strconv.Atoi(strings.TrimSpace(string(data)))
+	if convErr != nil || pid <= 0 {
+		return 0, true, nil
+	}
+	return pid, true, nil
+}
+
+// signalListener sends SIGUSR1 to a listener, which opens its menu or settings.
+// Tests replace it, so they never signal a real process.
+var signalListener = func(pid int) error {
+	return syscall.Kill(pid, syscall.SIGUSR1)
+}
+
+// notifyListenerRelaunch routes SIGUSR1 to the returned channel until stop is
+// called. A listener installs it before it takes the lock, so a signal from a
+// second launch never reaches a process without the handler.
+func notifyListenerRelaunch() (<-chan os.Signal, func()) {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGUSR1)
+	return signals, func() { signal.Stop(signals) }
 }
 
 // Release drops the lock and closes the file. It is safe to call on a nil lock.

@@ -23,6 +23,13 @@ import (
 // Launch at Login writes launchOnLogin to the same file, installs or removes the
 // LaunchAgent (login_item.go), and reloads the same way.
 //
+// The item follows hideMenubarIcon. While it is set the item is removed from the
+// menu bar and nothing is created, and each reload applies the setting again. When
+// the user removes the item with Command-drag, the setting is written to the --config
+// file and the listener reloads, so the item stays away; without --config it stays
+// away for the session. OpenMenu shows the menu for a relaunch, adding the item for
+// one click when it is hidden (relaunch.go).
+//
 // A window action runs through the session's Perform path with keyboard false: it
 // skips Mission Control suppression and the keyboard-only cursor move, as upstream's
 // menu source does, and it still checks disabledApps.
@@ -90,6 +97,11 @@ type menuBarNative interface {
 	SetState(menuBarState)
 	// Take returns the oldest clicked item and clears it, or reports false.
 	Take() (menuBarClick, bool)
+	// ClickButton opens the menu as a click on the item does, and returns when the
+	// menu closes. It does nothing when the item is not started.
+	ClickButton()
+	// TakeRemoved reports once that the user removed the item from the menu bar.
+	TakeRemoved() bool
 }
 
 // menuBarController runs the status item for one listener session.
@@ -112,6 +124,12 @@ type menuBarController struct {
 	launchAtLogin bool
 	logf          func(format string, args ...any)
 	started       bool
+	// hidden is whether the item is removed on purpose: by hideMenubarIcon, or by
+	// the user for this session when there is no configuration file to save it.
+	hidden bool
+	// settings is the configuration last synced. OpenMenu sends its menu when it
+	// adds the item back.
+	settings listenerConfig
 	// entries is the menu last sent, and combinedDisplay is the combinedDisplayMode
 	// setting last synced. pushed is the state last sent, so an idle poll sends
 	// the state again only when it changed, such as when the shortcuts pause.
@@ -142,13 +160,36 @@ func (c *menuBarController) Stop() {
 	}
 }
 
-// Sync sends the menu for settings when its entries changed, and then pushes the
-// state, with the session's effective Todo mode. It runs at start and after every
-// reload.
+// applyVisibility removes the item when hidden and creates it when it is not. It
+// does nothing when the item is already in that state, and a failed creation is
+// returned with the item absent.
+func (c *menuBarController) applyVisibility(hidden bool) error {
+	c.hidden = hidden
+	if hidden {
+		c.Stop()
+		return nil
+	}
+	return c.Start()
+}
+
+// Sync applies hideMenubarIcon, then sends the menu for settings when its entries
+// changed, and then pushes the state, with the session's effective Todo mode. It
+// runs at start and after every reload.
 func (c *menuBarController) Sync(settings listenerConfig) {
+	c.settings = settings
+	if err := c.applyVisibility(settings.HideMenubarIcon); err != nil {
+		c.log("menu bar: %v", err)
+		return
+	}
 	if !c.started {
 		return
 	}
+	c.syncContent(settings)
+}
+
+// syncContent sends the menu and pushes the state for settings. The item must be
+// started.
+func (c *menuBarController) syncContent(settings listenerConfig) {
 	c.combinedDisplay = settings.CombinedDisplayMode
 	c.refreshLaunchAtLogin()
 	entries := menuBarEntries(settings)
@@ -159,13 +200,61 @@ func (c *menuBarController) Sync(settings listenerConfig) {
 	c.push(settings.DisabledApps, settings.Todo)
 }
 
-// Poll runs the oldest queued click, if any, and then pushes the state again. An
-// idle poll pushes the state only when it changed. A fatal error from the reload is
-// returned unchanged, so the listener stops. Other errors are returned for the
-// listener to report.
+// OpenMenu opens the status menu as upstream's RectangleStatusItem.openMenu does:
+// it adds the item when it is absent, clicks it, runs the clicks the menu queued,
+// and removes the item again when it is hidden. The menu is tracked modally, so
+// OpenMenu returns when the menu closes.
+func (c *menuBarController) OpenMenu() error {
+	if !c.started {
+		if err := c.native.Start(); err != nil {
+			return err
+		}
+		c.started = true
+		c.entries = nil
+		c.pushed = nil
+		c.syncContent(c.settings)
+	}
+	c.native.ClickButton()
+	err := c.Poll()
+	if c.hidden {
+		c.Stop()
+	}
+	return err
+}
+
+// iconRemoved handles the user removing the item from the menu bar. The item stays
+// removed: with --config the hideMenubarIcon setting is written and the listener
+// reloads, as the other menu items do. Without --config it stays removed for this
+// session only, and the log says so.
+func (c *menuBarController) iconRemoved() error {
+	c.Stop()
+	c.hidden = true
+	if c.configPath == "" {
+		c.log("menu bar: the icon was removed and stays hidden for this session; use --config to save hideMenubarIcon")
+		return nil
+	}
+	if _, err := editSettingsFile(c.configPath, WriteSettingsFile, func(s *SettingsSnapshot) bool {
+		if s.HideMenubarIcon {
+			return false
+		}
+		s.HideMenubarIcon = true
+		return true
+	}); err != nil {
+		return err
+	}
+	return c.reloadListener()
+}
+
+// Poll handles a removal from the menu bar first. It then runs the oldest queued
+// click, if any, and pushes the state again. An idle poll pushes the state only
+// when it changed. A fatal error from the reload is returned unchanged, so the
+// listener stops. Other errors are returned for the listener to report.
 func (c *menuBarController) Poll() error {
 	if !c.started {
 		return nil
+	}
+	if c.native.TakeRemoved() {
+		return c.iconRemoved()
 	}
 	click, ok := c.native.Take()
 	if !ok {
