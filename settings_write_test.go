@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 67 {
-		t.Errorf("encoded settings have %d keys; want 67: %s", len(keys), data)
+	if len(keys) != 81 {
+		t.Errorf("encoded settings have %d keys; want 81: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -790,5 +790,145 @@ func TestTodoSettingsEncodeRoundTrip(t *testing.T) {
 	bad.TodoSidebarSide = 9
 	if _, err := EncodeSettings(bad); err == nil || !strings.Contains(err.Error(), "todoSidebarSide") {
 		t.Fatalf("EncodeSettings(side 9) err=%v; want rejection naming todoSidebarSide", err)
+	}
+}
+
+func TestSnapSettingsDecodeAndValidate(t *testing.T) {
+	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !defaults.WindowSnapping || defaults.SnapEdgeMarginTop != 5 || defaults.SnapEdgeMarginBottom != 5 ||
+		defaults.SnapEdgeMarginLeft != 5 || defaults.SnapEdgeMarginRight != 5 || defaults.CornerSnapAreaSize != 20 ||
+		defaults.ShortEdgeSnapAreaSize != 145 || defaults.SnapBeforeReachingEdges != 0 || defaults.IgnoredSnapAreas != 0 ||
+		defaults.SixthsSnapArea || defaults.SnapModifiers != 0 || !defaults.UnsnapRestore ||
+		!defaults.UnsnapRestoreFromSizeChange || !defaults.IgnoreDragSnapToo {
+		t.Fatalf("snap defaults = %+v", defaults)
+	}
+
+	ok := []struct {
+		name string
+		json string
+		want func(SettingsSnapshot) bool
+	}{
+		{"snapping off", `{"version":1,"windowSnapping":false}`, func(s SettingsSnapshot) bool { return !s.WindowSnapping }},
+		{"snapping on", `{"version":1,"windowSnapping":true}`, func(s SettingsSnapshot) bool { return s.WindowSnapping }},
+		{"zero margins", `{"version":1,"snapEdgeMarginTop":0,"snapEdgeMarginBottom":0,"snapEdgeMarginLeft":0,"snapEdgeMarginRight":0}`, func(s SettingsSnapshot) bool {
+			return s.SnapEdgeMarginTop == 0 && s.SnapEdgeMarginBottom == 0 && s.SnapEdgeMarginLeft == 0 && s.SnapEdgeMarginRight == 0
+		}},
+		{"fractional margins", `{"version":1,"snapEdgeMarginLeft":2.5}`, func(s SettingsSnapshot) bool { return s.SnapEdgeMarginLeft == 2.5 }},
+		{"zero corner and short edge", `{"version":1,"cornerSnapAreaSize":0,"shortEdgeSnapAreaSize":0}`, func(s SettingsSnapshot) bool {
+			return s.CornerSnapAreaSize == 0 && s.ShortEdgeSnapAreaSize == 0
+		}},
+		{"early distance", `{"version":1,"snapBeforeReachingEdges":12.5}`, func(s SettingsSnapshot) bool { return s.SnapBeforeReachingEdges == 12.5 }},
+		{"all twelve areas ignored", `{"version":1,"ignoredSnapAreas":4095}`, func(s SettingsSnapshot) bool { return s.IgnoredSnapAreas == 4095 }},
+		{"one ignored area", `{"version":1,"ignoredSnapAreas":1}`, func(s SettingsSnapshot) bool { return s.IgnoredSnapAreas == 1 }},
+		{"sixths", `{"version":1,"sixthsSnapArea":true}`, func(s SettingsSnapshot) bool { return s.SixthsSnapArea }},
+		{"shift and control", `{"version":1,"snapModifiers":393216}`, func(s SettingsSnapshot) bool { return s.SnapModifiers == 393216 }},
+		{"caps lock bit", `{"version":1,"snapModifiers":65536}`, func(s SettingsSnapshot) bool { return s.SnapModifiers == 65536 }},
+		{"whole device-independent mask", `{"version":1,"snapModifiers":4294901760}`, func(s SettingsSnapshot) bool { return s.SnapModifiers == 0xffff0000 }},
+		{"restore off", `{"version":1,"unsnapRestore":false,"unsnapRestoreFromSizeChange":false}`, func(s SettingsSnapshot) bool {
+			return !s.UnsnapRestore && !s.UnsnapRestoreFromSizeChange
+		}},
+		{"drag snap too off", `{"version":1,"ignoreDragSnapToo":false}`, func(s SettingsSnapshot) bool { return !s.IgnoreDragSnapToo }},
+	}
+	for _, tc := range ok {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.json))
+			if err != nil {
+				t.Fatalf("DecodeSettings(%s): %v", tc.json, err)
+			}
+			if !tc.want(got) {
+				t.Fatalf("DecodeSettings(%s) = %+v", tc.json, got)
+			}
+		})
+	}
+
+	rejected := []struct {
+		json string
+		key  string
+	}{
+		{`{"version":1,"windowSnapping":null}`, "windowSnapping"},
+		{`{"version":1,"windowSnapping":"yes"}`, "windowSnapping"},
+		{`{"version":1,"sixthsSnapArea":null}`, "sixthsSnapArea"},
+		{`{"version":1,"unsnapRestore":null}`, "unsnapRestore"},
+		{`{"version":1,"unsnapRestoreFromSizeChange":1}`, "unsnapRestoreFromSizeChange"},
+		{`{"version":1,"ignoreDragSnapToo":null}`, "ignoreDragSnapToo"},
+		{`{"version":1,"snapEdgeMarginTop":-1}`, "snapEdgeMarginTop"},
+		{`{"version":1,"snapEdgeMarginBottom":null}`, "snapEdgeMarginBottom"},
+		{`{"version":1,"snapEdgeMarginLeft":"5"}`, "snapEdgeMarginLeft"},
+		{`{"version":1,"snapEdgeMarginRight":-0.5}`, "snapEdgeMarginRight"},
+		{`{"version":1,"cornerSnapAreaSize":-1}`, "cornerSnapAreaSize"},
+		{`{"version":1,"cornerSnapAreaSize":null}`, "cornerSnapAreaSize"},
+		{`{"version":1,"shortEdgeSnapAreaSize":-20}`, "shortEdgeSnapAreaSize"},
+		{`{"version":1,"shortEdgeSnapAreaSize":"145"}`, "shortEdgeSnapAreaSize"},
+		{`{"version":1,"snapBeforeReachingEdges":-1}`, "snapBeforeReachingEdges"},
+		{`{"version":1,"snapBeforeReachingEdges":null}`, "snapBeforeReachingEdges"},
+		{`{"version":1,"ignoredSnapAreas":4096}`, "ignoredSnapAreas"},
+		{`{"version":1,"ignoredSnapAreas":-1}`, "ignoredSnapAreas"},
+		{`{"version":1,"ignoredSnapAreas":1.5}`, "ignoredSnapAreas"},
+		{`{"version":1,"ignoredSnapAreas":null}`, "ignoredSnapAreas"},
+		{`{"version":1,"snapModifiers":1}`, "snapModifiers"},
+		{`{"version":1,"snapModifiers":131073}`, "snapModifiers"},
+		{`{"version":1,"snapModifiers":-65536}`, "snapModifiers"},
+		{`{"version":1,"snapModifiers":null}`, "snapModifiers"},
+	}
+	for _, tc := range rejected {
+		if _, err := DecodeSettings(strings.NewReader(tc.json)); err == nil || !strings.Contains(err.Error(), tc.key) {
+			t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+		}
+	}
+
+	// These keys are versioned-only, so a legacy document that contains one is rejected.
+	for _, key := range []string{"windowSnapping", "snapEdgeMarginTop", "ignoredSnapAreas", "unsnapRestore"} {
+		if _, err := DecodeSettings(strings.NewReader(`{"` + key + `":1}`)); err == nil {
+			t.Errorf("legacy document with %s was accepted", key)
+		}
+	}
+}
+
+func TestSnapSettingsEncodeRoundTrip(t *testing.T) {
+	s := DefaultSettings()
+	s.WindowSnapping = false
+	s.SnapEdgeMarginTop = 0
+	s.SnapEdgeMarginBottom = 7.5
+	s.SnapEdgeMarginLeft = 12
+	s.SnapEdgeMarginRight = 3
+	s.CornerSnapAreaSize = 40
+	s.ShortEdgeSnapAreaSize = 0
+	s.SnapBeforeReachingEdges = 9
+	s.IgnoredSnapAreas = int(snapOptTop | snapOptBottomLeftShort)
+	s.SixthsSnapArea = true
+	s.SnapModifiers = 0x60000 // Shift and Control
+	s.UnsnapRestore = false
+	s.UnsnapRestoreFromSizeChange = false
+	s.IgnoreDragSnapToo = false
+	data := mustEncode(t, s)
+	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, s)) {
+		t.Fatalf("round trip = %+v; want %+v", got, s)
+	}
+	if got := decodeBytes(t, mustEncode(t, DefaultSettings())); !reflect.DeepEqual(got, mustValidated(t, DefaultSettings())) {
+		t.Fatalf("default round trip = %+v", got)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(*SettingsSnapshot)
+		key    string
+	}{
+		{"negative margin", func(s *SettingsSnapshot) { s.SnapEdgeMarginLeft = -1 }, "snapEdgeMarginLeft"},
+		{"NaN corner", func(s *SettingsSnapshot) { s.CornerSnapAreaSize = math.NaN() }, "cornerSnapAreaSize"},
+		{"infinite early distance", func(s *SettingsSnapshot) { s.SnapBeforeReachingEdges = math.Inf(1) }, "snapBeforeReachingEdges"},
+		{"unknown area bit", func(s *SettingsSnapshot) { s.IgnoredSnapAreas = 1 << 12 }, "ignoredSnapAreas"},
+		{"negative snap modifiers", func(s *SettingsSnapshot) { s.SnapModifiers = -1 }, "snapModifiers"},
+		{"device-dependent modifier bit", func(s *SettingsSnapshot) { s.SnapModifiers = 1 }, "snapModifiers"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := DefaultSettings()
+			tc.mutate(&bad)
+			if _, err := EncodeSettings(bad); err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+			}
+		})
 	}
 }

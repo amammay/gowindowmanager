@@ -806,3 +806,48 @@ func TestRectangleExportNewWindowActionRoundTrip(t *testing.T) {
 		t.Fatalf("round trip = %q, err %v; want right-half", back.NewWindowAction, err)
 	}
 }
+
+func TestRectangleImportSnapping(t *testing.T) {
+	defaults := DefaultSettings()
+	settings, notes := importRectangleString(t, rectangleExport("", `
+		"windowSnapping":{"int":2},
+		"snapEdgeMarginTop":{"float":10},
+		"snapBeforeReachingEdges":{"float":2},
+		"ignoredSnapAreas":{"int":5},
+		"sixthsSnapArea":{"int":1},
+		"snapModifiers":{"int":393216},
+		"unsnapRestore":{"int":2},
+		"ignoreDragSnapToo":{"int":2}`))
+	if settings.WindowSnapping || settings.SnapEdgeMarginTop != 10 || settings.SnapBeforeReachingEdges != 2 ||
+		settings.IgnoredSnapAreas != 5 || !settings.SixthsSnapArea || settings.SnapModifiers != 393216 ||
+		settings.UnsnapRestore || settings.IgnoreDragSnapToo {
+		t.Fatalf("snapping values not imported: %+v", settings)
+	}
+	if settings.UnsnapRestoreFromSizeChange != defaults.UnsnapRestoreFromSizeChange || settings.SnapEdgeMarginLeft != defaults.SnapEdgeMarginLeft {
+		t.Fatal("keys absent from the export must keep this project's defaults")
+	}
+
+	// An unset optional bool keeps this project's effective default without a note.
+	settings, notes = importRectangleString(t, rectangleExport("", `"windowSnapping":{"int":0},"unsnapRestore":{"int":0}`))
+	if !settings.WindowSnapping || !settings.UnsnapRestore {
+		t.Fatalf("unset optional bools must keep the default on: %+v", settings)
+	}
+	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.windowSnapping"); ok {
+		t.Fatalf("unset optional bool should not be skipped: %+v", notes)
+	}
+
+	// Values outside the settings rules are skipped and keep the default.
+	settings, notes = importRectangleString(t, rectangleExport("", `
+		"ignoredSnapAreas":{"int":4096},
+		"snapModifiers":{"int":1},
+		"cornerSnapAreaSize":{"float":-1},
+		"shortEdgeSnapAreaSize":{"int":145}`))
+	for _, key := range []string{"ignoredSnapAreas", "snapModifiers", "cornerSnapAreaSize", "shortEdgeSnapAreaSize"} {
+		if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key); !ok {
+			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
+		}
+	}
+	if settings.IgnoredSnapAreas != 0 || settings.SnapModifiers != 0 || settings.CornerSnapAreaSize != defaults.CornerSnapAreaSize || settings.ShortEdgeSnapAreaSize != defaults.ShortEdgeSnapAreaSize {
+		t.Fatalf("rejected snapping values must keep defaults: %+v", settings)
+	}
+}

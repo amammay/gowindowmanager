@@ -84,6 +84,20 @@ type versionedSettingsDocument struct {
 	TodoSidebarSide                  todoSide                `json:"todoSidebarSide"`
 	TodoToggleShortcut               todoShortcutDocument    `json:"toggleTodo"`
 	TodoReflowShortcut               todoShortcutDocument    `json:"reflowTodo"`
+	WindowSnapping                   bool                    `json:"windowSnapping"`
+	SnapEdgeMarginTop                float64                 `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom             float64                 `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft               float64                 `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight              float64                 `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize               float64                 `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize            float64                 `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges          float64                 `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas                 int                     `json:"ignoredSnapAreas"`
+	SixthsSnapArea                   bool                    `json:"sixthsSnapArea"`
+	SnapModifiers                    int                     `json:"snapModifiers"`
+	UnsnapRestore                    bool                    `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange      bool                    `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo                bool                    `json:"ignoreDragSnapToo"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -166,6 +180,20 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		TodoSidebarSide:                  valid.TodoSidebarSide,
 		TodoToggleShortcut:               todoShortcutJSON(valid.TodoToggleShortcut),
 		TodoReflowShortcut:               todoShortcutJSON(valid.TodoReflowShortcut),
+		WindowSnapping:                   valid.WindowSnapping,
+		SnapEdgeMarginTop:                valid.SnapEdgeMarginTop,
+		SnapEdgeMarginBottom:             valid.SnapEdgeMarginBottom,
+		SnapEdgeMarginLeft:               valid.SnapEdgeMarginLeft,
+		SnapEdgeMarginRight:              valid.SnapEdgeMarginRight,
+		CornerSnapAreaSize:               valid.CornerSnapAreaSize,
+		ShortEdgeSnapAreaSize:            valid.ShortEdgeSnapAreaSize,
+		SnapBeforeReachingEdges:          valid.SnapBeforeReachingEdges,
+		IgnoredSnapAreas:                 valid.IgnoredSnapAreas,
+		SixthsSnapArea:                   valid.SixthsSnapArea,
+		SnapModifiers:                    valid.SnapModifiers,
+		UnsnapRestore:                    valid.UnsnapRestore,
+		UnsnapRestoreFromSizeChange:      valid.UnsnapRestoreFromSizeChange,
+		IgnoreDragSnapToo:                valid.IgnoreDragSnapToo,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

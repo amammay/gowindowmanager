@@ -226,5 +226,19 @@
       "Control",
       "Option"
     ]
-  }
+  },
+  "windowSnapping": true,
+  "snapEdgeMarginTop": 5,
+  "snapEdgeMarginBottom": 5,
+  "snapEdgeMarginLeft": 5,
+  "snapEdgeMarginRight": 5,
+  "cornerSnapAreaSize": 20,
+  "shortEdgeSnapAreaSize": 145,
+  "snapBeforeReachingEdges": 0,
+  "ignoredSnapAreas": 0,
+  "sixthsSnapArea": false,
+  "snapModifiers": 0,
+  "unsnapRestore": true,
+  "unsnapRestoreFromSizeChange": true,
+  "ignoreDragSnapToo": true
 }
