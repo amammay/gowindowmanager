@@ -149,7 +149,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "defaults.tileRowsMaxWindows", "imported as 2"},
 		{importNoteImported, "shortcuts.Control+Option+Command+C", "imported as tile-columns"},
 		{importNoteImported, "shortcuts.Control+Option+Command+R", "imported as tile-rows"},
-		{importNoteUnsupported, "defaults.todoMode", "no equivalent in this project"},
+		{importNoteImported, "defaults.todoMode", "imported as false"},
 		{importNoteWarning, "shortcuts.Control+Option+E", "shares one key combination with several actions; they are imported as one action cycle in this project's catalogue order"},
 		{importNoteWarning, "shortcuts.lastThird", "ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command"},
 	}
@@ -611,6 +611,10 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		// newWindowAction is a StringDefault whose string member is a resolved action name.
 		if key == "newWindowAction" {
 			return rectNewWindowAction
+		}
+		// todoApplication is a StringDefault whose string member is a bundle identifier.
+		if key == "todoApplication" {
+			return rectString
 		}
 		return expectedKind(typ)
 	}

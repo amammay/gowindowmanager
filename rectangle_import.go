@@ -65,6 +65,10 @@ const (
 	// newWindowAction value: a CLI name, an upstream name or the URL form. An
 	// empty string is off. Anything else must resolve through newWindowActionName.
 	rectNewWindowAction
+	// rectString reads the "string" member, which holds a plain string such as
+	// a bundle identifier. An empty string keeps this project's default, and a
+	// non-empty value is checked by the settings decoder like any other value.
+	rectString
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -135,6 +139,13 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"cyclingOverlapOffsetSize": rectFloat,
 	"cyclingOverlapMaxCascade": rectInt,
 	"stackSameSizeOnly":        rectOptionalBool,
+
+	"todo":                 rectOptionalBool,
+	"todoMode":             rectBool,
+	"todoApplication":      rectString,
+	"todoSidebarWidth":     rectFloat,
+	"todoSidebarWidthUnit": rectInt,
+	"todoSidebarSide":      rectInt,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -379,6 +390,19 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, fmt.Errorf("doubleClickTitleBar value %d names no action in this project", n)
 		}
 		return json.Marshal(name)
+	case rectString:
+		raw, err := rectangleRequired(value, "string")
+		if err != nil {
+			return nil, err
+		}
+		var encoded string
+		if err := json.Unmarshal(raw, &encoded); err != nil {
+			return nil, fmt.Errorf("string member is not a string: %w", err)
+		}
+		if encoded == "" {
+			return nil, nil // An empty string is this project's default.
+		}
+		return json.Marshal(encoded)
 	case rectNewWindowAction:
 		raw, err := rectangleRequired(value, "string")
 		if err != nil {

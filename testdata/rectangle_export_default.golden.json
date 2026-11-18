@@ -163,6 +163,24 @@
     "tileRowsMaxWindows": {
       "int": 3
     },
+    "todo": {
+      "int": 2
+    },
+    "todoApplication": {
+      "string": ""
+    },
+    "todoMode": {
+      "bool": false
+    },
+    "todoSidebarSide": {
+      "int": 1
+    },
+    "todoSidebarWidth": {
+      "float": 400
+    },
+    "todoSidebarWidthUnit": {
+      "int": 1
+    },
     "traverseSingleScreen": {
       "int": 2
     },

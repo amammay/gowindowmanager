@@ -76,6 +76,12 @@ type versionedSettingsDocument struct {
 	CyclingOverlapOffsetSize         float64                 `json:"cyclingOverlapOffsetSize"`
 	CyclingOverlapMaxCascade         int                     `json:"cyclingOverlapMaxCascade"`
 	StackSameSizeOnly                bool                    `json:"stackSameSizeOnly"`
+	Todo                             bool                    `json:"todo"`
+	TodoMode                         bool                    `json:"todoMode"`
+	TodoApplication                  string                  `json:"todoApplication"`
+	TodoSidebarWidth                 float64                 `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit             todoWidthUnit           `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide                  todoSide                `json:"todoSidebarSide"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -150,6 +156,12 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CyclingOverlapOffsetSize:         valid.CyclingOverlapOffsetSize,
 		CyclingOverlapMaxCascade:         valid.CyclingOverlapMaxCascade,
 		StackSameSizeOnly:                valid.StackSameSizeOnly,
+		Todo:                             valid.Todo,
+		TodoMode:                         valid.TodoMode,
+		TodoApplication:                  valid.TodoApplication,
+		TodoSidebarWidth:                 valid.TodoSidebarWidth,
+		TodoSidebarWidthUnit:             valid.TodoSidebarWidthUnit,
+		TodoSidebarSide:                  valid.TodoSidebarSide,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
