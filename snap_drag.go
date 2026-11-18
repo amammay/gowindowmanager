@@ -105,10 +105,10 @@ type snapDragWindow interface {
 	ID() (uint32, bool)
 	// Frame is the AX frame. It returns false where upstream's frame is .null.
 	Frame() (Rect, bool)
-	// SetFrame sets the size, then the position when adjustPosition is set.
-	// Upstream's restore paths always pass adjustSizeFirst: false, so the
-	// native side must not resize before moving. AX failures are not reported
-	// upstream either, so the caller reads the achieved frame back instead.
+	// SetFrame writes the position when adjustPosition is set, then the size,
+	// as upstream's setFrame does with adjustSizeFirst: false, which every
+	// restore path passes. AX failures are not reported upstream either, so the
+	// caller reads the achieved frame back instead.
 	SetFrame(frame Rect, adjustPosition bool) error
 }
 
@@ -444,6 +444,17 @@ func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine 
 		sink:    deps.Sink,
 		resolve: deps.Resolve,
 	}
+}
+
+// Reset ends the gesture in progress without a commit, as a cancelled gesture
+// does, and clears the per-gesture state. It is used when listening is
+// suspended (a disabled frontmost application) or stopped. Until the next
+// mouse-down, dragged events are ignored, and the release that follows is
+// swallowed, so a gesture that began before the reset cannot resume.
+func (m *snapDragMachine) Reset() {
+	m.nativeGesture.end()
+	m.resetNativeDragState()
+	m.ignoringGesture = true
 }
 
 // SetConfig replaces the settings that the next event reads.

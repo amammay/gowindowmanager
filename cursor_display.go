@@ -26,6 +26,13 @@ func cursorDisplayIndex(x, y float64, displays []Display) (int, bool) {
 func (s *actionSession) resolveCursorDisplay(ds []Display) {
 	s.cursorResolved = false
 	s.cursorIndex = 0
+	if s.forcedDisplaySet {
+		if s.forcedDisplay < len(ds) {
+			s.cursorIndex = s.forcedDisplay
+			s.cursorResolved = true
+		}
+		return
+	}
 	if !s.useCursorScreenDetection || s.cursorLocation == nil {
 		return
 	}

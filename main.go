@@ -244,6 +244,11 @@ func main() {
 			report(fmt.Errorf("new window action unavailable: %w", err))
 		}
 		defer newWindow.Stop()
+		snapDrag := newSnapDragController(newSnapTapNative(), session, frontmostBundleID, session.logf)
+		if err := snapDrag.Sync(config); err != nil {
+			report(fmt.Errorf("drag snapping unavailable: %w", err))
+		}
+		defer snapDrag.Stop()
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -256,6 +261,9 @@ func main() {
 				if err := newWindow.Sync(next); err != nil {
 					report(fmt.Errorf("new window action unavailable: %w", err))
 				}
+				if err := snapDrag.Sync(next); err != nil {
+					report(fmt.Errorf("drag snapping unavailable: %w", err))
+				}
 			}
 		}
 		// Samples the display layout whether or not Todo mode is on, so the
@@ -267,6 +275,7 @@ func main() {
 			titleBar.Poll()
 			greenButton.Poll()
 			newWindow.Poll()
+			snapDrag.Poll()
 			todoDisplays.Poll()
 			return todo.Poll()
 		}

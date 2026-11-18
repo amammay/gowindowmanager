@@ -1440,3 +1440,184 @@ int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char 
 int rg_primary_mouse_button_down(void) {
     return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft) ? 1 : 0;
 }
+
+// Drag snapping. The tap is listen-only and runs on the main run loop, like the
+// title bar tap, so it is serviced while the listener waits in rg_hotkeys_next.
+// Events go into a fixed ring that the listener drains with rg_snap_take. The
+// ring is guarded by a mutex, although the tap and the drain both run on the main
+// thread today.
+#define RG_SNAP_RING 256
+static CFMachPortRef snapTap;
+static CFRunLoopSourceRef snapSource;
+static RGSnapEvent snapRing[RG_SNAP_RING];
+static int snapHead;
+static int snapCount;
+static pthread_mutex_t snapMutex = PTHREAD_MUTEX_INITIALIZER;
+
+// snapEvictOldestDragged removes the oldest dragged event from the ring. It
+// returns false when the ring holds no dragged event. The caller holds snapMutex.
+static bool snapEvictOldestDragged(void) {
+    for (int i = 0; i < snapCount; i++) {
+        if (snapRing[(snapHead + i) % RG_SNAP_RING].kind != RG_SNAP_DRAGGED) continue;
+        for (int j = i; j < snapCount - 1; j++) {
+            snapRing[(snapHead + j) % RG_SNAP_RING] = snapRing[(snapHead + j + 1) % RG_SNAP_RING];
+        }
+        snapCount--;
+        return true;
+    }
+    return false;
+}
+
+// snapRecord appends one event. When the ring is full, a dragged event is evicted
+// to make room, and an incoming dragged event is dropped when there is nothing to
+// evict. Down, up and key-down events are kept unless the ring holds only such
+// events, which needs more than RG_SNAP_RING of them between two drains; the
+// oldest one is then dropped as the last resort.
+static void snapRecord(RGSnapEvent ev) {
+    pthread_mutex_lock(&snapMutex);
+    if (snapCount == RG_SNAP_RING && !snapEvictOldestDragged()) {
+        if (ev.kind == RG_SNAP_DRAGGED) { pthread_mutex_unlock(&snapMutex); return; }
+        snapHead = (snapHead + 1) % RG_SNAP_RING;
+        snapCount--;
+    }
+    snapRing[(snapHead + snapCount) % RG_SNAP_RING] = ev;
+    snapCount++;
+    pthread_mutex_unlock(&snapMutex);
+}
+
+static CGEventRef onSnapEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *userData) {
+    (void)proxy; (void)userData;
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        if (snapTap) CGEventTapEnable(snapTap, true);
+        return event;
+    }
+    RGSnapEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    switch (type) {
+        case kCGEventLeftMouseDown: ev.kind = RG_SNAP_DOWN; break;
+        case kCGEventLeftMouseUp: ev.kind = RG_SNAP_UP; break;
+        case kCGEventLeftMouseDragged: ev.kind = RG_SNAP_DRAGGED; break;
+        case kCGEventKeyDown: ev.kind = RG_SNAP_KEYDOWN; break;
+        default: return event;
+    }
+    if (ev.kind != RG_SNAP_KEYDOWN) {
+        CGPoint p = CGEventGetLocation(event);
+        ev.x = p.x; ev.y = p.y;
+        ev.hasLocation = true;
+    }
+    ev.flags = CGEventGetFlags(event) & 0xffff0000ULL;
+    ev.timestamp = (double)CGEventGetTimestamp(event) / 1e9;
+    if (ev.kind == RG_SNAP_KEYDOWN) {
+        ev.keycode = CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode);
+    }
+    if (ev.kind == RG_SNAP_DOWN) {
+        ev.windowID = (uint32_t)CGEventGetIntegerValueField(event, kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent);
+    }
+    snapRecord(ev);
+    return event;
+}
+
+int rg_snap_start(char *err, int errlen) {
+    @autoreleasepool {
+        if (snapTap) { seterr(err, errlen, "drag snapping listener is already started"); return -1; }
+        CGEventMask mask = CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp) |
+                           CGEventMaskBit(kCGEventLeftMouseDragged) | CGEventMaskBit(kCGEventKeyDown);
+        snapTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly,
+                                   mask, onSnapEvent, NULL);
+        if (!snapTap) { seterr(err, errlen, "could not create the mouse and keyboard event tap; grant Input Monitoring access and retry"); return -1; }
+        snapSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, snapTap, 0);
+        if (!snapSource) {
+            CFMachPortInvalidate(snapTap); CFRelease(snapTap); snapTap = NULL;
+            seterr(err, errlen, "could not create a run loop source for the mouse event tap");
+            return -1;
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), snapSource, kCFRunLoopCommonModes);
+        pthread_mutex_lock(&snapMutex);
+        snapHead = 0;
+        snapCount = 0;
+        pthread_mutex_unlock(&snapMutex);
+        return 0;
+    }
+}
+
+void rg_snap_stop(void) {
+    if (snapSource) {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), snapSource, kCFRunLoopCommonModes);
+        CFRelease(snapSource); snapSource = NULL;
+    }
+    if (snapTap) {
+        CFMachPortInvalidate(snapTap);
+        CFRelease(snapTap); snapTap = NULL;
+    }
+    pthread_mutex_lock(&snapMutex);
+    snapHead = 0;
+    snapCount = 0;
+    pthread_mutex_unlock(&snapMutex);
+}
+
+int rg_snap_take(RGSnapEvent *out, int max) {
+    if (!out || max <= 0) return 0;
+    pthread_mutex_lock(&snapMutex);
+    int n = snapCount < max ? snapCount : max;
+    for (int i = 0; i < n; i++) out[i] = snapRing[(snapHead + i) % RG_SNAP_RING];
+    snapHead = (snapHead + n) % RG_SNAP_RING;
+    snapCount -= n;
+    pthread_mutex_unlock(&snapMutex);
+    return n;
+}
+
+bool rg_window_server_frame(uint32_t windowID, RGRect *out) {
+    @autoreleasepool {
+        if (!out || windowID == 0) return false;
+        CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, (CGWindowID)windowID);
+        if (!list) return false;
+        bool found = false;
+        for (CFIndex i = 0; i < CFArrayGetCount(list) && !found; i++) {
+            CFDictionaryRef info = (CFDictionaryRef)CFArrayGetValueAtIndex(list, i);
+            CFNumberRef number = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowNumber);
+            CFDictionaryRef boundsRef = (CFDictionaryRef)CFDictionaryGetValue(info, kCGWindowBounds);
+            if (!number || !boundsRef) continue;
+            int64_t listed = 0;
+            if (!CFNumberGetValue(number, kCFNumberSInt64Type, &listed) || (uint32_t)listed != windowID) continue;
+            CGRect bounds;
+            if (!CGRectMakeWithDictionaryRepresentation(boundsRef, &bounds)) continue;
+            *out = (RGRect){bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height};
+            found = true;
+        }
+        CFRelease(list);
+        return found;
+    }
+}
+
+int rg_focused_frame(void *handle, RGRect *out) {
+    @autoreleasepool {
+        if (!handle || !out) return -1;
+        AXUIElementRef win = (__bridge AXUIElementRef)handle;
+        AXUIElementSetMessagingTimeout(win, 0.1f);
+        NSRect r;
+        if (!readRect(win, &r)) return -1;
+        *out = (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height};
+        return 0;
+    }
+}
+
+int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char *err, int errlen) {
+    @autoreleasepool {
+        if (!handle) { seterr(err, errlen, "window is not available to move"); return -1; }
+        AXUIElementRef win = (__bridge AXUIElementRef)handle;
+        CGPoint p = CGPointMake(target.x, target.y);
+        CGSize s = CGSizeMake(target.w, target.h);
+        AXError position = kAXErrorSuccess;
+        if (adjustPosition) position = put(win, kAXPositionAttribute, kAXValueCGPointType, &p);
+        AXError size = put(win, kAXSizeAttribute, kAXValueCGSizeType, &s);
+        if (position != kAXErrorSuccess || size != kAXErrorSuccess) {
+            snprintf(err, errlen, "window move failed (AX errors %d/%d)", (int)position, (int)size);
+            return -1;
+        }
+        return 0;
+    }
+}
+
+void *rg_focused_retain(void *handle) {
+    return handle ? (void *)CFRetain((CFTypeRef)handle) : NULL;
+}
