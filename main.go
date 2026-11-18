@@ -261,13 +261,15 @@ func main() {
 		// Samples the display layout whether or not Todo mode is on, so the
 		// reflow never runs from a layout recorded while Todo was off.
 		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
-		poll := func() {
+		todo := newTodoHotkeys(session, config)
+		todo.frontmost = frontmostBundleID
+		poll := func() error {
 			titleBar.Poll()
 			greenButton.Poll()
 			newWindow.Poll()
 			todoDisplays.Poll()
+			return todo.Poll()
 		}
-		todo := newTodoHotkeys(session, config)
 		source := newHotkeySource(todo.registered)
 		todo.registrar, _ = source.(shortcutRegistrar)
 		if reload != nil {

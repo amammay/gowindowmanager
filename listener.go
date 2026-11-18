@@ -73,7 +73,9 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 // runListenerWithPoll is runListener with an optional poll, called once per
 // loop iteration after the shortcut source has waited, so that other native
 // event sources (the title bar double-click tap) are serviced at the same rate.
-func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func(), reloadOptions ...*listenerReload) (result error) {
+// A poll error is reported, except a fatal shortcut reload error, which stops the
+// loop like a fatal action error.
+func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func() error, reloadOptions ...*listenerReload) (result error) {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -143,7 +145,13 @@ func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(S
 			return nil
 		}
 		if poll != nil {
-			poll()
+			if err := poll(); err != nil {
+				var fatal *fatalShortcutReloadError
+				if errors.As(err, &fatal) {
+					return err
+				}
+				report(err)
+			}
 		}
 		if shortcut.Key == "" {
 			continue

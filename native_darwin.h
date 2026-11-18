@@ -18,6 +18,14 @@ int rg_mission_control_active(void);
 // Returns 1 when the displays use separate Spaces (System Settings > Desktop &
 // Dock > Displays have separate Spaces), and 0 when they share one Space.
 int rg_screens_have_separate_spaces(void);
+// rg_frontmost_bundle_id writes the bundle identifier of the frontmost application
+// into bundleID, NUL-terminated within bundleIDLen bytes. It sets *available to
+// false when there is no frontmost application, when it has no bundle identifier,
+// or when the identifier does not fit. Returns 0 on success and -1 for invalid
+// arguments. The application is the system-wide Accessibility focused application
+// (100 ms timeout), since NSWorkspace.frontmostApplication goes stale on the
+// listener thread; without Accessibility access it reports unavailable.
+int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.

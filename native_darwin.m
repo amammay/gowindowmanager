@@ -103,6 +103,36 @@ int rg_mission_control_active(void) {
     }
 }
 
+int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available) {
+    @autoreleasepool {
+        if (!bundleID || bundleIDLen < 1 || !available) return -1;
+        bundleID[0] = '\0';
+        *available = false;
+        // NSWorkspace.frontmostApplication is refreshed by notifications that this
+        // thread's Carbon event pump does not deliver, so it goes stale. The
+        // system-wide focused application is read through Accessibility instead.
+        AXUIElementRef system = AXUIElementCreateSystemWide();
+        AXUIElementSetMessagingTimeout(system, 0.1f);
+        AXUIElementRef focusedApp = NULL;
+        AXError axErr = AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute, (CFTypeRef *)&focusedApp);
+        CFRelease(system);
+        if (axErr != kAXErrorSuccess || !focusedApp) return 0;
+        pid_t pid = 0;
+        axErr = AXUIElementGetPid(focusedApp, &pid);
+        CFRelease(focusedApp);
+        if (axErr != kAXErrorSuccess || pid <= 0) return 0;
+        NSString *identifier = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier;
+        if (!identifier) return 0;
+        const char *utf8 = identifier.UTF8String;
+        size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+        if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
+            memcpy(bundleID, utf8, needed + 1);
+            *available = true;
+        }
+        return 0;
+    }
+}
+
 int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
         if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
