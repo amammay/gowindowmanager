@@ -352,6 +352,104 @@ void rg_app_windows_records_free(RGWindowInfo *windows) { free(windows); }
 // Upstream uses it too; there is no public equivalent.
 extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *windowID);
 
+static bool readCGSizeValue(AXUIElementRef el, CFStringRef attr, CGSize *size) {
+    CFTypeRef v = NULL;
+    bool ok = readValue(el, attr, &v) && CFGetTypeID(v) == AXValueGetTypeID() &&
+        AXValueGetType((AXValueRef)v) == kAXValueCGSizeType && AXValueGetValue((AXValueRef)v, kAXValueCGSizeType, size);
+    if (v) CFRelease(v);
+    return ok;
+}
+
+static void readWindowTraits(AXUIElementRef win, RGWindowTraits *t) {
+    Boolean settable = false;
+    t->resizable = AXUIElementIsAttributeSettable(win, kAXSizeAttribute, &settable) != kAXErrorSuccess || settable;
+    CGSize minimum = CGSizeMake(0, 0);
+    t->hasMinimumSize = readCGSizeValue(win, CFSTR("AXMinSize"), &minimum) || readCGSizeValue(win, CFSTR("AXMinimumSize"), &minimum);
+    t->minWidth = minimum.width;
+    t->minHeight = minimum.height;
+    CFTypeRef subrole = NULL;
+    t->systemDialog = readValue(win, kAXSubroleAttribute, &subrole) && CFEqual(subrole, CFSTR("AXSystemDialog"));
+    if (subrole) CFRelease(subrole);
+}
+
+int rg_window_traits(void *handle, RGWindowTraits *out) {
+    @autoreleasepool {
+        if (!handle || !out) return -1;
+        readWindowTraits((__bridge AXUIElementRef)handle, out);
+        return 0;
+    }
+}
+
+// coopWindowRecord fills record for an eligible window: an AXWindow that is neither
+// minimized nor full screen and has a readable frame. The record's handle is not set.
+static bool coopWindowRecord(AXUIElementRef window, RGCoopWindow *record) {
+    CFTypeRef role = NULL;
+    bool isWindow = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
+    if (role) CFRelease(role);
+    if (!isWindow) return false;
+    bool flag = false;
+    if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) return false;
+    if (axBoolValue(window, CFSTR("AXFullScreen"), &flag) && flag) return false;
+    NSRect frame;
+    if (!readRect(window, &frame)) return false;
+    CGWindowID windowID = 0;
+    record->windowID = _AXUIElementGetWindow(window, &windowID) == kAXErrorSuccess ? (uint32_t)windowID : 0;
+    record->frame = (RGRect){frame.origin.x, frame.origin.y, frame.size.width, frame.size.height};
+    readWindowTraits(window, &record->traits);
+    return true;
+}
+
+static void releaseCoopRecords(RGCoopWindow *windows, size_t count) {
+    for (size_t i = 0; i < count; i++) if (windows[i].handle) CFRelease((CFTypeRef)windows[i].handle);
+    free(windows);
+}
+
+int rg_coop_windows_open(RGCoopWindow **outWindows, int *outCount, char *err, int errlen) {
+    @autoreleasepool {
+        if (!outWindows || !outCount) { seterr(err, errlen, "invalid window enumeration request"); return -1; }
+        *outWindows = NULL; *outCount = 0;
+        if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
+        RGCoopWindow *windows = NULL;
+        size_t count = 0, capacity = 0;
+        for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
+            if (app.activationPolicy != NSApplicationActivationPolicyRegular || app.isHidden) continue;
+            pid_t pid = app.processIdentifier;
+            if (pid <= 0) continue;
+            AXUIElementRef appEl = AXUIElementCreateApplication(pid);
+            CFTypeRef rawWindows = NULL;
+            bool listed = appEl && readValue(appEl, kAXWindowsAttribute, &rawWindows) && CFGetTypeID(rawWindows) == CFArrayGetTypeID();
+            if (appEl) CFRelease(appEl);
+            if (!listed) { if (rawWindows) CFRelease(rawWindows); continue; }
+            CFArrayRef elements = (CFArrayRef)rawWindows;
+            CFIndex elementCount = CFArrayGetCount(elements);
+            for (CFIndex i = 0; i < elementCount; i++) {
+                AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
+                if (!window || CFGetTypeID(window) != AXUIElementGetTypeID()) continue;
+                RGCoopWindow record;
+                memset(&record, 0, sizeof record);
+                if (!coopWindowRecord(window, &record)) continue;
+                if (count == capacity) {
+                    size_t next = capacity ? capacity * 2 : 8;
+                    if (next > SIZE_MAX / sizeof(RGCoopWindow) || next > INT_MAX) { CFRelease(rawWindows); releaseCoopRecords(windows, count); seterr(err, errlen, "could not allocate window records for all applications"); return -1; }
+                    RGCoopWindow *grown = realloc(windows, next * sizeof(RGCoopWindow));
+                    if (!grown) { CFRelease(rawWindows); releaseCoopRecords(windows, count); seterr(err, errlen, "could not allocate window records for all applications"); return -1; }
+                    windows = grown;
+                    capacity = next;
+                }
+                CFRetain(window);
+                record.handle = (void *)window;
+                record.processID = (int)pid;
+                windows[count++] = record;
+            }
+            CFRelease(rawWindows);
+        }
+        *outWindows = windows; *outCount = (int)count;
+        return 0;
+    }
+}
+
+void rg_coop_windows_free(RGCoopWindow *windows) { free(windows); }
+
 int rg_stack_windows(RGStackWindow **outWindows, int *outCount, char *err, int errlen) {
     @autoreleasepool {
         if (!outWindows || !outCount) { seterr(err, errlen, "invalid stacked window list request"); return -1; }

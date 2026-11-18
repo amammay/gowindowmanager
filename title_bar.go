@@ -336,7 +336,7 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 		return s.reflowTodoFrom(w, true)
 	}
 	resolved := s.resolveTitleBarAction(w, action, restoreEnabled)
-	return s.performWindow(w, resolved, nil, "", false)
+	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)
 }
 
 // titleBarController runs the title bar source for one listener session. It

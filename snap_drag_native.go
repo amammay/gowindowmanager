@@ -685,7 +685,7 @@ func (s *actionSession) performSnap(w historyWindow, area snapArea) error {
 	if idx >= 0 {
 		keep = s.states[idx].restoreFrame
 	}
-	err := s.performWindow(w, area.Action, nil, "", false)
+	err := s.performWindow(w, area.Action, nil, "", coopSourceDragToSnap)
 	if err == nil && idx >= 0 && idx < len(s.states) {
 		s.states[idx].restoreFrame = keep
 	}

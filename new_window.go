@@ -368,7 +368,7 @@ func (c *newWindowController) apply(w historyWindow) {
 		return
 	}
 	c.log("applying %s to a new window of %s", c.action, newWindowLabel(w))
-	if err := c.session.performWindow(w, c.action, nil, "", false); err != nil {
+	if err := c.session.performWindow(w, c.action, nil, "", coopSourceNewWindow); err != nil {
 		c.log("new window action failed: %v", err)
 	}
 }

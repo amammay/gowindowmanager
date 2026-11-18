@@ -11,8 +11,8 @@ import (
 // resize), the configured and cycle frames of the halves and corners, and the
 // cleanup source and target selection that decides which window a departing
 // cooperative window leaves behind. The runtime half of the coordinator (finding
-// live windows, writing frames, history, and settling after refused writes) is
-// not ported here, and nothing in this file touches a window.
+// live windows, writing frames, history, and settling after refused writes) is in
+// cooperative_coordinator.go, and nothing in this file touches a window.
 //
 // Coordinate space: as in cooperative_resize_plan.go, every frame here is in
 // upstream's y-up Cocoa space (bottom-left origin, y growing upward). The
