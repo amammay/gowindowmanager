@@ -146,6 +146,21 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"todoSidebarWidth":     rectFloat,
 	"todoSidebarWidthUnit": rectInt,
 	"todoSidebarSide":      rectInt,
+
+	"windowSnapping":              rectOptionalBool,
+	"snapEdgeMarginTop":           rectFloat,
+	"snapEdgeMarginBottom":        rectFloat,
+	"snapEdgeMarginLeft":          rectFloat,
+	"snapEdgeMarginRight":         rectFloat,
+	"cornerSnapAreaSize":          rectFloat,
+	"shortEdgeSnapAreaSize":       rectFloat,
+	"snapBeforeReachingEdges":     rectDouble,
+	"ignoredSnapAreas":            rectInt,
+	"sixthsSnapArea":              rectOptionalBool,
+	"snapModifiers":               rectInt,
+	"unsnapRestore":               rectOptionalBool,
+	"unsnapRestoreFromSizeChange": rectOptionalBool,
+	"ignoreDragSnapToo":           rectOptionalBool,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that

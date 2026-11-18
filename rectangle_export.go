@@ -169,6 +169,21 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"todoSidebarWidth":     s.TodoSidebarWidth,
 		"todoSidebarWidthUnit": int(s.TodoSidebarWidthUnit),
 		"todoSidebarSide":      int(s.TodoSidebarSide),
+
+		"windowSnapping":              s.WindowSnapping,
+		"snapEdgeMarginTop":           s.SnapEdgeMarginTop,
+		"snapEdgeMarginBottom":        s.SnapEdgeMarginBottom,
+		"snapEdgeMarginLeft":          s.SnapEdgeMarginLeft,
+		"snapEdgeMarginRight":         s.SnapEdgeMarginRight,
+		"cornerSnapAreaSize":          s.CornerSnapAreaSize,
+		"shortEdgeSnapAreaSize":       s.ShortEdgeSnapAreaSize,
+		"snapBeforeReachingEdges":     s.SnapBeforeReachingEdges,
+		"ignoredSnapAreas":            s.IgnoredSnapAreas,
+		"sixthsSnapArea":              s.SixthsSnapArea,
+		"snapModifiers":               s.SnapModifiers,
+		"unsnapRestore":               s.UnsnapRestore,
+		"unsnapRestoreFromSizeChange": s.UnsnapRestoreFromSizeChange,
+		"ignoreDragSnapToo":           s.IgnoreDragSnapToo,
 	}
 }
 

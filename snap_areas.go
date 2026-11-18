@@ -67,6 +67,9 @@ const (
 	snapOptBottomRightShort
 )
 
+// allSnapAreaOptions is every bit defined by snapAreaOption: the twelve snap areas.
+const allSnapAreaOptions = snapOptBottomRightShort<<1 - 1
+
 // contains reports whether every bit of x is set in o, as OptionSet.contains does.
 func (o snapAreaOption) contains(x snapAreaOption) bool { return o&x == x }
 
@@ -239,6 +242,31 @@ func defaultSnapAreaOptions() snapAreaOptions {
 		Landscape: defaultSnapLandscape(),
 		Portrait:  defaultSnapPortrait(),
 		TodoSide:  todoSideRight,
+	}
+}
+
+// snapAreaOptionsFor builds the resolver's inputs from the snapping settings.
+// The margins, corner and short edge sizes, early distance and ignored mask are
+// read directly. The Landscape and Portrait maps are upstream's default maps
+// after migrate(), which applies sixthsSnapArea and ignoredSnapAreas as
+// SnapAreaModel.migrate does. The configured landscapeSnapAreas and
+// portraitSnapAreas maps are a later slice, so they are not read here.
+// TodoActive and TodoSide are left for the caller, which knows the dragged
+// window and the Todo state.
+func snapAreaOptionsFor(settings SettingsSnapshot) snapAreaOptions {
+	ignored := snapAreaOption(settings.IgnoredSnapAreas)
+	landscape, portrait := migrateSnapAreas(defaultSnapLandscape(), defaultSnapPortrait(), settings.SixthsSnapArea, ignored)
+	return snapAreaOptions{
+		MarginTop:     settings.SnapEdgeMarginTop,
+		MarginBottom:  settings.SnapEdgeMarginBottom,
+		MarginLeft:    settings.SnapEdgeMarginLeft,
+		MarginRight:   settings.SnapEdgeMarginRight,
+		CornerSize:    settings.CornerSnapAreaSize,
+		ShortEdgeSize: settings.ShortEdgeSnapAreaSize,
+		EarlyDistance: settings.SnapBeforeReachingEdges,
+		Ignored:       ignored,
+		Landscape:     landscape,
+		Portrait:      portrait,
 	}
 }
 

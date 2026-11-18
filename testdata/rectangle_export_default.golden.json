@@ -40,6 +40,9 @@
     "cornerCycleExpansionAxis": {
       "int": 0
     },
+    "cornerSnapAreaSize": {
+      "float": 20
+    },
     "curtainChangeSize": {
       "int": 1
     },
@@ -79,11 +82,17 @@
     "horizontalSplitRatio": {
       "float": 50
     },
+    "ignoreDragSnapToo": {
+      "int": 1
+    },
     "ignoreMenuBar": {
       "int": 2
     },
     "ignoreShortcutsInMissionControl": {
       "bool": true
+    },
+    "ignoredSnapAreas": {
+      "int": 0
     },
     "minimumWindowHeight": {
       "double": 0.25
@@ -133,6 +142,12 @@
     "selectedCycleSizes": {
       "int": 7
     },
+    "shortEdgeSnapAreaSize": {
+      "float": 145
+    },
+    "sixthsSnapArea": {
+      "int": 2
+    },
     "sizeOffset": {
       "float": 0
     },
@@ -141,6 +156,24 @@
     },
     "smallerShrinksMaximizedHeight": {
       "bool": false
+    },
+    "snapBeforeReachingEdges": {
+      "double": 0
+    },
+    "snapEdgeMarginBottom": {
+      "float": 5
+    },
+    "snapEdgeMarginLeft": {
+      "float": 5
+    },
+    "snapEdgeMarginRight": {
+      "float": 5
+    },
+    "snapEdgeMarginTop": {
+      "float": 5
+    },
+    "snapModifiers": {
+      "int": 0
     },
     "specifiedHeight": {
       "float": 1050
@@ -184,6 +217,12 @@
     "traverseSingleScreen": {
       "int": 2
     },
+    "unsnapRestore": {
+      "int": 1
+    },
+    "unsnapRestoreFromSizeChange": {
+      "int": 1
+    },
     "useCursorScreenDetection": {
       "bool": false
     },
@@ -192,6 +231,9 @@
     },
     "widthStepSize": {
       "float": 30
+    },
+    "windowSnapping": {
+      "int": 1
     }
   },
   "shortcuts": {

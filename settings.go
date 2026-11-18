@@ -266,10 +266,62 @@ type SettingsSnapshot struct {
 	// the document spells as an empty object. They are versioned-only.
 	TodoToggleShortcut *Shortcut `json:"toggleTodo"`
 	TodoReflowShortcut *Shortcut `json:"reflowTodo"`
+	// WindowSnapping turns drag snapping on. Upstream's windowSnapping is an
+	// OptionalBoolDefault that SnappingManager enables unless it is explicitly
+	// false, so the effective default is true. It is versioned-only.
+	WindowSnapping bool `json:"windowSnapping"`
+	// SnapEdgeMarginTop, SnapEdgeMarginBottom, SnapEdgeMarginLeft and
+	// SnapEdgeMarginRight are upstream's snapEdgeMargin* values, in points. They
+	// default to 5 and must be finite and non-negative. They are versioned-only.
+	SnapEdgeMarginTop    float64 `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom float64 `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft   float64 `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight  float64 `json:"snapEdgeMarginRight"`
+	// CornerSnapAreaSize and ShortEdgeSnapAreaSize are the corner and short edge
+	// snap areas in points, defaulting to 20 and 145, as upstream's
+	// cornerSnapAreaSize and shortEdgeSnapAreaSize. They must be finite and
+	// non-negative. They are versioned-only.
+	CornerSnapAreaSize    float64 `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize float64 `json:"shortEdgeSnapAreaSize"`
+	// SnapBeforeReachingEdges is upstream's snapBeforeReachingEdges distance in
+	// points, which widens the edge detection before the screen edge. It
+	// defaults to 0 and must be finite and non-negative. It is versioned-only.
+	SnapBeforeReachingEdges float64 `json:"snapBeforeReachingEdges"`
+	// IgnoredSnapAreas is upstream's ignoredSnapAreas bitmask of the twelve
+	// snap areas listed by snapAreaOption. Bits outside those twelve are
+	// rejected. It defaults to 0 (none ignored) and is versioned-only.
+	IgnoredSnapAreas int `json:"ignoredSnapAreas"`
+	// SixthsSnapArea adds the top and bottom sixths areas to the landscape
+	// snap areas, as upstream's sixthsSnapArea does. Upstream reads only an
+	// explicit true, so the default is false. It is versioned-only.
+	SixthsSnapArea bool `json:"sixthsSnapArea"`
+	// SnapModifiers is upstream's snapModifiers: the NSEvent modifier flags a
+	// drag must hold for snapping, compared with the device-independent flags.
+	// Zero means no modifiers are required. Only bits in the device-independent
+	// mask 0xffff0000 are accepted. It is versioned-only.
+	SnapModifiers int `json:"snapModifiers"`
+	// UnsnapRestore restores a window's size when it is dragged away from a
+	// snap area, and UnsnapRestoreFromSizeChange extends that to windows last
+	// resized by a size action. Upstream reads only an explicit false as off, so
+	// both default to true. They are versioned-only.
+	UnsnapRestore               bool `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange bool `json:"unsnapRestoreFromSizeChange"`
+	// IgnoreDragSnapToo keeps drag snapping paused while a disabled application
+	// is frontmost, as upstream's ignoreDragSnapToo does. Upstream reads only an
+	// explicit false as off, so the default is true. It is versioned-only.
+	IgnoreDragSnapToo bool `json:"ignoreDragSnapToo"`
 }
 
 // defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
 const defaultTodoSidebarWidth = 400
+
+// Upstream's snap-edge defaults, in points, from Config/Defaults.swift.
+const (
+	defaultSnapEdgeMargin         = 5
+	defaultCornerSnapAreaSize     = 20
+	defaultShortEdgeSnapAreaSize  = 145
+	deviceIndependentModifierMask = 0xffff0000 // NSEventModifierFlagDeviceIndependentFlagsMask
+)
 
 // DefaultSettings is the single source of defaults for legacy and versioned
 // settings documents, as well as the listener's built-in configuration.
@@ -309,6 +361,16 @@ func DefaultSettings() SettingsSnapshot {
 		TodoSidebarSide:                 todoSideRight,
 		TodoToggleShortcut:              &Shortcut{Key: "B", Modifiers: []string{"Control", "Option"}},
 		TodoReflowShortcut:              &Shortcut{Key: "N", Modifiers: []string{"Control", "Option"}},
+		WindowSnapping:                  true,
+		SnapEdgeMarginTop:               defaultSnapEdgeMargin,
+		SnapEdgeMarginBottom:            defaultSnapEdgeMargin,
+		SnapEdgeMarginLeft:              defaultSnapEdgeMargin,
+		SnapEdgeMarginRight:             defaultSnapEdgeMargin,
+		CornerSnapAreaSize:              defaultCornerSnapAreaSize,
+		ShortEdgeSnapAreaSize:           defaultShortEdgeSnapAreaSize,
+		UnsnapRestore:                   true,
+		UnsnapRestoreFromSizeChange:     true,
+		IgnoreDragSnapToo:               true,
 	}
 }
 
@@ -388,6 +450,20 @@ type settingsDocument struct {
 	TodoSidebarSide                  json.RawMessage `json:"todoSidebarSide"`
 	ToggleTodo                       json.RawMessage `json:"toggleTodo"`
 	ReflowTodo                       json.RawMessage `json:"reflowTodo"`
+	WindowSnapping                   json.RawMessage `json:"windowSnapping"`
+	SnapEdgeMarginTop                json.RawMessage `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom             json.RawMessage `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft               json.RawMessage `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight              json.RawMessage `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize               json.RawMessage `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize            json.RawMessage `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges          json.RawMessage `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas                 json.RawMessage `json:"ignoredSnapAreas"`
+	SixthsSnapArea                   json.RawMessage `json:"sixthsSnapArea"`
+	SnapModifiers                    json.RawMessage `json:"snapModifiers"`
+	UnsnapRestore                    json.RawMessage `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange      json.RawMessage `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo                json.RawMessage `json:"ignoreDragSnapToo"`
 }
 
 type legacySettingsValues struct {
@@ -903,6 +979,63 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.TodoReflowShortcut = shortcut
 	}
+	for _, flag := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *bool
+	}{
+		{"windowSnapping", doc.WindowSnapping, &settings.WindowSnapping},
+		{"sixthsSnapArea", doc.SixthsSnapArea, &settings.SixthsSnapArea},
+		{"unsnapRestore", doc.UnsnapRestore, &settings.UnsnapRestore},
+		{"unsnapRestoreFromSizeChange", doc.UnsnapRestoreFromSizeChange, &settings.UnsnapRestoreFromSizeChange},
+		{"ignoreDragSnapToo", doc.IgnoreDragSnapToo, &settings.IgnoreDragSnapToo},
+	} {
+		if len(flag.raw) > 0 {
+			value, err := decodeBool(flag.name, flag.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*flag.field = value
+		}
+	}
+	for _, number := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *float64
+	}{
+		{"snapEdgeMarginTop", doc.SnapEdgeMarginTop, &settings.SnapEdgeMarginTop},
+		{"snapEdgeMarginBottom", doc.SnapEdgeMarginBottom, &settings.SnapEdgeMarginBottom},
+		{"snapEdgeMarginLeft", doc.SnapEdgeMarginLeft, &settings.SnapEdgeMarginLeft},
+		{"snapEdgeMarginRight", doc.SnapEdgeMarginRight, &settings.SnapEdgeMarginRight},
+		{"cornerSnapAreaSize", doc.CornerSnapAreaSize, &settings.CornerSnapAreaSize},
+		{"shortEdgeSnapAreaSize", doc.ShortEdgeSnapAreaSize, &settings.ShortEdgeSnapAreaSize},
+		{"snapBeforeReachingEdges", doc.SnapBeforeReachingEdges, &settings.SnapBeforeReachingEdges},
+	} {
+		if len(number.raw) > 0 {
+			value, err := decodeNumber(number.name, number.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*number.field = value
+		}
+	}
+	for _, integer := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *int
+	}{
+		{"ignoredSnapAreas", doc.IgnoredSnapAreas, &settings.IgnoredSnapAreas},
+		{"snapModifiers", doc.SnapModifiers, &settings.SnapModifiers},
+	} {
+		if len(integer.raw) > 0 {
+			// Sign and mask rules are checked by validateSettings, so any integer decodes here.
+			value, err := decodePositiveInt(integer.name, integer.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*integer.field = value
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -1145,6 +1278,34 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.TodoReflowShortcut = reflowTodo
+	for _, length := range []struct {
+		name  string
+		value float64
+	}{
+		{"snapEdgeMarginTop", settings.SnapEdgeMarginTop},
+		{"snapEdgeMarginBottom", settings.SnapEdgeMarginBottom},
+		{"snapEdgeMarginLeft", settings.SnapEdgeMarginLeft},
+		{"snapEdgeMarginRight", settings.SnapEdgeMarginRight},
+		{"cornerSnapAreaSize", settings.CornerSnapAreaSize},
+		{"shortEdgeSnapAreaSize", settings.ShortEdgeSnapAreaSize},
+		{"snapBeforeReachingEdges", settings.SnapBeforeReachingEdges},
+	} {
+		if math.IsNaN(length.value) || math.IsInf(length.value, 0) {
+			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", length.name)
+		}
+		if length.value < 0 {
+			return SettingsSnapshot{}, fmt.Errorf("%s must not be negative", length.name)
+		}
+	}
+	// Only the twelve snap areas named by snapAreaOption may be ignored.
+	if settings.IgnoredSnapAreas < 0 || snapAreaOption(settings.IgnoredSnapAreas)&^allSnapAreaOptions != 0 {
+		return SettingsSnapshot{}, fmt.Errorf("ignoredSnapAreas must be a bitmask of the twelve snap areas (bits 0 through 11); got %d", settings.IgnoredSnapAreas)
+	}
+	// Zero means no modifiers are required. Otherwise the flags must be a subset
+	// of the device-independent mask, which is how upstream compares them.
+	if settings.SnapModifiers < 0 || settings.SnapModifiers&^deviceIndependentModifierMask != 0 {
+		return SettingsSnapshot{}, fmt.Errorf("snapModifiers must be zero or device-independent modifier flags within 0x%x; got %d", deviceIndependentModifierMask, settings.SnapModifiers)
+	}
 	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
 	if err != nil {
 		return SettingsSnapshot{}, err

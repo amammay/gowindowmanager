@@ -129,23 +129,34 @@ func TestRectangleExportGoldenStdout(t *testing.T) {
 func TestRectangleExportDefaultValues(t *testing.T) {
 	defaults := exportedRectangleDefaults(t, DefaultSettings())
 	want := map[string]string{
-		"gapSize":                   `{"float":0}`,
-		"subsequentExecutionMode":   `{"int":2}`,
-		"selectedCycleSizes":        `{"int":7}`,
-		"cycleSizesIsChanged":       `{"bool":false}`,
-		"centeredDirectionalMove":   `{"int":1}`,
-		"centerAcrossDisplays":      `{"int":2}`,
-		"disabledApps":              `{"string":"[]"}`,
-		"specifiedWidth":            `{"float":1680}`,
-		"specifiedHeight":           `{"float":1050}`,
-		"minimumWindowWidth":        `{"double":0.25}`,
-		"screensOrderedByX":         `{"int":3}`,
-		"cornerCycleExpansionAxis":  `{"int":0}`,
-		"almostMaximizeWidth":       `{"float":0}`,
-		"applyGapsToMaximize":       `{"int":1}`,
-		"applyGapsToMaximizeHeight": `{"int":1}`,
-		"ignoreMenuBar":             `{"int":2}`,
-		"screenEdgeGapTopNotch":     `{"double":-1}`,
+		"gapSize":                     `{"float":0}`,
+		"subsequentExecutionMode":     `{"int":2}`,
+		"selectedCycleSizes":          `{"int":7}`,
+		"cycleSizesIsChanged":         `{"bool":false}`,
+		"centeredDirectionalMove":     `{"int":1}`,
+		"centerAcrossDisplays":        `{"int":2}`,
+		"disabledApps":                `{"string":"[]"}`,
+		"specifiedWidth":              `{"float":1680}`,
+		"specifiedHeight":             `{"float":1050}`,
+		"minimumWindowWidth":          `{"double":0.25}`,
+		"screensOrderedByX":           `{"int":3}`,
+		"cornerCycleExpansionAxis":    `{"int":0}`,
+		"almostMaximizeWidth":         `{"float":0}`,
+		"applyGapsToMaximize":         `{"int":1}`,
+		"applyGapsToMaximizeHeight":   `{"int":1}`,
+		"ignoreMenuBar":               `{"int":2}`,
+		"screenEdgeGapTopNotch":       `{"double":-1}`,
+		"windowSnapping":              `{"int":1}`,
+		"snapEdgeMarginTop":           `{"float":5}`,
+		"cornerSnapAreaSize":          `{"float":20}`,
+		"shortEdgeSnapAreaSize":       `{"float":145}`,
+		"snapBeforeReachingEdges":     `{"double":0}`,
+		"ignoredSnapAreas":            `{"int":0}`,
+		"sixthsSnapArea":              `{"int":2}`,
+		"snapModifiers":               `{"int":0}`,
+		"unsnapRestore":               `{"int":1}`,
+		"unsnapRestoreFromSizeChange": `{"int":1}`,
+		"ignoreDragSnapToo":           `{"int":1}`,
 	}
 	for key, wantJSON := range want {
 		member, ok := defaults[key]
@@ -818,4 +829,84 @@ func dirEntryCount(t *testing.T, dir string) int {
 		t.Fatal(err)
 	}
 	return len(entries)
+}
+
+func TestRectangleExportSnapping(t *testing.T) {
+	s := DefaultSettings()
+	s.WindowSnapping = false
+	s.SnapEdgeMarginBottom = 4.5
+	s.CornerSnapAreaSize = 30
+	s.SnapBeforeReachingEdges = 2.5
+	s.IgnoredSnapAreas = int(snapOptTop | snapOptBottom)
+	s.SixthsSnapArea = true
+	s.SnapModifiers = 0x60000
+	s.UnsnapRestoreFromSizeChange = false
+	s.IgnoreDragSnapToo = false
+	defaults := exportedRectangleDefaults(t, s)
+	want := map[string]string{
+		"windowSnapping":              `{"int":2}`,
+		"snapEdgeMarginBottom":        `{"float":4.5}`,
+		"cornerSnapAreaSize":          `{"float":30}`,
+		"snapBeforeReachingEdges":     `{"double":2.5}`,
+		"ignoredSnapAreas":            `{"int":3}`,
+		"sixthsSnapArea":              `{"int":1}`,
+		"snapModifiers":               `{"int":393216}`,
+		"unsnapRestore":               `{"int":1}`,
+		"unsnapRestoreFromSizeChange": `{"int":2}`,
+		"ignoreDragSnapToo":           `{"int":2}`,
+	}
+	for key, wantJSON := range want {
+		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
+			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		}
+	}
+}
+
+func TestRectangleExportSnappingRoundTrip(t *testing.T) {
+	settings := DefaultSettings()
+	settings.WindowSnapping = false
+	settings.SnapEdgeMarginTop = 0
+	settings.SnapEdgeMarginBottom = 7.5
+	settings.SnapEdgeMarginLeft = 12
+	settings.SnapEdgeMarginRight = 3
+	settings.CornerSnapAreaSize = 40
+	settings.ShortEdgeSnapAreaSize = 0
+	settings.SnapBeforeReachingEdges = 9
+	settings.IgnoredSnapAreas = int(snapOptTop | snapOptBottomLeftShort)
+	settings.SixthsSnapArea = true
+	settings.SnapModifiers = 0x60000
+	settings.UnsnapRestore = false
+	settings.UnsnapRestoreFromSizeChange = false
+	settings.IgnoreDragSnapToo = false
+	data, _, err := ExportRectangleConfig(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(snapFieldsOf(got), snapFieldsOf(mustValidated(t, settings))) {
+		t.Fatalf("snapping round trip = %+v; want %+v", snapFieldsOf(got), snapFieldsOf(settings))
+	}
+}
+
+// snapFields holds the snapping settings for comparison.
+type snapFields struct {
+	WindowSnapping, SixthsSnapArea, UnsnapRestore, UnsnapRestoreFromSizeChange, IgnoreDragSnapToo bool
+	SnapEdgeMarginTop, SnapEdgeMarginBottom, SnapEdgeMarginLeft, SnapEdgeMarginRight              float64
+	CornerSnapAreaSize, ShortEdgeSnapAreaSize, SnapBeforeReachingEdges                            float64
+	IgnoredSnapAreas, SnapModifiers                                                               int
+}
+
+func snapFieldsOf(s SettingsSnapshot) snapFields {
+	return snapFields{
+		WindowSnapping: s.WindowSnapping, SixthsSnapArea: s.SixthsSnapArea, UnsnapRestore: s.UnsnapRestore,
+		UnsnapRestoreFromSizeChange: s.UnsnapRestoreFromSizeChange, IgnoreDragSnapToo: s.IgnoreDragSnapToo,
+		SnapEdgeMarginTop: s.SnapEdgeMarginTop, SnapEdgeMarginBottom: s.SnapEdgeMarginBottom,
+		SnapEdgeMarginLeft: s.SnapEdgeMarginLeft, SnapEdgeMarginRight: s.SnapEdgeMarginRight,
+		CornerSnapAreaSize: s.CornerSnapAreaSize, ShortEdgeSnapAreaSize: s.ShortEdgeSnapAreaSize,
+		SnapBeforeReachingEdges: s.SnapBeforeReachingEdges, IgnoredSnapAreas: s.IgnoredSnapAreas,
+		SnapModifiers: s.SnapModifiers,
+	}
 }
