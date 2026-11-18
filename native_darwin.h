@@ -29,7 +29,8 @@ int rg_screens_have_separate_spaces(void);
 int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, bool useAccessibility);
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
-// constrained it (the read-back frame is written to *actual), and -1 otherwise.
+// constrained it, and -1 otherwise. The read-back frame is written to *actual in
+// the first two cases, so a success reports the frame the window reached.
 // The whole write runs inside one AXEnhancedUserInterface adjustment of the
 // window's application: a true read is written false first, and it is written
 // true again afterwards when restoreEnhancedUI is set (see rgEnhancedUIBegin).
@@ -105,6 +106,14 @@ void rg_stack_badge_make_key(void);
 int rg_stack_badge_take(RGStackBadgeEvent *out);
 int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titleLen, char *owner, int ownerLen);
 void rg_app_windows_records_free(RGWindowInfo *windows);
+// Minimum window size notice (upstream WindowSizeWarning). rg_size_warning_show shows
+// it centered 32 points above the bottom of the visible frame of the display, in the
+// flipped top-left space of rg_displays, with the width fitted to the text and at most
+// the visible width less 32 points. It orders out after 3 seconds on the main queue,
+// unless a newer show or rg_size_warning_hide intervenes. rg_size_warning_hide orders
+// it out at once.
+void rg_size_warning_show(RGRect visible);
+void rg_size_warning_hide(void);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
 int rg_hotkeys_stop(char *err, int errlen);

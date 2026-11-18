@@ -266,6 +266,11 @@ type SettingsSnapshot struct {
 	// flips the badge for the running listener. Nil means unbound, which is the
 	// default, as upstream has no default chord for it. It is versioned-only.
 	StackBadgeToggleShortcut *Shortcut `json:"toggleStackBadge"`
+	// ShowMinimumWindowSizeWarning shows a notice when a window cannot take the size
+	// its placement asks for, as upstream's showMinimumWindowSizeWarning does. Upstream
+	// reads only an explicit true as enabled, so the default is false. It is
+	// versioned-only, and one-shot commands never show the notice.
+	ShowMinimumWindowSizeWarning bool `json:"showMinimumWindowSizeWarning"`
 	// CyclingOverlapOffset offsets a placement that would land exactly on another
 	// window, as upstream's cyclingOverlapOffset does; the offset is
 	// cyclingOverlapOffsetSize points per step, up to cyclingOverlapMaxCascade
@@ -590,51 +595,52 @@ type settingsDocument struct {
 
 	MouseButtonShortcutsUseWindowUnderCursor json.RawMessage `json:"mouseButtonShortcutsUseWindowUnderCursor"`
 
-	NewWindowAction             json.RawMessage `json:"newWindowAction"`
-	CyclingOverlapOffsetSize    json.RawMessage `json:"cyclingOverlapOffsetSize"`
-	CyclingOverlapMaxCascade    json.RawMessage `json:"cyclingOverlapMaxCascade"`
-	StackSameSizeOnly           json.RawMessage `json:"stackSameSizeOnly"`
-	StackBadge                  json.RawMessage `json:"stackBadge"`
-	ToggleStackBadge            json.RawMessage `json:"toggleStackBadge"`
-	CyclingOverlapOffset        json.RawMessage `json:"cyclingOverlapOffset"`
-	Todo                        json.RawMessage `json:"todo"`
-	TodoMode                    json.RawMessage `json:"todoMode"`
-	TodoApplication             json.RawMessage `json:"todoApplication"`
-	TodoSidebarWidth            json.RawMessage `json:"todoSidebarWidth"`
-	TodoSidebarWidthUnit        json.RawMessage `json:"todoSidebarWidthUnit"`
-	TodoSidebarSide             json.RawMessage `json:"todoSidebarSide"`
-	ToggleTodo                  json.RawMessage `json:"toggleTodo"`
-	ReflowTodo                  json.RawMessage `json:"reflowTodo"`
-	WindowSnapping              json.RawMessage `json:"windowSnapping"`
-	SnapEdgeMarginTop           json.RawMessage `json:"snapEdgeMarginTop"`
-	SnapEdgeMarginBottom        json.RawMessage `json:"snapEdgeMarginBottom"`
-	SnapEdgeMarginLeft          json.RawMessage `json:"snapEdgeMarginLeft"`
-	SnapEdgeMarginRight         json.RawMessage `json:"snapEdgeMarginRight"`
-	CornerSnapAreaSize          json.RawMessage `json:"cornerSnapAreaSize"`
-	ShortEdgeSnapAreaSize       json.RawMessage `json:"shortEdgeSnapAreaSize"`
-	SnapBeforeReachingEdges     json.RawMessage `json:"snapBeforeReachingEdges"`
-	IgnoredSnapAreas            json.RawMessage `json:"ignoredSnapAreas"`
-	SixthsSnapArea              json.RawMessage `json:"sixthsSnapArea"`
-	SnapModifiers               json.RawMessage `json:"snapModifiers"`
-	UnsnapRestore               json.RawMessage `json:"unsnapRestore"`
-	UnsnapRestoreFromSizeChange json.RawMessage `json:"unsnapRestoreFromSizeChange"`
-	IgnoreDragSnapToo           json.RawMessage `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds         json.RawMessage `json:"fullIgnoreBundleIds"`
-	ObtainWindowOnClick         json.RawMessage `json:"obtainWindowOnClick"`
-	HapticFeedbackOnSnap        json.RawMessage `json:"hapticFeedbackOnSnap"`
-	ShowAllActionsInMenu        json.RawMessage `json:"showAllActionsInMenu"`
-	ShowAdditionalSizesInMenu   json.RawMessage `json:"showAdditionalSizesInMenu"`
-	LaunchOnLogin               json.RawMessage `json:"launchOnLogin"`
-	LandscapeSnapAreas          json.RawMessage `json:"landscapeSnapAreas"`
-	PortraitSnapAreas           json.RawMessage `json:"portraitSnapAreas"`
-	FootprintAlpha              json.RawMessage `json:"footprintAlpha"`
-	FootprintBorderWidth        json.RawMessage `json:"footprintBorderWidth"`
-	FootprintColor              json.RawMessage `json:"footprintColor"`
-	FootprintFade               json.RawMessage `json:"footprintFade"`
-	FootprintBlur               json.RawMessage `json:"footprintBlur"`
-	BlurAppearance              json.RawMessage `json:"blurAppearance"`
-	SystemWideMouseDown         json.RawMessage `json:"systemWideMouseDown"`
-	SystemWideMouseDownApps     json.RawMessage `json:"systemWideMouseDownApps"`
+	NewWindowAction              json.RawMessage `json:"newWindowAction"`
+	CyclingOverlapOffsetSize     json.RawMessage `json:"cyclingOverlapOffsetSize"`
+	CyclingOverlapMaxCascade     json.RawMessage `json:"cyclingOverlapMaxCascade"`
+	StackSameSizeOnly            json.RawMessage `json:"stackSameSizeOnly"`
+	StackBadge                   json.RawMessage `json:"stackBadge"`
+	ToggleStackBadge             json.RawMessage `json:"toggleStackBadge"`
+	ShowMinimumWindowSizeWarning json.RawMessage `json:"showMinimumWindowSizeWarning"`
+	CyclingOverlapOffset         json.RawMessage `json:"cyclingOverlapOffset"`
+	Todo                         json.RawMessage `json:"todo"`
+	TodoMode                     json.RawMessage `json:"todoMode"`
+	TodoApplication              json.RawMessage `json:"todoApplication"`
+	TodoSidebarWidth             json.RawMessage `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit         json.RawMessage `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide              json.RawMessage `json:"todoSidebarSide"`
+	ToggleTodo                   json.RawMessage `json:"toggleTodo"`
+	ReflowTodo                   json.RawMessage `json:"reflowTodo"`
+	WindowSnapping               json.RawMessage `json:"windowSnapping"`
+	SnapEdgeMarginTop            json.RawMessage `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom         json.RawMessage `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft           json.RawMessage `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight          json.RawMessage `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize           json.RawMessage `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize        json.RawMessage `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges      json.RawMessage `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas             json.RawMessage `json:"ignoredSnapAreas"`
+	SixthsSnapArea               json.RawMessage `json:"sixthsSnapArea"`
+	SnapModifiers                json.RawMessage `json:"snapModifiers"`
+	UnsnapRestore                json.RawMessage `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange  json.RawMessage `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo            json.RawMessage `json:"ignoreDragSnapToo"`
+	FullIgnoreBundleIds          json.RawMessage `json:"fullIgnoreBundleIds"`
+	ObtainWindowOnClick          json.RawMessage `json:"obtainWindowOnClick"`
+	HapticFeedbackOnSnap         json.RawMessage `json:"hapticFeedbackOnSnap"`
+	ShowAllActionsInMenu         json.RawMessage `json:"showAllActionsInMenu"`
+	ShowAdditionalSizesInMenu    json.RawMessage `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin                json.RawMessage `json:"launchOnLogin"`
+	LandscapeSnapAreas           json.RawMessage `json:"landscapeSnapAreas"`
+	PortraitSnapAreas            json.RawMessage `json:"portraitSnapAreas"`
+	FootprintAlpha               json.RawMessage `json:"footprintAlpha"`
+	FootprintBorderWidth         json.RawMessage `json:"footprintBorderWidth"`
+	FootprintColor               json.RawMessage `json:"footprintColor"`
+	FootprintFade                json.RawMessage `json:"footprintFade"`
+	FootprintBlur                json.RawMessage `json:"footprintBlur"`
+	BlurAppearance               json.RawMessage `json:"blurAppearance"`
+	SystemWideMouseDown          json.RawMessage `json:"systemWideMouseDown"`
+	SystemWideMouseDownApps      json.RawMessage `json:"systemWideMouseDownApps"`
 }
 
 type legacySettingsValues struct {
@@ -1133,6 +1139,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"todo", doc.Todo, &settings.Todo},
 		{"todoMode", doc.TodoMode, &settings.TodoMode},
 		{"stackBadge", doc.StackBadge, &settings.StackBadge},
+		{"showMinimumWindowSizeWarning", doc.ShowMinimumWindowSizeWarning, &settings.ShowMinimumWindowSizeWarning},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)

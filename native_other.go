@@ -262,3 +262,12 @@ func (unavailableStackBadge) IsKey() bool                           { return fal
 func (unavailableStackBadge) MakeKey()                              {}
 func (unavailableStackBadge) Take() (stackBadgeEvent, bool)         { return stackBadgeEvent{}, false }
 func (unavailableStackBadge) Focus(int, stackWindowID) error        { return errStackBadgeNative }
+
+// unavailableSizeWarning is the minimum window size notice without macOS. No
+// placement reaches the post-write check here, so the notice is never shown.
+type unavailableSizeWarning struct{}
+
+func newSizeWarningNative() sizeWarningNative { return unavailableSizeWarning{} }
+
+func (unavailableSizeWarning) Show(Rect) {}
+func (unavailableSizeWarning) Hide()     {}

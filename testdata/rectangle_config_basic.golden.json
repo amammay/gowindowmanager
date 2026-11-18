@@ -212,6 +212,7 @@
   "stackSameSizeOnly": false,
   "stackBadge": false,
   "toggleStackBadge": {},
+  "showMinimumWindowSizeWarning": false,
   "cyclingOverlapOffset": false,
   "todo": false,
   "todoMode": false,

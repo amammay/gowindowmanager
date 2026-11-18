@@ -159,13 +159,14 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 
 	"newWindowAction": rectNewWindowAction,
 
-	"cyclingOverlapOffsetSize":  rectFloat,
-	"cyclingOverlapMaxCascade":  rectInt,
-	"stackSameSizeOnly":         rectOptionalBool,
-	"stackBadge":                rectOptionalBool,
-	"cyclingOverlapOffset":      rectOptionalBool,
-	"showAllActionsInMenu":      rectOptionalBool,
-	"showAdditionalSizesInMenu": rectOptionalBool,
+	"cyclingOverlapOffsetSize":     rectFloat,
+	"cyclingOverlapMaxCascade":     rectInt,
+	"stackSameSizeOnly":            rectOptionalBool,
+	"stackBadge":                   rectOptionalBool,
+	"showMinimumWindowSizeWarning": rectOptionalBool,
+	"cyclingOverlapOffset":         rectOptionalBool,
+	"showAllActionsInMenu":         rectOptionalBool,
+	"showAdditionalSizesInMenu":    rectOptionalBool,
 
 	"todo":                 rectOptionalBool,
 	"todoMode":             rectBool,

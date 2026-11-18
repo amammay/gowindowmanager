@@ -190,6 +190,9 @@
     "showAllActionsInMenu": {
       "int": 2
     },
+    "showMinimumWindowSizeWarning": {
+      "int": 2
+    },
     "sixthsSnapArea": {
       "int": 2
     },
