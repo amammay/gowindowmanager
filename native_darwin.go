@@ -276,23 +276,28 @@ func (w *focusedWindow) Same(other historyWindow) bool {
 	o, ok := other.(*focusedWindow)
 	return ok && bool(C.rg_focused_equal(w.handle, o.handle))
 }
-func (w *focusedWindow) Apply(target Rect) error { return w.apply(target) }
-func (w *focusedWindow) apply(target Rect) error {
+func (w *focusedWindow) Apply(target Rect) error { _, err := w.ApplyAchieved(target); return err }
+
+// ApplyAchieved writes target and returns the frame the window reached, read back
+// after the write. A write the application constrained returns that frame in a
+// *constrainedPlacementError.
+func (w *focusedWindow) ApplyAchieved(target Rect) (Rect, error) {
 	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
 	var actual C.RGRect
 	var buf [512]C.char
 	rc := C.rg_focused_apply(w.handle, c, C.bool(enhancedUIRestoreFor(w.processID)), &actual, &buf[0], C.int(len(buf)))
 	runtime.KeepAlive(w)
+	achieved := Rect{float64(actual.x), float64(actual.y), float64(actual.w), float64(actual.h)}
 	switch rc {
 	case 0:
-		return nil
+		return achieved, nil
 	case -2:
-		return &constrainedPlacementError{
-			Actual: Rect{float64(actual.x), float64(actual.y), float64(actual.w), float64(actual.h)},
+		return achieved, &constrainedPlacementError{
+			Actual: achieved,
 			msg:    C.GoString(&buf[0]),
 		}
 	default:
-		return fmt.Errorf("%s", C.GoString(&buf[0]))
+		return target, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
 }
 
@@ -1222,3 +1227,16 @@ func (darwinStackBadge) Focus(pid int, id stackWindowID) error {
 	}
 	return nil
 }
+
+// darwinSizeWarning is the minimum window size notice's panel.
+type darwinSizeWarning struct{}
+
+func newSizeWarningNative() sizeWarningNative { return darwinSizeWarning{} }
+
+// Show shows the notice on the display whose visible frame is visible.
+func (darwinSizeWarning) Show(visible Rect) {
+	C.rg_size_warning_show(C.RGRect{x: C.double(visible.X), y: C.double(visible.Y), w: C.double(visible.Width), h: C.double(visible.Height)})
+}
+
+// Hide removes the notice.
+func (darwinSizeWarning) Hide() { C.rg_size_warning_hide() }

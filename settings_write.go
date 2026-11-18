@@ -77,41 +77,42 @@ type versionedSettingsDocument struct {
 
 	MouseButtonShortcutsUseWindowUnderCursor bool `json:"mouseButtonShortcutsUseWindowUnderCursor"`
 
-	NewWindowAction             string               `json:"newWindowAction"`
-	CyclingOverlapOffsetSize    float64              `json:"cyclingOverlapOffsetSize"`
-	CyclingOverlapMaxCascade    int                  `json:"cyclingOverlapMaxCascade"`
-	StackSameSizeOnly           bool                 `json:"stackSameSizeOnly"`
-	StackBadge                  bool                 `json:"stackBadge"`
-	StackBadgeToggleShortcut    todoShortcutDocument `json:"toggleStackBadge"`
-	CyclingOverlapOffset        bool                 `json:"cyclingOverlapOffset"`
-	Todo                        bool                 `json:"todo"`
-	TodoMode                    bool                 `json:"todoMode"`
-	TodoApplication             string               `json:"todoApplication"`
-	TodoSidebarWidth            float64              `json:"todoSidebarWidth"`
-	TodoSidebarWidthUnit        todoWidthUnit        `json:"todoSidebarWidthUnit"`
-	TodoSidebarSide             todoSide             `json:"todoSidebarSide"`
-	TodoToggleShortcut          todoShortcutDocument `json:"toggleTodo"`
-	TodoReflowShortcut          todoShortcutDocument `json:"reflowTodo"`
-	WindowSnapping              bool                 `json:"windowSnapping"`
-	SnapEdgeMarginTop           float64              `json:"snapEdgeMarginTop"`
-	SnapEdgeMarginBottom        float64              `json:"snapEdgeMarginBottom"`
-	SnapEdgeMarginLeft          float64              `json:"snapEdgeMarginLeft"`
-	SnapEdgeMarginRight         float64              `json:"snapEdgeMarginRight"`
-	CornerSnapAreaSize          float64              `json:"cornerSnapAreaSize"`
-	ShortEdgeSnapAreaSize       float64              `json:"shortEdgeSnapAreaSize"`
-	SnapBeforeReachingEdges     float64              `json:"snapBeforeReachingEdges"`
-	IgnoredSnapAreas            int                  `json:"ignoredSnapAreas"`
-	SixthsSnapArea              bool                 `json:"sixthsSnapArea"`
-	SnapModifiers               int                  `json:"snapModifiers"`
-	UnsnapRestore               bool                 `json:"unsnapRestore"`
-	UnsnapRestoreFromSizeChange bool                 `json:"unsnapRestoreFromSizeChange"`
-	IgnoreDragSnapToo           bool                 `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds         []string             `json:"fullIgnoreBundleIds"`
-	ObtainWindowOnClick         bool                 `json:"obtainWindowOnClick"`
-	HapticFeedbackOnSnap        bool                 `json:"hapticFeedbackOnSnap"`
-	ShowAllActionsInMenu        bool                 `json:"showAllActionsInMenu"`
-	ShowAdditionalSizesInMenu   bool                 `json:"showAdditionalSizesInMenu"`
-	LaunchOnLogin               bool                 `json:"launchOnLogin"`
+	NewWindowAction              string               `json:"newWindowAction"`
+	CyclingOverlapOffsetSize     float64              `json:"cyclingOverlapOffsetSize"`
+	CyclingOverlapMaxCascade     int                  `json:"cyclingOverlapMaxCascade"`
+	StackSameSizeOnly            bool                 `json:"stackSameSizeOnly"`
+	StackBadge                   bool                 `json:"stackBadge"`
+	StackBadgeToggleShortcut     todoShortcutDocument `json:"toggleStackBadge"`
+	ShowMinimumWindowSizeWarning bool                 `json:"showMinimumWindowSizeWarning"`
+	CyclingOverlapOffset         bool                 `json:"cyclingOverlapOffset"`
+	Todo                         bool                 `json:"todo"`
+	TodoMode                     bool                 `json:"todoMode"`
+	TodoApplication              string               `json:"todoApplication"`
+	TodoSidebarWidth             float64              `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit         todoWidthUnit        `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide              todoSide             `json:"todoSidebarSide"`
+	TodoToggleShortcut           todoShortcutDocument `json:"toggleTodo"`
+	TodoReflowShortcut           todoShortcutDocument `json:"reflowTodo"`
+	WindowSnapping               bool                 `json:"windowSnapping"`
+	SnapEdgeMarginTop            float64              `json:"snapEdgeMarginTop"`
+	SnapEdgeMarginBottom         float64              `json:"snapEdgeMarginBottom"`
+	SnapEdgeMarginLeft           float64              `json:"snapEdgeMarginLeft"`
+	SnapEdgeMarginRight          float64              `json:"snapEdgeMarginRight"`
+	CornerSnapAreaSize           float64              `json:"cornerSnapAreaSize"`
+	ShortEdgeSnapAreaSize        float64              `json:"shortEdgeSnapAreaSize"`
+	SnapBeforeReachingEdges      float64              `json:"snapBeforeReachingEdges"`
+	IgnoredSnapAreas             int                  `json:"ignoredSnapAreas"`
+	SixthsSnapArea               bool                 `json:"sixthsSnapArea"`
+	SnapModifiers                int                  `json:"snapModifiers"`
+	UnsnapRestore                bool                 `json:"unsnapRestore"`
+	UnsnapRestoreFromSizeChange  bool                 `json:"unsnapRestoreFromSizeChange"`
+	IgnoreDragSnapToo            bool                 `json:"ignoreDragSnapToo"`
+	FullIgnoreBundleIds          []string             `json:"fullIgnoreBundleIds"`
+	ObtainWindowOnClick          bool                 `json:"obtainWindowOnClick"`
+	HapticFeedbackOnSnap         bool                 `json:"hapticFeedbackOnSnap"`
+	ShowAllActionsInMenu         bool                 `json:"showAllActionsInMenu"`
+	ShowAdditionalSizesInMenu    bool                 `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin                bool                 `json:"launchOnLogin"`
 	// The snap-area maps are omitted when unconfigured. A configured empty map is
 	// written as {}, which Go's omitempty would drop, so they are raw JSON.
 	LandscapeSnapAreas json.RawMessage `json:"landscapeSnapAreas,omitempty"`
@@ -210,51 +211,52 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 
 		MouseButtonShortcutsUseWindowUnderCursor: valid.MouseButtonShortcutsUseWindowUnderCursor,
 
-		NewWindowAction:             valid.NewWindowAction,
-		CyclingOverlapOffsetSize:    valid.CyclingOverlapOffsetSize,
-		CyclingOverlapMaxCascade:    valid.CyclingOverlapMaxCascade,
-		StackSameSizeOnly:           valid.StackSameSizeOnly,
-		StackBadge:                  valid.StackBadge,
-		StackBadgeToggleShortcut:    todoShortcutJSON(valid.StackBadgeToggleShortcut),
-		CyclingOverlapOffset:        valid.CyclingOverlapOffset,
-		Todo:                        valid.Todo,
-		TodoMode:                    valid.TodoMode,
-		TodoApplication:             valid.TodoApplication,
-		TodoSidebarWidth:            valid.TodoSidebarWidth,
-		TodoSidebarWidthUnit:        valid.TodoSidebarWidthUnit,
-		TodoSidebarSide:             valid.TodoSidebarSide,
-		TodoToggleShortcut:          todoShortcutJSON(valid.TodoToggleShortcut),
-		TodoReflowShortcut:          todoShortcutJSON(valid.TodoReflowShortcut),
-		WindowSnapping:              valid.WindowSnapping,
-		SnapEdgeMarginTop:           valid.SnapEdgeMarginTop,
-		SnapEdgeMarginBottom:        valid.SnapEdgeMarginBottom,
-		SnapEdgeMarginLeft:          valid.SnapEdgeMarginLeft,
-		SnapEdgeMarginRight:         valid.SnapEdgeMarginRight,
-		CornerSnapAreaSize:          valid.CornerSnapAreaSize,
-		ShortEdgeSnapAreaSize:       valid.ShortEdgeSnapAreaSize,
-		SnapBeforeReachingEdges:     valid.SnapBeforeReachingEdges,
-		IgnoredSnapAreas:            valid.IgnoredSnapAreas,
-		SixthsSnapArea:              valid.SixthsSnapArea,
-		SnapModifiers:               valid.SnapModifiers,
-		UnsnapRestore:               valid.UnsnapRestore,
-		UnsnapRestoreFromSizeChange: valid.UnsnapRestoreFromSizeChange,
-		IgnoreDragSnapToo:           valid.IgnoreDragSnapToo,
-		FullIgnoreBundleIds:         valid.FullIgnoreBundleIds,
-		ObtainWindowOnClick:         valid.ObtainWindowOnClick,
-		HapticFeedbackOnSnap:        valid.HapticFeedbackOnSnap,
-		ShowAllActionsInMenu:        valid.ShowAllActionsInMenu,
-		ShowAdditionalSizesInMenu:   valid.ShowAdditionalSizesInMenu,
-		LaunchOnLogin:               valid.LaunchOnLogin,
-		LandscapeSnapAreas:          landscapeSnapAreas,
-		PortraitSnapAreas:           portraitSnapAreas,
-		FootprintAlpha:              valid.FootprintAlpha,
-		FootprintBorderWidth:        valid.FootprintBorderWidth,
-		FootprintColor:              valid.FootprintColor,
-		FootprintFade:               valid.FootprintFade,
-		FootprintBlur:               valid.FootprintBlur,
-		BlurAppearance:              valid.BlurAppearance,
-		SystemWideMouseDown:         valid.SystemWideMouseDown,
-		SystemWideMouseDownApps:     valid.SystemWideMouseDownApps,
+		NewWindowAction:              valid.NewWindowAction,
+		CyclingOverlapOffsetSize:     valid.CyclingOverlapOffsetSize,
+		CyclingOverlapMaxCascade:     valid.CyclingOverlapMaxCascade,
+		StackSameSizeOnly:            valid.StackSameSizeOnly,
+		StackBadge:                   valid.StackBadge,
+		StackBadgeToggleShortcut:     todoShortcutJSON(valid.StackBadgeToggleShortcut),
+		ShowMinimumWindowSizeWarning: valid.ShowMinimumWindowSizeWarning,
+		CyclingOverlapOffset:         valid.CyclingOverlapOffset,
+		Todo:                         valid.Todo,
+		TodoMode:                     valid.TodoMode,
+		TodoApplication:              valid.TodoApplication,
+		TodoSidebarWidth:             valid.TodoSidebarWidth,
+		TodoSidebarWidthUnit:         valid.TodoSidebarWidthUnit,
+		TodoSidebarSide:              valid.TodoSidebarSide,
+		TodoToggleShortcut:           todoShortcutJSON(valid.TodoToggleShortcut),
+		TodoReflowShortcut:           todoShortcutJSON(valid.TodoReflowShortcut),
+		WindowSnapping:               valid.WindowSnapping,
+		SnapEdgeMarginTop:            valid.SnapEdgeMarginTop,
+		SnapEdgeMarginBottom:         valid.SnapEdgeMarginBottom,
+		SnapEdgeMarginLeft:           valid.SnapEdgeMarginLeft,
+		SnapEdgeMarginRight:          valid.SnapEdgeMarginRight,
+		CornerSnapAreaSize:           valid.CornerSnapAreaSize,
+		ShortEdgeSnapAreaSize:        valid.ShortEdgeSnapAreaSize,
+		SnapBeforeReachingEdges:      valid.SnapBeforeReachingEdges,
+		IgnoredSnapAreas:             valid.IgnoredSnapAreas,
+		SixthsSnapArea:               valid.SixthsSnapArea,
+		SnapModifiers:                valid.SnapModifiers,
+		UnsnapRestore:                valid.UnsnapRestore,
+		UnsnapRestoreFromSizeChange:  valid.UnsnapRestoreFromSizeChange,
+		IgnoreDragSnapToo:            valid.IgnoreDragSnapToo,
+		FullIgnoreBundleIds:          valid.FullIgnoreBundleIds,
+		ObtainWindowOnClick:          valid.ObtainWindowOnClick,
+		HapticFeedbackOnSnap:         valid.HapticFeedbackOnSnap,
+		ShowAllActionsInMenu:         valid.ShowAllActionsInMenu,
+		ShowAdditionalSizesInMenu:    valid.ShowAdditionalSizesInMenu,
+		LaunchOnLogin:                valid.LaunchOnLogin,
+		LandscapeSnapAreas:           landscapeSnapAreas,
+		PortraitSnapAreas:            portraitSnapAreas,
+		FootprintAlpha:               valid.FootprintAlpha,
+		FootprintBorderWidth:         valid.FootprintBorderWidth,
+		FootprintColor:               valid.FootprintColor,
+		FootprintFade:                valid.FootprintFade,
+		FootprintBlur:                valid.FootprintBlur,
+		BlurAppearance:               valid.BlurAppearance,
+		SystemWideMouseDown:          valid.SystemWideMouseDown,
+		SystemWideMouseDownApps:      valid.SystemWideMouseDownApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

@@ -1,0 +1,319 @@
+package main
+
+import (
+	"errors"
+	"math"
+	"os"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestWindowSizeConstraintExceeded(t *testing.T) {
+	req := Rect{0, 0, 600, 800}
+	cases := []struct {
+		name      string
+		requested Rect
+		actual    Rect
+		resizes   bool
+		want      bool
+	}{
+		{"wider than requested", req, Rect{0, 0, 602, 800}, true, true},
+		{"taller than requested", req, Rect{0, 0, 600, 802}, true, true},
+		{"exactly requested", req, req, true, false},
+		{"one point over is tolerated", req, Rect{0, 0, 601, 801}, true, false},
+		{"smaller than requested", req, Rect{0, 0, 300, 400}, true, false},
+		{"non-resizing action never", req, Rect{0, 0, 900, 900}, false, false},
+		{"zero requested width", Rect{0, 0, 0, 800}, Rect{0, 0, 900, 800}, true, false},
+		{"negative actual height", req, Rect{0, 0, 900, -1}, true, false},
+		{"NaN actual width", req, Rect{0, 0, math.NaN(), 800}, true, false},
+		{"infinite requested width", Rect{0, 0, math.Inf(1), 800}, req, true, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := windowSizeConstraintExceeded(tc.requested, tc.actual, tc.resizes); got != tc.want {
+				t.Fatalf("windowSizeConstraintExceeded(%+v, %+v, %v) = %v; want %v", tc.requested, tc.actual, tc.resizes, got, tc.want)
+			}
+		})
+	}
+}
+
+// upstreamResizesCases reads the resizes switch of the pinned WindowAction.swift. It
+// returns the kebab-case catalogue names that always return false and those that
+// return resizeOnDirectionalMove. Every other action returns true.
+func upstreamResizesCases(t *testing.T) (alwaysFalse, moveOnly map[string]bool) {
+	t.Helper()
+	data, err := os.ReadFile(rectangleUpstreamWindowActionPath)
+	if err != nil {
+		t.Skipf("upstream checkout not present: %v", err)
+	}
+	block := between(t, string(data), "var resizes: Bool {", "var allowedToExtendOutsideCurrentScreenArea")
+	names := regexp.MustCompile(`\.(\w+)`)
+	alwaysFalse, moveOnly = map[string]bool{}, map[string]bool{}
+	// A case list may span lines; it ends at the colon that precedes its return.
+	var pending []string
+	inCase := false
+	for _, line := range strings.Split(block, "\n") {
+		line = strings.TrimSpace(line)
+		if rest, ok := strings.CutPrefix(line, "case "); ok {
+			inCase, line = true, rest
+		}
+		if !inCase {
+			continue
+		}
+		head, tail, found := strings.Cut(line, ":")
+		for _, m := range names.FindAllStringSubmatch(head, -1) {
+			pending = append(pending, kebabCase(m[1]))
+		}
+		if !found {
+			continue
+		}
+		result := strings.TrimSpace(tail)
+		for _, name := range pending {
+			switch {
+			case strings.HasPrefix(result, "return false"):
+				alwaysFalse[name] = true
+			case strings.HasPrefix(result, "return Defaults.resizeOnDirectionalMove"):
+				moveOnly[name] = true
+			}
+		}
+		pending, inCase = nil, false
+	}
+	if len(alwaysFalse) == 0 || len(moveOnly) == 0 {
+		t.Fatalf("parsed %d always-false and %d move cases from upstream resizes", len(alwaysFalse), len(moveOnly))
+	}
+	return alwaysFalse, moveOnly
+}
+
+// TestSizeWarningResizesMatchesUpstream checks every catalogue action against the
+// resizes property of the pinned WindowAction.swift. Restore, which the catalogue
+// omits, resizes upstream by default.
+func TestSizeWarningResizesMatchesUpstream(t *testing.T) {
+	alwaysFalse, moveOnly := upstreamResizesCases(t)
+	catalogue := map[string]bool{}
+	for _, d := range ActionList() {
+		catalogue[d.Name] = true
+	}
+	for _, set := range []map[string]bool{alwaysFalse, moveOnly} {
+		for name := range set {
+			if !catalogue[name] {
+				t.Errorf("upstream resizes case %q is not in the catalogue", name)
+			}
+		}
+	}
+	for _, d := range ActionList() {
+		name := d.Name
+		if moveOnly[name] {
+			if actionResizes(name, false) || !actionResizes(name, true) {
+				t.Errorf("%s: resizes should follow resizeOnDirectionalMove", name)
+			}
+		} else if got, want := actionResizes(name, false), !alwaysFalse[name]; got != want {
+			t.Errorf("actionResizes(%q, false) = %v; upstream says %v", name, got, want)
+		}
+		if got, want := sizeWarningActionResizes(name, false), actionResizes(name, false); got != want {
+			t.Errorf("sizeWarningActionResizes(%q, false) = %v; want %v", name, got, want)
+		}
+	}
+	if !sizeWarningActionResizes("restore", false) {
+		t.Errorf("restore resizes = false; upstream's default is true")
+	}
+}
+
+// sizeWarningFake records the notices a session asks for.
+type sizeWarningFake struct {
+	shows []Rect
+	hides int
+}
+
+func (f *sizeWarningFake) Show(visible Rect) { f.shows = append(f.shows, visible) }
+func (f *sizeWarningFake) Hide()             { f.hides++ }
+
+// twoSizeWarningDisplays has a window on the right display, whose visible frame
+// differs from the left one, so the notice's display can be told apart.
+var twoSizeWarningDisplays = []Display{
+	{Frame: Rect{0, 0, 1200, 800}, Visible: Rect{0, 25, 1200, 775}},
+	{Frame: Rect{1200, 0, 1000, 700}, Visible: Rect{1200, 25, 1000, 675}},
+}
+
+func sizeWarningSession(b *ffBackend, native *sizeWarningFake, enabled bool) *actionSession {
+	s := ffSession(b, false, SubsequentNone)
+	s.sizeWarning = native
+	s.showSizeWarning = enabled
+	return s
+}
+
+func TestSizeWarningShownOnRightDisplayWhenConstrainedWriteExceedsRequest(t *testing.T) {
+	// The window sits on the right display. left-half asks for 500 by 675 there, and
+	// the application keeps 700 by 675.
+	w := ffWin("w", Rect{1300, 25, 600, 600})
+	w.script = []ffApply{{kind: ffConstrain, frame: Rect{1200, 25, 700, 675}}}
+	b := newFFBackend(w)
+	b.queue("w")
+	native := &sizeWarningFake{}
+	s := sizeWarningSession(b, native, true)
+	defer s.Close()
+	s.displays = func() ([]Display, int, error) { return twoSizeWarningDisplays, 0, nil }
+	// Whether the realigned second write succeeds or the constrained error returns,
+	// the notice is due, so the error is not checked.
+	_ = s.Perform("left-half")
+	if !reflect.DeepEqual(native.shows, []Rect{twoSizeWarningDisplays[1].Visible}) {
+		t.Fatalf("shows = %+v; want the right display's visible frame", native.shows)
+	}
+	if native.hides < 1 {
+		t.Fatalf("no hide at the start of the action")
+	}
+}
+
+func TestSizeWarningNotShownWhenSettingOff(t *testing.T) {
+	w := ffWin("w", Rect{0, 0, 600, 800})
+	w.script = []ffApply{{kind: ffConstrain, frame: Rect{0, 0, 900, 800}}}
+	b := newFFBackend(w)
+	b.queue("w")
+	native := &sizeWarningFake{}
+	s := sizeWarningSession(b, native, false)
+	defer s.Close()
+	_ = s.Perform("left-half")
+	if len(native.shows) != 0 {
+		t.Fatalf("shows = %+v with the setting off", native.shows)
+	}
+}
+
+func TestSizeWarningNotShownForNonResizingOrWithinTolerance(t *testing.T) {
+	// center does not resize, so its constrained write never warns.
+	centered := ffWin("c", Rect{0, 0, 600, 800})
+	centered.script = []ffApply{{kind: ffConstrain, frame: Rect{0, 0, 900, 800}}}
+	// A width one point over the request is tolerated.
+	tolerant := ffWin("t", Rect{0, 0, 600, 800})
+	tolerant.script = []ffApply{{kind: ffConstrain, frame: Rect{0, 0, 601, 800}}}
+	b := newFFBackend(centered, tolerant)
+	b.queue("c", "t")
+	native := &sizeWarningFake{}
+	s := sizeWarningSession(b, native, true)
+	defer s.Close()
+	_ = s.Perform("center")
+	_ = s.Perform("left-half")
+	if len(native.shows) != 0 {
+		t.Fatalf("shows = %+v; want none", native.shows)
+	}
+}
+
+func TestSizeWarningShownForReadBackFrameOverRequest(t *testing.T) {
+	native := &sizeWarningFake{}
+	w := &achievedFake{frame: Rect{0, 0, 600, 800}, reached: Rect{0, 0, 760, 800}}
+	s := &actionSession{
+		open:            func() (historyWindow, error) { return w, nil },
+		displays:        func() ([]Display, int, error) { return twoSizeWarningDisplays[:1], 0, nil },
+		sizeWarning:     native,
+		showSizeWarning: true,
+	}
+	if err := s.Perform("left-half"); err != nil {
+		t.Fatal(err)
+	}
+	if len(native.shows) != 1 || native.shows[0] != twoSizeWarningDisplays[0].Visible {
+		t.Fatalf("shows = %+v; want one notice on the display", native.shows)
+	}
+}
+
+func TestSizeWarningHidesAtStartOfEveryAction(t *testing.T) {
+	w := ffWin("w", Rect{0, 0, 600, 800})
+	b := newFFBackend(w)
+	b.queue("w", "w", "w")
+	native := &sizeWarningFake{}
+	s := sizeWarningSession(b, native, true)
+	defer s.Close()
+	_ = s.Perform("left-half")
+	_ = s.Perform("right-half")
+	_ = s.Perform("restore")
+	if native.hides < 3 {
+		t.Fatalf("hides = %d; want one per action", native.hides)
+	}
+}
+
+func TestSizeWarningNilNativeIsSafe(t *testing.T) {
+	w := ffWin("w", Rect{0, 0, 600, 800})
+	w.script = []ffApply{{kind: ffConstrain, frame: Rect{0, 0, 900, 800}}}
+	b := newFFBackend(w)
+	b.queue("w")
+	s := ffSession(b, false, SubsequentNone)
+	s.showSizeWarning = true
+	defer s.Close()
+	_ = s.Perform("left-half")
+}
+
+func TestSizeWarningSettingDecoding(t *testing.T) {
+	const key = "showMinimumWindowSizeWarning"
+	if got, err := DecodeSettings(strings.NewReader(`{"version":1}`)); err != nil || got.ShowMinimumWindowSizeWarning {
+		t.Fatalf("omitted %s = %v, err %v; want false", key, got.ShowMinimumWindowSizeWarning, err)
+	}
+	if DefaultSettings().ShowMinimumWindowSizeWarning {
+		t.Fatalf("DefaultSettings %s = true; want false", key)
+	}
+	for _, tc := range []struct {
+		input string
+		want  bool
+	}{
+		{`{"version":1,"` + key + `":true}`, true},
+		{`{"version":1,"` + key + `":false}`, false},
+	} {
+		got, err := DecodeSettings(strings.NewReader(tc.input))
+		if err != nil || got.ShowMinimumWindowSizeWarning != tc.want {
+			t.Fatalf("DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
+		}
+	}
+	if _, err := DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":null}`)); err == nil {
+		t.Fatalf("null %s was accepted", key)
+	}
+}
+
+func TestWriteAchievedFrameReportsReachedFrame(t *testing.T) {
+	target := Rect{0, 0, 600, 800}
+	ok := &achievedFake{reached: target}
+	if got, err := writeAchievedFrame(ok, target); err != nil || got != target {
+		t.Fatalf("read-back success = %+v, %v; want %+v", got, err, target)
+	}
+	reached := Rect{0, 0, 800, 800}
+	constrained := &achievedFake{reached: reached, err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
+	if got, err := writeAchievedFrame(constrained, target); err == nil || got != reached {
+		t.Fatalf("constrained = %+v, %v; want the reached frame and the error", got, err)
+	}
+	if got, err := writeAchievedFrame(&plainFake{}, target); err != nil || got != target {
+		t.Fatalf("plain success = %+v, %v; want the target", got, err)
+	}
+	if _, err := writeAchievedFrame(&plainFake{err: errors.New("rejected")}, target); err == nil {
+		t.Fatalf("rejected write returned no error")
+	}
+	plainConstrained := &plainFake{err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
+	if got, err := writeAchievedFrame(plainConstrained, target); err == nil || got != reached {
+		t.Fatalf("plain constrained = %+v, %v; want the constrained frame", got, err)
+	}
+}
+
+// achievedFake is a window whose write reads back the frame it reached.
+type achievedFake struct {
+	frame   Rect
+	reached Rect
+	err     error
+}
+
+func (f *achievedFake) Frame() Rect { return f.frame }
+func (f *achievedFake) Apply(r Rect) error {
+	_, err := f.ApplyAchieved(r)
+	return err
+}
+func (f *achievedFake) ApplyAchieved(Rect) (Rect, error) {
+	f.frame = f.reached
+	return f.reached, f.err
+}
+func (f *achievedFake) Same(other historyWindow) bool { return other == historyWindow(f) }
+func (f *achievedFake) Close()                        {}
+
+// plainFake is a window without a read-back.
+type plainFake struct {
+	err error
+}
+
+func (f *plainFake) Frame() Rect                   { return Rect{} }
+func (f *plainFake) Apply(Rect) error              { return f.err }
+func (f *plainFake) Same(other historyWindow) bool { return other == historyWindow(f) }
+func (f *plainFake) Close()                        {}

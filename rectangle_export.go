@@ -178,11 +178,12 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 
 		"newWindowAction": s.NewWindowAction,
 
-		"cyclingOverlapOffsetSize": s.CyclingOverlapOffsetSize,
-		"cyclingOverlapMaxCascade": s.CyclingOverlapMaxCascade,
-		"stackSameSizeOnly":        s.StackSameSizeOnly,
-		"stackBadge":               s.StackBadge,
-		"cyclingOverlapOffset":     s.CyclingOverlapOffset,
+		"cyclingOverlapOffsetSize":     s.CyclingOverlapOffsetSize,
+		"cyclingOverlapMaxCascade":     s.CyclingOverlapMaxCascade,
+		"stackSameSizeOnly":            s.StackSameSizeOnly,
+		"stackBadge":                   s.StackBadge,
+		"showMinimumWindowSizeWarning": s.ShowMinimumWindowSizeWarning,
+		"cyclingOverlapOffset":         s.CyclingOverlapOffset,
 
 		"showAllActionsInMenu":      s.ShowAllActionsInMenu,
 		"showAdditionalSizesInMenu": s.ShowAdditionalSizesInMenu,

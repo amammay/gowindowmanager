@@ -351,6 +351,9 @@ func main() {
 		session.overlapNative = newStackCycleNative()
 		session.todoNative = newTodoNative()
 		session.cooperativeWindows = newCooperativeWindowsNative()
+		// The minimum window size notice. One-shot commands leave it nil, since they
+		// exit right after the placement and cannot keep the notice up for its 3 seconds.
+		session.sizeWarning = newSizeWarningNative()
 		defer session.Close()
 		titleBar := &titleBarController{native: newTitleBarNative(), session: session, logf: session.logf}
 		if err := titleBar.Sync(config); err != nil {

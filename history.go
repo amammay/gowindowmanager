@@ -219,6 +219,11 @@ type actionSession struct {
 	// the window's own display, as upstream's postSnap passes the zone's screen.
 	forcedDisplay    int
 	forcedDisplaySet bool
+	// sizeWarning shows the minimum window size notice. It is nil for one-shot
+	// commands, which exit right after a placement, and for sessions without a
+	// native panel. showSizeWarning is the showMinimumWindowSizeWarning setting.
+	sizeWarning     sizeWarningNative
+	showSizeWarning bool
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -279,6 +284,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		todoSidebarWidth:                settings.TodoSidebarWidth,
 		todoWidthUnit:                   settings.TodoSidebarWidthUnit,
 		todoSidebarSide:                 settings.TodoSidebarSide,
+		showSizeWarning:                 settings.ShowMinimumWindowSizeWarning,
 	}
 }
 
@@ -305,6 +311,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.gridStates = s.gridStates
 	updated.sideRatios = s.sideRatios
 	updated.cooperativeWindows = s.cooperativeWindows
+	updated.sizeWarning = s.sizeWarning
 	*s = *updated
 }
 
@@ -517,6 +524,7 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 // perform runs an action on the focused window from source, which performWindow
 // takes as the origin of the action.
 func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, source coopSource) error {
+	s.hideSizeWarning()
 	d, ok := LookupAction(action)
 	if !ok && action != "restore" {
 		return fmt.Errorf("invalid action: %s", action)
@@ -549,6 +557,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 // shortcut applies moveCursor, and cooperative corner resize resizes neighbours
 // only for the sources upstream allows.
 func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) error {
+	s.hideSizeWarning()
 	keyboard := source == coopSourceKeyboardShortcut
 	d, ok := LookupAction(action)
 	if err := checkApplicationAllowed(w, s.disabledApps); err != nil {
@@ -903,20 +912,35 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		coop = s.beginCooperativeMove(w, action, source, frame, target, ds, primary, coopLast)
 	}
 	defer coop.release(s)
+	// requested is the gapped target before any cooperative move, the rect the size
+	// warning compares the achieved frame with, as upstream's calcResult.rect is.
+	requested := target
 	var applyErr error
+	// achieved is the frame the window reached, read back where the window allows it.
+	achieved := target
 	if coop.planned() {
 		target, applyErr = coop.run()
+		achieved = target
 	} else {
-		applyErr = w.Apply(target)
+		achieved, applyErr = writeAchievedFrame(w, target)
 		if applyErr != nil {
 			// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
 			realigned, realignErr := s.realignConstrained(w, applyErr, action, initial, target, ds, primary)
 			if realignErr == nil {
+				// The realigned write keeps the size the application gave the window.
 				target, applyErr = realigned, nil
+				achieved.X, achieved.Y = realigned.X, realigned.Y
 			} else {
 				applyErr = realignErr
 			}
 		}
+	}
+	var constrainedWrite *constrainedPlacementError
+	if errors.As(applyErr, &constrainedWrite) {
+		achieved = constrainedWrite.Actual
+	}
+	if applyErr == nil || constrainedWrite != nil {
+		s.postProcessSizeWarning(action, requested, achieved, ds, primary)
 	}
 	if applyErr != nil {
 		var constrained *constrainedPlacementError

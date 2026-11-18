@@ -215,6 +215,7 @@ int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect
             if (actualOut) *actualOut = (RGRect){actual.origin.x, actual.origin.y, actual.size.width, actual.size.height};
             snprintf(err,errlen,"window manager constrained placement (AX errors %d/%d/%d; actual frame differs from requested)",(int)e1,(int)e2,(int)e3); return -2;
         }
+        if (actualOut) *actualOut = (RGRect){actual.origin.x, actual.origin.y, actual.size.width, actual.size.height};
         return 0;
     }
 }
@@ -3165,4 +3166,116 @@ int rg_pid_bundle_id(int processID, char *bundleID, int bundleIDLen, bool *avail
 
 void rg_beep(void) {
     @autoreleasepool { NSBeep(); }
+}
+
+// RGSizeWarningPanel is upstream WindowSizeWarning, a non-activating panel that never
+// becomes key or main, so the notice never takes the keyboard from the window it reports.
+@interface RGSizeWarningPanel : NSPanel
+@end
+
+@implementation RGSizeWarningPanel
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
+// sizeWarningPanel is created on the first show and kept for the process.
+static RGSizeWarningPanel *sizeWarningPanel = nil;
+// sizeWarningGeneration counts the shows and hides, so the dismissal of an older show
+// does nothing once a newer show or a hide has happened, as upstream cancels it.
+static unsigned long sizeWarningGeneration = 0;
+// sizeWarningDuration is the auto-hide delay in seconds, upstream's show default.
+static const double sizeWarningDuration = 3.0;
+// sizeWarningInset is the gap between the notice and the bottom of the visible frame,
+// and the margin kept on each side of the screen, upstream's 32 points.
+static const CGFloat sizeWarningInset = 32;
+static const CGFloat sizeWarningHeight = 48;
+
+static void sizeWarningCreate(void) {
+    if (sizeWarningPanel) { return; }
+    rgEnsureApplication();
+    RGSizeWarningPanel *panel = [[RGSizeWarningPanel alloc] initWithContentRect:NSZeroRect
+                                                                      styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+                                                                        backing:NSBackingStoreBuffered
+                                                                          defer:NO];
+    panel.opaque = NO;
+    panel.backgroundColor = [NSColor clearColor];
+    panel.level = NSFloatingWindowLevel;
+    panel.hasShadow = YES;
+    panel.releasedWhenClosed = NO;
+    panel.hidesOnDeactivate = NO;
+    panel.ignoresMouseEvents = YES;
+    panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
+
+    NSVisualEffectView *container = [[NSVisualEffectView alloc] initWithFrame:NSZeroRect];
+    container.material = NSVisualEffectMaterialHUDWindow;
+    container.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    container.state = NSVisualEffectStateActive;
+    container.wantsLayer = YES;
+    container.layer.cornerRadius = 14;
+    container.layer.masksToBounds = YES;
+
+    NSImage *icon = nil;
+    if (@available(macOS 11.0, *)) {
+        NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:24 weight:NSFontWeightRegular];
+        icon = [[NSImage imageWithSystemSymbolName:@"arrow.down.forward.and.arrow.up.backward.rectangle" accessibilityDescription:nil] imageWithSymbolConfiguration:config];
+    }
+    NSImageView *imageView = [NSImageView imageViewWithImage:(icon ? icon : [[NSImage alloc] init])];
+    imageView.contentTintColor = [NSColor labelColor];
+    [imageView setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+
+    NSTextField *title = [NSTextField labelWithString:@"Minimum window size reached"];
+    title.font = [NSFont systemFontOfSize:14 weight:NSFontWeightMedium];
+    title.textColor = [NSColor labelColor];
+
+    NSStackView *stack = [NSStackView stackViewWithViews:@[imageView, title]];
+    stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    stack.alignment = NSLayoutAttributeCenterY;
+    stack.spacing = 10;
+    stack.edgeInsets = NSEdgeInsetsMake(12, 16, 12, 16);
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [container addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [stack.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+        [container.heightAnchor constraintEqualToConstant:sizeWarningHeight],
+    ]];
+    panel.contentView = container;
+    sizeWarningPanel = panel;
+}
+
+void rg_size_warning_show(RGRect visible) {
+    @autoreleasepool {
+        NSArray<NSScreen *> *screens = [NSScreen screens];
+        if (!screens.count || !(visible.w > 0) || !(visible.h > 0)) { rg_size_warning_hide(); return; }
+        sizeWarningCreate();
+        CGFloat top = NSMaxY(screens[0].frame);
+        RGRect vr = convert(NSMakeRect(visible.x, visible.y, visible.w, visible.h), top);
+        NSRect area = NSMakeRect(vr.x, vr.y, vr.w, vr.h);
+
+        // A show cancels the dismissal of an earlier show.
+        sizeWarningGeneration++;
+        CGFloat fitting = sizeWarningPanel.contentView.fittingSize.width;
+        CGFloat width = MIN(fitting, area.size.width - 2 * sizeWarningInset);
+        NSRect frame = NSMakeRect(NSMidX(area) - width / 2,
+                                  MIN(NSMinY(area) + sizeWarningInset, NSMaxY(area) - sizeWarningHeight),
+                                  width,
+                                  sizeWarningHeight);
+        [sizeWarningPanel setFrame:frame display:YES];
+        [sizeWarningPanel orderFrontRegardless];
+
+        unsigned long generation = sizeWarningGeneration;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sizeWarningDuration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (generation == sizeWarningGeneration) { rg_size_warning_hide(); }
+        });
+    }
+}
+
+void rg_size_warning_hide(void) {
+    @autoreleasepool {
+        sizeWarningGeneration++;
+        if (sizeWarningPanel) { [sizeWarningPanel orderOut:nil]; }
+    }
 }
