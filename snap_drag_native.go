@@ -46,9 +46,11 @@ import (
 // a fake. The native implementation is in native_darwin.go, and a stub that
 // reports the feature as unavailable is in native_other.go.
 type snapTapNative interface {
-	// Start installs the listen-only tap. It fails when the tap cannot be
-	// created, which needs Input Monitoring access.
-	Start() error
+	// Start installs the drag tap with the Mission Control configuration. Without
+	// the filter the tap is listen-only, which needs Input Monitoring access; with
+	// it the tap is active and needs Accessibility access. It fails when the tap
+	// cannot be created.
+	Start(mc snapMissionControl) error
 	// Stop removes the tap and empties its queue. It is safe to call when the
 	// tap is not installed.
 	Stop()
@@ -147,10 +149,13 @@ type snapFootprintNative interface {
 // native tap while windowSnapping is on, and it feeds the queued events to the
 // machine on every Poll.
 type snapDragController struct {
-	native    snapTapNative
-	session   *actionSession
-	machine   *snapDragMachine
-	started   bool
+	native  snapTapNative
+	session *actionSession
+	machine *snapDragMachine
+	started bool
+	// mc is the Mission Control configuration the started tap was installed with,
+	// so that a settings change to it restarts the tap.
+	mc        snapMissionControl
 	frontmost func() (string, bool)
 	logf      func(format string, args ...any)
 
@@ -217,13 +222,20 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 		c.Stop()
 		return nil
 	}
+	mc := snapMissionControlFor(s)
 	if c.started {
-		return nil
+		if mc == c.mc {
+			return nil
+		}
+		// The tap's mode or filter parameters changed, so it is installed again.
+		// The gesture in progress ends, as Stop ends it.
+		c.Stop()
 	}
-	if err := c.native.Start(); err != nil {
+	if err := c.native.Start(mc); err != nil {
 		return err
 	}
 	c.started = true
+	c.mc = mc
 	return nil
 }
 
@@ -233,6 +245,7 @@ func (c *snapDragController) Stop() {
 	if c.started {
 		c.native.Stop()
 		c.started = false
+		c.mc = snapMissionControl{}
 	}
 	c.machine.Reset()
 	c.releaseUnreferenced()

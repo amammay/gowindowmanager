@@ -211,9 +211,9 @@ var errSnapTapNative = errors.New("drag snapping requires macOS with cgo enabled
 
 func newSnapTapNative() snapTapNative { return unavailableSnapTap{} }
 
-func (unavailableSnapTap) Start() error          { return errSnapTapNative }
-func (unavailableSnapTap) Stop()                 {}
-func (unavailableSnapTap) Take() []snapDragEvent { return nil }
+func (unavailableSnapTap) Start(snapMissionControl) error { return errSnapTapNative }
+func (unavailableSnapTap) Stop()                          {}
+func (unavailableSnapTap) Take() []snapDragEvent          { return nil }
 func (unavailableSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
 	return nil, false
 }

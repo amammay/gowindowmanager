@@ -727,15 +727,36 @@ type darwinSnapTap struct{}
 
 func newSnapTapNative() snapTapNative { return darwinSnapTap{} }
 
-func (darwinSnapTap) Start() error {
+func (darwinSnapTap) Start(mc snapMissionControl) error {
 	var buf [512]C.char
-	if C.rg_snap_start(&buf[0], C.int(len(buf))) != 0 {
+	if C.rg_snap_start(C.bool(mc.Filter), C.double(mc.AllowedOffscreen), C.int(mc.DisallowedMs), &buf[0], C.int(len(buf))) != 0 {
 		return fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
 	return nil
 }
 
 func (darwinSnapTap) Stop() { C.rg_snap_stop() }
+
+// nativeMCFilterReset sets the drag filter's parameters and clears its state, for
+// the parity test. No tap is involved.
+func nativeMCFilterReset(allowedOffscreen float64, disallowedMs int) {
+	C.rg_mc_filter_reset(C.double(allowedOffscreen), C.int(disallowedMs))
+}
+
+// nativeMCFilterStep runs the C copy of the drag filter for one event, for the
+// parity test. Kinds other than snapDragUp and snapDragDragged are not filtered.
+func nativeMCFilterStep(kind snapDragEventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
+	native := C.int(C.RG_SNAP_KEYDOWN)
+	switch kind {
+	case snapDragUp:
+		native = C.RG_SNAP_UP
+	case snapDragDragged:
+		native = C.RG_SNAP_DRAGGED
+	}
+	var out C.double
+	moved := C.rg_mc_filter_step(native, C.double(y), C.double(deltaY), C.double(minY), C.uint64_t(nowMs), &out)
+	return float64(out), moved != 0
+}
 
 // Take drains every queued event, oldest first.
 func (darwinSnapTap) Take() []snapDragEvent {
