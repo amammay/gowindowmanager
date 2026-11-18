@@ -183,6 +183,7 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	session.cursorLocation = cursor
 	session.warpCursor = warp
 	session.todoNative = todo
+	session.overlapNative = newStackCycleNative()
 	gaps := screenEdgeGapsFromSettings(settings)
 	gaps.Todo = session.todoReservationFor(ds, primary, window)
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
@@ -194,6 +195,9 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	}
 	initial := target
 	target = session.gapTarget(target, ds, primary, action)
+	if overlapOffsetApplies(action) {
+		target = session.overlapOffsetTarget(window, target, ds, primary)
+	}
 	if err := window.Apply(target); err != nil {
 		realigned, realignErr := session.realignConstrained(window, err, action, initial, target, ds, primary)
 		if realignErr != nil {
@@ -344,6 +348,7 @@ func main() {
 		session.logf = logf
 		session.activeAppArrangement = session.arrangeMultiWindow
 		session.stackNative = newStackCycleNative()
+		session.overlapNative = newStackCycleNative()
 		session.todoNative = newTodoNative()
 		session.cooperativeWindows = newCooperativeWindowsNative()
 		defer session.Close()

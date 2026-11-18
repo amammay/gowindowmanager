@@ -81,6 +81,7 @@ type versionedSettingsDocument struct {
 	CyclingOverlapOffsetSize    float64              `json:"cyclingOverlapOffsetSize"`
 	CyclingOverlapMaxCascade    int                  `json:"cyclingOverlapMaxCascade"`
 	StackSameSizeOnly           bool                 `json:"stackSameSizeOnly"`
+	CyclingOverlapOffset        bool                 `json:"cyclingOverlapOffset"`
 	Todo                        bool                 `json:"todo"`
 	TodoMode                    bool                 `json:"todoMode"`
 	TodoApplication             string               `json:"todoApplication"`
@@ -207,6 +208,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CyclingOverlapOffsetSize:    valid.CyclingOverlapOffsetSize,
 		CyclingOverlapMaxCascade:    valid.CyclingOverlapMaxCascade,
 		StackSameSizeOnly:           valid.StackSameSizeOnly,
+		CyclingOverlapOffset:        valid.CyclingOverlapOffset,
 		Todo:                        valid.Todo,
 		TodoMode:                    valid.TodoMode,
 		TodoApplication:             valid.TodoApplication,

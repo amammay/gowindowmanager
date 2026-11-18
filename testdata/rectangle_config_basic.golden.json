@@ -210,6 +210,7 @@
   "cyclingOverlapOffsetSize": 11,
   "cyclingOverlapMaxCascade": 1,
   "stackSameSizeOnly": false,
+  "cyclingOverlapOffset": false,
   "todo": false,
   "todoMode": false,
   "todoApplication": "",

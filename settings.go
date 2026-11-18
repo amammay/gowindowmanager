@@ -256,6 +256,12 @@ type SettingsSnapshot struct {
 	// window's size, as upstream's stackSameSizeOnly. It is versioned-only and
 	// disabled unless set to true.
 	StackSameSizeOnly bool `json:"stackSameSizeOnly"`
+	// CyclingOverlapOffset offsets a placement that would land exactly on another
+	// window, as upstream's cyclingOverlapOffset does; the offset is
+	// cyclingOverlapOffsetSize points per step, up to cyclingOverlapMaxCascade
+	// steps. Upstream reads only an explicit true as enabled, so the default is
+	// false. It is versioned-only.
+	CyclingOverlapOffset bool `json:"cyclingOverlapOffset"`
 	// Todo enables the Todo feature, as upstream's todo OptionalBoolDefault
 	// does: upstream reads only an explicit true as enabled, so the default is
 	// false. It is versioned-only.
@@ -567,6 +573,7 @@ type settingsDocument struct {
 	CyclingOverlapOffsetSize    json.RawMessage `json:"cyclingOverlapOffsetSize"`
 	CyclingOverlapMaxCascade    json.RawMessage `json:"cyclingOverlapMaxCascade"`
 	StackSameSizeOnly           json.RawMessage `json:"stackSameSizeOnly"`
+	CyclingOverlapOffset        json.RawMessage `json:"cyclingOverlapOffset"`
 	Todo                        json.RawMessage `json:"todo"`
 	TodoMode                    json.RawMessage `json:"todoMode"`
 	TodoApplication             json.RawMessage `json:"todoApplication"`
@@ -953,6 +960,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.StackSameSizeOnly = value
+	}
+	if len(doc.CyclingOverlapOffset) > 0 {
+		value, err := decodeBool("cyclingOverlapOffset", doc.CyclingOverlapOffset)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.CyclingOverlapOffset = value
 	}
 	if len(doc.TileRowsMaxWindows) > 0 {
 		value, err := decodePositiveInt("tileRowsMaxWindows", doc.TileRowsMaxWindows)

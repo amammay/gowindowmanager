@@ -55,6 +55,9 @@
     "cyclingOverlapMaxCascade": {
       "int": 1
     },
+    "cyclingOverlapOffset": {
+      "int": 2
+    },
     "cyclingOverlapOffsetSize": {
       "float": 11
     },

@@ -158,6 +158,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"cyclingOverlapOffsetSize":  rectFloat,
 	"cyclingOverlapMaxCascade":  rectInt,
 	"stackSameSizeOnly":         rectOptionalBool,
+	"cyclingOverlapOffset":      rectOptionalBool,
 	"showAllActionsInMenu":      rectOptionalBool,
 	"showAdditionalSizesInMenu": rectOptionalBool,
 
