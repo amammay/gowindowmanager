@@ -667,9 +667,11 @@ type darwinFootprint struct{}
 
 func newSnapFootprintNative() snapFootprintNative { return darwinFootprint{} }
 
-func (darwinFootprint) Show(frame Rect, alpha, borderWidth float64) {
+func (darwinFootprint) Show(frame Rect, style snapFootprintStyle) {
+	fill := style.Fill
 	C.rg_footprint_show(C.double(frame.X), C.double(frame.Y), C.double(frame.Width), C.double(frame.Height),
-		C.double(alpha), C.double(borderWidth))
+		C.double(style.Alpha), C.double(style.BorderWidth),
+		C.double(fill.Red), C.double(fill.Green), C.double(fill.Blue), C.double(fill.Alpha))
 }
 
 func (darwinFootprint) Hide() { C.rg_footprint_hide() }

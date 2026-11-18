@@ -59,6 +59,8 @@
     "lastVersion": {"string": "95"},
     "installVersion": {"string": "95"},
     "footprintAlpha": {"double": 0.5},
+    "footprintBorderWidth": {"float": 3},
+    "footprintColor": {"string": "{\"red\":0.2,\"green\":0.4,\"blue\":0.6}"},
     "todoMode": {"bool": false},
     "landscapeSnapAreas": {"string": "[2,{\"action\":2},4,{\"compound\":-2},7,{}]"}
   }

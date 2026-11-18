@@ -5,19 +5,19 @@ import "testing"
 // fakeFootprint stands in for snapFootprintNative. It records each native call,
 // so the tests can check which calls reach the overlay and in what order.
 type fakeFootprint struct {
-	shown         bool
-	frame         Rect
-	alpha, border float64
-	calls         []string
-	closes        int
+	shown  bool
+	frame  Rect
+	style  snapFootprintStyle
+	calls  []string
+	closes int
 	// onHide runs when the overlay is ordered out, so a test can check the order
 	// against other effects.
 	onHide func()
 }
 
-func (f *fakeFootprint) Show(frame Rect, alpha, borderWidth float64) {
+func (f *fakeFootprint) Show(frame Rect, style snapFootprintStyle) {
 	f.calls = append(f.calls, "show")
-	f.shown, f.frame, f.alpha, f.border = true, frame, alpha, borderWidth
+	f.shown, f.frame, f.style = true, frame, style
 }
 
 func (f *fakeFootprint) Hide() {
@@ -55,8 +55,62 @@ func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 	if !fp.shown || fp.frame != (Rect{0, 0, 500, 400}) {
 		t.Fatalf("footprint shown %v at %+v, want the top-left quarter", fp.shown, fp.frame)
 	}
-	if fp.alpha != 0.3 || fp.border != 2 {
-		t.Fatalf("alpha %v border %v, want the upstream defaults 0.3 and 2", fp.alpha, fp.border)
+	// The defaults are upstream's: alpha 0.3, border 2, and black, since the fill's
+	// alpha is the tint 1.
+	want := snapFootprintStyle{Alpha: 0.3, BorderWidth: 2, Fill: snapFootprintColor{Alpha: 1}}
+	if fp.style != want {
+		t.Fatalf("style %+v, want the upstream defaults %+v", fp.style, want)
+	}
+}
+
+func TestSnapFootprintSettingsReachShow(t *testing.T) {
+	c, s, _, tap, fp := footprintEnvironment(t)
+	defer s.Close()
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+		x.FootprintAlpha = 0.6
+		x.FootprintBorderWidth = 5
+		x.FootprintColor = &footprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 0.4}
+	})); err != nil {
+		t.Fatal(err)
+	}
+	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	c.Poll()
+	// The color's own alpha is replaced by the tint, so the fill is opaque.
+	want := snapFootprintStyle{Alpha: 0.6, BorderWidth: 5, Fill: snapFootprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 1}}
+	if !fp.shown || fp.style != want {
+		t.Fatalf("shown %v style %+v, want %+v", fp.shown, fp.style, want)
+	}
+}
+
+func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
+	c, s, _, _, fp := footprintEnvironment(t)
+	defer s.Close()
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintColor = nil })); err != nil {
+		t.Fatal(err)
+	}
+	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	if fill := fp.style.Fill; fill != (snapFootprintColor{Alpha: 1}) {
+		t.Fatalf("fill %+v, want black at tint 1 when the color is unset", fill)
+	}
+}
+
+func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
+	c, s, _, _, fp := footprintEnvironment(t)
+	defer s.Close()
+	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	calls := len(fp.calls)
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = 0.9 })); err != nil {
+		t.Fatal(err)
+	}
+	if len(fp.calls) != calls {
+		t.Fatalf("Sync made native calls %v; a settings change must wait for the next show", fp.calls[calls:])
+	}
+	if fp.style.Alpha != 0.3 {
+		t.Fatalf("the shown overlay changed to alpha %v before the next show", fp.style.Alpha)
+	}
+	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	if fp.style.Alpha != 0.9 {
+		t.Fatalf("next show alpha %v, want 0.9", fp.style.Alpha)
 	}
 }
 

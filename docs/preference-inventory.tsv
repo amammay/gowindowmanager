@@ -53,10 +53,10 @@ lastVersion	StringDefault	none	unsupported	internal migration marker written on 
 installVersion	StringDefault	none	unsupported	internal migration marker recorded at first install; not a user setting
 showAllActionsInMenu	OptionalBoolDefault	none	planned	menu contents; menu-bar app scope; [#17](https://github.com/amammay/gowindowmanager/issues/17)
 showAdditionalSizesInMenu	OptionalBoolDefault	none	planned	menu contents; menu-bar app scope; [#17](https://github.com/amammay/gowindowmanager/issues/17)
-footprintAlpha	DoubleDefault	none	planned	footprint opacity; effective default 0.3, or 0 when footprintBlur is on; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-footprintBorderWidth	FloatDefault	2	planned	footprint border width; [#9](https://github.com/amammay/gowindowmanager/issues/9)
+footprintAlpha	DoubleDefault	none	partial	versioned-only window alpha of the drag-snap footprint without blur, 0.3 by default and finite from 0 to 1; upstream's effective value is 0.3 when unset and 0 with footprintBlur on, and blur is not ported, so the non-blur value applies; parsed, validated and round-trips through Rectangle import/export; the listener's drag-snap preview uses it at the next show; blur, fade and blurAppearance pending; [#9](https://github.com/amammay/gowindowmanager/issues/9)
+footprintBorderWidth	FloatDefault	2	partial	versioned-only border width of the drag-snap footprint without blur, 2 points by default, finite and non-negative; parsed, validated and round-trips through Rectangle import/export; the listener's drag-snap preview uses it at the next show; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 footprintFade	OptionalBoolDefault	none	planned	footprint fade; [#9](https://github.com/amammay/gowindowmanager/issues/9)
-footprintColor	JSONDefault<CodableColor>	none	planned	footprint color; [#9](https://github.com/amammay/gowindowmanager/issues/9)
+footprintColor	JSONDefault<CodableColor>	none	partial	versioned-only fill of the drag-snap footprint without blur, black when unset; red, green, blue and alpha are finite from 0 to 1, and the non-blur fill ignores alpha as upstream's tint does; Rectangle's CodableColor string round-trips through import/export; blur color pending; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 footprintBlur	BoolDefault	false	planned	footprint blur; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 blurAppearance	IntEnumDefault<BlurAppearance>	system	planned	footprint blur appearance; [#9](https://github.com/amammay/gowindowmanager/issues/9)
 SUEnableAutomaticChecks	BoolDefault	false	planned	Sparkle automatic update checks; [#20](https://github.com/amammay/gowindowmanager/issues/20)

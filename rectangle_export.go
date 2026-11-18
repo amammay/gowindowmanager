@@ -198,6 +198,9 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"ignoreDragSnapToo":           s.IgnoreDragSnapToo,
 		"landscapeSnapAreas":          s.LandscapeSnapAreas,
 		"portraitSnapAreas":           s.PortraitSnapAreas,
+		"footprintAlpha":              s.FootprintAlpha,
+		"footprintBorderWidth":        s.FootprintBorderWidth,
+		"footprintColor":              s.FootprintColor,
 	}
 }
 
@@ -259,6 +262,17 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 			}
 			return map[string]any{"string": encoded}, nil
 		}
+	case rectFootprintColor:
+		if v, ok := field.(*footprintColor); ok {
+			if v == nil {
+				return nil, nil // Unset: Rectangle stores no value, so black applies.
+			}
+			encoded, err := rectangleFootprintColorJSON(*v)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"string": encoded}, nil
+		}
 	case rectTitleBarAction:
 		if v, ok := field.(string); ok {
 			if v == "" {
@@ -272,6 +286,21 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 		}
 	}
 	return nil, fmt.Errorf("no export conversion for kind %d and value %T", kind, field)
+}
+
+// rectangleFootprintColorJSON encodes a footprint color as upstream's
+// CodableColor JSON text, with all four components in Swift's key order.
+func rectangleFootprintColorJSON(c footprintColor) (string, error) {
+	data, err := json.Marshal(struct {
+		Red   rectangleFloat `json:"red"`
+		Green rectangleFloat `json:"green"`
+		Blue  rectangleFloat `json:"blue"`
+		Alpha rectangleFloat `json:"alpha"`
+	}{rectangleFloat(c.Red), rectangleFloat(c.Green), rectangleFloat(c.Blue), rectangleFloat(c.Alpha)})
+	if err != nil {
+		return "", fmt.Errorf("encode footprint color: %w", err)
+	}
+	return string(data), nil
 }
 
 // compactRectangleStrings returns a compact JSON array of the strings in

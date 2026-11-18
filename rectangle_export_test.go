@@ -157,6 +157,8 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		"unsnapRestore":               `{"int":1}`,
 		"unsnapRestoreFromSizeChange": `{"int":1}`,
 		"ignoreDragSnapToo":           `{"int":1}`,
+		"footprintAlpha":              `{"double":0.3}`,
+		"footprintBorderWidth":        `{"float":2}`,
 	}
 	for key, wantJSON := range want {
 		member, ok := defaults[key]
@@ -173,7 +175,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		}
 	}
 	// An unconfigured snap-area map has no Rectangle value, so it is not exported.
-	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true}
+	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true, "footprintColor": true}
 	for key := range rectangleImportableKeys {
 		if _, ok := defaults[key]; !ok && !unconfigured[key] {
 			t.Errorf("importable key %s not exported", key)
@@ -237,6 +239,8 @@ func TestRectangleExportValueEncoding(t *testing.T) {
 		{"cycle sizes bitmask", rectCycleSizes, 5, `{"int":5}`},
 		{"disabled apps empty", rectDisabledApps, []string{}, `{"string":"[]"}`},
 		{"disabled apps sorted", rectDisabledApps, []string{"com.b", "com.a"}, `{"string":"[\"com.a\",\"com.b\"]"}`},
+		{"footprint color", rectFootprintColor, &footprintColor{Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 1}, `{"string":"{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":1}"}`},
+		{"footprint color unset", rectFootprintColor, (*footprintColor)(nil), `null`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -915,5 +919,49 @@ func snapFieldsOf(s SettingsSnapshot) snapFields {
 		CornerSnapAreaSize: s.CornerSnapAreaSize, ShortEdgeSnapAreaSize: s.ShortEdgeSnapAreaSize,
 		SnapBeforeReachingEdges: s.SnapBeforeReachingEdges, IgnoredSnapAreas: s.IgnoredSnapAreas,
 		SnapModifiers: s.SnapModifiers,
+	}
+}
+
+func TestRectangleExportFootprint(t *testing.T) {
+	s := DefaultSettings()
+	s.FootprintAlpha = 0.25
+	s.FootprintBorderWidth = 4.5
+	s.FootprintColor = &footprintColor{Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 0.4}
+	defaults := exportedRectangleDefaults(t, s)
+	want := map[string]string{
+		"footprintAlpha":       `{"double":0.25}`,
+		"footprintBorderWidth": `{"float":4.5}`,
+		"footprintColor":       `{"string":"{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":0.4}"}`,
+	}
+	for key, wantJSON := range want {
+		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
+			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		}
+	}
+
+	// An unset color is not written, so Rectangle's black applies.
+	if _, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]; ok {
+		t.Fatal("unset footprintColor was exported")
+	}
+}
+
+func TestRectangleExportFootprintRoundTrip(t *testing.T) {
+	for _, color := range []*footprintColor{nil, {Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 1}} {
+		settings := DefaultSettings()
+		settings.FootprintAlpha = 0.6
+		settings.FootprintBorderWidth = 0
+		settings.FootprintColor = color
+		data, _, err := ExportRectangleConfig(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := ImportRectangleConfig(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.FootprintAlpha != 0.6 || got.FootprintBorderWidth != 0 || !reflect.DeepEqual(got.FootprintColor, color) {
+			t.Fatalf("footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v",
+				got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
+		}
 	}
 }
