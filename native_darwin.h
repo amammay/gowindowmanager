@@ -204,6 +204,7 @@ typedef struct {
     int tag;
     const char *title;
     bool hidden;
+    bool disabled;
     const char *keyEquivalent;
     unsigned long long modifierMask;
 } RGMenuEntry;
@@ -212,3 +213,12 @@ void rg_status_stop(void);
 void rg_status_set_menu(const RGMenuEntry *entries, int count);
 void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents);
 int rg_status_take(int *tag, char *bundleID, int bundleIDLen);
+// Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
+// rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions
+// with kAXTrustedCheckOptionPrompt) and returns the trust state. rg_open_accessibility_settings
+// opens the Accessibility pane and returns 1 when accepted. rg_pump_events runs the
+// event loop for up to timeout_ms. Every call runs on the main thread.
+int rg_accessibility_trusted(void);
+int rg_accessibility_prompt(void);
+int rg_open_accessibility_settings(void);
+void rg_pump_events(int timeout_ms);

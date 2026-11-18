@@ -356,6 +356,7 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 			tag:           C.int(e.Tag),
 			title:         title,
 			hidden:        C.bool(e.Hidden),
+			disabled:      C.bool(e.Disabled),
 			keyEquivalent: key,
 			modifierMask:  C.ulonglong(e.ModifierMask),
 		}
@@ -377,6 +378,25 @@ func (darwinMenuBar) Take() (menuBarClick, bool) {
 	}
 	return menuBarClick{Tag: int(tag), BundleID: C.GoString(&bundleID[0])}, true
 }
+
+// accessibilityTrusted reports whether the process is trusted for Accessibility.
+func accessibilityTrusted() bool { return C.rg_accessibility_trusted() != 0 }
+
+// promptAccessibility shows the system Accessibility prompt. The onboarding wait
+// calls it once, when the listener starts without access.
+func promptAccessibility() { C.rg_accessibility_prompt() }
+
+// openAccessibilitySettings opens System Settings at Privacy & Security > Accessibility.
+func openAccessibilitySettings() error {
+	if C.rg_open_accessibility_settings() == 0 {
+		return errors.New("could not open System Settings")
+	}
+	return nil
+}
+
+// pumpEvents runs the application event loop for up to d, so the status menu stays
+// responsive while the onboarding waits.
+func pumpEvents(d time.Duration) { C.rg_pump_events(C.int(d / time.Millisecond)) }
 
 // darwinGreenButton is the green button override backed by the active native tap.
 type darwinGreenButton struct{}

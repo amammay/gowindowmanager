@@ -234,6 +234,17 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	if err != nil {
 		return err
 	}
+	// The lock is taken before any hotkey or tap is registered, and it is held
+	// until the listener returns.
+	lockPath, err := listenLockPath()
+	if err != nil {
+		return err
+	}
+	lock, err := acquireListenLock(lockPath)
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	var reload *listenerReload
@@ -261,15 +272,43 @@ func main() {
 		// normal cleanup. The menu bar's Quit item uses it.
 		ctx, cancelListener := context.WithCancel(ctx)
 		defer cancelListener()
+		logf := func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
+		}
+		// The status item is created before the session, so that the unauthorized
+		// menu can show while Accessibility access is missing. The session and Todo
+		// are attached below, once they exist.
+		var menuBar *menuBarController
+		if options.menuBar {
+			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf}
+			if err := menuBar.Start(); err != nil {
+				report(fmt.Errorf("menu bar unavailable: %w", err))
+			} else {
+				defer menuBar.Stop()
+			}
+			if menuBar.started && !accessibilityTrusted() {
+				menuBar.ShowUnauthorized()
+				trusted, err := awaitAccessibility(ctx, accessibilityWait{
+					trusted:      accessibilityTrusted,
+					prompt:       promptAccessibility,
+					pump:         pumpEvents,
+					take:         menuBar.native.Take,
+					openSettings: openAccessibilitySettings,
+					interval:     accessibilityPollInterval,
+					logf:         logf,
+				})
+				if err != nil || !trusted {
+					return err
+				}
+			}
+		}
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		session.cursorLocation = cursorLocation
 		session.warpCursor = warpCursor
 		session.missionControlActive = missionControlActive
-		session.logf = func(format string, args ...any) {
-			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
-		}
+		session.logf = logf
 		session.activeAppArrangement = session.arrangeMultiWindow
 		session.stackNative = newStackCycleNative()
 		session.todoNative = newTodoNative()
@@ -294,7 +333,6 @@ func main() {
 			report(fmt.Errorf("drag snapping unavailable: %w", err))
 		}
 		defer snapDrag.Stop()
-		var menuBar *menuBarController
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -337,8 +375,9 @@ func main() {
 		if reload != nil {
 			reload.replace = todo.replace
 		}
-		if options.menuBar {
-			menuBar = &menuBarController{native: newMenuBarNative(), session: session, todo: todo, configPath: options.configPath, quit: cancelListener, logf: session.logf}
+		if menuBar != nil {
+			menuBar.session = session
+			menuBar.todo = todo
 			if reload != nil {
 				menuBar.reload = func() error {
 					stop, err := runListenerReload(ctx, source, reload, report)
@@ -348,12 +387,8 @@ func main() {
 					return err
 				}
 			}
-			if err := menuBar.Start(); err != nil {
-				report(fmt.Errorf("menu bar unavailable: %w", err))
-			} else {
-				menuBar.Sync(config)
-			}
-			defer menuBar.Stop()
+			// Sync also replaces the unauthorized menu shown while waiting.
+			menuBar.Sync(config)
 		}
 		return runListenerWithPoll(ctx, source, todo.PerformShortcut, report, poll, reload)
 	}

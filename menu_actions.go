@@ -342,12 +342,14 @@ const (
 // menuEntry is one entry of the flat menu list. A submenuBegin entry opens a
 // submenu that the next submenuEnd entry closes; items between them belong to it.
 // KeyEquivalent and ModifierMask are the NSMenuItem key equivalent of an item, which
-// the native menu shows only while the shortcuts are not paused.
+// the native menu shows only while the shortcuts are not paused. Disabled shows the
+// item greyed out and not clickable.
 type menuEntry struct {
 	Kind          menuEntryKind
 	Tag           int
 	Title         string
 	Hidden        bool
+	Disabled      bool
 	KeyEquivalent string
 	ModifierMask  uint64
 }

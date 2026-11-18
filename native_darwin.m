@@ -1801,7 +1801,9 @@ void rg_haptic_alignment(void) {
 // open, in a small queue that rg_status_take drains.
 //
 // Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
-// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators. Window-action items have
+// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators. The unauthorized menu, shown
+// while Accessibility access is missing, uses tags 20 (disabled notice), 21
+// (Authorize) and 22 (separator), with 5 for Quit. Window-action items have
 // tags from RG_STATUS_TAG_ACTION_BASE (1000) to RG_STATUS_TAG_SUBMENU_BASE (2000),
 // and submenus have tags from RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them.
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
@@ -2028,6 +2030,7 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 item.tag = e->tag;
                 item.target = statusTarget;
                 item.hidden = e->hidden;
+                item.enabled = !e->disabled;
                 NSString *key = e->keyEquivalent ? [NSString stringWithUTF8String:e->keyEquivalent] : @"";
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
@@ -2092,4 +2095,39 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen) {
     *tag = click.tag;
     snprintf(bundleID, bundleIDLen, "%s", click.bundleID);
     return 1;
+}
+
+// Accessibility onboarding (listen --menu-bar). rg_accessibility_trusted reports
+// AXIsProcessTrusted. rg_accessibility_prompt calls AXIsProcessTrustedWithOptions
+// with the prompt option, which shows the system prompt, and returns the trust state.
+// rg_open_accessibility_settings opens the Accessibility pane of System Settings and
+// returns 1 when NSWorkspace accepts the URL. rg_pump_events runs the application
+// event loop for up to timeout_ms, so the status menu's clicks are queued while the
+// onboarding waits. No hotkey or tap is registered at that point.
+int rg_accessibility_trusted(void) {
+    return AXIsProcessTrusted() ? 1 : 0;
+}
+
+int rg_accessibility_prompt(void) {
+    @autoreleasepool {
+        NSDictionary *options = @{ (__bridge NSString *)kAXTrustedCheckOptionPrompt : @YES };
+        return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options) ? 1 : 0;
+    }
+}
+
+int rg_open_accessibility_settings(void) {
+    @autoreleasepool {
+        NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+        if (!url) return 0;
+        return [[NSWorkspace sharedWorkspace] openURL:url] ? 1 : 0;
+    }
+}
+
+void rg_pump_events(int timeout_ms) {
+    @autoreleasepool {
+        rgEnsureApplication();
+        NSDate *until = [NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)timeout_ms / 1000.0];
+        NSEvent *ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
+        if (ev) [NSApp sendEvent:ev];
+    }
 }
