@@ -179,11 +179,12 @@ func (w *focusedWindow) freshFrame() (Rect, bool) {
 func (w *focusedWindow) writeFrame(frame Rect) error {
 	c := C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)}
 	var buf [512]C.char
-	if C.rg_focused_set_frame(w.handle, c, C.bool(false), &buf[0], C.int(len(buf))) != 0 {
+	restore := C.bool(enhancedUIRestoreFor(w.processID))
+	if C.rg_focused_set_frame(w.handle, c, C.bool(false), restore, &buf[0], C.int(len(buf))) != 0 {
 		runtime.KeepAlive(w)
 		return fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
-	rc := C.rg_focused_set_frame(w.handle, c, C.bool(true), &buf[0], C.int(len(buf)))
+	rc := C.rg_focused_set_frame(w.handle, c, C.bool(true), restore, &buf[0], C.int(len(buf)))
 	runtime.KeepAlive(w)
 	if rc != 0 {
 		return fmt.Errorf("%s", C.GoString(&buf[0]))
@@ -280,7 +281,7 @@ func (w *focusedWindow) apply(target Rect) error {
 	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
 	var actual C.RGRect
 	var buf [512]C.char
-	rc := C.rg_focused_apply(w.handle, c, &actual, &buf[0], C.int(len(buf)))
+	rc := C.rg_focused_apply(w.handle, c, C.bool(enhancedUIRestoreFor(w.processID)), &actual, &buf[0], C.int(len(buf)))
 	runtime.KeepAlive(w)
 	switch rc {
 	case 0:
@@ -805,7 +806,7 @@ func (darwinSnapTap) SetFrame(w historyWindow, frame Rect, adjustPosition bool) 
 	}
 	c := C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)}
 	var buf [512]C.char
-	rc := C.rg_focused_set_frame(fw.handle, c, C.bool(adjustPosition), &buf[0], C.int(len(buf)))
+	rc := C.rg_focused_set_frame(fw.handle, c, C.bool(adjustPosition), C.bool(enhancedUIRestoreFor(fw.processID)), &buf[0], C.int(len(buf)))
 	runtime.KeepAlive(fw)
 	if rc != 0 {
 		return fmt.Errorf("%s", C.GoString(&buf[0]))
@@ -952,6 +953,47 @@ func pidBundleID(pid int) (string, bool) {
 		return "", false
 	}
 	return C.GoString(&buf[0]), true
+}
+
+// enhancedUIRestoreFor reports whether a frame write to a window of processID
+// re-enables AXEnhancedUserInterface after the write, when the native write found
+// it enabled. The decision is taken here, from the mode and, for automatic only,
+// the bundle identifier and the assistive technology flag; the native write does
+// the read itself, right before it writes.
+func enhancedUIRestoreFor(processID int) bool {
+	mode := currentEnhancedUIMode()
+	if mode != enhancedUIAutomatic {
+		return mode.restoresEnhancedUI("", false)
+	}
+	bundleID, _ := pidBundleID(processID)
+	return mode.restoresEnhancedUI(bundleID, builtInAssistiveTechnologyEnabled())
+}
+
+// builtInAssistiveTechnologyEnabled reports whether VoiceOver or Switch Control is on.
+func builtInAssistiveTechnologyEnabled() bool { return C.rg_builtin_assistive_enabled() != 0 }
+
+// darwinEnhancedUI is the native surface of the activation policy. It holds no state.
+type darwinEnhancedUI struct{}
+
+func newEnhancedUINative() enhancedUIActivationNative { return darwinEnhancedUI{} }
+
+func (darwinEnhancedUI) FrontmostProcess() (int, string, bool) {
+	pid, ok := darwinCursorSource{}.FrontmostPID()
+	if !ok {
+		return 0, "", false
+	}
+	bundleID, _ := pidBundleID(pid)
+	return pid, bundleID, true
+}
+
+func (darwinEnhancedUI) AssistiveTechnologyEnabled() bool { return builtInAssistiveTechnologyEnabled() }
+
+func (darwinEnhancedUI) SetEnhancedUI(processID int, enabled bool) error {
+	var buf [512]C.char
+	if C.rg_enhanced_ui_set(C.int(processID), C.bool(enabled), &buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
 }
 
 // darwinFootprint is the drag-snap preview overlay. The panel lives in

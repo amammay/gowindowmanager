@@ -138,6 +138,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"cornerCycleExpansionAxis": rectInt,
 	"screensOrderedByX":        rectInt,
 	"moveFixedSizeToEdge":      rectInt,
+	"enhancedUI":               rectInt,
 	"tileRowsMaxWindows":       rectInt,
 	"tileColumnsMaxWindows":    rectInt,
 

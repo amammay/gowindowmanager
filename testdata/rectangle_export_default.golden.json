@@ -73,6 +73,9 @@
     "doubleClickToolBarIgnoredApps": {
       "string": "[\"epp.package.java\"]"
     },
+    "enhancedUI": {
+      "int": 4
+    },
     "footprintAlpha": {
       "double": 0.3
     },

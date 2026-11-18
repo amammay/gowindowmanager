@@ -145,6 +145,18 @@ var errStackCycleNative = errors.New("cycle-stacked-windows is unsupported on th
 
 func newStackCycleNative() stackCycleNative { return unavailableStackCycle{} }
 
+// unavailableEnhancedUI reports no frontmost application, so the activation policy
+// never writes. Window writes never reach it: focusedWindow.apply is unavailable.
+type unavailableEnhancedUI struct{}
+
+func newEnhancedUINative() enhancedUIActivationNative { return unavailableEnhancedUI{} }
+
+func (unavailableEnhancedUI) FrontmostProcess() (int, string, bool) { return 0, "", false }
+func (unavailableEnhancedUI) AssistiveTechnologyEnabled() bool      { return false }
+func (unavailableEnhancedUI) SetEnhancedUI(int, bool) error {
+	return errors.New("enhancedUI requires macOS with cgo enabled")
+}
+
 func (unavailableStackCycle) Windows() ([]stackCycleWindow, error) { return nil, errStackCycleNative }
 func (unavailableStackCycle) WindowID(historyWindow) (stackWindowID, error) {
 	return 0, errStackCycleNative

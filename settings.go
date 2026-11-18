@@ -159,6 +159,11 @@ type SettingsSnapshot struct {
 	// EdgeAlignment: 1=edgesAndCorners (the default), 2=corners, 3=centered and
 	// 4=leadingCorner. Zero selects the default. It is versioned-only.
 	MoveFixedSizeToEdge int `json:"moveFixedSizeToEdge"`
+	// EnhancedUI selects when the application's AXEnhancedUserInterface is turned
+	// off around window writes and on activation. Values match Rectangle's
+	// EnhancedUI enum: 1=disableEnable, 2=disableOnly, 3=frontmostDisable and
+	// 4=automatic (the default). Zero selects the default. It is versioned-only.
+	EnhancedUI int `json:"enhancedUI"`
 	// TileRowsMaxWindows and TileColumnsMaxWindows limit the windows per group
 	// for tile-rows and tile-columns, which cycle through the stages of
 	// subdivisions up to the limit. They default to 3; as upstream's
@@ -437,6 +442,7 @@ func DefaultSettings() SettingsSnapshot {
 		ScreenEdgeGapTopNotch:           -1,
 		ScreensOrderedByX:               screenOrderingYThenMinX,
 		MoveFixedSizeToEdge:             int(defaultEdgeAlignment),
+		EnhancedUI:                      int(enhancedUIAutomatic),
 		TileRowsMaxWindows:              defaultTileMaxWindows,
 		TileColumnsMaxWindows:           defaultTileMaxWindows,
 		DisabledApps:                    []string{},
@@ -534,6 +540,7 @@ type settingsDocument struct {
 	CombinedDisplayMode              json.RawMessage `json:"combinedDisplayMode"`
 	ScreensOrderedByX                json.RawMessage `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              json.RawMessage `json:"moveFixedSizeToEdge"`
+	EnhancedUI                       json.RawMessage `json:"enhancedUI"`
 	TileRowsMaxWindows               json.RawMessage `json:"tileRowsMaxWindows"`
 	TileColumnsMaxWindows            json.RawMessage `json:"tileColumnsMaxWindows"`
 	ScreenEdgeGapTop                 json.RawMessage `json:"screenEdgeGapTop"`
@@ -915,6 +922,14 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		if err := json.Unmarshal(doc.MoveFixedSizeToEdge, &settings.MoveFixedSizeToEdge); err != nil {
 			return SettingsSnapshot{}, fmt.Errorf("invalid moveFixedSizeToEdge: %w", err)
+		}
+	}
+	if len(doc.EnhancedUI) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.EnhancedUI), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("enhancedUI must be an integer")
+		}
+		if err := json.Unmarshal(doc.EnhancedUI, &settings.EnhancedUI); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid enhancedUI: %w", err)
 		}
 	}
 	if len(doc.CyclingOverlapOffsetSize) > 0 {
@@ -1466,6 +1481,17 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	case edgeAlignmentEdgesAndCorners, edgeAlignmentCorners, edgeAlignmentCentered, edgeAlignmentLeadingCorner:
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("moveFixedSizeToEdge must be one of 1 (edgesAndCorners), 2 (corners), 3 (centered), or 4 (leadingCorner); got %d", settings.MoveFixedSizeToEdge)
+	}
+	// Zero selects the default, as for moveFixedSizeToEdge. Upstream's IntEnumDefault
+	// falls back to disableEnable for a stored value it does not know, so an unknown
+	// value is rejected here instead, as screensOrderedByX is.
+	if settings.EnhancedUI == 0 {
+		settings.EnhancedUI = int(enhancedUIAutomatic)
+	}
+	switch enhancedUIMode(settings.EnhancedUI) {
+	case enhancedUIDisableEnable, enhancedUIDisableOnly, enhancedUIFrontmostDisable, enhancedUIAutomatic:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("enhancedUI must be one of 1 (disableEnable), 2 (disableOnly), 3 (frontmostDisable), or 4 (automatic); got %d", settings.EnhancedUI)
 	}
 	// As upstream's PositiveIntDefault, values below 1 are raised to 1.
 	settings.TileRowsMaxWindows = max(1, settings.TileRowsMaxWindows)
