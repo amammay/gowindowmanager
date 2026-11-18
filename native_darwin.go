@@ -1277,3 +1277,71 @@ func (darwinSizeWarning) Show(visible Rect) {
 
 // Hide removes the notice.
 func (darwinSizeWarning) Hide() { C.rg_size_warning_hide() }
+
+// nativeStageState reads the Stage Manager preferences through rg_stage_state. A
+// failed read reports Stage Manager off, which reserves nothing.
+func nativeStageState() stageState {
+	var enabled, stripShow, rtl C.bool
+	var orientation C.int
+	if C.rg_stage_state(&enabled, &stripShow, &orientation, &rtl) != 0 {
+		return stageState{}
+	}
+	return stageState{Enabled: bool(enabled), StripShow: bool(stripShow), Orientation: int(orientation), RTL: bool(rtl)}
+}
+
+// nativeStageStripWindowFrames lists the frames of the on-screen windows that the
+// WindowManager process owns, which include the Stage Manager strip's windows.
+func nativeStageStripWindowFrames() []Rect {
+	var frames []Rect
+	for _, w := range (darwinCursorSource{}).WindowList(0) {
+		if w.OwnerName == "WindowManager" {
+			frames = append(frames, w.Frame)
+		}
+	}
+	return frames
+}
+
+// nativeStageGroups reads the strip groups through rg_stage_groups, on the display
+// frame, or on any display when display is nil. Each group lists its window
+// identifiers; a group whose identifiers do not fit the buffers is dropped with the
+// rest of the list.
+func nativeStageGroups(display *Rect) [][]uint32 {
+	var cDisplay *C.RGRect
+	if display != nil {
+		c := C.RGRect{x: C.double(display.X), y: C.double(display.Y), w: C.double(display.Width), h: C.double(display.Height)}
+		cDisplay = &c
+	}
+	ids := make([]C.uint32_t, 512)
+	sizes := make([]C.int, 64)
+	var idCount C.int
+	n := int(C.rg_stage_groups(cDisplay, &ids[0], C.int(len(ids)), &sizes[0], C.int(len(sizes)), &idCount))
+	if n <= 0 {
+		return nil
+	}
+	var groups [][]uint32
+	pos := 0
+	for i := 0; i < min(n, len(sizes)); i++ {
+		size := int(sizes[i])
+		if pos+size > int(idCount) {
+			break
+		}
+		group := make([]uint32, size)
+		for k := range group {
+			group[k] = uint32(ids[pos+k])
+		}
+		groups = append(groups, group)
+		pos += size
+	}
+	return groups
+}
+
+// StageGroup returns the window identifiers of the Stage Manager group that holds
+// the window, as upstream's getStageStripWindowGroup does. It reports false when
+// Stage Manager is off or the window is in no group. The search covers every
+// display's strip, where upstream searches the main screen's.
+func (darwinCursorSource) StageGroup(id uint32) ([]uint32, bool) {
+	if !nativeStageState().Enabled {
+		return nil, false
+	}
+	return stageGroupContaining(nativeStageGroups(nil), id)
+}

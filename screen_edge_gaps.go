@@ -23,6 +23,29 @@ type screenEdgeGaps struct {
 	CombinedDisplays bool
 	// Todo reserves the Todo sidebar on one display; see todoReservation.
 	Todo todoReservation
+	// Stage reserves the Stage Manager strip on each display that shows one; see
+	// stageReservation.
+	Stage stageReservation
+}
+
+// stageReservation is the Stage Manager strip's share of a display's usable frame,
+// as upstream's adjustedVisibleFrame reserves it. The strip is reserved on each
+// display whose strip is visible, before the Todo sidebar, and it is not limited by
+// MainScreenOnly. Center placements skip it unless AlwaysAccount is set, as upstream's
+// CenterCalculation does; forPlacement sets Skip for them.
+type stageReservation struct {
+	// Size is stageSize: a value below 1 is a fraction of the usable width, and any
+	// other positive value is points. Zero disables the reservation.
+	Size float64
+	// AlwaysAccount is alwaysAccountForStage.
+	AlwaysAccount bool
+	// Skip is set for a placement that ignores the strip.
+	Skip bool
+}
+
+// active reports whether the reservation applies to a placement.
+func (r stageReservation) active() bool {
+	return r.Size > 0 && !r.Skip
 }
 
 // todoReservation is the Todo sidebar's share of a display's usable frame. When
@@ -55,9 +78,31 @@ const minimumGappedVisibleSize = 1.0
 
 // isZero reports whether the gaps leave every display unchanged: no edge
 // carries a non-zero gap, no notch gap is set, the menu bar is not ignored and
-// the displays are not combined and no Todo sidebar is reserved.
+// the displays are not combined, no Todo sidebar is reserved and no Stage Manager
+// strip is reserved.
 func (g screenEdgeGaps) isZero() bool {
-	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar && !g.CombinedDisplays && !g.Todo.Active
+	return g.Top == 0 && g.Bottom == 0 && g.Left == 0 && g.Right == 0 && g.TopNotch < 0 && !g.IgnoreMenuBar && !g.CombinedDisplays && !g.Todo.Active && !g.Stage.active()
+}
+
+// centerKind reports whether an action kind is a center placement: center and
+// center-prominently, which ignore the Stage Manager strip unless
+// alwaysAccountForStage is set.
+func centerKind(kind actionKind) bool {
+	return kind == kindCenter || kind == kindCenterProminent
+}
+
+// isCenterAction reports whether the named action is a center placement.
+func isCenterAction(action string) bool {
+	d, ok := LookupAction(action)
+	return ok && centerKind(d.kind)
+}
+
+// forPlacement returns g for a placement, which ignores the Stage Manager strip when
+// it is a center placement and alwaysAccountForStage is off, as upstream's
+// CenterCalculation and CenterProminentlyCalculation do.
+func (g screenEdgeGaps) forPlacement(center bool) screenEdgeGaps {
+	g.Stage.Skip = center && !g.Stage.AlwaysAccount
+	return g
 }
 
 // screenEdgeGapsFromSettings projects the validated settings into gaps.
@@ -71,6 +116,22 @@ func screenEdgeGapsFromSettings(s SettingsSnapshot) screenEdgeGaps {
 		IgnoreMenuBar:    s.IgnoreMenuBar,
 		MainScreenOnly:   s.ScreenEdgeGapsOnMainScreenOnly,
 		CombinedDisplays: combinedDisplaysActive(s),
+		Stage:            stageReservation{Size: s.StageSize, AlwaysAccount: s.AlwaysAccountForStage},
+	}
+}
+
+// applyStageReservation narrows the usable frame of each display whose Stage Manager
+// strip is visible, in place. The strip's side and visibility come from the system
+// through stageStripState; nothing changes when Stage Manager does not show a strip.
+func applyStageReservation(out []Display, stageSize float64) {
+	side, visible, ok := stageStripState(out)
+	if !ok {
+		return
+	}
+	for i := range out {
+		if i < len(visible) && visible[i] {
+			out[i].Visible = stageReservedVisible(out[i].Visible, stageSize, side)
+		}
 	}
 }
 
@@ -107,8 +168,10 @@ func ignoreMenuBarVisible(d Display) Rect {
 //
 // CombinedDisplays runs first when there are at least two displays: every usable
 // frame becomes the union of all of them. IgnoreMenuBar runs next, on every
-// display. An active Todo reservation then narrows the usable frame of its
-// display, and it is not limited by MainScreenOnly. Then, for each display the
+// display. An active Stage Manager reservation narrows the usable frame of each
+// display whose strip is visible, as applyStageReservation describes. An active Todo
+// reservation then narrows the usable frame of its display, and it is not limited by
+// MainScreenOnly. Then, for each display the
 // gaps apply to (all of them, or only the primary display when g.MainScreenOnly
 // is set), the top inset is g.TopNotch instead of g.Top when the display has a
 // notch (TopInset != 0) and g.TopNotch is non-negative. A display whose inset
@@ -130,6 +193,9 @@ func applyScreenEdgeGaps(displays []Display, primary int, g screenEdgeGaps) []Di
 		for i := range out {
 			out[i].Visible = ignoreMenuBarVisible(out[i])
 		}
+	}
+	if g.Stage.active() {
+		applyStageReservation(out, g.Stage.Size)
 	}
 	if g.Todo.Active && g.Todo.Display >= 0 && g.Todo.Display < len(out) {
 		v := out[g.Todo.Display].Visible

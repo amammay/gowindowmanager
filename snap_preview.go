@@ -56,7 +56,7 @@ func (s *actionSession) snapPreviewRect(frame Rect, area snapArea, isTodoWindow 
 	if !isTodoWindow {
 		todo = s.todoReservationFor(ds, primary, nil)
 	}
-	gapped, err := s.placementDisplays(ds, primary, todo)
+	gapped, err := s.placementDisplays(ds, primary, todo, false)
 	if err != nil {
 		return Rect{}, false
 	}

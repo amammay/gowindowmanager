@@ -122,14 +122,21 @@ func TestApplyScreenEdgeGapsGuardLeavesTinyDisplayUnadjusted(t *testing.T) {
 	}
 }
 
+// withoutStage clears the Stage Manager reservation, which the default stageSize
+// sets, so a test can check the other gaps alone.
+func withoutStage(g screenEdgeGaps) screenEdgeGaps {
+	g.Stage = stageReservation{}
+	return g
+}
+
 func TestScreenEdgeGapsFromSettingsProjection(t *testing.T) {
 	s := DefaultSettings()
-	if !screenEdgeGapsFromSettings(s).isZero() {
-		t.Fatal("default settings produced non-zero gaps")
+	if !withoutStage(screenEdgeGapsFromSettings(s)).isZero() {
+		t.Fatal("default settings produced non-zero gaps apart from the Stage Manager reservation")
 	}
 	s = gapTestSettings()
 	s.ScreenEdgeGapsOnMainScreenOnly = true
-	want := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, TopNotch: -1, MainScreenOnly: true}
+	want := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, TopNotch: -1, MainScreenOnly: true, Stage: stageReservation{Size: defaultStageSize}}
 	if got := screenEdgeGapsFromSettings(s); got != want {
 		t.Fatalf("projection = %+v; want %+v", got, want)
 	}
@@ -314,7 +321,7 @@ func TestDecodeScreenEdgeGapsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !screenEdgeGapsFromSettings(s).isZero() || s.ScreenEdgeGapsOnMainScreenOnly {
+	if !withoutStage(screenEdgeGapsFromSettings(s)).isZero() || s.ScreenEdgeGapsOnMainScreenOnly {
 		t.Fatalf("omitted gap keys decoded to %+v", s)
 	}
 }
@@ -324,7 +331,7 @@ func TestDecodeScreenEdgeGapsValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := screenEdgeGaps{Top: -5.5, Bottom: 0.25, Left: 12, Right: 0, TopNotch: -1, MainScreenOnly: true}
+	want := screenEdgeGaps{Top: -5.5, Bottom: 0.25, Left: 12, Right: 0, TopNotch: -1, MainScreenOnly: true, Stage: stageReservation{Size: defaultStageSize}}
 	if got := screenEdgeGapsFromSettings(s); got != want {
 		t.Fatalf("decoded gaps = %+v; want %+v", got, want)
 	}

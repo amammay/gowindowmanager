@@ -3433,3 +3433,112 @@ void rg_size_warning_hide(void) {
         if (sizeWarningPanel) { [sizeWarningPanel orderOut:nil]; }
     }
 }
+
+// Stage Manager. The reads follow upstream StageUtil: preferences are read through
+// CFPreferencesCopyValue for the current user and any host, which is what
+// UserDefaults(suiteName:) reads, and nothing is written.
+static bool rgStageBool(CFStringRef key, CFStringRef domain, bool *value) {
+    CFPropertyListRef raw = CFPreferencesCopyValue(key, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    bool found = raw && CFGetTypeID(raw) == CFBooleanGetTypeID();
+    if (found) *value = CFBooleanGetValue((CFBooleanRef)raw);
+    if (raw) CFRelease(raw);
+    return found;
+}
+
+int rg_stage_state(bool *enabled, bool *stripShow, int *orientation, bool *rtl) {
+    @autoreleasepool {
+        if (!enabled || !stripShow || !orientation || !rtl) return -1;
+        *enabled = false; *stripShow = false; *orientation = 0; *rtl = false;
+        if (@available(macOS 13.0, *)) {
+            bool globallyEnabled = false;
+            if (rgStageBool(CFSTR("GloballyEnabled"), CFSTR("com.apple.WindowManager"), &globallyEnabled)) *enabled = globallyEnabled;
+            bool autoHide = false;
+            if (rgStageBool(CFSTR("AutoHide"), CFSTR("com.apple.WindowManager"), &autoHide)) *stripShow = !autoHide;
+        }
+        CFPropertyListRef orientationValue = CFPreferencesCopyValue(CFSTR("orientation"), CFSTR("com.apple.dock"), kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+        if (orientationValue && CFGetTypeID(orientationValue) == CFStringGetTypeID()) {
+            if (CFStringCompare((CFStringRef)orientationValue, CFSTR("left"), 0) == kCFCompareEqualTo) *orientation = 1;
+            else if (CFStringCompare((CFStringRef)orientationValue, CFSTR("right"), 0) == kCFCompareEqualTo) *orientation = 2;
+        }
+        if (orientationValue) CFRelease(orientationValue);
+        NSString *language = [NSLocale currentLocale].languageCode;
+        *rtl = language && [NSLocale characterDirectionForLanguage:language] == NSLocaleLanguageDirectionRightToLeft;
+        return 0;
+    }
+}
+
+static bool rgStageInside(NSRect frame, const RGRect *display) {
+    if (!display) return true;
+    return frame.origin.x >= display->x && frame.origin.y >= display->y &&
+        NSMaxX(frame) <= display->x + display->w && NSMaxY(frame) <= display->y + display->h;
+}
+
+int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes, int groupCap, int *idCount) {
+    @autoreleasepool {
+        if (!ids || !sizes || !idCount || idCap < 0 || groupCap < 0) return -1;
+        *idCount = 0;
+        int pid = 0;
+        if (rg_running_app_pid("com.apple.WindowManager", &pid) != 1) return 0;
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)pid);
+        if (!app) return -1;
+        AXUIElementSetMessagingTimeout(app, 0.1f);
+        CFTypeRef rawChildren = NULL;
+        int groups = 0, written = 0;
+        if (readValue(app, kAXChildrenAttribute, &rawChildren) && CFGetTypeID(rawChildren) == CFArrayGetTypeID()) {
+            CFArrayRef children = (CFArrayRef)rawChildren;
+            for (CFIndex i = 0; i < CFArrayGetCount(children); i++) {
+                AXUIElementRef strip = (AXUIElementRef)CFArrayGetValueAtIndex(children, i);
+                CFTypeRef role = NULL;
+                bool isGroup = strip && readValue(strip, kAXRoleAttribute, &role) && CFEqual(role, kAXGroupRole);
+                if (role) CFRelease(role);
+                NSRect frame = NSZeroRect;
+                if (!isGroup || !readRect(strip, &frame) || !rgStageInside(frame, display)) continue;
+                CFTypeRef rawLists = NULL;
+                if (!readValue(strip, kAXChildrenAttribute, &rawLists) || CFGetTypeID(rawLists) != CFArrayGetTypeID()) {
+                    if (rawLists) CFRelease(rawLists);
+                    continue;
+                }
+                CFArrayRef lists = (CFArrayRef)rawLists;
+                for (CFIndex j = 0; j < CFArrayGetCount(lists); j++) {
+                    AXUIElementRef list = (AXUIElementRef)CFArrayGetValueAtIndex(lists, j);
+                    CFTypeRef listRole = NULL;
+                    bool isList = list && readValue(list, kAXRoleAttribute, &listRole) && CFEqual(listRole, kAXListRole);
+                    if (listRole) CFRelease(listRole);
+                    if (!isList) continue;
+                    CFTypeRef rawButtons = NULL;
+                    if (!readValue(list, kAXChildrenAttribute, &rawButtons) || CFGetTypeID(rawButtons) != CFArrayGetTypeID()) {
+                        if (rawButtons) CFRelease(rawButtons);
+                        continue;
+                    }
+                    CFArrayRef buttons = (CFArrayRef)rawButtons;
+                    for (CFIndex k = 0; k < CFArrayGetCount(buttons); k++) {
+                        AXUIElementRef button = (AXUIElementRef)CFArrayGetValueAtIndex(buttons, k);
+                        CFTypeRef rawIDs = NULL;
+                        if (!button || !readValue(button, CFSTR("AXWindowsIDs"), &rawIDs) || CFGetTypeID(rawIDs) != CFArrayGetTypeID()) {
+                            if (rawIDs) CFRelease(rawIDs);
+                            continue;
+                        }
+                        CFArrayRef windowIDs = (CFArrayRef)rawIDs;
+                        int size = 0;
+                        for (CFIndex m = 0; m < CFArrayGetCount(windowIDs); m++) {
+                            CFNumberRef number = (CFNumberRef)CFArrayGetValueAtIndex(windowIDs, m);
+                            int64_t value = 0;
+                            if (!number || CFGetTypeID(number) != CFNumberGetTypeID() || !CFNumberGetValue(number, kCFNumberSInt64Type, &value)) continue;
+                            if (written < idCap) ids[written] = (uint32_t)value;
+                            written++; size++;
+                        }
+                        if (groups < groupCap) sizes[groups] = size;
+                        groups++;
+                        CFRelease(rawIDs);
+                    }
+                    CFRelease(rawButtons);
+                }
+                CFRelease(rawLists);
+            }
+            CFRelease(rawChildren);
+        }
+        CFRelease(app);
+        *idCount = written < idCap ? written : idCap;
+        return groups;
+    }
+}

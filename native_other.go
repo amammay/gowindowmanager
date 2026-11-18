@@ -279,3 +279,9 @@ func newSizeWarningNative() sizeWarningNative { return unavailableSizeWarning{} 
 
 func (unavailableSizeWarning) Show(Rect) {}
 func (unavailableSizeWarning) Hide()     {}
+
+// Without native support Stage Manager is off: nothing is reserved and no strip
+// group is found.
+func nativeStageState() stageState         { return stageState{} }
+func nativeStageStripWindowFrames() []Rect { return nil }
+func nativeStageGroups(*Rect) [][]uint32   { return nil }

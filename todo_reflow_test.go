@@ -549,7 +549,7 @@ func TestTodoSettingsLeaveSessionEdgeGapsUnreserved(t *testing.T) {
 	if s.edgeGaps.Todo.Active {
 		t.Fatal("settings activated the Todo reservation in the session gaps")
 	}
-	if !s.edgeGaps.isZero() {
+	if !withoutStage(s.edgeGaps).isZero() {
 		t.Fatal("Todo settings changed the zero gaps of other actions")
 	}
 }

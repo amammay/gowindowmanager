@@ -194,6 +194,20 @@ type SettingsSnapshot struct {
 	// It applies before the screen edge gaps on every display. It is
 	// versioned-only and disabled unless set to true.
 	IgnoreMenuBar bool `json:"ignoreMenuBar"`
+	// StageSize is upstream's stageSize: the width the Stage Manager strip takes
+	// from a display's usable frame when the strip is visible. A value below 1 is a
+	// fraction of the usable width, and other values are points; zero turns the
+	// reservation off. It defaults to 190 and must not be negative or non-finite. It
+	// is versioned-only; see stage_manager.go.
+	StageSize float64 `json:"stageSize"`
+	// AlwaysAccountForStage makes the center actions keep clear of the Stage
+	// Manager strip, as upstream's alwaysAccountForStage does. It is versioned-only
+	// and disabled unless set to true.
+	AlwaysAccountForStage bool `json:"alwaysAccountForStage"`
+	// DragFromStage makes a mouse-down on a window in a Stage Manager strip group act
+	// on the group's first window, as upstream's dragFromStage does. It is
+	// versioned-only and enabled unless set to false.
+	DragFromStage bool `json:"dragFromStage"`
 	// GapSize is the gap in points kept between windows and between windows
 	// and the screen edges for gap-eligible placements, as upstream's gapSize.
 	// It defaults to 0; zero and negative values disable gaps, and NaN or
@@ -493,6 +507,8 @@ func DefaultSettings() SettingsSnapshot {
 		MinimumWindowWidth:              defaultMinimumWindowFraction,
 		MinimumWindowHeight:             defaultMinimumWindowFraction,
 		CurtainChangeSize:               true,
+		StageSize:                       defaultStageSize,
+		DragFromStage:                   true,
 		CenteredDirectionalMove:         true,
 		AutoMaximize:                    true,
 		IgnoreShortcutsInMissionControl: true,
@@ -612,6 +628,9 @@ type settingsDocument struct {
 	ScreenEdgeGapsOnMainScreenOnly   json.RawMessage `json:"screenEdgeGapsOnMainScreenOnly"`
 	ScreenEdgeGapTopNotch            json.RawMessage `json:"screenEdgeGapTopNotch"`
 	IgnoreMenuBar                    json.RawMessage `json:"ignoreMenuBar"`
+	StageSize                        json.RawMessage `json:"stageSize"`
+	AlwaysAccountForStage            json.RawMessage `json:"alwaysAccountForStage"`
+	DragFromStage                    json.RawMessage `json:"dragFromStage"`
 	GapSize                          json.RawMessage `json:"gapSize"`
 	SkipGapTopEdge                   json.RawMessage `json:"skipGapTopEdge"`
 	ApplyGapsToMaximize              json.RawMessage `json:"applyGapsToMaximize"`
@@ -1075,6 +1094,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		}
 		settings.ScreenEdgeGapsOnMainScreenOnly = value
 	}
+	if len(doc.StageSize) > 0 {
+		value, err := decodeNumber("stageSize", doc.StageSize)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.StageSize = value
+	}
 	if len(doc.GapSize) > 0 {
 		value, err := decodeNumber("gapSize", doc.GapSize)
 		if err != nil {
@@ -1091,6 +1117,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"applyGapsToMaximize", doc.ApplyGapsToMaximize, &settings.ApplyGapsToMaximize},
 		{"applyGapsToMaximizeHeight", doc.ApplyGapsToMaximizeHeight, &settings.ApplyGapsToMaximizeHeight},
 		{"ignoreMenuBar", doc.IgnoreMenuBar, &settings.IgnoreMenuBar},
+		{"alwaysAccountForStage", doc.AlwaysAccountForStage, &settings.AlwaysAccountForStage},
+		{"dragFromStage", doc.DragFromStage, &settings.DragFromStage},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)
@@ -1815,7 +1843,7 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	for _, frac := range []struct {
 		name  string
 		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}} {
+	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}, {"stageSize", settings.StageSize}} {
 		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
 		}
@@ -1827,6 +1855,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	}
 	if settings.CascadeAllDeltaSize < 0 {
 		return SettingsSnapshot{}, fmt.Errorf("cascadeAllDeltaSize must not be negative")
+	}
+	if settings.StageSize < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("stageSize must not be negative")
 	}
 	for _, split := range []struct {
 		name  string

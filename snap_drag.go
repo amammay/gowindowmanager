@@ -28,7 +28,6 @@ import "math"
 //   - traceNativeInput diagnostics.
 //   - the footprint's waitingForPlacement state, which keyDown and the
 //     window-activation notification also clear.
-//   - the Stage Manager check in canSnap.
 //   - reading the event's target window. The lookup is by the point, and the
 //     event's window ID is recorded only.
 
@@ -474,6 +473,9 @@ type snapDragMachine struct {
 	history snapDragHistory
 	sink    snapDragSink
 	resolve func(loc snapPoint, prior *snapArea) *snapArea
+	// stageStrip reports whether a window is in a Stage Manager strip group, which
+	// cannot be snapped. Nil reports none.
+	stageStrip func(id uint32) bool
 
 	fullScreenGate  fullScreenSnapGate
 	ignoringGesture bool
@@ -500,12 +502,13 @@ type snapDragMachine struct {
 
 func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine {
 	return &snapDragMachine{
-		cfg:     cfg,
-		native:  deps.Native,
-		history: deps.History,
-		sink:    deps.Sink,
-		resolve: deps.Resolve,
-		screens: deps.Screens,
+		cfg:        cfg,
+		native:     deps.Native,
+		history:    deps.History,
+		sink:       deps.Sink,
+		resolve:    deps.Resolve,
+		screens:    deps.Screens,
+		stageStrip: stageStripContains,
 	}
 }
 
@@ -759,9 +762,13 @@ func (m *snapDragMachine) resetNativeDragState() {
 	m.lastWindowIdAttempt = nil
 }
 
-// canSnap checks the snap modifiers. The Stage Manager check is not ported.
+// canSnap checks the snap modifiers, and that the window is not in a Stage Manager
+// strip group, as upstream's SnappingManager.canSnap does.
 func (m *snapDragMachine) canSnap(ev snapDragEvent) bool {
 	if m.cfg.SnapModifiers > 0 && ev.Modifiers&snapDragDeviceIndependentMask != m.cfg.SnapModifiers {
+		return false
+	}
+	if m.windowId != nil && m.stageStrip != nil && m.stageStrip(*m.windowId) {
 		return false
 	}
 	return true
