@@ -19,7 +19,7 @@ Place the frontmost application's focused window using a static layout action.
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
-  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history)
+  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history), or apply a rectangle://execute-task?name=ignore-app|unignore-app&app-bundle-id=<id> URL to the disabledApps list in --config (the frontmost app when app-bundle-id is omitted; send SIGHUP to a running listener to apply)
 
 Default shortcuts (Control+Option): Left, Right, Return.
 Use kebab-case action names such as left-half, top-left-third, or next-display.
@@ -180,7 +180,7 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		return runRectangleExport(configPath, out, errOut)
 	}
 	if command == openURLCommand {
-		return runOpenURL(args, action)
+		return runOpenURL(args, out, action, openURLDeps{frontmost: commandFrontmostBundleID, write: WriteSettingsFile})
 	}
 	if command != "listen" {
 		settings, err := loadListenerConfig(configPath)

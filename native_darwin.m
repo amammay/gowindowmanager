@@ -103,25 +103,48 @@ int rg_mission_control_active(void) {
     }
 }
 
-int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available) {
+int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, bool useAccessibility) {
     @autoreleasepool {
         if (!bundleID || bundleIDLen < 1 || !available) return -1;
         bundleID[0] = '\0';
         *available = false;
         // NSWorkspace.frontmostApplication is refreshed by notifications that this
         // thread's Carbon event pump does not deliver, so it goes stale. The
-        // system-wide focused application is read through Accessibility instead.
-        AXUIElementRef system = AXUIElementCreateSystemWide();
-        AXUIElementSetMessagingTimeout(system, 0.1f);
-        AXUIElementRef focusedApp = NULL;
-        AXError axErr = AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute, (CFTypeRef *)&focusedApp);
-        CFRelease(system);
-        if (axErr != kAXErrorSuccess || !focusedApp) return 0;
-        pid_t pid = 0;
-        axErr = AXUIElementGetPid(focusedApp, &pid);
-        CFRelease(focusedApp);
-        if (axErr != kAXErrorSuccess || pid <= 0) return 0;
-        NSString *identifier = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier;
+        // system-wide focused application is read through Accessibility when
+        // useAccessibility is set (the listener). A one-shot process reads
+        // NSWorkspace, which is current in a fresh process.
+        NSRunningApplication *app = nil;
+        if (useAccessibility) {
+            pid_t pid = 0;
+            AXUIElementRef system = AXUIElementCreateSystemWide();
+            AXUIElementSetMessagingTimeout(system, 0.1f);
+            AXUIElementRef focusedApp = NULL;
+            AXError axErr = AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute, (CFTypeRef *)&focusedApp);
+            CFRelease(system);
+            if (axErr == kAXErrorSuccess && focusedApp) {
+                if (AXUIElementGetPid(focusedApp, &pid) != kAXErrorSuccess) pid = 0;
+            }
+            if (focusedApp) CFRelease(focusedApp);
+            // Some applications (Chrome) fail this request with
+            // kAXErrorCannotComplete. The owner of the frontmost on-screen
+            // layer-0 window is used then; it is wrong only when the frontmost
+            // application has no window.
+            if (pid <= 0) {
+                CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+                if (list) {
+                    for (NSDictionary *info in (__bridge NSArray *)list) {
+                        if ([info[(__bridge NSString *)kCGWindowLayer] intValue] != 0) continue;
+                        pid_t owner = [info[(__bridge NSString *)kCGWindowOwnerPID] intValue];
+                        if (owner > 0 && owner != getpid()) { pid = owner; break; }
+                    }
+                    CFRelease(list);
+                }
+            }
+            if (pid > 0) app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+        } else {
+            app = NSWorkspace.sharedWorkspace.frontmostApplication;
+        }
+        NSString *identifier = app.bundleIdentifier;
         if (!identifier) return 0;
         const char *utf8 = identifier.UTF8String;
         size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];

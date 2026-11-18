@@ -56,10 +56,17 @@ func missionControlActive() bool {
 // frontmostBundleID returns the bundle identifier of the frontmost application,
 // and false when there is none, it has no identifier, or the identifier does not
 // fit the native buffer.
-func frontmostBundleID() (string, bool) {
+func frontmostBundleID() (string, bool) { return readFrontmostBundleID(true) }
+
+// commandFrontmostBundleID is frontmostBundleID for a one-shot command, read
+// from NSWorkspace, which is current in a fresh process and does not depend on
+// the frontmost application answering Accessibility requests.
+func commandFrontmostBundleID() (string, bool) { return readFrontmostBundleID(false) }
+
+func readFrontmostBundleID(useAccessibility bool) (string, bool) {
 	var bundleID [512]C.char
 	var available C.bool
-	if C.rg_frontmost_bundle_id(&bundleID[0], C.int(len(bundleID)), &available) != 0 || !bool(available) {
+	if C.rg_frontmost_bundle_id(&bundleID[0], C.int(len(bundleID)), &available, C.bool(useAccessibility)) != 0 || !bool(available) {
 		return "", false
 	}
 	return C.GoString(&bundleID[0]), true
