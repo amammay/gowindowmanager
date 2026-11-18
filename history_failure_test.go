@@ -70,7 +70,7 @@ func (h *ffHandle) Apply(r Rect) error {
 		return step.err
 	case ffConstrain:
 		s.frame = step.frame
-		return &constrainedPlacementError{Actual: step.frame, msg: ffConstrainedMsg}
+		return &constrainedPlacementError{Requested: r, Actual: step.frame, msg: ffConstrainedMsg}
 	default:
 		s.frame = r
 		return nil

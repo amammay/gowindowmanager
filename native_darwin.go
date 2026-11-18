@@ -298,8 +298,9 @@ func applyNativeWindow(handle unsafe.Pointer, processID int, target Rect) (Rect,
 		return achieved, nil
 	case -2:
 		return achieved, &constrainedPlacementError{
-			Actual: achieved,
-			msg:    C.GoString(&buf[0]),
+			Requested: target,
+			Actual:    achieved,
+			msg:       C.GoString(&buf[0]),
 		}
 	default:
 		return target, fmt.Errorf("%s", C.GoString(&buf[0]))
