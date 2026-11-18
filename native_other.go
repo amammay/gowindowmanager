@@ -88,6 +88,7 @@ func (unavailableMenuBar) Start() error {
 	return errors.New("menu bar status item requires macOS with cgo enabled")
 }
 func (unavailableMenuBar) Stop()                      {}
+func (unavailableMenuBar) SetMenu([]menuEntry)        {}
 func (unavailableMenuBar) SetState(menuBarState)      {}
 func (unavailableMenuBar) Take() (menuBarClick, bool) { return menuBarClick{}, false }
 

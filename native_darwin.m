@@ -1793,15 +1793,23 @@ void rg_haptic_alignment(void) {
 }
 
 // Menu bar status item (listen --menu-bar). rg_status_start creates an NSStatusItem
-// with a template symbol and a menu whose delegate refreshes the items each time the
-// menu opens. The menu is tracked modally inside NSApp's sendEvent, so the listener
-// loop is blocked while it is open. A click records its tag and the bundle identifier
-// that the menu named at open, in a small queue that rg_status_take drains.
+// with a template symbol and an empty menu. Go then sends the whole menu with
+// rg_status_set_menu as a flat entry list, and the window-action items and the
+// fixed Ignore, Todo and Quit items all come from that list. The menu is tracked
+// modally inside NSApp's sendEvent, so the listener loop is blocked while it is
+// open. A click records its tag and the bundle identifier that the menu named at
+// open, in a small queue that rg_status_take drains.
 //
-// Item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
-// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators, which have no action.
+// Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
+// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators. Window-action items have
+// tags from RG_STATUS_TAG_ACTION_BASE (1000) to RG_STATUS_TAG_SUBMENU_BASE (2000),
+// and submenus have tags from RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them.
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
 #define RG_STATUS_TAG_SEPARATOR_TODO 11
+#define RG_STATUS_TAG_ACTION_BASE 1000
+#define RG_STATUS_TAG_SUBMENU_BASE 2000
+#define RG_STATUS_TAG_PREVIOUS_DISPLAY 1004
+#define RG_STATUS_TAG_NEXT_DISPLAY 1005
 #define RG_STATUS_QUEUE_CAPACITY 16
 
 typedef struct {
@@ -1816,15 +1824,79 @@ static NSSet<NSString *> *statusDisabledApps = nil;
 static bool statusTodoEnabled = false;
 static bool statusTodoMode = false;
 static bool statusHasConfig = false;
+static bool statusCombinedDisplay = false;
+static bool statusShowKeyEquivalents = false;
+// statusActionKeys maps an action item's tag to its @[keyEquivalent, modifierMask].
+// The key equivalents are shown only while the menu is open and shortcuts are not
+// paused, as upstream's updateWindowActionMenuItems does.
+static NSMutableDictionary<NSNumber *, NSArray *> *statusActionKeys = nil;
 static RGStatusClick statusQueue[RG_STATUS_QUEUE_CAPACITY];
 static int statusQueueHead = 0;
 static int statusQueueCount = 0;
 
+static BOOL rgStatusIsActionTag(NSInteger tag) {
+    return tag >= RG_STATUS_TAG_ACTION_BASE && tag < RG_STATUS_TAG_SUBMENU_BASE;
+}
+
+// rgStatusHasFocusedWindow reports whether the frontmost application has a focused
+// window, read through the same Accessibility call the listener's actions use.
+static BOOL rgStatusHasFocusedWindow(void) {
+    RGRect out;
+    void *handle = NULL;
+    char bundle[512];
+    bool available = false;
+    int processID = 0;
+    char err[256];
+    if (rg_focused_open(&out, &handle, bundle, sizeof bundle, &available, &processID, err, sizeof err) != 0) {
+        return NO;
+    }
+    rg_focused_close(handle);
+    return YES;
+}
+
+// rgStatusRefreshActions sets the enabled, hidden and key-equivalent state of the
+// action items directly in menu, as upstream's updateWindowActionMenuItems does for
+// each menu when it opens. The display moves are hidden on one display or in
+// combined display mode.
+static void rgStatusRefreshActions(NSMenu *menu, BOOL focused) {
+    BOOL hideDisplayMoves = [NSScreen screens].count <= 1 || statusCombinedDisplay;
+    for (NSMenuItem *item in menu.itemArray) {
+        if (!rgStatusIsActionTag(item.tag)) continue;
+        item.enabled = focused;
+        if (item.tag == RG_STATUS_TAG_PREVIOUS_DISPLAY || item.tag == RG_STATUS_TAG_NEXT_DISPLAY) {
+            item.hidden = hideDisplayMoves;
+        }
+        NSArray *key = statusActionKeys[@(item.tag)];
+        if (statusShowKeyEquivalents && key) {
+            item.keyEquivalent = key[0];
+            item.keyEquivalentModifierMask = [key[1] unsignedLongLongValue];
+        } else {
+            item.keyEquivalent = @"";
+            item.keyEquivalentModifierMask = 0;
+        }
+    }
+}
+
+// rgStatusClearActions removes the key equivalents of the action items in menu and
+// enables them again, as upstream's menuDidClose does.
+static void rgStatusClearActions(NSMenu *menu) {
+    for (NSMenuItem *item in menu.itemArray) {
+        if (!rgStatusIsActionTag(item.tag)) continue;
+        item.keyEquivalent = @"";
+        item.keyEquivalentModifierMask = 0;
+        item.enabled = YES;
+    }
+}
+
 // rgStatusRefresh sets the titles, states and visibility of the menu items for the
 // frontmost application at the moment the menu opens. It reads the frontmost
 // application through Accessibility, as the listener's shortcut pause does, since
-// NSWorkspace is not kept current by this thread's event pump.
+// NSWorkspace is not kept current by this thread's event pump. A submenu refreshes
+// only its own action items, as upstream does.
 static void rgStatusRefresh(NSMenu *menu) {
+    rgStatusRefreshActions(menu, rgStatusHasFocusedWindow());
+    if (menu != statusMenu) return;
+
     char bundle[512];
     bool available = false;
     rg_frontmost_bundle_id(bundle, sizeof bundle, &available, true);
@@ -1867,6 +1939,10 @@ static void rgStatusRefresh(NSMenu *menu) {
     rgStatusRefresh(menu);
 }
 
+- (void)menuDidClose:(NSMenu *)menu {
+    rgStatusClearActions(menu);
+}
+
 - (void)menuItemClicked:(NSMenuItem *)item {
     RGStatusClick click;
     memset(&click, 0, sizeof click);
@@ -1880,20 +1956,6 @@ static void rgStatusRefresh(NSMenu *menu) {
     }
 }
 @end
-
-static void rgStatusAddItem(NSMenu *menu, NSString *title, NSInteger tag) {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(menuItemClicked:) keyEquivalent:@""];
-    item.tag = tag;
-    item.target = statusTarget;
-    [menu addItem:item];
-    [item release];
-}
-
-static void rgStatusAddSeparator(NSMenu *menu, NSInteger tag) {
-    NSMenuItem *separator = [NSMenuItem separatorItem];
-    separator.tag = tag;
-    [menu addItem:separator];
-}
 
 int rg_status_start(char *err, int errlen) {
     @autoreleasepool {
@@ -1921,13 +1983,6 @@ int rg_status_start(char *err, int errlen) {
         statusMenu = [[NSMenu alloc] initWithTitle:@"rectanglego"];
         statusMenu.autoenablesItems = NO;
         statusMenu.delegate = statusTarget;
-        rgStatusAddItem(statusMenu, @"Ignore", 1);
-        rgStatusAddSeparator(statusMenu, RG_STATUS_TAG_SEPARATOR_IGNORE);
-        rgStatusAddItem(statusMenu, @"Enable Todo Mode", 2);
-        rgStatusAddItem(statusMenu, @"Use as Todo App", 3);
-        rgStatusAddItem(statusMenu, @"Reflow Todo", 4);
-        rgStatusAddSeparator(statusMenu, RG_STATUS_TAG_SEPARATOR_TODO);
-        rgStatusAddItem(statusMenu, @"Quit rectanglego", 5);
         statusItem.menu = statusMenu;
         return 0;
     }
@@ -1945,14 +2000,71 @@ void rg_status_stop(void) {
         statusMenu = nil;
         [statusTarget release];
         statusTarget = nil;
+        [statusActionKeys release];
+        statusActionKeys = nil;
         statusQueueHead = 0;
         statusQueueCount = 0;
     }
 }
 
+// rg_status_set_menu replaces the menu with entries, in order. A submenuBegin entry
+// opens a submenu that the next submenuEnd closes. Each submenu uses the same
+// delegate as the root menu. Key equivalents are kept per action tag and applied
+// only when the menu opens.
+void rg_status_set_menu(const RGMenuEntry *entries, int count) {
+    @autoreleasepool {
+        if (!statusMenu) { return; }
+        [statusMenu removeAllItems];
+        [statusActionKeys release];
+        statusActionKeys = [[NSMutableDictionary alloc] init];
+        NSMutableArray<NSMenu *> *stack = [NSMutableArray arrayWithObject:statusMenu];
+        for (int i = 0; i < count && entries; i++) {
+            const RGMenuEntry *e = &entries[i];
+            NSMenu *current = stack.lastObject;
+            NSString *title = e->title ? [NSString stringWithUTF8String:e->title] : @"";
+            switch (e->kind) {
+            case RG_MENU_ITEM: {
+                NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:title action:@selector(menuItemClicked:) keyEquivalent:@""] autorelease];
+                item.tag = e->tag;
+                item.target = statusTarget;
+                item.hidden = e->hidden;
+                NSString *key = e->keyEquivalent ? [NSString stringWithUTF8String:e->keyEquivalent] : @"";
+                if (rgStatusIsActionTag(e->tag) && key.length > 0) {
+                    statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
+                }
+                [current addItem:item];
+                break;
+            }
+            case RG_MENU_SEPARATOR: {
+                NSMenuItem *separator = [NSMenuItem separatorItem];
+                separator.tag = e->tag;
+                separator.hidden = e->hidden;
+                [current addItem:separator];
+                break;
+            }
+            case RG_MENU_SUBMENU_BEGIN: {
+                NSMenuItem *parent = [[[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""] autorelease];
+                parent.tag = e->tag;
+                parent.hidden = e->hidden;
+                NSMenu *submenu = [[[NSMenu alloc] initWithTitle:title] autorelease];
+                submenu.autoenablesItems = NO;
+                submenu.delegate = statusTarget;
+                [current addItem:parent];
+                [current setSubmenu:submenu forItem:parent];
+                [stack addObject:submenu];
+                break;
+            }
+            case RG_MENU_SUBMENU_END:
+                if (stack.count > 1) [stack removeLastObject];
+                break;
+            }
+        }
+    }
+}
+
 // rg_status_set_state records the state the next menu opening shows. disabledApps
 // is the bundle identifiers, one per line.
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig) {
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents) {
     @autoreleasepool {
         NSMutableSet<NSString *> *set = [NSMutableSet set];
         if (disabledApps) {
@@ -1965,6 +2077,8 @@ void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMo
         statusTodoEnabled = todoEnabled;
         statusTodoMode = todoMode;
         statusHasConfig = hasConfig;
+        statusCombinedDisplay = combinedDisplay;
+        statusShowKeyEquivalents = showKeyEquivalents;
     }
 }
 

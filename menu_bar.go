@@ -5,25 +5,34 @@ import (
 )
 
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
-// RectangleStatusItem). It is opt-in with listen --menu-bar, and it ports only the
-// ignore-app, Todo and quit items. The window-action menu, the settings window,
-// launch at login, hideMenuBarIcon and the accessibility onboarding are not ported.
+// RectangleStatusItem). It is opt-in with listen --menu-bar. It lists the window
+// actions, as upstream's addWindowActionMenuItems does (see menu_actions.go), and
+// the ignore-app, Todo and quit items. The settings window, launch at login,
+// hideMenuBarIcon and the accessibility onboarding are not ported.
 //
 // The native menu is tracked modally inside NSApp's event dispatch, so the listener
 // loop is blocked while the menu is open. A click is queued by the native side and
-// run by Poll on the next loop iteration. The item states are pushed from here, and
-// the native menu applies them each time it opens.
+// run by Poll on the next loop iteration. Go sends the whole menu when the settings
+// change, and the item states are pushed from here, which the native menu applies
+// each time it opens.
 //
 // Ignore and Use as Todo App write the --config file, and then reload the listener
 // through the same path as SIGHUP. Without --config both items are disabled.
+//
+// A window action runs through the session's Perform path with keyboard false: it
+// skips Mission Control suppression and the keyboard-only cursor move, as upstream's
+// menu source does, and it still checks disabledApps.
 
-// Menu item tags shared with native_darwin.m.
+// Menu item tags shared with native_darwin.m. Window-action item tags come from
+// menu_actions.go.
 const (
-	menuTagIgnoreApp  = 1
-	menuTagTodoMode   = 2
-	menuTagUseTodoApp = 3
-	menuTagReflowTodo = 4
-	menuTagQuit       = 5
+	menuTagIgnoreApp       = 1
+	menuTagTodoMode        = 2
+	menuTagUseTodoApp      = 3
+	menuTagReflowTodo      = 4
+	menuTagQuit            = 5
+	menuTagSeparatorIgnore = 10
+	menuTagSeparatorTodo   = 11
 )
 
 // menuBarState is what the native menu shows when it next opens.
@@ -32,6 +41,17 @@ type menuBarState struct {
 	TodoEnabled  bool
 	TodoMode     bool
 	HasConfig    bool
+	// CombinedDisplay hides the display moves on a single screen or in combined
+	// display mode, and ShowKeyEquivalents shows the key equivalents of the window
+	// actions, which are hidden while the shortcuts are paused.
+	CombinedDisplay    bool
+	ShowKeyEquivalents bool
+}
+
+func (s menuBarState) equal(o menuBarState) bool {
+	return slices.Equal(s.DisabledApps, o.DisabledApps) && s.TodoEnabled == o.TodoEnabled &&
+		s.TodoMode == o.TodoMode && s.HasConfig == o.HasConfig &&
+		s.CombinedDisplay == o.CombinedDisplay && s.ShowKeyEquivalents == o.ShowKeyEquivalents
 }
 
 // menuBarClick is one clicked item. BundleID is the application the menu named when
@@ -47,6 +67,8 @@ type menuBarNative interface {
 	Start() error
 	// Stop removes the status item; it is safe to call when it is not started.
 	Stop()
+	// SetMenu replaces the menu with the flat entry list.
+	SetMenu([]menuEntry)
 	// SetState pushes the state the menu shows when it next opens.
 	SetState(menuBarState)
 	// Take returns the oldest clicked item and clears it, or reports false.
@@ -67,6 +89,12 @@ type menuBarController struct {
 	quit    func()
 	logf    func(format string, args ...any)
 	started bool
+	// entries is the menu last sent, and combinedDisplay is the combinedDisplayMode
+	// setting last synced. pushed is the state last sent, so an idle poll sends
+	// the state again only when it changed, such as when the shortcuts pause.
+	entries         []menuEntry
+	combinedDisplay bool
+	pushed          *menuBarState
 }
 
 // Start creates the status item. A failure leaves the controller inert.
@@ -86,27 +114,40 @@ func (c *menuBarController) Stop() {
 	if c.started {
 		c.native.Stop()
 		c.started = false
+		c.entries = nil
+		c.pushed = nil
 	}
 }
 
-// Sync pushes the state for settings, with the session's effective Todo mode. It
-// runs at start and after every reload.
+// Sync sends the menu for settings when its entries changed, and then pushes the
+// state, with the session's effective Todo mode. It runs at start and after every
+// reload.
 func (c *menuBarController) Sync(settings listenerConfig) {
 	if !c.started {
 		return
 	}
+	c.combinedDisplay = settings.CombinedDisplayMode
+	entries := menuBarEntries(settings)
+	if !slices.Equal(entries, c.entries) {
+		c.native.SetMenu(entries)
+		c.entries = entries
+	}
 	c.push(settings.DisabledApps, settings.Todo)
 }
 
-// Poll runs the oldest queued click, if any, and then pushes the state again. A
-// fatal error from the reload is returned unchanged, so the listener stops. Other
-// errors are returned for the listener to report.
+// Poll runs the oldest queued click, if any, and then pushes the state again. An
+// idle poll pushes the state only when it changed. A fatal error from the reload is
+// returned unchanged, so the listener stops. Other errors are returned for the
+// listener to report.
 func (c *menuBarController) Poll() error {
 	if !c.started {
 		return nil
 	}
 	click, ok := c.native.Take()
 	if !ok {
+		if next := c.state(c.session.disabledApps, c.session.todoEnabled); c.pushed == nil || !next.equal(*c.pushed) {
+			c.push(c.session.disabledApps, c.session.todoEnabled)
+		}
 		return nil
 	}
 	err := c.handle(click)
@@ -114,13 +155,38 @@ func (c *menuBarController) Poll() error {
 	return err
 }
 
+func (c *menuBarController) state(disabledApps []string, todoEnabled bool) menuBarState {
+	showKeys := c.todo == nil || !c.todo.suspended
+	return menuBarState{
+		DisabledApps:       slices.Clone(disabledApps),
+		TodoEnabled:        todoEnabled,
+		TodoMode:           c.session.todoModeOn,
+		HasConfig:          c.configPath != "",
+		CombinedDisplay:    c.combinedDisplay,
+		ShowKeyEquivalents: showKeys,
+	}
+}
+
 func (c *menuBarController) push(disabledApps []string, todoEnabled bool) {
-	c.native.SetState(menuBarState{
-		DisabledApps: slices.Clone(disabledApps),
-		TodoEnabled:  todoEnabled,
-		TodoMode:     c.session.todoModeOn,
-		HasConfig:    c.configPath != "",
-	})
+	state := c.state(disabledApps, todoEnabled)
+	c.pushed = &state
+	c.native.SetState(state)
+}
+
+// menuBarEntries returns the whole status menu for settings: the window-action
+// section, then the Ignore, Todo and Quit items, as upstream's main menu does.
+func menuBarEntries(settings listenerConfig) []menuEntry {
+	tree := buildWindowActionMenu(settings.ShowAdditionalSizesInMenu, settings.ShowAllActionsInMenu)
+	entries := flattenWindowActionMenu(tree, windowActionKeyEquivalents(settings.Shortcuts))
+	return append(entries,
+		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: "Ignore"},
+		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: "Enable Todo Mode"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: "Use as Todo App"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: "Reflow Todo"},
+		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
+	)
 }
 
 func (c *menuBarController) handle(click menuBarClick) error {
@@ -144,6 +210,10 @@ func (c *menuBarController) handle(click menuBarClick) error {
 	case menuTagQuit:
 		if c.quit != nil {
 			c.quit()
+		}
+	default:
+		if action, ok := windowMenuActionForTag(click.Tag); ok {
+			return c.session.PerformMenu(action)
 		}
 	}
 	return nil

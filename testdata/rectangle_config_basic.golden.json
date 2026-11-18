@@ -251,6 +251,8 @@
   ],
   "obtainWindowOnClick": true,
   "hapticFeedbackOnSnap": false,
+  "showAllActionsInMenu": false,
+  "showAdditionalSizesInMenu": false,
   "landscapeSnapAreas": {
     "bottom": {},
     "left": {

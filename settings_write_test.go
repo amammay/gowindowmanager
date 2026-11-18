@@ -155,8 +155,8 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 86 {
-		t.Errorf("encoded settings have %d keys; want 86: %s", len(keys), data)
+	if len(keys) != 88 {
+		t.Errorf("encoded settings have %d keys; want 88: %s", len(keys), data)
 	}
 	if _, ok := keys["footprintColor"]; ok {
 		t.Errorf("unset footprintColor was written: %s", data)

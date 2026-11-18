@@ -18,6 +18,7 @@ type fakeMenuBar struct {
 	startErr error
 	starts   int
 	stops    int
+	menus    [][]menuEntry
 	states   []menuBarState
 	clicks   []menuBarClick
 	takes    int
@@ -25,6 +26,9 @@ type fakeMenuBar struct {
 
 func (f *fakeMenuBar) Start() error { f.starts++; return f.startErr }
 func (f *fakeMenuBar) Stop()        { f.stops++ }
+func (f *fakeMenuBar) SetMenu(entries []menuEntry) {
+	f.menus = append(f.menus, entries)
+}
 func (f *fakeMenuBar) SetState(s menuBarState) {
 	f.states = append(f.states, s)
 }
@@ -433,5 +437,161 @@ func TestRunListenerReloadFatalRegistrationFailureIsReturned(t *testing.T) {
 	var fatal *fatalShortcutReloadError
 	if stop || !errors.As(err, &fatal) {
 		t.Fatalf("stop=%v err=%v; want a fatal error", stop, err)
+	}
+}
+
+// menuTagFor returns the tag of a window-action item in the entry list.
+func menuTagFor(t *testing.T, action string) int {
+	t.Helper()
+	items, _ := windowMenuItems()
+	for _, item := range items {
+		if item.action == action {
+			return item.tag
+		}
+	}
+	t.Fatalf("no menu item for %s", action)
+	return 0
+}
+
+func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
+	r := newMenuRig(t, true, menuTestSettings())
+	if len(r.native.menus) != 1 {
+		t.Fatalf("Sync sent %d menus; want 1", len(r.native.menus))
+	}
+	menu := r.native.menus[0]
+	if got := menu[len(menu)-1]; got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit rectanglego" {
+		t.Fatalf("the menu does not end with Quit: %+v", got)
+	}
+	if menu[len(menu)-2].Tag != menuTagSeparatorTodo || menu[len(menu)-3].Tag != menuTagReflowTodo {
+		t.Fatal("the fixed Todo items do not follow the window actions in order")
+	}
+
+	r.c.Sync(menuTestSettings())
+	if len(r.native.menus) != 1 {
+		t.Fatalf("Sync with unchanged entries sent a menu; menus=%d", len(r.native.menus))
+	}
+
+	all := menuTestSettings()
+	all.ShowAllActionsInMenu = true
+	r.c.Sync(all)
+	if len(r.native.menus) != 2 {
+		t.Fatalf("showAllActionsInMenu change sent %d menus; want 2", len(r.native.menus))
+	}
+	for _, e := range r.native.menus[1] {
+		if e.Kind == menuEntrySubmenuBegin {
+			t.Fatal("show-all menu has a submenu")
+		}
+	}
+
+	shortcuts := menuTestSettings()
+	shortcuts.ShowAllActionsInMenu = true
+	shortcuts.Shortcuts = []Shortcut{{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"}}
+	r.c.Sync(shortcuts)
+	if len(r.native.menus) != 3 {
+		t.Fatalf("shortcut change sent %d menus; want 3", len(r.native.menus))
+	}
+	var keyed menuEntry
+	for _, e := range r.native.menus[2] {
+		if e.Tag == menuTagWindowActionBase {
+			keyed = e
+		}
+	}
+	if keyed.KeyEquivalent != "" || keyed.ModifierMask != nsEventModifierCommand|nsEventModifierOption {
+		t.Fatalf("left-half key equivalent = %+v", keyed)
+	}
+}
+
+func TestMenuBarWindowActionClickRunsMenuPathWithoutCursorMove(t *testing.T) {
+	r := newMenuRig(t, false, menuTestSettings())
+	window := fakeState("w", Rect{10, 10, 20, 20})
+	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": window}, next: []string{"w", "w"}}
+	rec := &warpRecorder{ok: true}
+	r.session.open = backend.open
+	r.session.displays = backend.displays
+	r.session.moveCursor = true
+	r.session.warpCursor = rec.warp
+
+	if err := r.click(menuTagFor(t, "left-half"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(window.applied) != 1 || !sameFrame(window.applied[0], Rect{0, 0, 50, 100}) {
+		t.Fatalf("menu click applied %+v; want the left half", window.applied)
+	}
+	if len(rec.calls) != 0 {
+		t.Fatalf("menu click warped the cursor %v; the menu source does not move it", rec.calls)
+	}
+
+	// The same action from a keyboard source does move the cursor, which is the
+	// difference the menu path keeps.
+	if err := r.session.Perform("right-half"); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.calls) != 1 {
+		t.Fatalf("keyboard-source action warped %d times; want 1", len(rec.calls))
+	}
+}
+
+func TestMenuBarWindowActionClickErrorIsReturned(t *testing.T) {
+	r := newMenuRig(t, false, menuTestSettings())
+	if err := r.click(menuTagFor(t, "maximize"), ""); !errors.Is(err, errMenuOpened) {
+		t.Fatalf("err=%v; want the window lookup error", err)
+	}
+	if r.opened != 1 {
+		t.Fatalf("opened=%d", r.opened)
+	}
+}
+
+func TestMenuBarKeyEquivalentsFollowShortcutSuspension(t *testing.T) {
+	settings := menuTestSettings()
+	settings.ShowAllActionsInMenu = true
+	settings.Shortcuts = []Shortcut{{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"}}
+	r := newMenuRig(t, true, settings)
+	if !r.lastState(t).ShowKeyEquivalents {
+		t.Fatal("key equivalents hidden while shortcuts are active")
+	}
+
+	before := len(r.native.states)
+	if err := r.c.Poll(); err != nil || len(r.native.states) != before {
+		t.Fatalf("idle poll pushed %d states", len(r.native.states)-before)
+	}
+
+	r.c.todo.suspended = true
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if r.lastState(t).ShowKeyEquivalents || len(r.native.states) != before+1 {
+		t.Fatalf("paused state = %+v; want key equivalents hidden", r.lastState(t))
+	}
+
+	r.c.todo.suspended = false
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.lastState(t).ShowKeyEquivalents {
+		t.Fatal("key equivalents not shown again after resume")
+	}
+}
+
+func TestMenuBarDisplayMovesHideWithCombinedDisplayMode(t *testing.T) {
+	settings := menuTestSettings()
+	r := newMenuRig(t, true, settings)
+	if r.lastState(t).CombinedDisplay {
+		t.Fatal("combined display pushed while the setting is off")
+	}
+	combined := menuTestSettings()
+	combined.CombinedDisplayMode = true
+	r.c.Sync(combined)
+	if !r.lastState(t).CombinedDisplay {
+		t.Fatal("combinedDisplayMode not pushed")
+	}
+}
+
+func TestMenuBarSyncWithoutStartSendsNothing(t *testing.T) {
+	native := &fakeMenuBar{startErr: errors.New("no status bar")}
+	c := &menuBarController{native: native, session: newActionSession(menuTestSettings())}
+	_ = c.Start()
+	c.Sync(menuTestSettings())
+	if len(native.menus) != 0 {
+		t.Fatalf("menus=%d", len(native.menus))
 	}
 }

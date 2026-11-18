@@ -446,7 +446,15 @@ func (s *actionSession) recordBatchPlacement(w historyWindow, frame Rect) {
 }
 
 func (s *actionSession) Perform(action string) error {
-	return s.perform(action, nil, "")
+	return s.perform(action, nil, "", true)
+}
+
+// PerformMenu runs one action chosen from the status menu. It is a non-keyboard
+// source, as upstream's menu item is: it skips the keyboard-only cursor move and
+// the Mission Control suppression, which applies to shortcuts alone. It still
+// checks disabledApps through performWindow.
+func (s *actionSession) PerformMenu(action string) error {
+	return s.perform(action, nil, "", false)
 }
 
 // PerformShortcut executes one configured shortcut. A shortcut may contain a
@@ -468,13 +476,15 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 		return nil
 	}
 	if len(actions) == 1 {
-		return s.perform(actions[0], nil, "")
+		return s.perform(actions[0], nil, "", true)
 	}
 	identity := strings.Join(shortcut.Modifiers, "+") + "+" + shortcut.Key
-	return s.perform(actions[0], actions, identity)
+	return s.perform(actions[0], actions, identity, true)
 }
 
-func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string) error {
+// perform runs an action on the focused window. keyboard is passed to
+// performWindow, and it is true for shortcut and one-shot actions.
+func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, keyboard bool) error {
 	d, ok := LookupAction(action)
 	if !ok && action != "restore" {
 		return fmt.Errorf("invalid action: %s", action)
@@ -498,7 +508,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	if err != nil {
 		return err
 	}
-	return s.performWindow(w, action, actionGroup, shortcutGroup, true)
+	return s.performWindow(w, action, actionGroup, shortcutGroup, keyboard)
 }
 
 // performWindow runs one placement action on w, which the session takes
