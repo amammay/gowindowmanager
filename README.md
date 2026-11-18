@@ -14,7 +14,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to 
 
 On macOS 27.2.1, open **System Settings → Privacy & Security → Device Control and Data Access**. On versions that use the earlier label, choose **Accessibility** within **Privacy & Security**.
 
-Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the project root to select `rectanglego`. The program does not prompt for permission.
+Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the project root to select `rectanglego`. The program does not prompt for permission, except `listen --menu-bar`, which asks once when access is missing and then waits for it (see [Menu bar](#menu-bar)).
 
 ## Commands
 
@@ -24,7 +24,7 @@ The catalogue covers halves, corners, orientation-aware thirds and fourths, sixt
 
 Resize actions use 30-point steps by default and treat windows within 5 points of an edge as edge-pinned. Shrinking is rejected if either dimension would fall below 25% of the visible display dimension by default (minimum 1 point); height-only shrinking may shrink a full-height window. A fully maximized window has a centered shrink path. The prototype clamps resize results inside the visible display and caps an oversized doubled dimension to fit; Rectangle's cross-display-space behavior can allow oversized doubled windows outside the current display.
 
-`rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. It registers these default shortcuts:
+`rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. Only one listener runs at a time: it takes an exclusive lock on `listen.lock` in the user cache directory (`~/Library/Caches/rectanglego/` on macOS, created with mode 0700, the file 0600) and writes its PID into the file. A second `listen` exits with `another rectanglego listener is already running (pid N)` before it registers any shortcut or event tap; the PID is omitted when the file cannot be read. The lock is held for the listener's life and the kernel releases it when the process exits, so a crashed listener never blocks the next one. One-shot commands are not affected. It registers these default shortcuts:
 
 | Shortcut | Action |
 | --- | --- |
@@ -216,7 +216,9 @@ The Todo items appear only when `todo` is on. Ignore and Use as Todo App write t
 
 The menu is tracked by macOS while it is open, and the listener loop waits until it closes. A click is queued and runs on the listener's next loop iteration, so a Todo or ignore change takes effect after the menu closes.
 
-Not yet: item images, localized titles, the settings window, launch at login, `hideMenubarIcon`, and the accessibility onboarding.
+Accessibility onboarding: when `--menu-bar` starts without Accessibility access, the status item shows a disabled **Not Authorized to Control Your Computer** notice, **Authorize…** and **Quit rectanglego**. The system prompt is shown once, and the listener logs `waiting for Accessibility access; grant it in System Settings > Privacy & Security > Accessibility`. **Authorize…** opens the Accessibility pane of System Settings directly; upstream's authorization window is not shown. The listener checks trust every 300 ms, and once access is granted it registers the shortcuts and replaces the menu with the main one. **Quit** or Ctrl-C ends the listener with status 0. Without `--menu-bar`, a missing permission is reported as an error with the guidance text, as before.
+
+Not yet: item images, localized titles, the settings window, launch at login, `hideMenubarIcon`, and upstream's welcome and authorization windows.
 
 ## Importing and exporting a Rectangle configuration
 

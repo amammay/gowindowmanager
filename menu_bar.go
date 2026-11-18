@@ -8,7 +8,9 @@ import (
 // RectangleStatusItem). It is opt-in with listen --menu-bar. It lists the window
 // actions, as upstream's addWindowActionMenuItems does (see menu_actions.go), and
 // the ignore-app, Todo and quit items. The settings window, launch at login,
-// hideMenuBarIcon and the accessibility onboarding are not ported.
+// hideMenuBarIcon and upstream's authorization window are not ported. While
+// Accessibility access is missing, the status item shows the unauthorized menu
+// instead, see accessibility_onboarding.go.
 //
 // The native menu is tracked modally inside NSApp's event dispatch, so the listener
 // loop is blocked while the menu is open. A click is queued by the native side and
@@ -33,6 +35,14 @@ const (
 	menuTagQuit            = 5
 	menuTagSeparatorIgnore = 10
 	menuTagSeparatorTodo   = 11
+)
+
+// Unauthorized menu tags, shared with native_darwin.m. The menu is shown while
+// Accessibility access is missing, before the listener starts.
+const (
+	menuTagUnauthorizedTitle     = 20
+	menuTagAuthorize             = 21
+	menuTagSeparatorUnauthorized = 22
 )
 
 // menuBarState is what the native menu shows when it next opens.
@@ -187,6 +197,29 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
 	)
+}
+
+// ShowUnauthorized replaces the menu with the unauthorized menu, which offers
+// Authorize and Quit while Accessibility access is missing. The next Sync sends the
+// main menu, because the entries last sent are cleared here. It does nothing when
+// the status item is not started.
+func (c *menuBarController) ShowUnauthorized() {
+	if !c.started {
+		return
+	}
+	c.native.SetMenu(unauthorizedMenuEntries())
+	c.entries = nil
+}
+
+// unauthorizedMenuEntries is the menu shown while Accessibility access is missing,
+// as upstream's unauthorizedMenu: a disabled notice, Authorize, a separator and Quit.
+func unauthorizedMenuEntries() []menuEntry {
+	return []menuEntry{
+		{Kind: menuEntryItem, Tag: menuTagUnauthorizedTitle, Title: "Not Authorized to Control Your Computer", Disabled: true},
+		{Kind: menuEntryItem, Tag: menuTagAuthorize, Title: "Authorize…"},
+		{Kind: menuEntrySeparator, Tag: menuTagSeparatorUnauthorized},
+		{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
+	}
 }
 
 func (c *menuBarController) handle(click menuBarClick) error {

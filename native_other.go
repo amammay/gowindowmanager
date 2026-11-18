@@ -21,6 +21,18 @@ func (*unavailableHotkeys) Next(time.Duration) (Shortcut, error) {
 }
 func (*unavailableHotkeys) Stop() error { return nil }
 
+// Without native support the menu bar cannot start, so the onboarding never runs,
+// and the Accessibility functions report that access is not needed.
+func accessibilityTrusted() bool { return true }
+
+func promptAccessibility() {}
+
+func openAccessibilitySettings() error {
+	return errors.New("opening System Settings requires macOS with cgo enabled")
+}
+
+func pumpEvents(time.Duration) {}
+
 func cursorLocation() (float64, float64, bool) { return 0, 0, false }
 
 func warpCursor(x, y float64) bool { return false }
