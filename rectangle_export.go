@@ -212,11 +212,15 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"ignoreDragSnapToo":           s.IgnoreDragSnapToo,
 		"landscapeSnapAreas":          s.LandscapeSnapAreas,
 		"portraitSnapAreas":           s.PortraitSnapAreas,
-		"footprintAlpha":              s.FootprintAlpha,
-		"footprintBorderWidth":        s.FootprintBorderWidth,
-		"footprintColor":              s.FootprintColor,
-		"systemWideMouseDown":         s.SystemWideMouseDown,
-		"systemWideMouseDownApps":     s.SystemWideMouseDownApps,
+		// Upstream stores the effective values, which depend on footprintBlur when unset.
+		"footprintAlpha":          effectiveFootprintAlpha(s, s.FootprintBlur),
+		"footprintBorderWidth":    effectiveFootprintBorderWidth(s, s.FootprintBlur),
+		"footprintColor":          s.FootprintColor,
+		"footprintFade":           s.FootprintFade,
+		"footprintBlur":           s.FootprintBlur,
+		"blurAppearance":          s.BlurAppearance,
+		"systemWideMouseDown":     s.SystemWideMouseDown,
+		"systemWideMouseDownApps": s.SystemWideMouseDownApps,
 	}
 }
 
@@ -254,7 +258,7 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 		if v, ok := field.(float64); ok {
 			return map[string]any{"double": rectangleFloat(v)}, nil
 		}
-	case rectInt, rectCycleSizes:
+	case rectInt, rectCycleSizes, rectBlurAppearance:
 		if v, ok := field.(int); ok {
 			return map[string]any{"int": v}, nil
 		}

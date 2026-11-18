@@ -2080,11 +2080,18 @@ int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
     }
 }
 
-// Drag-snap preview footprint. This is a port of upstream FootprintWindow without
-// blur, animation or fade: a borderless, non-activating panel with a light gray
-// border, filled with the color and alpha each show passes (black by default). The
-// panel is created on the first show and kept until rg_footprint_close. Every call
-// runs on the main thread, as the rest of this file does.
+// Drag-snap preview footprint. A port of upstream FootprintWindow: a borderless,
+// non-activating panel with a fill, a border, and fades on show and hide. With
+// footprintBlur it holds a blurred material (an NSVisualEffectView behind the
+// window) tinted by the fill, and a shadow drawn outside the zone; the panel is
+// then larger than the zone by the shadow's padding on each side.
+//
+// Simplifications from upstream: the frame is not tweened when the zone moves
+// (the animation, footprintAnimationDurationMultiplier, #13, is not ported), so
+// each show sets the frame at once; the shadow is one layer with a shadow path,
+// not upstream's separate container; accessibility is read on each show rather
+// than observed, so a change while the preview is up applies at the next show.
+// A change of the system appearance re-applies the look at once.
 //
 // Frames are in the flipped, top-left-origin space of rg_displays. The panel uses
 // Cocoa's bottom-left space, so each frame is converted with convert, which is its
@@ -2092,9 +2099,17 @@ int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
 // both directions.
 //
 // The listener does not run an NSApp event loop; it pumps Carbon events in
-// rg_hotkeys_next. A window that is only ordered in would not be drawn until the
-// next AppKit display pass, so each show calls displayIfNeeded and flushes the
-// core animation transaction to put the frame on screen now.
+// rg_hotkeys_next. Core Animation runs on the window server, and a fade's
+// completion runs when the main thread's run loop turns, which the pump does. Each
+// show and hide calls displayIfNeeded and flushes the core animation transaction
+// to put the frame on screen now.
+
+// footprintShadowPadding is FootprintStyle.shadowPadding: the margin around the
+// zone that the blur's shadow needs, on each side.
+static const CGFloat footprintShadowPadding = 96;
+// footprintShadowRadius and footprintShadowOffsetY are FootprintStyle's shadow.
+static const CGFloat footprintShadowRadius = 32;
+static const CGFloat footprintShadowOffsetY = -8;
 
 // RGFootprintPanel ignores the screen constraint, as upstream's FootprintWindow
 // overrides constrainFrameRect, so the footprint sits exactly on the zone even
@@ -2108,8 +2123,41 @@ int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
 }
 @end
 
+static void footprintApplyLook(void);
+
+// RGFootprintRootView is the panel's content view. It applies the look again when
+// the effective appearance changes, as upstream's FootprintContentView does.
+@interface RGFootprintRootView : NSView
+@end
+
+@implementation RGFootprintRootView
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    footprintApplyLook();
+}
+@end
+
 static RGFootprintPanel *footprintPanel = nil;
-static NSView *footprintView = nil;
+// footprintRoot's layer opacity is the footprint's alpha, which the fades animate.
+static RGFootprintRootView *footprintRoot = nil;
+// footprintShadowView's container is masked to the outside of the zone.
+static NSView *footprintShadowView = nil;
+static CALayer *footprintShadowContainer = nil;
+static CAShapeLayer *footprintCutout = nil;
+static CALayer *footprintShadow = nil;
+// footprintSurface is the zone, clipped to the rounded corners. It holds the
+// material and the decoration.
+static NSView *footprintSurface = nil;
+static NSVisualEffectView *footprintEffect = nil;
+static CAShapeLayer *footprintDecoration = nil;
+// footprintLastStyle is the style of the latest show, which the look is applied from.
+static RGFootprintStyle footprintLastStyle;
+static bool footprintHasStyle = false;
+// footprintShowing is true from a show until the next hide. footprintGeneration
+// counts the shows and hides, so a fade-out that finishes after a newer show or
+// hide does not order the panel out.
+static bool footprintShowing = false;
+static unsigned long footprintGeneration = 0;
 
 // footprintCornerRadius matches FootprintStyle.cornerRadius: 16 on macOS 26 and
 // later, and 10 before.
@@ -2135,6 +2183,24 @@ static void rgEnsureApplication(void) {
     if (!launched) { [app finishLaunching]; launched = true; }
 }
 
+static NSImage *footprintMaskImage(void) {
+    CGFloat radius = footprintCornerRadius();
+    NSImage *mask = [NSImage imageWithSize:NSMakeSize(radius * 2 + 1, radius * 2 + 1)
+                                   flipped:NO
+                            drawingHandler:^BOOL(NSRect rect) {
+        [[NSColor whiteColor] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
+        return YES;
+    }];
+    mask.capInsets = NSEdgeInsetsMake(radius, radius, radius, radius);
+    mask.resizingMode = NSImageResizingModeStretch;
+    return mask;
+}
+
+// footprintCreate builds the panel once. The panel is owned by the statics and
+// released by rg_footprint_close. The root, the shadow view, the surface and the
+// effect view are alloc'd here and released after they are added, so the view
+// hierarchy owns them; the statics stay valid for as long as the panel does.
 static void footprintCreate(void) {
     if (footprintPanel) { return; }
     rgEnsureApplication();
@@ -2151,33 +2217,202 @@ static void footprintCreate(void) {
     panel.animationBehavior = NSWindowAnimationBehaviorNone;
     panel.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
 
-    NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
-    content.wantsLayer = YES;
-    content.layer.backgroundColor = [NSColor blackColor].CGColor;
-    content.layer.borderColor = [NSColor lightGrayColor].CGColor;
-    content.layer.cornerRadius = footprintCornerRadius();
-    content.layer.masksToBounds = YES;
-    panel.contentView = content;
-    [content release];
+    RGFootprintRootView *root = [[RGFootprintRootView alloc] initWithFrame:NSZeroRect];
+    root.wantsLayer = YES;
+    // Hidden until the first show fades it in.
+    root.layer.opacity = 0;
+
+    NSView *shadowView = [[NSView alloc] initWithFrame:NSZeroRect];
+    shadowView.wantsLayer = YES;
+    CALayer *container = [CALayer layer];
+    CAShapeLayer *cutout = [CAShapeLayer layer];
+    // The cutout keeps the shadow outside the zone and clears its interior, so a
+    // translucent tint shows no shadow through it.
+    cutout.fillRule = kCAFillRuleEvenOdd;
+    container.mask = cutout;
+    CALayer *shadow = [CALayer layer];
+    shadow.shadowColor = [NSColor blackColor].CGColor;
+    shadow.shadowRadius = footprintShadowRadius;
+    shadow.shadowOffset = CGSizeMake(0, footprintShadowOffsetY);
+    [container addSublayer:shadow];
+    [shadowView.layer addSublayer:container];
+
+    NSVisualEffectView *effect = [[NSVisualEffectView alloc] initWithFrame:NSZeroRect];
+    effect.material = NSVisualEffectMaterialFullScreenUI;
+    effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    effect.state = NSVisualEffectStateActive;
+    // AppKit's effect view is drawn outside the surface's own corner clip, so the
+    // rounded corners are a mask image, as upstream sets it.
+    effect.maskImage = footprintMaskImage();
+
+    NSView *surface = [[NSView alloc] initWithFrame:NSZeroRect];
+    surface.wantsLayer = YES;
+    surface.layer.cornerRadius = footprintCornerRadius();
+    surface.layer.masksToBounds = YES;
+    [surface addSubview:effect];
+    CAShapeLayer *decoration = [CAShapeLayer layer];
+    // AppKit attaches the effect view's backing layer above the existing sublayers,
+    // so the decoration is raised above it, as upstream does.
+    decoration.zPosition = 1;
+    [surface.layer addSublayer:decoration];
+
+    [root addSubview:shadowView];
+    [root addSubview:surface];
+    panel.contentView = root;
 
     footprintPanel = panel;
-    footprintView = content;
+    footprintRoot = root;
+    footprintShadowView = shadowView;
+    footprintShadowContainer = container;
+    footprintCutout = cutout;
+    footprintShadow = shadow;
+    footprintSurface = surface;
+    footprintEffect = effect;
+    footprintDecoration = decoration;
+    [root release];
+    [shadowView release];
+    [surface release];
+    [effect release];
 }
 
-void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth,
-                       double r, double g, double b, double a) {
+// footprintAppearance maps blurAppearance to the panel's appearance: nil for the
+// system, which the panel then inherits.
+static NSAppearance *footprintAppearance(int mode) {
+    switch (mode) {
+    case 1: return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    case 2: return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    default: return nil;
+    }
+}
+
+// footprintIsDark reports whether the panel's effective appearance is dark.
+static BOOL footprintIsDark(void) {
+    NSAppearanceName name = [footprintRoot.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+    return [name isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+// footprintFillColor is the fill of a style color. Its alpha is the tint.
+static CGColorRef footprintFillColor(RGFootprintColor c) {
+    return [NSColor colorWithRed:c.red green:c.green blue:c.blue alpha:c.alpha].CGColor;
+}
+
+// footprintStrokeColor is the border of a style color, in sRGB as upstream's
+// borderColor(isDark:) is.
+static CGColorRef footprintStrokeColor(RGFootprintColor c) {
+    return [NSColor colorWithSRGBRed:c.red green:c.green blue:c.blue alpha:c.alpha].CGColor;
+}
+
+// footprintApplyLook sets the fill, border and shadow of the latest style for the
+// appearance the panel has now. It runs on each show and when the system
+// appearance changes.
+static void footprintApplyLook(void) {
+    if (!footprintPanel || !footprintHasStyle) { return; }
+    int index = footprintIsDark() ? 1 : 0;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    footprintDecoration.fillColor = footprintFillColor(footprintLastStyle.fill[index]);
+    footprintDecoration.strokeColor = footprintStrokeColor(footprintLastStyle.border[index]);
+    footprintDecoration.lineWidth = footprintLastStyle.borderWidth;
+    footprintShadow.shadowOpacity = footprintLastStyle.shadowOpacity[index];
+    [CATransaction commit];
+}
+
+// footprintRoundedPath returns a rounded rectangle path, which the caller releases.
+static CGPathRef footprintRoundedPath(CGRect rect, CGFloat radius) {
+    CGFloat r = fmax(0, fmin(radius, fmin(rect.size.width, rect.size.height) / 2));
+    return CGPathCreateWithRoundedRect(rect, r, r, NULL);
+}
+
+// footprintLayout sizes the panel's views and layers for a zone of size, with the
+// shadow padding pad on each side (zero without blur). Frames are in the root's
+// coordinates, which start at the panel's origin.
+static void footprintLayout(NSSize size, CGFloat pad, BOOL usesBlur, CGFloat borderWidth) {
+    NSRect bounds = NSMakeRect(0, 0, size.width + 2 * pad, size.height + 2 * pad);
+    NSRect local = NSMakeRect(pad, pad, size.width, size.height);
+    NSRect surfaceBounds = NSMakeRect(0, 0, size.width, size.height);
+    CGFloat radius = footprintCornerRadius();
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    footprintRoot.frame = bounds;
+    footprintShadowView.frame = bounds;
+    footprintShadowView.hidden = !usesBlur;
+    footprintSurface.frame = local;
+    footprintSurface.layer.cornerRadius = radius;
+    footprintEffect.frame = surfaceBounds;
+    footprintEffect.hidden = !usesBlur;
+
+    // The shadow is the zone's outline, with its interior cut out.
+    CGRect shadowBounds = NSRectToCGRect(bounds);
+    footprintShadowContainer.frame = shadowBounds;
+    footprintShadow.frame = shadowBounds;
+    CGPathRef outline = footprintRoundedPath(NSRectToCGRect(local), radius);
+    footprintShadow.shadowPath = outline;
+    footprintCutout.frame = shadowBounds;
+    CGMutablePathRef cutout = CGPathCreateMutable();
+    CGPathAddRect(cutout, NULL, shadowBounds);
+    CGPathAddPath(cutout, NULL, outline);
+    footprintCutout.path = cutout;
+    CGPathRelease(cutout);
+    CGPathRelease(outline);
+
+    // The decoration is the surface's outline, inset by half the border so the
+    // stroke lies inside the zone, as upstream's applyGeometry insets it.
+    CGFloat inset = fmin(borderWidth / 2, fmin(size.width, size.height) / 2);
+    CGRect decorationRect = CGRectInset(NSRectToCGRect(surfaceBounds), inset, inset);
+    footprintDecoration.frame = NSRectToCGRect(surfaceBounds);
+    CGPathRef decorationPath = footprintRoundedPath(decorationRect, radius - inset);
+    footprintDecoration.path = decorationPath;
+    CGPathRelease(decorationPath);
+    [CATransaction commit];
+}
+
+// footprintFade animates the root's opacity to target over duration seconds, from
+// where it is now, and calls completion when the animation has finished. A zero
+// duration sets it at once and calls completion at once. A new fade replaces the
+// one in progress.
+static void footprintFade(CGFloat target, CGFloat duration, void (^completion)(void)) {
+    CALayer *layer = footprintRoot.layer;
+    CGFloat from = layer.presentationLayer ? layer.presentationLayer.opacity : layer.opacity;
+    [layer removeAnimationForKey:@"footprintFade"];
+    if (!(duration > 0)) {
+        layer.opacity = target;
+        if (completion) { completion(); }
+        return;
+    }
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @(from);
+    fade.toValue = @(target);
+    fade.duration = duration;
+    [CATransaction begin];
+    if (completion) { [CATransaction setCompletionBlock:completion]; }
+    layer.opacity = target;
+    [layer addAnimation:fade forKey:@"footprintFade"];
+    [CATransaction commit];
+}
+
+void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle style) {
     @autoreleasepool {
         if (!(w > 0) || !(h > 0)) { rg_footprint_hide(); return; }
         footprintCreate();
         NSArray<NSScreen *> *screens = [NSScreen screens];
         if (!screens.count) { rg_footprint_hide(); return; }
         CGFloat top = NSMaxY(screens[0].frame);
-        RGRect cocoa = convert(NSMakeRect(x, y, w, h), top);
-        footprintPanel.alphaValue = alpha;
-        footprintView.layer.borderWidth = borderWidth > 0 ? borderWidth : 0;
-        // NSColor(red:green:blue:alpha:) in Swift is colorWithRed:green:blue:alpha:.
-        footprintView.layer.backgroundColor = [NSColor colorWithRed:r green:g blue:b alpha:a].CGColor;
-        [footprintPanel setFrame:NSMakeRect(cocoa.x, cocoa.y, cocoa.w, cocoa.h) display:YES];
+        RGRect zoneRect = convert(NSMakeRect(x, y, w, h), top);
+        NSSize size = NSMakeSize(zoneRect.w, zoneRect.h);
+        CGFloat pad = style.usesBlur ? footprintShadowPadding : 0;
+
+        // A show cancels a hide that is still fading out.
+        footprintGeneration++;
+        footprintShowing = true;
+        footprintLastStyle = style;
+        footprintHasStyle = true;
+        footprintPanel.appearance = style.usesBlur ? footprintAppearance(style.blurAppearance) : nil;
+        [footprintPanel setFrame:NSInsetRect(NSMakeRect(zoneRect.x, zoneRect.y, zoneRect.w, zoneRect.h), -pad, -pad)
+                         display:YES];
+        footprintLayout(size, pad, style.usesBlur, style.borderWidth);
+        footprintApplyLook();
+        footprintFade(style.alpha, style.fadeIn, nil);
         [footprintPanel orderFrontRegardless];
         [footprintPanel displayIfNeeded];
         [CATransaction flush];
@@ -2187,7 +2422,20 @@ void rg_footprint_show(double x, double y, double w, double h, double alpha, dou
 void rg_footprint_hide(void) {
     @autoreleasepool {
         if (!footprintPanel) { return; }
-        [footprintPanel orderOut:nil];
+        footprintShowing = false;
+        footprintGeneration++;
+        if (!footprintPanel.isVisible) {
+            footprintFade(0, 0, nil);
+            [CATransaction flush];
+            return;
+        }
+        unsigned long generation = footprintGeneration;
+        footprintFade(0, footprintLastStyle.fadeOut, ^{
+            // Order out only if no show has come since this hide began.
+            if (generation == footprintGeneration && !footprintShowing) {
+                [footprintPanel orderOut:nil];
+            }
+        });
         [CATransaction flush];
     }
 }
@@ -2195,12 +2443,33 @@ void rg_footprint_hide(void) {
 void rg_footprint_close(void) {
     @autoreleasepool {
         if (!footprintPanel) { return; }
+        footprintShowing = false;
+        footprintGeneration++;
+        [footprintRoot.layer removeAllAnimations];
         [footprintPanel orderOut:nil];
         [footprintPanel close];
         [footprintPanel release];
         footprintPanel = nil;
-        footprintView = nil;
+        footprintRoot = nil;
+        footprintShadowView = nil;
+        footprintShadowContainer = nil;
+        footprintCutout = nil;
+        footprintShadow = nil;
+        footprintSurface = nil;
+        footprintEffect = nil;
+        footprintDecoration = nil;
+        footprintHasStyle = false;
         [CATransaction flush];
+    }
+}
+
+// rg_footprint_accessibility reads the display's reduce-motion and
+// reduce-transparency flags from NSWorkspace.
+void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency) {
+    @autoreleasepool {
+        NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+        if (reduceMotion) { *reduceMotion = workspace.accessibilityDisplayShouldReduceMotion; }
+        if (reduceTransparency) { *reduceTransparency = workspace.accessibilityDisplayShouldReduceTransparency; }
     }
 }
 

@@ -383,15 +383,26 @@ type SettingsSnapshot struct {
 	PortraitSnapAreas  map[directional]snapAreaConfig `json:"portraitSnapAreas"`
 	// FootprintAlpha, FootprintBorderWidth and FootprintColor are upstream's
 	// footprintAlpha, footprintBorderWidth and footprintColor, which style the
-	// drag-snap preview without blur. FootprintAlpha is the window alpha, from 0
-	// to 1, and defaults to 0.3, the effective value upstream uses without blur.
-	// FootprintBorderWidth is finite and non-negative and defaults to 2. A nil
-	// FootprintColor is unset, which upstream fills black. The fill's own alpha is
-	// not used by the non-blur fill, since upstream tints it with 1. They are
-	// versioned-only.
-	FootprintAlpha       float64         `json:"footprintAlpha"`
-	FootprintBorderWidth float64         `json:"footprintBorderWidth"`
+	// drag-snap preview. FootprintAlpha is the window alpha, from 0 to 1, and
+	// FootprintBorderWidth is finite and non-negative. Upstream stores no value
+	// for either until the user sets it, and its effective value depends on
+	// footprintBlur, so a nil pointer is unset: see effectiveFootprintAlpha and
+	// effectiveFootprintBorderWidth in footprint_presentation.go. A nil
+	// FootprintColor is unset, which upstream fills black or white (see
+	// footprintFills). The fill's own alpha is not used, since upstream tints it.
+	// They are versioned-only.
+	FootprintAlpha       *float64        `json:"footprintAlpha"`
+	FootprintBorderWidth *float64        `json:"footprintBorderWidth"`
 	FootprintColor       *footprintColor `json:"footprintColor"`
+	// FootprintFade is upstream's footprintFade, which fades the drag-snap
+	// preview in and out. It defaults to true, and upstream's notSet reads as
+	// true too. FootprintBlur is footprintBlur, which draws the preview as a
+	// blurred material instead of a flat fill, and it defaults to false.
+	// BlurAppearance is blurAppearance: 0 (system, the default), 1 (light) or 2
+	// (dark), which set the material's appearance. They are versioned-only.
+	FootprintFade  bool `json:"footprintFade"`
+	FootprintBlur  bool `json:"footprintBlur"`
+	BlurAppearance int  `json:"blurAppearance"`
 	// SystemWideMouseDown is upstream's systemWideMouseDown, which chooses the
 	// system-wide Accessibility lookup for the window under a mouse-down before the
 	// window-server lookup. Nil is notSet, which upstream's OptionalBoolDefault
@@ -415,11 +426,11 @@ type footprintColor struct {
 	Alpha float64 `json:"alpha"`
 }
 
-// Upstream's footprint defaults without blur, from Config/Defaults.swift:
-// effectiveFootprintAlpha(usesBlur: false) and footprintBorderWidth.
+// blurAppearance values, as upstream's BlurAppearance raw values.
 const (
-	defaultFootprintAlpha       = 0.3
-	defaultFootprintBorderWidth = 2
+	blurAppearanceSystem = 0
+	blurAppearanceLight  = 1
+	blurAppearanceDark   = 2
 )
 
 // defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
@@ -484,8 +495,8 @@ func DefaultSettings() SettingsSnapshot {
 		IgnoreDragSnapToo:               true,
 		FullIgnoreBundleIds:             defaultFullIgnoreBundleIds(),
 		ObtainWindowOnClick:             true,
-		FootprintAlpha:                  defaultFootprintAlpha,
-		FootprintBorderWidth:            defaultFootprintBorderWidth,
+		FootprintFade:                   true,
+		BlurAppearance:                  blurAppearanceSystem,
 		SystemWideMouseDownApps:         defaultSystemWideMouseDownApps(),
 	}
 }
@@ -619,6 +630,9 @@ type settingsDocument struct {
 	FootprintAlpha              json.RawMessage `json:"footprintAlpha"`
 	FootprintBorderWidth        json.RawMessage `json:"footprintBorderWidth"`
 	FootprintColor              json.RawMessage `json:"footprintColor"`
+	FootprintFade               json.RawMessage `json:"footprintFade"`
+	FootprintBlur               json.RawMessage `json:"footprintBlur"`
+	BlurAppearance              json.RawMessage `json:"blurAppearance"`
 	SystemWideMouseDown         json.RawMessage `json:"systemWideMouseDown"`
 	SystemWideMouseDownApps     json.RawMessage `json:"systemWideMouseDownApps"`
 }
@@ -1191,6 +1205,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"unsnapRestoreFromSizeChange", doc.UnsnapRestoreFromSizeChange, &settings.UnsnapRestoreFromSizeChange},
 		{"ignoreDragSnapToo", doc.IgnoreDragSnapToo, &settings.IgnoreDragSnapToo},
 		{"obtainWindowOnClick", doc.ObtainWindowOnClick, &settings.ObtainWindowOnClick},
+		{"footprintFade", doc.FootprintFade, &settings.FootprintFade},
+		{"footprintBlur", doc.FootprintBlur, &settings.FootprintBlur},
 		{"hapticFeedbackOnSnap", doc.HapticFeedbackOnSnap, &settings.HapticFeedbackOnSnap},
 		{"showAllActionsInMenu", doc.ShowAllActionsInMenu, &settings.ShowAllActionsInMenu},
 		{"showAdditionalSizesInMenu", doc.ShowAdditionalSizesInMenu, &settings.ShowAdditionalSizesInMenu},
@@ -1216,8 +1232,6 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", doc.CornerSnapAreaSize, &settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", doc.ShortEdgeSnapAreaSize, &settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", doc.SnapBeforeReachingEdges, &settings.SnapBeforeReachingEdges},
-		{"footprintAlpha", doc.FootprintAlpha, &settings.FootprintAlpha},
-		{"footprintBorderWidth", doc.FootprintBorderWidth, &settings.FootprintBorderWidth},
 	} {
 		if len(number.raw) > 0 {
 			value, err := decodeNumber(number.name, number.raw)
@@ -1259,6 +1273,32 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			}
 			*area.field = value
 		}
+	}
+	// Each footprint number is optional: an absent key stays unset (nil), and a
+	// present one is a number, checked by validateSettings.
+	for _, number := range []struct {
+		name  string
+		raw   json.RawMessage
+		field **float64
+	}{
+		{"footprintAlpha", doc.FootprintAlpha, &settings.FootprintAlpha},
+		{"footprintBorderWidth", doc.FootprintBorderWidth, &settings.FootprintBorderWidth},
+	} {
+		if len(number.raw) > 0 {
+			value, err := decodeNumber(number.name, number.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*number.field = &value
+		}
+	}
+	if len(doc.BlurAppearance) > 0 {
+		// The range is checked by validateSettings, so any integer decodes here.
+		value, err := decodePositiveInt("blurAppearance", doc.BlurAppearance)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.BlurAppearance = value
 	}
 	if len(doc.FootprintColor) > 0 {
 		color, err := decodeFootprintColor("footprintColor", doc.FootprintColor)
@@ -1591,7 +1631,6 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		{"cornerSnapAreaSize", settings.CornerSnapAreaSize},
 		{"shortEdgeSnapAreaSize", settings.ShortEdgeSnapAreaSize},
 		{"snapBeforeReachingEdges", settings.SnapBeforeReachingEdges},
-		{"footprintBorderWidth", settings.FootprintBorderWidth},
 	} {
 		if math.IsNaN(length.value) || math.IsInf(length.value, 0) {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", length.name)
@@ -1601,8 +1640,22 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		}
 	}
 	// NaN fails both comparisons, so it is rejected with the out-of-range values.
-	if !(settings.FootprintAlpha >= 0 && settings.FootprintAlpha <= 1) {
-		return SettingsSnapshot{}, fmt.Errorf("footprintAlpha must be a number from 0 to 1; got %v", settings.FootprintAlpha)
+	// A nil pointer is unset and is not checked.
+	if settings.FootprintAlpha != nil && !(*settings.FootprintAlpha >= 0 && *settings.FootprintAlpha <= 1) {
+		return SettingsSnapshot{}, fmt.Errorf("footprintAlpha must be a number from 0 to 1; got %v", *settings.FootprintAlpha)
+	}
+	if border := settings.FootprintBorderWidth; border != nil {
+		if math.IsNaN(*border) || math.IsInf(*border, 0) {
+			return SettingsSnapshot{}, fmt.Errorf("footprintBorderWidth must be a finite number")
+		}
+		if *border < 0 {
+			return SettingsSnapshot{}, fmt.Errorf("footprintBorderWidth must not be negative")
+		}
+	}
+	switch settings.BlurAppearance {
+	case blurAppearanceSystem, blurAppearanceLight, blurAppearanceDark:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("blurAppearance must be one of 0 (system), 1 (light), or 2 (dark); got %d", settings.BlurAppearance)
 	}
 	if settings.FootprintColor != nil {
 		for _, component := range []struct {

@@ -277,6 +277,9 @@
     "blue": 0.6,
     "alpha": 1
   },
+  "footprintFade": true,
+  "footprintBlur": false,
+  "blurAppearance": 0,
   "systemWideMouseDownApps": [
     "com.microsoft.teams2",
     "org.languagetool.desktop"

@@ -22,6 +22,9 @@
     "autoMaximize": {
       "int": 1
     },
+    "blurAppearance": {
+      "int": 0
+    },
     "cascadeAllDeltaSize": {
       "float": 30
     },
@@ -82,8 +85,14 @@
     "footprintAlpha": {
       "double": 0.3
     },
+    "footprintBlur": {
+      "bool": false
+    },
     "footprintBorderWidth": {
       "float": 2
+    },
+    "footprintFade": {
+      "int": 1
     },
     "fullIgnoreBundleIds": {
       "string": "[\"com.install4j\",\"com.mathworks.matlab\",\"com.live2d.cubism.CECubismEditorApp\",\"com.aquafold.datastudio.DataStudio\",\"com.adobe.illustrator\",\"com.adobe.AfterEffects\"]"

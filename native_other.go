@@ -182,9 +182,15 @@ type unavailableSnapFootprint struct{}
 
 func newSnapFootprintNative() snapFootprintNative { return unavailableSnapFootprint{} }
 
-func (unavailableSnapFootprint) Show(Rect, snapFootprintStyle) {}
-func (unavailableSnapFootprint) Hide()                         {}
-func (unavailableSnapFootprint) Close()                        {}
+func (unavailableSnapFootprint) Show(Rect, footprintPresentation) {}
+func (unavailableSnapFootprint) Hide()                            {}
+func (unavailableSnapFootprint) Close()                           {}
+
+// Accessibility reports no reduced motion or transparency, which the stub never
+// draws with.
+func (unavailableSnapFootprint) Accessibility() footprintAccessibility {
+	return footprintAccessibility{}
+}
 
 // hapticAlignment does nothing without macOS, where the drag tap never starts.
 func hapticAlignment() {}
