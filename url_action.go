@@ -219,11 +219,16 @@ func runTaskURL(req urlRequest, configPath string, out io.Writer, deps openURLDe
 		}
 		bundleID = id
 	}
-	settings, err := loadListenerConfig(configPath)
+	changed, err := editSettingsFile(configPath, deps.write, func(s *SettingsSnapshot) bool {
+		updated, changed := applyDisabledAppTask(s.DisabledApps, req.Task, bundleID)
+		if changed {
+			s.DisabledApps = updated
+		}
+		return changed
+	})
 	if err != nil {
 		return err
 	}
-	updated, changed := applyDisabledAppTask(settings.DisabledApps, req.Task, bundleID)
 	if !changed {
 		if req.Task == taskIgnoreApp {
 			fmt.Fprintf(out, "%s is already in disabledApps\n", bundleID)
@@ -231,10 +236,6 @@ func runTaskURL(req urlRequest, configPath string, out io.Writer, deps openURLDe
 			fmt.Fprintf(out, "%s is not in disabledApps\n", bundleID)
 		}
 		return nil
-	}
-	settings.DisabledApps = updated
-	if err := deps.write(configPath, settings); err != nil {
-		return err
 	}
 	if req.Task == taskIgnoreApp {
 		fmt.Fprintf(out, "disabledApps now includes %s; send SIGHUP to a running listener to apply\n", bundleID)

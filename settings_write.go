@@ -276,6 +276,24 @@ func WriteSettingsFile(path string, settings SettingsSnapshot) error {
 	return nil
 }
 
+// editSettingsFile loads the settings file at path, applies edit to the loaded
+// settings, and writes the file back with write when edit reports a change. It
+// returns whether the file changed. A file that does not load, or that does not
+// write, is left as it was.
+func editSettingsFile(path string, write func(string, SettingsSnapshot) error, edit func(*SettingsSnapshot) bool) (bool, error) {
+	settings, err := loadListenerConfig(path)
+	if err != nil {
+		return false, err
+	}
+	if !edit(&settings) {
+		return false, nil
+	}
+	if err := write(path, settings); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // syncSettingsDir makes the rename durable on a best-effort basis.
 func syncSettingsDir(dir string) {
 	d, err := os.Open(dir)

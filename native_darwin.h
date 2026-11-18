@@ -181,3 +181,16 @@ void rg_footprint_close(void);
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.
 void rg_haptic_alignment(void);
+// Menu bar status item. rg_status_start creates the status item and its menu, after
+// making NSApplication exist, and fails when it is already started or cannot be
+// created. rg_status_stop removes it and is safe when it is not started.
+// rg_status_set_state pushes what the menu shows: disabledApps is the bundle
+// identifiers one per line, and the flags are todo, todoMode and hasConfig (the
+// Ignore and Use items need a configuration file to write). rg_status_take returns 1
+// and the oldest clicked item's tag and bundle identifier (the application the menu
+// named when it opened), or 0 when no click is queued. Every call runs on the main
+// thread.
+int rg_status_start(char *err, int errlen);
+void rg_status_stop(void);
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig);
+int rg_status_take(int *tag, char *bundleID, int bundleIDLen);

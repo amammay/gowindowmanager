@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,7 +16,7 @@ const usage = `rectanglego <action>
 
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions
-  listen [--config file.json]  Register global shortcuts and wait in the foreground
+  listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
@@ -52,13 +53,11 @@ func parseCommand(args []string) (string, string, bool, error) {
 		return openURLCommand, configPath, false, nil
 	}
 	if args[0] == "listen" {
-		if len(args) == 1 {
-			return "listen", "", false, nil
+		configPath, _, err := parseListenArgs(args)
+		if err != nil {
+			return "", "", false, err
 		}
-		if len(args) == 3 && args[1] == "--config" && args[2] != "" {
-			return "listen", args[2], false, nil
-		}
-		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
+		return "listen", configPath, false, nil
 	}
 	if len(args) == 3 && args[1] == "--config" && args[2] != "" && args[0] != "actions" && (args[0] == "restore" || IsAction(args[0])) {
 		return args[0], args[2], false, nil
@@ -67,6 +66,43 @@ func parseCommand(args []string) (string, string, bool, error) {
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
 	}
 	return args[0], "", false, nil
+}
+
+// menuBarFlag opts a listener into the menu bar status item.
+const menuBarFlag = "--menu-bar"
+
+// parseListenArgs reads the arguments of listen: --config file.json and
+// --menu-bar, in any order, each at most once. args[0] is listen.
+func parseListenArgs(args []string) (configPath string, menuBar bool, err error) {
+	invalid := fmt.Errorf("invalid arguments\n%s", usage)
+	if len(args) == 0 || args[0] != "listen" {
+		return "", false, invalid
+	}
+	var configSet bool
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--config":
+			if configSet || i+1 >= len(args) || args[i+1] == "" || args[i+1] == menuBarFlag {
+				return "", false, invalid
+			}
+			configPath, configSet = args[i+1], true
+			i++
+		case menuBarFlag:
+			if menuBar {
+				return "", false, invalid
+			}
+			menuBar = true
+		default:
+			return "", false, invalid
+		}
+	}
+	return configPath, menuBar, nil
+}
+
+// listenOptions are the listen settings that only the listener's wiring reads.
+type listenOptions struct {
+	configPath string
+	menuBar    bool
 }
 
 func performAction(action string, settings SettingsSnapshot) error {
@@ -160,7 +196,7 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	return nil
 }
 
-func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, func(error)) error) error {
+func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error) error {
 	command, configPath, help, err := parseCommand(args)
 	if err != nil {
 		return err
@@ -189,6 +225,11 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		}
 		return action(command, settings)
 	}
+	_, menuBar, err := parseListenArgs(args)
+	if err != nil {
+		return err
+	}
+	options := listenOptions{configPath: configPath, menuBar: menuBar}
 	config, err := loadListenerConfig(configPath)
 	if err != nil {
 		return err
@@ -211,11 +252,15 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		fmt.Fprint(out, " Send SIGHUP to reload the config.")
 	}
 	fmt.Fprintln(out)
-	return listen(ctx, config, reload, func(err error) { fmt.Fprintln(errOut, "rectanglego:", err) })
+	return listen(ctx, config, reload, options, func(err error) { fmt.Fprintln(errOut, "rectanglego:", err) })
 }
 
 func main() {
-	listen := func(ctx context.Context, config listenerConfig, reload *listenerReload, report func(error)) error {
+	listen := func(ctx context.Context, config listenerConfig, reload *listenerReload, options listenOptions, report func(error)) error {
+		// quit cancels this listener's context, so the loop exits through the
+		// normal cleanup. The menu bar's Quit item uses it.
+		ctx, cancelListener := context.WithCancel(ctx)
+		defer cancelListener()
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
@@ -249,6 +294,7 @@ func main() {
 			report(fmt.Errorf("drag snapping unavailable: %w", err))
 		}
 		defer snapDrag.Stop()
+		var menuBar *menuBarController
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -264,6 +310,9 @@ func main() {
 				if err := snapDrag.Sync(next); err != nil {
 					report(fmt.Errorf("drag snapping unavailable: %w", err))
 				}
+				if menuBar != nil {
+					menuBar.Sync(next)
+				}
 			}
 		}
 		// Samples the display layout whether or not Todo mode is on, so the
@@ -277,12 +326,34 @@ func main() {
 			newWindow.Poll()
 			snapDrag.Poll()
 			todoDisplays.Poll()
-			return todo.Poll()
+			var menuErr error
+			if menuBar != nil {
+				menuErr = menuBar.Poll()
+			}
+			return errors.Join(menuErr, todo.Poll())
 		}
 		source := newHotkeySource(todo.registered)
 		todo.registrar, _ = source.(shortcutRegistrar)
 		if reload != nil {
 			reload.replace = todo.replace
+		}
+		if options.menuBar {
+			menuBar = &menuBarController{native: newMenuBarNative(), session: session, todo: todo, configPath: options.configPath, quit: cancelListener, logf: session.logf}
+			if reload != nil {
+				menuBar.reload = func() error {
+					stop, err := runListenerReload(ctx, source, reload, report)
+					if stop {
+						return nil
+					}
+					return err
+				}
+			}
+			if err := menuBar.Start(); err != nil {
+				report(fmt.Errorf("menu bar unavailable: %w", err))
+			} else {
+				menuBar.Sync(config)
+			}
+			defer menuBar.Stop()
 		}
 		return runListenerWithPoll(ctx, source, todo.PerformShortcut, report, poll, reload)
 	}
