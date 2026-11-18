@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	errNoDisplays    = errors.New("no displays available")
@@ -8,10 +11,18 @@ var (
 )
 
 // constrainedPlacementError reports a write that the application accepted only
-// partially: the window now sits at Actual, not at the requested frame.
+// partially. Actual is the frame read back after attempting Requested.
 type constrainedPlacementError struct {
-	Actual Rect
-	msg    string
+	Requested Rect
+	Actual    Rect
+	msg       string
 }
 
-func (e *constrainedPlacementError) Error() string { return e.msg }
+func (e *constrainedPlacementError) Error() string {
+	return fmt.Sprintf("%s. Requested [%s], actual [%s] in points",
+		e.msg, formatPlacementFrame(e.Requested), formatPlacementFrame(e.Actual))
+}
+
+func formatPlacementFrame(frame Rect) string {
+	return fmt.Sprintf("x=%g y=%g width=%g height=%g", frame.X, frame.Y, frame.Width, frame.Height)
+}
