@@ -4,7 +4,7 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework AppKit -framework ApplicationServices -framework Carbon
+#cgo LDFLAGS: -framework AppKit -framework QuartzCore -framework ApplicationServices -framework Carbon
 #include "native_darwin.h"
 */
 import "C"
@@ -660,6 +660,21 @@ func (d darwinSnapTap) Refresh(w historyWindow) historyWindow {
 	}
 	return &focusedWindow{handle: fw.handle, frame: frame, bundleID: fw.bundleID, bundleIDAvailable: fw.bundleIDAvailable, processID: fw.processID}
 }
+
+// darwinFootprint is the drag-snap preview overlay. The panel lives in
+// native_darwin.m, so this type holds no state.
+type darwinFootprint struct{}
+
+func newSnapFootprintNative() snapFootprintNative { return darwinFootprint{} }
+
+func (darwinFootprint) Show(frame Rect, alpha, borderWidth float64) {
+	C.rg_footprint_show(C.double(frame.X), C.double(frame.Y), C.double(frame.Width), C.double(frame.Height),
+		C.double(alpha), C.double(borderWidth))
+}
+
+func (darwinFootprint) Hide() { C.rg_footprint_hide() }
+
+func (darwinFootprint) Close() { C.rg_footprint_close() }
 
 // rectFromNative converts a native rectangle, which is already in the flipped
 // space that Rect uses.

@@ -234,15 +234,16 @@ func (s *actionSession) todoReservationFor(displays []Display, primary int, acte
 	if !ok {
 		return todoReservation{}
 	}
-	return s.todoReservationOn(info, displays, primary, actedOn)
+	return s.todoReservationOn(info, displays, primary, actedOn != nil && s.isTodoWindowID(actedOn))
 }
 
 // todoReservationOn is todoReservationFor with the Todo window already found.
-func (s *actionSession) todoReservationOn(info todoWindowInfo, displays []Display, primary int, actedOn historyWindow) todoReservation {
+// actedOnTodo is true when the acted-on window is the Todo window.
+func (s *actionSession) todoReservationOn(info todoWindowInfo, displays []Display, primary int, actedOnTodo bool) todoReservation {
 	if !s.todoEnabled || !s.todoModeOn || len(displays) == 0 {
 		return todoReservation{}
 	}
-	if actedOn != nil && s.isTodoWindowID(actedOn) {
+	if actedOnTodo {
 		return todoReservation{}
 	}
 	return todoReservation{

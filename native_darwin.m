@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 #include "native_darwin.h"
@@ -525,6 +526,18 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
 
 int rg_hotkeys_next(int timeout_ms) {
     @autoreleasepool {
+        if (NSApp != nil) {
+            // Once AppKit is initialized for the drag-snap footprint panel, the
+            // Carbon pump below stops working (it reports eventLoopQuitErr, then
+            // paramErr). AppKit's own pump still dispatches the Carbon hotkey
+            // events to their handler, as Cocoa apps using RegisterEventHotKey rely on.
+            NSDate *until = [NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)timeout_ms / 1000.0];
+            NSEvent *ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
+            if (ev) [NSApp sendEvent:ev];
+            int action = pendingHotkey;
+            pendingHotkey = 0;
+            return action;
+        }
         EventRef event = NULL;
         EventTimeout timeout = (EventTimeout)timeout_ms / 1000.0;
         OSStatus status = ReceiveNextEvent(0, NULL, timeout, true, &event);
@@ -1620,4 +1633,124 @@ int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char 
 
 void *rg_focused_retain(void *handle) {
     return handle ? (void *)CFRetain((CFTypeRef)handle) : NULL;
+}
+
+// Drag-snap preview footprint. This is a port of upstream FootprintWindow without
+// blur, animation, fade, or the footprint settings: a borderless, non-activating
+// panel with a black layer and a light gray border. The panel is created on the
+// first show and kept until rg_footprint_close. Every call runs on the main
+// thread, as the rest of this file does.
+//
+// Frames are in the flipped, top-left-origin space of rg_displays. The panel uses
+// Cocoa's bottom-left space, so each frame is converted with convert, which is its
+// own inverse: the map sends a flipped top edge to top minus the maximum edge in
+// both directions.
+//
+// The listener does not run an NSApp event loop; it pumps Carbon events in
+// rg_hotkeys_next. A window that is only ordered in would not be drawn until the
+// next AppKit display pass, so each show calls displayIfNeeded and flushes the
+// core animation transaction to put the frame on screen now.
+
+// RGFootprintPanel ignores the screen constraint, as upstream's FootprintWindow
+// overrides constrainFrameRect, so the footprint sits exactly on the zone even
+// when it reaches a screen edge.
+@interface RGFootprintPanel : NSPanel
+@end
+
+@implementation RGFootprintPanel
+- (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen *)screen {
+    return frameRect;
+}
+@end
+
+static RGFootprintPanel *footprintPanel = nil;
+static NSView *footprintView = nil;
+
+// footprintCornerRadius matches FootprintStyle.cornerRadius: 16 on macOS 26 and
+// later, and 10 before.
+static CGFloat footprintCornerRadius(void) {
+    if (@available(macOS 26.0, *)) { return 16; }
+    return 10;
+}
+
+// footprintEnsureApplication makes NSApplication exist and, for a plain command
+// line process, sets the Accessory policy so that no Dock icon appears. A plain
+// process reports Prohibited after sharedApplication, which hides windows from
+// the Dock and from activation the same way Accessory does, so the policy is
+// changed only from Prohibited. Any other policy, set by a bundled host, is left
+// alone. The application is never activated, so focus stays with the window the
+// user is dragging.
+static void footprintEnsureApplication(void) {
+    NSApplication *app = [NSApplication sharedApplication];
+    if ([app activationPolicy] == NSApplicationActivationPolicyProhibited) {
+        [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    }
+    static bool launched = false;
+    if (!launched) { [app finishLaunching]; launched = true; }
+}
+
+static void footprintCreate(void) {
+    if (footprintPanel) { return; }
+    footprintEnsureApplication();
+    RGFootprintPanel *panel = [[RGFootprintPanel alloc] initWithContentRect:NSZeroRect
+                                                                  styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+                                                                    backing:NSBackingStoreBuffered
+                                                                      defer:NO];
+    panel.opaque = NO;
+    panel.backgroundColor = [NSColor clearColor];
+    panel.level = NSModalPanelWindowLevel;
+    panel.hasShadow = NO;
+    panel.ignoresMouseEvents = YES;
+    panel.releasedWhenClosed = NO;
+    panel.animationBehavior = NSWindowAnimationBehaviorNone;
+    panel.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
+
+    NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
+    content.wantsLayer = YES;
+    content.layer.backgroundColor = [NSColor blackColor].CGColor;
+    content.layer.borderColor = [NSColor lightGrayColor].CGColor;
+    content.layer.cornerRadius = footprintCornerRadius();
+    content.layer.masksToBounds = YES;
+    panel.contentView = content;
+    [content release];
+
+    footprintPanel = panel;
+    footprintView = content;
+}
+
+void rg_footprint_show(double x, double y, double w, double h, double alpha, double borderWidth) {
+    @autoreleasepool {
+        if (!(w > 0) || !(h > 0)) { rg_footprint_hide(); return; }
+        footprintCreate();
+        NSArray<NSScreen *> *screens = [NSScreen screens];
+        if (!screens.count) { rg_footprint_hide(); return; }
+        CGFloat top = NSMaxY(screens[0].frame);
+        RGRect cocoa = convert(NSMakeRect(x, y, w, h), top);
+        footprintPanel.alphaValue = alpha;
+        footprintView.layer.borderWidth = borderWidth > 0 ? borderWidth : 0;
+        [footprintPanel setFrame:NSMakeRect(cocoa.x, cocoa.y, cocoa.w, cocoa.h) display:YES];
+        [footprintPanel orderFrontRegardless];
+        [footprintPanel displayIfNeeded];
+        [CATransaction flush];
+    }
+}
+
+void rg_footprint_hide(void) {
+    @autoreleasepool {
+        if (!footprintPanel) { return; }
+        [footprintPanel orderOut:nil];
+        [CATransaction flush];
+    }
+}
+
+void rg_footprint_close(void) {
+    @autoreleasepool {
+        if (!footprintPanel) { return; }
+        [footprintPanel orderOut:nil];
+        [footprintPanel close];
+        [footprintPanel release];
+        footprintPanel = nil;
+        footprintView = nil;
+        [CATransaction flush];
+    }
 }

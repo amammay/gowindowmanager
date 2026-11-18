@@ -190,7 +190,7 @@ Upstream Rectangle preferences are inventoried in [`docs/preference-inventory.ts
 
 ## Drag snapping
 
-`rectanglego listen` with `windowSnapping` on (the default) watches the mouse through a listen-only event tap. Dragging a window and releasing it in a snap area places the window with that area's action, on the display the area is on, and records it in the listener's history, so `restore` and the unsnap restore work on it. Dragging a snapped window away restores its previous size when `unsnapRestore` is on. The tap needs Input Monitoring access (macOS asks for it, or grant it in System Settings under Privacy & Security). When the tap cannot be created, the listener reports the error and keeps running without drag snapping.
+`rectanglego listen` with `windowSnapping` on (the default) watches the mouse through a listen-only event tap. Dragging a window and releasing it in a snap area places the window with that area's action, on the display the area is on, and records it in the listener's history, so `restore` and the unsnap restore work on it. Dragging a snapped window away restores its previous size when `unsnapRestore` is on. While a drag is over a snap area, a translucent footprint shows the target frame; it is drawn without blur, animation or the footprint settings. The tap needs Input Monitoring access (macOS asks for it, or grant it in System Settings under Privacy & Security). When the tap cannot be created, the listener reports the error and keeps running without drag snapping.
 
 With `ignoreDragSnapToo` on, drag snapping pauses while the frontmost application is in `disabledApps`.
 

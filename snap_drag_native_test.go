@@ -100,6 +100,8 @@ func newSnapTestController(t *testing.T, tap *fakeSnapTap, backend *fakeHistoryB
 	s := newFakeSession(backend, false)
 	s.disabledApps = nil
 	c := newSnapDragController(tap, s, frontmost, nil)
+	// Tests never reach the AppKit overlay.
+	c.footprint = &fakeFootprint{}
 	return c, s
 }
 
