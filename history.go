@@ -218,6 +218,10 @@ type actionSession struct {
 // newActionSession projects the validated shared settings snapshot into the
 // placement and repeat engine used by the listener and one-shot commands.
 func newActionSession(settings SettingsSnapshot) *actionSession {
+	// The native window writes read the enhancedUI mode from the process, not from
+	// the session, so the session publishes its mode here, for the listener and the
+	// one-shot commands alike.
+	setEnhancedUIMode(settings.EnhancedUI)
 	return &actionSession{
 		repeatedMaximizeRestoresPrevious: settings.RepeatedMaximizeRestoresPrevious,
 		subsequentExecutionMode:          settings.SubsequentExecutionMode,

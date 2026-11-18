@@ -370,6 +370,7 @@ func main() {
 			report(fmt.Errorf("drag snapping unavailable: %w", err))
 		}
 		defer snapDrag.Stop()
+		enhancedUI := newEnhancedUIActivation(newEnhancedUINative(), session.logf)
 		if reload != nil {
 			reload.apply = func(next listenerConfig) {
 				session.UpdateSettings(next)
@@ -406,6 +407,7 @@ func main() {
 			newWindow.Poll()
 			snapDrag.Poll()
 			todoDisplays.Poll()
+			enhancedUI.Poll()
 			var menuErr error
 			if menuBar != nil {
 				menuErr = menuBar.Poll()

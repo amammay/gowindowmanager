@@ -33,6 +33,13 @@ static AXError put(AXUIElementRef win, CFStringRef attr, AXValueType type, void 
     AXError e = AXUIElementSetAttributeValue(win, attr, v); CFRelease(v); return e;
 }
 
+// rgEnhancedUIScope is the AXEnhancedUserInterface state of one frame write, from
+// rgEnhancedUIBegin to rgEnhancedUIEnd. Every frame write brackets its AX calls with
+// it, as upstream's performFrameAdjustment does (Enhanced UI is the application's).
+typedef struct { AXUIElementRef app; bool wasEnabled; bool restoreAfter; } rgEnhancedUIScope;
+static void rgEnhancedUIBegin(AXUIElementRef win, bool restoreAfter, rgEnhancedUIScope *scope);
+static void rgEnhancedUIEnd(rgEnhancedUIScope *scope);
+
 int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int *primary, char *err, int errlen) {
     @autoreleasepool {
         NSArray<NSScreen *> *screens = [NSScreen screens];
@@ -186,13 +193,15 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
     }
 }
 
-int rg_focused_apply(void *handle, RGRect target, RGRect *actualOut, char *err, int errlen) {
+int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect *actualOut, char *err, int errlen) {
     @autoreleasepool {
         AXUIElementRef win=(__bridge AXUIElementRef)handle;
         NSRect wanted=NSMakeRect(target.x,target.y,target.w,target.h);
         CGPoint p=wanted.origin; CGSize s=wanted.size;
         AXError e1=kAXErrorFailure,e2=kAXErrorFailure,e3=kAXErrorFailure;
         NSRect actual=NSZeroRect; bool readable=false;
+        rgEnhancedUIScope enhanced;
+        rgEnhancedUIBegin(win, restoreEnhancedUI, &enhanced);
         for (int attempt=0; attempt<2; attempt++) {
             e1=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
             e2=put(win,kAXPositionAttribute,kAXValueCGPointType,&p);
@@ -200,6 +209,7 @@ int rg_focused_apply(void *handle, RGRect target, RGRect *actualOut, char *err, 
             readable=readRect(win,&actual);
             if (readable && fabs(NSMinX(actual)-NSMinX(wanted))<=2 && fabs(NSMinY(actual)-NSMinY(wanted))<=2 && fabs(actual.size.width-wanted.size.width)<=2 && fabs(actual.size.height-wanted.size.height)<=2) break;
         }
+        rgEnhancedUIEnd(&enhanced);
         if (!readable) { seterr(err,errlen,"window placement was requested but its resulting frame could not be verified"); return -1; }
         if (fabs(NSMinX(actual)-NSMinX(wanted))>2 || fabs(NSMinY(actual)-NSMinY(wanted))>2 || fabs(actual.size.width-wanted.size.width)>2 || fabs(actual.size.height-wanted.size.height)>2) {
             if (actualOut) *actualOut = (RGRect){actual.origin.x, actual.origin.y, actual.size.width, actual.size.height};
@@ -218,6 +228,63 @@ static bool axBoolValue(AXUIElementRef element, CFStringRef attribute, bool *val
     if (ok) *value = CFBooleanGetValue((CFBooleanRef)raw);
     CFRelease(raw);
     return ok;
+}
+
+// rgEnhancedUIAttribute is upstream's enhancedUserInterface attribute, which is set
+// on the application element.
+static CFStringRef rgEnhancedUIAttribute(void) { return CFSTR("AXEnhancedUserInterface"); }
+
+static void rgSetEnhancedUI(AXUIElementRef app, bool enabled) {
+    AXUIElementSetAttributeValue(app, rgEnhancedUIAttribute(), enabled ? kCFBooleanTrue : kCFBooleanFalse);
+}
+
+// rgEnhancedUIBegin ports upstream beginWindowAdjustment for the application that owns
+// win. It reads AXEnhancedUserInterface right before the write. When the read is true
+// it writes false, and the matching rgEnhancedUIEnd writes true again when restoreAfter
+// is set. A read that is not a boolean writes nothing and restores nothing, as nil does
+// upstream. The decision to restore comes from Go (currentEnhancedUIMode), since it
+// depends on the bundle identifier, which is not read here.
+static void rgEnhancedUIBegin(AXUIElementRef win, bool restoreAfter, rgEnhancedUIScope *scope) {
+    scope->app = NULL;
+    scope->wasEnabled = false;
+    scope->restoreAfter = restoreAfter;
+    pid_t pid = 0;
+    if (AXUIElementGetPid(win, &pid) != kAXErrorSuccess || pid <= 0) return;
+    scope->app = AXUIElementCreateApplication(pid);
+    bool enabled = false;
+    if (scope->app && axBoolValue(scope->app, rgEnhancedUIAttribute(), &enabled) && enabled) {
+        scope->wasEnabled = true;
+        rgSetEnhancedUI(scope->app, false);
+    }
+}
+
+static void rgEnhancedUIEnd(rgEnhancedUIScope *scope) {
+    if (!scope->app) return;
+    if (scope->wasEnabled && scope->restoreAfter) rgSetEnhancedUI(scope->app, true);
+    CFRelease(scope->app);
+    scope->app = NULL;
+}
+
+// rg_enhanced_ui_set writes AXEnhancedUserInterface of a process, as upstream's
+// ApplicationToggle does on activation. Returns 0 on success and -1 otherwise.
+int rg_enhanced_ui_set(int processID, bool enabled, char *err, int errlen) {
+    @autoreleasepool {
+        if (processID <= 0) { seterr(err, errlen, "application is not available"); return -1; }
+        AXUIElementRef app = AXUIElementCreateApplication((pid_t)processID);
+        if (!app) { seterr(err, errlen, "could not open the application"); return -1; }
+        AXError e = AXUIElementSetAttributeValue(app, rgEnhancedUIAttribute(), enabled ? kCFBooleanTrue : kCFBooleanFalse);
+        CFRelease(app);
+        if (e != kAXErrorSuccess) { if (errlen > 0) snprintf(err, errlen, "could not set AXEnhancedUserInterface (AX error %d)", (int)e); return -1; }
+        return 0;
+    }
+}
+
+// rg_builtin_assistive_enabled reports 1 when VoiceOver or Switch Control is enabled.
+int rg_builtin_assistive_enabled(void) {
+    @autoreleasepool {
+        NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
+        return workspace.isVoiceOverEnabled || workspace.isSwitchControlEnabled ? 1 : 0;
+    }
 }
 
 // eligibleWindow reports whether an Accessibility window is a standard, visible,
@@ -1712,15 +1779,18 @@ int rg_focused_frame(void *handle, RGRect *out) {
     }
 }
 
-int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char *err, int errlen) {
+int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, bool restoreEnhancedUI, char *err, int errlen) {
     @autoreleasepool {
         if (!handle) { seterr(err, errlen, "window is not available to move"); return -1; }
         AXUIElementRef win = (__bridge AXUIElementRef)handle;
         CGPoint p = CGPointMake(target.x, target.y);
         CGSize s = CGSizeMake(target.w, target.h);
         AXError position = kAXErrorSuccess;
+        rgEnhancedUIScope enhanced;
+        rgEnhancedUIBegin(win, restoreEnhancedUI, &enhanced);
         if (adjustPosition) position = put(win, kAXPositionAttribute, kAXValueCGPointType, &p);
         AXError size = put(win, kAXSizeAttribute, kAXValueCGSizeType, &s);
+        rgEnhancedUIEnd(&enhanced);
         if (position != kAXErrorSuccess || size != kAXErrorSuccess) {
             snprintf(err, errlen, "window move failed (AX errors %d/%d)", (int)position, (int)size);
             return -1;

@@ -30,7 +30,10 @@ int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, boo
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it (the read-back frame is written to *actual), and -1 otherwise.
-int rg_focused_apply(void *handle, RGRect target, RGRect *actual, char *err, int errlen);
+// The whole write runs inside one AXEnhancedUserInterface adjustment of the
+// window's application: a true read is written false first, and it is written
+// true again afterwards when restoreEnhancedUI is set (see rgEnhancedUIBegin).
+int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect *actual, char *err, int errlen);
 void rg_focused_close(void *handle);
 bool rg_focused_equal(void *a, void *b);
 int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char *err, int errlen);
@@ -174,7 +177,7 @@ int rg_focused_frame(void *handle, RGRect *out);
 // the size of a window handle, without verifying the result, as upstream's
 // setFrame(adjustSizeFirst: false) does. Returns 0 on success and -1 when a write
 // fails, with the reason in err.
-int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, char *err, int errlen);
+int rg_focused_set_frame(void *handle, RGRect target, bool adjustPosition, bool restoreEnhancedUI, char *err, int errlen);
 // rg_focused_retain returns a second retained reference to a window handle, to be
 // released with rg_focused_close.
 void *rg_focused_retain(void *handle);
@@ -291,6 +294,12 @@ int rg_frontmost_pid(int *processID);
 // rg_pid_bundle_id writes the bundle identifier of a running process, and available
 // when it is set and fits. It returns -1 for an invalid buffer and 0 otherwise.
 int rg_pid_bundle_id(int processID, char *bundleID, int bundleIDLen, bool *available);
+// rg_enhanced_ui_set writes AXEnhancedUserInterface of the process processID, as
+// the activation policy does for the application that became frontmost. Returns 0 on
+// success and -1 otherwise, with the reason in err.
+int rg_enhanced_ui_set(int processID, bool enabled, char *err, int errlen);
+// rg_builtin_assistive_enabled returns 1 when VoiceOver or Switch Control is enabled.
+int rg_builtin_assistive_enabled(void);
 // rg_footprint_window_id writes the window number of the drag-snap overlay and returns 1,
 // or returns 0 when the overlay has not been created, so the lookup never selects it.
 int rg_footprint_window_id(uint32_t *windowID);

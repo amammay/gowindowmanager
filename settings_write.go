@@ -54,6 +54,7 @@ type versionedSettingsDocument struct {
 	CombinedDisplayMode              bool                    `json:"combinedDisplayMode"`
 	ScreensOrderedByX                int                     `json:"screensOrderedByX"`
 	MoveFixedSizeToEdge              int                     `json:"moveFixedSizeToEdge"`
+	EnhancedUI                       int                     `json:"enhancedUI"`
 	TileRowsMaxWindows               int                     `json:"tileRowsMaxWindows"`
 	TileColumnsMaxWindows            int                     `json:"tileColumnsMaxWindows"`
 	ScreenEdgeGapTop                 float64                 `json:"screenEdgeGapTop"`
@@ -179,6 +180,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		CombinedDisplayMode:              valid.CombinedDisplayMode,
 		ScreensOrderedByX:                valid.ScreensOrderedByX,
 		MoveFixedSizeToEdge:              valid.MoveFixedSizeToEdge,
+		EnhancedUI:                       valid.EnhancedUI,
 		TileRowsMaxWindows:               valid.TileRowsMaxWindows,
 		TileColumnsMaxWindows:            valid.TileColumnsMaxWindows,
 		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,
