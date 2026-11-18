@@ -181,16 +181,34 @@ void rg_footprint_close(void);
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.
 void rg_haptic_alignment(void);
-// Menu bar status item. rg_status_start creates the status item and its menu, after
-// making NSApplication exist, and fails when it is already started or cannot be
-// created. rg_status_stop removes it and is safe when it is not started.
+// Menu bar status item. rg_status_start creates the status item with an empty menu,
+// after making NSApplication exist, and fails when it is already started or cannot
+// be created. rg_status_stop removes it and is safe when it is not started.
+// rg_status_set_menu replaces the menu with a flat list of entries: an item, a
+// separator, or a submenuBegin that the next submenuEnd closes. An item carries its
+// tag, title, hidden flag, and key equivalent with NSEvent modifier mask, which the
+// menu shows only while the shortcuts are not paused (see rg_status_set_state).
 // rg_status_set_state pushes what the menu shows: disabledApps is the bundle
 // identifiers one per line, and the flags are todo, todoMode and hasConfig (the
-// Ignore and Use items need a configuration file to write). rg_status_take returns 1
-// and the oldest clicked item's tag and bundle identifier (the application the menu
-// named when it opened), or 0 when no click is queued. Every call runs on the main
-// thread.
+// Ignore and Use items need a configuration file to write), combinedDisplay (hides
+// the display moves with the screen count), and showKeyEquivalents. rg_status_take
+// returns 1 and the oldest clicked item's tag and bundle identifier (the application
+// the menu named when it opened), or 0 when no click is queued. Every call runs on
+// the main thread.
+#define RG_MENU_ITEM 0
+#define RG_MENU_SEPARATOR 1
+#define RG_MENU_SUBMENU_BEGIN 2
+#define RG_MENU_SUBMENU_END 3
+typedef struct {
+    int kind;
+    int tag;
+    const char *title;
+    bool hidden;
+    const char *keyEquivalent;
+    unsigned long long modifierMask;
+} RGMenuEntry;
 int rg_status_start(char *err, int errlen);
 void rg_status_stop(void);
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig);
+void rg_status_set_menu(const RGMenuEntry *entries, int count);
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents);
 int rg_status_take(int *tag, char *bundleID, int bundleIDLen);

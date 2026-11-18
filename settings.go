@@ -325,6 +325,16 @@ type SettingsSnapshot struct {
 	// zone, as upstream's hapticFeedbackOnSnap does. It defaults to off, since
 	// upstream stores no value for it. It is versioned-only.
 	HapticFeedbackOnSnap bool `json:"hapticFeedbackOnSnap"`
+	// ShowAllActionsInMenu lists every window action in the status menu, as
+	// upstream's showAllActionsInMenu does, instead of the grouped menu. Upstream
+	// reads only an explicit true as on, so the default is false. It is
+	// versioned-only.
+	ShowAllActionsInMenu bool `json:"showAllActionsInMenu"`
+	// ShowAdditionalSizesInMenu shows the thirds and size items as submenus and the
+	// eighths, ninths, twelfths, sixteenths and tiling submenus, as upstream's
+	// showAdditionalSizesInMenu does. Upstream reads only an explicit true as on,
+	// so the default is false. It is versioned-only.
+	ShowAdditionalSizesInMenu bool `json:"showAdditionalSizesInMenu"`
 	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
 	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
 	// unconfigured: upstream stores no value, so the default map applies after the
@@ -534,6 +544,8 @@ type settingsDocument struct {
 	FullIgnoreBundleIds              json.RawMessage `json:"fullIgnoreBundleIds"`
 	ObtainWindowOnClick              json.RawMessage `json:"obtainWindowOnClick"`
 	HapticFeedbackOnSnap             json.RawMessage `json:"hapticFeedbackOnSnap"`
+	ShowAllActionsInMenu             json.RawMessage `json:"showAllActionsInMenu"`
+	ShowAdditionalSizesInMenu        json.RawMessage `json:"showAdditionalSizesInMenu"`
 	LandscapeSnapAreas               json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas                json.RawMessage `json:"portraitSnapAreas"`
 	FootprintAlpha                   json.RawMessage `json:"footprintAlpha"`
@@ -1073,6 +1085,8 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"ignoreDragSnapToo", doc.IgnoreDragSnapToo, &settings.IgnoreDragSnapToo},
 		{"obtainWindowOnClick", doc.ObtainWindowOnClick, &settings.ObtainWindowOnClick},
 		{"hapticFeedbackOnSnap", doc.HapticFeedbackOnSnap, &settings.HapticFeedbackOnSnap},
+		{"showAllActionsInMenu", doc.ShowAllActionsInMenu, &settings.ShowAllActionsInMenu},
+		{"showAdditionalSizesInMenu", doc.ShowAdditionalSizesInMenu, &settings.ShowAdditionalSizesInMenu},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)

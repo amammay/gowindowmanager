@@ -169,6 +169,12 @@
     "shortEdgeSnapAreaSize": {
       "float": 145
     },
+    "showAdditionalSizesInMenu": {
+      "int": 2
+    },
+    "showAllActionsInMenu": {
+      "int": 2
+    },
     "sixthsSnapArea": {
       "int": 2
     },

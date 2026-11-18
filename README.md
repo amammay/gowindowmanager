@@ -200,7 +200,7 @@ Not yet: the blur, animation and fade of the preview outline, the Mission Contro
 
 ## Menu bar
 
-`rectanglego listen [--config settings.json] --menu-bar` adds a status item to the menu bar while the listener runs. It is opt-in: without the flag the listener is unchanged, and upstream's `hideMenubarIcon` preference is not read. The menu has these items:
+`rectanglego listen [--config settings.json] --menu-bar` adds a status item to the menu bar while the listener runs. It is opt-in: without the flag the listener is unchanged, and upstream's `hideMenubarIcon` preference is not read. The menu starts with the window actions, and then has these items:
 
 - **Ignore *App*** toggles the frontmost application in `disabledApps`, as upstream's ignore item does. It is checked while that application is listed. The item is hidden when no frontmost application has a bundle identifier.
 - **Enable Todo Mode** toggles Todo mode for this session only, as the toggle shortcut does. It is checked while Todo mode is on.
@@ -208,11 +208,15 @@ Not yet: the blur, animation and fade of the preview outline, the Mission Contro
 - **Reflow Todo** runs the Todo reflow.
 - **Quit rectanglego** ends the listener.
 
+The window actions follow upstream's menu (`addWindowActionMenuItems`), with English titles and no item images. Each action runs on the focused window, as the shortcut does, but without the keyboard-only cursor move or Mission Control suppression, which upstream's menu source also skips; `disabledApps` still applies. The action items are disabled while no focused window exists, and the next-display and previous-display items are hidden with one display or in `combinedDisplayMode`. A shown key equivalent is the first single-action shortcut configured for that action, and none is shown while the shortcuts are paused. Keys that are not printable (function and keypad keys) show none.
+
+Without the two versioned settings the menu groups the actions as upstream does by default: Sides, Corners, Maximize, Center, Restore, the displays, and Move to Edge, Fourths and Sixths submenus appear, with Thirds and Size flat. `showAllActionsInMenu` (default `false`) lists every action flat. `showAdditionalSizesInMenu` (default `false`) shows the Thirds and Size submenus, and the Eighths, Ninths, Twelfths, Sixteenths and Tiling submenus, which are hidden otherwise. Both are read from and written to the versioned settings file and Rectangle import and export. The Ignore, Todo and Quit items follow the window actions, not the top of the menu as upstream lists them.
+
 The Todo items appear only when `todo` is on. Ignore and Use as Todo App write the `--config` file and then apply it as SIGHUP does, so both are disabled without `--config`. The file is written atomically, and a change that fails to validate is not applied.
 
 The menu is tracked by macOS while it is open, and the listener loop waits until it closes. A click is queued and runs on the listener's next loop iteration, so a Todo or ignore change takes effect after the menu closes.
 
-Not yet: the window-action menu, the settings window, launch at login, `hideMenubarIcon`, and the accessibility onboarding.
+Not yet: item images, localized titles, the settings window, launch at login, `hideMenubarIcon`, and the accessibility onboarding.
 
 ## Importing and exporting a Rectangle configuration
 

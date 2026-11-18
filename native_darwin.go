@@ -334,10 +334,39 @@ func (darwinMenuBar) Start() error {
 
 func (darwinMenuBar) Stop() { C.rg_status_stop() }
 
+func (darwinMenuBar) SetMenu(entries []menuEntry) {
+	if len(entries) == 0 {
+		C.rg_status_set_menu(nil, 0)
+		return
+	}
+	// The C strings are freed after the call, which copies them into the menu.
+	var allocated []unsafe.Pointer
+	defer func() {
+		for _, p := range allocated {
+			C.free(p)
+		}
+	}()
+	cEntries := make([]C.RGMenuEntry, len(entries))
+	for i, e := range entries {
+		title := C.CString(e.Title)
+		key := C.CString(e.KeyEquivalent)
+		allocated = append(allocated, unsafe.Pointer(title), unsafe.Pointer(key))
+		cEntries[i] = C.RGMenuEntry{
+			kind:          C.int(e.Kind),
+			tag:           C.int(e.Tag),
+			title:         title,
+			hidden:        C.bool(e.Hidden),
+			keyEquivalent: key,
+			modifierMask:  C.ulonglong(e.ModifierMask),
+		}
+	}
+	C.rg_status_set_menu(&cEntries[0], C.int(len(cEntries)))
+}
+
 func (darwinMenuBar) SetState(state menuBarState) {
 	disabled := C.CString(strings.Join(state.DisabledApps, "\n"))
 	defer C.free(unsafe.Pointer(disabled))
-	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig))
+	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents))
 }
 
 func (darwinMenuBar) Take() (menuBarClick, bool) {
