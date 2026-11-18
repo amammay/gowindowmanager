@@ -383,3 +383,20 @@ int rg_builtin_assistive_enabled(void);
 int rg_footprint_window_id(uint32_t *windowID);
 // rg_beep sounds the system alert, as upstream does when no window is under the pointer.
 void rg_beep(void);
+
+// Stage Manager (upstream StageUtil). rg_stage_state reads, as the current user and
+// without writing, the GloballyEnabled and AutoHide keys of com.apple.WindowManager
+// and the orientation of com.apple.dock. enabled is set only on macOS 13 or later,
+// and stripShow is set when AutoHide is present and false. orientation is 0 for
+// bottom or unset, 1 for left and 2 for right. rtl is set when the current locale's
+// language reads right to left. Returns 0, or -1 for invalid arguments.
+int rg_stage_state(bool *enabled, bool *stripShow, int *orientation, bool *rtl);
+// rg_stage_groups writes the window identifiers of the groups of the Stage Manager
+// strip: the strip is the first AXGroup child of the com.apple.WindowManager
+// application whose frame lies in display (flipped, top-left space), or in any screen
+// when display is NULL. Each group is the AXWindowsIDs of one AXButton of the strip's
+// AXList. ids receives the identifiers of the groups in order and sizes the count of
+// each group, both up to idCap and groupCap entries, and *idCount is the number of
+// identifiers written. It returns the number of groups found (it may exceed groupCap),
+// 0 when WindowManager is not running or has no strip, and -1 on invalid arguments.
+int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes, int groupCap, int *idCount);

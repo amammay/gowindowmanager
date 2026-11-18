@@ -436,13 +436,14 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 }
 
 // placementDisplays returns the displays a placement acts on: ds with the
-// session's screen edge gaps applied and todo reserved. It also records the
+// session's screen edge gaps applied, todo reserved and, unless the placement is a
+// center one that ignores the Stage Manager strip, the strip reserved. It also records the
 // display under the cursor for the placement, which a drag-to-snap placement
 // overrides. It returns errNoDisplays when there are no displays. performWindow
 // and the drag-snap preview both use it, so the preview computes the same
 // usable frames as the commit.
-func (s *actionSession) placementDisplays(ds []Display, primary int, todo todoReservation) ([]Display, error) {
-	gaps := s.edgeGaps
+func (s *actionSession) placementDisplays(ds []Display, primary int, todo todoReservation, center bool) ([]Display, error) {
+	gaps := s.edgeGaps.forPlacement(center)
 	gaps.Todo = todo
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
 	s.resolveCursorDisplay(ds)
@@ -652,7 +653,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			return err
 		}
 		// The Todo sidebar is reserved on its display unless w is the Todo window.
-		ds, err = s.placementDisplays(ds, primary, s.todoReservationFor(ds, primary, w))
+		ds, err = s.placementDisplays(ds, primary, s.todoReservationFor(ds, primary, w), ok && centerKind(d.kind))
 		if err != nil {
 			if idx < 0 {
 				state.window.Close()

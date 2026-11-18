@@ -143,6 +143,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"applyGapsToMaximize":            s.ApplyGapsToMaximize,
 		"applyGapsToMaximizeHeight":      s.ApplyGapsToMaximizeHeight,
 		"ignoreMenuBar":                  s.IgnoreMenuBar,
+		"alwaysAccountForStage":          s.AlwaysAccountForStage,
+		"dragFromStage":                  s.DragFromStage,
 
 		"almostMaximizeHeight":  s.AlmostMaximizeHeight,
 		"almostMaximizeWidth":   s.AlmostMaximizeWidth,
@@ -157,6 +159,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"specifiedWidth":        s.SpecifiedWidth,
 		"specifiedHeight":       s.SpecifiedHeight,
 		"cascadeAllDeltaSize":   s.CascadeAllDeltaSize,
+		"stageSize":             s.StageSize,
 		"horizontalSplitRatio":  s.HorizontalSplitRatio,
 		"verticalSplitRatio":    s.VerticalSplitRatio,
 		"minimumWindowWidth":    s.MinimumWindowWidth,

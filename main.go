@@ -187,7 +187,7 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	session.warpCursor = warp
 	session.todoNative = todo
 	session.overlapNative = newStackCycleNative()
-	gaps := screenEdgeGapsFromSettings(settings)
+	gaps := screenEdgeGapsFromSettings(settings).forPlacement(isCenterAction(action))
 	gaps.Todo = session.todoReservationFor(ds, primary, window)
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
 	session.resolveCursorDisplay(ds)

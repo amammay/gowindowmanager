@@ -10,6 +10,9 @@
     "almostMaximizeWidth": {
       "float": 0
     },
+    "alwaysAccountForStage": {
+      "int": 2
+    },
     "applyGapsToMaximize": {
       "int": 1
     },
@@ -78,6 +81,9 @@
     },
     "doubleClickToolBarIgnoredApps": {
       "string": "[\"epp.package.java\"]"
+    },
+    "dragFromStage": {
+      "int": 1
     },
     "enhancedUI": {
       "int": 4
@@ -249,6 +255,9 @@
     },
     "stackSameSizeOnly": {
       "int": 2
+    },
+    "stageSize": {
+      "float": 190
     },
     "subsequentExecutionMode": {
       "int": 2

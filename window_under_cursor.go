@@ -6,10 +6,11 @@ package main
 // cursorWindowSource, so the order is tested with fakes and the natives are
 // implemented in native_darwin.m.
 //
-// The Stage Manager branch of upstream (dragFromStage) is not ported. Upstream
-// reaches it only when a window-server window has a Stage strip group, which this
-// port does not read, so the lookup returns the window that upstream's later
-// branches would return for the same point.
+// The Stage Manager branch of upstream (dragFromStage) is ported in
+// infoWindowUnderCursor: when the window the window server reports is in a Stage
+// Manager strip group, the group's first window is used, as upstream's
+// StageWindowAccessibilityElement does. The strip is read through the optional
+// stageGroupSource of the cursor source, so fakes need not implement it.
 //
 // All points and frames are in the flipped, top-left-origin space of the display
 // frames, as the window server and Accessibility report bounds in that space.
@@ -23,11 +24,14 @@ type cursorLookupOptions struct {
 	// SystemWideMouseDownApps are the bundle identifiers that select the
 	// system-wide lookup when SystemWideMouseDown is not set.
 	SystemWideMouseDownApps []string
+	// DragFromStage is dragFromStage: a window that the window server reports in a
+	// Stage Manager strip group is replaced by the group's first window.
+	DragFromStage bool
 }
 
 // cursorLookupOptionsFor returns the lookup settings of s. The app list is copied.
 func cursorLookupOptionsFor(s SettingsSnapshot) cursorLookupOptions {
-	opts := cursorLookupOptions{SystemWideMouseDownApps: append([]string{}, s.SystemWideMouseDownApps...)}
+	opts := cursorLookupOptions{SystemWideMouseDownApps: append([]string{}, s.SystemWideMouseDownApps...), DragFromStage: s.DragFromStage}
 	if s.SystemWideMouseDown != nil {
 		value := *s.SystemWideMouseDown
 		opts.SystemWideMouseDown = &value
@@ -85,7 +89,7 @@ func windowUnderCursor(src cursorWindowSource, opts cursorLookupOptions, at Poin
 			return w.Window, true
 		}
 	}
-	if w, ok := infoWindowUnderCursor(src, at, eventWindowID); ok {
+	if w, ok := infoWindowUnderCursor(src, at, eventWindowID, opts.DragFromStage); ok {
 		return w.Window, true
 	}
 	if !systemWideFirst {
@@ -126,10 +130,19 @@ func elementWindowUnderCursor(src cursorWindowSource, at Point, eventWindowID ui
 // infoWindowUnderCursor is the window the window server reports under the point,
 // resolved to an Accessibility window of its process by identifier, or, when no
 // event window is named, by exact frame.
-func infoWindowUnderCursor(src cursorWindowSource, at Point, eventWindowID uint32) (cursorWindow, bool) {
+//
+// With dragFromStage a window in a Stage Manager strip group gives way to the
+// group's first window, when that is another window that can be found; upstream
+// falls through to the window itself otherwise.
+func infoWindowUnderCursor(src cursorWindowSource, at Point, eventWindowID uint32, dragFromStage bool) (cursorWindow, bool) {
 	info, ok := windowInfoUnderCursor(at, src.WindowList(eventWindowID), eventWindowID, src.OwnWindowIDs())
 	if !ok {
 		return cursorWindow{}, false
+	}
+	if dragFromStage {
+		if w, ok := stageGroupWindow(src, info.ID); ok {
+			return w, true
+		}
 	}
 	windows := src.AppWindows(info.PID)
 	keep := indexCursorWindow(windows, func(w cursorWindow) bool { return info.ID != 0 && w.ID == info.ID })
@@ -228,6 +241,34 @@ func closeCursorWindow(w cursorWindow) {
 	if w.Window != nil {
 		w.Window.Close()
 	}
+}
+
+// stageGroupSource is the optional Stage Manager surface of a cursor source: the
+// identifiers of the strip group that holds a window, and false when there is none.
+type stageGroupSource interface {
+	StageGroup(id uint32) ([]uint32, bool)
+}
+
+// stageGroupWindow is upstream's dragFromStage branch: the first window of the Stage
+// Manager group that holds the window id, found among the Accessibility windows of
+// its process. It reports false, and closes nothing it did not return, when the
+// window is in no group, is the group's first window, or cannot be found.
+func stageGroupWindow(src cursorWindowSource, id uint32) (cursorWindow, bool) {
+	stage, ok := src.(stageGroupSource)
+	if !ok {
+		return cursorWindow{}, false
+	}
+	group, ok := stage.StageGroup(id)
+	if !ok || len(group) == 0 || group[0] == id {
+		return cursorWindow{}, false
+	}
+	first := group[0]
+	listed := src.WindowList(first)
+	if len(listed) == 0 {
+		return cursorWindow{}, false
+	}
+	windows := src.AppWindows(listed[0].PID)
+	return keepCursorWindow(windows, indexCursorWindow(windows, func(w cursorWindow) bool { return w.ID == first }))
 }
 
 func containsWindowID(ids []uint32, id uint32) bool {
