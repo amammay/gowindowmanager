@@ -50,7 +50,7 @@ func (f *fakeSnapTap) Take() []snapDragEvent {
 	return out
 }
 
-func (f *fakeSnapTap) Hit(snapPoint) (historyWindow, bool) {
+func (f *fakeSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
 	f.hits++
 	if f.hit == nil {
 		return nil, false

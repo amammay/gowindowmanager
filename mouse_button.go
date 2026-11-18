@@ -19,9 +19,10 @@ type mouseButtonNative interface {
 	Held() bool
 	// Take pops the oldest queued press and reports false when none is queued.
 	Take() (mouseButtonPress, bool)
-	// WindowAt returns the window under the point, preferring the window with
-	// windowID when it is not zero. The caller closes it. It fails when none is found.
-	WindowAt(at Point, windowID uint32) (historyWindow, error)
+	// WindowAt returns the window under the point, as upstream's window-under-cursor
+	// lookup finds it, with windowID the press's event window (0 when none) and opts
+	// the system-wide settings. The caller closes it. It fails when none is found.
+	WindowAt(at Point, windowID uint32, opts cursorLookupOptions) (historyWindow, error)
 	// Beep sounds the system alert.
 	Beep()
 }
@@ -50,6 +51,8 @@ type mouseButtonController struct {
 	logf    func(format string, args ...any)
 	// underCursor is mouseButtonShortcutsUseWindowUnderCursor.
 	underCursor bool
+	// cursor are the window-under-cursor settings, from the latest Sync.
+	cursor cursorLookupOptions
 	// shortcuts is the bound set, in the order native bindings index it.
 	shortcuts []Shortcut
 	started   bool
@@ -59,6 +62,7 @@ type mouseButtonController struct {
 // Sync applies settings. It is the only setting the controller reads.
 func (c *mouseButtonController) Sync(s SettingsSnapshot) {
 	c.underCursor = s.MouseButtonShortcutsUseWindowUnderCursor
+	c.cursor = cursorLookupOptionsFor(s)
 }
 
 // SetShortcuts replaces the bound set with the mouse-button shortcuts of set. Keyboard
@@ -154,7 +158,7 @@ func (c *mouseButtonController) handle(press mouseButtonPress) error {
 	if c.session.suppressForMissionControl(shortcutActionList(s)) {
 		return nil
 	}
-	w, err := c.native.WindowAt(press.Location, press.WindowID)
+	w, err := c.native.WindowAt(press.Location, press.WindowID, c.cursor)
 	if err != nil {
 		c.native.Beep()
 		c.log("mouse button shortcut has no window under the pointer: %v", err)

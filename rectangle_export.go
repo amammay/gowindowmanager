@@ -212,6 +212,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"footprintAlpha":              s.FootprintAlpha,
 		"footprintBorderWidth":        s.FootprintBorderWidth,
 		"footprintColor":              s.FootprintColor,
+		"systemWideMouseDown":         s.SystemWideMouseDown,
+		"systemWideMouseDownApps":     s.SystemWideMouseDownApps,
 	}
 }
 
@@ -226,6 +228,17 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 	case rectOptionalBool:
 		if v, ok := field.(bool); ok {
 			if v {
+				return map[string]any{"int": 1}, nil
+			}
+			return map[string]any{"int": 2}, nil
+		}
+		if v, ok := field.(*bool); ok {
+			// Nil is notSet, which Rectangle stores as 0. Like the other unset values,
+			// it is absent from the document, and the importer reads absence as notSet.
+			switch {
+			case v == nil:
+				return nil, nil
+			case *v:
 				return map[string]any{"int": 1}, nil
 			}
 			return map[string]any{"int": 2}, nil

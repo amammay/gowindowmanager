@@ -65,5 +65,7 @@
   },
   "footprintAlpha": 0.25,
   "footprintBorderWidth": 4.5,
-  "footprintColor": {"red": 0.1, "green": 0.5, "blue": 0.9, "alpha": 1}
+  "footprintColor": {"red": 0.1, "green": 0.5, "blue": 0.9, "alpha": 1},
+  "systemWideMouseDown": true,
+  "systemWideMouseDownApps": ["com.example.alpha", "com.example.zeta"]
 }
