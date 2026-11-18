@@ -128,3 +128,36 @@ func TestTodoShiftOffSidebar(t *testing.T) {
 		})
 	}
 }
+
+func TestTodoKeepOnScreen(t *testing.T) {
+	visible := Rect{X: 0, Y: 0, Width: 1000, Height: 800}
+	rightZone := Rect{X: 700, Y: 0, Width: 300, Height: 800}
+	leftZone := Rect{X: 0, Y: 0, Width: 300, Height: 800}
+	tests := []struct {
+		name     string
+		achieved Rect
+		zone     Rect
+		isRight  bool
+		gap      float64
+		want     Rect
+		ok       bool
+	}{
+		{"fits the zone", Rect{X: 700, Y: 0, Width: 300, Height: 800}, rightZone, true, 0, Rect{X: 700, Y: 0, Width: 300, Height: 800}, false},
+		{"too wide on the right aligns to the zone's right edge", Rect{X: 650, Y: 0, Width: 400, Height: 800}, rightZone, true, 0, Rect{X: 600, Y: 0, Width: 400, Height: 800}, true},
+		{"too wide on the left keeps the zone's left edge", Rect{X: 100, Y: 0, Width: 500, Height: 800}, leftZone, false, 0, Rect{X: 0, Y: 0, Width: 500, Height: 800}, true},
+		{"too tall is clamped and keeps the top on screen", Rect{X: 700, Y: 100, Width: 300, Height: 900}, rightZone, true, 0, Rect{X: 700, Y: 0, Width: 300, Height: 900}, true},
+		{"wider than the visible frame keeps the leading edge on screen", Rect{X: 700, Y: 0, Width: 1200, Height: 800}, rightZone, true, 0, Rect{X: 0, Y: 0, Width: 1200, Height: 800}, true},
+		{"wider than the visible frame on the left keeps the leading edge", Rect{X: 0, Y: 0, Width: 1200, Height: 800}, leftZone, false, 0, Rect{X: 0, Y: 0, Width: 1200, Height: 800}, false},
+		{"width within tolerance is left alone", Rect{X: 700, Y: 0, Width: 300.9, Height: 800}, rightZone, true, 0, Rect{X: 700, Y: 0, Width: 300.9, Height: 800}, false},
+		{"height within tolerance is left alone", Rect{X: 700, Y: 0, Width: 300, Height: 800.5}, rightZone, true, 0, Rect{X: 700, Y: 0, Width: 300, Height: 800.5}, false},
+		{"already at the corrected origin", Rect{X: 600, Y: 0, Width: 400, Height: 800}, rightZone, true, 0, Rect{X: 600, Y: 0, Width: 400, Height: 800}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := todoKeepOnScreen(tt.achieved, tt.zone, visible, tt.isRight, tt.gap)
+			if ok != tt.ok || got != tt.want {
+				t.Errorf("todoKeepOnScreen = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}

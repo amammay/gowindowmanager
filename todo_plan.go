@@ -111,3 +111,38 @@ func todoShiftOffSidebar(frame, reservedVisible Rect, side todoSide, gapSize flo
 	}
 	return frame, false
 }
+
+// todoKeepOnScreen mirrors TodoManager's keepOnScreen (upstream issue #1307). An
+// application can refuse the sidebar size, most often when its minimum width is
+// wider than the strip, which leaves a right-side window reaching past the
+// screen's edge. achieved is the frame the application kept, zone is the strip
+// the reflow asked for, and visible is the usable frame that ignores the
+// sidebar. It returns the corrected frame and true when the window must move.
+// The size is never changed. A wider window is aligned with the outer edge of
+// its zone, which is the right edge on the right side and the left edge on the
+// left side. The frame is then clamped into visible, and the leading edges stay
+// on screen even when the window is wider than visible. It returns false when
+// the size fits within edgeAlignmentTolerance or the origin needs no change.
+func todoKeepOnScreen(achieved, zone, visible Rect, isRight bool, gapSize float64) (Rect, bool) {
+	tol := edgeAlignmentTolerance
+	if !(achieved.Width > zone.Width+tol || achieved.Height > zone.Height+tol) {
+		return achieved, false
+	}
+	corrected := achieved
+	if achieved.Width > zone.Width+tol {
+		if isRight {
+			corrected.X = zone.maxX() - achieved.Width
+		} else {
+			corrected.X = zone.X
+		}
+	}
+	corrected = clampFrameToBounds(corrected, visible, gapSize)
+	// clampFrameToBounds favours the far edge of a window that cannot fit. Keep
+	// the leading edges, where the title bar is, on screen instead.
+	corrected.X = math.Max(corrected.X, visible.X)
+	corrected.Y = math.Max(corrected.Y, visible.Y)
+	if corrected.X == achieved.X && corrected.Y == achieved.Y {
+		return achieved, false
+	}
+	return corrected, true
+}
