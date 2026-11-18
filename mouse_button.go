@@ -152,7 +152,7 @@ func (c *mouseButtonController) handle(press mouseButtonPress) error {
 		return nil
 	}
 	s := c.shortcuts[press.Index]
-	if !c.underCursor || isTodoShortcutAction(s.Action) {
+	if !c.underCursor || isInternalShortcutAction(s.Action) {
 		return c.perform(s)
 	}
 	if c.session.suppressForMissionControl(shortcutActionList(s)) {
@@ -173,9 +173,10 @@ func (c *mouseButtonController) log(format string, args ...any) {
 	}
 }
 
-// isTodoShortcutAction reports whether an action is one of the internal Todo bindings.
-func isTodoShortcutAction(action string) bool {
-	return action == todoToggleMarker || action == todoReflowMarker
+// isInternalShortcutAction reports whether an action is one of the internal bindings
+// (the Todo pair and the stack badge toggle), which run the focused-window path.
+func isInternalShortcutAction(action string) bool {
+	return action == todoToggleMarker || action == todoReflowMarker || action == stackBadgeToggleMarker
 }
 
 // suppressForMissionControl reports whether a shortcut with these actions must be

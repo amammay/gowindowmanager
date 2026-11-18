@@ -181,6 +181,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"cyclingOverlapOffsetSize": s.CyclingOverlapOffsetSize,
 		"cyclingOverlapMaxCascade": s.CyclingOverlapMaxCascade,
 		"stackSameSizeOnly":        s.StackSameSizeOnly,
+		"stackBadge":               s.StackBadge,
 		"cyclingOverlapOffset":     s.CyclingOverlapOffset,
 
 		"showAllActionsInMenu":      s.ShowAllActionsInMenu,

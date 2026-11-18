@@ -78,6 +78,32 @@ int rg_window_id(void *handle, uint32_t *out);
 // it, and activates the application only when the frontmost application is one of
 // the cyclePIDs. Returns 0 on success and -1 otherwise, with the reason in err.
 int rg_stack_raise(int pid, uint32_t windowID, const int *cyclePIDs, int cyclePIDCount, char *err, int errlen);
+// rg_stack_focus raises the window like rg_stack_raise and always activates its
+// application, as the stack badge's row click does. Returns 0 or -1 with err.
+int rg_stack_focus(int pid, uint32_t windowID, char *err, int errlen);
+// Stack badge list (upstream StackBadgeListPanel and StackBadgeRowView). A non-activating
+// panel lists one row per window: the process icon and the title. rg_stack_badge_show
+// shows it with frame in the flipped space of rg_displays, creating the panel on first use,
+// and highlights the selected row. rg_stack_badge_select moves the highlight, and
+// rg_stack_badge_hide orders the panel out and drops queued events. rg_stack_badge_visible
+// and rg_stack_badge_is_key report the panel's state, and rg_stack_badge_make_key makes it
+// key without activating the application. Key presses are queued while the panel is key, and
+// row clicks while it is on screen; rg_stack_badge_take pops the oldest, returning 1, or 0
+// when none is queued. rg_stack_badge_title reads the Accessibility title of the window
+// windowID of processID and the localized name of its application; it returns -1 when the
+// window is not found, and then the title is empty.
+typedef struct { uint32_t windowID; int processID; char title[256]; } RGStackBadgeRow;
+typedef struct { int kind; int index; int keyCode; uint64_t modifiers; } RGStackBadgeEvent;
+#define RG_STACK_BADGE_EVENT_KEY 1
+#define RG_STACK_BADGE_EVENT_CLICK 2
+int rg_stack_badge_show(const RGStackBadgeRow *rows, int count, int selected, RGRect frame, char *err, int errlen);
+void rg_stack_badge_select(int index);
+void rg_stack_badge_hide(void);
+int rg_stack_badge_visible(void);
+int rg_stack_badge_is_key(void);
+void rg_stack_badge_make_key(void);
+int rg_stack_badge_take(RGStackBadgeEvent *out);
+int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titleLen, char *owner, int ownerLen);
 void rg_app_windows_records_free(RGWindowInfo *windows);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);

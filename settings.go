@@ -256,6 +256,16 @@ type SettingsSnapshot struct {
 	// window's size, as upstream's stackSameSizeOnly. It is versioned-only and
 	// disabled unless set to true.
 	StackSameSizeOnly bool `json:"stackSameSizeOnly"`
+	// StackBadge shows the list of the windows of a stack when the pointer rests
+	// at the stack's corner, as upstream's stackBadge OptionalBoolDefault does.
+	// Upstream reads only an explicit true as enabled, so the default is false.
+	// Turning it on or off with toggleStackBadge is for the running listener only.
+	// It is versioned-only.
+	StackBadge bool `json:"stackBadge"`
+	// StackBadgeToggleShortcut is upstream's toggleStackBadge shortcut, which
+	// flips the badge for the running listener. Nil means unbound, which is the
+	// default, as upstream has no default chord for it. It is versioned-only.
+	StackBadgeToggleShortcut *Shortcut `json:"toggleStackBadge"`
 	// CyclingOverlapOffset offsets a placement that would land exactly on another
 	// window, as upstream's cyclingOverlapOffset does; the offset is
 	// cyclingOverlapOffsetSize points per step, up to cyclingOverlapMaxCascade
@@ -573,6 +583,8 @@ type settingsDocument struct {
 	CyclingOverlapOffsetSize    json.RawMessage `json:"cyclingOverlapOffsetSize"`
 	CyclingOverlapMaxCascade    json.RawMessage `json:"cyclingOverlapMaxCascade"`
 	StackSameSizeOnly           json.RawMessage `json:"stackSameSizeOnly"`
+	StackBadge                  json.RawMessage `json:"stackBadge"`
+	ToggleStackBadge            json.RawMessage `json:"toggleStackBadge"`
 	CyclingOverlapOffset        json.RawMessage `json:"cyclingOverlapOffset"`
 	Todo                        json.RawMessage `json:"todo"`
 	TodoMode                    json.RawMessage `json:"todoMode"`
@@ -1106,6 +1118,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 	}{
 		{"todo", doc.Todo, &settings.Todo},
 		{"todoMode", doc.TodoMode, &settings.TodoMode},
+		{"stackBadge", doc.StackBadge, &settings.StackBadge},
 	} {
 		if len(flag.raw) > 0 {
 			value, err := decodeBool(flag.name, flag.raw)
@@ -1159,6 +1172,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.TodoReflowShortcut = shortcut
+	}
+	if len(doc.ToggleStackBadge) > 0 {
+		shortcut, err := decodeTodoShortcut("toggleStackBadge", doc.ToggleStackBadge)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.StackBadgeToggleShortcut = shortcut
 	}
 	for _, flag := range []struct {
 		name  string
@@ -1555,6 +1575,11 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.TodoReflowShortcut = reflowTodo
+	toggleStackBadge, err := validateTodoShortcut("toggleStackBadge", settings.StackBadgeToggleShortcut, settings.AllowAnyShortcut)
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings.StackBadgeToggleShortcut = toggleStackBadge
 	for _, length := range []struct {
 		name  string
 		value float64

@@ -91,17 +91,15 @@ func decodeTodoShortcut(name string, raw json.RawMessage) (*Shortcut, error) {
 }
 
 // listenerShortcutSet returns the shortcuts to register for config, with Todo
-// mode effective as todoMode. It is the configured shortcuts, then each Todo
+// mode effective as todoMode. It is the configured shortcuts, then each internal
 // binding that applies. toggleTodo applies while todo is on, and reflowTodo
-// applies while todo and todoMode are both on. A Todo shortcut whose chord
-// equals a configured shortcut, or an earlier Todo binding, is not bound, and
-// one message per skipped binding is returned in skipped. Configured shortcuts
+// applies while todo and todoMode are both on. toggleStackBadge applies always,
+// so the badge can be turned on from off. A shortcut whose chord equals a
+// configured shortcut, or an earlier internal binding, is not bound, and one
+// message per skipped binding is returned in skipped. Configured shortcuts
 // always win.
 func listenerShortcutSet(config listenerConfig, todoMode bool) (set []Shortcut, skipped []string) {
 	set = append([]Shortcut(nil), config.Shortcuts...)
-	if !config.Todo {
-		return set, nil
-	}
 	taken := map[string]string{}
 	for _, s := range config.Shortcuts {
 		taken[shortcutChord(s.Key, s.Modifiers)] = "a configured shortcut"
@@ -111,8 +109,9 @@ func listenerShortcutSet(config listenerConfig, todoMode bool) (set []Shortcut, 
 		shortcut     *Shortcut
 		enabled      bool
 	}{
-		{"toggleTodo", todoToggleMarker, config.TodoToggleShortcut, true},
-		{"reflowTodo", todoReflowMarker, config.TodoReflowShortcut, todoMode},
+		{"toggleTodo", todoToggleMarker, config.TodoToggleShortcut, config.Todo},
+		{"reflowTodo", todoReflowMarker, config.TodoReflowShortcut, config.Todo && todoMode},
+		{"toggleStackBadge", stackBadgeToggleMarker, config.StackBadgeToggleShortcut, true},
 	}
 	for _, c := range candidates {
 		if !c.enabled || c.shortcut == nil {
@@ -140,16 +139,16 @@ func reloadedTodoMode(effective, fileAtLastLoad, fileNow bool) bool {
 }
 
 // validateRegistrationShortcuts validates a set handed to a registrar. The
-// configured shortcuts go through validateShortcuts, and the two internal Todo
-// bindings are checked for a valid chord only. The 32-entry cap counts the
-// configured shortcuts alone, and a set holding only Todo bindings is accepted.
-// The result is the configured shortcuts followed by the Todo bindings, and no
-// chord may appear twice.
+// configured shortcuts go through validateShortcuts, and the internal bindings
+// (the Todo pair and the stack badge toggle) are checked for a valid chord only.
+// The 32-entry cap counts the configured shortcuts alone, and a set holding only
+// internal bindings is accepted. The result is the configured shortcuts followed
+// by the internal bindings, and no chord may appear twice.
 func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 	var configured, todo []Shortcut
 	for _, s := range in {
 		switch s.Action {
-		case todoToggleMarker, todoReflowMarker:
+		case todoToggleMarker, todoReflowMarker, stackBadgeToggleMarker:
 			if len(s.Actions) > 0 {
 				return nil, fmt.Errorf("todo binding %s must not carry an action group", s.Action)
 			}
@@ -166,8 +165,8 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 			configured = append(configured, s)
 		}
 	}
-	// Todo bindings alone are a valid set while the configured shortcuts are
-	// suspended, so the 1-entry minimum applies only when no Todo binding is given.
+	// Internal bindings alone are a valid set while the configured shortcuts are
+	// suspended, so the 1-entry minimum applies only when none is given.
 	var validated []Shortcut
 	if len(configured) > 0 || len(todo) == 0 {
 		var err error
@@ -197,6 +196,8 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 type todoHotkeys struct {
 	session   *actionSession
 	registrar shortcutRegistrar
+	// stackBadge handles the toggleStackBadge binding. Nil leaves it unhandled.
+	stackBadge *stackBadgeController
 	// mouse receives the mouse-button shortcuts of every registration. Nil leaves
 	// mouse-button shortcuts unbound, as a listener without the active tap does.
 	mouse      *mouseButtonController
@@ -252,11 +253,19 @@ func (h *todoHotkeys) replace(next listenerConfig) error {
 	return nil
 }
 
-// PerformShortcut runs one shortcut from the listener. The Todo bindings are
-// handled here, and any other shortcut goes to the session.
+// PerformShortcut runs one shortcut from the listener. The Todo bindings and the
+// stack badge toggle are handled here, and any other shortcut goes to the session.
 func (h *todoHotkeys) PerformShortcut(shortcut Shortcut) error {
 	switch shortcut.Action {
 	case todoToggleMarker, todoReflowMarker:
+	case stackBadgeToggleMarker:
+		if h.session.ignoreShortcutsInMissionControl && h.session.missionControlActive != nil && h.session.missionControlActive() {
+			if h.session.logf != nil {
+				h.session.logf("ignoring stacked window badge shortcut while Mission Control is active")
+			}
+			return nil
+		}
+		return h.stackBadge.Toggle()
 	default:
 		return h.session.PerformShortcut(shortcut)
 	}

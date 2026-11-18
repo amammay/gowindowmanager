@@ -1110,3 +1110,94 @@ func nativeMouseRoute(ev mouseButtonEvent, button int, mods uint32, bound []mous
 	*held = uint32(cHeld)
 	return mouseButtonDecision(decision), int(index)
 }
+
+// darwinStackBadge is the stack badge's natives: the window list, the pointer, the
+// screens, the list panel and its key and click queue, and the raise on a click.
+type darwinStackBadge struct{}
+
+func newStackBadgeNative() stackBadgeNative { return darwinStackBadge{} }
+
+// Cursor returns the pointer location in flipped coordinates.
+func (darwinStackBadge) Cursor() (Point, bool) {
+	x, y, ok := cursorLocation()
+	return Point{X: x, Y: y}, ok
+}
+
+// Windows lists the on-screen normal windows of the other applications, front to back.
+func (darwinStackBadge) Windows() ([]stackCycleWindow, error) {
+	return darwinStackCycle{}.Windows()
+}
+
+// Screens returns the displays with their usable frames.
+func (darwinStackBadge) Screens() ([]Display, error) {
+	screens, _, err := displays()
+	return screens, err
+}
+
+// Title returns the Accessibility title of the window and the localized name of
+// its application. Both are empty when unavailable.
+func (darwinStackBadge) Title(w stackCycleWindow) (string, string) {
+	var title, owner [256]C.char
+	C.rg_stack_badge_title(C.int(w.PID), C.uint32_t(w.ID), &title[0], C.int(len(title)), &owner[0], C.int(len(owner)))
+	return C.GoString(&title[0]), C.GoString(&owner[0])
+}
+
+// Show shows the list with rows, the selected row highlighted, in frame.
+func (darwinStackBadge) Show(rows []stackBadgeRow, selected int, frame Rect) error {
+	cRows := make([]C.RGStackBadgeRow, len(rows))
+	for i, row := range rows {
+		cRows[i].windowID = C.uint32_t(row.ID)
+		cRows[i].processID = C.int(row.PID)
+		title := row.Title
+		if len(title) > len(cRows[i].title)-1 {
+			title = title[:len(cRows[i].title)-1]
+		}
+		for j := 0; j < len(title); j++ {
+			cRows[i].title[j] = C.char(title[j])
+		}
+	}
+	var first *C.RGStackBadgeRow
+	if len(cRows) > 0 {
+		first = &cRows[0]
+	}
+	var buf [512]C.char
+	if C.rg_stack_badge_show(first, C.int(len(cRows)), C.int(selected),
+		C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)},
+		&buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+// Select highlights row index.
+func (darwinStackBadge) Select(index int) { C.rg_stack_badge_select(C.int(index)) }
+
+// Hide orders the list out.
+func (darwinStackBadge) Hide() { C.rg_stack_badge_hide() }
+
+// Visible reports whether the list is on screen.
+func (darwinStackBadge) Visible() bool { return C.rg_stack_badge_visible() != 0 }
+
+// IsKey reports whether the list has the keyboard.
+func (darwinStackBadge) IsKey() bool { return C.rg_stack_badge_is_key() != 0 }
+
+// MakeKey gives the list the keyboard without activating the application.
+func (darwinStackBadge) MakeKey() { C.rg_stack_badge_make_key() }
+
+// Take pops the oldest queued key press or row click.
+func (darwinStackBadge) Take() (stackBadgeEvent, bool) {
+	var event C.RGStackBadgeEvent
+	if C.rg_stack_badge_take(&event) == 0 {
+		return stackBadgeEvent{}, false
+	}
+	return stackBadgeEvent{kind: int(event.kind), index: int(event.index), keyCode: int(event.keyCode), modifiers: uint64(event.modifiers)}, true
+}
+
+// Focus raises the window and activates its application.
+func (darwinStackBadge) Focus(pid int, id stackWindowID) error {
+	var buf [512]C.char
+	if C.rg_stack_focus(C.int(pid), C.uint32_t(id), &buf[0], C.int(len(buf))) != 0 {
+		return fmt.Errorf("%s", C.GoString(&buf[0]))
+	}
+	return nil
+}
