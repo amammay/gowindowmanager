@@ -21,6 +21,9 @@ type listenerReload struct {
 	config  listenerConfig
 	load    func() (listenerConfig, error)
 	apply   func(listenerConfig)
+	// replace registers the shortcut set for a loaded config, with the same
+	// results as replaceShortcutBindings. Nil keeps the configured shortcuts alone.
+	replace func(listenerConfig) error
 }
 
 type shortcutRegistrar interface {
@@ -38,11 +41,11 @@ func (e *fatalShortcutReloadError) Unwrap() error { return e.err }
 // partial registration and restores the old set before returning a recoverable
 // error. An unverifiable cleanup or restoration failure is fatal to the listener.
 func replaceShortcutBindings(registrar shortcutRegistrar, old, next []Shortcut) error {
-	validatedNext, err := validateShortcuts(next)
+	validatedNext, err := validateRegistrationShortcuts(next)
 	if err != nil {
 		return fmt.Errorf("invalid shortcut configuration: %w", err)
 	}
-	validatedOld, err := validateShortcuts(old)
+	validatedOld, err := validateRegistrationShortcuts(old)
 	if err != nil {
 		return &fatalShortcutReloadError{fmt.Errorf("cannot restore previous shortcut configuration: %w", err)}
 	}
@@ -111,12 +114,18 @@ func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(S
 					report(fmt.Errorf("shortcut source does not support reconfiguration"))
 					continue
 				}
-				if err := replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts); err != nil {
+				var replaceErr error
+				if reload.replace != nil {
+					replaceErr = reload.replace(nextConfig)
+				} else {
+					replaceErr = replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts)
+				}
+				if replaceErr != nil {
 					var fatal *fatalShortcutReloadError
-					if errors.As(err, &fatal) {
-						return err
+					if errors.As(replaceErr, &fatal) {
+						return replaceErr
 					}
-					report(err)
+					report(replaceErr)
 					continue
 				}
 				reload.config = nextConfig
@@ -140,6 +149,11 @@ func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(S
 			continue
 		}
 		if err := action(shortcut); err != nil {
+			// A fatal registration error leaves the bindings unknown, so the loop stops.
+			var fatal *fatalShortcutReloadError
+			if errors.As(err, &fatal) {
+				return err
+			}
 			report(err)
 		}
 	}

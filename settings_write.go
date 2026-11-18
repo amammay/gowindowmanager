@@ -82,6 +82,8 @@ type versionedSettingsDocument struct {
 	TodoSidebarWidth                 float64                 `json:"todoSidebarWidth"`
 	TodoSidebarWidthUnit             todoWidthUnit           `json:"todoSidebarWidthUnit"`
 	TodoSidebarSide                  todoSide                `json:"todoSidebarSide"`
+	TodoToggleShortcut               todoShortcutDocument    `json:"toggleTodo"`
+	TodoReflowShortcut               todoShortcutDocument    `json:"reflowTodo"`
 }
 
 // EncodeSettings validates settings and returns the versioned, indented JSON
@@ -162,6 +164,8 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		TodoSidebarWidth:                 valid.TodoSidebarWidth,
 		TodoSidebarWidthUnit:             valid.TodoSidebarWidthUnit,
 		TodoSidebarSide:                  valid.TodoSidebarSide,
+		TodoToggleShortcut:               todoShortcutJSON(valid.TodoToggleShortcut),
+		TodoReflowShortcut:               todoShortcutJSON(valid.TodoReflowShortcut),
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

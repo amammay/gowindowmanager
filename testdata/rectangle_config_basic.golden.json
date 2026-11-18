@@ -212,5 +212,19 @@
   "todoApplication": "",
   "todoSidebarWidth": 400,
   "todoSidebarWidthUnit": 1,
-  "todoSidebarSide": 1
+  "todoSidebarSide": 1,
+  "toggleTodo": {
+    "key": "B",
+    "modifiers": [
+      "Control",
+      "Option"
+    ]
+  },
+  "reflowTodo": {
+    "key": "N",
+    "modifiers": [
+      "Control",
+      "Option"
+    ]
+  }
 }

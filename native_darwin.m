@@ -395,7 +395,9 @@ int rg_stack_raise(int pid, uint32_t windowID, const int *cyclePIDs, int cyclePI
 
 
 static EventHandlerRef hotkeyHandler;
-static EventHotKeyRef hotkeyRefs[32];
+// 32 configured shortcuts plus the two internal Todo bindings.
+enum { hotkeyCapacity = 34 };
+static EventHotKeyRef hotkeyRefs[hotkeyCapacity];
 static int hotkeyCount;
 static int pendingHotkey;
 static UInt32 hotkeyGeneration;
@@ -437,7 +439,7 @@ static OSStatus unregisterHotkeys(void) {
 
 int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers, int count, char *err, int errlen) {
     @autoreleasepool {
-        if (!keycodes || !modifiers || count < 1 || count > 32) { seterr(err, errlen, "invalid shortcut list"); return -1; }
+        if (!keycodes || !modifiers || count < 1 || count > hotkeyCapacity) { seterr(err, errlen, "invalid shortcut list"); return -1; }
         if (hotkeyHandler || hotkeyCount != 0) { seterr(err, errlen, "global shortcut listener is already started"); return -1; }
         if (hotkeyGeneration >= (UINT32_MAX >> hotkeyIndexBits)) { seterr(err, errlen, "hotkey generation limit reached; restart the listener"); return -1; }
         if (!AXIsProcessTrusted()) {

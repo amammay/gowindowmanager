@@ -177,6 +177,10 @@ type actionSession struct {
 	// todoEnabled and todoModeOn are the todo and todoMode settings. The sidebar
 	// is reserved, and other windows shifted off it, only when both are on.
 	todoEnabled, todoModeOn bool
+	// todoModeOn is the effective Todo mode: the todoMode setting, or the value
+	// a session toggle left, which a reload keeps unless the file changed.
+	// todoFileMode is the todoMode value of the settings file at the last load.
+	todoFileMode bool
 	// todoApplication is the bundle identifier of the Todo application, and
 	// todoSidebarWidth, todoWidthUnit and todoSidebarSide describe its sidebar.
 	todoApplication  string
@@ -234,6 +238,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		stackSameSizeOnly:               settings.StackSameSizeOnly,
 		todoEnabled:                     settings.Todo,
 		todoModeOn:                      settings.TodoMode,
+		todoFileMode:                    settings.TodoMode,
 		todoApplication:                 settings.TodoApplication,
 		todoSidebarWidth:                settings.TodoSidebarWidth,
 		todoWidthUnit:                   settings.TodoSidebarWidthUnit,
@@ -247,6 +252,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 // remembered Todo window is kept too, unless the Todo application itself changed.
 func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated := newActionSession(settings)
+	updated.todoModeOn = reloadedTodoMode(s.todoModeOn, s.todoFileMode, settings.TodoMode)
 	updated.open = s.open
 	updated.displays = s.displays
 	updated.activeAppArrangement = s.activeAppArrangement
