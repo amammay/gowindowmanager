@@ -5,12 +5,15 @@ package main
 /*
 #cgo CFLAGS: -x objective-c
 #cgo LDFLAGS: -framework AppKit -framework QuartzCore -framework ApplicationServices -framework Carbon
+#include <stdlib.h>
 #include "native_darwin.h"
 */
 import "C"
 import (
+	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"time"
 	"unsafe"
 )
@@ -314,6 +317,36 @@ func (darwinTitleBar) Hit(at Point) (titleBarHit, error) {
 
 func (darwinTitleBar) SystemDoubleClickActionNone() bool {
 	return C.rg_system_double_click_action_none() != 0
+}
+
+// darwinMenuBar is the menu bar status item backed by the native NSStatusItem.
+type darwinMenuBar struct{}
+
+func newMenuBarNative() menuBarNative { return darwinMenuBar{} }
+
+func (darwinMenuBar) Start() error {
+	var buf [512]C.char
+	if C.rg_status_start(&buf[0], C.int(len(buf))) != 0 {
+		return errors.New(C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+func (darwinMenuBar) Stop() { C.rg_status_stop() }
+
+func (darwinMenuBar) SetState(state menuBarState) {
+	disabled := C.CString(strings.Join(state.DisabledApps, "\n"))
+	defer C.free(unsafe.Pointer(disabled))
+	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig))
+}
+
+func (darwinMenuBar) Take() (menuBarClick, bool) {
+	var tag C.int
+	var bundleID [512]C.char
+	if C.rg_status_take(&tag, &bundleID[0], C.int(len(bundleID))) == 0 {
+		return menuBarClick{}, false
+	}
+	return menuBarClick{Tag: int(tag), BundleID: C.GoString(&bundleID[0])}, true
 }
 
 // darwinGreenButton is the green button override backed by the active native tap.

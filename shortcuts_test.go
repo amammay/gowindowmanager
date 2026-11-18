@@ -99,7 +99,7 @@ func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	listens := 0
-	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, func(error)) error {
+	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		listens++
 		return nil
 	})
@@ -406,7 +406,7 @@ func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		started = true
 		return nil
 	})
@@ -427,7 +427,7 @@ func TestVersionedSettingsReachListenerSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ *listenerReload, _ func(error)) error {
+	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ *listenerReload, _ listenOptions, _ func(error)) error {
 		started = true
 		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "A" || settings.Shortcuts[0].Action != "left-half" || settings.SubsequentExecutionMode != SubsequentResize {
 			t.Fatalf("listener received incorrect settings snapshot: %+v", settings)
@@ -1046,7 +1046,7 @@ func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
 
 func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 	var defaultReload *listenerReload
-	err := execute([]string{"listen"}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ func(error)) error {
+	err := execute([]string{"listen"}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ listenOptions, _ func(error)) error {
 		defaultReload = reload
 		return nil
 	})
@@ -1058,7 +1058,7 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	var configReload *listenerReload
-	err = execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ func(error)) error {
+	err = execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ listenOptions, _ func(error)) error {
 		configReload = reload
 		return nil
 	})
@@ -1203,7 +1203,7 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 	var applied SettingsSnapshot
 	var listenerErr error
 	var registered []Shortcut
-	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(ctx context.Context, settings listenerConfig, reload *listenerReload, _ func(error)) error {
+	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(ctx context.Context, settings listenerConfig, reload *listenerReload, _ listenOptions, _ func(error)) error {
 		if len(settings.Shortcuts) != 16 {
 			t.Fatalf("initial preset shortcuts=%d", len(settings.Shortcuts))
 		}
@@ -1236,7 +1236,10 @@ func TestInvalidShortcutPresetRejectedBeforeListenerStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := false
-	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, func(error)) error { started = true; return nil })
+	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
+		started = true
+		return nil
+	})
 	if err == nil || started {
 		t.Fatalf("error=%v listenerStarted=%v", err, started)
 	}

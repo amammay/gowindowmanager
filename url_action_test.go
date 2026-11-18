@@ -258,8 +258,8 @@ func TestOpenURLConfigLoadFailureNeverDispatches(t *testing.T) {
 	}
 }
 
-func noListenFunc(t *testing.T) func(context.Context, listenerConfig, *listenerReload, func(error)) error {
-	return func(context.Context, listenerConfig, *listenerReload, func(error)) error {
+func noListenFunc(t *testing.T) func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
+	return func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		t.Fatal("open-url must not start the listener")
 		return nil
 	}

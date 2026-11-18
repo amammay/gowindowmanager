@@ -1699,14 +1699,15 @@ static CGFloat footprintCornerRadius(void) {
     return 10;
 }
 
-// footprintEnsureApplication makes NSApplication exist and, for a plain command
-// line process, sets the Accessory policy so that no Dock icon appears. A plain
+// rgEnsureApplication makes NSApplication exist and, for a plain command
+// line process, sets the Accessory policy so that no Dock icon appears. The
+// footprint panel and the menu bar status item both need it. A plain
 // process reports Prohibited after sharedApplication, which hides windows from
 // the Dock and from activation the same way Accessory does, so the policy is
 // changed only from Prohibited. Any other policy, set by a bundled host, is left
 // alone. The application is never activated, so focus stays with the window the
 // user is dragging.
-static void footprintEnsureApplication(void) {
+static void rgEnsureApplication(void) {
     NSApplication *app = [NSApplication sharedApplication];
     if ([app activationPolicy] == NSApplicationActivationPolicyProhibited) {
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -1717,7 +1718,7 @@ static void footprintEnsureApplication(void) {
 
 static void footprintCreate(void) {
     if (footprintPanel) { return; }
-    footprintEnsureApplication();
+    rgEnsureApplication();
     RGFootprintPanel *panel = [[RGFootprintPanel alloc] initWithContentRect:NSZeroRect
                                                                   styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                     backing:NSBackingStoreBuffered
@@ -1789,4 +1790,192 @@ void rg_haptic_alignment(void) {
         [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:NSHapticFeedbackPatternAlignment
                                                            performanceTime:NSHapticFeedbackPerformanceTimeNow];
     }
+}
+
+// Menu bar status item (listen --menu-bar). rg_status_start creates an NSStatusItem
+// with a template symbol and a menu whose delegate refreshes the items each time the
+// menu opens. The menu is tracked modally inside NSApp's sendEvent, so the listener
+// loop is blocked while it is open. A click records its tag and the bundle identifier
+// that the menu named at open, in a small queue that rg_status_take drains.
+//
+// Item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
+// 4 Reflow Todo, 5 Quit. Tags 10 and 11 are separators, which have no action.
+#define RG_STATUS_TAG_SEPARATOR_IGNORE 10
+#define RG_STATUS_TAG_SEPARATOR_TODO 11
+#define RG_STATUS_QUEUE_CAPACITY 16
+
+typedef struct {
+    int tag;
+    char bundleID[512];
+} RGStatusClick;
+
+static NSStatusItem *statusItem = nil;
+static NSMenu *statusMenu = nil;
+static id statusTarget = nil;
+static NSSet<NSString *> *statusDisabledApps = nil;
+static bool statusTodoEnabled = false;
+static bool statusTodoMode = false;
+static bool statusHasConfig = false;
+static RGStatusClick statusQueue[RG_STATUS_QUEUE_CAPACITY];
+static int statusQueueHead = 0;
+static int statusQueueCount = 0;
+
+// rgStatusRefresh sets the titles, states and visibility of the menu items for the
+// frontmost application at the moment the menu opens. It reads the frontmost
+// application through Accessibility, as the listener's shortcut pause does, since
+// NSWorkspace is not kept current by this thread's event pump.
+static void rgStatusRefresh(NSMenu *menu) {
+    char bundle[512];
+    bool available = false;
+    rg_frontmost_bundle_id(bundle, sizeof bundle, &available, true);
+    NSString *bundleID = available ? [NSString stringWithUTF8String:bundle] : nil;
+    NSString *name = nil;
+    if (bundleID) {
+        NSRunningApplication *app = [[NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID] firstObject];
+        name = app.localizedName ?: bundleID;
+    }
+    BOOL ignored = bundleID && [statusDisabledApps containsObject:bundleID];
+
+    NSMenuItem *ignore = [menu itemWithTag:1];
+    ignore.hidden = bundleID == nil;
+    ignore.title = name ? [NSString stringWithFormat:@"Ignore %@", name] : @"Ignore";
+    ignore.state = ignored ? NSControlStateValueOn : NSControlStateValueOff;
+    ignore.enabled = statusHasConfig;
+    ignore.representedObject = bundleID;
+    [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_IGNORE].hidden = bundleID == nil;
+
+    NSMenuItem *toggle = [menu itemWithTag:2];
+    toggle.hidden = !statusTodoEnabled;
+    toggle.state = statusTodoMode ? NSControlStateValueOn : NSControlStateValueOff;
+
+    NSMenuItem *use = [menu itemWithTag:3];
+    use.hidden = !statusTodoEnabled || bundleID == nil;
+    use.title = name ? [NSString stringWithFormat:@"Use %@ as Todo App", name] : @"Use as Todo App";
+    use.enabled = statusHasConfig;
+    use.representedObject = bundleID;
+
+    [menu itemWithTag:4].hidden = !statusTodoEnabled;
+    [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_TODO].hidden = !statusTodoEnabled;
+}
+
+@interface RGStatusTarget : NSObject <NSMenuDelegate>
+- (void)menuItemClicked:(NSMenuItem *)item;
+@end
+
+@implementation RGStatusTarget
+- (void)menuWillOpen:(NSMenu *)menu {
+    rgStatusRefresh(menu);
+}
+
+- (void)menuItemClicked:(NSMenuItem *)item {
+    RGStatusClick click;
+    memset(&click, 0, sizeof click);
+    click.tag = (int)item.tag;
+    NSString *bundleID = [item.representedObject isKindOfClass:[NSString class]] ? item.representedObject : nil;
+    const char *utf8 = bundleID.UTF8String;
+    if (utf8) snprintf(click.bundleID, sizeof click.bundleID, "%s", utf8);
+    if (statusQueueCount < RG_STATUS_QUEUE_CAPACITY) {
+        statusQueue[(statusQueueHead + statusQueueCount) % RG_STATUS_QUEUE_CAPACITY] = click;
+        statusQueueCount++;
+    }
+}
+@end
+
+static void rgStatusAddItem(NSMenu *menu, NSString *title, NSInteger tag) {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(menuItemClicked:) keyEquivalent:@""];
+    item.tag = tag;
+    item.target = statusTarget;
+    [menu addItem:item];
+    [item release];
+}
+
+static void rgStatusAddSeparator(NSMenu *menu, NSInteger tag) {
+    NSMenuItem *separator = [NSMenuItem separatorItem];
+    separator.tag = tag;
+    [menu addItem:separator];
+}
+
+int rg_status_start(char *err, int errlen) {
+    @autoreleasepool {
+        if (statusItem) { seterr(err, errlen, "menu bar status item is already started"); return -1; }
+        rgEnsureApplication();
+        NSStatusItem *item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
+        if (!item) { seterr(err, errlen, "could not create the menu bar status item"); return -1; }
+        statusItem = [item retain];
+        NSStatusBarButton *button = statusItem.button;
+        NSImage *image = nil;
+        if (@available(macOS 11.0, *)) {
+            image = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:@"rectanglego"];
+        }
+        if (button) {
+            button.toolTip = @"rectanglego";
+            if (image) {
+                image.template = YES;
+                button.image = image;
+            } else {
+                button.title = @"▭";
+            }
+        }
+
+        statusTarget = [[RGStatusTarget alloc] init];
+        statusMenu = [[NSMenu alloc] initWithTitle:@"rectanglego"];
+        statusMenu.autoenablesItems = NO;
+        statusMenu.delegate = statusTarget;
+        rgStatusAddItem(statusMenu, @"Ignore", 1);
+        rgStatusAddSeparator(statusMenu, RG_STATUS_TAG_SEPARATOR_IGNORE);
+        rgStatusAddItem(statusMenu, @"Enable Todo Mode", 2);
+        rgStatusAddItem(statusMenu, @"Use as Todo App", 3);
+        rgStatusAddItem(statusMenu, @"Reflow Todo", 4);
+        rgStatusAddSeparator(statusMenu, RG_STATUS_TAG_SEPARATOR_TODO);
+        rgStatusAddItem(statusMenu, @"Quit rectanglego", 5);
+        statusItem.menu = statusMenu;
+        return 0;
+    }
+}
+
+void rg_status_stop(void) {
+    @autoreleasepool {
+        if (!statusItem) { return; }
+        [[NSStatusBar systemStatusBar] removeStatusItem:statusItem];
+        statusItem.menu = nil;
+        [statusItem release];
+        statusItem = nil;
+        statusMenu.delegate = nil;
+        [statusMenu release];
+        statusMenu = nil;
+        [statusTarget release];
+        statusTarget = nil;
+        statusQueueHead = 0;
+        statusQueueCount = 0;
+    }
+}
+
+// rg_status_set_state records the state the next menu opening shows. disabledApps
+// is the bundle identifiers, one per line.
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig) {
+    @autoreleasepool {
+        NSMutableSet<NSString *> *set = [NSMutableSet set];
+        if (disabledApps) {
+            for (NSString *line in [[NSString stringWithUTF8String:disabledApps] componentsSeparatedByString:@"\n"]) {
+                if (line.length > 0) [set addObject:line];
+            }
+        }
+        [statusDisabledApps release];
+        statusDisabledApps = [set copy];
+        statusTodoEnabled = todoEnabled;
+        statusTodoMode = todoMode;
+        statusHasConfig = hasConfig;
+    }
+}
+
+// rg_status_take returns 1 and writes the oldest queued click, with its bundle
+// identifier (empty when the menu named none), or returns 0 when none is queued.
+int rg_status_take(int *tag, char *bundleID, int bundleIDLen) {
+    if (!tag || !bundleID || bundleIDLen < 1 || statusQueueCount == 0) { return 0; }
+    RGStatusClick click = statusQueue[statusQueueHead];
+    statusQueueHead = (statusQueueHead + 1) % RG_STATUS_QUEUE_CAPACITY;
+    statusQueueCount--;
+    *tag = click.tag;
+    snprintf(bundleID, bundleIDLen, "%s", click.bundleID);
+    return 1;
 }

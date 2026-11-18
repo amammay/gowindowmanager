@@ -198,6 +198,22 @@ Drag snapping does not act on a gesture that starts on a display where the focus
 
 Not yet: the blur, animation and fade of the preview outline, the Mission Control special case (`missionControlDragging`), the Stage Manager allowance (`stageSize`), and reading the window the event targets (the window is found under the pointer).
 
+## Menu bar
+
+`rectanglego listen [--config settings.json] --menu-bar` adds a status item to the menu bar while the listener runs. It is opt-in: without the flag the listener is unchanged, and upstream's `hideMenubarIcon` preference is not read. The menu has these items:
+
+- **Ignore *App*** toggles the frontmost application in `disabledApps`, as upstream's ignore item does. It is checked while that application is listed. The item is hidden when no frontmost application has a bundle identifier.
+- **Enable Todo Mode** toggles Todo mode for this session only, as the toggle shortcut does. It is checked while Todo mode is on.
+- **Use *App* as Todo App** sets `todoApplication` to the application named when the menu opened, then runs the Todo reflow when Todo mode is on.
+- **Reflow Todo** runs the Todo reflow.
+- **Quit rectanglego** ends the listener.
+
+The Todo items appear only when `todo` is on. Ignore and Use as Todo App write the `--config` file and then apply it as SIGHUP does, so both are disabled without `--config`. The file is written atomically, and a change that fails to validate is not applied.
+
+The menu is tracked by macOS while it is open, and the listener loop waits until it closes. A click is queued and runs on the listener's next loop iteration, so a Todo or ignore change takes effect after the menu closes.
+
+Not yet: the window-action menu, the settings window, launch at login, `hideMenubarIcon`, and the accessibility onboarding.
+
 ## Importing and exporting a Rectangle configuration
 
 ### Importing

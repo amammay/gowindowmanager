@@ -111,7 +111,7 @@ func TestRectangleExportGoldenStdout(t *testing.T) {
 		t.Fatalf("export must not run action %q", action)
 		return nil
 	}
-	noListen := func(context.Context, listenerConfig, *listenerReload, func(error)) error {
+	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		t.Fatal("export must not start the listener")
 		return nil
 	}
@@ -778,7 +778,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 		t.Fatalf("export must not run action %q", action)
 		return nil
 	}
-	noListen := func(context.Context, listenerConfig, *listenerReload, func(error)) error {
+	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		t.Fatal("export must not start the listener")
 		return nil
 	}

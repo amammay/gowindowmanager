@@ -78,6 +78,19 @@ func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {
 	return titleBarHit{}, errors.New("title bar double-click requires macOS with cgo enabled")
 }
 
+// unavailableMenuBar reports that the menu bar status item needs the native
+// AppKit bridge, which is absent without macOS and cgo.
+type unavailableMenuBar struct{}
+
+func newMenuBarNative() menuBarNative { return unavailableMenuBar{} }
+
+func (unavailableMenuBar) Start() error {
+	return errors.New("menu bar status item requires macOS with cgo enabled")
+}
+func (unavailableMenuBar) Stop()                      {}
+func (unavailableMenuBar) SetState(menuBarState)      {}
+func (unavailableMenuBar) Take() (menuBarClick, bool) { return menuBarClick{}, false }
+
 // unavailableGreenButton reports that the green button override needs the
 // native tap, so the listener never consumes a click.
 type unavailableGreenButton struct{}

@@ -70,6 +70,52 @@ func runListener(ctx context.Context, source hotkeySource, action func(Shortcut)
 	return runListenerWithPoll(ctx, source, action, report, nil, reloadOptions...)
 }
 
+// runListenerReload applies the configuration file as a SIGHUP does: it loads the
+// file, replaces the shortcut registration transactionally, and then calls
+// reload.apply. The SIGHUP path and the menu bar both use it, so they behave the
+// same. A recoverable failure is reported and the previous configuration stays in
+// effect. The result is stop=true when ctx was canceled during the load, which
+// applies nothing, and a non-nil error only for a fatal registration failure,
+// which stops the listener.
+func runListenerReload(ctx context.Context, source hotkeySource, reload *listenerReload, report func(error)) (stop bool, fatal error) {
+	if reload.load == nil {
+		report(fmt.Errorf("shortcut reload is unavailable without a configuration file"))
+		return false, nil
+	}
+	nextConfig, err := reload.load()
+	if ctx.Err() != nil {
+		return true, nil
+	}
+	if err != nil {
+		report(fmt.Errorf("reload settings: %w", err))
+		return false, nil
+	}
+	registrar, ok := source.(shortcutRegistrar)
+	if !ok {
+		report(fmt.Errorf("shortcut source does not support reconfiguration"))
+		return false, nil
+	}
+	var replaceErr error
+	if reload.replace != nil {
+		replaceErr = reload.replace(nextConfig)
+	} else {
+		replaceErr = replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts)
+	}
+	if replaceErr != nil {
+		var fatalErr *fatalShortcutReloadError
+		if errors.As(replaceErr, &fatalErr) {
+			return false, replaceErr
+		}
+		report(replaceErr)
+		return false, nil
+	}
+	reload.config = nextConfig
+	if reload.apply != nil {
+		reload.apply(nextConfig)
+	}
+	return false, nil
+}
+
 // runListenerWithPoll is runListener with an optional poll, called once per
 // loop iteration after the shortcut source has waited, so that other native
 // event sources (the title bar double-click tap) are serviced at the same rate.
@@ -99,40 +145,12 @@ func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(S
 					reload.signals = nil
 					continue
 				}
-				if reload.load == nil {
-					report(fmt.Errorf("shortcut reload is unavailable without a configuration file"))
-					continue
-				}
-				nextConfig, err := reload.load()
-				if ctx.Err() != nil {
-					return nil
-				}
+				stop, err := runListenerReload(ctx, source, reload, report)
 				if err != nil {
-					report(fmt.Errorf("reload settings: %w", err))
-					continue
+					return err
 				}
-				registrar, ok := source.(shortcutRegistrar)
-				if !ok {
-					report(fmt.Errorf("shortcut source does not support reconfiguration"))
-					continue
-				}
-				var replaceErr error
-				if reload.replace != nil {
-					replaceErr = reload.replace(nextConfig)
-				} else {
-					replaceErr = replaceShortcutBindings(registrar, reload.config.Shortcuts, nextConfig.Shortcuts)
-				}
-				if replaceErr != nil {
-					var fatal *fatalShortcutReloadError
-					if errors.As(replaceErr, &fatal) {
-						return replaceErr
-					}
-					report(replaceErr)
-					continue
-				}
-				reload.config = nextConfig
-				if reload.apply != nil {
-					reload.apply(nextConfig)
+				if stop {
+					return nil
 				}
 			default:
 			}
