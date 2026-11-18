@@ -1,0 +1,296 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+)
+
+// fakeDisplayClock is the injected clock. Tests advance it themselves.
+type fakeDisplayClock struct{ t time.Time }
+
+func (c *fakeDisplayClock) now() time.Time { return c.t }
+
+// fakeDisplaySource is the injected displays function. It counts its calls.
+type fakeDisplaySource struct {
+	layout []Display
+	err    error
+	calls  int
+}
+
+func (f *fakeDisplaySource) read() ([]Display, int, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, 0, f.err
+	}
+	return append([]Display(nil), f.layout...), 0, nil
+}
+
+var (
+	todoLayoutB = []Display{{Frame: Rect{0, 0, 1200, 800}, Visible: Rect{0, 0, 1200, 800}}}
+	todoLayoutC = []Display{{Frame: Rect{0, 0, 1200, 800}, Visible: Rect{0, 20, 1200, 780}}}
+)
+
+const todoDisplayTick = 100 * time.Millisecond
+
+// todoDisplayTestRig is a Todo session whose display layout is fakeDisplaySource.
+// The Todo window sits on the single display of todoOneDisplay.
+type todoDisplayTestRig struct {
+	rig    *todoTestRig
+	clock  *fakeDisplayClock
+	src    *fakeDisplaySource
+	reflow *todoDisplayReflow
+	logs   []string
+}
+
+func newTodoDisplayTestRig(settings SettingsSnapshot) *todoDisplayTestRig {
+	todo := newTodoTestWindow("todo", Rect{600, 0, 400, 800})
+	rig := newTodoTestRig(settings, todoOneDisplay, 0, todo)
+	d := &todoDisplayTestRig{
+		rig:   rig,
+		clock: &fakeDisplayClock{t: time.Unix(1000, 0)},
+		src:   &fakeDisplaySource{layout: todoOneDisplay},
+	}
+	rig.s.displays = d.src.read
+	d.reflow = newTodoDisplayReflow(rig.s, d.src.read, d.clock.now, func(format string, args ...any) {
+		d.logs = append(d.logs, fmt.Sprintf(format, args...))
+	})
+	return d
+}
+
+// step advances the clock by n polling ticks, polling after each.
+func (d *todoDisplayTestRig) step(n int) {
+	for range n {
+		d.clock.t = d.clock.t.Add(todoDisplayTick)
+		d.reflow.Poll()
+	}
+}
+
+// stepUntilChanging polls until a notification starts the settle timer.
+func (d *todoDisplayTestRig) stepUntilChanging(t *testing.T) {
+	t.Helper()
+	for range 20 {
+		if d.reflow.changing {
+			return
+		}
+		d.step(1)
+	}
+	t.Fatal("no notification was sampled")
+}
+
+// reflows returns the Todo reflows run so far. Each reflow lists the Todo
+// application's windows once, and nothing else in these tests does.
+func (d *todoDisplayTestRig) reflows() int { return d.rig.native.listCalls }
+
+func TestTodoDisplayReflowNoChangeNoReflow(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	d.step(100)
+	if d.reflows() != 0 {
+		t.Fatalf("reflowed %d times without a layout change", d.reflows())
+	}
+}
+
+func TestTodoDisplayReflowSingleChangeReflowsOnceAfterSettle(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	d.src.layout = todoLayoutB
+	d.stepUntilChanging(t)
+	changedAt := d.reflow.lastChange
+
+	d.step(8) // 800 ms after the notification
+	if d.reflows() != 0 {
+		t.Fatalf("reflowed before the settle delay")
+	}
+	d.step(2) // 1000 ms after the notification
+	if got := d.clock.t.Sub(changedAt); got != todoDisplaySettleDelay {
+		t.Fatalf("test stepping is off: %v after the notification", got)
+	}
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after the settle delay; want 1", d.reflows())
+	}
+	d.step(50)
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after more quiet time; want 1", d.reflows())
+	}
+	if raises := d.rig.todo.raises; raises != 0 {
+		t.Errorf("reflow raised the Todo window %d times; want 0 (bringToFront=false)", raises)
+	}
+	if len(d.rig.todo.state.applied) == 0 {
+		t.Error("reflow did not place the Todo window")
+	}
+	if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
+		t.Errorf("lastLayout = %v; want the new layout", d.reflow.lastLayout)
+	}
+}
+
+func TestTodoDisplayReflowBurstReflowsOnceAfterLastChange(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	// Changes every 300 ms, each seen by a sample, so the settle timer keeps
+	// restarting for the whole burst.
+	for i := range 10 {
+		if i%2 == 0 {
+			d.src.layout = todoLayoutB
+		} else {
+			d.src.layout = todoLayoutC
+		}
+		d.step(3)
+		if d.reflows() != 0 {
+			t.Fatalf("reflowed during a burst after %d changes", i+1)
+		}
+	}
+	// Back to the original layout: still a change, seen by a sample.
+	d.src.layout = todoOneDisplay
+	d.step(3)
+	lastChange := d.reflow.lastChange
+	d.step(8)
+	if d.reflows() != 0 {
+		t.Fatalf("reflowed before the settle delay after the burst")
+	}
+	d.step(2)
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after the burst settled; want 1", d.reflows())
+	}
+	if got := d.clock.t.Sub(lastChange); got != todoDisplaySettleDelay {
+		t.Fatalf("settled %v after the last notification; want %v", got, todoDisplaySettleDelay)
+	}
+	d.step(50)
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after more quiet time; want 1", d.reflows())
+	}
+}
+
+func TestTodoDisplayReflowRevertBeforeSettleStillReflows(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	d.src.layout = todoLayoutB
+	d.stepUntilChanging(t)
+	first := d.reflow.lastChange
+
+	d.src.layout = todoOneDisplay
+	for range 20 {
+		d.step(1)
+		if d.reflow.lastChange != first {
+			break
+		}
+	}
+	if d.reflow.lastChange == first {
+		t.Fatal("the reverting change was not sampled")
+	}
+	if !d.reflow.layoutChanged {
+		t.Fatal("layoutChanged is clear after a change that was seen")
+	}
+	if !slices.Equal(d.reflow.lastSample, d.reflow.lastLayout) {
+		t.Fatal("test expects the latest sample to match the original layout")
+	}
+	d.step(10)
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after a change that reverted; want 1", d.reflows())
+	}
+}
+
+func TestTodoDisplayReflowTodoOffUpdatesLastLayoutWithoutReflow(t *testing.T) {
+	cases := map[string]func(s *actionSession){
+		"todo off":     func(s *actionSession) { s.todoEnabled = false },
+		"todoMode off": func(s *actionSession) { s.todoModeOn = false },
+		"no todo app":  func(s *actionSession) { s.todoApplication = "" },
+	}
+	for name, disable := range cases {
+		t.Run(name, func(t *testing.T) {
+			d := newTodoDisplayTestRig(todoTestSettings())
+			disable(d.rig.s)
+			d.src.layout = todoLayoutB
+			d.stepUntilChanging(t)
+			d.step(15)
+			if d.reflows() != 0 {
+				t.Fatalf("reflowed %d times with Todo inactive", d.reflows())
+			}
+			if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
+				t.Fatalf("lastLayout = %v; want the new layout recorded", d.reflow.lastLayout)
+			}
+			if d.reflow.layoutChanged {
+				t.Error("layoutChanged still set after the settle")
+			}
+		})
+	}
+}
+
+func TestTodoDisplayReflowTurningTodoOnDoesNotReflowFromStaleLayout(t *testing.T) {
+	settings := todoTestSettings()
+	settings.TodoMode = false
+	d := newTodoDisplayTestRig(settings)
+	d.src.layout = todoLayoutB
+	d.stepUntilChanging(t)
+	d.step(15)
+	d.rig.s.todoModeOn = true
+	d.step(50)
+	if d.reflows() != 0 {
+		t.Fatalf("turning Todo mode on reflowed %d times from a stale layout", d.reflows())
+	}
+}
+
+func TestTodoDisplayReflowDisplaysErrorNoReflowLogsOncePerMessage(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	d.src.err = errors.New("no screens")
+	d.src.layout = todoLayoutB
+	d.step(50)
+	d.src.err = errors.New("other failure")
+	d.step(50)
+	d.src.err = errors.New("no screens")
+	d.step(50)
+	if d.reflows() != 0 {
+		t.Fatalf("reflowed %d times while displays failed", d.reflows())
+	}
+	if len(d.logs) != 2 {
+		t.Fatalf("logged %d times for two distinct messages; want 2: %v", len(d.logs), d.logs)
+	}
+	// Recovery sees the new layout as a change against the layout last recorded.
+	d.src.err = nil
+	d.stepUntilChanging(t)
+	d.step(15)
+	if d.reflows() != 1 {
+		t.Fatalf("reflows = %d after recovery; want 1", d.reflows())
+	}
+}
+
+func TestTodoDisplayReflowPrimesAfterConstructionError(t *testing.T) {
+	todo := newTodoTestWindow("todo", Rect{600, 0, 400, 800})
+	rig := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
+	src := &fakeDisplaySource{err: errors.New("not yet")}
+	rig.s.displays = src.read
+	clock := &fakeDisplayClock{t: time.Unix(1000, 0)}
+	r := newTodoDisplayReflow(rig.s, src.read, clock.now, nil)
+	src.err = nil
+	src.layout = todoLayoutB
+	for range 30 {
+		clock.t = clock.t.Add(todoDisplayTick)
+		r.Poll()
+	}
+	if rig.native.listCalls != 0 {
+		t.Fatalf("reflowed %d times on the first successful read", rig.native.listCalls)
+	}
+}
+
+func TestTodoDisplayReflowSampleIntervalRespected(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	before := d.src.calls
+	// 10 ms polls for one second: samples at 250, 500, 750 and 1000 ms.
+	for range 100 {
+		d.clock.t = d.clock.t.Add(10 * time.Millisecond)
+		d.reflow.Poll()
+	}
+	if got := d.src.calls - before; got != 4 {
+		t.Fatalf("displays() called %d times in 1 s of polls; want 4 at a 250 ms interval", got)
+	}
+}
+
+func slicesEqualDisplayLayout(got todoDisplayLayout, want []Display) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i, d := range want {
+		if got[i].Frame != d.Frame || got[i].Visible != d.Visible {
+			return false
+		}
+	}
+	return true
+}

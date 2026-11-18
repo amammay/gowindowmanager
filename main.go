@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const usage = `rectanglego <action>
@@ -257,10 +258,14 @@ func main() {
 				}
 			}
 		}
+		// Samples the display layout whether or not Todo mode is on, so the
+		// reflow never runs from a layout recorded while Todo was off.
+		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
 		poll := func() {
 			titleBar.Poll()
 			greenButton.Poll()
 			newWindow.Poll()
+			todoDisplays.Poll()
 		}
 		todo := newTodoHotkeys(session, config)
 		source := newHotkeySource(todo.registered)
