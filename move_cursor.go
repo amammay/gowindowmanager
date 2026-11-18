@@ -20,6 +20,11 @@ func cursorWarpPoint(before, after Rect, ds []Display, primary int, keyboard, mo
 // applied, when the settings call for it. A failed warp is ignored, and nothing
 // happens without a warp function. The display list is loaded only when the
 // caller did not already have one, which happens for restores.
+//
+// The Todo sidebar reservation is not applied to a display list loaded here,
+// and needs no window: cursorWarpPoint decides by BestDisplay, which reads only
+// each display's Frame, and the reservation changes only the usable Visible
+// frame. The reserved area therefore never changes whether the cursor warps.
 func (s *actionSession) warpCursorAfter(before, after Rect, ds []Display, primary int, keyboard bool) {
 	if s.warpCursor == nil || (!(keyboard && s.moveCursor) && !s.moveCursorAcrossDisplays) {
 		return

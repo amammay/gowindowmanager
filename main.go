@@ -70,17 +70,26 @@ func parseCommand(args []string) (string, string, bool, error) {
 
 func performAction(action string, settings SettingsSnapshot) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
-		// One-shot runs have no earlier stage, so no grid state is retained.
-		grid := gridTilingOptions{rowsLimit: settings.TileRowsMaxWindows, columnsLimit: settings.TileColumnsMaxWindows}
-		return performMultiWindowActionWithGrid(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings), func() (historyWindow, error) { return openFocused() }, displays, nil, grid)
+		return performMultiWindowOneShot(action, settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
-		return performStackCycleOneShot(d.direction == "forward", settings, func() (historyWindow, error) { return openFocused() }, newStackCycleNative())
+		return performStackCycleOneShotWithTodo(d.direction == "forward", settings, func() (historyWindow, error) { return openFocused() }, newStackCycleNative(), newTodoNative())
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
 		return performTodoOneShot(settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
 	}
-	return performOneShotAction(action, settings, func() (historyWindow, error) { return openFocused() }, displays)
+	return performOneShotActionWithTodo(action, settings, func() (historyWindow, error) { return openFocused() }, displays, cursorLocation, warpCursor, newTodoNative())
+}
+
+// performMultiWindowOneShot runs a multi-window action as a one-shot command. A
+// fresh session has no earlier stage, so no grid state or Todo window is
+// remembered, and the Todo window is found again by the lookup.
+func performMultiWindowOneShot(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), todo todoNative) error {
+	session := newActionSession(settings)
+	session.open = open
+	session.displays = getDisplays
+	session.todoNative = todo
+	return session.arrangeMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings))
 }
 
 func performOneShotAction(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
@@ -96,8 +105,16 @@ func performOneShotActionWithCursor(action string, settings SettingsSnapshot, op
 
 // performOneShotActionWithWarp is performOneShotActionWithCursor with the cursor
 // warp supplied as well. Only moveCursorAcrossDisplays can warp here, since a
-// one-shot command is not a keyboard-shortcut source.
+// one-shot command is not a keyboard-shortcut source. It has no Todo source, so
+// the Todo sidebar is not reserved.
 func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool) error {
+	return performOneShotActionWithTodo(action, settings, open, getDisplays, cursor, warp, nil)
+}
+
+// performOneShotActionWithTodo is performOneShotActionWithWarp with the Todo
+// source supplied. The Todo sidebar is reserved on its display, unless the
+// focused window is the Todo window itself. A nil source reserves nothing.
+func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
@@ -116,10 +133,13 @@ func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open
 	if err != nil {
 		return err
 	}
-	ds = applyScreenEdgeGaps(ds, primary, screenEdgeGapsFromSettings(settings))
 	session := newActionSession(settings)
 	session.cursorLocation = cursor
 	session.warpCursor = warp
+	session.todoNative = todo
+	gaps := screenEdgeGapsFromSettings(settings)
+	gaps.Todo = session.todoReservationFor(ds, primary, window)
+	ds = applyScreenEdgeGaps(ds, primary, gaps)
 	session.resolveCursorDisplay(ds)
 	before := window.Frame()
 	target, err := session.staticPlacement(before, ds, primary, action)

@@ -266,8 +266,26 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 // arrangeMultiWindow runs a multi-window action for the listener. Successful
 // placements clear repeat state as batch placements do, and tile-rows and
 // tile-columns advance the retained stage of the focused display.
+//
+// The Todo sidebar, when reserved, is filled into the gaps here, since the
+// reservation depends on the loaded displays. A multi-window action acts on many
+// windows, so no window is exempt from the reservation (actedOn is nil). The
+// Todo window is excluded from the candidates whenever the todo setting is on.
 func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps) error {
-	return performMultiWindowActionWithGrid(action, disabledApps, cascadeDelta, gaps, s.open, s.displays, s.recordBatchPlacement, s.gridOptions())
+	getDisplays := s.displays
+	var exclude windowExclusion
+	gaps.Todo = todoReservation{}
+	if s.displays != nil {
+		ds, primary, err := s.displays()
+		getDisplays = func() ([]Display, int, error) { return ds, primary, err }
+		if err == nil {
+			if info, ok := s.todoWindowInfoFor(); ok {
+				gaps.Todo = s.todoReservationOn(info, ds, primary, nil)
+				exclude = excludeTodoWindow(s.todoNative, info.id)
+			}
+		}
+	}
+	return performMultiWindowActionExcluding(action, disabledApps, cascadeDelta, gaps, s.open, getDisplays, s.recordBatchPlacement, s.gridOptions(), exclude)
 }
 
 // gridOptions returns the grid limits and the session's retained stage map,
@@ -550,7 +568,10 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			}
 			return err
 		}
-		ds = applyScreenEdgeGaps(ds, primary, s.edgeGaps)
+		// The Todo sidebar is reserved on its display unless w is the Todo window.
+		gaps := s.edgeGaps
+		gaps.Todo = s.todoReservationFor(ds, primary, w)
+		ds = applyScreenEdgeGaps(ds, primary, gaps)
 		s.resolveCursorDisplay(ds)
 		if len(ds) == 0 {
 			if idx < 0 {

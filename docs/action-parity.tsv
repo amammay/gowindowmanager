@@ -51,7 +51,7 @@ bottom-left-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowm
 bottom-center-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-right-sixth	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 specified	partial	placement with configured size in listener only; one-shot uses defaults; app constraints and gaps open ([#5](https://github.com/amammay/gowindowmanager/issues/5))
-reverse-all	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display mirrored horizontally within the gap-adjusted visible frame, sizes and Y kept, unclamped; no Todo-window exclusion
+reverse-all	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display mirrored horizontally within the gap-adjusted visible frame, sizes and Y kept, unclamped; Todo window excluded while todo is on
 top-left-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 top-right-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
 bottom-left-third	partial	grid/repeat ([#4](https://github.com/amammay/gowindowmanager/issues/4))
@@ -127,8 +127,8 @@ tile-all	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); al
 tile-rows	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display in spatial order (minY then minX, stable), GridTiling stages up to tileRowsMaxWindows with listener-held per-display stage state, clamps learned from achieved frames, integer points not backing pixels, no minimum-size or resizability reading, no Space filtering, combinedDisplayMode takes windows from every display when the displays are combined, 2-point tolerance when recognising a repeat
 tile-columns	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display in spatial order (minX then minY, stable), GridTiling stages up to tileColumnsMaxWindows with listener-held per-display stage state, clamps learned from achieved frames, integer points not backing pixels, no minimum-size or resizability reading, no Space filtering, combinedDisplayMode takes windows from every display when the displays are combined, 2-point tolerance when recognising a repeat
 cascade-all	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); all regular apps' windows on focused display, pid-descending order with AX order kept per app, own sizes at cascadeAllDeltaSize offsets, unclamped, AXRaise per window without app activation
-left-todo	partial	[#15](https://github.com/amammay/gowindowmanager/issues/15); reflow: Todo window to the configured side's sidebar strip, other windows on its display shifted off it; reserved area not yet applied to other actions; no keepOnScreen correction
-right-todo	partial	[#15](https://github.com/amammay/gowindowmanager/issues/15); reflow: Todo window to the configured side's sidebar strip, other windows on its display shifted off it; reserved area not yet applied to other actions; no keepOnScreen correction
+left-todo	partial	[#15](https://github.com/amammay/gowindowmanager/issues/15); reflow: Todo window to the configured side's sidebar strip, other windows on its display shifted off it; no keepOnScreen correction
+right-todo	partial	[#15](https://github.com/amammay/gowindowmanager/issues/15); reflow: Todo window to the configured side's sidebar strip, other windows on its display shifted off it; no keepOnScreen correction
 cascade-active-app	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); focused-app windows on focused display, AX-order cascade, safe visible-bounds clamping
 tile-active-app	partial	[#11](https://github.com/amammay/gowindowmanager/issues/11); focused-app windows on focused display, AX-order layout, basic eligibility
 display-one	implemented	placement (PARITY.md §Evidence)
@@ -140,5 +140,5 @@ display-six	implemented	placement (PARITY.md §Evidence)
 display-seven	implemented	placement (PARITY.md §Evidence)
 display-eight	implemented	placement (PARITY.md §Evidence)
 display-nine	implemented	placement (PARITY.md §Evidence)
-cycle-stacked-windows	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; no Todo-window exclusion
-cycle-stacked-windows-backward	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; no Todo-window exclusion
+cycle-stacked-windows	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; Todo window excluded from the stack while todo is on
+cycle-stacked-windows-backward	partial	[#12](https://github.com/amammay/gowindowmanager/issues/12); focused window's stack among on-screen normal windows, upstream cascade/same-size rules and session ring; synchronous raise; Todo window excluded from the stack while todo is on

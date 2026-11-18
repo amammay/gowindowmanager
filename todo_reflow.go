@@ -190,6 +190,89 @@ func (s *actionSession) isTodoWindowID(w historyWindow) bool {
 	return err == nil && id == s.todoWindowID
 }
 
+// todoWindowInfo is the Todo window that a layout action works around: its
+// identifier and its frame at the time of the lookup.
+type todoWindowInfo struct {
+	id    stackWindowID
+	frame Rect
+}
+
+// todoWindowInfoFor looks up the Todo window for a layout action. It returns
+// false, which the action treats as no Todo window, when the todo setting is
+// off, no Todo application is set, the session has no Todo source, or the
+// lookup fails. A failed lookup never fails the action. Callers check todoMode
+// themselves, since the exclusions apply with todoMode off too.
+func (s *actionSession) todoWindowInfoFor() (todoWindowInfo, bool) {
+	if !s.todoEnabled || s.todoApplication == "" || s.todoNative == nil {
+		return todoWindowInfo{}, false
+	}
+	w, windows, err := s.findTodoWindow()
+	if err != nil {
+		return todoWindowInfo{}, false
+	}
+	defer closeHistoryWindows(windows)
+	return todoWindowInfo{id: s.todoWindowID, frame: w.Frame()}, true
+}
+
+// todoReservationFor returns the Todo sidebar reservation for a layout action
+// on actedOn over displays, the displays before any gap. It is inactive unless
+// Todo mode is on and the Todo window is found, and it is inactive when actedOn
+// is the Todo window itself, which may use the whole screen. actedOn may be nil
+// for an action that acts on many windows.
+func (s *actionSession) todoReservationFor(displays []Display, primary int, actedOn historyWindow) todoReservation {
+	if !s.todoEnabled || !s.todoModeOn || len(displays) == 0 {
+		return todoReservation{}
+	}
+	info, ok := s.todoWindowInfoFor()
+	if !ok {
+		return todoReservation{}
+	}
+	return s.todoReservationOn(info, displays, primary, actedOn)
+}
+
+// todoReservationOn is todoReservationFor with the Todo window already found.
+func (s *actionSession) todoReservationOn(info todoWindowInfo, displays []Display, primary int, actedOn historyWindow) todoReservation {
+	if !s.todoEnabled || !s.todoModeOn || len(displays) == 0 {
+		return todoReservation{}
+	}
+	if actedOn != nil && s.isTodoWindowID(actedOn) {
+		return todoReservation{}
+	}
+	return todoReservation{
+		Active:  true,
+		Display: BestDisplay(info.frame, displays, primary),
+		Width:   s.todoSidebarWidth,
+		Unit:    s.todoWidthUnit,
+		Side:    s.todoSidebarSide,
+	}
+}
+
+// excludeTodoWindow returns the exclusion of the Todo window with identifier
+// id, for multi-window candidates. native must be the session's Todo source.
+func excludeTodoWindow(native todoNative, id stackWindowID) windowExclusion {
+	return func(w historyWindow) bool {
+		wid, err := native.WindowID(w)
+		return err == nil && wid == id
+	}
+}
+
+// withoutTodoStackWindow drops the Todo window from a stack-cycle window list
+// when the Todo window is known, as upstream's StackCycleManager does whenever
+// the todo setting is on. Other lists are returned as they are.
+func (s *actionSession) withoutTodoStackWindow(windows []stackCycleWindow) []stackCycleWindow {
+	info, ok := s.todoWindowInfoFor()
+	if !ok {
+		return windows
+	}
+	kept := make([]stackCycleWindow, 0, len(windows))
+	for _, w := range windows {
+		if w.ID != info.id {
+			kept = append(kept, w)
+		}
+	}
+	return kept
+}
+
 // isOwnProcess reports whether w belongs to this process, which owns no window
 // the reflow should move.
 func isOwnProcess(w historyWindow) bool {
