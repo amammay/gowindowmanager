@@ -253,6 +253,7 @@
   "hapticFeedbackOnSnap": false,
   "showAllActionsInMenu": false,
   "showAdditionalSizesInMenu": false,
+  "launchOnLogin": true,
   "landscapeSnapAreas": {
     "bottom": {},
     "left": {

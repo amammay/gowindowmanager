@@ -7,7 +7,7 @@ import (
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
 // RectangleStatusItem). It is opt-in with listen --menu-bar. It lists the window
 // actions, as upstream's addWindowActionMenuItems does (see menu_actions.go), and
-// the ignore-app, Todo and quit items. The settings window, launch at login,
+// the ignore-app, Todo, launch at login and quit items. The settings window,
 // hideMenuBarIcon and upstream's authorization window are not ported. While
 // Accessibility access is missing, the status item shows the unauthorized menu
 // instead, see accessibility_onboarding.go.
@@ -20,6 +20,8 @@ import (
 //
 // Ignore and Use as Todo App write the --config file, and then reload the listener
 // through the same path as SIGHUP. Without --config both items are disabled.
+// Launch at Login writes launchOnLogin to the same file, installs or removes the
+// LaunchAgent (login_item.go), and reloads the same way.
 //
 // A window action runs through the session's Perform path with keyboard false: it
 // skips Mission Control suppression and the keyboard-only cursor move, as upstream's
@@ -33,8 +35,10 @@ const (
 	menuTagUseTodoApp      = 3
 	menuTagReflowTodo      = 4
 	menuTagQuit            = 5
+	menuTagLaunchAtLogin   = 6
 	menuTagSeparatorIgnore = 10
 	menuTagSeparatorTodo   = 11
+	menuTagSeparatorLogin  = 12
 )
 
 // Unauthorized menu tags, shared with native_darwin.m. The menu is shown while
@@ -56,12 +60,15 @@ type menuBarState struct {
 	// actions, which are hidden while the shortcuts are paused.
 	CombinedDisplay    bool
 	ShowKeyEquivalents bool
+	// LaunchAtLogin is true while the LaunchAgent is installed.
+	LaunchAtLogin bool
 }
 
 func (s menuBarState) equal(o menuBarState) bool {
 	return slices.Equal(s.DisabledApps, o.DisabledApps) && s.TodoEnabled == o.TodoEnabled &&
 		s.TodoMode == o.TodoMode && s.HasConfig == o.HasConfig &&
-		s.CombinedDisplay == o.CombinedDisplay && s.ShowKeyEquivalents == o.ShowKeyEquivalents
+		s.CombinedDisplay == o.CombinedDisplay && s.ShowKeyEquivalents == o.ShowKeyEquivalents &&
+		s.LaunchAtLogin == o.LaunchAtLogin
 }
 
 // menuBarClick is one clicked item. BundleID is the application the menu named when
@@ -96,9 +103,15 @@ type menuBarController struct {
 	// a configuration file. It returns only a fatal error.
 	reload func() error
 	// quit ends the listener.
-	quit    func()
-	logf    func(format string, args ...any)
-	started bool
+	quit func()
+	// loginItem installs and removes the LaunchAgent for Launch at Login. Nil when
+	// the home directory is unknown, which disables the item's effect.
+	loginItem *loginItemAgent
+	// launchAtLogin is whether the LaunchAgent was installed when the menu was last
+	// synced or toggled. It is not re-read on each poll.
+	launchAtLogin bool
+	logf          func(format string, args ...any)
+	started       bool
 	// entries is the menu last sent, and combinedDisplay is the combinedDisplayMode
 	// setting last synced. pushed is the state last sent, so an idle poll sends
 	// the state again only when it changed, such as when the shortcuts pause.
@@ -137,6 +150,7 @@ func (c *menuBarController) Sync(settings listenerConfig) {
 		return
 	}
 	c.combinedDisplay = settings.CombinedDisplayMode
+	c.refreshLaunchAtLogin()
 	entries := menuBarEntries(settings)
 	if !slices.Equal(entries, c.entries) {
 		c.native.SetMenu(entries)
@@ -174,6 +188,7 @@ func (c *menuBarController) state(disabledApps []string, todoEnabled bool) menuB
 		HasConfig:          c.configPath != "",
 		CombinedDisplay:    c.combinedDisplay,
 		ShowKeyEquivalents: showKeys,
+		LaunchAtLogin:      c.launchAtLogin,
 	}
 }
 
@@ -195,6 +210,8 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: "Use as Todo App"},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: "Reflow Todo"},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},
+		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorLogin},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
 	)
 }
@@ -240,6 +257,8 @@ func (c *menuBarController) handle(click menuBarClick) error {
 			return nil
 		}
 		return c.session.reflowTodo(true)
+	case menuTagLaunchAtLogin:
+		return c.toggleLaunchAtLogin()
 	case menuTagQuit:
 		if c.quit != nil {
 			c.quit()
@@ -298,6 +317,63 @@ func (c *menuBarController) useTodoApp(bundleID string) error {
 		return c.session.reflowTodo(true)
 	}
 	return nil
+}
+
+// toggleLaunchAtLogin turns Launch at Login on or off, as the item shows it. It
+// first writes launchOnLogin to the --config file, then installs or removes the
+// LaunchAgent for this listener's arguments, and then reloads the listener. The
+// state is read again afterwards, so a failed agent change is shown as it is. A
+// failed change leaves the file as written, and the next listener start installs
+// the agent again while the setting is on.
+func (c *menuBarController) toggleLaunchAtLogin() error {
+	if c.configPath == "" {
+		c.log("menu bar: Launch at Login needs --config so the change can be saved")
+		return nil
+	}
+	if c.loginItem == nil {
+		c.log("menu bar: Launch at Login unavailable: the home directory is unknown")
+		return nil
+	}
+	status, err := c.loginItem.Status()
+	if err != nil {
+		return err
+	}
+	enable := !status.Installed
+	if _, err := editSettingsFile(c.configPath, WriteSettingsFile, func(s *SettingsSnapshot) bool {
+		if s.LaunchOnLogin == enable {
+			return false
+		}
+		s.LaunchOnLogin = enable
+		return true
+	}); err != nil {
+		return err
+	}
+	var agentErr error
+	if enable {
+		_, agentErr = c.loginItem.Install(c.configPath, true)
+	} else {
+		_, agentErr = c.loginItem.Remove()
+	}
+	c.refreshLaunchAtLogin()
+	if err := c.reloadListener(); err != nil {
+		return err
+	}
+	return agentErr
+}
+
+// refreshLaunchAtLogin reads whether the LaunchAgent is installed. A status error
+// is logged and reads as not installed.
+func (c *menuBarController) refreshLaunchAtLogin() {
+	c.launchAtLogin = false
+	if c.loginItem == nil {
+		return
+	}
+	status, err := c.loginItem.Status()
+	if err != nil {
+		c.log("menu bar: %v", err)
+		return
+	}
+	c.launchAtLogin = status.Installed
 }
 
 func (c *menuBarController) reloadListener() error {

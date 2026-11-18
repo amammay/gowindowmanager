@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -462,8 +465,8 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 	if got := menu[len(menu)-1]; got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit rectanglego" {
 		t.Fatalf("the menu does not end with Quit: %+v", got)
 	}
-	if menu[len(menu)-2].Tag != menuTagSeparatorTodo || menu[len(menu)-3].Tag != menuTagReflowTodo {
-		t.Fatal("the fixed Todo items do not follow the window actions in order")
+	if menu[len(menu)-2].Tag != menuTagSeparatorLogin || menu[len(menu)-3].Tag != menuTagLaunchAtLogin || menu[len(menu)-4].Tag != menuTagSeparatorTodo || menu[len(menu)-5].Tag != menuTagReflowTodo {
+		t.Fatal("the fixed Todo and Launch at Login items do not follow the window actions in order")
 	}
 
 	r.c.Sync(menuTestSettings())
@@ -593,5 +596,103 @@ func TestMenuBarSyncWithoutStartSendsNothing(t *testing.T) {
 	c.Sync(menuTestSettings())
 	if len(native.menus) != 0 {
 		t.Fatalf("menus=%d", len(native.menus))
+	}
+}
+
+// attachLoginItem gives the rig a LaunchAgent over temporary directories and
+// syncs the menu, so the state reflects the agent.
+func attachLoginItem(t *testing.T, r *menuRig, settings SettingsSnapshot) *loginItemAgent {
+	t.Helper()
+	agent, _ := newTestLoginItemAgent(t)
+	r.c.loginItem = agent
+	r.c.Sync(settings)
+	return agent
+}
+
+func TestMenuBarLaunchAtLoginItemPlacedBeforeQuit(t *testing.T) {
+	r := newMenuRig(t, true, menuTestSettings())
+	menu := r.native.menus[0]
+	n := len(menu)
+	if menu[n-1].Tag != menuTagQuit || menu[n-2].Tag != menuTagSeparatorLogin || menu[n-3].Tag != menuTagLaunchAtLogin {
+		t.Fatalf("the menu does not end with Launch at Login, a separator and Quit: %+v", menu[n-3:])
+	}
+	if item := menu[n-3]; item.Kind != menuEntryItem || item.Title != "Launch at Login" || item.Disabled {
+		t.Fatalf("Launch at Login entry = %+v", item)
+	}
+}
+
+func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
+	r := newMenuRig(t, true, menuTestSettings())
+	agent := attachLoginItem(t, r, menuTestSettings())
+	if r.lastState(t).LaunchAtLogin {
+		t.Fatal("state shows Launch at Login on before the agent exists")
+	}
+
+	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !r.fileSettings(t).LaunchOnLogin {
+		t.Fatal("launchOnLogin not written by the first toggle")
+	}
+	status, err := agent.Status()
+	if err != nil || !status.Installed {
+		t.Fatalf("agent after toggle on: status=%+v err=%v", status, err)
+	}
+	if !r.lastState(t).LaunchAtLogin || r.reloads != 1 {
+		t.Fatalf("after toggle on: state=%+v reloads=%d", r.lastState(t), r.reloads)
+	}
+
+	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r.fileSettings(t).LaunchOnLogin {
+		t.Fatal("launchOnLogin still set after the second toggle")
+	}
+	if _, err := os.Stat(agent.plistPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("second toggle left the agent: %v", err)
+	}
+	if r.lastState(t).LaunchAtLogin || r.reloads != 2 {
+		t.Fatalf("after toggle off: state=%+v reloads=%d", r.lastState(t), r.reloads)
+	}
+}
+
+func TestMenuBarLaunchAtLoginStateFollowsInstalledAgentAtSync(t *testing.T) {
+	r := newMenuRig(t, true, menuTestSettings())
+	agent := attachLoginItem(t, r, menuTestSettings())
+	if _, err := agent.Install(r.path, true); err != nil {
+		t.Fatal(err)
+	}
+	r.c.Sync(menuTestSettings())
+	if !r.lastState(t).LaunchAtLogin {
+		t.Fatalf("state after Sync with an installed agent = %+v", r.lastState(t))
+	}
+}
+
+func TestMenuBarLaunchAtLoginRefusedWithoutConfig(t *testing.T) {
+	r := newMenuRig(t, false, menuTestSettings())
+	agent := attachLoginItem(t, r, menuTestSettings())
+	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(agent.plistPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("refused toggle installed the agent: %v", err)
+	}
+	if r.reloads != 0 || !slices.ContainsFunc(r.logs, func(s string) bool { return strings.Contains(s, "needs --config") }) {
+		t.Fatalf("refused toggle reloads=%d logs=%v", r.reloads, r.logs)
+	}
+}
+
+func TestMenuBarLaunchAtLoginAgentFailureIsReturnedAfterReload(t *testing.T) {
+	r := newMenuRig(t, true, menuTestSettings())
+	agent := attachLoginItem(t, r, menuTestSettings())
+	agent.executable = func() (string, error) { return "", errors.New("no running binary") }
+	if err := r.click(menuTagLaunchAtLogin, ""); err == nil || !strings.Contains(err.Error(), "no running binary") {
+		t.Fatalf("click error = %v; want the agent failure", err)
+	}
+	if !r.fileSettings(t).LaunchOnLogin {
+		t.Fatal("the setting was not written before the agent failed")
+	}
+	if r.reloads != 1 || r.lastState(t).LaunchAtLogin {
+		t.Fatalf("after failed install: reloads=%d state=%+v", r.reloads, r.lastState(t))
 	}
 }

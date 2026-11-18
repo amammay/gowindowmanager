@@ -112,6 +112,9 @@
     "landscapeSnapAreas": {
       "string": "[2,{\"action\":11},4,{\"compound\":-2},5,{\"compound\":-3},7,{}]"
     },
+    "launchOnLogin": {
+      "bool": false
+    },
     "minimumWindowHeight": {
       "double": 0.3
     },

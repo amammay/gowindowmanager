@@ -367,7 +367,7 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 func (darwinMenuBar) SetState(state menuBarState) {
 	disabled := C.CString(strings.Join(state.DisabledApps, "\n"))
 	defer C.free(unsafe.Pointer(disabled))
-	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents))
+	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents), C.bool(state.LaunchAtLogin))
 }
 
 func (darwinMenuBar) Take() (menuBarClick, bool) {

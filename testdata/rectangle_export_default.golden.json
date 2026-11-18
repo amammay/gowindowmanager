@@ -106,6 +106,9 @@
     "ignoredSnapAreas": {
       "int": 0
     },
+    "launchOnLogin": {
+      "bool": false
+    },
     "minimumWindowHeight": {
       "double": 0.25
     },

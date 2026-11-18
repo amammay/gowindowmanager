@@ -103,6 +103,7 @@ type versionedSettingsDocument struct {
 	HapticFeedbackOnSnap             bool                    `json:"hapticFeedbackOnSnap"`
 	ShowAllActionsInMenu             bool                    `json:"showAllActionsInMenu"`
 	ShowAdditionalSizesInMenu        bool                    `json:"showAdditionalSizesInMenu"`
+	LaunchOnLogin                    bool                    `json:"launchOnLogin"`
 	// The snap-area maps are omitted when unconfigured. A configured empty map is
 	// written as {}, which Go's omitempty would drop, so they are raw JSON.
 	LandscapeSnapAreas   json.RawMessage `json:"landscapeSnapAreas,omitempty"`
@@ -220,6 +221,7 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 		HapticFeedbackOnSnap:             valid.HapticFeedbackOnSnap,
 		ShowAllActionsInMenu:             valid.ShowAllActionsInMenu,
 		ShowAdditionalSizesInMenu:        valid.ShowAdditionalSizesInMenu,
+		LaunchOnLogin:                    valid.LaunchOnLogin,
 		LandscapeSnapAreas:               landscapeSnapAreas,
 		PortraitSnapAreas:                portraitSnapAreas,
 		FootprintAlpha:                   valid.FootprintAlpha,

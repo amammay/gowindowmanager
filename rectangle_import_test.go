@@ -109,6 +109,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "defaults.disabledApps", `imported as ["com.example.app"]`},
 		{importNoteImported, "defaults.gapSize", "imported as 10"},
 		{importNoteImported, "defaults.ignoreMenuBar", "imported as true"},
+		{importNoteImported, "defaults.launchOnLogin", "imported as true"},
 		{importNoteImported, "defaults.landscapeSnapAreas", `imported as {"bottom":{},"left":{"compound":"left-top-bottom-half"},"top":{"action":"maximize"}}`},
 		{importNoteImported, "defaults.minimumWindowHeight", "imported as 0.2"},
 		{importNoteImported, "defaults.minimumWindowWidth", "imported as 0.3"},
@@ -147,7 +148,6 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteUnsupported, "defaults.hideMenubarIcon", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.installVersion", "no equivalent in this project"},
 		{importNoteUnsupported, "defaults.lastVersion", "no equivalent in this project"},
-		{importNoteUnsupported, "defaults.launchOnLogin", "no equivalent in this project"},
 		{importNoteImported, "defaults.tileColumnsMaxWindows", "imported as 4"},
 		{importNoteImported, "defaults.tileRowsMaxWindows", "imported as 2"},
 		{importNoteImported, "shortcuts.Control+Option+Command+C", "imported as tile-columns"},
@@ -746,7 +746,7 @@ func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 	lines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
 	for _, want := range []string{
 		"imported: defaults.gapSize: imported as 10",
-		"unsupported: defaults.launchOnLogin: no equivalent in this project",
+		"imported: defaults.launchOnLogin: imported as true",
 		"warning: shortcuts.lastThird: ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command",
 	} {
 		if !contains(lines, want) {
