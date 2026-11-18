@@ -240,7 +240,30 @@ type SettingsSnapshot struct {
 	// window's size, as upstream's stackSameSizeOnly. It is versioned-only and
 	// disabled unless set to true.
 	StackSameSizeOnly bool `json:"stackSameSizeOnly"`
+	// Todo enables the Todo feature, as upstream's todo OptionalBoolDefault
+	// does: upstream reads only an explicit true as enabled, so the default is
+	// false. It is versioned-only.
+	Todo bool `json:"todo"`
+	// TodoMode turns on Todo mode, which keeps the Todo application's window on
+	// one edge of its display. It is versioned-only and disabled by default.
+	TodoMode bool `json:"todoMode"`
+	// TodoApplication is the bundle identifier of the Todo application, or ""
+	// for none. A non-empty value must be a bundle identifier by the same rules
+	// as the other bundle identifier lists. It is versioned-only.
+	TodoApplication string `json:"todoApplication"`
+	// TodoSidebarWidth is the width of the Todo sidebar in TodoSidebarWidthUnit,
+	// as upstream's todoSidebarWidth. It defaults to 400; negative and
+	// non-finite values are rejected. It is versioned-only.
+	TodoSidebarWidth float64 `json:"todoSidebarWidth"`
+	// TodoSidebarWidthUnit and TodoSidebarSide are upstream's
+	// todoSidebarWidthUnit and todoSidebarSide enums. Their values are listed on
+	// the types in todo_plan.go; both are versioned-only.
+	TodoSidebarWidthUnit todoWidthUnit `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide      todoSide      `json:"todoSidebarSide"`
 }
+
+// defaultTodoSidebarWidth is upstream's todoSidebarWidth default, in pixels.
+const defaultTodoSidebarWidth = 400
 
 // DefaultSettings is the single source of defaults for legacy and versioned
 // settings documents, as well as the listener's built-in configuration.
@@ -275,6 +298,9 @@ func DefaultSettings() SettingsSnapshot {
 		DoubleClickToolBarIgnoredApps:   []string{"epp.package.java"},
 		CyclingOverlapOffsetSize:        defaultCyclingOverlapOffsetSize,
 		CyclingOverlapMaxCascade:        defaultCyclingOverlapMaxCascade,
+		TodoSidebarWidth:                defaultTodoSidebarWidth,
+		TodoSidebarWidthUnit:            todoWidthPixels,
+		TodoSidebarSide:                 todoSideRight,
 	}
 }
 
@@ -346,6 +372,12 @@ type settingsDocument struct {
 	CyclingOverlapOffsetSize         json.RawMessage `json:"cyclingOverlapOffsetSize"`
 	CyclingOverlapMaxCascade         json.RawMessage `json:"cyclingOverlapMaxCascade"`
 	StackSameSizeOnly                json.RawMessage `json:"stackSameSizeOnly"`
+	Todo                             json.RawMessage `json:"todo"`
+	TodoMode                         json.RawMessage `json:"todoMode"`
+	TodoApplication                  json.RawMessage `json:"todoApplication"`
+	TodoSidebarWidth                 json.RawMessage `json:"todoSidebarWidth"`
+	TodoSidebarWidthUnit             json.RawMessage `json:"todoSidebarWidthUnit"`
+	TodoSidebarSide                  json.RawMessage `json:"todoSidebarSide"`
 }
 
 type legacySettingsValues struct {
@@ -800,6 +832,53 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, fmt.Errorf("invalid newWindowAction: %w", err)
 		}
 	}
+	for _, flag := range []struct {
+		name  string
+		raw   json.RawMessage
+		field *bool
+	}{
+		{"todo", doc.Todo, &settings.Todo},
+		{"todoMode", doc.TodoMode, &settings.TodoMode},
+	} {
+		if len(flag.raw) > 0 {
+			value, err := decodeBool(flag.name, flag.raw)
+			if err != nil {
+				return SettingsSnapshot{}, err
+			}
+			*flag.field = value
+		}
+	}
+	if len(doc.TodoApplication) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.TodoApplication), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("todoApplication must be a string")
+		}
+		if err := json.Unmarshal(doc.TodoApplication, &settings.TodoApplication); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid todoApplication: %w", err)
+		}
+	}
+	if len(doc.TodoSidebarWidth) > 0 {
+		value, err := decodeNumber("todoSidebarWidth", doc.TodoSidebarWidth)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.TodoSidebarWidth = value
+	}
+	if len(doc.TodoSidebarWidthUnit) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.TodoSidebarWidthUnit), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidthUnit must be an integer")
+		}
+		if err := json.Unmarshal(doc.TodoSidebarWidthUnit, &settings.TodoSidebarWidthUnit); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid todoSidebarWidthUnit: %w", err)
+		}
+	}
+	if len(doc.TodoSidebarSide) > 0 {
+		if bytes.Equal(bytes.TrimSpace(doc.TodoSidebarSide), []byte("null")) {
+			return SettingsSnapshot{}, fmt.Errorf("todoSidebarSide must be an integer")
+		}
+		if err := json.Unmarshal(doc.TodoSidebarSide, &settings.TodoSidebarSide); err != nil {
+			return SettingsSnapshot{}, fmt.Errorf("invalid todoSidebarSide: %w", err)
+		}
+	}
 	return validateSettings(settings)
 }
 
@@ -824,7 +903,7 @@ func decodeBundleIDList(name string, raw json.RawMessage) ([]string, error) {
 func validateBundleIDList(name string, ids []string) ([]string, error) {
 	seen := make(map[string]bool, len(ids))
 	for _, bundleID := range ids {
-		if bundleID == "" || strings.TrimSpace(bundleID) != bundleID {
+		if !validBundleID(bundleID) {
 			return nil, fmt.Errorf("%s entries must be non-empty bundle identifiers without surrounding whitespace", name)
 		}
 		if seen[bundleID] {
@@ -833,6 +912,12 @@ func validateBundleIDList(name string, ids []string) ([]string, error) {
 		seen[bundleID] = true
 	}
 	return append([]string{}, ids...), nil
+}
+
+// validBundleID is the bundle identifier rule shared by every bundle identifier
+// setting: non-empty, with no surrounding white space.
+func validBundleID(bundleID string) bool {
+	return bundleID != "" && strings.TrimSpace(bundleID) == bundleID
 }
 
 // decodeBool requires a JSON boolean. Explicit null is rejected; omitting the
@@ -997,6 +1082,34 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	case cornerCycleExpansionHorizontal, cornerCycleExpansionVertical:
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be 0 (horizontal) or 1 (vertical); got %d", settings.CornerCycleExpansionAxis)
+	}
+	// An empty value means no Todo application; anything else must be a bundle identifier.
+	if settings.TodoApplication != "" && !validBundleID(settings.TodoApplication) {
+		return SettingsSnapshot{}, fmt.Errorf("todoApplication must be empty or a bundle identifier without surrounding whitespace")
+	}
+	if math.IsNaN(settings.TodoSidebarWidth) || math.IsInf(settings.TodoSidebarWidth, 0) {
+		return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidth must be a finite number")
+	}
+	if settings.TodoSidebarWidth < 0 {
+		return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidth must not be negative")
+	}
+	// Zero selects the default, as upstream's IntEnumDefault falls back to its
+	// default for a stored value that is not an upstream raw value.
+	if settings.TodoSidebarWidthUnit == 0 {
+		settings.TodoSidebarWidthUnit = todoWidthPixels
+	}
+	switch settings.TodoSidebarWidthUnit {
+	case todoWidthPixels, todoWidthPercent:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidthUnit must be one of 1 (pixels) or 2 (percent); got %d", settings.TodoSidebarWidthUnit)
+	}
+	if settings.TodoSidebarSide == 0 {
+		settings.TodoSidebarSide = todoSideRight
+	}
+	switch settings.TodoSidebarSide {
+	case todoSideRight, todoSideLeft:
+	default:
+		return SettingsSnapshot{}, fmt.Errorf("todoSidebarSide must be one of 1 (right) or 2 (left); got %d", settings.TodoSidebarSide)
 	}
 	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
 	if err != nil {

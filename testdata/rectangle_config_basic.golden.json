@@ -206,5 +206,11 @@
   "newWindowAction": "",
   "cyclingOverlapOffsetSize": 11,
   "cyclingOverlapMaxCascade": 1,
-  "stackSameSizeOnly": false
+  "stackSameSizeOnly": false,
+  "todo": false,
+  "todoMode": false,
+  "todoApplication": "",
+  "todoSidebarWidth": 400,
+  "todoSidebarWidthUnit": 1,
+  "todoSidebarSide": 1
 }

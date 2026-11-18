@@ -162,6 +162,13 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"cyclingOverlapOffsetSize": s.CyclingOverlapOffsetSize,
 		"cyclingOverlapMaxCascade": s.CyclingOverlapMaxCascade,
 		"stackSameSizeOnly":        s.StackSameSizeOnly,
+
+		"todo":                 s.Todo,
+		"todoMode":             s.TodoMode,
+		"todoApplication":      s.TodoApplication,
+		"todoSidebarWidth":     s.TodoSidebarWidth,
+		"todoSidebarWidthUnit": int(s.TodoSidebarWidthUnit),
+		"todoSidebarSide":      int(s.TodoSidebarSide),
 	}
 }
 
@@ -208,7 +215,7 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 			}
 			return map[string]any{"string": encoded}, nil
 		}
-	case rectNewWindowAction:
+	case rectNewWindowAction, rectString:
 		if v, ok := field.(string); ok {
 			return map[string]any{"string": v}, nil
 		}

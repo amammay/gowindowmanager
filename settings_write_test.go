@@ -150,13 +150,13 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction"} {
+	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "newWindowAction", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
 		}
 	}
-	if len(keys) != 59 {
-		t.Errorf("encoded settings have %d keys; want 59: %s", len(keys), data)
+	if len(keys) != 65 {
+		t.Errorf("encoded settings have %d keys; want 65: %s", len(keys), data)
 	}
 	if string(keys["shortcuts"]) == "null" {
 		t.Errorf("shortcuts encoded as null")
@@ -692,5 +692,103 @@ func TestTileMaxWindowsEncodeRoundTrip(t *testing.T) {
 	zero.TileRowsMaxWindows = 0
 	if got := decodeBytes(t, mustEncode(t, zero)).TileRowsMaxWindows; got != 1 {
 		t.Fatalf("zero tile limit encoded as %d; want clamp to 1", got)
+	}
+}
+
+func TestTodoSettingsDecodeAndValidate(t *testing.T) {
+	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if defaults.Todo || defaults.TodoMode || defaults.TodoApplication != "" ||
+		defaults.TodoSidebarWidth != 400 || defaults.TodoSidebarWidthUnit != todoWidthPixels || defaults.TodoSidebarSide != todoSideRight {
+		t.Fatalf("todo defaults = %+v", defaults)
+	}
+
+	ok := []struct {
+		name string
+		json string
+		want func(SettingsSnapshot) bool
+	}{
+		{"enabled and on", `{"version":1,"todo":true,"todoMode":true}`, func(s SettingsSnapshot) bool { return s.Todo && s.TodoMode }},
+		{"explicit false", `{"version":1,"todo":false}`, func(s SettingsSnapshot) bool { return !s.Todo }},
+		{"application", `{"version":1,"todoApplication":"com.example.todo"}`, func(s SettingsSnapshot) bool { return s.TodoApplication == "com.example.todo" }},
+		{"zero width", `{"version":1,"todoSidebarWidth":0}`, func(s SettingsSnapshot) bool { return s.TodoSidebarWidth == 0 }},
+		{"fractional width", `{"version":1,"todoSidebarWidth":0.25}`, func(s SettingsSnapshot) bool { return s.TodoSidebarWidth == 0.25 }},
+		{"percent unit", `{"version":1,"todoSidebarWidthUnit":2}`, func(s SettingsSnapshot) bool { return s.TodoSidebarWidthUnit == todoWidthPercent }},
+		{"pixel unit", `{"version":1,"todoSidebarWidthUnit":1}`, func(s SettingsSnapshot) bool { return s.TodoSidebarWidthUnit == todoWidthPixels }},
+		{"zero unit selects pixels", `{"version":1,"todoSidebarWidthUnit":0}`, func(s SettingsSnapshot) bool { return s.TodoSidebarWidthUnit == todoWidthPixels }},
+		{"left side", `{"version":1,"todoSidebarSide":2}`, func(s SettingsSnapshot) bool { return s.TodoSidebarSide == todoSideLeft }},
+		{"right side", `{"version":1,"todoSidebarSide":1}`, func(s SettingsSnapshot) bool { return s.TodoSidebarSide == todoSideRight }},
+		{"zero side selects right", `{"version":1,"todoSidebarSide":0}`, func(s SettingsSnapshot) bool { return s.TodoSidebarSide == todoSideRight }},
+	}
+	// An empty application is the valid "none" value.
+	if got, err := DecodeSettings(strings.NewReader(`{"version":1,"todoApplication":""}`)); err != nil || got.TodoApplication != "" {
+		t.Fatalf("empty todoApplication = %q, err=%v; want none", got.TodoApplication, err)
+	}
+	for _, tc := range ok {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.json))
+			if err != nil {
+				t.Fatalf("DecodeSettings(%s): %v", tc.json, err)
+			}
+			if !tc.want(got) {
+				t.Fatalf("DecodeSettings(%s) = %+v", tc.json, got)
+			}
+		})
+	}
+
+	rejected := []struct {
+		json string
+		key  string
+	}{
+		{`{"version":1,"todoApplication":" com.example.todo"}`, "todoApplication"},
+		{`{"version":1,"todoApplication":null}`, "todoApplication"},
+		{`{"version":1,"todoApplication":42}`, "todoApplication"},
+		{`{"version":1,"todoSidebarWidth":-1}`, "todoSidebarWidth"},
+		{`{"version":1,"todoSidebarWidth":null}`, "todoSidebarWidth"},
+		{`{"version":1,"todoSidebarWidth":"400"}`, "todoSidebarWidth"},
+		{`{"version":1,"todoSidebarWidthUnit":3}`, "todoSidebarWidthUnit"},
+		{`{"version":1,"todoSidebarWidthUnit":-1}`, "todoSidebarWidthUnit"},
+		{`{"version":1,"todoSidebarWidthUnit":null}`, "todoSidebarWidthUnit"},
+		{`{"version":1,"todoSidebarWidthUnit":1.5}`, "todoSidebarWidthUnit"},
+		{`{"version":1,"todoSidebarSide":3}`, "todoSidebarSide"},
+		{`{"version":1,"todoSidebarSide":null}`, "todoSidebarSide"},
+		{`{"version":1,"todoMode":"yes"}`, "todoMode"},
+		{`{"version":1,"todo":null}`, "todo"},
+	}
+	for _, tc := range rejected {
+		if _, err := DecodeSettings(strings.NewReader(tc.json)); err == nil || !strings.Contains(err.Error(), tc.key) {
+			t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+		}
+	}
+}
+
+func TestTodoSettingsEncodeRoundTrip(t *testing.T) {
+	s := DefaultSettings()
+	s.Todo = true
+	s.TodoMode = true
+	s.TodoApplication = "com.example.todo"
+	s.TodoSidebarWidth = 30
+	s.TodoSidebarWidthUnit = todoWidthPercent
+	s.TodoSidebarSide = todoSideLeft
+	data := mustEncode(t, s)
+	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, s)) {
+		t.Fatalf("round trip = %+v; want %+v", got, s)
+	}
+
+	// A zero-valued enum in a snapshot built in code encodes the default.
+	zero := DefaultSettings()
+	zero.TodoSidebarWidthUnit = 0
+	zero.TodoSidebarSide = 0
+	got := decodeBytes(t, mustEncode(t, zero))
+	if got.TodoSidebarWidthUnit != todoWidthPixels || got.TodoSidebarSide != todoSideRight {
+		t.Fatalf("zero enum round trip = unit %d, side %d; want pixels and right", got.TodoSidebarWidthUnit, got.TodoSidebarSide)
+	}
+
+	bad := DefaultSettings()
+	bad.TodoSidebarSide = 9
+	if _, err := EncodeSettings(bad); err == nil || !strings.Contains(err.Error(), "todoSidebarSide") {
+		t.Fatalf("EncodeSettings(side 9) err=%v; want rejection naming todoSidebarSide", err)
 	}
 }

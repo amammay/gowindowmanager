@@ -1,0 +1,113 @@
+package main
+
+import "math"
+
+// todoWidthUnit is upstream's TodoSidebarWidthUnit. The raw values match
+// upstream: todoWidthPixels (1, the default) and todoWidthPercent (2).
+type todoWidthUnit int
+
+const (
+	todoWidthPixels  todoWidthUnit = 1
+	todoWidthPercent todoWidthUnit = 2
+)
+
+// todoSide is upstream's TodoSidebarSide. The raw values match upstream:
+// todoSideRight (1, the default) and todoSideLeft (2).
+type todoSide int
+
+const (
+	todoSideRight todoSide = 1
+	todoSideLeft  todoSide = 2
+)
+
+// The planners below mirror TodoManager.swift and ScreenDetection.swift. They
+// use this repo's top-left, y-down coordinates, where upstream uses AppKit's
+// bottom-left origin. Only the horizontal geometry matters for the sidebar, and
+// x is the same in both systems. The vertical insets applied by applyWindowGaps
+// are symmetric, so the flip does not change any result.
+
+// todoSidebarWidthFor mirrors TodoManager.getSidebarWidth. A width greater than
+// zero and at most one is a fraction of the visible width. Otherwise a percent
+// width is converted to pixels, and any other width is taken as pixels.
+func todoSidebarWidthFor(width float64, unit todoWidthUnit, visibleWidth float64) float64 {
+	if width > 0 && width <= 1 {
+		return width * visibleWidth
+	}
+	if unit == todoWidthPercent {
+		return todoConvertWidth(width, todoWidthPixels, visibleWidth)
+	}
+	return width
+}
+
+// todoConvertWidth mirrors TodoManager.convert. The result is rounded to whole
+// units; math.Round rounds halves away from zero, as Swift's .rounded() does.
+func todoConvertWidth(width float64, toUnit todoWidthUnit, visibleWidth float64) float64 {
+	if toUnit == todoWidthPixels {
+		return math.Round((width * 0.01) * visibleWidth)
+	}
+	return math.Round((width / visibleWidth) * 100)
+}
+
+// todoReservedVisible mirrors the Todo block of ScreenDetection's
+// adjustedVisibleFrame. The sidebar's width is removed from the visible frame,
+// and on the left side the frame also starts after the sidebar.
+func todoReservedVisible(visible Rect, sidebarWidth float64, side todoSide) Rect {
+	r := visible
+	r.Width -= sidebarWidth
+	if side == todoSideLeft {
+		r.X += sidebarWidth
+	}
+	return r
+}
+
+// todoWindowTarget mirrors the rectangle moveTodoWindow places the Todo window
+// in: a full-height strip of sidebarWidth at the side's edge of the visible
+// frame that ignores the sidebar. With a positive gap, gaps apply on both axes,
+// and the inner edge is shared with the other windows, so it receives half a gap.
+func todoWindowTarget(visibleIgnoringTodo Rect, sidebarWidth float64, side todoSide, gapSize float64) Rect {
+	rect := visibleIgnoringTodo
+	if side == todoSideRight {
+		rect.X = visibleIgnoringTodo.maxX() - sidebarWidth
+	}
+	rect.Width = sidebarWidth
+	if gapSize > 0 {
+		shared := gapEdges{left: side == todoSideRight, right: side == todoSideLeft}
+		rect = applyWindowGaps(rect, gapAxes{horizontal: true, vertical: true}, shared, gapSize, false)
+	}
+	return rect
+}
+
+// todoShiftOffSidebar mirrors TodoManager's shiftWindowOffSidebar for one
+// window that may overlap the sidebar. reservedVisible is the visible frame
+// with the sidebar removed, as adjustedVisibleFrame returns it. The window is
+// shifted off the sidebar and, if it is still too wide, scaled down. It returns
+// ok=false when upstream would not set a frame, which is when the window does
+// not overlap the sidebar's side. A negative gap is used as given, as upstream does.
+func todoShiftOffSidebar(frame, reservedVisible Rect, side todoSide, gapSize float64) (Rect, bool) {
+	half := gapSize / 2
+	minX := reservedVisible.X + half
+	maxX := reservedVisible.maxX() - half
+	rect := frame
+
+	if side == todoSideLeft && rect.X < minX {
+		// Shift it to the right.
+		rect.X = math.Min(maxX-rect.Width, minX)
+		// If it is still too wide, scale it down.
+		if rect.X < minX {
+			diff := minX - rect.X
+			rect.X += diff
+			rect.Width -= diff
+		}
+		return rect, true
+	}
+	if side == todoSideRight && rect.maxX() > maxX {
+		// Shift it to the left.
+		rect.X = math.Min(rect.X, math.Max(minX, maxX-rect.Width))
+		// If it is still too wide, scale it down.
+		if rect.maxX() > maxX {
+			rect.Width -= rect.maxX() - maxX
+		}
+		return rect, true
+	}
+	return frame, false
+}
