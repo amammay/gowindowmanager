@@ -247,15 +247,24 @@ func defaultSnapAreaOptions() snapAreaOptions {
 
 // snapAreaOptionsFor builds the resolver's inputs from the snapping settings.
 // The margins, corner and short edge sizes, early distance and ignored mask are
-// read directly. The Landscape and Portrait maps are upstream's default maps
-// after migrate(), which applies sixthsSnapArea and ignoredSnapAreas as
-// SnapAreaModel.migrate does. The configured landscapeSnapAreas and
-// portraitSnapAreas maps are a later slice, so they are not read here.
-// TodoActive and TodoSide are left for the caller, which knows the dragged
-// window and the Todo state.
+// read directly. Each of the Landscape and Portrait maps is the configured
+// landscapeSnapAreas or portraitSnapAreas map, used as it is: upstream runs
+// migrate() only when upgrading from a build before version 64, and this project
+// has no such history, so a configured map is never migrated. An unconfigured
+// map is upstream's default map after migrate(), which applies sixthsSnapArea and
+// ignoredSnapAreas as SnapAreaModel.migrate does. The ignored mask is also passed
+// through, as the resolver checks it per area. TodoActive and TodoSide are left
+// for the caller, which knows the dragged window and the Todo state.
 func snapAreaOptionsFor(settings SettingsSnapshot) snapAreaOptions {
 	ignored := snapAreaOption(settings.IgnoredSnapAreas)
-	landscape, portrait := migrateSnapAreas(defaultSnapLandscape(), defaultSnapPortrait(), settings.SixthsSnapArea, ignored)
+	migratedLandscape, migratedPortrait := migrateSnapAreas(defaultSnapLandscape(), defaultSnapPortrait(), settings.SixthsSnapArea, ignored)
+	landscape, portrait := migratedLandscape, migratedPortrait
+	if settings.LandscapeSnapAreas != nil {
+		landscape = cloneSnapMap(settings.LandscapeSnapAreas)
+	}
+	if settings.PortraitSnapAreas != nil {
+		portrait = cloneSnapMap(settings.PortraitSnapAreas)
+	}
 	return snapAreaOptions{
 		MarginTop:     settings.SnapEdgeMarginTop,
 		MarginBottom:  settings.SnapEdgeMarginBottom,

@@ -109,6 +109,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteImported, "defaults.disabledApps", `imported as ["com.example.app"]`},
 		{importNoteImported, "defaults.gapSize", "imported as 10"},
 		{importNoteImported, "defaults.ignoreMenuBar", "imported as true"},
+		{importNoteImported, "defaults.landscapeSnapAreas", `imported as {"bottom":{},"left":{"compound":"left-top-bottom-half"},"top":{"action":"maximize"}}`},
 		{importNoteImported, "defaults.minimumWindowHeight", "imported as 0.2"},
 		{importNoteImported, "defaults.minimumWindowWidth", "imported as 0.3"},
 		{importNoteImported, "defaults.moveFixedSizeToEdge", "imported as 3"},
@@ -599,6 +600,8 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 			return rectCycleSizes
 		case strings.HasPrefix(typ, "JSONDefault<Set<String>>"), strings.HasPrefix(typ, "JSONDefault<[String]>"):
 			return rectDisabledApps
+		case strings.HasPrefix(typ, "JSONDefault<[Directional:SnapAreaConfig]>"):
+			return rectSnapAreas
 		}
 		return 0
 	}

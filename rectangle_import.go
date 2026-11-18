@@ -69,6 +69,10 @@ const (
 	// a bundle identifier. An empty string keeps this project's default, and a
 	// non-empty value is checked by the settings decoder like any other value.
 	rectString
+	// rectSnapAreas reads the "string" member, which holds the JSON text of an
+	// upstream [Directional: SnapAreaConfig] as alternating keys and values. An
+	// absent or null member is Rectangle's unset value and keeps the default.
+	rectSnapAreas
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -161,6 +165,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"unsnapRestore":               rectOptionalBool,
 	"unsnapRestoreFromSizeChange": rectOptionalBool,
 	"ignoreDragSnapToo":           rectOptionalBool,
+	"landscapeSnapAreas":          rectSnapAreas,
+	"portraitSnapAreas":           rectSnapAreas,
 }
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
@@ -418,6 +424,20 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 			return nil, nil // An empty string is this project's default.
 		}
 		return json.Marshal(encoded)
+	case rectSnapAreas:
+		raw, ok := rectangleMember(value, "string")
+		if !ok {
+			return nil, nil // Rectangle stores no value, so this project's default applies.
+		}
+		var encoded string
+		if err := json.Unmarshal(raw, &encoded); err != nil {
+			return nil, fmt.Errorf("string member is not a string: %w", err)
+		}
+		doc, err := rectangleSnapAreaDocument(encoded)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(doc)
 	case rectNewWindowAction:
 		raw, err := rectangleRequired(value, "string")
 		if err != nil {

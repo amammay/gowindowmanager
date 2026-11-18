@@ -872,3 +872,73 @@ func TestSnapAreaOptionsForSixthsAndIgnored(t *testing.T) {
 		t.Fatalf("ignored top middle = %+v, want nil", area)
 	}
 }
+
+// A configured map is used as it is: migrate() does not run for it, so sixths
+// and ignored areas do not change it. An unconfigured map still migrates.
+func TestSnapAreaOptionsForConfiguredMapsSkipMigration(t *testing.T) {
+	s := DefaultSettings()
+	s.SixthsSnapArea = true
+	s.IgnoredSnapAreas = int(snapOptTop)
+	s.LandscapeSnapAreas = map[directional]snapAreaConfig{
+		dirTop:  {action: actMaximize},
+		dirLeft: {compound: compoundLeftTopBottomHalf},
+	}
+	got := snapAreaOptionsFor(s)
+	if !reflect.DeepEqual(got.Landscape, map[directional]snapAreaConfig{
+		dirTop:  {action: actMaximize},
+		dirLeft: {compound: compoundLeftTopBottomHalf},
+	}) {
+		t.Fatalf("configured landscape was migrated: %+v", got.Landscape)
+	}
+	// The portrait map is unconfigured, so the ignored top still removes its area.
+	if _, ok := got.Portrait[dirTop]; ok {
+		t.Fatal("unconfigured portrait must still migrate the ignored top")
+	}
+	if got.Portrait[dirLeft].compound != compoundPortraitThirdsSide {
+		t.Fatalf("unconfigured portrait left changed: %+v", got.Portrait[dirLeft])
+	}
+	if got.Ignored != snapOptTop {
+		t.Fatalf("Ignored = %b", got.Ignored)
+	}
+}
+
+func TestSnapAreaOptionsForConfiguredEmptyMapsSnapNothing(t *testing.T) {
+	s := DefaultSettings()
+	s.LandscapeSnapAreas = map[directional]snapAreaConfig{}
+	got := snapAreaOptionsFor(s)
+	if got.Landscape == nil || len(got.Landscape) != 0 {
+		t.Fatalf("configured empty landscape = %+v; want an empty, non-nil map", got.Landscape)
+	}
+	if !reflect.DeepEqual(got.Portrait, defaultSnapPortrait()) {
+		t.Fatalf("unconfigured portrait must keep the default: %+v", got.Portrait)
+	}
+	// Mutating the returned map must not reach the settings.
+	got.Landscape[dirTop] = snapAreaConfig{action: actMaximize}
+	if len(s.LandscapeSnapAreas) != 0 {
+		t.Fatal("snapAreaOptionsFor must copy the configured map")
+	}
+}
+
+// A configured {} edge does not snap: the cursor at that edge finds no area on
+// this screen, while the default map does find one there.
+func TestSnapAreaConfiguredEmptyEdgeDoesNotSnap(t *testing.T) {
+	frame := snapFrame{0, 0, 1000, 800}
+	bottomMiddle := snapPoint{500, 2}
+
+	def := DefaultSettings()
+	if area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(def)); area == nil {
+		t.Fatal("default bottom middle must snap (thirds)")
+	}
+
+	s := DefaultSettings()
+	landscape := defaultSnapLandscape()
+	landscape[dirBottom] = snapAreaConfig{}
+	s.LandscapeSnapAreas = landscape
+	if area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(s)); area != nil {
+		t.Fatalf("configured {} bottom snapped to %+v", area)
+	}
+	// The other edges of the same configured map still snap.
+	if area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(s)); area == nil || area.Action != actMaximize {
+		t.Fatalf("configured top middle = %+v, want maximize", area)
+	}
+}

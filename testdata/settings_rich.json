@@ -51,5 +51,16 @@
   "skipGapTopEdge": true,
   "applyGapsToMaximize": false,
   "applyGapsToMaximizeHeight": false,
-  "disabledApps": ["com.example.alpha", "com.example.beta"]
+  "disabledApps": ["com.example.alpha", "com.example.beta"],
+  "landscapeSnapAreas": {
+    "top": {"action": "top-half"},
+    "left": {"compound": "left-top-bottom-half"},
+    "right": {"compound": "right-top-bottom-half"},
+    "bottom": {}
+  },
+  "portraitSnapAreas": {
+    "left": {"compound": "portrait-thirds-side"},
+    "right": {"compound": "portrait-thirds-side"},
+    "bottom": {"action": "maximize"}
+  }
 }

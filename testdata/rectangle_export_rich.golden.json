@@ -94,6 +94,9 @@
     "ignoredSnapAreas": {
       "int": 0
     },
+    "landscapeSnapAreas": {
+      "string": "[2,{\"action\":11},4,{\"compound\":-2},5,{\"compound\":-3},7,{}]"
+    },
     "minimumWindowHeight": {
       "double": 0.3
     },
@@ -111,6 +114,9 @@
     },
     "newWindowAction": {
       "string": ""
+    },
+    "portraitSnapAreas": {
+      "string": "[4,{\"compound\":-5},5,{\"compound\":-5},7,{\"action\":2}]"
     },
     "repeatedMaximizeRestoresPrevious": {
       "bool": true

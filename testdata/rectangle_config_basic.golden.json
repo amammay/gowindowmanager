@@ -240,5 +240,14 @@
   "snapModifiers": 0,
   "unsnapRestore": true,
   "unsnapRestoreFromSizeChange": true,
-  "ignoreDragSnapToo": true
+  "ignoreDragSnapToo": true,
+  "landscapeSnapAreas": {
+    "bottom": {},
+    "left": {
+      "compound": "left-top-bottom-half"
+    },
+    "top": {
+      "action": "maximize"
+    }
+  }
 }
