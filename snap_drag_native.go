@@ -684,7 +684,7 @@ func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint
 // session takes ownership of. Placements act on area.Screen, the display of the
 // zone, rather than on the cursor's or the window's display. The Todo actions run
 // the Todo reflow with w as the focused window, as the title bar action does.
-// disabledApps is enforced by performWindow.
+// The controller applies application exclusions before processing drag events.
 //
 // A snap does not change a tracked window's restore frame. Upstream records the
 // restore rect only for keyboard and title bar actions, so the frame saved
@@ -692,7 +692,7 @@ func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint
 // replace it with the frame at release, is undone here.
 func (s *actionSession) performSnap(w historyWindow, area snapArea) error {
 	if d, ok := LookupAction(area.Action); ok && d.kind == kindTodo {
-		return s.reflowTodoFrom(w, true)
+		return s.reflowTodoFrom(w, true, coopSourceDragToSnap)
 	}
 	prevDisplay, prevSet := s.forcedDisplay, s.forcedDisplaySet
 	s.forcedDisplay, s.forcedDisplaySet = area.Screen, true

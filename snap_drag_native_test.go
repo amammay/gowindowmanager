@@ -490,6 +490,71 @@ func TestSnapControllerDisabledFrontmostDropsEventsAndResets(t *testing.T) {
 	}
 }
 
+func TestSnapControllerCommitsOnlyWhenDragPolicyAllows(t *testing.T) {
+	const bundle = "com.example.game"
+	for _, tc := range []struct {
+		name     string
+		ignore   bool
+		prefixes []string
+		want     int
+	}{
+		{name: "snapping paused", ignore: true},
+		{name: "fully ignored", prefixes: []string{"com.example"}},
+		{name: "snapping allowed", want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
+			defer s.Close()
+			defer c.Stop()
+			st.bundleID, st.bundleAvailable = bundle, true
+			s.disabledApps = []string{bundle}
+			c.frontmost = func() (string, bool) { return bundle, true }
+			if err := c.Sync(snapSettings(func(settings *SettingsSnapshot) {
+				settings.IgnoreDragSnapToo = tc.ignore
+				settings.FullIgnoreBundleIds = tc.prefixes
+			})); err != nil {
+				t.Fatal(err)
+			}
+			tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+			c.Poll()
+			st.frame = Rect{260, 220, 400, 300}
+			tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+			c.Poll()
+			tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+			c.Poll()
+
+			if got := len(st.applied); got != tc.want {
+				t.Fatalf("applied %d frames, want %d", got, tc.want)
+			}
+			w := &fakeWindow{state: st, snapshot: st.frame}
+			if err := s.performWindow(w, "left-half", nil, "", coopSourceKeyboardShortcut); err == nil {
+				t.Fatal("keyboard placement accepted the disabled application")
+			}
+		})
+	}
+}
+
+func TestSnapTodoUsesDragApplicationPolicy(t *testing.T) {
+	settings := todoTestSettings()
+	settings.DisabledApps = []string{"com.focus"}
+	todo := newTodoTestWindow("todo", Rect{600, 100, 300, 500})
+	r := newTodoTestRig(settings, todoOneDisplay, 0, todo)
+	defer r.s.Close()
+	if err := r.s.reflowTodo(false); err == nil {
+		t.Fatal("ordinary Todo reflow accepted the disabled application")
+	}
+	w, err := r.s.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.performSnap(w, snapArea{Screen: 0, Action: "right-todo"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(todo.state.applied) != 1 {
+		t.Fatalf("placed %d Todo frames, want one", len(todo.state.applied))
+	}
+}
+
 func TestSnapControllerResetDropsGestureAndIgnoresUntilDown(t *testing.T) {
 	st := &fakeWindowState{id: "w", frame: Rect{100, 100, 400, 300}}
 	tap := &fakeSnapTap{ids: map[string]uint32{"w": 1}, hit: &fakeWindow{state: st, snapshot: st.frame}}
