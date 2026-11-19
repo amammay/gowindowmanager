@@ -143,7 +143,6 @@ func (unavailableNewWindow) EnqueueExisting(int) error {
 func (unavailableNewWindow) Take(time.Duration) (historyWindow, bool, bool) {
 	return nil, false, false
 }
-func (unavailableNewWindow) PrimaryButtonDown() bool { return false }
 
 // unavailableStackCycle reports that stacked-window cycling needs the window
 // list and Accessibility raise, so the listener never raises a window.

@@ -634,8 +634,6 @@ func (darwinNewWindow) Take(minAge time.Duration) (historyWindow, bool, bool) {
 	}, true, true
 }
 
-func (darwinNewWindow) PrimaryButtonDown() bool { return C.rg_primary_mouse_button_down() != 0 }
-
 // darwinStackCycle is the window list and raise source of cycle-stacked-windows.
 type darwinStackCycle struct{}
 

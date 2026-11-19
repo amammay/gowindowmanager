@@ -124,12 +124,11 @@ type newWindowNative interface {
 	// EnqueueExisting queues the current windows of pid as if they were new.
 	EnqueueExisting(pid int) error
 	// Take pops the oldest queued window once it is at least minAge old. It
-	// reports false when none is ready. applied is true when the window should
+	// skips a ready window while the primary button is down, and reports false
+	// when none is ready. applied is true when the window should
 	// be placed; the caller then owns it and must hand it to the session. When
 	// applied is false the window has already been released.
 	Take(minAge time.Duration) (w historyWindow, applied bool, ok bool)
-	// PrimaryButtonDown reports whether the primary mouse button is held.
-	PrimaryButtonDown() bool
 }
 
 const (
@@ -335,15 +334,9 @@ func (c *newWindowController) enqueueExisting(pid int, obs *newWindowObservation
 	obs.existingDue = now.Add(newWindowRetryBase * time.Duration(1<<(obs.existingCalls-1)))
 }
 
-// drain applies queued windows, at most newWindowMaxTakesPerPoll per pass. While
-// the primary button is held the queue is left alone, so a window that appears
-// during a drag, such as a tab torn off into its own window, waits for the
-// release.
+// drain processes up to newWindowMaxTakesPerPoll due windows per pass.
 func (c *newWindowController) drain() {
 	for i := 0; i < newWindowMaxTakesPerPoll; i++ {
-		if c.native.PrimaryButtonDown() {
-			return
-		}
 		w, applied, ok := c.native.Take(newWindowMinAge)
 		if !ok {
 			return

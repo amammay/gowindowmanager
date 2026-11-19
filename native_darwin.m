@@ -1957,6 +1957,12 @@ int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char 
         nwQueueCount--;
         pthread_mutex_unlock(&nwMutex);
 
+        // A due window may be a tab the user is still dragging. Drop this
+        // observation before probing or recording it as handled.
+        if (CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft)) {
+            CFRelease(item.element);
+            return 1;
+        }
         NSRect windowFrame = NSZeroRect;
         bool probed = nwProbe(item.element, &windowFrame);
         pthread_mutex_lock(&nwMutex);
@@ -1984,10 +1990,6 @@ int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char 
         }
         return 1;
     }
-}
-
-int rg_primary_mouse_button_down(void) {
-    return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft) ? 1 : 0;
 }
 
 // Drag snapping. The tap is listen-only and runs on the main run loop, like the
