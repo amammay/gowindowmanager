@@ -2926,11 +2926,14 @@ void rg_haptic_alignment(void) {
 // open, in a small queue that rg_status_take drains.
 //
 // Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
-// 4 Reflow Todo, 5 Quit, 6 Launch at Login. Tags 10, 11 and 12 are separators. The unauthorized menu, shown
-// while Accessibility access is missing, uses tags 20 (disabled notice), 21
+// 4 Reflow Todo, 5 Quit, 6 Launch at Login. Tags 10, 11 and 12 are separators. The
+// titles of 1 and 3 are templates with the frontmost.app placeholder (see
+// rgStatusFrontmostTitle). The unauthorized menu, shown while Accessibility access is missing, uses tags 20 (disabled notice), 21
 // (Authorize) and 22 (separator), with 5 for Quit. Window-action items have
 // tags from RG_STATUS_TAG_ACTION_BASE (1000) to RG_STATUS_TAG_SUBMENU_BASE (2000),
 // and submenus have tags from RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them.
+#define RG_STATUS_TAG_IGNORE_APP 1
+#define RG_STATUS_TAG_USE_TODO_APP 3
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
 #define RG_STATUS_TAG_SEPARATOR_TODO 11
 #define RG_STATUS_TAG_LAUNCH_AT_LOGIN 6
@@ -2967,6 +2970,11 @@ static bool statusRemovedByUser = false;
 // The key equivalents are shown only while the menu is open and shortcuts are not
 // paused, as upstream's updateWindowActionMenuItems does.
 static NSMutableDictionary<NSNumber *, NSArray *> *statusActionKeys = nil;
+// statusIgnoreTemplate and statusUseTodoTemplate are the localized titles of the
+// Ignore and Use as Todo App items, with the frontmost.app placeholder that the menu
+// replaces with the frontmost application's name when it opens.
+static NSString *statusIgnoreTemplate = nil;
+static NSString *statusUseTodoTemplate = nil;
 static RGStatusClick statusQueue[RG_STATUS_QUEUE_CAPACITY];
 static int statusQueueHead = 0;
 static int statusQueueCount = 0;
@@ -3026,6 +3034,15 @@ static void rgStatusClearActions(NSMenu *menu) {
     }
 }
 
+// rgStatusFrontmostTitle fills the frontmost.app placeholder of a localized title with
+// the application's name, as upstream's AppDelegate does. The item is hidden when there
+// is no name, so the placeholder is only removed then.
+static NSString *rgStatusFrontmostTitle(NSString *template, NSString *name) {
+    NSString *text = template ?: @"";
+    return [[text stringByReplacingOccurrencesOfString:@"frontmost.app" withString:name ?: @""]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
 // rgStatusRefresh sets the titles, states and visibility of the menu items for the
 // frontmost application at the moment the menu opens. It reads the frontmost
 // application through Accessibility, as the listener's shortcut pause does, since
@@ -3050,7 +3067,7 @@ static void rgStatusRefresh(NSMenu *menu) {
 
     NSMenuItem *ignore = [menu itemWithTag:1];
     ignore.hidden = bundleID == nil;
-    ignore.title = name ? [NSString stringWithFormat:@"Ignore %@", name] : @"Ignore";
+    ignore.title = rgStatusFrontmostTitle(statusIgnoreTemplate, name);
     ignore.state = ignored ? NSControlStateValueOn : NSControlStateValueOff;
     ignore.enabled = statusHasConfig;
     ignore.representedObject = bundleID;
@@ -3062,7 +3079,7 @@ static void rgStatusRefresh(NSMenu *menu) {
 
     NSMenuItem *use = [menu itemWithTag:3];
     use.hidden = !statusTodoEnabled || bundleID == nil;
-    use.title = name ? [NSString stringWithFormat:@"Use %@ as Todo App", name] : @"Use as Todo App";
+    use.title = rgStatusFrontmostTitle(statusUseTodoTemplate, name);
     use.enabled = statusHasConfig;
     use.representedObject = bundleID;
 
@@ -3186,6 +3203,10 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
         [statusMenu removeAllItems];
         [statusActionKeys release];
         statusActionKeys = [[NSMutableDictionary alloc] init];
+        [statusIgnoreTemplate release];
+        statusIgnoreTemplate = nil;
+        [statusUseTodoTemplate release];
+        statusUseTodoTemplate = nil;
         NSMutableArray<NSMenu *> *stack = [NSMutableArray arrayWithObject:statusMenu];
         for (int i = 0; i < count && entries; i++) {
             const RGMenuEntry *e = &entries[i];
@@ -3202,6 +3223,8 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
                 }
+                if (e->tag == RG_STATUS_TAG_IGNORE_APP) { statusIgnoreTemplate = [title copy]; }
+                if (e->tag == RG_STATUS_TAG_USE_TODO_APP) { statusUseTodoTemplate = [title copy]; }
                 [current addItem:item];
                 break;
             }
@@ -3675,6 +3698,8 @@ void rg_beep(void) {
 
 // sizeWarningPanel is created on the first show and kept for the process.
 static RGSizeWarningPanel *sizeWarningPanel = nil;
+// sizeWarningTitle is the notice's text, set on each show in the display language.
+static NSTextField *sizeWarningTitle = nil;
 // sizeWarningGeneration counts the shows and hides, so the dismissal of an older show
 // does nothing once a newer show or a hide has happened, as upstream cancels it.
 static unsigned long sizeWarningGeneration = 0;
@@ -3718,9 +3743,10 @@ static void sizeWarningCreate(void) {
     imageView.contentTintColor = [NSColor labelColor];
     [imageView setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    NSTextField *title = [NSTextField labelWithString:@"Minimum window size reached"];
+    NSTextField *title = [NSTextField labelWithString:@""];
     title.font = [NSFont systemFontOfSize:14 weight:NSFontWeightMedium];
     title.textColor = [NSColor labelColor];
+    sizeWarningTitle = title;
 
     NSStackView *stack = [NSStackView stackViewWithViews:@[imageView, title]];
     stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
@@ -3741,11 +3767,12 @@ static void sizeWarningCreate(void) {
     sizeWarningPanel = panel;
 }
 
-void rg_size_warning_show(RGRect visible) {
+void rg_size_warning_show(RGRect visible, const char *text) {
     @autoreleasepool {
         NSArray<NSScreen *> *screens = [NSScreen screens];
         if (!screens.count || !(visible.w > 0) || !(visible.h > 0)) { rg_size_warning_hide(); return; }
         sizeWarningCreate();
+        sizeWarningTitle.stringValue = text ? [NSString stringWithUTF8String:text] : @"";
         CGFloat top = NSMaxY(screens[0].frame);
         RGRect vr = convert(NSMakeRect(visible.x, visible.y, visible.w, visible.h), top);
         NSRect area = NSMakeRect(vr.x, vr.y, vr.w, vr.h);
@@ -3822,7 +3849,11 @@ static NSButton *rgWelcomeButton(NSString *title, id target, SEL action, BOOL pr
     return button;
 }
 
-int rg_welcome_run(void) {
+static NSString *rgWelcomeString(const char *text) {
+    return text ? [NSString stringWithUTF8String:text] : @"";
+}
+
+int rg_welcome_run(const char *heading, const char *subtitle, const char *recommended, const char *spectacle, const char *conflict, const char *cycles) {
     @autoreleasepool {
         rgEnsureApplication();
         RGWelcomeTarget *target = [[RGWelcomeTarget alloc] init];
@@ -3832,32 +3863,32 @@ int rg_welcome_run(void) {
             icon = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:nil];
             icon.template = YES;
         }
-        NSButton *recommended = rgWelcomeButton(@"Recommended", target, @selector(recommended:), YES);
+        NSButton *recommendedButton = rgWelcomeButton(rgWelcomeString(recommended), target, @selector(recommended:), YES);
         if (icon) {
-            recommended.image = icon;
-            recommended.imagePosition = NSImageLeading;
+            recommendedButton.image = icon;
+            recommendedButton.imagePosition = NSImageLeading;
         }
-        NSButton *spectacle = rgWelcomeButton(@"Spectacle", target, @selector(spectacle:), NO);
+        NSButton *spectacleButton = rgWelcomeButton(rgWelcomeString(spectacle), target, @selector(spectacle:), NO);
 
-        NSTextField *heading = [NSTextField labelWithString:@"Welcome to Rectangle!"];
-        heading.font = [NSFont systemFontOfSize:26 weight:NSFontWeightBold];
-        heading.alignment = NSTextAlignmentCenter;
-        NSTextField *subtitle = rgWelcomeText(@"Please select your default shortcuts and behavior", [NSFont systemFontOfSize:13], 332);
-        NSTextField *conflict = rgWelcomeText(@"Spectacle shortcuts are more likely to conflict with other shortcuts", [NSFont systemFontOfSize:10], 332);
-        NSTextField *cycles = rgWelcomeText(@"Choosing Spectacle will also cycle 1/2, 2/3, and 1/3 window widths on repeated shortcuts", [NSFont systemFontOfSize:10], 332);
+        NSTextField *headingLabel = [NSTextField labelWithString:rgWelcomeString(heading)];
+        headingLabel.font = [NSFont systemFontOfSize:26 weight:NSFontWeightBold];
+        headingLabel.alignment = NSTextAlignmentCenter;
+        NSTextField *subtitleLabel = rgWelcomeText(rgWelcomeString(subtitle), [NSFont systemFontOfSize:13], 332);
+        NSTextField *conflictLabel = rgWelcomeText(rgWelcomeString(conflict), [NSFont systemFontOfSize:10], 332);
+        NSTextField *cyclesLabel = rgWelcomeText(rgWelcomeString(cycles), [NSFont systemFontOfSize:10], 332);
 
-        NSStackView *buttons = [NSStackView stackViewWithViews:@[recommended, spectacle]];
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[recommendedButton, spectacleButton]];
         buttons.orientation = NSUserInterfaceLayoutOrientationVertical;
         buttons.alignment = NSLayoutAttributeCenterX;
         buttons.spacing = 10;
         buttons.edgeInsets = NSEdgeInsetsMake(8, 0, 8, 0);
 
-        NSStackView *captions = [NSStackView stackViewWithViews:@[conflict, cycles]];
+        NSStackView *captions = [NSStackView stackViewWithViews:@[conflictLabel, cyclesLabel]];
         captions.orientation = NSUserInterfaceLayoutOrientationVertical;
         captions.alignment = NSLayoutAttributeCenterX;
         captions.spacing = 8;
 
-        NSStackView *root = [NSStackView stackViewWithViews:@[heading, subtitle, buttons, captions]];
+        NSStackView *root = [NSStackView stackViewWithViews:@[headingLabel, subtitleLabel, buttons, captions]];
         root.orientation = NSUserInterfaceLayoutOrientationVertical;
         root.alignment = NSLayoutAttributeCenterX;
         root.spacing = 16;
@@ -3887,6 +3918,19 @@ int rg_welcome_run(void) {
         if (response == RG_WELCOME_RECOMMENDED) { return 1; }
         if (response == RG_WELCOME_SPECTACLE) { return 2; }
         return 0;
+    }
+}
+
+// rg_preferred_languages writes the user's preferred languages, one per line in
+// NSLocale's order, and returns 1, or 0 when out cannot hold them.
+int rg_preferred_languages(char *out, int outLen) {
+    @autoreleasepool {
+        if (!out || outLen < 1) { return 0; }
+        NSString *joined = [[NSLocale preferredLanguages] componentsJoinedByString:@"\n"];
+        const char *utf8 = joined.UTF8String;
+        if (!utf8) { out[0] = 0; return 0; }
+        snprintf(out, outLen, "%s", utf8);
+        return 1;
     }
 }
 

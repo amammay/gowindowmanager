@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 )
 
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
@@ -305,17 +306,27 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 	tree := buildWindowActionMenu(settings.ShowAdditionalSizesInMenu, settings.ShowAllActionsInMenu)
 	entries := flattenWindowActionMenu(tree, windowActionKeyEquivalents(settings.Shortcuts))
 	return append(entries,
-		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: "Ignore"},
+		// The Ignore and Use as Todo App titles are templates: the native menu replaces
+		// frontmost.app with the application's name when the menu opens.
+		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize("Ignore frontmost.app")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: "Enable Todo Mode"},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: "Use as Todo App"},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: "Use as Todo Window"},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: "Reflow Todo"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: localize("Enable Todo Mode")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: localize("Use frontmost.app as Todo App")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: localize("Use as Todo Window")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: localize("Reflow Todo")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
+		// Launch at Login has no catalog entry (upstream's is "Launch on login"), so it
+		// stays English.
 		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorLogin},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: quitTitle()},
 	)
+}
+
+// quitTitle is upstream's Quit Rectangle with the product name of this CLI, which
+// is rectanglego, so the brand word is replaced in the localized text.
+func quitTitle() string {
+	return strings.Replace(localize("Quit Rectangle"), "Rectangle", "rectanglego", 1)
 }
 
 // ShowUnauthorized replaces the menu with the unauthorized menu, which offers
@@ -334,10 +345,10 @@ func (c *menuBarController) ShowUnauthorized() {
 // as upstream's unauthorizedMenu: a disabled notice, Authorize, a separator and Quit.
 func unauthorizedMenuEntries() []menuEntry {
 	return []menuEntry{
-		{Kind: menuEntryItem, Tag: menuTagUnauthorizedTitle, Title: "Not Authorized to Control Your Computer", Disabled: true},
-		{Kind: menuEntryItem, Tag: menuTagAuthorize, Title: "Authorize…"},
+		{Kind: menuEntryItem, Tag: menuTagUnauthorizedTitle, Title: localize("Not Authorized to Control Your Computer"), Disabled: true},
+		{Kind: menuEntryItem, Tag: menuTagAuthorize, Title: localize("Authorize…")},
 		{Kind: menuEntrySeparator, Tag: menuTagSeparatorUnauthorized},
-		{Kind: menuEntryItem, Tag: menuTagQuit, Title: "Quit rectanglego"},
+		{Kind: menuEntryItem, Tag: menuTagQuit, Title: quitTitle()},
 	}
 }
 

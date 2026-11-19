@@ -9,8 +9,9 @@ import (
 // The status menu lists the window actions that upstream lists, in upstream's
 // order, grouped into submenus as upstream groups them. The tables below are the
 // menu fields of WindowAction.active at commit 875182d, and each row maps to a
-// project action through rectangleActionFor. Upstream item images, the localized
-// titles and the Mission Control and drag-snapping interplay are not ported.
+// project action through rectangleActionFor. Upstream item images and the Mission
+// Control and drag-snapping interplay are not ported. The titles are localized with
+// localize (localize.go).
 //
 // The tree is pure: buildWindowActionMenu returns it for the two menu settings, and
 // flattenWindowActionMenu turns it into the entry list that the native menu takes.
@@ -293,7 +294,7 @@ func buildWindowActionMenu(showAdditional, showAllActions bool) []windowMenuNode
 	var categories []*categoryMenu
 	for _, item := range items {
 		row := item.row
-		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: row.display}
+		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: localize(row.display)}
 		if !showAllActions && row.category != "" {
 			if !(windowMenuSubmenuOnlyWhenAdditional[row.category] && !showAdditional) {
 				if len(top) != 0 && row.firstInGroup {
@@ -319,7 +320,7 @@ func buildWindowActionMenu(showAdditional, showAllActions bool) []windowMenuNode
 		for _, c := range categories {
 			top = append(top, windowMenuNode{
 				kind:   windowMenuNodeSubmenu,
-				title:  windowMenuCategoryRows[c.category].displayName,
+				title:  localize(windowMenuCategoryRows[c.category].displayName),
 				hidden: windowMenuAdditionalCategories[c.category] && !showAdditional,
 				items:  c.items,
 			})

@@ -1287,16 +1287,44 @@ type darwinSizeWarning struct{}
 
 func newSizeWarningNative() sizeWarningNative { return darwinSizeWarning{} }
 
-// Show shows the notice on the display whose visible frame is visible.
+// Show shows the notice on the display whose visible frame is visible, with the
+// localized title.
 func (darwinSizeWarning) Show(visible Rect) {
-	C.rg_size_warning_show(C.RGRect{x: C.double(visible.X), y: C.double(visible.Y), w: C.double(visible.Width), h: C.double(visible.Height)})
+	title := C.CString(localize("Minimum window size reached"))
+	defer C.free(unsafe.Pointer(title))
+	C.rg_size_warning_show(C.RGRect{x: C.double(visible.X), y: C.double(visible.Y), w: C.double(visible.Width), h: C.double(visible.Height)}, title)
 }
 
 // Hide removes the notice.
 func (darwinSizeWarning) Hide() { C.rg_size_warning_hide() }
 
-// runWelcomeNative shows the welcome window modally and returns its choice.
-func runWelcomeNative() welcomeChoice { return welcomeChoice(C.rg_welcome_run()) }
+// runWelcomeNative shows the welcome window modally, with the localized texts, and
+// returns its choice.
+func runWelcomeNative() welcomeChoice {
+	texts := localizedWelcomeTexts()
+	heading := C.CString(texts.heading)
+	subtitle := C.CString(texts.subtitle)
+	recommended := C.CString(texts.recommended)
+	spectacle := C.CString(texts.spectacle)
+	conflict := C.CString(texts.conflict)
+	cycles := C.CString(texts.cycles)
+	defer func() {
+		for _, p := range []*C.char{heading, subtitle, recommended, spectacle, conflict, cycles} {
+			C.free(unsafe.Pointer(p))
+		}
+	}()
+	return welcomeChoice(C.rg_welcome_run(heading, subtitle, recommended, spectacle, conflict, cycles))
+}
+
+// preferredLanguages returns the user's preferred languages in macOS's order, as
+// NSLocale reports them, for setDisplayLanguage.
+func preferredLanguages() []string {
+	var buf [1024]C.char
+	if C.rg_preferred_languages(&buf[0], C.int(len(buf))) == 0 {
+		return nil
+	}
+	return strings.Split(C.GoString(&buf[0]), "\n")
+}
 
 // nativeStageState reads the Stage Manager preferences through rg_stage_state. A
 // failed read reports Stage Manager off, which reserves nothing.
