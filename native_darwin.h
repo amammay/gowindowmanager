@@ -132,12 +132,15 @@ void rg_url_events_start(void);
 int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundleAvailable, bool *selfTriggered);
 int rg_confirm_url_task(const char *action, const char *bundleID);
 // Title bar double-click. rg_titlebar_start installs a listen-only tap for left
-// mouse-up events and fails when a tap is already installed. rg_titlebar_take
-// returns 1 and clears the pending click (global top-left coordinates) that the
-// tap recorded for a second click in a double click, or 0 when none is pending.
+// mouse-down and mouse-up events and fails when a tap is already installed.
+// rg_titlebar_take returns 1 and clears the pending click (global top-left
+// coordinates) that the tap recorded for a second click in a double click, or 0
+// when none is pending. rg_titlebar_take_mouse_down returns 1 and clears the
+// pending mouse-down location.
 int rg_titlebar_start(char *err, int errlen);
 void rg_titlebar_stop(void);
 int rg_titlebar_take(double *x, double *y);
+int rg_titlebar_take_mouse_down(double *x, double *y);
 // Describes the window under (x, y): its title bar frame (from the close button
 // and window frame), the frame of its first toolbar child, and the role flags of
 // the deepest element at the point. The window handle has the same type as

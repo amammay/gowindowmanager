@@ -398,6 +398,14 @@ func (darwinTitleBar) Take() (Point, bool) {
 	return Point{X: float64(x), Y: float64(y)}, true
 }
 
+func (darwinTitleBar) TakeMouseDown() (Point, bool) {
+	var x, y C.double
+	if C.rg_titlebar_take_mouse_down(&x, &y) == 0 {
+		return Point{}, false
+	}
+	return Point{X: float64(x), Y: float64(y)}, true
+}
+
 func (darwinTitleBar) Hit(at Point) (titleBarHit, error) {
 	var out C.RGTitleBarHit
 	var handle unsafe.Pointer

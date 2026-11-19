@@ -14,10 +14,13 @@ type fakeTitleBarNative struct {
 	running       bool
 	starts, stops int
 	takes         int
+	takesDown     int
 	pending       []Point
+	pendingDown   []Point
 	hit           titleBarHit
 	hitErr        error
 	hits          int
+	hitFunc       func(Point) (titleBarHit, error)
 	none          bool
 }
 
@@ -45,8 +48,21 @@ func (f *fakeTitleBarNative) Take() (Point, bool) {
 	return p, true
 }
 
-func (f *fakeTitleBarNative) Hit(Point) (titleBarHit, error) {
+func (f *fakeTitleBarNative) TakeMouseDown() (Point, bool) {
+	f.takesDown++
+	if len(f.pendingDown) == 0 {
+		return Point{}, false
+	}
+	p := f.pendingDown[0]
+	f.pendingDown = f.pendingDown[1:]
+	return p, true
+}
+
+func (f *fakeTitleBarNative) Hit(p Point) (titleBarHit, error) {
 	f.hits++
+	if f.hitFunc != nil {
+		return f.hitFunc(p)
+	}
 	return f.hit, f.hitErr
 }
 
@@ -542,4 +558,40 @@ func hasImportNote(notes []ImportNote, kind, key string) bool {
 		}
 	}
 	return false
+}
+
+func TestTitleBarTabButtonPressSequenceVetoesDoubleClick(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pendingDown = []Point{{10, 10}}
+	f.native.pending = []Point{{10, 10}}
+	f.native.hitFunc = func(p Point) (titleBarHit, error) {
+		hit := titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
+		if f.native.takes == 0 {
+			hit.IsTabButton = true
+		} else {
+			hit.IsTabButton = false
+		}
+		return hit, nil
+	}
+	f.ctrl.Poll()
+	if len(f.state.applied) != 0 {
+		t.Errorf("double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
+	}
+}
+
+func TestTitleBarNormalPressDoesNotVetoDoubleClick(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pendingDown = []Point{{50, 10}}
+	f.native.pending = []Point{{50, 10}}
+	f.native.hitFunc = func(p Point) (titleBarHit, error) {
+		hit := titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
+		hit.IsTabButton = false
+		return hit, nil
+	}
+	f.ctrl.Poll()
+	if len(f.state.applied) != 1 {
+		t.Errorf("double-click action applied %d times; want 1", len(f.state.applied))
+	}
 }

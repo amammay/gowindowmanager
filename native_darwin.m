@@ -1105,6 +1105,8 @@ static CFMachPortRef titleBarTap;
 static CFRunLoopSourceRef titleBarSource;
 static bool titleBarPending;
 static CGPoint titleBarPoint;
+static bool titleBarMouseDownPending;
+static CGPoint titleBarMouseDownPoint;
 
 static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *userData) {
     (void)proxy; (void)userData;
@@ -1112,7 +1114,10 @@ static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEve
         if (titleBarTap) CGEventTapEnable(titleBarTap, true);
         return event;
     }
-    if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
+    if (type == kCGEventLeftMouseDown) {
+        titleBarMouseDownPoint = CGEventGetLocation(event);
+        titleBarMouseDownPending = true;
+    } else if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
         titleBarPoint = CGEventGetLocation(event);
         titleBarPending = true;
     }
@@ -1123,7 +1128,7 @@ int rg_titlebar_start(char *err, int errlen) {
     @autoreleasepool {
         if (titleBarTap) { seterr(err, errlen, "title bar double-click listener is already started"); return -1; }
         titleBarTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly,
-                                       CGEventMaskBit(kCGEventLeftMouseUp), onTitleBarEvent, NULL);
+                                       CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp), onTitleBarEvent, NULL);
         if (!titleBarTap) { seterr(err, errlen, "could not create the mouse event tap; grant Input Monitoring access and retry"); return -1; }
         titleBarSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, titleBarTap, 0);
         if (!titleBarSource) {
@@ -1133,6 +1138,7 @@ int rg_titlebar_start(char *err, int errlen) {
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), titleBarSource, kCFRunLoopCommonModes);
         titleBarPending = false;
+        titleBarMouseDownPending = false;
         return 0;
     }
 }
@@ -1147,12 +1153,20 @@ void rg_titlebar_stop(void) {
         CFRelease(titleBarTap); titleBarTap = NULL;
     }
     titleBarPending = false;
+    titleBarMouseDownPending = false;
 }
 
 int rg_titlebar_take(double *x, double *y) {
     if (!titleBarPending) return 0;
     *x = titleBarPoint.x; *y = titleBarPoint.y;
     titleBarPending = false;
+    return 1;
+}
+
+int rg_titlebar_take_mouse_down(double *x, double *y) {
+    if (!titleBarMouseDownPending) return 0;
+    *x = titleBarMouseDownPoint.x; *y = titleBarMouseDownPoint.y;
+    titleBarMouseDownPending = false;
     return 1;
 }
 
