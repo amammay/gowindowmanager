@@ -103,7 +103,11 @@ func openFocused() (*focusedWindow, error) {
 	var bundleIDAvailable C.bool
 	var processID C.int
 	if C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &buf[0], C.int(len(buf))) != 0 {
-		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
+		err := errors.New(C.GoString(&buf[0]))
+		if !accessibilityTrusted() {
+			return nil, &classifiedDiagnosticError{diagnosticAccessibility, err}
+		}
+		return nil, err
 	}
 	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable), processID: int(processID)}, nil
 }
@@ -339,7 +343,11 @@ func (h *darwinHotkeys) StartWithShortcuts(shortcuts []Shortcut) error {
 	if C.rg_hotkeys_start(keyPtr, modPtr, C.int(len(keys)), &buf[0], C.int(len(buf))) != 0 {
 		runtime.KeepAlive(keys)
 		runtime.KeepAlive(mods)
-		return fmt.Errorf("%s", C.GoString(&buf[0]))
+		code := diagnosticRegistration
+		if !accessibilityTrusted() {
+			code = diagnosticAccessibility
+		}
+		return &classifiedDiagnosticError{code, errors.New(C.GoString(&buf[0]))}
 	}
 	runtime.KeepAlive(keys)
 	runtime.KeepAlive(mods)
