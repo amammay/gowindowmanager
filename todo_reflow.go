@@ -152,6 +152,36 @@ func (s *actionSession) todoGaps(active bool, display int) screenEdgeGaps {
 	return g
 }
 
+// useTodoWindow remembers the valid window captured when the menu opened. If
+// it closed while the menu was open, the existing selection is kept.
+func (s *actionSession) useTodoWindow(bundleID string, id stackWindowID) error {
+	if !s.todoEnabled || s.todoNative == nil || id == 0 || bundleID == "" || bundleID != s.todoApplication {
+		return nil
+	}
+	windows, err := s.todoNative.TodoWindows(bundleID)
+	defer closeHistoryWindows(windows)
+	if err != nil {
+		return err
+	}
+	if todoWindowIndex(s.todoNative, windows, id) < 0 {
+		return nil
+	}
+	s.todoWindowID, s.todoWindowKnown = id, true
+	if s.todoModeOn {
+		return s.reflowTodo(true)
+	}
+	return nil
+}
+
+func todoWindowIndex(native todoNative, windows []historyWindow, want stackWindowID) int {
+	for i, w := range windows {
+		if id, err := native.WindowID(w); err == nil && id == want {
+			return i
+		}
+	}
+	return -1
+}
+
 // findTodoWindow chooses the Todo window among the application's windows. It
 // keeps the remembered window while that window exists, and otherwise takes the
 // first window and remembers it. It returns every window listed, which the caller
@@ -169,12 +199,7 @@ func (s *actionSession) findTodoWindow() (historyWindow, []historyWindow, error)
 	}
 	chosen := -1
 	if s.todoWindowKnown {
-		for i, w := range windows {
-			if id, err := s.todoNative.WindowID(w); err == nil && id == s.todoWindowID {
-				chosen = i
-				break
-			}
-		}
+		chosen = todoWindowIndex(s.todoNative, windows, s.todoWindowID)
 	}
 	if chosen < 0 {
 		id, err := s.todoNative.WindowID(windows[0])

@@ -478,7 +478,9 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 func (darwinMenuBar) SetState(state menuBarState) {
 	disabled := C.CString(strings.Join(state.DisabledApps, "\n"))
 	defer C.free(unsafe.Pointer(disabled))
-	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents), C.bool(state.LaunchAtLogin))
+	todoApp := C.CString(state.TodoApplication)
+	defer C.free(unsafe.Pointer(todoApp))
+	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), todoApp, C.uint32_t(state.TodoWindowID), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents), C.bool(state.LaunchAtLogin))
 }
 
 // ClickButton opens the menu as a click on the item does, and returns when it closes.
@@ -500,10 +502,11 @@ func openFileWithDefaultApp(path string) error {
 func (darwinMenuBar) Take() (menuBarClick, bool) {
 	var tag C.int
 	var bundleID [512]C.char
-	if C.rg_status_take(&tag, &bundleID[0], C.int(len(bundleID))) == 0 {
+	var windowID C.uint32_t
+	if C.rg_status_take(&tag, &bundleID[0], C.int(len(bundleID)), &windowID) == 0 {
 		return menuBarClick{}, false
 	}
-	return menuBarClick{Tag: int(tag), BundleID: C.GoString(&bundleID[0])}, true
+	return menuBarClick{Tag: int(tag), BundleID: C.GoString(&bundleID[0]), WindowID: stackWindowID(windowID)}, true
 }
 
 // accessibilityTrusted reports whether the process is trusted for Accessibility.

@@ -299,8 +299,8 @@ typedef struct {
 int rg_status_start(char *err, int errlen);
 void rg_status_stop(void);
 void rg_status_set_menu(const RGMenuEntry *entries, int count);
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin);
-int rg_status_take(int *tag, char *bundleID, int bundleIDLen);
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, const char *todoApplication, uint32_t todoWindowID, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin);
+int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID);
 // rg_status_click performs the status button's click, which opens the menu the
 // way a click on the item does, and returns when the menu closes; its clicks are
 // queued for rg_status_take. It does nothing when the item is not started.

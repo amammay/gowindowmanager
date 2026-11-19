@@ -243,6 +243,7 @@ Upstream's group search is on the main screen's strip; this port searches every 
 - **Ignore *App*** toggles the frontmost application in `disabledApps`, as upstream's ignore item does. It is checked while that application is listed. The item is hidden when no frontmost application has a bundle identifier.
 - **Enable Todo Mode** toggles Todo mode for this session only, as the toggle shortcut does. It is checked while Todo mode is on.
 - **Use *App* as Todo App** sets `todoApplication` to the application named when the menu opened, then runs the Todo reflow when Todo mode is on.
+- **Use as Todo Window** selects the focused window of the configured Todo app for this listener session. When Todo mode is on, the listener reflows immediately. If the selected window closes, the listener falls back to the first available window of that app.
 - **Reflow Todo** runs the Todo reflow.
 - **Quit rectanglego** ends the listener.
 
