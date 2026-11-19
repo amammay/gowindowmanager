@@ -299,8 +299,8 @@ func titleBarClickAccepted(hit titleBarHit, at Point, s titleBarSettings) bool {
 
 // resolveTitleBarAction returns restore when restore is enabled and the window's
 // last successful action in this session was action and left the window at its
-// current frame. Otherwise it returns action. A repeated double click therefore
-// undoes the first one, as upstream's resolveAction does.
+// current or pending destination frame. Otherwise it returns action. A repeated
+// double click undoes the first one, as upstream's resolveAction does.
 func (s *actionSession) resolveTitleBarAction(w historyWindow, action string, restoreEnabled bool) string {
 	if !restoreEnabled || action == "restore" {
 		return action
@@ -310,7 +310,7 @@ func (s *actionSession) resolveTitleBarAction(w historyWindow, action string, re
 		return action
 	}
 	state := s.states[idx]
-	if state.lastAction == action && sameFrame(w.Frame(), state.lastFrame) {
+	if state.lastAction == action && sameFrame(s.frameOf(w), state.lastFrame) {
 		return "restore"
 	}
 	return action

@@ -368,6 +368,7 @@ func main() {
 		// experimentalWindowAnimations setting is on; its gate reads the session's settings.
 		session.animator = newWindowAnimator(windowAnimatorOptions{
 			Enabled: session.animationEnabled,
+			Clock:   snapEventClock,
 			DisplayFrames: func() []Rect {
 				ds, _, err := displays()
 				if err != nil {

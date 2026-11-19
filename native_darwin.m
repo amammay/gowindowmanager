@@ -2051,6 +2051,11 @@ static double mcAllowedOffscreen = 25;
 static uint64_t mcDisallowedMs = 250;
 static bool snapFilterActive;
 
+// CGEvent timestamps count nanoseconds of system uptime.
+double rg_snap_event_clock(void) {
+    return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
+}
+
 static uint64_t rgUptimeMs(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000ULL;
 }

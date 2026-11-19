@@ -247,7 +247,7 @@ func TestWindowAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		r.tick()
 	}
-	r.animator.MouseDown()
+	r.animator.MouseDown(r.clock.now)
 	if r.animator.busy() {
 		t.Fatal("a left mouse-down left the motion running")
 	}

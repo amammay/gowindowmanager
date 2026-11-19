@@ -64,6 +64,64 @@ func TestPlacementGlidesWhenAnimationIsOn(t *testing.T) {
 	}
 }
 
+func TestClickSourcesRestorePendingAnimation(t *testing.T) {
+	sources := []struct {
+		name string
+		run  func(*actionSession, historyWindow) error
+	}{
+		{"title bar", func(s *actionSession, w historyWindow) error {
+			return s.performTitleBarAction(w, "maximize", true)
+		}},
+		{"green button", (*actionSession).performGreenButtonAction},
+	}
+	for _, source := range sources {
+		t.Run(source.name, func(t *testing.T) {
+			original := Rect{100, 100, 200, 200}
+			r := newAnimRig(original, true)
+			s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
+			defer s.Close()
+
+			tap := &fakeSnapTap{}
+			snap := newSnapDragController(tap, s, nil, nil)
+			snap.onMouseDown = s.animator.MouseDown
+			settings := DefaultSettings()
+			settings.ExperimentalWindowAnimations = true
+			settings.WindowSnapping = false
+			if err := snap.Sync(settings); err != nil {
+				t.Fatal(err)
+			}
+			defer snap.Stop()
+
+			click := func() {
+				t.Helper()
+				tap.events = []snapDragEvent{{Kind: snapDragDown, Timestamp: r.clock.now}}
+				r.clock.now += 0.01
+				if err := source.run(s, r.window(7)); err != nil {
+					t.Fatal(err)
+				}
+				// The shared tap is drained after the action source in the listener.
+				snap.Poll()
+			}
+
+			click()
+			r.tick()
+			window := r.window(7)
+			maximized, ok := r.animator.LogicalFrame(window)
+			if !ok || sameFrame(window.Frame(), maximized) {
+				t.Fatalf("expected a window still moving to maximize: actual %+v, destination %+v (%t)", window.Frame(), maximized, ok)
+			}
+			click()
+			if got, ok := r.animator.LogicalFrame(r.window(7)); !ok || !sameFrame(got, original) {
+				t.Fatalf("repeat destination = %+v (%t), want original %+v", got, ok, original)
+			}
+			r.settle(t)
+			if !sameFrame(r.ax.frame, original) {
+				t.Fatalf("restored frame = %+v, want %+v", r.ax.frame, original)
+			}
+		})
+	}
+}
+
 func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	original := Rect{100, 100, 650, 200}
 	r := newAnimRig(original, true)
@@ -404,7 +462,7 @@ func TestReleasedSnapFallsBackToImmediatePlacement(t *testing.T) {
 				t.Fatal("released snap did not wait for the window frame")
 			}
 			if tc.cancel {
-				r.animator.MouseDown()
+				r.animator.MouseDown(r.clock.now)
 				target = original
 			}
 			r.settle(t)
