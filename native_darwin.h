@@ -179,6 +179,12 @@ int rg_green_button_take(RGRect *frame, void **handle, char *bundleID, int bundl
 // returns 0 on success, 1 when the application is not ready yet (retry later), and
 // -1 otherwise. rg_new_window_unobserve detaches it. rg_app_existing_windows_enqueue
 // queues the application's current windows as new and returns 0 or -1.
+typedef struct { bool window, standard, sheet; } RGNewWindowRole;
+RGNewWindowRole rg_new_window_read_role(void *handle);
+bool rg_new_window_is_minimized(void *handle);
+// Go callback, called with a borrowed AX handle and a native output buffer.
+bool rg_new_window_probe(void *handle, RGRect *frame);
+
 // rg_new_window_take pops the oldest queued window once it is at least minAgeSeconds
 // old, returning 0 when none is ready. It skips the probe while the primary
 // mouse button is held and writes *verdict:

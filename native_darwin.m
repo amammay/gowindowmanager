@@ -1996,31 +1996,34 @@ int rg_app_existing_windows_enqueue(int pid) {
     }
 }
 
-// nwProbe reports whether win is an ordinary window that can be placed: a
-// standard window, not a sheet, not minimized or full screen, with a readable
-// frame. Each read is bounded to 0.1 s, and the timeout is then reset to the
-// default, as the placement itself uses it.
-static bool nwProbe(AXUIElementRef win, NSRect *frame, CGWindowID *windowID) {
-    AXUIElementSetMessagingTimeout(win, 0.1f);
+// These readers run under the timeout set by nwProbe. The Go probe decides
+// which reads are needed; unavailable boolean attributes report false.
+RGNewWindowRole rg_new_window_read_role(void *handle) {
+    AXUIElementRef win = (AXUIElementRef)handle;
     CFTypeRef role = NULL, subrole = NULL;
-    bool isWindow = false, standard = false, sheet = false;
+    RGNewWindowRole result = {0};
     if (readValue(win, kAXRoleAttribute, &role)) {
-        isWindow = CFEqual(role, kAXWindowRole);
-        sheet = CFEqual(role, CFSTR("AXSheet"));
+        result.window = CFEqual(role, kAXWindowRole);
+        result.sheet = CFEqual(role, CFSTR("AXSheet"));
     }
     if (readValue(win, kAXSubroleAttribute, &subrole)) {
-        standard = CFEqual(subrole, kAXStandardWindowSubrole);
-        sheet = sheet || CFEqual(subrole, CFSTR("AXSheet"));
+        result.standard = CFEqual(subrole, kAXStandardWindowSubrole);
+        result.sheet = result.sheet || CFEqual(subrole, CFSTR("AXSheet"));
     }
     if (role) CFRelease(role);
     if (subrole) CFRelease(subrole);
-    bool ok = isWindow && standard && !sheet;
-    if (ok) {
-        bool minimized = false, fullScreen = false;
-        ok = !(axBoolValue(win, kAXMinimizedAttribute, &minimized) && minimized)
-            && !(axBoolValue(win, CFSTR("AXFullScreen"), &fullScreen) && fullScreen)
-            && readRect(win, frame);
-    }
+    return result;
+}
+
+bool rg_new_window_is_minimized(void *handle) {
+    bool value = false;
+    return axBoolValue((AXUIElementRef)handle, kAXMinimizedAttribute, &value) && value;
+}
+
+// Hold the candidate and its short timeout across Go's eligibility probe.
+static bool nwProbe(AXUIElementRef win, RGRect *frame, CGWindowID *windowID) {
+    AXUIElementSetMessagingTimeout(win, 0.1f);
+    bool ok = rg_new_window_probe((void *)win, frame);
     if (ok && _AXUIElementGetWindow(win, windowID) != kAXErrorSuccess) *windowID = 0;
     AXUIElementSetMessagingTimeout(win, 0);
     return ok;
@@ -2050,7 +2053,7 @@ int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char 
             CFRelease(item.element);
             return 1;
         }
-        NSRect windowFrame = NSZeroRect;
+        RGRect windowFrame = {0};
         CGWindowID windowID = 0;
         NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:item.pid];
         bool probed = app && !app.terminated && nwProbe(item.element, &windowFrame, &windowID);
@@ -2065,7 +2068,7 @@ int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char 
             return 1;
         }
         *verdict = 1;
-        *frame = rgRectFromNS(windowFrame);
+        *frame = windowFrame;
         // The queue's reference now belongs to the caller, released with rg_focused_close.
         *handle = (void *)item.element;
         *processID = (int)item.pid;

@@ -628,6 +628,19 @@ func (darwinNewWindow) EnqueueExisting(pid int) error {
 	return nil
 }
 
+//export rg_new_window_probe
+func rg_new_window_probe(handle unsafe.Pointer, frame *C.RGRect) C.bool {
+	role := C.rg_new_window_read_role(handle)
+	return C.bool(newWindowEligible(bool(role.window), bool(role.standard), bool(role.sheet),
+		func() bool { return bool(C.rg_new_window_is_minimized(handle)) },
+		func() bool {
+			var full C.bool
+			return C.rg_window_fullscreen_read(handle, &full) == 0 && bool(full)
+		},
+		func() bool { return C.rg_focused_frame(handle, frame) == 0 },
+	))
+}
+
 // Take returns the applied window, which the caller owns, when the verdict is
 // to place it. A rejected window is released by the native side.
 func (darwinNewWindow) Take(minAge time.Duration) (historyWindow, bool, bool) {

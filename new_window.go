@@ -105,6 +105,11 @@ type newWindowApp struct {
 	Finished bool
 }
 
+// newWindowEligible checks the role first and probes only as far as necessary.
+func newWindowEligible(isWindow, standard, sheet bool, minimized, fullscreen, frameReadable func() bool) bool {
+	return isWindow && standard && !sheet && !minimized() && !fullscreen() && frameReadable()
+}
+
 // newWindowNative is the observer thread, its window-created queue and the
 // Accessibility surface of the source. Tests substitute a fake.
 type newWindowNative interface {
