@@ -117,6 +117,20 @@ void rg_size_warning_hide(void);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
 int rg_hotkeys_stop(char *err, int errlen);
+// URL events (upstream issue #18). rg_url_events_start makes NSApplication exist
+// and installs the kAEGetURL handler, once. The listener calls it before its first
+// event pump, so a URL that launched the app is queued rather than lost. A URL
+// event records the URL and the frontmost application at receipt. rg_url_take
+// copies the oldest queued URL into url (at most urlLen bytes, NUL included) and
+// the frontmost application's bundle identifier into bundle. It returns 0 when
+// nothing is queued, 1 for a URL, and 2 for a URL cut to fit url. bundleAvailable
+// reports whether the frontmost application has a bundle identifier, and
+// selfTriggered whether this process was frontmost at receipt. rg_confirm_url_task
+// shows upstream's "Allow Rectangle URL action?" alert for an execute-task URL and
+// returns 1 when the user allows it.
+void rg_url_events_start(void);
+int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundleAvailable, bool *selfTriggered);
+int rg_confirm_url_task(const char *action, const char *bundleID);
 // Title bar double-click. rg_titlebar_start installs a listen-only tap for left
 // mouse-up events and fails when a tap is already installed. rg_titlebar_take
 // returns 1 and clears the pending click (global top-left coordinates) that the

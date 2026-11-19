@@ -19,7 +19,7 @@ cp -R dist/RectangleGo.app /Applications/
 - `--arch` is `arm64`, `amd64` or `universal` (both, joined with `lipo`). The default is the host architecture.
 - `--adhoc-sign` signs the bundle ad hoc with the hardened runtime (`codesign --sign -`). Without it the bundle is unsigned. The script never uses a signing identity from the keychain.
 
-`Contents/Info.plist` sets the bundle identifier `io.github.amammay.rectanglego`, which is also the LaunchAgent label. `LSUIElement` is true, so the app has no Dock icon or application menu, as Rectangle does. The minimum system is macOS 13.0 (`LSMinimumSystemVersion`). The build sets `MACOSX_DEPLOYMENT_TARGET=13.0`, which matches the newest availability guard in `native_darwin.m` and the Go toolchain's floor. The plist has no URL scheme and no usage description: Accessibility and Input Monitoring have no Info.plist keys, and the program sends no Apple events. `Contents/Resources` holds `LICENSE`, which is Rectangle's MIT license, and `THIRD_PARTY_NOTICES.md`. The bundle is not notarized, and no release is published yet; updates are pending under [#20](https://github.com/amammay/gowindowmanager/issues/20).
+`Contents/Info.plist` sets the bundle identifier `io.github.amammay.rectanglego`, which is also the LaunchAgent label. `LSUIElement` is true, so the app has no Dock icon or application menu, as Rectangle does. The minimum system is macOS 13.0 (`LSMinimumSystemVersion`). The build sets `MACOSX_DEPLOYMENT_TARGET=13.0`, which matches the newest availability guard in `native_darwin.m` and the Go toolchain's floor. The plist registers two URL schemes, `rectangle` (upstream Rectangle's scheme) and `rectanglego`, for [URL actions](#running-an-action-from-a-url). It has no usage description: Accessibility and Input Monitoring have no Info.plist keys. `Contents/Resources` holds `LICENSE`, which is Rectangle's MIT license, and `THIRD_PARTY_NOTICES.md`. The bundle is not notarized, and no release is published yet; updates are pending under [#20](https://github.com/amammay/gowindowmanager/issues/20).
 
 Launching the bundle with no arguments, as a double click in Finder does, runs `listen --menu-bar`. It reads `~/Library/Application Support/RectangleGo/config.json` when that file exists, and otherwise runs with the built-in defaults. The program never creates that file. Any argument runs the command-line interface unchanged.
 
@@ -348,7 +348,19 @@ The document has sorted keys, two-space indentation and a trailing newline, so i
 
 ## Running an action from a URL
 
-`rectanglego open-url <url> [--config settings.json]` parses a Rectangle-style action URL and runs the action it names:
+The app bundle registers two URL schemes, `rectangle://` and `rectanglego://`. They have identical semantics, and the scheme is case-insensitive. Use `rectanglego://` when real Rectangle is also installed: macOS chooses one app for `rectangle://`, and `rectanglego://` always reaches this app.
+
+A running listener started from the bundle (`listen --menu-bar`, which is what a double click runs) receives these URLs as Apple events and handles them itself. The handler is installed before the listener's first event pump, so a URL that launches the app is queued and not lost. Each URL is handled in the listener, as follows:
+
+- `execute-action` runs through the listener's session, so it keeps the placement history: `restore` and `repeat` cycles work after a URL action. It does not resize neighbouring windows, as upstream's URL action does not.
+- `execute-task` (`ignore-app`, `unignore-app`) changes `disabledApps` in the `--config` file and reloads the listener, as SIGHUP does. The listener needs `--config`; without it the URL is logged and ignored. When `app-bundle-id` is omitted, the frontmost application when the URL arrived is used.
+- A task URL asks for confirmation first with an alert, "Allow Rectangle URL action?", with Allow and Cancel. Cancel, or no answer, writes nothing. The alert is skipped when this app was the frontmost application at receipt, as upstream does for its own URLs. The alert text is English only; the other desktop strings are localized.
+- When this app was frontmost at receipt, the application that was frontmost before it is reactivated, as upstream does.
+- An invalid URL is logged to stderr and changes nothing.
+
+A listener started without `--menu-bar` does not receive URL events; use `rectanglego open-url` for one-shot delivery there. Registration is by the app bundle only: a bare `rectanglego` binary is not registered with macOS, so the URLs open the bundle, not the binary.
+
+`rectanglego open-url <url> [--config settings.json]` parses a Rectangle-style action URL and runs the action it names, without a running listener:
 
 ```sh
 rectanglego open-url 'rectangle://execute-action?name=left-half'
@@ -368,9 +380,7 @@ rectanglego open-url 'rectangle://execute-task?name=unignore-app' --config setti
 
 Out of scope for now:
 
-- Registering the `rectangle://` scheme with macOS needs an app bundle ([#17](https://github.com/amammay/gowindowmanager/issues/17)). Nothing here makes macOS open these URLs.
-- Delivering URL actions to a running `listen` session is not implemented, so URL-dispatched actions do not share its history.
-- The `execute-task` URLs (`ignore-app` and `unignore-app`) are rejected.
+- The URL events are verified by fake-backed tests only; the Apple event delivery and the confirmation alert have not been exercised on a live listener.
 
 ## Native validation
 

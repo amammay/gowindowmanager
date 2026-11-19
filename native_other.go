@@ -308,3 +308,7 @@ func builtInAssistiveTechnologyEnabled() bool { return false }
 
 // frontmostProcessID reports no focused application without native support.
 func frontmostProcessID() (int32, bool) { return 0, false }
+
+// startURLEvents reports no URL queue without native support, so URL actions are
+// not delivered to the listener.
+func startURLEvents() urlEventSource { return nil }

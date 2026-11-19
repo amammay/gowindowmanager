@@ -161,6 +161,16 @@ cat >"$plist" <<PLIST
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$short_version</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>rectangle</string>
+				<string>rectanglego</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$short_version</string>
 	<key>LSApplicationCategoryType</key>

@@ -330,6 +330,13 @@ func main() {
 		logf := func(format string, args ...any) {
 			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
 		}
+		// URL actions (upstream issue #18) are delivered to the menu bar listener, which
+		// is the bundle's launch mode. The handler is installed here, before the menu bar
+		// or the event pump starts, so a URL that launched the app is queued, not lost.
+		var urlSource urlEventSource
+		if options.menuBar {
+			urlSource = startURLEvents()
+		}
 		// current is the configuration in effect, which a reload replaces.
 		current := config
 		// The status item is created before the session, so that the unauthorized
@@ -487,6 +494,12 @@ func main() {
 		if menuBar != nil {
 			relaunch.openMenu = menuBar.OpenMenu
 		}
+		// URL actions run through the session, so they keep its history. The reload
+		// is set below, once the hotkey source exists.
+		var urls *urlController
+		if urlSource != nil {
+			urls = &urlController{source: urlSource, session: session, configPath: options.configPath, write: WriteSettingsFile, logf: logf}
+		}
 		poll := func() error {
 			titleBar.Poll()
 			greenButton.Poll()
@@ -501,24 +514,33 @@ func main() {
 				menuErr = menuBar.Poll()
 			}
 			relaunchErr := pollRelaunch(options.relaunch, relaunch)
-			return errors.Join(menuErr, relaunchErr, todo.Poll(), stackBadge.Poll())
+			return errors.Join(menuErr, relaunchErr, urls.Poll(), todo.Poll(), stackBadge.Poll())
 		}
 		source := newHotkeySource(todo.registered)
 		todo.registrar, _ = source.(shortcutRegistrar)
 		if reload != nil {
 			reload.replace = todo.replace
 		}
+		// reloadFromFile applies the --config file as SIGHUP does. The menu bar and the
+		// URL task handler both use it.
+		var reloadFromFile func() error
+		if reload != nil {
+			reloadFromFile = func() error {
+				stop, err := runListenerReload(ctx, source, reload, report)
+				if stop {
+					return nil
+				}
+				return err
+			}
+		}
+		if urls != nil {
+			urls.reload = reloadFromFile
+		}
 		if menuBar != nil {
 			menuBar.session = session
 			menuBar.todo = todo
 			if reload != nil {
-				menuBar.reload = func() error {
-					stop, err := runListenerReload(ctx, source, reload, report)
-					if stop {
-						return nil
-					}
-					return err
-				}
+				menuBar.reload = reloadFromFile
 			}
 			// Sync also replaces the unauthorized menu shown while waiting.
 			menuBar.Sync(config)
