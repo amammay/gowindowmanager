@@ -224,6 +224,8 @@ type actionSession struct {
 	// native panel. showSizeWarning is the showMinimumWindowSizeWarning setting.
 	sizeWarning     sizeWarningNative
 	showSizeWarning bool
+	// sizeWarningGeneration invalidates a pending notice when a newer action starts.
+	sizeWarningGeneration uint64
 	// experimentalWindowAnimations is the setting of that name, and
 	// directAnimationNativeResizeApps lists the applications that resize themselves.
 	// animator glides placements to their target; it is nil for one-shot commands and
@@ -327,6 +329,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.sideRatios = s.sideRatios
 	updated.cooperativeWindows = s.cooperativeWindows
 	updated.sizeWarning = s.sizeWarning
+	updated.sizeWarningGeneration = s.sizeWarningGeneration
 	updated.animator = s.animator
 	updated.animationAccessibility = s.animationAccessibility
 	updated.separateSpaces = s.separateSpaces
@@ -944,6 +947,8 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	var applyErr error
 	var settledFrame Rect
 	var settled, historyRecorded bool
+	warningGeneration := s.sizeWarningGeneration
+	resizes := sizeWarningActionResizes(action, s.resizeOnDirectionalMove)
 	onSettlement := func(actual Rect) {
 		if !winAnimValid(actual) {
 			return
@@ -952,9 +957,13 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		if historyRecorded {
 			state.lastFrame = actual
 		}
+		if warningGeneration == s.sizeWarningGeneration {
+			s.postProcessSizeWarning(resizes, requested, actual, ds, primary)
+		}
 	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
+	animated := false
 	if coop.planned() {
 		if s.animator != nil {
 			s.animator.Cancel()
@@ -962,8 +971,8 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		target, applyErr = coop.run()
 		achieved = target
 	} else if s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement) {
-		// The animator moves the window. The destination is recorded as the window's frame.
-		achieved = target
+		// The animator records the achieved frame and handles the notice on settlement.
+		animated = true
 	} else {
 		s.cancelAnimationFor(w)
 		achieved, applyErr = writeAchievedFrame(w, target)
@@ -983,8 +992,8 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	if errors.As(applyErr, &constrainedWrite) {
 		achieved = constrainedWrite.Actual
 	}
-	if applyErr == nil || constrainedWrite != nil {
-		s.postProcessSizeWarning(action, requested, achieved, ds, primary)
+	if !animated && (applyErr == nil || constrainedWrite != nil) {
+		s.postProcessSizeWarning(resizes, requested, achieved, ds, primary)
 	}
 	if applyErr != nil {
 		var constrained *constrainedPlacementError

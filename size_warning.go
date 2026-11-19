@@ -72,8 +72,9 @@ func writeAchievedFrame(w historyWindow, target Rect) (Rect, error) {
 }
 
 // hideSizeWarning removes the notice at the start of every action, as upstream's
-// WindowManager.execute does. It is a no-op for sessions without the notice.
+// WindowManager.execute does. It also invalidates pending notices from earlier actions.
 func (s *actionSession) hideSizeWarning() {
+	s.sizeWarningGeneration++
 	if s.sizeWarning != nil {
 		s.sizeWarning.Hide()
 	}
@@ -83,11 +84,11 @@ func (s *actionSession) hideSizeWarning() {
 // when the setting is on and the achieved frame exceeds the requested one, as
 // upstream's postProcess does. requested is the target including gaps; ds and
 // primary locate the destination display. Without displays nothing is shown.
-func (s *actionSession) postProcessSizeWarning(action string, requested, achieved Rect, ds []Display, primary int) {
+func (s *actionSession) postProcessSizeWarning(resizes bool, requested, achieved Rect, ds []Display, primary int) {
 	if !s.showSizeWarning || s.sizeWarning == nil || len(ds) == 0 {
 		return
 	}
-	if !windowSizeConstraintExceeded(requested, achieved, sizeWarningActionResizes(action, s.resizeOnDirectionalMove)) {
+	if !windowSizeConstraintExceeded(requested, achieved, resizes) {
 		return
 	}
 	s.sizeWarning.Show(ds[BestDisplay(requested, ds, primary)].Visible)
