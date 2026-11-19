@@ -70,10 +70,18 @@ func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	r.ax.minimumWidth = 600
 	s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
 	defer s.Close()
+	warning := &sizeWarningFake{}
+	s.sizeWarning, s.showSizeWarning = warning, true
 	if err := s.Perform("left-half"); err != nil {
 		t.Fatal(err)
 	}
+	if len(warning.shows) != 0 {
+		t.Fatalf("warning before settlement: %v", warning.shows)
+	}
 	r.settle(t)
+	if len(warning.shows) != 1 || warning.shows[0] != singleDisplay[0].Visible {
+		t.Fatalf("warning after settlement = %v, want one notice on the destination display", warning.shows)
+	}
 	if r.ax.frame.Width != 600 || !sameFrame(s.states[0].lastFrame, r.ax.frame) {
 		t.Fatalf("settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
 	}
@@ -83,6 +91,53 @@ func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	if got := s.states[0].restoreFrame; !sameFrame(got, original) {
 		t.Fatalf("restore frame = %+v, want %+v", got, original)
 	}
+}
+
+func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
+	t.Run("cancelled", func(t *testing.T) {
+		r := newAnimRig(Rect{100, 100, 650, 200}, true)
+		r.ax.minimumWidth = 600
+		s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
+		defer s.Close()
+		warning := &sizeWarningFake{}
+		s.sizeWarning, s.showSizeWarning = warning, true
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+		r.animator.Cancel()
+		r.tick()
+		if len(warning.shows) != 0 {
+			t.Fatalf("warning after cancellation: %v", warning.shows)
+		}
+	})
+
+	t.Run("a newer action on another window", func(t *testing.T) {
+		r := newAnimRig(Rect{100, 100, 650, 200}, true)
+		r.ax.minimumWidth = 600
+		s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
+		defer s.Close()
+		warning := &sizeWarningFake{}
+		s.sizeWarning, s.showSizeWarning = warning, true
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+
+		other := newAnimRig(Rect{100, 100, 250, 200}, true).window(8)
+		other.fixedSize = true
+		if err := s.performWindow(other, "center", nil, "", coopSourceKeyboardShortcut); err != nil {
+			t.Fatal(err)
+		}
+		if !r.animator.busy() {
+			t.Fatal("the earlier animation must still be running")
+		}
+		r.settle(t)
+		if len(warning.shows) != 0 {
+			t.Fatalf("warning from an earlier action: %v", warning.shows)
+		}
+		if r.ax.frame.Width != 600 || !sameFrame(s.states[0].lastFrame, r.ax.frame) {
+			t.Fatalf("settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
+		}
+	})
 }
 
 func TestImmediatePlacementSupersedesActiveAnimation(t *testing.T) {
