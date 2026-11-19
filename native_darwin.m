@@ -2314,12 +2314,10 @@ int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
 // window) tinted by the fill, and a shadow drawn outside the zone; the panel is
 // then larger than the zone by the shadow's padding on each side.
 //
-// Simplifications from upstream: the frame is not tweened when the zone moves
-// (the animation, footprintAnimationDurationMultiplier, #13, is not ported), so
-// each show sets the frame at once; the shadow is one layer with a shadow path,
-// not upstream's separate container; accessibility is read on each show rather
-// than observed, so a change while the preview is up applies at the next show.
-// A change of the system appearance re-applies the look at once.
+// During a geometry transition the panel stays fixed on the destination
+// display. The timer updates the zone, material, border and shadow together.
+// Accessibility is read on each show. A change of system appearance
+// re-applies the look at once.
 //
 // Frames are in the flipped, top-left-origin space of rg_displays. The panel uses
 // Cocoa's bottom-left space, so each frame is converted with convert, which is its
@@ -2386,6 +2384,9 @@ static bool footprintHasStyle = false;
 // hide does not order the panel out.
 static bool footprintShowing = false;
 static unsigned long footprintGeneration = 0;
+static NSTimer *footprintGeometryTimer = nil;
+static NSRect footprintDisplayedZone;
+static uint32_t footprintDisplayID = 0;
 
 // footprintCornerRadius matches FootprintStyle.cornerRadius: 16 on macOS 26 and
 // later, and 10 before.
@@ -2429,10 +2430,10 @@ static NSImage *footprintMaskImage(void) {
 // released by rg_footprint_close. The root, the shadow view, the surface and the
 // effect view are alloc'd here and released after they are added, so the view
 // hierarchy owns them; the statics stay valid for as long as the panel does.
-static void footprintCreate(void) {
+static void footprintCreate(NSRect initialFrame) {
     if (footprintPanel) { return; }
     rgEnsureApplication();
-    RGFootprintPanel *panel = [[RGFootprintPanel alloc] initWithContentRect:NSZeroRect
+    RGFootprintPanel *panel = [[RGFootprintPanel alloc] initWithContentRect:initialFrame
                                                                   styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                     backing:NSBackingStoreBuffered
                                                                       defer:NO];
@@ -2551,13 +2552,10 @@ static CGPathRef footprintRoundedPath(CGRect rect, CGFloat radius) {
     return CGPathCreateWithRoundedRect(rect, r, r, NULL);
 }
 
-// footprintLayout sizes the panel's views and layers for a zone of size, with the
-// shadow padding pad on each side (zero without blur). Frames are in the root's
-// coordinates, which start at the panel's origin.
-static void footprintLayout(NSSize size, CGFloat pad, BOOL usesBlur, CGFloat borderWidth) {
-    NSRect bounds = NSMakeRect(0, 0, size.width + 2 * pad, size.height + 2 * pad);
-    NSRect local = NSMakeRect(pad, pad, size.width, size.height);
-    NSRect surfaceBounds = NSMakeRect(0, 0, size.width, size.height);
+// footprintLayout sizes the panel's views and layers in root coordinates.
+static void footprintLayout(NSRect local, NSSize hostSize, BOOL usesBlur, CGFloat borderWidth) {
+    NSRect bounds = NSMakeRect(0, 0, hostSize.width, hostSize.height);
+    NSRect surfaceBounds = NSMakeRect(0, 0, local.size.width, local.size.height);
     CGFloat radius = footprintCornerRadius();
 
     [CATransaction begin];
@@ -2586,13 +2584,68 @@ static void footprintLayout(NSSize size, CGFloat pad, BOOL usesBlur, CGFloat bor
 
     // The decoration is the surface's outline, inset by half the border so the
     // stroke lies inside the zone, as upstream's applyGeometry insets it.
-    CGFloat inset = fmin(borderWidth / 2, fmin(size.width, size.height) / 2);
+    CGFloat inset = fmin(borderWidth / 2, fmin(local.size.width, local.size.height) / 2);
     CGRect decorationRect = CGRectInset(NSRectToCGRect(surfaceBounds), inset, inset);
     footprintDecoration.frame = NSRectToCGRect(surfaceBounds);
     CGPathRef decorationPath = footprintRoundedPath(decorationRect, radius - inset);
     footprintDecoration.path = decorationPath;
     CGPathRelease(decorationPath);
     [CATransaction commit];
+}
+
+static void footprintApplyGeometry(NSRect zone) {
+    footprintDisplayedZone = zone;
+    NSRect host = footprintPanel.frame;
+    NSRect local = NSOffsetRect(zone, -NSMinX(host), -NSMinY(host));
+    footprintLayout(local, host.size, footprintLastStyle.usesBlur, footprintLastStyle.borderWidth);
+}
+
+static void footprintStopGeometry(void) {
+    [footprintGeometryTimer invalidate];
+    footprintGeometryTimer = nil;
+}
+
+// WindowPreviewDeceleration's cubic Bezier uses control points (0.1, 0.9)
+// and (0.2, 1). Solve the time coordinate first, then evaluate the progress.
+static double footprintBezier(double t, double a, double b) {
+    double u = 1 - t;
+    return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
+}
+
+static double footprintProgress(double time) {
+    double lower = 0, upper = 1;
+    for (int i = 0; i < 40; i++) {
+        double mid = (lower + upper) / 2;
+        if (footprintBezier(mid, 0.1, 0.2) < time) {
+            lower = mid;
+        } else {
+            upper = mid;
+        }
+    }
+    return footprintBezier((lower + upper) / 2, 0.9, 1);
+}
+
+static void footprintStartGeometry(NSRect from, NSRect target, double duration, double rate) {
+    CFTimeInterval start = CACurrentMediaTime();
+    footprintGeometryTimer = [NSTimer timerWithTimeInterval:1 / rate repeats:YES block:^(NSTimer *timer) {
+        @autoreleasepool {
+            double time = (CACurrentMediaTime() - start) / duration;
+            if (time >= 1) {
+                footprintApplyGeometry(target);
+                footprintStopGeometry();
+            } else {
+                double progress = footprintProgress(time);
+                NSRect zone = NSMakeRect(from.origin.x + (target.origin.x - from.origin.x) * progress,
+                                         from.origin.y + (target.origin.y - from.origin.y) * progress,
+                                         from.size.width + (target.size.width - from.size.width) * progress,
+                                         from.size.height + (target.size.height - from.size.height) * progress);
+                footprintApplyGeometry(zone);
+            }
+            [footprintPanel displayIfNeeded];
+            [CATransaction flush];
+        }
+    }];
+    [NSRunLoop.mainRunLoop addTimer:footprintGeometryTimer forMode:NSRunLoopCommonModes];
 }
 
 // footprintFade animates the root's opacity to target over duration seconds, from
@@ -2622,13 +2675,46 @@ static void footprintFade(CGFloat target, CGFloat duration, void (^completion)(v
 void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle style) {
     @autoreleasepool {
         if (!(w > 0) || !(h > 0)) { rg_footprint_hide(); return; }
-        footprintCreate();
         NSArray<NSScreen *> *screens = [NSScreen screens];
         if (!screens.count) { rg_footprint_hide(); return; }
         CGFloat top = NSMaxY(screens[0].frame);
         RGRect zoneRect = convert(NSMakeRect(x, y, w, h), top);
-        NSSize size = NSMakeSize(zoneRect.w, zoneRect.h);
+        NSRect target = NSMakeRect(zoneRect.x, zoneRect.y, zoneRect.w, zoneRect.h);
         CGFloat pad = style.usesBlur ? footprintShadowPadding : 0;
+        NSScreen *display = screens[0];
+        CGFloat bestArea = 0;
+        for (NSScreen *screen in screens) {
+            NSRect overlap = NSIntersectionRect(screen.frame, target);
+            CGFloat area = overlap.size.width * overlap.size.height;
+            if (area > bestArea) {
+                bestArea = area;
+                display = screen;
+            }
+        }
+        uint32_t displayID = [display.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
+        if (style.animationSeconds > 0 && footprintPanel && footprintDisplayID != displayID) {
+            // A transient window can keep its old display's Space. Start the
+            // new panel on the destination display.
+            rg_footprint_close();
+        }
+        footprintStopGeometry();
+        CALayer *layer = footprintRoot.layer;
+        bool fresh = !footprintPanel.isVisible || (layer.presentationLayer ?: layer).opacity == 0;
+        NSRect from = target;
+        if (style.animationSeconds > 0) {
+            RGRect start = style.animationStart;
+            if (!fresh) {
+                from = footprintDisplayedZone;
+            } else if (start.w > 0 && start.h > 0) {
+                RGRect converted = convert(NSMakeRect(start.x, start.y, start.w, start.h), top);
+                from = NSMakeRect(converted.x, converted.y, converted.w, converted.h);
+            }
+        }
+        bool animating = !NSEqualRects(from, target);
+        NSRect host = animating ? NSUnionRect(display.frame, NSUnionRect(from, target)) : target;
+        host = NSInsetRect(host, -pad, -pad);
+        footprintCreate(host);
+        footprintDisplayID = displayID;
 
         // A show cancels a hide that is still fading out.
         footprintGeneration++;
@@ -2636,20 +2722,23 @@ void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle 
         footprintLastStyle = style;
         footprintHasStyle = true;
         footprintPanel.appearance = style.usesBlur ? footprintAppearance(style.blurAppearance) : nil;
-        [footprintPanel setFrame:NSInsetRect(NSMakeRect(zoneRect.x, zoneRect.y, zoneRect.w, zoneRect.h), -pad, -pad)
-                         display:YES];
-        footprintLayout(size, pad, style.usesBlur, style.borderWidth);
+        [footprintPanel setFrame:host display:NO];
+        footprintApplyGeometry(from);
         footprintApplyLook();
         footprintFade(style.alpha, style.fadeIn, nil);
         [footprintPanel orderFrontRegardless];
         [footprintPanel displayIfNeeded];
         [CATransaction flush];
+        if (animating) {
+            footprintStartGeometry(from, target, style.animationSeconds, fmax(60, display.maximumFramesPerSecond));
+        }
     }
 }
 
 void rg_footprint_hide(void) {
     @autoreleasepool {
         if (!footprintPanel) { return; }
+        footprintStopGeometry();
         footprintShowing = false;
         footprintGeneration++;
         if (!footprintPanel.isVisible) {
@@ -2671,6 +2760,7 @@ void rg_footprint_hide(void) {
 void rg_footprint_close(void) {
     @autoreleasepool {
         if (!footprintPanel) { return; }
+        footprintStopGeometry();
         footprintShowing = false;
         footprintGeneration++;
         [footprintRoot.layer removeAllAnimations];

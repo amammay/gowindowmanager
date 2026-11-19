@@ -1056,6 +1056,9 @@ func (darwinFootprint) Show(frame Rect, p footprintPresentation) {
 	style.alpha = C.double(p.Alpha)
 	style.fadeIn = C.double(p.FadeInSeconds)
 	style.fadeOut = C.double(p.FadeOutSeconds)
+	style.animationSeconds = C.double(p.AnimationSeconds)
+	start := p.AnimationStart
+	style.animationStart = C.RGRect{x: C.double(start.X), y: C.double(start.Y), w: C.double(start.Width), h: C.double(start.Height)}
 	style.borderWidth = C.double(p.BorderWidth)
 	style.blurAppearance = C.int(p.BlurAppearance)
 	for i := range 2 {

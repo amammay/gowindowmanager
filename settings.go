@@ -470,8 +470,8 @@ type SettingsSnapshot struct {
 	ExperimentalWindowAnimations bool `json:"experimentalWindowAnimations"`
 	// FootprintAnimationDurationMultiplier is upstream's footprintAnimationDurationMultiplier,
 	// which scales the duration of the drag-snap preview's geometry animation. It is
-	// finite and non-negative, and defaults to 0. The geometry animation is not
-	// ported; the value is kept and round-trips. It is versioned-only.
+	// finite and non-negative. Zero disables the animation and 0.75 uses the
+	// standard preview duration. It is versioned-only.
 	FootprintAnimationDurationMultiplier float64 `json:"footprintAnimationDurationMultiplier"`
 	// DirectAnimationNativeResizeApps is upstream's directAnimationNativeResizeApps: the
 	// bundle identifiers of applications that apply their own resize, such as IINA, which

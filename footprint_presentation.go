@@ -54,6 +54,10 @@ type footprintPresentation struct {
 	Fades          bool
 	FadeInSeconds  float64
 	FadeOutSeconds float64
+	// AnimationSeconds is the geometry transition duration. AnimationStart is
+	// the first frame for a fresh preview; an empty frame starts at the target.
+	AnimationSeconds float64
+	AnimationStart   Rect
 	// BorderWidth is the stroke width in points.
 	BorderWidth float64
 	// BlurAppearance is blurAppearance, 0 system, 1 light or 2 dark. It is system
@@ -91,10 +95,49 @@ func footprintPresentationFor(s SettingsSnapshot, a footprintAccessibility) foot
 		p.FadeInSeconds = footprintFadeInSeconds
 		p.FadeOutSeconds = footprintFadeOutSeconds
 	}
+	if !a.ReduceMotion {
+		// Rectangle's checkbox selects 0.75, which uses the shared preview duration.
+		p.AnimationSeconds = (winAnimPreviewDecelerationDuration / 0.75) * s.FootprintAnimationDurationMultiplier
+	}
 	p.Fill = footprintFills(s.FootprintColor, usesBlur, tint)
 	p.Border = footprintBorders(usesBlur)
 	p.ShadowOpacity = [2]float64{footprintShadowOpacityLight, footprintShadowOpacityDark}
 	return p
+}
+
+// footprintAnimationStart places the first logical point inside the target at
+// the edge or corner that triggered the preview. Rect uses a top-left origin.
+func footprintAnimationStart(target Rect, direction directional) Rect {
+	x, y := target.X, target.Y
+	width, height := min(1, target.Width), min(1, target.Height)
+	switch direction {
+	case dirTopLeft:
+	case dirTop:
+		x += target.Width / 2
+	case dirTopRight:
+		x += target.Width
+	case dirLeft:
+		y += target.Height / 2
+	case dirRight:
+		x += target.Width
+		y += target.Height / 2
+	case dirBottomLeft:
+		y += target.Height
+	case dirBottom:
+		x += target.Width / 2
+		y += target.Height
+	case dirBottomRight:
+		x += target.Width
+		y += target.Height
+	default:
+		return Rect{}
+	}
+	return Rect{
+		X:      min(x, target.X+target.Width-width),
+		Y:      min(y, target.Y+target.Height-height),
+		Width:  width,
+		Height: height,
+	}
 }
 
 // footprintShadowOpacityLight and footprintShadowOpacityDark are the blur

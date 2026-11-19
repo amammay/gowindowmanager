@@ -248,6 +248,8 @@ typedef struct {
     double alpha;
     double fadeIn;
     double fadeOut;
+    double animationSeconds;
+    RGRect animationStart;
     double borderWidth;
     // blurAppearance is 0 for the system appearance, 1 for light and 2 for dark.
     int blurAppearance;

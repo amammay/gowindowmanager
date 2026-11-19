@@ -2,6 +2,32 @@ package main
 
 import "testing"
 
+func TestFootprintAnimationStart(t *testing.T) {
+	target := Rect{X: -600, Y: -300, Width: 600, Height: 400}
+	for _, tc := range []struct {
+		direction directional
+		want      Rect
+	}{
+		{dirTopLeft, Rect{-600, -300, 1, 1}},
+		{dirTop, Rect{-300, -300, 1, 1}},
+		{dirTopRight, Rect{-1, -300, 1, 1}},
+		{dirLeft, Rect{-600, -100, 1, 1}},
+		{dirRight, Rect{-1, -100, 1, 1}},
+		{dirBottomLeft, Rect{-600, 99, 1, 1}},
+		{dirBottom, Rect{-300, 99, 1, 1}},
+		{dirBottomRight, Rect{-1, 99, 1, 1}},
+		{dirCenter, Rect{}},
+	} {
+		if got := footprintAnimationStart(target, tc.direction); got != tc.want {
+			t.Errorf("direction %v: initial frame = %+v, want %+v", tc.direction, got, tc.want)
+		}
+	}
+	tiny := Rect{X: 10, Y: 20, Width: 0.5, Height: 0.5}
+	if got := footprintAnimationStart(tiny, dirBottomRight); got != tiny {
+		t.Errorf("initial frame for a sub-point target = %+v, want %+v", got, tiny)
+	}
+}
+
 // TestFootprintPresentationTable covers blur, reduce transparency, fade and
 // reduce motion together, as upstream's FootprintPresentation decides them.
 func TestFootprintPresentationTable(t *testing.T) {
