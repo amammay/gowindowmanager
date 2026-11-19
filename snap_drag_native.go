@@ -34,13 +34,9 @@ import (
 // window goes fullscreen during a drag, which this port applies from the next
 // press.
 //
-// Not ported in this slice, each with a TODO where the code would sit:
-//   - the animation of upstream's footprint geometry, which waits on
-//     footprintAnimationDurationMultiplier (#13). The blur, fade and
-//     blurAppearance are ported in footprint_presentation.go and native_darwin.m;
-//   - the Stage Manager branch of upstream's window lookup (dragFromStage) is in
-//     window_under_cursor.go; the lookup is upstream's, with the event's window
-//     identifier when the mouse-down names one.
+// The preview's blur, fade, appearance and geometry animation are implemented
+// in footprint_presentation.go and native_darwin.m. The Stage Manager branch of
+// the window lookup (dragFromStage) is in window_under_cursor.go.
 
 // snapTapNative is the native surface of the drag controller. Tests substitute
 // a fake. The native implementation is in native_darwin.go, and a stub that
@@ -644,7 +640,11 @@ func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, curren
 		c.HidePreview()
 		return
 	}
-	c.footprint.Show(target, footprintPresentationFor(c.footprintSettings, c.footprint.Accessibility()))
+	presentation := footprintPresentationFor(c.footprintSettings, c.footprint.Accessibility())
+	if presentation.AnimationSeconds > 0 {
+		presentation.AnimationStart = footprintAnimationStart(target, area.Directional)
+	}
+	c.footprint.Show(target, presentation)
 	c.footprintShown = true
 }
 

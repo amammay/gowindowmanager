@@ -72,6 +72,36 @@ func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 	if !fp.style.Fades || fp.style.FadeInSeconds != 0.12 || fp.style.FadeOutSeconds != 0.09 {
 		t.Fatalf("fades %v in %v out %v, want the upstream fades", fp.style.Fades, fp.style.FadeInSeconds, fp.style.FadeOutSeconds)
 	}
+	if fp.style.AnimationSeconds != 0 {
+		t.Fatalf("default preview animation duration = %v, want 0", fp.style.AnimationSeconds)
+	}
+}
+
+func TestSnapFootprintAnimationSettingsReachShow(t *testing.T) {
+	c, s, _, _, fp := footprintEnvironment(t)
+	defer s.Close()
+	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+		x.FootprintAnimationDurationMultiplier = 1.5
+		x.FootprintBlur = true
+	})); err != nil {
+		t.Fatal(err)
+	}
+	area := snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}
+	current := Rect{100, 100, 300, 300}
+	c.ShowPreview(area, nil, current)
+	if fp.style.AnimationSeconds != 0.4 || fp.style.AnimationStart != (Rect{999, 400, 1, 1}) || !fp.style.UsesBlur || !fp.style.Fades {
+		t.Fatalf("presentation = %+v, want a 0.4 s preview from the right edge with blur and fades", fp.style)
+	}
+	fp.access.ReduceTransparency = true
+	c.ShowPreview(area, nil, current)
+	if fp.style.AnimationSeconds != 0.4 || fp.style.UsesBlur || fp.style.Fades {
+		t.Fatalf("Reduce Transparency must keep geometry animation while disabling blur and fades: %+v", fp.style)
+	}
+	fp.access.ReduceMotion = true
+	c.ShowPreview(area, nil, current)
+	if fp.style.AnimationSeconds != 0 || fp.style.AnimationStart != (Rect{}) {
+		t.Fatalf("Reduce Motion must disable geometry animation: %+v", fp.style)
+	}
 }
 
 func TestSnapFootprintSettingsReachShow(t *testing.T) {
