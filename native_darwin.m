@@ -1285,6 +1285,48 @@ static bool isTitleBarSpacerElement(AXUIElementRef el, NSRect titleBar) {
         && NSMinY(frame) >= NSMinY(titleBar) && NSMaxY(frame) <= NSMaxY(titleBar);
 }
 
+// A direct title-bar hit can land on static text nested inside a tab. Follow
+// its ancestry to a tab radio button within the resolved window's tab group.
+// This read is limited to the same depth and time budget as Rectangle's probe.
+static CFTypeRef tabHitRead(AXUIElementRef element, CFStringRef attribute, uint64_t deadline) {
+    uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    if (now >= deadline) return NULL;
+    AXUIElementSetMessagingTimeout(element, (float)fmin(0.01, (deadline - now) / 1e9));
+    CFTypeRef value = NULL;
+    if (AXUIElementCopyAttributeValue(element, attribute, &value) == kAXErrorSuccess) return value;
+    if (value) CFRelease(value);
+    return NULL;
+}
+
+static bool isTitleBarTabHit(AXUIElementRef leaf, AXUIElementRef window) {
+    uint64_t deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + 40000000;
+    AXUIElementRef node = (AXUIElementRef)CFRetain(leaf);
+    bool tab = false, tabGroup = false, matched = false;
+    for (int depth = 0; depth < 12; depth++) {
+        if (CFEqual(node, window)) {
+            matched = tabGroup;
+            break;
+        }
+        CFTypeRef role = tabHitRead(node, kAXRoleAttribute, deadline);
+        if (!role) break;
+        tab = tab || CFEqual(role, kAXRadioButtonRole);
+        tabGroup = tabGroup || (tab && CFEqual(role, kAXTabGroupRole));
+        bool anotherWindow = CFEqual(role, kAXWindowRole);
+        CFRelease(role);
+        if (anotherWindow) break;
+        CFTypeRef parent = tabHitRead(node, kAXParentAttribute, deadline);
+        if (!parent) break;
+        if (CFGetTypeID(parent) != AXUIElementGetTypeID() || CFEqual(node, parent)) {
+            CFRelease(parent);
+            break;
+        }
+        CFRelease(node);
+        node = (AXUIElementRef)parent;
+    }
+    CFRelease(node);
+    return matched;
+}
+
 static RGRect rgRectFromNS(NSRect r) { return (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height}; }
 
 // titleBarHitResolve fills out from the leaf element and returns its window
@@ -1309,6 +1351,7 @@ static int titleBarHitResolve(AXUIElementRef leaf, RGTitleBarHit *out, AXUIEleme
     out->isTabGroup = hasRole(leaf, CFSTR("AXTabGroup"));
     out->isStaticText = hasRole(leaf, CFSTR("AXStaticText"));
     out->isTitleBarSpacer = hasTitleBar && isTitleBarSpacerElement(leaf, titleBar);
+    out->isTabButton = !(out->isWindow || out->isToolbar || out->isTabGroup) && isTitleBarTabHit(leaf, win);
     *winOut = win;
     *pidOut = pid;
     return 0;

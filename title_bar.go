@@ -8,10 +8,8 @@ import (
 // partial port. The listener taps left mouse-up events, and when a click
 // completes a double click it hit-tests the window under the pointer. The action
 // runs only when that window is the focused window, which the click has just
-// focused. Not ported: the tab-button veto (TitleBarTabButtonPress and
-// TitleBarClickSequence), which keeps a tab close from triggering the action,
-// and the pending-frame lookup for windows still animating, so the restore check
-// uses the window's current frame.
+// focused. The direct hit test vetoes clicks inside a tab button. Rectangle also
+// correlates AXValueChanged notifications with the mouse-down sequence.
 
 // Point is a position in the global, top-left-origin coordinate space.
 type Point struct{ X, Y float64 }
@@ -26,6 +24,7 @@ type titleBarHit struct {
 	Toolbar                                                                  Rect
 	HasToolbar                                                               bool
 	IsWindow, IsToolbar, IsGroup, IsTabGroup, IsStaticText, IsTitleBarSpacer bool
+	IsTabButton                                                              bool
 	BundleID                                                                 string
 	BundleIDAvailable                                                        bool
 }
@@ -268,12 +267,12 @@ func containsBundleID(ids []string, id string) bool {
 // described by hit, may run the title bar action. The title bar is the window's
 // title bar, united with its toolbar unless the application is in
 // doubleClickToolBarIgnoredApps. The clicked element must be a window, toolbar,
-// group, tab group, static text or title bar spacer. An application in
+// group, tab group, static text or title bar spacer outside a tab button. An application in
 // disabledApps or doubleClickTitleBarIgnoredApps is refused. When such a list is
 // configured and the bundle identifier is unavailable, the click is refused
 // rather than run unchecked.
 func titleBarClickAccepted(hit titleBarHit, at Point, s titleBarSettings) bool {
-	if !hit.HasTitleBar {
+	if !hit.HasTitleBar || hit.IsTabButton {
 		return false
 	}
 	frame := hit.TitleBar

@@ -132,7 +132,7 @@ int rg_titlebar_take(double *x, double *y);
 typedef struct {
     RGRect titleBar; bool hasTitleBar;
     RGRect toolbar; bool hasToolbar;
-    bool isWindow, isToolbar, isGroup, isTabGroup, isStaticText, isTitleBarSpacer;
+    bool isWindow, isToolbar, isGroup, isTabGroup, isStaticText, isTitleBarSpacer, isTabButton;
 } RGTitleBarHit;
 int rg_titlebar_hit(double x, double y, RGTitleBarHit *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 1 when the system double-click action (AppleActionOnDoubleClick) is
