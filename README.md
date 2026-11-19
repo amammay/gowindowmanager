@@ -63,6 +63,15 @@ A one-shot action, including an action passed to `open-url`, emits a single `pla
 
 The listener emits the same record for single-window actions, with a `source` such as `shortcut`, `menu`, `url`, `drag_snap`, `title_bar`, or `new_window`. Animated requests report when they settle, fail verification, or are cancelled, including when a newer motion replaces them. A `cancelled` record includes the requested frame when available. Listener batch, stack, Todo and cooperative neighbour actions keep their existing error reporting.
 
+Set `RECTANGLEGO_DIAGNOSTICS_CAPTURE=1` to retain those redacted JSON records across CLI and listener invocations on macOS and Linux. Capture can run with either stderr format. It leaves stdout, stderr and exit codes as they would be without capture. It is off by default and stops when the variable is removed.
+
+```sh
+RECTANGLEGO_DIAGNOSTICS_CAPTURE=1 gowindowmanager listen --menu-bar
+gowindowmanager diagnostics export > rectanglego-diagnostics.jsonl
+```
+
+Export prints the retained records from oldest to newest, or prints nothing if no records are stored. The cache keeps the newest 256 records within 256 KiB. It lives under `rectanglego/diagnostics/records.jsonl` in the user cache directory (`~/Library/Caches` on macOS), with a private directory and files. Cache failures can drop records without interrupting placement. Records omit window titles, contents and configuration paths, but may contain window coordinates. Disabling capture leaves previous records available for export. Delete `records.jsonl` when you no longer want to keep them.
+
 ## Commands
 
 `rectanglego actions` lists the static placement catalogue. `rectanglego <action>` runs one action; names use kebab case. The old `left`, `right`, and `maximize` names remain aliases for `left-half`, `right-half`, and `maximize`. A one-shot command may also use `rectanglego <action> --config settings.json` to read the same validated versioned or legacy settings used by the listener. Without `--config`, one-shot commands keep their existing defaults. Settings are fully loaded and validated before the command accesses a window. `restore` remains listener-session-only and has no one-shot history.
