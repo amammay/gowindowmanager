@@ -121,7 +121,7 @@ type listenOptions struct {
 	relaunch <-chan os.Signal
 }
 
-func performAction(action string, settings SettingsSnapshot) error {
+func performAction(action string, settings SettingsSnapshot, outcome *placementOutcome) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
 		return performMultiWindowOneShot(action, settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
 	}
@@ -131,7 +131,7 @@ func performAction(action string, settings SettingsSnapshot) error {
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
 		return performTodoOneShot(settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
 	}
-	return performOneShotActionWithTodo(action, settings, func() (historyWindow, error) { return openFocused() }, displays, cursorLocation, warpCursor, newTodoNative())
+	return performOneShotPlacement(action, settings, func() (historyWindow, error) { return openFocused() }, displays, cursorLocation, warpCursor, newTodoNative(), outcome)
 }
 
 // performMultiWindowOneShot runs a multi-window action as a one-shot command. A
@@ -168,6 +168,10 @@ func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open
 // source supplied. The Todo sidebar is reserved on its display, unless the
 // focused window is the Todo window itself. A nil source reserves nothing.
 func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative) error {
+	return performOneShotPlacement(action, settings, open, getDisplays, cursor, warp, todo, nil)
+}
+
+func performOneShotPlacement(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative, outcome *placementOutcome) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
@@ -205,8 +209,22 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	if overlapOffsetApplies(action) {
 		target = session.overlapOffsetTarget(window, target, ds, primary)
 	}
-	if err := window.Apply(target); err != nil {
-		realigned, realignErr := session.realignConstrained(window, err, action, initial, target, ds, primary)
+	write := window.Apply
+	if outcome != nil {
+		outcome.RequestedFrame = placementFrameFrom(target)
+		_, verifiesFrame := window.(achievedWriter)
+		write = func(frame Rect) error {
+			achieved, err := writeAchievedFrame(window, frame)
+			outcome.ObservedFrame = nil
+			if verifiesFrame && err == nil {
+				outcome.ObservedFrame = placementFrameFrom(achieved)
+			}
+			outcome.recordConstraint(err)
+			return err
+		}
+	}
+	if err := write(target); err != nil {
+		realigned, realignErr := session.realignConstrained(write, err, action, initial, target, ds, primary)
 		if realignErr != nil {
 			return realignErr
 		}
@@ -217,10 +235,10 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 }
 
 func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error) error {
-	return executeWithDiagnostics(args, out, errOut, action, listen, diagnosticReporter(errOut, false))
+	return executeWithDiagnostics(args, out, errOut, action, listen, diagnosticReporter(errOut, false), nil)
 }
 
-func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error, report func(error)) error {
+func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error, report func(error), outcome *placementOutcome) error {
 	command, configPath, help, err := parseCommand(args)
 	if err != nil {
 		return &classifiedDiagnosticError{diagnosticInvalidArguments, err}
@@ -244,7 +262,7 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 		return runRectangleExport(configPath, out, errOut)
 	}
 	if command == openURLCommand {
-		return runOpenURL(args, out, action, openURLDeps{frontmost: commandFrontmostBundleID, write: WriteSettingsFile})
+		return runOpenURL(args, out, action, openURLDeps{frontmost: commandFrontmostBundleID, write: WriteSettingsFile, placement: outcome})
 	}
 	if command == loginItemCommand {
 		parsed, err := parseLoginItemArgs(args)
@@ -258,6 +276,7 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 		return runLoginItemCommand(parsed, agent, out)
 	}
 	if command != "listen" {
+		outcome.setAction(command)
 		settings, err := loadListenerConfig(configPath)
 		if err != nil {
 			return err
@@ -562,8 +581,14 @@ func main() {
 		report(err)
 		os.Exit(2)
 	}
-	if err := executeWithDiagnostics(args, os.Stdout, textDiagnostics, performAction, listen, report); err != nil {
-		report(err)
+	var outcome *placementOutcome
+	if structured {
+		outcome = &placementOutcome{}
+	}
+	action := func(name string, settings SettingsSnapshot) error { return performAction(name, settings, outcome) }
+	err = executeWithDiagnostics(args, os.Stdout, textDiagnostics, action, listen, report, outcome)
+	reportCommandResult(os.Stderr, report, outcome, err)
+	if err != nil {
 		os.Exit(2)
 	}
 }

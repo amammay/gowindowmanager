@@ -169,7 +169,7 @@ func actionAllowedToExtendOutsideScreen(action string) bool {
 // It returns the realigned frame and nil when the second write succeeds. When
 // the origin would not change, or the second write fails, it returns the error to
 // report: the second write's constrained error, or writeErr for any other failure.
-func (s *actionSession) realignConstrained(w historyWindow, writeErr error, action string, initial, zone Rect, ds []Display, primary int) (Rect, error) {
+func (s *actionSession) realignConstrained(apply func(Rect) error, writeErr error, action string, initial, zone Rect, ds []Display, primary int) (Rect, error) {
 	var constrained *constrainedPlacementError
 	if !errors.As(writeErr, &constrained) || len(ds) == 0 || !actionResizes(action, s.resizeOnDirectionalMove) {
 		return Rect{}, writeErr
@@ -179,7 +179,7 @@ func (s *actionSession) realignConstrained(w historyWindow, writeErr error, acti
 	if aligned.X == constrained.Actual.X && aligned.Y == constrained.Actual.Y {
 		return Rect{}, writeErr
 	}
-	second := w.Apply(aligned)
+	second := apply(aligned)
 	if second == nil {
 		return aligned, nil
 	}

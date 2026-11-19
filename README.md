@@ -51,13 +51,15 @@ Enable your terminal app if it is listed and you run the CLI from that app. To a
 
 ## Structured diagnostics
 
-Set `RECTANGLEGO_DIAGNOSTICS=json` to get one JSON object on stderr per reported CLI or listener error. Each object has a stable `code` and a short `message`. Fatal errors still exit with status 2. Standard output is unchanged.
+Set `RECTANGLEGO_DIAGNOSTICS=json` to get one JSON object on stderr per reported CLI or listener error, or one outcome per one-shot placement. Each object has a stable `code` and a short `message`. Fatal errors still exit with status 2. Standard output is unchanged.
 
 ```sh
 RECTANGLEGO_DIAGNOSTICS=json gowindowmanager listen --menu-bar
 ```
 
 Common codes include `invalid_arguments`, `config_read_failed`, `invalid_config`, `accessibility_denied`, `shortcut_registration_failed`, `listener_already_running`, `placement_constrained`, and `no_displays`. Other errors use `operation_failed`. JSON mode uses fixed messages that omit raw error details, paths, and window metadata. It suppresses free-form listener notices and config import/export notes. Run without the environment variable to see the regular text output, including native error details.
+
+A one-shot action, including an action passed to `open-url`, emits a single `placement_outcome` with the canonical `action` and a `status` of `applied`, `constrained`, or `failed`. For single-window writes, `requested_frame` contains the intended frame and `observed_frame` contains the verified result, when available. Frames use `x`, `y`, `width`, and `height` in logical points. Batch actions, stack cycling, and Todo actions report command status without individual frames. An unresolved constraint still exits 2. A constraint recovered by realignment exits 0. Errors without a recognized placement action still use the regular `code` and `message` format.
 
 ## Commands
 
