@@ -90,13 +90,11 @@ func (f *fakeNewWindowNative) Take(minAge time.Duration) (historyWindow, bool, b
 	}
 	item := f.queue[0]
 	f.queue = f.queue[1:]
-	if !item.applied {
+	if f.buttonDown || !item.applied {
 		return nil, false, true
 	}
 	return &fakeWindow{state: item.state, snapshot: item.state.frame}, true, true
 }
-
-func (f *fakeNewWindowNative) PrimaryButtonDown() bool { return f.buttonDown }
 
 type newWindowFixture struct {
 	t       *testing.T
@@ -545,18 +543,21 @@ func TestNewWindowTakeRespectsMinimumAge(t *testing.T) {
 	}
 }
 
-func TestNewWindowMouseDownLeavesWindowQueued(t *testing.T) {
+func TestNewWindowSkipsCandidatesDueWhileDragging(t *testing.T) {
 	f := newNewWindowFixture(t, newWindowSettings("right-half"))
+	young := &fakeWindowState{frame: f.state.frame}
 	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
+	f.native.queueWindow(f.clock, young, true)
 	f.native.buttonDown = true
 	f.ctrl.Poll()
-	if f.native.takes != 0 || f.state.applyCalls != 0 || len(f.native.queue) != 1 {
-		t.Fatalf("button down: takes %d, applies %d, queued %d; want the window left queued", f.native.takes, f.state.applyCalls, len(f.native.queue))
+	if f.state.applyCalls != 0 || len(f.native.queue) != 1 || f.native.queue[0].state != young {
+		t.Fatalf("button down: applies %d, queued %v; want only the young candidate left", f.state.applyCalls, f.native.queue)
 	}
 	f.native.buttonDown = false
+	f.advance(newWindowMinAge)
 	f.ctrl.Poll()
-	if f.state.applyCalls != 1 {
-		t.Fatalf("queued window not placed after release; apply calls = %d", f.state.applyCalls)
+	if f.state.applyCalls != 0 || young.applyCalls != 1 {
+		t.Fatalf("after release: skipped candidate applied %d times, young candidate %d times", f.state.applyCalls, young.applyCalls)
 	}
 }
 

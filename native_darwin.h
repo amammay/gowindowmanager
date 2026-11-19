@@ -163,12 +163,12 @@ int rg_green_button_take(RGRect *frame, void **handle, char *bundleID, int bundl
 // -1 otherwise. rg_new_window_unobserve detaches it. rg_app_existing_windows_enqueue
 // queues the application's current windows as new and returns 0 or -1.
 // rg_new_window_take pops the oldest queued window once it is at least minAgeSeconds
-// old, returning 0 when none is ready. It probes the window and writes *verdict:
+// old, returning 0 when none is ready. It skips the probe while the primary
+// mouse button is held and writes *verdict:
 // 1 when the window should be placed, which transfers the retained handle to the
 // caller (released with rg_focused_close, with the frame, bundle and process
 // identifier filled in), or 0 when the window was rejected and released. Both
-// return 1 after popping a window. rg_primary_mouse_button_down returns 1 while the
-// left button is held.
+// return 1 after popping a window.
 int rg_new_window_start(char *err, int errlen);
 void rg_new_window_stop(void);
 int rg_running_regular_apps(int *pids, bool *finishedLaunching, int cap);
@@ -176,7 +176,6 @@ int rg_new_window_observe(int pid);
 void rg_new_window_unobserve(int pid);
 int rg_app_existing_windows_enqueue(int pid);
 int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
-int rg_primary_mouse_button_down(void);
 // Drag snapping. rg_snap_start installs a tap for left mouse-down, left mouse-up,
 // left mouse-dragged and key-down events, on the main run loop in common modes, so
 // it is serviced while the listener waits in rg_hotkeys_next. It fails when a tap
