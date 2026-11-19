@@ -158,6 +158,8 @@ func TestTitleBarClickAccepted(t *testing.T) {
 		{"toolbar element", withFlag(func(h *titleBarHit) { h.IsToolbar = true }), inside, base, true},
 		{"group element", withFlag(func(h *titleBarHit) { h.IsGroup = true }), inside, base, true},
 		{"tab group element", withFlag(func(h *titleBarHit) { h.IsTabGroup = true }), inside, base, true},
+		{"static text inside a tab", withFlag(func(h *titleBarHit) { h.IsStaticText = true; h.IsTabButton = true }), inside, base, false},
+		{"group inside a tab", withFlag(func(h *titleBarHit) { h.IsGroup = true; h.IsTabButton = true }), inside, base, false},
 		{"static text element", withFlag(func(h *titleBarHit) { h.IsStaticText = true }), inside, base, true},
 		{"title bar spacer", withFlag(func(h *titleBarHit) { h.IsTitleBarSpacer = true }), inside, base, true},
 		{"other element refused", withFlag(func(h *titleBarHit) {}), inside, base, false},

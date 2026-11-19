@@ -421,6 +421,7 @@ func (darwinTitleBar) Hit(at Point) (titleBarHit, error) {
 		IsTabGroup:        bool(out.isTabGroup),
 		IsStaticText:      bool(out.isStaticText),
 		IsTitleBarSpacer:  bool(out.isTitleBarSpacer),
+		IsTabButton:       bool(out.isTabButton),
 		BundleID:          C.GoString(&bundleID[0]),
 		BundleIDAvailable: bool(bundleIDAvailable),
 	}, nil
