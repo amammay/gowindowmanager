@@ -145,6 +145,12 @@ type snapDragSink interface {
 	Commit(area snapArea, window snapDragWindow, id uint32, hasID bool)
 }
 
+// snapDragPreviewHandoff lets the native sink retain a visible blurred
+// preview for the identified window until the placement completes.
+type snapDragPreviewHandoff interface {
+	HoldPreview(snapArea, snapDragWindow, uint32) bool
+}
+
 // snapDragHaptics is an optional sink method. The machine calls it when
 // HapticFeedbackOnSnap is set and a drag enters a new zone, as upstream plays
 // the alignment haptic before it shows the preview. A sink without the method
@@ -703,17 +709,18 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 	}
 }
 
-// commitSnap posts the snap. The preview is hidden first, as the non-blur path
-// of snapPreviewCompletion does, and the blur path is hidden here too.
-// TODO: the footprint blur completion (completionForSnap), which keeps the blur
-// until the placement completes. The blur is hidden before the commit, as above.
+// commitSnap posts the snap. A sink can keep a blurred preview through the placement.
 func (m *snapDragMachine) commitSnap(area snapArea) {
 	// A commit hands the window to the session, so no size restore may follow
 	// it. Upstream's restore is cleared by a snap posted from the zone branch,
 	// and the same holds for the moved-without-resizing branch here.
 	m.nativeSizeRestore = nil
-	m.hidePreview()
 	id, hasID := idValue(m.windowId)
+	handoff, canHold := m.sink.(snapDragPreviewHandoff)
+	if !m.previewShown || !hasID || !canHold || !handoff.HoldPreview(area, m.windowElement, id) {
+		m.hidePreview()
+	}
+	m.previewShown = false
 	m.sink.Commit(area, m.windowElement, id, hasID)
 }
 

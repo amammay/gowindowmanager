@@ -48,20 +48,22 @@ type windowAnimatorOptions struct {
 
 // windowAnimator owns the direct core and the element of the window it drives.
 type windowAnimator struct {
-	core          *winAnimDirect
-	element       *winAnimAXWindow
-	enabled       func() bool
-	displayFrames func() []Rect
-	frontmost     func() (int32, bool)
-	frontmostPID  int32
-	hasFrontmost  bool
-	serverFrame   func(windowID uint32) (Rect, bool)
-	clock         func() float64
-	frameInterval float64
-	nextDrive     float64
-	motionStarted float64
-	screens       []Rect
-	nextScreenAt  float64
+	core               *winAnimDirect
+	element            *winAnimAXWindow
+	enabled            func() bool
+	displayFrames      func() []Rect
+	frontmost          func() (int32, bool)
+	frontmostPID       int32
+	hasFrontmost       bool
+	serverFrame        func(windowID uint32) (Rect, bool)
+	clock              func() float64
+	frameInterval      float64
+	nextDrive          float64
+	motionStarted      float64
+	motionGeneration   uint64
+	heldPreviewCleanup func()
+	screens            []Rect
+	nextScreenAt       float64
 	// nextFrontmostAt throttles the frontmost-application read, which is an Accessibility call.
 	nextFrontmostAt float64
 }
@@ -183,9 +185,28 @@ func (a *windowAnimator) Animate(w animationWindow, req winAnimAnimateRequest) b
 			return winAnimNullFrame
 		}
 	}
+	a.dismissHeldPreview()
+	a.motionGeneration++
 	a.motionStarted = a.clock()
 	a.core.animate(el, req)
 	return true
+}
+
+// holdPreviewForNewMotion ties preview cleanup to a motion started since generation.
+// It returns false for synchronous placements and rejected animation requests.
+func (a *windowAnimator) holdPreviewForNewMotion(generation uint64, done func()) bool {
+	if a.motionGeneration == generation || !a.busy() {
+		return false
+	}
+	a.heldPreviewCleanup = done
+	return true
+}
+
+func (a *windowAnimator) dismissHeldPreview() {
+	if done := a.heldPreviewCleanup; done != nil {
+		a.heldPreviewCleanup = nil
+		done()
+	}
 }
 
 // LogicalFrame returns the frame that w is moving to while the animator drives it. It is
@@ -204,6 +225,11 @@ func (a *windowAnimator) LogicalFrame(w animationWindow) (Rect, bool) {
 // upstream's WindowAnimator does on didChangeScreenParameters. Activation of another
 // application cancels the motion, including when the target started in the background.
 func (a *windowAnimator) Poll() {
+	defer func() {
+		if !a.busy() {
+			a.dismissHeldPreview()
+		}
+	}()
 	if !a.busy() {
 		return
 	}
@@ -272,7 +298,10 @@ func (a *windowAnimator) MouseDown(timestamp float64) {
 }
 
 // Cancel stops the running motion and leaves the window where it is. Upstream's cancel().
-func (a *windowAnimator) Cancel() { a.core.cancel() }
+func (a *windowAnimator) Cancel() {
+	a.core.cancel()
+	a.dismissHeldPreview()
+}
 
 // CancelFor cancels the motion when it is on w, as upstream's cancel(for:) does.
 func (a *windowAnimator) CancelFor(w animationWindow) {
@@ -282,11 +311,14 @@ func (a *windowAnimator) CancelFor(w animationWindow) {
 }
 
 // Finish jumps the running motion to its destination. Upstream's finish().
-func (a *windowAnimator) Finish() { a.core.finish() }
+func (a *windowAnimator) Finish() {
+	a.core.finish()
+	a.dismissHeldPreview()
+}
 
 // Close cancels any motion and releases the element's window reference.
 func (a *windowAnimator) Close() {
-	a.core.cancel()
+	a.Cancel()
 	if a.element != nil {
 		a.element.release()
 		a.element = nil

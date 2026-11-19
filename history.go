@@ -593,6 +593,9 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		w.Close()
 		return err
 	}
+	if s.animator != nil && source != coopSourceDragToSnap {
+		s.animator.dismissHeldPreview()
+	}
 	var err error
 	idx := s.find(w)
 	var state *historyState

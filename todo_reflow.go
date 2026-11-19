@@ -63,6 +63,9 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool,
 	if err := s.checkPlacementApplication(focused, source); err != nil {
 		return err
 	}
+	if s.animator != nil && source != coopSourceDragToSnap {
+		s.animator.dismissHeldPreview()
+	}
 	provider, ok := focused.(allWindowsProvider)
 	if !ok {
 		return fmt.Errorf("todo reflow requires all-application window enumeration")
