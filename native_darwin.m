@@ -2703,27 +2703,8 @@ static void footprintStopGeometry(void) {
     footprintGeometryTimer = nil;
 }
 
-// WindowPreviewDeceleration's cubic Bezier uses control points (0.1, 0.9)
-// and (0.2, 1). Solve the time coordinate first, then evaluate the progress.
-static double footprintBezier(double t, double a, double b) {
-    double u = 1 - t;
-    return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
-}
-
-static double footprintProgress(double time) {
-    double lower = 0, upper = 1;
-    for (int i = 0; i < 40; i++) {
-        double mid = (lower + upper) / 2;
-        if (footprintBezier(mid, 0.1, 0.2) < time) {
-            lower = mid;
-        } else {
-            upper = mid;
-        }
-    }
-    return footprintBezier((lower + upper) / 2, 0.9, 1);
-}
-
 static void footprintStartGeometry(NSRect from, NSRect target, double duration, double rate) {
+    RGRect startFrame = rgRectFromNS(from), targetFrame = rgRectFromNS(target);
     CFTimeInterval start = CACurrentMediaTime();
     footprintGeometryTimer = [NSTimer timerWithTimeInterval:1 / rate repeats:YES block:^(NSTimer *timer) {
         @autoreleasepool {
@@ -2732,12 +2713,9 @@ static void footprintStartGeometry(NSRect from, NSRect target, double duration, 
                 footprintApplyGeometry(target);
                 footprintStopGeometry();
             } else {
-                double progress = footprintProgress(time);
-                NSRect zone = NSMakeRect(from.origin.x + (target.origin.x - from.origin.x) * progress,
-                                         from.origin.y + (target.origin.y - from.origin.y) * progress,
-                                         from.size.width + (target.size.width - from.size.width) * progress,
-                                         from.size.height + (target.size.height - from.size.height) * progress);
-                footprintApplyGeometry(zone);
+                RGRect frame;
+                rg_footprint_interpolate(startFrame, targetFrame, time, &frame);
+                footprintApplyGeometry(NSMakeRect(frame.x, frame.y, frame.w, frame.h));
             }
             [footprintPanel displayIfNeeded];
             [CATransaction flush];

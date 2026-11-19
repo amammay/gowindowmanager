@@ -275,6 +275,8 @@ typedef struct {
     double shadowOpacity[2];
 } RGFootprintStyle;
 
+// rg_footprint_interpolate is implemented in Go and preserves the input coordinate space.
+void rg_footprint_interpolate(RGRect from, RGRect target, double elapsed, RGRect *out);
 void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle style);
 // rg_footprint_hold orders a visible blurred preview below the specified window.
 // The held preview hides immediately on the next rg_footprint_hide call.
