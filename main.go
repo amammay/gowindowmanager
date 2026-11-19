@@ -320,6 +320,9 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 
 func main() {
 	listen := func(ctx context.Context, config listenerConfig, reload *listenerReload, options listenOptions, report func(error)) error {
+		// The desktop UI follows the user's preferred languages. The CLI and the
+		// --config file stay English, so this is set only for the listener.
+		setDisplayLanguage(preferredLanguages())
 		// quit cancels this listener's context, so the loop exits through the
 		// normal cleanup. The menu bar's Quit item uses it.
 		ctx, cancelListener := context.WithCancel(ctx)

@@ -280,6 +280,10 @@ type unavailableSizeWarning struct{}
 
 func newSizeWarningNative() sizeWarningNative { return unavailableSizeWarning{} }
 
+// preferredLanguages reports no preferred language, so the desktop UI stays English
+// without the native query.
+func preferredLanguages() []string { return nil }
+
 // runWelcomeNative reports that the welcome window is unavailable. The menu bar, and
 // so the onboarding that leads to the window, cannot start without native support.
 func runWelcomeNative() welcomeChoice { return welcomeUnavailable }

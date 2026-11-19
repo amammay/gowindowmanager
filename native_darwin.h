@@ -109,10 +109,10 @@ void rg_app_windows_records_free(RGWindowInfo *windows);
 // Minimum window size notice (upstream WindowSizeWarning). rg_size_warning_show shows
 // it centered 32 points above the bottom of the visible frame of the display, in the
 // flipped top-left space of rg_displays, with the width fitted to the text and at most
-// the visible width less 32 points. It orders out after 3 seconds on the main queue,
-// unless a newer show or rg_size_warning_hide intervenes. rg_size_warning_hide orders
-// it out at once.
-void rg_size_warning_show(RGRect visible);
+// the visible width less 32 points. text is the notice in the display language. It
+// orders out after 3 seconds on the main queue, unless a newer show or
+// rg_size_warning_hide intervenes. rg_size_warning_hide orders it out at once.
+void rg_size_warning_show(RGRect visible, const char *text);
 void rg_size_warning_hide(void);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
@@ -272,9 +272,13 @@ void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency);
 // without haptic feedback. Runs on the main thread.
 void rg_haptic_alignment(void);
 // Welcome window (upstream WelcomeView), shown once by listen --menu-bar after
-// Accessibility access was granted at launch. It runs modally and returns 1 for the
-// Recommended button, 2 for the Spectacle button, and 0 when the window was closed.
-int rg_welcome_run(void);
+// Accessibility access was granted at launch. Its heading, subtitle, button titles and
+// two captions are passed in the display language. It runs modally and returns 1 for
+// the Recommended button, 2 for the Spectacle button, and 0 when the window was closed.
+int rg_welcome_run(const char *heading, const char *subtitle, const char *recommended, const char *spectacle, const char *conflict, const char *cycles);
+// rg_preferred_languages writes the user's preferred languages, one per line, into out
+// and returns 1, or 0 when none can be read.
+int rg_preferred_languages(char *out, int outLen);
 // Menu bar status item. rg_status_start creates the status item with an empty menu,
 // after making NSApplication exist, and fails when it is already started or cannot
 // be created. rg_status_stop removes it and is safe when it is not started.

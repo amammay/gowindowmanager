@@ -30,6 +30,23 @@ const (
 // Only the Spectacle button does not.
 func (c welcomeChoice) recommended() bool { return c != welcomeSpectacle }
 
+// welcomeTexts are the texts of the welcome window in the display language.
+type welcomeTexts struct {
+	heading, subtitle, recommended, spectacle, conflict, cycles string
+}
+
+// localizedWelcomeTexts returns the welcome window's texts in the display language.
+func localizedWelcomeTexts() welcomeTexts {
+	return welcomeTexts{
+		heading:     localize("Welcome to Rectangle!"),
+		subtitle:    localize("Please select your default shortcuts and behavior"),
+		recommended: localize("Recommended"),
+		spectacle:   localize("Spectacle"),
+		conflict:    localize("Spectacle shortcuts are more likely to conflict with other shortcuts"),
+		cycles:      localize("Choosing Spectacle will also cycle 1/2, 2/3, and 1/3 window widths on repeated shortcuts"),
+	}
+}
+
 // welcomeChoiceSettings applies upstream's applyDefaults to settings. Upstream sets
 // alternateDefaultShortcuts to the Recommended choice and subsequentExecutionMode to
 // across-monitor for it, or resize otherwise. Upstream's alternateDefaultShortcuts

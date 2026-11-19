@@ -65,6 +65,10 @@ jobs:
         run: python3 scripts/check_action_parity.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/WindowAction/WindowAction.swift"
       - name: Check preference inventory
         run: python3 scripts/check_preference_inventory.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/Config/Defaults.swift"
+      - name: Check generated localizations
+        run: |
+          python3 scripts/gen_localizations.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/Localizable.xcstrings"
+          git diff --exit-code localizations_gen.go
 
   package:
     runs-on: macos-latest
