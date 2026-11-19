@@ -166,7 +166,6 @@ cat >"$plist" <<PLIST
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rectangle</string>
 				<string>rectanglego</string>
 			</array>
 		</dict>

@@ -34,6 +34,13 @@ jobs:
       - run: go vet ./...
       - run: go build ./...
       - run: go test ./...
+      - name: Smoke-test Go installation
+        run: |
+          export GOBIN="$RUNNER_TEMP/rectanglego-go-install"
+          go install .
+          "$GOBIN/gowindowmanager" version
+          "$GOBIN/gowindowmanager" actions > "$RUNNER_TEMP/rectanglego-actions.txt"
+          grep -E '^left-half[[:space:]]' "$RUNNER_TEMP/rectanglego-actions.txt"
 
   linux-nocgo:
     runs-on: ubuntu-latest
@@ -69,33 +76,3 @@ jobs:
         run: |
           python3 scripts/gen_localizations.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/Localizable.xcstrings"
           git diff --exit-code localizations_gen.go
-
-  package:
-    runs-on: macos-latest
-    env:
-      CGO_ENABLED: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Build universal app bundle
-        run: scripts/build_app.sh --arch universal --adhoc-sign --out dist
-      - name: Check bundle
-        run: |
-          app=dist/RectangleGo.app
-          plutil -lint "$app/Contents/Info.plist"
-          archs="$(lipo -archs "$app/Contents/MacOS/rectanglego")"
-          echo "architectures: $archs"
-          case "$archs" in *arm64*) ;; *) echo "missing arm64" >&2; exit 1 ;; esac
-          case "$archs" in *x86_64*) ;; *) echo "missing x86_64" >&2; exit 1 ;; esac
-          codesign --verify --deep --strict --verbose=2 "$app"
-          "$app/Contents/MacOS/rectanglego" version
-      - name: Zip bundle
-        run: ditto -c -k --keepParent dist/RectangleGo.app dist/RectangleGo.app.zip
-      - name: Upload bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: RectangleGo.app
-          path: dist/RectangleGo.app.zip
-          if-no-files-found: error

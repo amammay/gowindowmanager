@@ -383,7 +383,7 @@ func parsePlistTree(t *testing.T, doc string) *plistNode {
 	return root
 }
 
-func TestBundlePlistRegistersBothSchemes(t *testing.T) {
+func TestBundlePlistRegistersOnlyRectangleGoScheme(t *testing.T) {
 	plist := bundleTemplatePlist(t)
 	// The template's shell variables are filled in by the build; they are not
 	// inside the URL types, so the XML parses as it is.
@@ -408,7 +408,7 @@ func TestBundlePlistRegistersBothSchemes(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"rectangle", "rectanglego"}; !reflect.DeepEqual(schemes, want) {
+	if want := []string{"rectanglego"}; !reflect.DeepEqual(schemes, want) {
 		t.Fatalf("URL schemes = %v; want %v", schemes, want)
 	}
 }

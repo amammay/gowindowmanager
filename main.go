@@ -230,7 +230,7 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		return nil
 	}
 	if command == versionCommand {
-		fmt.Fprintln(out, version)
+		fmt.Fprintln(out, installedVersion())
 		return nil
 	}
 	if command == importRectangleConfigCommand {
