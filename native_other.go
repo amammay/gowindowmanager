@@ -280,6 +280,10 @@ type unavailableSizeWarning struct{}
 
 func newSizeWarningNative() sizeWarningNative { return unavailableSizeWarning{} }
 
+// runWelcomeNative reports that the welcome window is unavailable. The menu bar, and
+// so the onboarding that leads to the window, cannot start without native support.
+func runWelcomeNative() welcomeChoice { return welcomeUnavailable }
+
 func (unavailableSizeWarning) Show(Rect) {}
 func (unavailableSizeWarning) Hide()     {}
 

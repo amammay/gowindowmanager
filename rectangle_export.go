@@ -128,6 +128,8 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"hideMenubarIcon":   s.HideMenubarIcon,
 		"relaunchOpensMenu": s.RelaunchOpensMenu,
 
+		"wasWelcomeDisplayed": s.WasWelcomeDisplayed,
+
 		"centeredDirectionalMove":        s.CenteredDirectionalMove,
 		"traverseSingleScreen":           s.TraverseSingleScreen,
 		"thirdsAndFourthsAcrossDisplays": s.ThirdsAndFourthsAcrossDisplays,

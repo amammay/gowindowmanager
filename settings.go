@@ -419,6 +419,12 @@ type SettingsSnapshot struct {
 	// settings window (see relaunch.go). Upstream's default is false. It is
 	// versioned-only.
 	RelaunchOpensMenu bool `json:"relaunchOpensMenu"`
+	// WasWelcomeDisplayed records that the first-launch welcome window has been
+	// shown, as upstream's wasWelcomeDisplayed does. The listener shows it once,
+	// when the menu bar listener had to wait for Accessibility access at launch and
+	// has a --config file to save the choice to (see welcome.go). Upstream's default
+	// is false. It is versioned-only.
+	WasWelcomeDisplayed bool `json:"wasWelcomeDisplayed"`
 	// LandscapeSnapAreas and PortraitSnapAreas are upstream's landscapeSnapAreas
 	// and portraitSnapAreas maps, from each directional to a snap area. Nil means
 	// unconfigured: upstream stores no value, so the default map applies after the
@@ -709,6 +715,7 @@ type settingsDocument struct {
 	LaunchOnLogin                                  json.RawMessage `json:"launchOnLogin"`
 	HideMenubarIcon                                json.RawMessage `json:"hideMenubarIcon"`
 	RelaunchOpensMenu                              json.RawMessage `json:"relaunchOpensMenu"`
+	WasWelcomeDisplayed                            json.RawMessage `json:"wasWelcomeDisplayed"`
 	LandscapeSnapAreas                             json.RawMessage `json:"landscapeSnapAreas"`
 	PortraitSnapAreas                              json.RawMessage `json:"portraitSnapAreas"`
 	FootprintAlpha                                 json.RawMessage `json:"footprintAlpha"`
@@ -1318,6 +1325,7 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		{"launchOnLogin", doc.LaunchOnLogin, &settings.LaunchOnLogin},
 		{"hideMenubarIcon", doc.HideMenubarIcon, &settings.HideMenubarIcon},
 		{"relaunchOpensMenu", doc.RelaunchOpensMenu, &settings.RelaunchOpensMenu},
+		{"wasWelcomeDisplayed", doc.WasWelcomeDisplayed, &settings.WasWelcomeDisplayed},
 		{"experimentalWindowAnimations", doc.ExperimentalWindowAnimations, &settings.ExperimentalWindowAnimations},
 	} {
 		if len(flag.raw) > 0 {
