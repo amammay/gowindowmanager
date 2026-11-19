@@ -652,3 +652,36 @@ func TestNewWindowReloadToOffStops(t *testing.T) {
 		t.Errorf("stops = %d after Stop twice; want 2", f.native.stops)
 	}
 }
+
+func TestNewWindowEligibilityShortCircuitsProbes(t *testing.T) {
+	for _, tc := range []struct {
+		name                            string
+		window, standard, sheet         bool
+		minimized, fullscreen, readable bool
+		eligible                        bool
+		probes                          string
+	}{
+		{name: "unavailable role"},
+		{name: "unavailable subrole", window: true},
+		{name: "sheet", window: true, standard: true, sheet: true},
+		{name: "minimized", window: true, standard: true, minimized: true, probes: "m"},
+		{name: "fullscreen", window: true, standard: true, fullscreen: true, probes: "mf"},
+		{name: "unreadable frame", window: true, standard: true, probes: "mfr"},
+		{name: "ordinary or unavailable state", window: true, standard: true, readable: true, eligible: true, probes: "mfr"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probes := ""
+			read := func(name string, value bool) func() bool {
+				return func() bool {
+					probes += name
+					return value
+				}
+			}
+			got := newWindowEligible(tc.window, tc.standard, tc.sheet,
+				read("m", tc.minimized), read("f", tc.fullscreen), read("r", tc.readable))
+			if got != tc.eligible || probes != tc.probes {
+				t.Fatalf("eligible=%t probes=%q, want eligible=%t probes=%q", got, probes, tc.eligible, tc.probes)
+			}
+		})
+	}
+}
