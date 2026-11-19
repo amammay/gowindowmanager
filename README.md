@@ -6,15 +6,36 @@ A small macOS command line window placement prototype. It acts on the frontmost 
 
 From this directory, run `go build -o "$PWD/rectanglego" .`. Requires Go 1.27 or later, macOS, cgo, and the Xcode Command Line Tools. There are no Go module dependencies.
 
+## Install / app bundle
+
+`scripts/build_app.sh` assembles `RectangleGo.app` around the same `rectanglego` binary. It is built with cgo, needs macOS with the Xcode Command Line Tools and Go 1.27 or later, and writes to `dist/` by default:
+
+```sh
+scripts/build_app.sh --version 0.1.0 --arch universal --adhoc-sign --out dist
+cp -R dist/RectangleGo.app /Applications/
+```
+
+- `--version` sets the binary's version, which `rectanglego version` and `rectanglego --version` print. The default is `git describe --tags --always`, or `0.0.0-dev` outside a checkout. `CFBundleShortVersionString` and `CFBundleVersion` take the dotted-integer part before any `-` or `+` suffix, so a bare commit hash gives `0.0.0`.
+- `--arch` is `arm64`, `amd64` or `universal` (both, joined with `lipo`). The default is the host architecture.
+- `--adhoc-sign` signs the bundle ad hoc with the hardened runtime (`codesign --sign -`). Without it the bundle is unsigned. The script never uses a signing identity from the keychain.
+
+`Contents/Info.plist` sets the bundle identifier `io.github.amammay.rectanglego`, which is also the LaunchAgent label. `LSUIElement` is true, so the app has no Dock icon or application menu, as Rectangle does. The minimum system is macOS 13.0 (`LSMinimumSystemVersion`). The build sets `MACOSX_DEPLOYMENT_TARGET=13.0`, which matches the newest availability guard in `native_darwin.m` and the Go toolchain's floor. The plist has no URL scheme and no usage description: Accessibility and Input Monitoring have no Info.plist keys, and the program sends no Apple events. `Contents/Resources` holds `LICENSE`, which is Rectangle's MIT license, and `THIRD_PARTY_NOTICES.md`. The bundle is not notarized, and no release is published yet; updates are pending under [#20](https://github.com/amammay/gowindowmanager/issues/20).
+
+Launching the bundle with no arguments, as a double click in Finder does, runs `listen --menu-bar`. It reads `~/Library/Application Support/RectangleGo/config.json` when that file exists, and otherwise runs with the built-in defaults. The program never creates that file. Any argument runs the command-line interface unchanged.
+
+macOS keys the Accessibility and Input Monitoring grants to the app that asks for them. Grant them to `RectangleGo.app`, the bundle you launch, and not to a terminal or to a bare `rectanglego` built elsewhere. An ad hoc signature changes with each build, so macOS may ask for the grants again after a rebuild. Moving or replacing the bundle may have the same effect.
+
+The LaunchAgent from [Launch at login](#launch-at-login) records the resolved path of the binary that installed it. Run `login-item install` from the copy in `/Applications` so the agent names `/Applications/RectangleGo.app/Contents/MacOS/rectanglego`. If the bundle later moves or is replaced, the agent names a missing program until you install it again, and `login-item status` reports that.
+
 ## Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`. It checks gofmt, `go vet`, builds, and `go test` on macOS with cgo, builds and tests with `CGO_ENABLED=0` on Linux to confirm the non-darwin stub compiles, and runs the Rectangle action parity check. CI uses fake windows and displays and never registers hotkeys or moves windows. Native Accessibility and hotkey validation is manual and is not covered by CI.
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`. It checks gofmt, `go vet`, builds, and `go test` on macOS with cgo, builds and tests with `CGO_ENABLED=0` on Linux to confirm the non-darwin stub compiles, and runs the Rectangle action parity check. A `package` job builds the universal `RectangleGo.app` with `scripts/build_app.sh --arch universal --adhoc-sign`, checks the plist, architectures, signature and `version` output, and uploads a zip of the bundle as the `RectangleGo.app` artifact. CI uses fake windows and displays and never registers hotkeys or moves windows. Native Accessibility and hotkey validation is manual and is not covered by CI.
 
 ## Accessibility access
 
 On macOS 27.2.1, open **System Settings → Privacy & Security → Device Control and Data Access**. On versions that use the earlier label, choose **Accessibility** within **Privacy & Security**.
 
-Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the project root to select `rectanglego`. The program does not prompt for permission, except `listen --menu-bar`, which asks once when access is missing and then waits for it (see [Menu bar](#menu-bar)).
+Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the project root to select `rectanglego`. To grant the app bundle instead, select `RectangleGo.app` (see [Install / app bundle](#install--app-bundle)). The program does not prompt for permission, except `listen --menu-bar`, which asks once when access is missing and then waits for it (see [Menu bar](#menu-bar)).
 
 ## Commands
 
