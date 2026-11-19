@@ -150,7 +150,7 @@ func TestSnapMouseDownForwardsToTheAnimator(t *testing.T) {
 		t.Fatal(err)
 	}
 	downs := 0
-	c.onMouseDown = func() { downs++ }
+	c.onMouseDown = func(float64) { downs++ }
 	tap.events = []snapDragEvent{{Kind: snapDragDown, Location: snapPoint{X: 5, Y: 5}, HasLocation: true}}
 	c.Poll()
 	if downs != 1 {

@@ -736,6 +736,8 @@ type darwinSnapTap struct{}
 
 func newSnapTapNative() snapTapNative { return darwinSnapTap{} }
 
+func snapEventClock() float64 { return float64(C.rg_snap_event_clock()) }
+
 func (darwinSnapTap) Start(mc snapMissionControl) error {
 	var buf [512]C.char
 	if C.rg_snap_start(C.bool(mc.Filter), C.double(mc.AllowedOffscreen), C.int(mc.DisallowedMs), &buf[0], C.int(len(buf))) != 0 {

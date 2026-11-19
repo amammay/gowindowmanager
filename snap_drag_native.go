@@ -181,7 +181,7 @@ type snapDragController struct {
 	snapping          bool
 	// onMouseDown, when set, is called for each left mouse-down the tap delivers, so the
 	// window animator can cancel a motion the user grabs.
-	onMouseDown func()
+	onMouseDown func(timestamp float64)
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
@@ -299,7 +299,7 @@ func (c *snapDragController) Poll() {
 	}
 	for _, ev := range coalesceSnapDragEvents(events) {
 		if ev.Kind == snapDragDown && c.onMouseDown != nil {
-			c.onMouseDown()
+			c.onMouseDown(ev.Timestamp)
 		}
 		c.machine.Handle(ev)
 		c.releaseUnreferenced()
@@ -307,8 +307,13 @@ func (c *snapDragController) Poll() {
 }
 
 func (c *snapDragController) notifyMouseDowns(events []snapDragEvent) {
-	if c.onMouseDown != nil && hasSnapDragDown(events) {
-		c.onMouseDown()
+	if c.onMouseDown == nil {
+		return
+	}
+	for _, ev := range events {
+		if ev.Kind == snapDragDown {
+			c.onMouseDown(ev.Timestamp)
+		}
 	}
 }
 

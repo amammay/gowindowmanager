@@ -207,6 +207,7 @@ enum { RG_SNAP_DOWN = 0, RG_SNAP_UP = 1, RG_SNAP_DRAGGED = 2, RG_SNAP_KEYDOWN = 
 int rg_snap_start(bool active, double allowedOffscreen, int disallowedMs, char *err, int errlen);
 void rg_snap_stop(void);
 int rg_snap_take(RGSnapEvent *out, int max);
+double rg_snap_event_clock(void);
 // rg_mc_filter_reset and rg_mc_filter_step run the drag filter without a tap, for
 // the parity test. rg_mc_filter_step takes an RG_SNAP_UP or RG_SNAP_DRAGGED kind,
 // and returns 1 when it moved the event, writing the kept y to outY.

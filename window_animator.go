@@ -59,6 +59,7 @@ type windowAnimator struct {
 	clock         func() float64
 	frameInterval float64
 	nextDrive     float64
+	motionStarted float64
 	screens       []Rect
 	nextScreenAt  float64
 	// nextFrontmostAt throttles the frontmost-application read, which is an Accessibility call.
@@ -182,6 +183,7 @@ func (a *windowAnimator) Animate(w animationWindow, req winAnimAnimateRequest) b
 			return winAnimNullFrame
 		}
 	}
+	a.motionStarted = a.clock()
 	a.core.animate(el, req)
 	return true
 }
@@ -261,9 +263,13 @@ func (a *windowAnimator) NextDeadline() (time.Duration, bool) {
 	return time.Duration(wait * float64(time.Second)), true
 }
 
-// MouseDown cancels the running motion on a left mouse-down. Upstream's WindowAnimator
-// does the same, and the window stays where the motion left it.
-func (a *windowAnimator) MouseDown() { a.Cancel() }
+// MouseDown cancels a motion that was already running when the click occurred.
+// The event timestamp and animation clock use the same system uptime in the listener.
+func (a *windowAnimator) MouseDown(timestamp float64) {
+	if timestamp >= a.motionStarted {
+		a.Cancel()
+	}
+}
 
 // Cancel stops the running motion and leaves the window where it is. Upstream's cancel().
 func (a *windowAnimator) Cancel() { a.core.cancel() }

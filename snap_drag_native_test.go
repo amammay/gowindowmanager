@@ -432,7 +432,7 @@ func TestSnapControllerDeliversAnimationMouseDownWithSnappingOff(t *testing.T) {
 	tap := &fakeSnapTap{}
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
 	downs := 0
-	c.onMouseDown = func() { downs++ }
+	c.onMouseDown = func(float64) { downs++ }
 	settings := snapSettings(func(s *SettingsSnapshot) {
 		s.WindowSnapping = false
 		s.ExperimentalWindowAnimations = true
