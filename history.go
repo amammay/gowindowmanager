@@ -528,6 +528,15 @@ func (s *actionSession) PerformMenu(action string) error {
 	return s.perform(action, nil, "", coopSourceMenuItem)
 }
 
+// PerformURL runs one action named by a rectangle:// URL that the listener
+// received (upstream issue #18). It is a non-keyboard source, as upstream's URL
+// action is: it skips the keyboard-only cursor move and the Mission Control
+// suppression, and it does not resize cooperating neighbours. It keeps the
+// session's placement history, which a one-shot URL action does not have.
+func (s *actionSession) PerformURL(action string) error {
+	return s.perform(action, nil, "", coopSourceURL)
+}
+
 // PerformShortcut executes one configured shortcut. A shortcut may contain a
 // single action or an ordered action group that cycles per focused window.
 func (s *actionSession) PerformShortcut(shortcut Shortcut) error {

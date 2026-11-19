@@ -11,6 +11,15 @@ import (
 // openURLCommand runs the action named by a Rectangle-style action URL.
 const openURLCommand = "open-url"
 
+// urlSchemeRectangle is upstream Rectangle's URL scheme. urlSchemeRectangleGo is
+// this project's own scheme, registered beside it in the app bundle so that the
+// URLs work even when real Rectangle is also installed and macOS routes
+// rectangle:// to it. Both schemes have identical semantics.
+const (
+	urlSchemeRectangle   = "rectangle"
+	urlSchemeRectangleGo = "rectanglego"
+)
+
 // maxActionURLBytes bounds the input length before any parsing happens.
 const maxActionURLBytes = 2048
 
@@ -53,7 +62,8 @@ func ParseActionURL(raw string) (action string, err error) {
 	return req.Action, nil
 }
 
-// ParseURL validates a rectangle:// URL of either supported host:
+// ParseURL validates a rectangle:// or rectanglego:// URL (the scheme is
+// case-insensitive, and both schemes behave identically) of either supported host:
 // execute-action?name=<action> or execute-task?name=<ignore-app|unignore-app>.
 // Task URLs take an optional app-bundle-id parameter; when it is present it
 // must be a valid bundle identifier. An absent parameter is reported through
@@ -72,8 +82,8 @@ func ParseURL(raw string) (urlRequest, error) {
 	if err != nil {
 		return urlRequest{}, fmt.Errorf("invalid action URL: %w", err)
 	}
-	if !strings.EqualFold(u.Scheme, "rectangle") {
-		return urlRequest{}, fmt.Errorf("action URL scheme must be rectangle, got %q", u.Scheme)
+	if !strings.EqualFold(u.Scheme, urlSchemeRectangle) && !strings.EqualFold(u.Scheme, urlSchemeRectangleGo) {
+		return urlRequest{}, fmt.Errorf("action URL scheme must be %s or %s, got %q", urlSchemeRectangle, urlSchemeRectangleGo, u.Scheme)
 	}
 	if u.User != nil {
 		return urlRequest{}, errors.New("action URL must not contain user information")
@@ -219,13 +229,7 @@ func runTaskURL(req urlRequest, configPath string, out io.Writer, deps openURLDe
 		}
 		bundleID = id
 	}
-	changed, err := editSettingsFile(configPath, deps.write, func(s *SettingsSnapshot) bool {
-		updated, changed := applyDisabledAppTask(s.DisabledApps, req.Task, bundleID)
-		if changed {
-			s.DisabledApps = updated
-		}
-		return changed
-	})
+	changed, err := setDisabledAppTask(configPath, req.Task, bundleID, deps.write)
 	if err != nil {
 		return err
 	}
@@ -243,6 +247,20 @@ func runTaskURL(req urlRequest, configPath string, out io.Writer, deps openURLDe
 		fmt.Fprintf(out, "disabledApps no longer includes %s; send SIGHUP to a running listener to apply\n", bundleID)
 	}
 	return nil
+}
+
+// setDisabledAppTask applies an ignore-app or unignore-app task to the
+// disabledApps list of the settings file at configPath. It writes the file only
+// when the list changes, and reports whether it did. Both the one-shot command
+// and the running listener's URL handler use it.
+func setDisabledAppTask(configPath, task, bundleID string, write func(string, SettingsSnapshot) error) (bool, error) {
+	return editSettingsFile(configPath, write, func(s *SettingsSnapshot) bool {
+		updated, changed := applyDisabledAppTask(s.DisabledApps, task, bundleID)
+		if changed {
+			s.DisabledApps = updated
+		}
+		return changed
+	})
 }
 
 // applyDisabledAppTask returns a new disabledApps list for the task and whether

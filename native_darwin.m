@@ -4042,3 +4042,128 @@ int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes,
         return groups;
     }
 }
+
+// URL events (upstream issue #18). The app receives rectangle:// and
+// rectanglego:// URLs as kAEGetURL Apple events, which AppKit dispatches while
+// the listener pumps NSApp in rg_hotkeys_next. The handler queues each URL with
+// the frontmost application at receipt. Upstream's application(_:open:) decides
+// the confirmation from that application, and reactivates the application that
+// was frontmost before this one when this one was frontmost at receipt. The
+// queue is drained on the main thread by rg_url_take and is guarded by a mutex,
+// as the snap ring is.
+#define RG_URL_RING 16
+#define RG_URL_CAP 4096
+#define RG_URL_BUNDLE_CAP 512
+typedef struct {
+    char url[RG_URL_CAP];
+    char bundle[RG_URL_BUNDLE_CAP];
+    bool bundleAvailable;
+    bool selfTriggered;
+} RGURLEvent;
+static RGURLEvent urlRing[RG_URL_RING];
+static int urlHead;
+static int urlCount;
+static pthread_mutex_t urlMutex = PTHREAD_MUTEX_INITIALIZER;
+// urlPreviousPID is the process that was frontmost before the latest activation
+// of another application, or 0 when none has been seen.
+static pid_t urlPreviousPID;
+
+@interface RGURLHandler : NSObject
+@end
+
+@implementation RGURLHandler
+- (void)handleURLEvent:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply {
+    (void)reply;
+    NSString *urlString = [[event paramDescriptorForKeyword:keyDirectObject] stringValue];
+    NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+    bool selfTriggered = front != nil && front.processIdentifier == getpid();
+    if (selfTriggered && urlPreviousPID > 0) {
+        NSRunningApplication *previous = [NSRunningApplication runningApplicationWithProcessIdentifier:urlPreviousPID];
+        [previous activateWithOptions:0];
+    }
+    RGURLEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    // A URL with an embedded NUL is recorded as empty, which the parser rejects.
+    const char *utf8 = urlString.UTF8String;
+    if (utf8 && [urlString lengthOfBytesUsingEncoding:NSUTF8StringEncoding] == strlen(utf8)) {
+        snprintf(ev.url, sizeof(ev.url), "%s", utf8);
+    }
+    NSString *bundleID = front.bundleIdentifier;
+    if (bundleID.UTF8String && strlen(bundleID.UTF8String) < sizeof(ev.bundle)) {
+        snprintf(ev.bundle, sizeof(ev.bundle), "%s", bundleID.UTF8String);
+        ev.bundleAvailable = true;
+    }
+    ev.selfTriggered = selfTriggered;
+    pthread_mutex_lock(&urlMutex);
+    if (urlCount < RG_URL_RING) {
+        urlRing[(urlHead + urlCount) % RG_URL_RING] = ev;
+        urlCount++;
+    }
+    pthread_mutex_unlock(&urlMutex);
+}
+
+- (void)applicationActivated:(NSNotification *)notification {
+    NSRunningApplication *app = notification.userInfo[NSWorkspaceApplicationKey];
+    if (app && app.processIdentifier != getpid()) {
+        urlPreviousPID = app.processIdentifier;
+    }
+}
+@end
+
+static RGURLHandler *urlHandler;
+
+void rg_url_events_start(void) {
+    @autoreleasepool {
+        if (urlHandler) { return; }
+        rgEnsureApplication();
+        urlHandler = [[RGURLHandler alloc] init];
+        [[NSAppleEventManager sharedAppleEventManager] setEventHandler:urlHandler
+                                                           andSelector:@selector(handleURLEvent:withReplyEvent:)
+                                                         forEventClass:kInternetEventClass
+                                                            andEventID:kAEGetURL];
+        [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:urlHandler
+                                                               selector:@selector(applicationActivated:)
+                                                                   name:NSWorkspaceDidActivateApplicationNotification
+                                                                 object:nil];
+        NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+        if (front && front.processIdentifier != getpid()) {
+            urlPreviousPID = front.processIdentifier;
+        }
+    }
+}
+
+int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundleAvailable, bool *selfTriggered) {
+    if (!url || urlLen <= 0 || !bundle || bundleLen <= 0 || !bundleAvailable || !selfTriggered) return 0;
+    pthread_mutex_lock(&urlMutex);
+    if (urlCount == 0) {
+        pthread_mutex_unlock(&urlMutex);
+        return 0;
+    }
+    RGURLEvent ev = urlRing[urlHead];
+    urlHead = (urlHead + 1) % RG_URL_RING;
+    urlCount--;
+    pthread_mutex_unlock(&urlMutex);
+    bool truncated = strlen(ev.url) >= (size_t)urlLen;
+    snprintf(url, urlLen, "%s", ev.url);
+    snprintf(bundle, bundleLen, "%s", ev.bundleAvailable ? ev.bundle : "");
+    *bundleAvailable = ev.bundleAvailable;
+    *selfTriggered = ev.selfTriggered;
+    return truncated ? 2 : 1;
+}
+
+int rg_confirm_url_task(const char *action, const char *bundleID) {
+    @autoreleasepool {
+        rgEnsureApplication();
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = @"Allow Rectangle URL action?";
+        alert.informativeText = [NSString stringWithFormat:@"An external source asked Rectangle to perform \"%@\" on app bundle id \"%@\". Allow?",
+                                 [NSString stringWithUTF8String:action ? action : ""],
+                                 [NSString stringWithUTF8String:bundleID ? bundleID : ""]];
+        [alert addButtonWithTitle:@"Allow"];
+        [alert addButtonWithTitle:@"Cancel"];
+        [NSApp activateIgnoringOtherApps:YES];
+        NSModalResponse response = [alert runModal];
+        return response == NSAlertFirstButtonReturn ? 1 : 0;
+    }
+}

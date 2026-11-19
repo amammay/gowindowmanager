@@ -1506,3 +1506,43 @@ func frontmostProcessID() (int32, bool) {
 	}
 	return int32(pid), true
 }
+
+// urlNativeBufferBytes is RG_URL_CAP, the size of the URL buffer the native queue
+// copies into. A longer URL is reported as truncated and is never parsed.
+const urlNativeBufferBytes = 4096
+
+// darwinURLEvents is the URL event queue of the running listener, backed by the
+// kAEGetURL handler, and the confirmation alert of execute-task URLs.
+type darwinURLEvents struct{}
+
+// startURLEvents installs the URL handler and returns the queue. The listener
+// calls it before its first event pump, so a URL that launched the app is kept.
+func startURLEvents() urlEventSource {
+	C.rg_url_events_start()
+	return darwinURLEvents{}
+}
+
+func (darwinURLEvents) Take() (urlEvent, bool) {
+	var url [urlNativeBufferBytes]C.char
+	var bundle [512]C.char
+	var bundleAvailable, selfTriggered C.bool
+	n := C.rg_url_take(&url[0], C.int(len(url)), &bundle[0], C.int(len(bundle)), &bundleAvailable, &selfTriggered)
+	if n == 0 {
+		return urlEvent{}, false
+	}
+	return urlEvent{
+		URL:                  C.GoString(&url[0]),
+		Truncated:            n == 2,
+		FrontmostBundleID:    C.GoString(&bundle[0]),
+		HasFrontmostBundleID: bool(bundleAvailable),
+		SelfTriggered:        bool(selfTriggered),
+	}, true
+}
+
+func (darwinURLEvents) Confirm(action, bundleID string) bool {
+	cAction := C.CString(action)
+	defer C.free(unsafe.Pointer(cAction))
+	cBundleID := C.CString(bundleID)
+	defer C.free(unsafe.Pointer(cBundleID))
+	return C.rg_confirm_url_task(cAction, cBundleID) != 0
+}
