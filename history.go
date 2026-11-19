@@ -589,7 +589,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	s.hideSizeWarning()
 	keyboard := source == coopSourceKeyboardShortcut
 	d, ok := LookupAction(action)
-	if err := checkApplicationAllowed(w, s.disabledApps); err != nil {
+	if err := s.checkPlacementApplication(w, source); err != nil {
 		w.Close()
 		return err
 	}
@@ -1266,6 +1266,15 @@ func verticalNeighborIndex(displays []Display, current int, above, wrap bool) (i
 
 type bundleIdentifierWindow interface {
 	AppBundleID() (string, bool)
+}
+
+// Drag snapping evaluates exclusions in its event controller, including
+// ignoreDragSnapToo and fullIgnoreBundleIds.
+func (s *actionSession) checkPlacementApplication(w historyWindow, source coopSource) error {
+	if source == coopSourceDragToSnap {
+		return nil
+	}
+	return checkApplicationAllowed(w, s.disabledApps)
 }
 
 // checkApplicationAllowed uses metadata captured from the same focused-app

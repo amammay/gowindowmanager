@@ -220,7 +220,7 @@ func (s *actionSession) performShortcutOnWindow(w historyWindow, shortcut Shortc
 		case kindStackCycle:
 			return s.cycleStackedFrom(w, d.direction == "forward")
 		case kindTodo:
-			return s.reflowTodoFrom(w, true)
+			return s.reflowTodoFrom(w, true, coopSourceKeyboardShortcut)
 		}
 	}
 	return s.performWindow(w, action, nil, "", coopSourceKeyboardShortcut)

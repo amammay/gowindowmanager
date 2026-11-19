@@ -333,7 +333,7 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 		return s.cycleStackedFrom(w, d.direction == "forward")
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
-		return s.reflowTodoFrom(w, true)
+		return s.reflowTodoFrom(w, true, coopSourceTitleBar)
 	}
 	resolved := s.resolveTitleBarAction(w, action, restoreEnabled)
 	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)

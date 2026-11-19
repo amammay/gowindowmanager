@@ -45,14 +45,14 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 	if err != nil {
 		return err
 	}
-	return s.reflowTodoFrom(focused, bringToFront)
+	return s.reflowTodoFrom(focused, bringToFront, coopSourceMenuItem)
 }
 
 // reflowTodoFrom runs the Todo reflow with focused, which the session takes
-// ownership of. Its application decides the disabledApps refusal, and its
+// ownership of. The source determines the application exclusion policy, and its
 // all-application enumeration supplies the other windows. The Todo window is
 // raised last when bringToFront is set.
-func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool) error {
+func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coopSource) error {
 	defer focused.Close()
 	if s.todoApplication == "" {
 		return errTodoApplicationUnset
@@ -60,7 +60,7 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool)
 	if s.todoNative == nil {
 		return errTodoUnavailable
 	}
-	if err := checkApplicationAllowed(focused, s.disabledApps); err != nil {
+	if err := s.checkPlacementApplication(focused, source); err != nil {
 		return err
 	}
 	provider, ok := focused.(allWindowsProvider)
