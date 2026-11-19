@@ -12,6 +12,14 @@ import (
 
 type listenLock struct{}
 
+type listenerRunningError struct {
+	PID int
+}
+
+func (e *listenerRunningError) Error() string {
+	return "another rectanglego listener is already running"
+}
+
 var listenLockPath = func() (string, error) { return "", nil }
 
 func acquireListenLock(string) (*listenLock, error) { return &listenLock{}, nil }
