@@ -97,6 +97,22 @@ RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [
 
 **Run it from the terminal that has Accessibility access.** macOS keys the grant to the process that launches the script, and the listener and the one-shot commands run as children of it. The first run may ask for Automation permission for System Events and TextEdit. The script only reads these preference keys: `com.apple.HIToolbox` and `TextEdit`'s `Info.plist`.
 
+### Test a Go installation
+
+Use a temporary install directory to test the versioned module without replacing your normal executable. Set `GOPRIVATE=github.com/amammay/gowindowmanager` and authenticate Git while the repository is private.
+
+```sh
+install_dir="$(mktemp -d)"
+revision="$(git rev-parse HEAD)"
+GOBIN="$install_dir" CGO_ENABLED=1 go install "github.com/amammay/gowindowmanager@$revision"
+"$install_dir/gowindowmanager" version
+RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh --binary "$install_dir/gowindowmanager"
+```
+
+Run from a checkout of the revision under test so the report's checkout and binary versions identify the same source. Cases 2, 3 and 6 share a menu-bar listener, which exercises AppKit and listener startup from the installed binary.
+
+For an in-place upgrade check, create a login-item plist with a temporary `HOME` using the older binary, then install the newer revision into the same `GOBIN`. Compare the plist before and after, confirm `ProgramArguments[0]` still resolves to the installed binary, and run its `version` and `login-item status` with the temporary `HOME`. This checks path continuity. Permission persistence and launchd startup at login need a separate check in a disposable user session.
+
 ### Safety rules (enforced in the script)
 
 - It creates its own TextEdit documents with `make new document`, identifies each by its document `id`, and records the CoreGraphics window number of each new window. It acts only on those documents and closes them without saving on exit.

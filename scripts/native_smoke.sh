@@ -387,10 +387,11 @@ close_test_window() {
 # and waits until it reports that it started and is still running.
 start_listener() {
 	local cfg="$1" log="$2" i
+	shift 2
 	if [[ -n "$cfg" ]]; then
-		HOME="$SMOKE_HOME" "$BIN" listen --config "$cfg" >"$log" 2>&1 &
+		HOME="$SMOKE_HOME" "$BIN" listen --config "$cfg" "$@" >"$log" 2>&1 &
 	else
-		HOME="$SMOKE_HOME" "$BIN" listen >"$log" 2>&1 &
+		HOME="$SMOKE_HOME" "$BIN" listen "$@" >"$log" 2>&1 &
 	fi
 	LISTENER_PID=$!
 	LISTENER_PIDS+=("$LISTENER_PID")
@@ -494,7 +495,7 @@ main_listener_group() {
   ]
 }
 JSON
-	if ! start_listener "$cfg" "$log"; then
+	if ! start_listener "$cfg" "$log" --menu-bar; then
 		for id in 2 3 6; do
 			begin_case "$id" "listener case (main config)"
 			mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
@@ -547,21 +548,22 @@ case_restore() {
 
 # Case 6: GetURL Apple events sent to the listener pid, not through LaunchServices.
 case_url() {
+	local output
 	begin_case 6 "URL delivery: rectanglego://execute-action to the listener pid, then restore"
 	if ! start_test_window; then
 		mark BLOCKED "$REASON"
 	else
-		if "$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=left-half" >/dev/null 2>&1; then
+		if output="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=left-half" 2>&1)"; then
 			detail "sent GetURL execute-action?name=left-half to pid $LISTENER_PID"
 			check_frame "URL left-half" "$DOC_WIN" "$(geom left:0.5)"
 		else
-			mark FAIL "GetURL send failed for left-half"
+			mark FAIL "GetURL send failed for left-half: ${output:-no error details}"
 		fi
-		if "$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=restore" >/dev/null 2>&1; then
+		if output="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=restore" 2>&1)"; then
 			detail "sent GetURL execute-action?name=restore to pid $LISTENER_PID"
 			check_frame "URL restore" "$DOC_WIN" "$START_FRAME"
 		else
-			mark FAIL "GetURL send failed for restore"
+			mark FAIL "GetURL send failed for restore: ${output:-no error details}"
 		fi
 	fi
 	close_test_window
@@ -609,7 +611,7 @@ case_fixed_size() {
 case_animations() {
 	begin_case 5 "experimental window animations: intermediate frames and exact final frame"
 	local cfg="$SMOKE_HOME/animation-config.json" log="$WORK/animation-listener.log"
-	local samples="$WORK/animation-samples.txt" final intermediate start_t
+	local samples="$WORK/animation-samples.txt" final intermediate sampler start_t
 	write_config "$cfg" <<'JSON'
 {
   "version": 1,
@@ -630,13 +632,18 @@ JSON
 		mark BLOCKED "$REASON"
 	else
 		final="$(geom left:0.5)"
-		: >"$samples"
-		if press_key "$DOC_TITLE" 123; then
+		# Start sampling before System Events sends the shortcut. Write one
+		# frame per line so awk can distinguish intermediate frames.
+		(
 			start_t=$SECONDS
 			while ((SECONDS - start_t < 4)); do
-				frame_of "$DOC_WIN" >>"$samples"
+				printf '%s\n' "$(frame_of "$DOC_WIN")"
 				sleep 0.03
 			done
+		) >"$samples" &
+		sampler=$!
+		if press_key "$DOC_TITLE" 123; then
+			wait "$sampler"
 			intermediate="$(awk -v s="$START_FRAME" -v f="$final" -v tol="$TOL" '
 				function near(a, b,   A, B, i, d) {
 					split(a, A, " "); split(b, B, " ")
@@ -654,6 +661,7 @@ JSON
 			check_frame "animated left-half final" "$DOC_WIN" "$final"
 			check_step "animated restore" "$DOC_TITLE" "$DOC_WIN" 51 "$START_FRAME"
 		else
+			wait "$sampler"
 			mark BLOCKED "key not sent, focus was $FOCUS_STATE"
 		fi
 	fi
@@ -1111,7 +1119,7 @@ main() {
 		exit 1
 	fi
 	echo "Display visible frame: $VX $VY $VW $VH; start frame $START_FRAME"
-	one_shot_case left-half right:0.5
+	one_shot_case left-half left:0.5
 	one_shot_case right-half right:0.5
 	one_shot_case maximize left:1
 	one_shot_case top-left topleft
