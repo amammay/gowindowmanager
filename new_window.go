@@ -259,7 +259,7 @@ func (c *newWindowController) Poll() {
 		if obs.state == attachRetrying && !now.Before(obs.due) {
 			c.attach(pid, obs, now)
 		}
-		if obs.existingPending && !now.Before(obs.existingDue) {
+		if obs.state == attachActive && obs.existingPending && !now.Before(obs.existingDue) {
 			c.enqueueExisting(pid, obs, now)
 		}
 	}
@@ -283,7 +283,6 @@ func (c *newWindowController) scan(now time.Time) {
 		obs := &newWindowObservation{existingPending: true}
 		c.observed[app.PID] = obs
 		c.attach(app.PID, obs, now)
-		c.enqueueExisting(app.PID, obs, now)
 	}
 	for pid := range c.observed {
 		if !running[pid] {
