@@ -43,6 +43,7 @@ const (
 	menuTagReflowTodo      = 4
 	menuTagQuit            = 5
 	menuTagLaunchAtLogin   = 6
+	menuTagUseTodoWindow   = 7
 	menuTagSeparatorIgnore = 10
 	menuTagSeparatorTodo   = 11
 	menuTagSeparatorLogin  = 12
@@ -58,10 +59,12 @@ const (
 
 // menuBarState is what the native menu shows when it next opens.
 type menuBarState struct {
-	DisabledApps []string
-	TodoEnabled  bool
-	TodoMode     bool
-	HasConfig    bool
+	DisabledApps    []string
+	TodoEnabled     bool
+	TodoMode        bool
+	TodoApplication string
+	TodoWindowID    stackWindowID
+	HasConfig       bool
 	// CombinedDisplay hides the display moves on a single screen or in combined
 	// display mode, and ShowKeyEquivalents shows the key equivalents of the window
 	// actions, which are hidden while the shortcuts are paused.
@@ -73,16 +76,19 @@ type menuBarState struct {
 
 func (s menuBarState) equal(o menuBarState) bool {
 	return slices.Equal(s.DisabledApps, o.DisabledApps) && s.TodoEnabled == o.TodoEnabled &&
-		s.TodoMode == o.TodoMode && s.HasConfig == o.HasConfig &&
+		s.TodoMode == o.TodoMode && s.TodoApplication == o.TodoApplication && s.TodoWindowID == o.TodoWindowID &&
+		s.HasConfig == o.HasConfig &&
 		s.CombinedDisplay == o.CombinedDisplay && s.ShowKeyEquivalents == o.ShowKeyEquivalents &&
 		s.LaunchAtLogin == o.LaunchAtLogin
 }
 
 // menuBarClick is one clicked item. BundleID is the application the menu named when
 // it opened, which may differ from the frontmost application at the click.
+// WindowID is the focused window at menu opening for the Todo window item.
 type menuBarClick struct {
 	Tag      int
 	BundleID string
+	WindowID stackWindowID
 }
 
 // menuBarNative is the status item and its menu. Tests substitute a fake.
@@ -270,10 +276,16 @@ func (c *menuBarController) Poll() error {
 
 func (c *menuBarController) state(disabledApps []string, todoEnabled bool) menuBarState {
 	showKeys := c.todo == nil || !c.todo.suspended
+	var todoWindowID stackWindowID
+	if c.session.todoWindowKnown {
+		todoWindowID = c.session.todoWindowID
+	}
 	return menuBarState{
 		DisabledApps:       slices.Clone(disabledApps),
 		TodoEnabled:        todoEnabled,
 		TodoMode:           c.session.todoModeOn,
+		TodoApplication:    c.session.todoApplication,
+		TodoWindowID:       todoWindowID,
 		HasConfig:          c.configPath != "",
 		CombinedDisplay:    c.combinedDisplay,
 		ShowKeyEquivalents: showKeys,
@@ -297,6 +309,7 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: "Enable Todo Mode"},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: "Use as Todo App"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: "Use as Todo Window"},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: "Reflow Todo"},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},
@@ -340,6 +353,8 @@ func (c *menuBarController) handle(click menuBarClick) error {
 		return c.todo.toggle()
 	case menuTagUseTodoApp:
 		return c.useTodoApp(click.BundleID)
+	case menuTagUseTodoWindow:
+		return c.session.useTodoWindow(click.BundleID, click.WindowID)
 	case menuTagReflowTodo:
 		if !c.session.todoEnabled {
 			c.log("menu bar: Reflow Todo ignored while todo is off")

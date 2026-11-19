@@ -2824,6 +2824,7 @@ void rg_haptic_alignment(void) {
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
 #define RG_STATUS_TAG_SEPARATOR_TODO 11
 #define RG_STATUS_TAG_LAUNCH_AT_LOGIN 6
+#define RG_STATUS_TAG_USE_TODO_WINDOW 7
 #define RG_STATUS_TAG_ACTION_BASE 1000
 #define RG_STATUS_TAG_SUBMENU_BASE 2000
 #define RG_STATUS_TAG_PREVIOUS_DISPLAY 1004
@@ -2833,6 +2834,7 @@ void rg_haptic_alignment(void) {
 typedef struct {
     int tag;
     char bundleID[512];
+    uint32_t windowID;
 } RGStatusClick;
 
 static NSStatusItem *statusItem = nil;
@@ -2841,6 +2843,8 @@ static id statusTarget = nil;
 static NSSet<NSString *> *statusDisabledApps = nil;
 static bool statusTodoEnabled = false;
 static bool statusTodoMode = false;
+static NSString *statusTodoApplication = nil;
+static uint32_t statusTodoWindowID = 0;
 static bool statusHasConfig = false;
 static bool statusCombinedDisplay = false;
 static bool statusShowKeyEquivalents = false;
@@ -2863,7 +2867,7 @@ static BOOL rgStatusIsActionTag(NSInteger tag) {
 
 // rgStatusHasFocusedWindow reports whether the frontmost application has a focused
 // window, read through the same Accessibility call the listener's actions use.
-static BOOL rgStatusHasFocusedWindow(void) {
+static BOOL rgStatusHasFocusedWindow(uint32_t *windowID) {
     RGRect out;
     void *handle = NULL;
     char bundle[512];
@@ -2873,6 +2877,7 @@ static BOOL rgStatusHasFocusedWindow(void) {
     if (rg_focused_open(&out, &handle, bundle, sizeof bundle, &available, &processID, err, sizeof err) != 0) {
         return NO;
     }
+    if (windowID) { rg_window_id(handle, windowID); }
     rg_focused_close(handle);
     return YES;
 }
@@ -2917,7 +2922,9 @@ static void rgStatusClearActions(NSMenu *menu) {
 // NSWorkspace is not kept current by this thread's event pump. A submenu refreshes
 // only its own action items, as upstream does.
 static void rgStatusRefresh(NSMenu *menu) {
-    rgStatusRefreshActions(menu, rgStatusHasFocusedWindow());
+    uint32_t focusedID = 0;
+    BOOL focused = rgStatusHasFocusedWindow(menu == statusMenu && statusTodoEnabled ? &focusedID : NULL);
+    rgStatusRefreshActions(menu, focused);
     if (menu != statusMenu) return;
 
     char bundle[512];
@@ -2948,6 +2955,12 @@ static void rgStatusRefresh(NSMenu *menu) {
     use.title = name ? [NSString stringWithFormat:@"Use %@ as Todo App", name] : @"Use as Todo App";
     use.enabled = statusHasConfig;
     use.representedObject = bundleID;
+
+    NSMenuItem *useWindow = [menu itemWithTag:RG_STATUS_TAG_USE_TODO_WINDOW];
+    BOOL canSelectWindow = statusTodoEnabled && focusedID != 0 &&
+        focusedID != statusTodoWindowID && [bundleID isEqualToString:statusTodoApplication];
+    useWindow.hidden = !canSelectWindow;
+    useWindow.representedObject = canSelectWindow ? @[bundleID, @(focusedID)] : nil;
 
     [menu itemWithTag:4].hidden = !statusTodoEnabled;
     [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_TODO].hidden = !statusTodoEnabled;
@@ -2985,6 +2998,11 @@ static void rgStatusRefresh(NSMenu *menu) {
     memset(&click, 0, sizeof click);
     click.tag = (int)item.tag;
     NSString *bundleID = [item.representedObject isKindOfClass:[NSString class]] ? item.representedObject : nil;
+    if (item.tag == RG_STATUS_TAG_USE_TODO_WINDOW && item.representedObject != nil) {
+        NSArray *choice = item.representedObject;
+        bundleID = choice[0];
+        click.windowID = [choice[1] unsignedIntValue];
+    }
     const char *utf8 = bundleID.UTF8String;
     if (utf8) snprintf(click.bundleID, sizeof click.bundleID, "%s", utf8);
     if (statusQueueCount < RG_STATUS_QUEUE_CAPACITY) {
@@ -3107,7 +3125,7 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
 // rg_status_set_state records the state the next menu opening shows. disabledApps
 // is the bundle identifiers, one per line. launchAtLogin checks the Launch at Login
 // item, which needs a configuration file like the Ignore item.
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin) {
+void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, const char *todoApplication, uint32_t todoWindowID, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin) {
     @autoreleasepool {
         NSMutableSet<NSString *> *set = [NSMutableSet set];
         if (disabledApps) {
@@ -3119,6 +3137,9 @@ void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMo
         statusDisabledApps = [set copy];
         statusTodoEnabled = todoEnabled;
         statusTodoMode = todoMode;
+        [statusTodoApplication release];
+        statusTodoApplication = todoApplication ? [[NSString alloc] initWithUTF8String:todoApplication] : nil;
+        statusTodoWindowID = todoWindowID;
         statusHasConfig = hasConfig;
         statusCombinedDisplay = combinedDisplay;
         statusShowKeyEquivalents = showKeyEquivalents;
@@ -3128,12 +3149,13 @@ void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMo
 
 // rg_status_take returns 1 and writes the oldest queued click, with its bundle
 // identifier (empty when the menu named none), or returns 0 when none is queued.
-int rg_status_take(int *tag, char *bundleID, int bundleIDLen) {
-    if (!tag || !bundleID || bundleIDLen < 1 || statusQueueCount == 0) { return 0; }
+int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID) {
+    if (!tag || !windowID || !bundleID || bundleIDLen < 1 || statusQueueCount == 0) { return 0; }
     RGStatusClick click = statusQueue[statusQueueHead];
     statusQueueHead = (statusQueueHead + 1) % RG_STATUS_QUEUE_CAPACITY;
     statusQueueCount--;
     *tag = click.tag;
+    *windowID = click.windowID;
     snprintf(bundleID, bundleIDLen, "%s", click.bundleID);
     return 1;
 }

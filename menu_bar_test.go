@@ -304,6 +304,51 @@ func TestMenuBarTodoItemsIgnoredWhileTodoOff(t *testing.T) {
 	}
 }
 
+func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
+	settings := todoTestSettings()
+	for _, active := range []bool{false, true} {
+		settings.TodoMode = active
+		r := newMenuRig(t, true, settings)
+		first := newTodoTestWindow("first", Rect{100, 100, 300, 500})
+		second := newTodoTestWindow("second", Rect{500, 100, 300, 500})
+		reflow := newTodoTestRig(settings, todoOneDisplay, 0, first, second)
+		reflow.native.windows[todoTestApp] = []historyWindow{first, second}
+		reflow.native.ids[second] = 8
+		r.session.open = reflow.s.open
+		r.session.displays = reflow.s.displays
+		r.session.todoNative = reflow.native
+		r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
+		if err := r.c.Poll(); err != nil {
+			t.Fatal(err)
+		}
+		if !r.session.todoWindowKnown || r.session.todoWindowID != 8 || r.lastState(t).TodoWindowID != 8 {
+			t.Fatalf("selected id=%d known=%v menu state=%+v", r.session.todoWindowID, r.session.todoWindowKnown, r.lastState(t))
+		}
+		if r.reloads != 0 || r.fileSettings(t).TodoApplication != todoTestApp {
+			t.Fatalf("window selection changed the configured application or reloaded")
+		}
+		if got := len(second.state.applied); (got == 1) != active {
+			t.Fatalf("mode=%v: selected window got %d placements", active, got)
+		}
+	}
+}
+
+func TestMenuBarUseTodoWindowKeepsSelectionAfterWindowCloses(t *testing.T) {
+	settings := todoTestSettings()
+	r := newMenuRig(t, false, settings)
+	first := newTodoTestWindow("first", Rect{100, 100, 300, 500})
+	reflow := newTodoTestRig(settings, todoOneDisplay, 0, first)
+	r.session.todoNative = reflow.native
+	r.session.todoWindowID, r.session.todoWindowKnown = 7, true
+	r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.session.todoWindowKnown || r.session.todoWindowID != 7 || r.opened != 0 {
+		t.Fatalf("stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindowID, r.opened)
+	}
+}
+
 func TestMenuBarReflowTodoRunsReflow(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	if err := r.click(menuTagReflowTodo, ""); !errors.Is(err, errMenuOpened) || r.opened != 1 {
