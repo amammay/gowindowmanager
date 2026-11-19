@@ -68,14 +68,19 @@ func diagnosticReporter(out io.Writer, structured bool) func(error) {
 	if !structured {
 		return func(err error) { fmt.Fprintln(out, "rectanglego:", err) }
 	}
-	return func(err error) { _ = json.NewEncoder(out).Encode(describeDiagnostic(err)) }
+	return func(err error) {
+		if err = unreportedDiagnosticError(err); err != nil {
+			_ = json.NewEncoder(out).Encode(describeDiagnostic(err))
+		}
+	}
 }
 
-// A one-shot outcome is emitted after the command finishes. Frame fields are
+// A placement outcome is emitted when the request finishes. Frame fields are
 // restricted to single-window placements with geometry available.
 type placementOutcome struct {
 	Type           string          `json:"type"`
 	Action         string          `json:"action"`
+	Source         string          `json:"source,omitempty"`
 	Status         string          `json:"status"`
 	RequestedFrame *placementFrame `json:"requested_frame,omitempty"`
 	ObservedFrame  *placementFrame `json:"observed_frame,omitempty"`
@@ -123,8 +128,14 @@ func reportCommandResult(out io.Writer, report func(error), outcome *placementOu
 		}
 		return
 	}
+	writePlacementOutcome(out, outcome, err)
+}
+
+func writePlacementOutcome(out io.Writer, outcome *placementOutcome, err error) {
 	outcome.Type = "placement_outcome"
-	outcome.Status = "applied"
+	if outcome.Status == "" {
+		outcome.Status = "applied"
+	}
 	if err != nil {
 		outcome.Status = "failed"
 		diagnostic := describeDiagnostic(err)
@@ -135,4 +146,52 @@ func reportCommandResult(out io.Writer, report func(error), outcome *placementOu
 		outcome.Code, outcome.Message = diagnosticConstrained, "The window accepted a different frame than requested."
 	}
 	_ = json.NewEncoder(out).Encode(outcome)
+}
+
+// reportedPlacementError lets the listener retain its error handling without
+// emitting a second JSON record for an already reported placement.
+type reportedPlacementError struct{ error }
+
+func (e *reportedPlacementError) Unwrap() error { return e.error }
+
+// Poll can join placement and unrelated errors. Keep the latter reportable
+// even when a placement in the same poll already has a terminal record.
+func unreportedDiagnosticError(err error) error {
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		switch cause := cause.(type) {
+		case *reportedPlacementError:
+			return nil
+		case interface{ Unwrap() []error }:
+			var remaining []error
+			for _, part := range cause.Unwrap() {
+				if part = unreportedDiagnosticError(part); part != nil {
+					remaining = append(remaining, part)
+				}
+			}
+			return errors.Join(remaining...)
+		}
+	}
+	return err
+}
+
+var errUnverifiedAnimation = errors.New("animation ended without a verified frame")
+
+func listenerPlacementOutcome(action string, source coopSource) *placementOutcome {
+	outcome := &placementOutcome{}
+	outcome.setAction(action)
+	switch source {
+	case coopSourceKeyboardShortcut:
+		outcome.Source = "shortcut"
+	case coopSourceMenuItem:
+		outcome.Source = "menu"
+	case coopSourceURL:
+		outcome.Source = "url"
+	case coopSourceDragToSnap:
+		outcome.Source = "drag_snap"
+	case coopSourceTitleBar:
+		outcome.Source = "title_bar"
+	case coopSourceNewWindow:
+		outcome.Source = "new_window"
+	}
+	return outcome
 }

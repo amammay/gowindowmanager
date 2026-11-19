@@ -151,3 +151,84 @@ func TestOneShotOutcomeCLISelection(t *testing.T) {
 		})
 	}
 }
+
+func TestListenerPlacementOutcomePreservesUnreportedErrors(t *testing.T) {
+	var out bytes.Buffer
+	report := diagnosticReporter(&out, true)
+	var placement error = &reportedPlacementError{&constrainedPlacementError{msg: "window title"}}
+	report(fmt.Errorf("placement: %w", placement))
+	if out.Len() != 0 {
+		t.Fatalf("placement error was reported twice: %s", out.String())
+	}
+	report(errors.Join(placement, &classifiedDiagnosticError{diagnosticConfigRead, errors.New("private path")}))
+	var entry cliDiagnostic
+	if err := json.Unmarshal(out.Bytes(), &entry); err != nil || entry.Code != diagnosticConfigRead || strings.Contains(out.String(), "private") {
+		t.Fatalf("joined diagnostics = %s, error %v", out.String(), err)
+	}
+}
+
+func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
+	start := Rect{100, 100, 200, 200}
+	for _, mode := range []string{"immediate", "animated", "retarget", "cancel", "finish", "shutdown", "invalid settlement"} {
+		t.Run(mode, func(t *testing.T) {
+			r := newAnimRig(start, mode != "immediate")
+			s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, mode != "immediate")
+			defer s.Close()
+			var out bytes.Buffer
+			s.reportPlacement = func(outcome *placementOutcome, err error) {
+				writePlacementOutcome(&out, outcome, err)
+			}
+			if mode == "invalid settlement" {
+				r.animator.core.missionControlActive = func() bool { return true }
+			}
+			if err := s.Perform("left-half"); err != nil {
+				t.Fatal(err)
+			}
+			if mode != "immediate" && mode != "invalid settlement" && out.Len() != 0 {
+				t.Fatalf("outcome emitted before settlement: %s", out.String())
+			}
+			want := []string{"applied"}
+			switch mode {
+			case "animated":
+				r.settle(t)
+			case "retarget":
+				if err := s.Perform("right-half"); err != nil {
+					t.Fatal(err)
+				}
+				r.settle(t)
+				want = []string{"cancelled", "applied"}
+			case "cancel":
+				r.animator.Cancel()
+				want = []string{"cancelled"}
+			case "finish":
+				r.animator.Finish()
+				want = []string{"failed"}
+			case "shutdown":
+				s.Close()
+				want = []string{"cancelled"}
+			case "invalid settlement":
+				want = []string{"failed"}
+			}
+			r.animator.Cancel()
+			dec := json.NewDecoder(&out)
+			for i, status := range want {
+				action := "left-half"
+				if i == 1 {
+					action = "right-half"
+				}
+				var got placementOutcome
+				if err := dec.Decode(&got); err != nil || got.Action != action || got.Status != status || got.Source != "shortcut" || got.RequestedFrame == nil {
+					t.Fatalf("outcome = %+v, want %s %s shortcut, error %v", got, action, status, err)
+				}
+				verified := status == "applied" && mode != "immediate"
+				if (got.ObservedFrame != nil) != verified {
+					t.Fatalf("unexpected frame verification %+v", got)
+				}
+			}
+			var extra placementOutcome
+			if err := dec.Decode(&extra); err != io.EOF {
+				t.Fatalf("unexpected extra result %+v, error %v", extra, err)
+			}
+		})
+	}
+}

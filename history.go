@@ -44,6 +44,7 @@ type historyState struct {
 
 // actionSession owns retained window identities and all history for one listener run.
 type actionSession struct {
+	reportPlacement                           func(*placementOutcome, error)
 	open                                      func() (historyWindow, error)
 	displays                                  func() ([]Display, int, error)
 	states                                    []*historyState
@@ -319,6 +320,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.warpCursor = s.warpCursor
 	updated.missionControlActive = s.missionControlActive
 	updated.logf = s.logf
+	updated.reportPlacement = s.reportPlacement
 	updated.stackNative = s.stackNative
 	updated.overlapNative = s.overlapNative
 	updated.todoNative = s.todoNative
@@ -584,6 +586,10 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 	}
 	w, err := s.open()
 	if err != nil {
+		if s.reportPlacement != nil {
+			s.reportPlacement(listenerPlacementOutcome(action, source), err)
+			return &reportedPlacementError{err}
+		}
 		return err
 	}
 	return s.performWindow(w, action, actionGroup, shortcutGroup, source)
@@ -594,7 +600,20 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 // session's history. source is where the action came from. Only a keyboard
 // shortcut applies moveCursor, and cooperative corner resize resizes neighbours
 // only for the sources upstream allows.
-func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) error {
+func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) (result error) {
+	var outcome *placementOutcome
+	animated := false
+	if s.reportPlacement != nil {
+		outcome = listenerPlacementOutcome(action, source)
+		defer func() {
+			if outcome != nil && !animated {
+				s.reportPlacement(outcome, result)
+				if result != nil {
+					result = &reportedPlacementError{result}
+				}
+			}
+		}()
+	}
 	s.hideSizeWarning()
 	keyboard := source == coopSourceKeyboardShortcut
 	d, ok := LookupAction(action)
@@ -638,6 +657,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 				}
 			}
 		}
+		outcome.setAction(action)
 		d, ok = LookupAction(action)
 		if action == "restore" {
 			ok = true
@@ -956,12 +976,37 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	// requested is the gapped target before any cooperative move, the rect the size
 	// warning compares the achieved frame with, as upstream's calcResult.rect is.
 	requested := target
+	if coop.planned() {
+		outcome = nil
+	}
+	if outcome != nil {
+		outcome.RequestedFrame = placementFrameFrom(requested)
+	}
+	var onCancelled func()
+	var animationReported bool
+	if outcome != nil {
+		onCancelled = func() {
+			animationReported = true
+			outcome.Status = "cancelled"
+			s.reportPlacement(outcome, nil)
+		}
+	}
 	var applyErr error
 	var settledFrame Rect
 	var settled, historyRecorded bool
 	warningGeneration := s.sizeWarningGeneration
 	resizes := sizeWarningActionResizes(action, s.resizeOnDirectionalMove)
 	onSettlement := func(actual Rect) {
+		if outcome != nil && !animationReported {
+			animationReported = true
+			outcome.ObservedFrame = placementFrameFrom(actual)
+			if outcome.ObservedFrame == nil {
+				s.reportPlacement(outcome, errUnverifiedAnimation)
+			} else {
+				outcome.constrained = !sameFrame(requested, actual)
+				s.reportPlacement(outcome, nil)
+			}
+		}
 		if !winAnimValid(actual) {
 			return
 		}
@@ -975,22 +1020,43 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
-	animated := false
 	if coop.planned() {
 		if s.animator != nil {
 			s.animator.Cancel()
 		}
 		target, applyErr = coop.run()
 		achieved = target
-	} else if s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement) {
+	} else if s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement, onCancelled) {
 		// The animator records the achieved frame and handles the notice on settlement.
 		animated = true
 	} else {
 		s.cancelAnimationFor(w)
 		achieved, applyErr = writeAchievedFrame(w, target)
+		if outcome != nil {
+			outcome.recordConstraint(applyErr)
+			if _, verifies := w.(achievedWriter); verifies && applyErr == nil {
+				outcome.ObservedFrame = placementFrameFrom(achieved)
+			}
+		}
 		if applyErr != nil {
 			// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
-			realigned, realignErr := s.realignConstrained(w.Apply, applyErr, action, initial, target, ds, primary)
+			apply := w.Apply
+			if outcome != nil {
+				apply = func(frame Rect) error {
+					actual, err := writeAchievedFrame(w, frame)
+					if err == nil {
+						outcome.ObservedFrame = nil
+						if _, verifies := w.(achievedWriter); verifies {
+							outcome.ObservedFrame = placementFrameFrom(actual)
+						}
+					}
+					return err
+				}
+			}
+			realigned, realignErr := s.realignConstrained(apply, applyErr, action, initial, target, ds, primary)
+			if outcome != nil {
+				outcome.recordConstraint(realignErr)
+			}
 			if realignErr == nil {
 				// The realigned write keeps the size the application gave the window.
 				target, applyErr = realigned, nil

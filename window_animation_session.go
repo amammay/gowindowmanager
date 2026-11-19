@@ -63,7 +63,7 @@ func (s *actionSession) animatableWindow(w historyWindow) (animationWindow, bool
 // the frame at once, when animation is off, the window is fixed-size or not identified, or the
 // move leaves its display and is not a drag to snap. A restore is animated without placement
 // and without the display check, as upstream's restore is.
-func (s *actionSession) animatedMove(w historyWindow, action string, source coopSource, initial, target, frame Rect, ds []Display, primary int, completion func(Rect)) bool {
+func (s *actionSession) animatedMove(w historyWindow, action string, source coopSource, initial, target, frame Rect, ds []Display, primary int, completion func(Rect), cancelled func()) bool {
 	aw, ok := s.animatableWindow(w)
 	if !ok {
 		return false
@@ -97,7 +97,7 @@ func (s *actionSession) animatedMove(w historyWindow, action string, source coop
 		}
 		req.Placement = &placement
 	}
-	return s.animator.Animate(aw, req)
+	return s.animator.animate(aw, req, cancelled)
 }
 
 // displayFrames returns the full frames of the displays in the flipped top-left space.
