@@ -108,10 +108,14 @@ func loadListenerConfig(path string) (listenerConfig, error) {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return listenerConfig{}, fmt.Errorf("open shortcut config: %w", err)
+		return listenerConfig{}, &classifiedDiagnosticError{diagnosticConfigRead, fmt.Errorf("open shortcut config: %w", err)}
 	}
 	defer f.Close()
-	return decodeListenerConfig(f)
+	settings, err := decodeListenerConfig(f)
+	if err != nil {
+		return listenerConfig{}, &classifiedDiagnosticError{diagnosticInvalidConfig, err}
+	}
+	return settings, nil
 }
 
 func decodeShortcuts(r io.Reader) ([]Shortcut, error) {

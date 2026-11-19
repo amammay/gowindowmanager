@@ -217,9 +217,13 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 }
 
 func execute(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error) error {
+	return executeWithDiagnostics(args, out, errOut, action, listen, diagnosticReporter(errOut, false))
+}
+
+func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(string, SettingsSnapshot) error, listen func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error, report func(error)) error {
 	command, configPath, help, err := parseCommand(args)
 	if err != nil {
-		return err
+		return &classifiedDiagnosticError{diagnosticInvalidArguments, err}
 	}
 	if help {
 		fmt.Fprint(out, usage)
@@ -292,9 +296,9 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	// listener with the setting on installs the LaunchAgent when it is missing.
 	if configPath != "" && config.LaunchOnLogin {
 		if agent, err := defaultLoginItemAgent(); err != nil {
-			fmt.Fprintln(errOut, "rectanglego:", err)
+			report(err)
 		} else {
-			ensureLaunchAtLogin(agent, configPath, menuBar, config, errOut)
+			ensureLaunchAtLogin(agent, configPath, menuBar, config, errOut, report)
 		}
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -315,10 +319,16 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 		fmt.Fprint(out, " Send SIGHUP to reload the config.")
 	}
 	fmt.Fprintln(out)
-	return listen(ctx, config, reload, options, func(err error) { fmt.Fprintln(errOut, "rectanglego:", err) })
+	return listen(ctx, config, reload, options, report)
 }
 
 func main() {
+	structured := os.Getenv("RECTANGLEGO_DIAGNOSTICS") == "json"
+	report := diagnosticReporter(os.Stderr, structured)
+	var textDiagnostics io.Writer = os.Stderr
+	if structured {
+		textDiagnostics = io.Discard
+	}
 	listen := func(ctx context.Context, config listenerConfig, reload *listenerReload, options listenOptions, report func(error)) error {
 		// The desktop UI follows the user's preferred languages. The CLI and the
 		// --config file stay English, so this is set only for the listener.
@@ -328,7 +338,7 @@ func main() {
 		ctx, cancelListener := context.WithCancel(ctx)
 		defer cancelListener()
 		logf := func(format string, args ...any) {
-			fmt.Fprintf(os.Stderr, "rectanglego: "+format+"\n", args...)
+			fmt.Fprintf(textDiagnostics, "rectanglego: "+format+"\n", args...)
 		}
 		// URL actions (upstream issue #18) are delivered to the menu bar listener, which
 		// is the bundle's launch mode. The handler is installed here, before the menu bar
@@ -549,11 +559,11 @@ func main() {
 	}
 	args, err := bundleLaunchArgs(os.Args[1:], runningExecutablePath(), os.UserHomeDir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "rectanglego:", err)
+		report(err)
 		os.Exit(2)
 	}
-	if err := execute(args, os.Stdout, os.Stderr, performAction, listen); err != nil {
-		fmt.Fprintln(os.Stderr, "rectanglego:", err)
+	if err := executeWithDiagnostics(args, os.Stdout, textDiagnostics, performAction, listen, report); err != nil {
+		report(err)
 		os.Exit(2)
 	}
 }

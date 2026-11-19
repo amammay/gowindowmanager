@@ -488,16 +488,16 @@ func parseLoginItemArgs(args []string) (loginItemArgs, error) {
 // ensureLaunchAtLogin is the listener's start-up step for launchOnLogin, as
 // upstream's checkLaunchOnLogin does: when the setting is on and the LaunchAgent
 // is not installed, it installs the agent for this listener's arguments, and it
-// logs one line to errOut. It never removes the agent when the setting is off. It
-// needs --config, since the agent must name the file. Failures are logged and do
-// not stop the listener.
-func ensureLaunchAtLogin(agent *loginItemAgent, configPath string, menuBar bool, config listenerConfig, errOut io.Writer) {
+// logs a success notice to errOut. It never removes the agent when the setting
+// is off. It needs --config, since the agent must name the file. It reports
+// failures and continues starting the listener.
+func ensureLaunchAtLogin(agent *loginItemAgent, configPath string, menuBar bool, config listenerConfig, errOut io.Writer, report func(error)) {
 	if !config.LaunchOnLogin || configPath == "" {
 		return
 	}
 	status, err := agent.Status()
 	if err != nil {
-		fmt.Fprintln(errOut, "rectanglego:", err)
+		report(err)
 		return
 	}
 	if status.Installed {
@@ -505,7 +505,7 @@ func ensureLaunchAtLogin(agent *loginItemAgent, configPath string, menuBar bool,
 	}
 	path, err := agent.Install(configPath, menuBar)
 	if err != nil {
-		fmt.Fprintln(errOut, "rectanglego:", err)
+		report(err)
 		return
 	}
 	fmt.Fprintf(errOut, "rectanglego: launchOnLogin is on and the login item was missing; installed %s\n", path)

@@ -49,6 +49,16 @@ On macOS 27.2.1, open **System Settings → Privacy & Security → Device Contro
 
 Enable your terminal app if it is listed and you run the CLI from that app. To add the executable, click **+**, press **⌘⇧G**, and navigate to the installed binary. Run `command -v gowindowmanager` for its location. To grant the app bundle, select `RectangleGo.app` (see [Optional app bundle](#optional-app-bundle)). The program does not prompt for permission, except `listen --menu-bar`, which asks once when access is missing and then waits for it (see [Menu bar](#menu-bar)).
 
+## Structured diagnostics
+
+Set `RECTANGLEGO_DIAGNOSTICS=json` to get one JSON object on stderr per reported CLI or listener error. Each object has a stable `code` and a short `message`. Fatal errors still exit with status 2. Standard output is unchanged.
+
+```sh
+RECTANGLEGO_DIAGNOSTICS=json gowindowmanager listen --menu-bar
+```
+
+Common codes include `invalid_arguments`, `config_read_failed`, `invalid_config`, `accessibility_denied`, `shortcut_registration_failed`, `listener_already_running`, `placement_constrained`, and `no_displays`. Other errors use `operation_failed`. JSON mode uses fixed messages that omit raw error details, paths, and window metadata. It suppresses free-form listener notices and config import/export notes. Run without the environment variable to see the regular text output, including native error details.
+
 ## Commands
 
 `rectanglego actions` lists the static placement catalogue. `rectanglego <action>` runs one action; names use kebab case. The old `left`, `right`, and `maximize` names remain aliases for `left-half`, `right-half`, and `maximize`. A one-shot command may also use `rectanglego <action> --config settings.json` to read the same validated versioned or legacy settings used by the listener. Without `--config`, one-shot commands keep their existing defaults. Settings are fully loaded and validated before the command accesses a window. `restore` remains listener-session-only and has no one-shot history.
