@@ -16,6 +16,7 @@ const usage = `rectanglego <action>
 
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions
+  version    Print the version of this build (also --version)
   listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item
   login-item install [--config file.json] [--menu-bar]  Write the per-user LaunchAgent that runs listen at login (the options are for install only)
   login-item remove|status  Delete the LaunchAgent, or print whether it is installed (read-only for status)
@@ -31,6 +32,9 @@ Use kebab-case action names such as left-half, top-left-third, or next-display.
 func parseCommand(args []string) (string, string, bool, error) {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		return "", "", true, nil
+	}
+	if len(args) == 1 && (args[0] == versionCommand || args[0] == "--version") {
+		return versionCommand, "", false, nil
 	}
 	if args[0] == importRectangleConfigCommand {
 		if len(args) == 2 && args[1] != "" && !strings.HasPrefix(args[1], "-") {
@@ -223,6 +227,10 @@ func execute(args []string, out, errOut io.Writer, action func(string, SettingsS
 	}
 	if command == "actions" {
 		fmt.Fprint(out, FormatActionList())
+		return nil
+	}
+	if command == versionCommand {
+		fmt.Fprintln(out, version)
 		return nil
 	}
 	if command == importRectangleConfigCommand {
@@ -514,7 +522,12 @@ func main() {
 		}
 		return runListenerWithWake(ctx, source, todo.PerformShortcut, report, poll, session.animator.NextDeadline, reload)
 	}
-	if err := execute(os.Args[1:], os.Stdout, os.Stderr, performAction, listen); err != nil {
+	args, err := bundleLaunchArgs(os.Args[1:], runningExecutablePath(), os.UserHomeDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rectanglego:", err)
+		os.Exit(2)
+	}
+	if err := execute(args, os.Stdout, os.Stderr, performAction, listen); err != nil {
 		fmt.Fprintln(os.Stderr, "rectanglego:", err)
 		os.Exit(2)
 	}
