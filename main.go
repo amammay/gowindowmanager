@@ -415,6 +415,11 @@ func main() {
 			reload.config = config
 		}
 		session := newActionSession(config)
+		if structured {
+			session.reportPlacement = func(outcome *placementOutcome, err error) {
+				writePlacementOutcome(os.Stderr, outcome, err)
+			}
+		}
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		session.cursorLocation = cursorLocation

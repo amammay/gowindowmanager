@@ -61,6 +61,7 @@ type windowAnimator struct {
 	nextDrive          float64
 	motionStarted      float64
 	motionGeneration   uint64
+	motionCancelled    func()
 	heldPreviewCleanup func()
 	screens            []Rect
 	nextScreenAt       float64
@@ -157,6 +158,10 @@ func (a *windowAnimator) elementFor(w animationWindow, id uint32) *winAnimAXWind
 // reports false, and does nothing, when animation is off or the window has no CGWindowID,
 // which upstream's guard also requires. The caller then places the window directly.
 func (a *windowAnimator) Animate(w animationWindow, req winAnimAnimateRequest) bool {
+	return a.animate(w, req, nil)
+}
+
+func (a *windowAnimator) animate(w animationWindow, req winAnimAnimateRequest, cancelled func()) bool {
 	if !a.enabled() {
 		return false
 	}
@@ -168,6 +173,7 @@ func (a *windowAnimator) Animate(w animationWindow, req winAnimAnimateRequest) b
 		a.frontmostPID, a.hasFrontmost = a.frontmost()
 		a.nextFrontmostAt = a.clock() + 0.1
 	}
+	a.cancelMotionReport()
 	el := a.elementFor(w, id)
 	el.prepare(a.frameInterval)
 	if !a.busy() {
@@ -188,8 +194,30 @@ func (a *windowAnimator) Animate(w animationWindow, req winAnimAnimateRequest) b
 	a.dismissHeldPreview()
 	a.motionGeneration++
 	a.motionStarted = a.clock()
+	if cancelled != nil {
+		a.motionCancelled = cancelled
+		completion := req.Completion
+		generation := a.motionGeneration
+		req.Completion = func(actual Rect) {
+			if generation == a.motionGeneration {
+				a.motionCancelled = nil
+			}
+			completion(actual)
+		}
+	}
 	a.core.animate(el, req)
+	if !a.busy() {
+		a.cancelMotionReport()
+	}
 	return true
+}
+
+// Cancellation in the animation core deliberately leaves completion untouched.
+func (a *windowAnimator) cancelMotionReport() {
+	if cancelled := a.motionCancelled; cancelled != nil {
+		a.motionCancelled = nil
+		cancelled()
+	}
 }
 
 // holdPreviewForNewMotion ties preview cleanup to a motion started since generation.
@@ -227,6 +255,7 @@ func (a *windowAnimator) LogicalFrame(w animationWindow) (Rect, bool) {
 func (a *windowAnimator) Poll() {
 	defer func() {
 		if !a.busy() {
+			a.cancelMotionReport()
 			a.dismissHeldPreview()
 		}
 	}()
@@ -300,6 +329,7 @@ func (a *windowAnimator) MouseDown(timestamp float64) {
 // Cancel stops the running motion and leaves the window where it is. Upstream's cancel().
 func (a *windowAnimator) Cancel() {
 	a.core.cancel()
+	a.cancelMotionReport()
 	a.dismissHeldPreview()
 }
 
@@ -313,6 +343,7 @@ func (a *windowAnimator) CancelFor(w animationWindow) {
 // Finish jumps the running motion to its destination. Upstream's finish().
 func (a *windowAnimator) Finish() {
 	a.core.finish()
+	a.cancelMotionReport()
 	a.dismissHeldPreview()
 }
 
