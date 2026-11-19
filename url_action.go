@@ -182,6 +182,7 @@ func parseOpenURLArgs(args []string) (rawURL, configPath string, err error) {
 // openURLDeps supplies the system-facing parts of open-url, so tests can replace
 // the frontmost-application lookup and the settings write.
 type openURLDeps struct {
+	placement *placementOutcome
 	// frontmost returns the bundle identifier of the frontmost application, or
 	// false when it cannot be identified.
 	frontmost func() (string, bool)
@@ -206,6 +207,7 @@ func runOpenURL(args []string, out io.Writer, action func(string, SettingsSnapsh
 	if req.Task != "" {
 		return runTaskURL(req, configPath, out, deps)
 	}
+	deps.placement.setAction(req.Action)
 	settings, err := loadListenerConfig(configPath)
 	if err != nil {
 		return err

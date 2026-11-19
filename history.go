@@ -990,7 +990,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		achieved, applyErr = writeAchievedFrame(w, target)
 		if applyErr != nil {
 			// A constrained resizing write may be realigned inside the gapped target; success then counts as the action's success.
-			realigned, realignErr := s.realignConstrained(w, applyErr, action, initial, target, ds, primary)
+			realigned, realignErr := s.realignConstrained(w.Apply, applyErr, action, initial, target, ds, primary)
 			if realignErr == nil {
 				// The realigned write keeps the size the application gave the window.
 				target, applyErr = realigned, nil
