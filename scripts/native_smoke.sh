@@ -1,0 +1,1131 @@
+#!/usr/bin/env bash
+#
+# native_smoke.sh: opt-in native smoke suite for rectanglego on macOS.
+#
+# It is never run by CI and never by go test. It acts only on TextEdit documents
+# that it creates, and it drives only the listener and one-shot commands it starts
+# itself, with a temporary config and a private HOME for the listener's lock.
+# docs/native-validation.md describes the safety rules, the cases and how to read
+# the results file.
+#
+# Usage:
+#   RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+#
+# Compatible with the bash 3.2 that macOS ships: no associative arrays, no mapfile,
+# and empty arrays are expanded with the ${arr[@]+"${arr[@]}"} form under set -u.
+
+set -euo pipefail
+
+TOL=2
+TAB=$'\t'
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+usage() {
+	cat <<'USAGE'
+Usage: RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+
+  --out DIR        directory for the results file (default ./native-smoke-results)
+  --binary PATH    rectanglego binary to test (default: built from this checkout into a temp dir)
+  --include-apps   also run case 4 against Calculator, when Calculator is already running.
+                   This moves a window that the script did not create; see the runbook.
+USAGE
+}
+
+OUT_DIR="./native-smoke-results"
+BIN=""
+INCLUDE_APPS=0
+while (($# > 0)); do
+	case "$1" in
+	--out)
+		[[ $# -ge 2 && -n "$2" ]] || { echo "native_smoke.sh: --out needs a directory" >&2; exit 2; }
+		OUT_DIR="$2"
+		shift 2
+		;;
+	--binary)
+		[[ $# -ge 2 && -n "$2" ]] || { echo "native_smoke.sh: --binary needs a path" >&2; exit 2; }
+		BIN="$2"
+		shift 2
+		;;
+	--include-apps)
+		INCLUDE_APPS=1
+		shift
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		echo "native_smoke.sh: unknown argument: $1" >&2
+		usage >&2
+		exit 2
+		;;
+	esac
+done
+
+# Guard 1: the suite moves real windows, so it runs only when the caller opts in.
+if [[ "${RECTANGLEGO_NATIVE_SMOKE:-}" != "1" ]]; then
+	echo "native_smoke.sh: refusing to run. This suite moves real windows on this Mac." >&2
+	echo "Set RECTANGLEGO_NATIVE_SMOKE=1 to confirm you want it to run." >&2
+	exit 2
+fi
+if [[ "$(uname -s)" != "Darwin" ]]; then
+	echo "native_smoke.sh: this suite needs macOS" >&2
+	exit 2
+fi
+for tool in osascript clang sw_vers sysctl; do
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		echo "native_smoke.sh: missing $tool (install the Xcode Command Line Tools)" >&2
+		exit 2
+	fi
+done
+
+# Everything the script writes lives in WORK and is removed on exit. The listener
+# gets its own HOME, so its single-instance lock is in WORK and never collides with
+# a real listener's lock under the user's ~/Library/Caches.
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/rectanglego-smoke.XXXXXX")"
+SMOKE_HOME="$WORK/home"
+LOCK_PATH="$SMOKE_HOME/Library/Caches/rectanglego/listen.lock"
+HELPER="$WORK/rg-smoke-helper"
+REPORT="$WORK/report.txt"
+SUMMARY="$WORK/summary.txt"
+mkdir -p "$SMOKE_HOME"
+: >"$REPORT"
+: >"$SUMMARY"
+RUN_STARTED="$(date '+%Y-%m-%d %H:%M:%S %Z')"
+
+# Every TextEdit document the script created, and every CoreGraphics window number
+# of those documents. Only these windows may be on the display during case 7.
+DOC_IDS=()
+OWN_WINDOWS=()
+LISTENER_PIDS=()
+LISTENER_PID=""
+STOP_FAILED=0
+CASE_ID=""
+CASE_TITLE=""
+CASE_STATUS=PASS
+PREFLIGHT_BLOCK=""
+REASON=""
+FOCUS_STATE=""
+LAST_OBS=""
+OFFENDERS=""
+DOC_ID=""
+DOC_TITLE=""
+DOC_WIN=""
+VX=0; VY=0; VW=0; VH=0
+IVX=0; IVY=0; IVW=0; IVH=0
+START_X=0; START_Y=0; START_W=0; START_H=0
+START_FRAME=""
+# Environment fields for the results file; write_results may run before capture.
+COMMIT=unknown; MACOS_VERSION=unknown; MACOS_BUILD=unknown; MAC_MODEL=unknown
+TERMINAL=unknown; AX_STATE=unknown; TEXTEDIT_VERSION=unknown; KEYBOARD=unknown
+DISPLAYS="(not read)"; BIN_VERSION=unknown
+
+on_exit() {
+	local status=$?
+	trap - EXIT
+	local pid id
+	for pid in ${LISTENER_PIDS[@]+"${LISTENER_PIDS[@]}"}; do
+		stop_pid "$pid" || true
+	done
+	for id in ${DOC_IDS[@]+"${DOC_IDS[@]}"}; do
+		close_doc "$id"
+	done
+	write_results "$status" || true
+	rm -rf "$WORK"
+	exit "$status"
+}
+trap on_exit EXIT
+
+# record ID STATUS TITLE prints a summary line and keeps it for the results file.
+record() {
+	printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$SUMMARY"
+	printf '%-8s %-14s %s\n' "$2" "$1" "$3"
+}
+
+detail() {
+	printf '%s\n' "$*" >>"$REPORT"
+}
+
+section() {
+	printf '\n### Case %s: %s\n' "$1" "$2" >>"$REPORT"
+}
+
+# begin_case / end_case bracket one case. mark keeps the worst status seen.
+begin_case() {
+	CASE_ID="$1"
+	CASE_TITLE="$2"
+	CASE_STATUS=PASS
+	section "$1" "$2"
+}
+
+mark() {
+	case "$1" in
+	FAIL) CASE_STATUS=FAIL ;;
+	BLOCKED)
+		if [[ "$CASE_STATUS" != FAIL ]]; then CASE_STATUS=BLOCKED; fi
+		;;
+	SKIP)
+		if [[ "$CASE_STATUS" == PASS ]]; then CASE_STATUS=SKIP; fi
+		;;
+	esac
+	detail "[$1] $2"
+}
+
+end_case() {
+	record "$CASE_ID" "$CASE_STATUS" "$CASE_TITLE"
+}
+
+skip_case() { # id title reason
+	section "$1" "$2"
+	detail "[SKIP] $3"
+	record "$1" SKIP "$2 (skipped: $3)"
+}
+
+stop_pid() {
+	local pid="$1" i
+	kill -0 "$pid" 2>/dev/null || return 0
+	kill -TERM "$pid" 2>/dev/null || true
+	for i in $(seq 1 50); do
+		kill -0 "$pid" 2>/dev/null || break
+		sleep 0.1
+	done
+	if kill -0 "$pid" 2>/dev/null; then
+		kill -KILL "$pid" 2>/dev/null || true
+		STOP_FAILED=1
+	fi
+	wait "$pid" 2>/dev/null || true
+	return 0
+}
+
+close_doc() { # document id
+	osascript "$WORK/close_doc.applescript" "$1" >/dev/null 2>&1 || true
+}
+
+lock_state() { # prints free or held for the listener lock in SMOKE_HOME
+	if "$HELPER" lockprobe "$LOCK_PATH" >/dev/null 2>&1; then
+		echo free
+	else
+		echo held
+	fi
+}
+
+# is_own_window NUMBER: 0 when the CoreGraphics window was created by this run.
+is_own_window() {
+	local w
+	for w in ${OWN_WINDOWS[@]+"${OWN_WINDOWS[@]}"}; do
+		[[ "$w" == "$1" ]] && return 0
+	done
+	return 1
+}
+
+# frame_of NUMBER prints "x y w h" for a window on screen, or nothing.
+frame_of() {
+	"$HELPER" windows | awk -F'\t' -v n="$1" '$1 == n { printf "%s %s %s %s", $4, $5, $6, $7; exit }' || true
+}
+
+# frame_close ACTUAL EXPECTED: 0 when all four values are within TOL points.
+frame_close() {
+	awk -v a="$1" -v b="$2" -v tol="$TOL" 'BEGIN {
+		n = split(a, A, " "); m = split(b, B, " ")
+		if (n != 4 || m != 4) exit 1
+		for (i = 1; i <= 4; i++) { d = A[i] - B[i]; if (d < 0) d = -d; if (d > tol) exit 1 }
+		exit 0
+	}'
+}
+
+# geom SPEC [width height]: the expected frame on the primary visible frame.
+# left:F and right:F are a side fraction, rest:F is the complement of left:F,
+# topleft is a quarter, center keeps the given size.
+geom() {
+	awk -v X="$VX" -v Y="$VY" -v W="$VW" -v H="$VH" -v spec="$1" -v cw="${2:-0}" -v ch="${3:-0}" 'BEGIN {
+		split(spec, p, ":"); f = p[2] + 0
+		if (p[1] == "left") printf "%.2f %.2f %.2f %.2f", X, Y, W * f, H
+		else if (p[1] == "right") printf "%.2f %.2f %.2f %.2f", X + W * (1 - f), Y, W * f, H
+		else if (p[1] == "rest") printf "%.2f %.2f %.2f %.2f", X + W * f, Y, W * (1 - f), H
+		else if (p[1] == "topleft") printf "%.2f %.2f %.2f %.2f", X, Y, W / 2, H / 2
+		else if (p[1] == "center") printf "%.2f %.2f %.2f %.2f", X + (W - cw) / 2, Y + (H - ch) / 2, cw, ch
+		else exit 1
+	}'
+}
+
+# wait_frame WINDOW EXPECTED [TENTHS]: polls until the window matches. Prints the
+# last observed frame and returns 0 on a match.
+wait_frame() {
+	local i obs=""
+	for ((i = 0; i < ${3:-30}; i++)); do
+		obs="$(frame_of "$1")"
+		if [[ -n "$obs" ]] && frame_close "$obs" "$2"; then
+			printf '%s' "$obs"
+			return 0
+		fi
+		sleep 0.1
+	done
+	printf '%s' "${obs:-not on screen}"
+	return 1
+}
+
+# check_frame LABEL WINDOW EXPECTED: waits for the frame and records it. Never fails the script.
+check_frame() {
+	local obs
+	if obs="$(wait_frame "$2" "$3" 30)"; then
+		detail "$1: requested $3, observed $obs (match)"
+	else
+		mark FAIL "$1: requested $3, observed $obs"
+	fi
+	LAST_OBS="$obs"
+	return 0
+}
+
+# ensure_focus TITLE: 0 when TextEdit is frontmost with the test window focused.
+ensure_focus() {
+	local state
+	state="$(osascript "$WORK/focus.applescript" "$1" 2>/dev/null)" || {
+		FOCUS_STATE="osascript failed"
+		return 1
+	}
+	FOCUS_STATE="$state"
+	[[ "$state" == "TextEdit|$1" ]]
+}
+
+# press_key TITLE KEYCODE: sends Control+Option+KEYCODE only while the test window is focused.
+press_key() {
+	local i
+	for i in 1 2 3; do
+		if ensure_focus "$1"; then
+			osascript -e "tell application \"System Events\" to key code $2 using {control down, option down}" >/dev/null && return 0
+		fi
+		sleep 0.3
+	done
+	return 1
+}
+
+# check_step LABEL TITLE WINDOW KEYCODE EXPECTED: presses the shortcut and checks the frame.
+check_step() {
+	if ! press_key "$2" "$4"; then
+		mark BLOCKED "$1: key not sent, focus was $FOCUS_STATE"
+		return 0
+	fi
+	check_frame "$1" "$3" "$5"
+}
+
+# set_frame_until TITLE WINDOW X Y W H EXPECTED: writes the frame through System
+# Events up to five times, 0.3 s apart, until the window reports EXPECTED.
+set_frame_until() {
+	local i
+	for ((i = 0; i < 5; i++)); do
+		osascript "$WORK/set_frame.applescript" "$1" "$3" "$4" "$5" "$6" >/dev/null 2>&1 || return 1
+		sleep 0.3
+		if wait_frame "$2" "$7" 3 >/dev/null; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# new_test_doc: creates one TextEdit document and sets DOC_ID, DOC_TITLE and DOC_WIN.
+# The new window is the only layer-0 TextEdit window that appeared since the snapshot.
+new_test_doc() {
+	local before line num count i
+	before="$WORK/before-$RANDOM$RANDOM.txt"
+	"$HELPER" windows | awk -F'\t' '$8 == "TextEdit" && $3 == 0 { print $1 }' >"$before" || true
+	line="$(osascript "$WORK/make_doc.applescript")" || return 1
+	DOC_ID="${line%%"$TAB"*}"
+	DOC_TITLE="${line#*"$TAB"}"
+	DOC_IDS+=("$DOC_ID")
+	case "$DOC_TITLE" in
+	*[!A-Za-z0-9\ ]*) return 1 ;;
+	esac
+	DOC_WIN=""
+	for ((i = 0; i < 30; i++)); do
+		num="$("$HELPER" windows | awk -F'\t' '$8 == "TextEdit" && $3 == 0 { print $1 }' | grep -vxF -f "$before" || true)"
+		count="$(printf '%s\n' "$num" | grep -c . || true)"
+		if [[ "$count" == 1 ]]; then
+			DOC_WIN="$num"
+			break
+		fi
+		sleep 0.1
+	done
+	[[ -n "$DOC_WIN" ]] || return 1
+	OWN_WINDOWS+=("$DOC_WIN")
+	return 0
+}
+
+# start_test_window: a new document, placed at the start frame and focused.
+# Sets DOC_* and REASON, and returns 1 when the window cannot be used safely.
+start_test_window() {
+	new_test_doc || {
+		REASON="could not identify exactly one new TextEdit window"
+		return 1
+	}
+	if [[ "$(osascript "$WORK/count_title.applescript" "$DOC_TITLE" 2>/dev/null || echo 0)" != 1 ]]; then
+		REASON="title $DOC_TITLE is not unique among TextEdit windows"
+		return 1
+	fi
+	# A new TextEdit window overrides the first frame write while it opens, so
+	# the write is repeated until the window keeps the start frame.
+	if ! set_frame_until "$DOC_TITLE" "$DOC_WIN" "$START_X" "$START_Y" "$START_W" "$START_H" "$START_FRAME"; then
+		REASON="could not set the test window frame"
+		return 1
+	fi
+	if ! ensure_focus "$DOC_TITLE"; then
+		REASON="could not focus the test window ($FOCUS_STATE)"
+		return 1
+	fi
+	if ! wait_frame "$DOC_WIN" "$START_FRAME" 30 >/dev/null; then
+		REASON="test window did not reach the start frame $START_FRAME"
+		return 1
+	fi
+	return 0
+}
+
+close_test_window() {
+	close_doc "$DOC_ID"
+}
+
+# start_listener CONFIG LOG: starts listen with a temporary config (empty for none)
+# and waits until it reports that it started and is still running.
+start_listener() {
+	local cfg="$1" log="$2" i
+	if [[ -n "$cfg" ]]; then
+		HOME="$SMOKE_HOME" "$BIN" listen --config "$cfg" >"$log" 2>&1 &
+	else
+		HOME="$SMOKE_HOME" "$BIN" listen >"$log" 2>&1 &
+	fi
+	LISTENER_PID=$!
+	LISTENER_PIDS+=("$LISTENER_PID")
+	for i in $(seq 1 100); do
+		if grep -q "Starting shortcut listener" "$log" 2>/dev/null; then
+			# The start line is printed before the shortcuts are registered.
+			sleep 0.7
+			kill -0 "$LISTENER_PID" 2>/dev/null
+			return $?
+		fi
+		kill -0 "$LISTENER_PID" 2>/dev/null || return 1
+		sleep 0.1
+	done
+	return 1
+}
+
+# display_offenders: layer-0 windows that intersect the primary visible frame, as "number TAB owner".
+display_offenders() {
+	"$HELPER" windows | awk -F'\t' -v X="$VX" -v Y="$VY" -v W="$VW" -v H="$VH" '
+		$3 == 0 {
+			ix = ($4 + $6 < X + W ? $4 + $6 : X + W) - ($4 > X ? $4 : X)
+			iy = ($5 + $7 < Y + H ? $5 + $7 : Y + H) - ($5 > Y ? $5 : Y)
+			if (ix > 0 && iy > 0) print $1 "\t" $8
+		}' || true
+}
+
+# guard_display: 0 only when every window on the display belongs to this run's documents.
+# OFFENDERS lists the windows that failed the check.
+guard_display() {
+	local num owner list=""
+	while IFS="$TAB" read -r num owner; do
+		[[ -z "$num" ]] && continue
+		is_own_window "$num" || list="$list $owner(#$num);"
+	done < <(display_offenders)
+	OFFENDERS="$list"
+	[[ -z "$list" ]]
+}
+
+write_config() { # path, then the document on stdin
+	cat >"$1"
+}
+
+# block_all REASON: marks every automated case BLOCKED when the preflight fails.
+block_all() {
+	local id title
+	for id in "1" "2" "3" "4" "5" "6" "7" "8"; do
+		case "$id" in
+		1) title="one-shot placements" ;;
+		2) title="listener repeated Left and Return" ;;
+		3) title="restore after a listener placement" ;;
+		4) title="fixed-size window in another app" ;;
+		5) title="window animation frames" ;;
+		6) title="URL delivery of execute-action and restore" ;;
+		7) title="cooperative neighbour resize" ;;
+		8) title="single instance lock" ;;
+		esac
+		section "$id" "$title"
+		detail "[BLOCKED] $1"
+		record "$id" BLOCKED "$title ($1)"
+	done
+}
+
+# ---------------------------------------------------------------------------
+# Test cases
+# ---------------------------------------------------------------------------
+
+# Case 1: one-shot placements on the focused test window.
+one_shot_case() { # action geometry-spec [width height]
+	local action="$1" spec="$2" cw="${3:-0}" ch="${4:-0}" expected rc out
+	begin_case "1/$action" "one-shot $action on the focused test window"
+	if ! start_test_window; then
+		mark BLOCKED "$REASON"
+		close_test_window
+		end_case
+		return 0
+	fi
+	expected="$(geom "$spec" "$cw" "$ch")"
+	out="$(HOME="$SMOKE_HOME" "$BIN" "$action" 2>&1)" && rc=0 || rc=$?
+	detail "command: $BIN $action (no --config), focus: $FOCUS_STATE"
+	detail "stdout/stderr (exit $rc): ${out:-<empty>}"
+	if ((rc != 0)); then
+		mark FAIL "one-shot exited $rc"
+	fi
+	check_frame "one-shot $action" "$DOC_WIN" "$expected"
+	close_test_window
+	end_case
+}
+
+# Case 2 and 3 and 6 share one listener with a temporary config.
+main_listener_group() {
+	local cfg="$SMOKE_HOME/main-config.json" log="$WORK/main-listener.log"
+	write_config "$cfg" <<'JSON'
+{
+  "version": 1,
+  "subsequentExecutionMode": "resize",
+  "shortcuts": [
+    {"key": "Left", "modifiers": ["Control", "Option"], "action": "left-half"},
+    {"key": "Right", "modifiers": ["Control", "Option"], "action": "right-half"},
+    {"key": "Return", "modifiers": ["Control", "Option"], "action": "maximize"},
+    {"key": "Delete", "modifiers": ["Control", "Option"], "action": "restore"}
+  ]
+}
+JSON
+	if ! start_listener "$cfg" "$log"; then
+		for id in 2 3 6; do
+			begin_case "$id" "listener case (main config)"
+			mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
+			end_case
+		done
+		return 0
+	fi
+	detail "listener pid $LISTENER_PID, config (temporary): $cfg, HOME $SMOKE_HOME"
+	case_repeat_left
+	case_restore
+	case_url
+	stop_pid "$LISTENER_PID"
+	detail "listener log after shutdown:"
+	sed 's/^/    /' "$log" >>"$REPORT" || true
+}
+
+# Case 2: Left x3 cycles 1/2, 2/3, 1/3; Return maximizes; a fresh window takes Right.
+case_repeat_left() {
+	begin_case 2 "listener repeated Left (resize mode 1/2 -> 2/3 -> 1/3), Return, Right"
+	if ! start_test_window; then
+		mark BLOCKED "$REASON"
+	else
+		check_step "Left 1" "$DOC_TITLE" "$DOC_WIN" 123 "$(geom left:0.5)"
+		check_step "Left 2" "$DOC_TITLE" "$DOC_WIN" 123 "$(geom left:0.6666666667)"
+		check_step "Left 3" "$DOC_TITLE" "$DOC_WIN" 123 "$(geom left:0.3333333333)"
+		check_step "Return" "$DOC_TITLE" "$DOC_WIN" 36 "$(geom left:1)"
+		close_test_window
+		if start_test_window; then
+			check_step "Right on a fresh window" "$DOC_TITLE" "$DOC_WIN" 124 "$(geom right:0.5)"
+		else
+			mark BLOCKED "$REASON"
+		fi
+	fi
+	close_test_window
+	end_case
+}
+
+# Case 3: a listener Left placement followed by the restore shortcut returns to the start frame.
+case_restore() {
+	begin_case 3 "restore after a listener placement (Control+Option+Delete)"
+	if ! start_test_window; then
+		mark BLOCKED "$REASON"
+	else
+		check_step "Left" "$DOC_TITLE" "$DOC_WIN" 123 "$(geom left:0.5)"
+		check_step "restore" "$DOC_TITLE" "$DOC_WIN" 51 "$START_FRAME"
+	fi
+	close_test_window
+	end_case
+}
+
+# Case 6: GetURL Apple events sent to the listener pid, not through LaunchServices.
+case_url() {
+	begin_case 6 "URL delivery: rectanglego://execute-action to the listener pid, then restore"
+	if ! start_test_window; then
+		mark BLOCKED "$REASON"
+	else
+		if "$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=left-half" >/dev/null 2>&1; then
+			detail "sent GetURL execute-action?name=left-half to pid $LISTENER_PID"
+			check_frame "URL left-half" "$DOC_WIN" "$(geom left:0.5)"
+		else
+			mark FAIL "GetURL send failed for left-half"
+		fi
+		if "$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=restore" >/dev/null 2>&1; then
+			detail "sent GetURL execute-action?name=restore to pid $LISTENER_PID"
+			check_frame "URL restore" "$DOC_WIN" "$START_FRAME"
+		else
+			mark FAIL "GetURL send failed for restore"
+		fi
+	fi
+	close_test_window
+	end_case
+}
+
+# Case 4: a fixed-size window in another app. Runs only with --include-apps and only
+# when Calculator is already running; the script never launches it.
+case_fixed_size() {
+	local id="4" title="maximize on a fixed-size window in Calculator (--include-apps only)"
+	if ((INCLUDE_APPS != 1)); then
+		skip_case "$id" "$title" "needs --include-apps; it moves a Calculator window the script did not create"
+		return 0
+	fi
+	if ! pgrep -x Calculator >/dev/null 2>&1; then
+		skip_case "$id" "$title" "Calculator is not running, and the script does not launch other apps"
+		return 0
+	fi
+	begin_case "$id" "$title"
+	local front calc_win expected out rc obs
+	osascript -e 'tell application "Calculator" to activate' >/dev/null 2>&1 || true
+	sleep 0.5
+	front="$(osascript -e 'tell application "System Events" to name of first application process whose frontmost is true' 2>/dev/null || true)"
+	calc_win="$("$HELPER" windows | awk -F'\t' '$8 == "Calculator" && $3 == 0 { print $1; exit }' || true)"
+	if [[ "$front" != "Calculator" || -z "$calc_win" ]]; then
+		mark BLOCKED "Calculator is not frontmost with a layer-0 window (front: $front)"
+	else
+		expected="$(geom left:1)"
+		out="$(HOME="$SMOKE_HOME" "$BIN" maximize 2>&1)" && rc=0 || rc=$?
+		detail "command: $BIN maximize (no --config) with Calculator focused"
+		detail "stdout/stderr (exit $rc): ${out:-<empty>}"
+		if obs="$(wait_frame "$calc_win" "$expected" 20)"; then
+			detail "requested $expected, observed $obs (match)"
+		elif ((rc != 0)) && printf '%s' "$out" | grep -qi 'constrain'; then
+			detail "constrained placement reported (observed $obs, requested $expected)"
+		else
+			mark FAIL "requested $expected, observed $obs, exit $rc"
+		fi
+		detail "NOTE: this moved a Calculator window. Restore it by hand."
+	fi
+	end_case
+}
+
+# Case 5: experimental animations; sample the frame during a left-half move.
+case_animations() {
+	begin_case 5 "experimental window animations: intermediate frames and exact final frame"
+	local cfg="$SMOKE_HOME/animation-config.json" log="$WORK/animation-listener.log"
+	local samples="$WORK/animation-samples.txt" final intermediate start_t
+	write_config "$cfg" <<'JSON'
+{
+  "version": 1,
+  "experimentalWindowAnimations": true,
+  "windowSnapping": false,
+  "shortcuts": [
+    {"key": "Left", "modifiers": ["Control", "Option"], "action": "left-half"},
+    {"key": "Delete", "modifiers": ["Control", "Option"], "action": "restore"}
+  ]
+}
+JSON
+	if ! start_listener "$cfg" "$log"; then
+		mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
+		end_case
+		return 0
+	fi
+	if ! start_test_window; then
+		mark BLOCKED "$REASON"
+	else
+		final="$(geom left:0.5)"
+		: >"$samples"
+		if press_key "$DOC_TITLE" 123; then
+			start_t=$SECONDS
+			while ((SECONDS - start_t < 4)); do
+				frame_of "$DOC_WIN" >>"$samples"
+				sleep 0.03
+			done
+			intermediate="$(awk -v s="$START_FRAME" -v f="$final" -v tol="$TOL" '
+				function near(a, b,   A, B, i, d) {
+					split(a, A, " "); split(b, B, " ")
+					for (i = 1; i <= 4; i++) { d = A[i] - B[i]; if (d < 0) d = -d; if (d > tol) return 0 }
+					return 1
+				}
+				NF == 4 && !near($0, s) && !near($0, f) { seen[int($1 + 0.5) " " int($2 + 0.5) " " int($3 + 0.5) " " int($4 + 0.5)] = 1 }
+				END { n = 0; for (k in seen) n++; print n }' "$samples")"
+			detail "samples taken: $(grep -c . "$samples" || true), distinct intermediate frames: $intermediate"
+			if ((intermediate >= 2)); then
+				detail "[PASS] at least two intermediate frames were observed"
+			else
+				mark FAIL "only $intermediate distinct intermediate frames, need 2"
+			fi
+			check_frame "animated left-half final" "$DOC_WIN" "$final"
+			check_step "animated restore" "$DOC_TITLE" "$DOC_WIN" 51 "$START_FRAME"
+		else
+			mark BLOCKED "key not sent, focus was $FOCUS_STATE"
+		fi
+	fi
+	close_test_window
+	stop_pid "$LISTENER_PID"
+	end_case
+}
+
+# Case 7: cooperative neighbour resize, guarded so that only this run's windows are on the display.
+cooperative_case() {
+	begin_case 7 "cooperative resize: repeated Left gives the neighbour the complement"
+	local cfg="$SMOKE_HOME/cooperative-config.json" log="$WORK/cooperative-listener.log"
+	local half_w rest_w right_x A_TITLE A_WIN A_ID B_TITLE B_WIN B_ID spec
+	half_w="$(awk -v w="$IVW" 'BEGIN { printf "%d", w / 2 }')"
+	rest_w="$(awk -v w="$IVW" -v h="$half_w" 'BEGIN { printf "%d", w - h }')"
+	right_x="$(awk -v x="$IVX" -v h="$half_w" 'BEGIN { printf "%d", x + h }')"
+	write_config "$cfg" <<'JSON'
+{
+  "version": 1,
+  "cooperativeCornerResize": true,
+  "subsequentExecutionMode": "resize",
+  "shortcuts": [
+    {"key": "Left", "modifiers": ["Control", "Option"], "action": "left-half"}
+  ]
+}
+JSON
+	# Two windows side by side, both created by this run.
+	if ! new_test_doc; then
+		mark BLOCKED "could not identify the first test window"
+		end_case
+		return 0
+	fi
+	A_TITLE="$DOC_TITLE"
+	A_WIN="$DOC_WIN"
+	A_ID="$DOC_ID"
+	if ! new_test_doc; then
+		mark BLOCKED "could not identify the second test window"
+		close_doc "$A_ID"
+		end_case
+		return 0
+	fi
+	B_TITLE="$DOC_TITLE"
+	B_WIN="$DOC_WIN"
+	B_ID="$DOC_ID"
+	set_frame_until "$A_TITLE" "$A_WIN" "$IVX" "$IVY" "$half_w" "$IVH" "$IVX $IVY $half_w $IVH" || true
+	set_frame_until "$B_TITLE" "$B_WIN" "$right_x" "$IVY" "$rest_w" "$IVH" "$right_x $IVY $rest_w $IVH" || true
+	sleep 0.5
+	if ! guard_display; then
+		mark SKIP "other windows intersect the primary display, so the neighbour could be moved:$OFFENDERS"
+		close_doc "$A_ID"
+		close_doc "$B_ID"
+		end_case
+		return 0
+	fi
+	detail "guard: only this run's TextEdit windows intersect the primary visible frame"
+	if ! start_listener "$cfg" "$log"; then
+		mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
+	else
+		for spec in 0.5 0.6666666667 0.3333333333; do
+			check_step "left window, left:$spec" "$A_TITLE" "$A_WIN" 123 "$(geom left:$spec)"
+			check_frame "neighbour, rest:$spec" "$B_WIN" "$(geom rest:$spec)"
+		done
+		stop_pid "$LISTENER_PID"
+	fi
+	close_doc "$A_ID"
+	close_doc "$B_ID"
+	end_case
+}
+
+# Case 8: a second listen while the first holds the lock. The holder is signalled
+# with SIGUSR1 and the second process exits 0. The refused-with-PID error appears
+# only when the signal cannot be sent, so it is not the expected path here.
+single_instance_case() {
+	begin_case 8 "single instance: a second listen signals the holder and exits"
+	local log="$WORK/single-holder.log" lpid out2 rc2 lockpid
+	if ! start_listener "" "$log"; then
+		mark BLOCKED "holder listener did not start: $(tr '\n' ' ' <"$log")"
+		end_case
+		return 0
+	fi
+	lpid="$LISTENER_PID"
+	out2="$(HOME="$SMOKE_HOME" "$BIN" listen 2>&1)" && rc2=0 || rc2=$?
+	sleep 0.5
+	lockpid="$(tr -d '[:space:]' <"$LOCK_PATH" 2>/dev/null || true)"
+	detail "holder pid $lpid; second listen exit $rc2"
+	detail "second listen stdout/stderr: ${out2:-<empty>}"
+	detail "lock file holds: ${lockpid:-<unreadable>}"
+	if ((rc2 != 0)); then
+		mark FAIL "second listen exited $rc2"
+	elif ! printf '%s' "$out2" | grep -q "asked the running listener (pid $lpid)"; then
+		mark FAIL "second listen did not report the holder pid $lpid"
+	fi
+	if [[ "$lockpid" != "$lpid" ]]; then
+		mark FAIL "lock file does not name the holder ($lockpid)"
+	fi
+	if ! grep -q "relaunch: no menu bar item or --config file to open" "$log"; then
+		mark FAIL "holder did not log the relaunch route"
+	fi
+	detail "holder log:"
+	sed 's/^/    /' "$log" >>"$REPORT" || true
+	stop_pid "$lpid"
+	if [[ "$(lock_state)" == free ]]; then
+		detail "lock released after the holder exited"
+	else
+		mark FAIL "lock still held after the holder exited"
+	fi
+	end_case
+}
+
+# ---------------------------------------------------------------------------
+# Setup, environment capture and results
+# ---------------------------------------------------------------------------
+
+build_helper() {
+	cat >"$WORK/rg-smoke-helper.m" <<'HELPER_EOF'
+// rg-smoke-helper: read-only screen and window queries, a lock probe and a GetURL
+// sender for scripts/native_smoke.sh. Compiled into the script's temp directory.
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <CoreServices/CoreServices.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <unistd.h>
+
+// screens: index, frame x y w h, visible x y w h (top-left origin, global), scale, primary.
+static int cmdScreens(void) {
+	NSArray<NSScreen *> *screens = [NSScreen screens];
+	if (screens.count == 0) {
+		return 1;
+	}
+	NSScreen *primary = screens[0];
+	CGFloat top = primary.frame.size.height;
+	for (NSUInteger i = 0; i < screens.count; i++) {
+		NSScreen *s = screens[i];
+		NSRect f = s.frame;
+		NSRect v = s.visibleFrame;
+		printf("%lu %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.1f %d\n", (unsigned long)i,
+		       f.origin.x, top - (f.origin.y + f.size.height), f.size.width, f.size.height,
+		       v.origin.x, top - (v.origin.y + v.size.height), v.size.width, v.size.height,
+		       s.backingScaleFactor, s == primary ? 1 : 0);
+	}
+	return 0;
+}
+
+// windows: on-screen windows as number, pid, layer, x, y, w, h, owner (tab separated).
+// Bounds and owner names need no screen recording permission.
+static int cmdWindows(void) {
+	CFArrayRef list = CGWindowListCopyWindowInfo(
+	    kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+	if (!list) {
+		return 1;
+	}
+	for (NSDictionary *w in (__bridge NSArray *)list) {
+		CGRect r = CGRectZero;
+		CFDictionaryRef b = (__bridge CFDictionaryRef)w[(__bridge NSString *)kCGWindowBounds];
+		if (!b || !CGRectMakeWithDictionaryRepresentation(b, &r)) {
+			continue;
+		}
+		NSNumber *num = w[(__bridge NSString *)kCGWindowNumber];
+		NSNumber *pid = w[(__bridge NSString *)kCGWindowOwnerPID];
+		NSNumber *layer = w[(__bridge NSString *)kCGWindowLayer];
+		NSString *owner = w[(__bridge NSString *)kCGWindowOwnerName] ?: @"";
+		printf("%d\t%d\t%d\t%.2f\t%.2f\t%.2f\t%.2f\t%s\n", num.intValue, pid.intValue,
+		       layer.intValue, r.origin.x, r.origin.y, r.size.width, r.size.height,
+		       owner.UTF8String);
+	}
+	CFRelease(list);
+	return 0;
+}
+
+// lockprobe PATH: exit 0 when no process holds the flock, 1 when one does.
+static int cmdLockProbe(const char *path) {
+	int fd = open(path, O_RDWR);
+	if (fd < 0) {
+		return errno == ENOENT ? 0 : 2;
+	}
+	int rc = 1;
+	if (flock(fd, LOCK_EX | LOCK_NB) == 0) {
+		flock(fd, LOCK_UN);
+		rc = 0;
+	}
+	close(fd);
+	return rc;
+}
+
+// geturl PID URL: sends a GetURL Apple event straight to the process.
+static int cmdGetURL(const char *pidArg, const char *urlArg) {
+	pid_t pid = (pid_t)atoi(pidArg);
+	NSAppleEventDescriptor *target =
+	    [NSAppleEventDescriptor descriptorWithDescriptorType:typeKernelProcessID
+	                                                   bytes:&pid
+	                                                  length:sizeof(pid)];
+	NSAppleEventDescriptor *event =
+	    [NSAppleEventDescriptor appleEventWithEventClass:kInternetEventClass
+	                                             eventID:kAEGetURL
+	                                    targetDescriptor:target
+	                                            returnID:kAutoGenerateReturnID
+	                                       transactionID:kAnyTransactionID];
+	[event setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:[NSString stringWithUTF8String:urlArg]]
+	              forKeyword:keyDirectObject];
+	NSError *error = nil;
+	NSAppleEventDescriptor *reply = [event sendEventWithOptions:(kAEWaitReply | kAEDontReconnect)
+	                                                    timeout:10
+	                                                      error:&error];
+	if (!reply) {
+		fprintf(stderr, "GetURL send failed: %s\n", error.localizedDescription.UTF8String);
+		return 1;
+	}
+	return 0;
+}
+
+int main(int argc, const char *argv[]) {
+	@autoreleasepool {
+		if (argc >= 2 && strcmp(argv[1], "screens") == 0) {
+			return cmdScreens();
+		}
+		if (argc >= 2 && strcmp(argv[1], "windows") == 0) {
+			return cmdWindows();
+		}
+		if (argc >= 2 && strcmp(argv[1], "trusted") == 0) {
+			printf("%d\n", AXIsProcessTrusted() ? 1 : 0);
+			return 0;
+		}
+		if (argc == 3 && strcmp(argv[1], "lockprobe") == 0) {
+			return cmdLockProbe(argv[2]);
+		}
+		if (argc == 4 && strcmp(argv[1], "geturl") == 0) {
+			return cmdGetURL(argv[2], argv[3]);
+		}
+		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL\n");
+		return 2;
+	}
+}
+HELPER_EOF
+	if ! clang -fobjc-arc -Wall -o "$HELPER" "$WORK/rg-smoke-helper.m" \
+		-framework AppKit -framework ApplicationServices -framework CoreGraphics \
+		-framework CoreServices -framework Foundation >"$WORK/helper-build.log" 2>&1; then
+		echo "native_smoke.sh: could not compile the helper; see $WORK/helper-build.log" >&2
+		exit 2
+	fi
+}
+
+write_applescripts() {
+	cat >"$WORK/make_doc.applescript" <<'APPLESCRIPT_EOF'
+tell application "TextEdit"
+	activate
+	set d to make new document
+	-- TextEdit documents have no id property; the name a new document gets
+	-- ("Untitled N") is unique while it is open and identifies it.
+	set n to name of d
+	return n & tab & n
+end tell
+APPLESCRIPT_EOF
+	cat >"$WORK/count_title.applescript" <<'APPLESCRIPT_EOF'
+on run argv
+	set wanted to item 1 of argv
+	tell application "System Events"
+		tell process "TextEdit"
+			return (count of (windows whose name is wanted)) as text
+		end tell
+	end tell
+end run
+APPLESCRIPT_EOF
+	cat >"$WORK/focus.applescript" <<'APPLESCRIPT_EOF'
+on run argv
+	set wanted to item 1 of argv
+	tell application "TextEdit" to activate
+	tell application "System Events"
+		tell process "TextEdit"
+			set frontmost to true
+			perform action "AXRaise" of (first window whose name is wanted)
+		end tell
+		set frontApp to name of first application process whose frontmost is true
+		set focusedName to ""
+		tell process "TextEdit"
+			try
+				set focusedName to name of front window
+			end try
+		end tell
+	end tell
+	return frontApp & "|" & focusedName
+end run
+APPLESCRIPT_EOF
+	cat >"$WORK/set_frame.applescript" <<'APPLESCRIPT_EOF'
+on run argv
+	set wanted to item 1 of argv
+	set px to (item 2 of argv) as integer
+	set py to (item 3 of argv) as integer
+	set sw to (item 4 of argv) as integer
+	set sh to (item 5 of argv) as integer
+	tell application "System Events"
+		tell process "TextEdit"
+			set w to first window whose name is wanted
+			set size of w to {sw, sh}
+			set position of w to {px, py}
+			set size of w to {sw, sh}
+		end tell
+	end tell
+end run
+APPLESCRIPT_EOF
+	cat >"$WORK/close_doc.applescript" <<'APPLESCRIPT_EOF'
+on run argv
+	set wanted to item 1 of argv
+	tell application "TextEdit"
+		close (first document whose name is wanted) saving no
+	end tell
+end run
+APPLESCRIPT_EOF
+}
+
+capture_environment() {
+	local screens
+	COMMIT="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+	if [[ -n "$(git -C "$REPO_ROOT" status --porcelain 2>/dev/null || true)" ]]; then
+		COMMIT="$COMMIT (working tree has uncommitted changes)"
+	fi
+	MACOS_VERSION="$(sw_vers -productVersion)"
+	MACOS_BUILD="$(sw_vers -buildVersion)"
+	MAC_MODEL="$(sysctl -n hw.model 2>/dev/null || echo unknown)"
+	TERMINAL="${TERM_PROGRAM:-unknown} ${TERM_PROGRAM_VERSION:-}"
+	if [[ "$("$HELPER" trusted)" == 1 ]]; then
+		AX_STATE="granted to the process running this script (checked with AXIsProcessTrusted)"
+	else
+		AX_STATE="NOT granted to the process running this script"
+	fi
+	TEXTEDIT_VERSION="$(defaults read /System/Applications/TextEdit.app/Contents/Info CFBundleShortVersionString 2>/dev/null || echo unknown)"
+	KEYBOARD="$(defaults read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID 2>/dev/null || echo unknown)"
+	screens="$("$HELPER" screens || true)"
+	DISPLAYS="$(printf '%s\n' "$screens" | awk '
+		NF >= 11 {
+			printf "display %d: frame %dx%d at %d,%d, visible %dx%d at %d,%d, scale %s%s\n",
+				$1 + 1, $4, $5, $2, $3, $8, $9, $6, $7, $10, ($11 == 1 ? " (primary)" : "")
+		}')"
+	BIN_VERSION="$("$BIN" version 2>/dev/null || echo unknown)"
+}
+
+preflight() {
+	if [[ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]]; then
+		PREFLIGHT_BLOCK="macOS 13 or later is required by the app bundle"
+	elif [[ "$("$HELPER" trusted)" != 1 ]]; then
+		PREFLIGHT_BLOCK="Accessibility is not granted to the terminal or launcher running this script"
+	elif ! osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true' >/dev/null 2>&1; then
+		PREFLIGHT_BLOCK="System Events scripting is unavailable (Automation or Accessibility denied)"
+	fi
+}
+
+# Geometry of the primary display's visible frame, and the start frame for test windows.
+read_geometry() {
+	local line
+	line="$("$HELPER" screens | awk '$11 == 1 { print $6, $7, $8, $9; exit }' || true)"
+	if [[ -z "$line" ]]; then
+		PREFLIGHT_BLOCK="could not read the primary display"
+		return 1
+	fi
+	read -r VX VY VW VH <<<"$line"
+	# Whole-point copies for AppleScript, which takes integers.
+	read -r IVX IVY IVW IVH <<<"$(awk -v x="$VX" -v y="$VY" -v w="$VW" -v h="$VH" 'BEGIN { printf "%d %d %d %d", x, y, w, h }')"
+	read -r START_X START_Y START_W START_H <<<"$(awk -v x="$VX" -v y="$VY" -v w="$VW" -v h="$VH" 'BEGIN {
+		sw = w - 200; if (sw > 500) sw = 500
+		sh = h - 200; if (sh > 400) sh = 400
+		printf "%d %d %d %d", x + 100, y + 100, sw, sh }')"
+	START_FRAME="$START_X $START_Y $START_W $START_H"
+	if ((${VW%.*} < 800 || ${VH%.*} < 600)); then
+		PREFLIGHT_BLOCK="the primary visible frame ${VW}x${VH} is too small for the cases"
+		return 1
+	fi
+	return 0
+}
+
+# write_results RC: the results file in the docs/native-validation.md record format.
+write_results() {
+	local rc="$1" file summary_rows
+	[[ -n "${OUT_DIR:-}" ]] || return 0
+	mkdir -p "$OUT_DIR"
+	file="$OUT_DIR/native-smoke-$(date '+%Y%m%d-%H%M%S').md"
+	summary_rows="$(sort -V "$SUMMARY" 2>/dev/null | awk -F'\t' '{ printf "| %s | %s | %s |\n", $1, $2, $3 }')"
+	{
+		echo "# rectanglego native smoke results"
+		echo
+		echo "Generated by scripts/native_smoke.sh. Attach this file to the release checklist."
+		echo
+		echo '```text'
+		echo "Run date/time and tester: $RUN_STARTED / $(id -un)"
+		echo "Repository commit: $COMMIT"
+		echo "macOS version and build: $MACOS_VERSION ($MACOS_BUILD)"
+		echo "Mac model: $MAC_MODEL"
+		echo "Terminal/launcher app and version (the process running rectanglego): $TERMINAL"
+		echo "Accessibility permission state for that app: $AX_STATE"
+		echo "Test application and version: TextEdit $TEXTEDIT_VERSION"
+		echo "Display count, resolution, scale, arrangement, and primary display:"
+		printf '%s\n' "$DISPLAYS" | sed 's/^/    /'
+		echo "Keyboard layout and known shortcut owners: $KEYBOARD (shortcut owners are not checked by the script)"
+		echo "Binary under test: $BIN ($BIN_VERSION)"
+		echo "Options: --include-apps=$INCLUDE_APPS"
+		echo "Listener HOME (lock and temp config isolation): temporary, removed on exit"
+		echo '```'
+		echo
+		echo "## Case status"
+		echo
+		echo "| Case | Status | Title |"
+		echo "| --- | --- | --- |"
+		printf '%s\n' "$summary_rows"
+		echo
+		echo "## Manual cases (not automated)"
+		echo
+		echo "| Case | Status | Why |"
+		echo "| --- | --- | --- |"
+		echo "| drag snapping | MANUAL | Synthetic drags do not move windows on macOS |"
+		echo "| snap preview | MANUAL | Shown only during a real drag |"
+		echo "| stack badge | MANUAL | Needs a real stack and a real drag or cycle |"
+		echo "| AX-02 | PENDING | Needs a constrained window; the script covers only case 4 |"
+		echo "| AX-03 | PENDING | Changes Accessibility permission, which the script never does |"
+		echo "| AX-04 | PENDING | Needs a negative-origin display arrangement |"
+		echo "| HK-01 | PENDING | Needs a conflicting shortcut owner |"
+		echo "| AN-01, AN-02, AN-03 | PENDING | Need a mouse-down and rapid retargeting |"
+		echo
+		echo "## Details"
+		cat "$REPORT"
+		echo
+		echo "Exit status of this run: $rc"
+	} >"$file"
+	echo
+	echo "Results: $file"
+}
+
+main() {
+	local id
+	if [[ -z "$BIN" ]]; then
+		if ! command -v go >/dev/null 2>&1; then
+			echo "native_smoke.sh: go is needed to build the binary; pass --binary PATH instead" >&2
+			exit 2
+		fi
+		BIN="$WORK/rectanglego"
+		(cd "$REPO_ROOT" && go build -o "$BIN" .)
+	fi
+	if [[ ! -x "$BIN" ]]; then
+		echo "native_smoke.sh: $BIN is not an executable file" >&2
+		exit 2
+	fi
+	build_helper
+	write_applescripts
+	capture_environment
+	preflight
+	if [[ -z "$PREFLIGHT_BLOCK" ]]; then
+		read_geometry || true
+	fi
+	if [[ -n "$PREFLIGHT_BLOCK" ]]; then
+		echo "Preflight failed: $PREFLIGHT_BLOCK" >&2
+		block_all "$PREFLIGHT_BLOCK"
+		exit 1
+	fi
+	echo "Display visible frame: $VX $VY $VW $VH; start frame $START_FRAME"
+	one_shot_case left-half right:0.5
+	one_shot_case right-half right:0.5
+	one_shot_case maximize left:1
+	one_shot_case top-left topleft
+	one_shot_case center center 500 400
+	main_listener_group
+	case_fixed_size
+	case_animations
+	cooperative_case
+	single_instance_case
+	local rc=0
+	while IFS="$TAB" read -r id status _; do
+		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1
+	done <"$SUMMARY"
+	exit "$rc"
+}
+
+main "$@"

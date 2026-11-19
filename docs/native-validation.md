@@ -83,6 +83,50 @@ Use a temporary versioned listener config with `experimentalWindowAnimations` en
 
 Record each result using the fields above. All three cases are pending.
 
+## Opt-in native smoke suite
+
+`scripts/native_smoke.sh` automates the safe subset of the cases above, and the focused-window cases it covers. It is opt-in: it refuses to run unless `RECTANGLEGO_NATIVE_SMOKE=1` is set, and it is never run by CI or by `go test`. It does not change any setting and never touches another app's windows, except case 4 under `--include-apps`.
+
+```sh
+RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+```
+
+- `--out DIR` sets the results directory (default `./native-smoke-results/`, which is gitignored).
+- `--binary PATH` tests an existing binary. Without it, the script builds `rectanglego` from this checkout into its temp directory, so the repository's binary is not overwritten.
+- `--include-apps` also runs case 4 against Calculator, but only when Calculator is already running. The script never launches other apps. This is the one exception to the rule that other apps' windows are not touched, which is why it needs its own flag.
+
+**Run it from the terminal that has Accessibility access.** macOS keys the grant to the process that launches the script, and the listener and the one-shot commands run as children of it. The first run may ask for Automation permission for System Events and TextEdit. The script only reads these preference keys: `com.apple.HIToolbox` and `TextEdit`'s `Info.plist`.
+
+### Safety rules (enforced in the script)
+
+- It creates its own TextEdit documents with `make new document`, identifies each by its document `id`, and records the CoreGraphics window number of each new window. It acts only on those documents and closes them without saving on exit.
+- Case 7 moves a neighbour window, so before it runs the script lists the on-screen layer-0 windows on the primary display. It runs only when every such window belongs to a document the script created. Otherwise the case is SKIP and names the other windows. Terminal windows on the same display therefore cause a SKIP.
+- Focused-window cases check, before each key press or one-shot command, that TextEdit is frontmost and the test window is the focused window.
+- The listener runs from a temporary config in a temporary directory, with `HOME` set to a temporary directory. Its single-instance lock is therefore private to the run, and the script checks that the lock is released after the listener exits.
+- It does not change system settings, does not register LaunchServices, does not install a login item (`launchOnLogin` is never set), and does not touch the privacy database.
+- Synthetic drags do not move windows on macOS, so drag snapping, the snap preview and the stack badge are not automated.
+
+### Cases
+
+| Case | Scenario | Expectation (within 2 points, primary visible frame) |
+| --- | --- | --- |
+| 1 | One-shot `left-half`, `right-half`, `maximize`, `top-left`, `center` | Halves, full, top-left quarter, and the start size centered. Starts from 500 x 400 at (100, 100) inside the visible frame. |
+| 2 | Listener Left x3 with `subsequentExecutionMode: resize`, then Return; Right on a fresh window | Widths 1/2, 2/3, 1/3, then full; Right gives the right half. |
+| 3 | Listener Left, then `restore` on Control+Option+Delete | Returns to the start frame. |
+| 4 | `maximize` on Calculator (`--include-apps`, Calculator running) | Exact maximize, or a constrained-placement error. The Calculator window is left moved and must be restored by hand. |
+| 5 | `experimentalWindowAnimations` with a left-half move | At least two distinct intermediate frames sampled every 30 ms for up to 4 s, the exact final frame, and an animated restore. |
+| 6 | GetURL Apple events sent to the listener pid: `execute-action?name=left-half`, then `restore` | Same frames as cases 1 and 3. The event is sent directly to the pid, with no LaunchServices involvement. |
+| 7 | Two script-created windows side by side, repeated Left with `cooperativeCornerResize: true` | The left window takes 1/2, 2/3, then 1/3 and the neighbour takes the complement each time. Guarded as above. |
+| 8 | A second `listen` while the first holds the lock | The second process exits 0 and prints `asked the running listener (pid N)`. The holder logs the relaunch route, the lock file names the holder, and the lock is free after the holder exits. The `another rectanglego listener is already running (pid N)` error is printed only if the signal cannot be sent, so it is not the expected result here. |
+
+Case 8 runs its listener without `--config`. With a config and no menu bar, the relaunch would open the config file in the default application, which would open a window the script did not create.
+
+### Results file
+
+Each run writes `native-smoke-<timestamp>.md` into the output directory, in the record format at the top of this document: environment fields, a status table (PASS, FAIL, SKIP, BLOCKED per case), per-case details with the requested and observed frames and the CLI output, and a list of the manual cases marked MANUAL or PENDING. The script exits 1 when any case is FAIL or BLOCKED.
+
+Attach the results file to the release checklist for each release candidate, and note the commit and macOS build it records. A SKIP or a MANUAL row is not a pass. Keep the manual matrix above for the cases the script does not cover.
+
 ## Confirmed automated coverage
 
 The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 through AX-04 and HK-01 remain pending until their live outcomes are recorded above; passing fake checks must not be copied into the native result fields.
