@@ -1,6 +1,31 @@
 package main
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
+
+func TestFootprintAnimationFrame(t *testing.T) {
+	from := Rect{X: -100, Y: 200, Width: 10, Height: 150}
+	target := Rect{X: 0, Y: 100, Width: 110, Height: 50}
+
+	if got := footprintAnimationFrame(from, target, -0.1); got != from {
+		t.Errorf("frame before start = %+v, want %+v", got, from)
+	}
+	if got := footprintAnimationFrame(from, target, 1.1); got != target {
+		t.Errorf("frame after finish = %+v, want %+v", got, target)
+	}
+	got := footprintAnimationFrame(from, target, 0.5)
+	want := Rect{X: -3.37635661, Y: 103.37635661, Width: 106.62364339, Height: 53.37635661}
+	const tolerance = 1e-6
+	if math.Abs(got.X-want.X) > tolerance || math.Abs(got.Y-want.Y) > tolerance ||
+		math.Abs(got.Width-want.Width) > tolerance || math.Abs(got.Height-want.Height) > tolerance {
+		t.Errorf("frame halfway through duration = %+v, want %+v", got, want)
+	}
+	if retargeted := footprintAnimationFrame(got, from, 0); retargeted != got {
+		t.Errorf("retarget starts at %+v, want current frame %+v", retargeted, got)
+	}
+}
 
 func TestFootprintAnimationStart(t *testing.T) {
 	target := Rect{X: -600, Y: -300, Width: 600, Height: 400}

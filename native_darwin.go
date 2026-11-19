@@ -1070,6 +1070,12 @@ type darwinFootprint struct{}
 
 func newSnapFootprintNative() snapFootprintNative { return darwinFootprint{} }
 
+//export rg_footprint_interpolate
+func rg_footprint_interpolate(from, target C.RGRect, elapsed C.double, out *C.RGRect) {
+	frame := footprintAnimationFrame(rectFromNative(from), rectFromNative(target), float64(elapsed))
+	*out = C.RGRect{x: C.double(frame.X), y: C.double(frame.Y), w: C.double(frame.Width), h: C.double(frame.Height)}
+}
+
 func (darwinFootprint) Show(frame Rect, p footprintPresentation) {
 	var style C.RGFootprintStyle
 	style.usesBlur = C.bool(p.UsesBlur)
@@ -1113,8 +1119,7 @@ func (darwinFootprint) Close() { C.rg_footprint_close() }
 // enters a new snap zone.
 func hapticAlignment() { C.rg_haptic_alignment() }
 
-// rectFromNative converts a native rectangle, which is already in the flipped
-// space that Rect uses.
+// rectFromNative copies a native rectangle without changing its coordinate space.
 func rectFromNative(r C.RGRect) Rect {
 	return Rect{X: float64(r.x), Y: float64(r.y), Width: float64(r.w), Height: float64(r.h)}
 }

@@ -105,6 +105,24 @@ func footprintPresentationFor(s SettingsSnapshot, a footprintAccessibility) foot
 	return p
 }
 
+// footprintAnimationFrame interpolates the preview in the caller's coordinate space.
+// elapsed is the fraction of the animation duration.
+func footprintAnimationFrame(from, target Rect, elapsed float64) Rect {
+	progress := winAnimPreviewDecelerationValue(elapsed)
+	switch progress {
+	case 0:
+		return from
+	case 1:
+		return target
+	}
+	return Rect{
+		X:      from.X + (target.X-from.X)*progress,
+		Y:      from.Y + (target.Y-from.Y)*progress,
+		Width:  from.Width + (target.Width-from.Width)*progress,
+		Height: from.Height + (target.Height-from.Height)*progress,
+	}
+}
+
 // footprintAnimationStart places the first logical point inside the target at
 // the edge or corner that triggered the preview. Rect uses a top-left origin.
 func footprintAnimationStart(target Rect, direction directional) Rect {
