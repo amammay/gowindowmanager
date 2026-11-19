@@ -325,6 +325,9 @@ func main() {
 		// menu can show while Accessibility access is missing. The session and Todo
 		// are attached below, once they exist.
 		var menuBar *menuBarController
+		// onboardingWaited is set when access had to be granted at this launch, which is
+		// when upstream shows the welcome window (see welcome.go).
+		onboardingWaited := false
 		if options.menuBar {
 			loginItem, err := defaultLoginItemAgent()
 			if err != nil {
@@ -350,7 +353,19 @@ func main() {
 				if err != nil || !trusted {
 					return err
 				}
+				onboardingWaited = true
 			}
+		}
+		// The welcome window runs before the session and the shortcuts are built, so the
+		// listener starts with the choice it saved. current and the reload baseline follow it.
+		config = runWelcomeOnboarding(options.configPath, config, onboardingWaited, options.menuBar, welcomeNative{
+			run:   runWelcomeNative,
+			write: WriteSettingsFile,
+			logf:  logf,
+		})
+		current = config
+		if reload != nil {
+			reload.config = config
 		}
 		session := newActionSession(config)
 		session.open = func() (historyWindow, error) { return openFocused() }

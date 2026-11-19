@@ -3775,6 +3775,121 @@ void rg_size_warning_hide(void) {
     }
 }
 
+// Welcome window (upstream WelcomeView). A titled, closable window with its title
+// hidden and its titlebar transparent, 380 points wide: the heading, the subtitle, the
+// Recommended and Spectacle buttons (200 by 38 points, Recommended with the menu bar
+// symbol and as the default button, so Return chooses it), and the two captions.
+// rg_welcome_run runs it modally and returns 1 for Recommended, 2 for Spectacle, and 0
+// when the window is closed, which upstream treats as Recommended. The window is never
+// activated by the listener beyond this modal, and it is released before returning.
+#define RG_WELCOME_RECOMMENDED 1
+#define RG_WELCOME_SPECTACLE 2
+
+@interface RGWelcomeTarget : NSObject <NSWindowDelegate>
+- (void)recommended:(id)sender;
+- (void)spectacle:(id)sender;
+@end
+
+@implementation RGWelcomeTarget
+- (void)recommended:(id)sender { [NSApp stopModalWithCode:RG_WELCOME_RECOMMENDED]; }
+- (void)spectacle:(id)sender { [NSApp stopModalWithCode:RG_WELCOME_SPECTACLE]; }
+- (void)windowWillClose:(NSNotification *)notification {
+    if ([NSApp modalWindow] == notification.object) { [NSApp stopModalWithCode:0]; }
+}
+@end
+
+static NSTextField *rgWelcomeText(NSString *text, NSFont *font, CGFloat width) {
+    NSTextField *label = [NSTextField wrappingLabelWithString:text];
+    label.font = font;
+    label.textColor = [NSColor secondaryLabelColor];
+    label.alignment = NSTextAlignmentCenter;
+    label.preferredMaxLayoutWidth = width;
+    [label.widthAnchor constraintEqualToConstant:width].active = YES;
+    return label;
+}
+
+static NSButton *rgWelcomeButton(NSString *title, id target, SEL action, BOOL prominent) {
+    NSButton *button = [NSButton buttonWithTitle:title target:target action:action];
+    button.controlSize = NSControlSizeLarge;
+    button.bezelStyle = NSBezelStyleRounded;
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button.widthAnchor constraintEqualToConstant:200].active = YES;
+    [button.heightAnchor constraintEqualToConstant:38].active = YES;
+    if (prominent) {
+        button.keyEquivalent = @"\r";
+        button.bezelColor = [NSColor controlAccentColor];
+    }
+    return button;
+}
+
+int rg_welcome_run(void) {
+    @autoreleasepool {
+        rgEnsureApplication();
+        RGWelcomeTarget *target = [[RGWelcomeTarget alloc] init];
+
+        NSImage *icon = nil;
+        if (@available(macOS 11.0, *)) {
+            icon = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:nil];
+            icon.template = YES;
+        }
+        NSButton *recommended = rgWelcomeButton(@"Recommended", target, @selector(recommended:), YES);
+        if (icon) {
+            recommended.image = icon;
+            recommended.imagePosition = NSImageLeading;
+        }
+        NSButton *spectacle = rgWelcomeButton(@"Spectacle", target, @selector(spectacle:), NO);
+
+        NSTextField *heading = [NSTextField labelWithString:@"Welcome to Rectangle!"];
+        heading.font = [NSFont systemFontOfSize:26 weight:NSFontWeightBold];
+        heading.alignment = NSTextAlignmentCenter;
+        NSTextField *subtitle = rgWelcomeText(@"Please select your default shortcuts and behavior", [NSFont systemFontOfSize:13], 332);
+        NSTextField *conflict = rgWelcomeText(@"Spectacle shortcuts are more likely to conflict with other shortcuts", [NSFont systemFontOfSize:10], 332);
+        NSTextField *cycles = rgWelcomeText(@"Choosing Spectacle will also cycle 1/2, 2/3, and 1/3 window widths on repeated shortcuts", [NSFont systemFontOfSize:10], 332);
+
+        NSStackView *buttons = [NSStackView stackViewWithViews:@[recommended, spectacle]];
+        buttons.orientation = NSUserInterfaceLayoutOrientationVertical;
+        buttons.alignment = NSLayoutAttributeCenterX;
+        buttons.spacing = 10;
+        buttons.edgeInsets = NSEdgeInsetsMake(8, 0, 8, 0);
+
+        NSStackView *captions = [NSStackView stackViewWithViews:@[conflict, cycles]];
+        captions.orientation = NSUserInterfaceLayoutOrientationVertical;
+        captions.alignment = NSLayoutAttributeCenterX;
+        captions.spacing = 8;
+
+        NSStackView *root = [NSStackView stackViewWithViews:@[heading, subtitle, buttons, captions]];
+        root.orientation = NSUserInterfaceLayoutOrientationVertical;
+        root.alignment = NSLayoutAttributeCenterX;
+        root.spacing = 16;
+        root.edgeInsets = NSEdgeInsetsMake(24, 24, 24, 24);
+        NSSize fit = root.fittingSize;
+        root.frame = NSMakeRect(0, 0, 380, fit.height);
+
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 380, fit.height)
+                                                       styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable)
+                                                         backing:NSBackingStoreBuffered
+                                                           defer:NO];
+        window.releasedWhenClosed = NO;
+        window.titleVisibility = NSWindowTitleHidden;
+        window.titlebarAppearsTransparent = YES;
+        window.delegate = target;
+        window.contentView = root;
+        [window center];
+
+        [NSApp activateIgnoringOtherApps:YES];
+        [window makeKeyAndOrderFront:nil];
+        NSInteger response = [NSApp runModalForWindow:window];
+        window.delegate = nil;
+        [window orderOut:nil];
+        [window release];
+        [target release];
+
+        if (response == RG_WELCOME_RECOMMENDED) { return 1; }
+        if (response == RG_WELCOME_SPECTACLE) { return 2; }
+        return 0;
+    }
+}
+
 // Stage Manager. The reads follow upstream StageUtil: preferences are read through
 // CFPreferencesCopyValue for the current user and any host, which is what
 // UserDefaults(suiteName:) reads, and nothing is written.

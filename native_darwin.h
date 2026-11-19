@@ -271,6 +271,10 @@ void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency);
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.
 void rg_haptic_alignment(void);
+// Welcome window (upstream WelcomeView), shown once by listen --menu-bar after
+// Accessibility access was granted at launch. It runs modally and returns 1 for the
+// Recommended button, 2 for the Spectacle button, and 0 when the window was closed.
+int rg_welcome_run(void);
 // Menu bar status item. rg_status_start creates the status item with an empty menu,
 // after making NSApplication exist, and fails when it is already started or cannot
 // be created. rg_status_stop removes it and is safe when it is not started.

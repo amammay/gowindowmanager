@@ -109,6 +109,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"hideMenubarIcon":   rectBool,
 	"relaunchOpensMenu": rectBool,
 
+	"wasWelcomeDisplayed": rectBool,
+
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,
 	"thirdsAndFourthsAcrossDisplays": rectOptionalBool,

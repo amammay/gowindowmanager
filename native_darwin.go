@@ -1295,6 +1295,9 @@ func (darwinSizeWarning) Show(visible Rect) {
 // Hide removes the notice.
 func (darwinSizeWarning) Hide() { C.rg_size_warning_hide() }
 
+// runWelcomeNative shows the welcome window modally and returns its choice.
+func runWelcomeNative() welcomeChoice { return welcomeChoice(C.rg_welcome_run()) }
+
 // nativeStageState reads the Stage Manager preferences through rg_stage_state. A
 // failed read reports Stage Manager off, which reserves nothing.
 func nativeStageState() stageState {

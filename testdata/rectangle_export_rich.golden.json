@@ -328,6 +328,9 @@
     "verticalSplitRatio": {
       "float": 50
     },
+    "wasWelcomeDisplayed": {
+      "bool": false
+    },
     "widthStepSize": {
       "float": 25
     },
