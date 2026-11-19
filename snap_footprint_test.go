@@ -22,6 +22,11 @@ func (f *fakeFootprint) Show(frame Rect, style footprintPresentation) {
 	f.shown, f.frame, f.style = true, frame, style
 }
 
+func (f *fakeFootprint) Hold(uint32) bool {
+	f.calls = append(f.calls, "hold")
+	return f.shown
+}
+
 func (f *fakeFootprint) Accessibility() footprintAccessibility {
 	return f.access
 }
@@ -184,22 +189,27 @@ func TestSnapFootprintLeavingZoneHides(t *testing.T) {
 }
 
 func TestSnapFootprintReleaseHidesBeforeCommit(t *testing.T) {
-	c, s, st, tap, fp := footprintEnvironment(t)
-	defer s.Close()
-	appliedAtHide := -1
-	fp.onHide = func() { appliedAtHide = len(st.applied) }
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
-	c.Poll()
-	tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
-	c.Poll()
-	if fp.shown {
-		t.Fatal("footprint still shown after release")
-	}
-	if appliedAtHide != 0 {
-		t.Fatalf("the footprint was hidden with %d placements made, want it hidden before the commit", appliedAtHide)
-	}
-	if len(st.applied) != 1 {
-		t.Fatalf("applied = %d, want the commit once", len(st.applied))
+	for name, blur := range map[string]bool{"flat": false, "blurred": true} {
+		t.Run(name, func(t *testing.T) {
+			c, s, st, tap, fp := footprintEnvironment(t)
+			defer s.Close()
+			c.footprintSettings.FootprintBlur = blur
+			appliedAtHide := -1
+			fp.onHide = func() { appliedAtHide = len(st.applied) }
+			tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+			c.Poll()
+			tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+			c.Poll()
+			if fp.shown {
+				t.Fatal("footprint still shown after release")
+			}
+			if appliedAtHide != 0 {
+				t.Fatalf("the footprint was hidden with %d placements made, want it hidden before the commit", appliedAtHide)
+			}
+			if len(st.applied) != 1 {
+				t.Fatalf("applied = %d, want the commit once", len(st.applied))
+			}
+		})
 	}
 }
 
@@ -275,5 +285,88 @@ func TestSnapFootprintBlurAndAccessibilityReachShow(t *testing.T) {
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.Fades {
 		t.Fatalf("reduce transparency style %+v, want the flat fill at the default alpha without fades", fp.style)
+	}
+}
+
+type animatedFootprintTap struct{ fakeSnapTap }
+
+func (*animatedFootprintTap) Refresh(w historyWindow) historyWindow { return w }
+
+func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
+	tests := []struct {
+		name   string
+		finish func(*testing.T, *animRig, *snapDragController)
+		shown  bool
+	}{
+		{"settles", func(t *testing.T, r *animRig, c *snapDragController) { r.settle(t) }, false},
+		{"cancelled", func(_ *testing.T, r *animRig, c *snapDragController) { r.animator.Cancel() }, false},
+		{"settings reload", func(t *testing.T, r *animRig, c *snapDragController) {
+			if err := c.Sync(c.footprintSettings); err != nil {
+				t.Fatal(err)
+			}
+			r.settle(t)
+		}, false},
+		{"stopped", func(t *testing.T, r *animRig, c *snapDragController) { c.Stop(); r.settle(t) }, false},
+		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
+			frame := Rect{240, 180, 300, 260}
+			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
+			if err := c.session.performWindow(other, "center", nil, "", coopSourceMenuItem); err != nil {
+				t.Fatal(err)
+			}
+			if c.footprintHeld || !r.animator.busy() {
+				t.Fatal("new action did not dismiss the preview while the old animation continued")
+			}
+			r.settle(t)
+		}, false},
+		{"replacement snap", func(t *testing.T, r *animRig, c *snapDragController) {
+			area := snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}
+			id := uint32(7)
+			c.machine.windowElement = &snapDragWindowAdapter{native: c.native, w: r.window(id), owned: true}
+			c.machine.windowId = &id
+			c.machine.showPreview(area, r.ax.frame)
+			c.machine.commitSnap(area)
+			if !c.footprintHeld || !r.animator.busy() {
+				t.Fatal("old cleanup dismissed the replacement preview")
+			}
+			r.settle(t)
+		}, false},
+		{"new preview", func(t *testing.T, r *animRig, c *snapDragController) {
+			c.ShowPreview(snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}, nil, r.ax.frame)
+			r.settle(t)
+		}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			initial := Rect{200, 200, 400, 300}
+			r := newAnimRig(initial, true)
+			s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
+			defer s.Close()
+			tap := &animatedFootprintTap{}
+			c := newSnapDragController(tap, s, nil, nil)
+			fp := &fakeFootprint{}
+			c.footprint = fp
+			settings := DefaultSettings()
+			settings.FootprintBlur = true
+			if err := c.Sync(settings); err != nil {
+				t.Fatal(err)
+			}
+			defer c.Stop()
+			id := uint32(7)
+			area := snapArea{Screen: 0, Directional: dirLeft, Action: "left-half"}
+			c.machine.windowElement = &snapDragWindowAdapter{native: tap, w: r.window(id), owned: true}
+			c.machine.windowId = &id
+			c.machine.showPreview(area, initial)
+			c.machine.commitSnap(area)
+			if !fp.shown || !c.footprintHeld || !r.animator.busy() {
+				t.Fatalf("released preview shown=%t held=%t animating=%t", fp.shown, c.footprintHeld, r.animator.busy())
+			}
+			if len(fp.calls) != 2 || fp.calls[0] != "show" || fp.calls[1] != "hold" {
+				t.Fatalf("premature preview hide: %v", fp.calls)
+			}
+			tt.finish(t, r, c)
+			if fp.shown != tt.shown || c.footprintHeld {
+				t.Fatalf("after placement, shown=%t held=%t, want shown=%t and no hold", fp.shown, c.footprintHeld, tt.shown)
+			}
+		})
 	}
 }

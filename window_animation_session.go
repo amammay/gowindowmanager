@@ -43,20 +43,29 @@ func (s *actionSession) cancelAnimationFor(w historyWindow) {
 	}
 }
 
+// animatableWindow checks the session gate and the window's resize capability.
+func (s *actionSession) animatableWindow(w historyWindow) (animationWindow, bool) {
+	if s.animator == nil || !s.animationEnabled() {
+		return nil, false
+	}
+	aw, ok := w.(animationWindow)
+	if !ok {
+		return nil, false
+	}
+	if r, ok := w.(resizableWindow); ok && !r.traits().resizable {
+		return nil, false
+	}
+	return aw, true
+}
+
 // animatedMove routes one placement through the animator, as upstream's WindowManager does.
 // It reports true when the animator took the move. It reports false, and the caller writes
 // the frame at once, when animation is off, the window is fixed-size or not identified, or the
 // move leaves its display and is not a drag to snap. A restore is animated without placement
 // and without the display check, as upstream's restore is.
 func (s *actionSession) animatedMove(w historyWindow, action string, source coopSource, initial, target, frame Rect, ds []Display, primary int, completion func(Rect)) bool {
-	if s.animator == nil || !s.animationEnabled() {
-		return false
-	}
-	aw, ok := w.(animationWindow)
+	aw, ok := s.animatableWindow(w)
 	if !ok {
-		return false
-	}
-	if r, ok := w.(resizableWindow); ok && !r.traits().resizable {
 		return false
 	}
 	restore := action == "restore"

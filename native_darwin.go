@@ -1086,6 +1086,10 @@ func (darwinFootprint) Accessibility() footprintAccessibility {
 	return footprintAccessibility{ReduceMotion: bool(reduceMotion), ReduceTransparency: bool(reduceTransparency)}
 }
 
+func (darwinFootprint) Hold(windowID uint32) bool {
+	return bool(C.rg_footprint_hold(C.uint32_t(windowID)))
+}
+
 func (darwinFootprint) Hide() { C.rg_footprint_hide() }
 
 func (darwinFootprint) Close() { C.rg_footprint_close() }

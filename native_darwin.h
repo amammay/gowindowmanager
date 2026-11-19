@@ -260,6 +260,9 @@ typedef struct {
 } RGFootprintStyle;
 
 void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle style);
+// rg_footprint_hold orders a visible blurred preview below the specified window.
+// The held preview hides immediately on the next rg_footprint_hide call.
+bool rg_footprint_hold(uint32_t windowID);
 void rg_footprint_hide(void);
 void rg_footprint_close(void);
 // rg_footprint_accessibility reads the reduce-motion and reduce-transparency flags

@@ -2388,6 +2388,7 @@ static bool footprintHasStyle = false;
 // counts the shows and hides, so a fade-out that finishes after a newer show or
 // hide does not order the panel out.
 static bool footprintShowing = false;
+static bool footprintHolding = false;
 static unsigned long footprintGeneration = 0;
 static NSTimer *footprintGeometryTimer = nil;
 static NSRect footprintDisplayedZone;
@@ -2567,7 +2568,7 @@ static void footprintLayout(NSRect local, NSSize hostSize, BOOL usesBlur, CGFloa
     [CATransaction setDisableActions:YES];
     footprintRoot.frame = bounds;
     footprintShadowView.frame = bounds;
-    footprintShadowView.hidden = !usesBlur;
+    footprintShadowView.hidden = !usesBlur || footprintHolding;
     footprintSurface.frame = local;
     footprintSurface.layer.cornerRadius = radius;
     footprintEffect.frame = surfaceBounds;
@@ -2724,6 +2725,8 @@ void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle 
         // A show cancels a hide that is still fading out.
         footprintGeneration++;
         footprintShowing = true;
+        footprintHolding = false;
+        footprintPanel.level = NSModalPanelWindowLevel;
         footprintLastStyle = style;
         footprintHasStyle = true;
         footprintPanel.appearance = style.usesBlur ? footprintAppearance(style.blurAppearance) : nil;
@@ -2740,11 +2743,34 @@ void rg_footprint_show(double x, double y, double w, double h, RGFootprintStyle 
     }
 }
 
+bool rg_footprint_hold(uint32_t windowID) {
+    @autoreleasepool {
+        if (!windowID || !footprintShowing || !footprintPanel.isVisible || !footprintLastStyle.usesBlur) {
+            return false;
+        }
+        CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, (CGWindowID)windowID);
+        NSDictionary *target = [(NSArray *)list firstObject];
+        NSNumber *level = target[(NSString *)kCGWindowLayer];
+        if (level != nil) {
+            footprintHolding = true;
+            footprintShadowView.hidden = YES;
+            footprintPanel.level = level.integerValue;
+            [footprintPanel orderWindow:NSWindowBelow relativeTo:(NSInteger)windowID];
+            [CATransaction flush];
+        }
+        bool held = level != nil;
+        if (list != NULL) { CFRelease(list); }
+        return held;
+    }
+}
+
 void rg_footprint_hide(void) {
     @autoreleasepool {
         if (!footprintPanel) { return; }
         footprintStopGeometry();
         footprintShowing = false;
+        double fadeOut = footprintHolding ? 0 : footprintLastStyle.fadeOut;
+        footprintHolding = false;
         footprintGeneration++;
         if (!footprintPanel.isVisible) {
             footprintFade(0, 0, nil);
@@ -2752,7 +2778,7 @@ void rg_footprint_hide(void) {
             return;
         }
         unsigned long generation = footprintGeneration;
-        footprintFade(0, footprintLastStyle.fadeOut, ^{
+        footprintFade(0, fadeOut, ^{
             // Order out only if no show has come since this hide began.
             if (generation == footprintGeneration && !footprintShowing) {
                 [footprintPanel orderOut:nil];
@@ -2767,6 +2793,7 @@ void rg_footprint_close(void) {
         if (!footprintPanel) { return; }
         footprintStopGeometry();
         footprintShowing = false;
+        footprintHolding = false;
         footprintGeneration++;
         [footprintRoot.layer removeAllAnimations];
         [footprintPanel orderOut:nil];

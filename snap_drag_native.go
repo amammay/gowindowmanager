@@ -133,6 +133,8 @@ type snapFootprintNative interface {
 	// Show orders the overlay in over the flipped, top-left-origin frame, with the
 	// presentation. It replaces any frame shown.
 	Show(frame Rect, presentation footprintPresentation)
+	// Hold orders the blurred overlay below the window during placement.
+	Hold(windowID uint32) bool
 	// Hide orders the overlay out. It is safe when the overlay is not shown.
 	Hide()
 	// Close removes the overlay. A later Show creates it again.
@@ -173,8 +175,12 @@ type snapDragController struct {
 	live []*snapDragWindowAdapter
 	// footprint is the preview overlay, and footprintShown is true while it is
 	// ordered in, so that a hide with nothing shown makes no native call.
-	footprint      snapFootprintNative
-	footprintShown bool
+	footprint           snapFootprintNative
+	footprintShown      bool
+	footprintArea       snapArea
+	footprintBlurred    bool
+	footprintHeld       bool
+	footprintGeneration uint64
 	// footprintSettings are the footprint settings of the latest Sync. Each show
 	// builds its presentation from them and the display's accessibility flags.
 	footprintSettings SettingsSnapshot
@@ -211,6 +217,9 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 // Sync applies settings. The tap serves drag snapping and animation cancellation. The machine keeps any gesture in progress, and only its config
 // changes. A start failure is returned and leaves the tap stopped.
 func (c *snapDragController) Sync(s SettingsSnapshot) error {
+	if c.footprintHeld {
+		c.HidePreview()
+	}
 	c.machine.SetConfig(snapDragConfigFrom(s))
 	c.opts = snapAreaOptionsFor(s)
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
@@ -261,7 +270,7 @@ func (c *snapDragController) closeFootprint() {
 	if c.footprint != nil {
 		c.footprint.Close()
 	}
-	c.footprintShown = false
+	c.footprintShown, c.footprintHeld = false, false
 }
 
 // Poll feeds the queued events to the machine. It first runs the size restore
@@ -637,6 +646,9 @@ func snapSizeAction(name string) bool { return snapSizeActions[name] }
 // TODO: upstream's showSnapPreview recreates the window when the screen changes.
 // The frame move covers the same case here, since the panel is not tied to a screen.
 func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, current Rect) {
+	if c.footprintHeld {
+		c.HidePreview()
+	}
 	if c.footprint == nil {
 		return
 	}
@@ -649,8 +661,9 @@ func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, curren
 	if presentation.AnimationSeconds > 0 {
 		presentation.AnimationStart = footprintAnimationStart(target, area.Directional)
 	}
+	c.footprintGeneration++
 	c.footprint.Show(target, presentation)
-	c.footprintShown = true
+	c.footprintShown, c.footprintArea, c.footprintBlurred = true, area, presentation.UsesBlur
 }
 
 // HidePreview orders the footprint out. It does nothing when none is shown, so
@@ -659,8 +672,32 @@ func (c *snapDragController) HidePreview() {
 	if c.footprint == nil || !c.footprintShown {
 		return
 	}
-	c.footprintShown = false
+	c.footprintShown, c.footprintHeld = false, false
 	c.footprint.Hide()
+}
+
+// HoldPreview keeps a blurred preview only when this release still targets that
+// zone and the window can animate. Other releases hide before committing.
+func (c *snapDragController) HoldPreview(area snapArea, window snapDragWindow, id uint32) bool {
+	if !c.footprintShown || !c.footprintBlurred || area != c.footprintArea {
+		return false
+	}
+	if action, ok := LookupAction(area.Action); !ok || action.kind == kindTodo {
+		return false
+	}
+	a, ok := window.(*snapDragWindowAdapter)
+	if !ok || !a.owned {
+		return false
+	}
+	w, ok := c.session.animatableWindow(a.w)
+	if !ok {
+		return false
+	}
+	if actualID, known := w.windowID(); !known || actualID != id {
+		return false
+	}
+	c.footprintHeld = c.footprint.Hold(id)
+	return c.footprintHeld
 }
 
 // Commit runs the snap of area on the dragged window. The handle moves to the
@@ -669,13 +706,30 @@ func (c *snapDragController) HidePreview() {
 func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint32, _ bool) {
 	a, ok := window.(*snapDragWindowAdapter)
 	if !ok || !a.owned {
+		c.HidePreview()
 		return
 	}
 	a.transfer()
 	// The frame cached at the lookup is the one from mouse-down. The placement
 	// reads the frame at release, so the handle is refreshed first.
 	w := c.native.Refresh(a.w)
-	if err := c.session.performSnap(w, area); err != nil && c.logf != nil {
+	animator := c.session.animator
+	var motion uint64
+	if animator != nil {
+		motion = animator.motionGeneration
+	}
+	err := c.session.performSnap(w, area)
+	if c.footprintHeld {
+		generation := c.footprintGeneration
+		if err != nil || !animator.holdPreviewForNewMotion(motion, func() {
+			if c.footprintHeld && generation == c.footprintGeneration {
+				c.HidePreview()
+			}
+		}) {
+			c.HidePreview()
+		}
+	}
+	if err != nil && c.logf != nil {
 		c.logf("drag snap to %s failed: %v", area.Action, err)
 	}
 }

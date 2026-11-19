@@ -191,8 +191,10 @@ type unavailableSnapFootprint struct{}
 func newSnapFootprintNative() snapFootprintNative { return unavailableSnapFootprint{} }
 
 func (unavailableSnapFootprint) Show(Rect, footprintPresentation) {}
-func (unavailableSnapFootprint) Hide()                            {}
-func (unavailableSnapFootprint) Close()                           {}
+
+func (unavailableSnapFootprint) Hold(uint32) bool { return false }
+func (unavailableSnapFootprint) Hide()            {}
+func (unavailableSnapFootprint) Close()           {}
 
 // Accessibility reports no reduced motion or transparency, which the stub never
 // draws with.
