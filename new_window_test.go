@@ -324,6 +324,22 @@ func TestNewWindowNewAppObservedAndExistingWindowsQueued(t *testing.T) {
 	}
 }
 
+func TestNewWindowExistingEnqueueWaitsForObserver(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
+	f.native.script[100] = []int{1, 0}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if len(f.native.enqueueTimes) != 0 {
+		t.Fatal("existing windows were read before observation was ready")
+	}
+	f.advance(newWindowRetryBase)
+	f.ctrl.Poll()
+	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 100 {
+		t.Fatalf("existing windows after observation becomes ready: %v, want [100]", f.native.enqueued)
+	}
+}
+
 func TestNewWindowExistingEnqueueRetriesWithBackoffThenSucceeds(t *testing.T) {
 	f := newNewWindowFixture(t, newWindowSettings("left-half"))
 	f.native.enqueueScript = []error{errors.New("not ready"), errors.New("not ready"), nil}
