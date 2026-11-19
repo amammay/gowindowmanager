@@ -85,6 +85,7 @@ func (unavailableTitleBar) Start() error {
 }
 func (unavailableTitleBar) Stop()                             {}
 func (unavailableTitleBar) Take() (Point, bool)               { return Point{}, false }
+func (unavailableTitleBar) TakeMouseDown() (Point, bool)      { return Point{}, false }
 func (unavailableTitleBar) SystemDoubleClickActionNone() bool { return false }
 func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {
 	return titleBarHit{}, errors.New("title bar double-click requires macOS with cgo enabled")

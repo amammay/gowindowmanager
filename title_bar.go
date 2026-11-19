@@ -2,14 +2,15 @@ package main
 
 import (
 	"fmt"
+	"time"
 )
 
 // Title bar double-click (upstream issue #10, TitleBarManager.swift), as a
-// partial port. The listener taps left mouse-up events, and when a click
-// completes a double click it hit-tests the window under the pointer. The action
+// partial port. The listener taps left mouse-up and mouse-down events, and when
+// a click completes a double click it hit-tests the window under the pointer. The action
 // runs only when that window is the focused window, which the click has just
-// focused. The direct hit test vetoes clicks inside a tab button. Rectangle also
-// correlates AXValueChanged notifications with the mouse-down sequence.
+// focused. Clicks inside a tab button are vetoed on both the mouse-down sequence
+// and the double-click hit test, so closing tabs does not trigger the action.
 
 // Point is a position in the global, top-left-origin coordinate space.
 type Point struct{ X, Y float64 }
@@ -38,6 +39,8 @@ type titleBarNative interface {
 	Stop()
 	// Take returns the pending double-click location and clears it.
 	Take() (Point, bool)
+	// TakeMouseDown returns the pending mouse-down location and clears it.
+	TakeMouseDown() (Point, bool)
 	// Hit describes the window under the point.
 	Hit(Point) (titleBarHit, error)
 	// SystemDoubleClickActionNone reports the AppleActionOnDoubleClick setting is "None".
@@ -342,11 +345,13 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 // starts the native tap only while doubleClickTitleBar is configured, and it
 // handles at most one pending double click per poll.
 type titleBarController struct {
-	native   titleBarNative
-	session  *actionSession
-	settings titleBarSettings
-	started  bool
-	logf     func(format string, args ...any)
+	native        titleBarNative
+	session       *actionSession
+	settings      titleBarSettings
+	started       bool
+	tabButtonHit  bool
+	tabButtonTime time.Time
+	logf          func(format string, args ...any)
 }
 
 // Sync applies settings: it starts the tap when the title bar action is
@@ -373,6 +378,7 @@ func (c *titleBarController) Stop() {
 	if c.started {
 		c.native.Stop()
 		c.started = false
+		c.tabButtonHit = false
 	}
 }
 
@@ -382,9 +388,25 @@ func (c *titleBarController) Poll() {
 	if !c.started {
 		return
 	}
+	if downAt, ok := c.native.TakeMouseDown(); ok {
+		hit, err := c.native.Hit(downAt)
+		if err == nil && hit.Window != nil {
+			hit.Window.Close()
+			if hit.IsTabButton {
+				c.tabButtonHit = true
+				c.tabButtonTime = time.Now()
+			}
+		}
+	}
 	at, ok := c.native.Take()
 	if !ok {
 		return
+	}
+	if c.tabButtonHit {
+		c.tabButtonHit = false
+		if time.Since(c.tabButtonTime) <= 600*time.Millisecond {
+			return
+		}
 	}
 	if err := c.handle(at); err != nil && c.logf != nil {
 		c.logf("title bar double-click failed: %v", err)
