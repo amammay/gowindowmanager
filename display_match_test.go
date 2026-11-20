@@ -195,14 +195,89 @@ func TestDisplayMatchFallsBackToOrdinaryTransfer(t *testing.T) {
 	}{
 		{"untracked window", []matchStep{{action: "next-display"}}},
 		{"moved externally after last action", []matchStep{{action: "left-half"}, {action: "next-display", external: &moved}}},
-		{"last action larger is not replayed", []matchStep{{action: "larger"}, {action: "next-display"}}},
 		{"last action restore is not replayed", restoreAfter},
-		{"last action move-left is not replayed", []matchStep{{action: "move-left"}, {action: "next-display"}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			expectSameAsOff(t, SubsequentNone, matchDisplays, window, tc.steps)
 		})
+	}
+}
+
+func TestDisplayMatchResizeReplaysOnTheDestination(t *testing.T) {
+	window := Rect{10, 10, 100, 100}
+	got := performMatch(t, true, SubsequentNone, matchDisplays, window, "larger", "next-display")
+	// `larger` runs again from the window's current size on the destination, as
+	// upstream replays the calculation rather than the resulting frame, and the
+	// curtain keeps the grown window inside the visible frame.
+	expectMatchFrames(t, got, []Rect{
+		{-5, 0, 130, 130},
+		{600, 0, 160, 160},
+	})
+}
+
+func TestDisplayMatchMoveReplaysOnTheDestination(t *testing.T) {
+	window := Rect{10, 10, 100, 100}
+	got := performMatch(t, true, SubsequentNone, matchDisplays, window, "move-left", "next-display", "move-up", "display-three")
+	expectMatchFrames(t, got, []Rect{
+		// move-left centers vertically on the source display.
+		{-400, 350, 100, 100},
+		// The replay centers on the destination's height.
+		{600, 400, 100, 100},
+		// move-up centers horizontally on this display.
+		{1350, 0, 100, 100},
+		// The indexed move replays it on the third display.
+		{2200 + (1280-100)/2, 0, 100, 100},
+	})
+}
+
+// directionalResizeSession is a session with resizeOnDirectionalMove, which the
+// performMatch helpers do not set.
+func directionalResizeSession(t *testing.T, window Rect) (*actionSession, *fakeWindowState) {
+	t.Helper()
+	w := fakeState("w", window)
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w"}, displayList: matchDisplays}
+	s := newFakeSession(b, false)
+	s.attemptMatchOnNextPrevDisplay = true
+	s.screensOrderedByX = screenOrderingYThenMinX
+	s.resizeOnDirectionalMove = true
+	t.Cleanup(s.Close)
+	return s, w
+}
+
+func TestDisplayMatchResizingMoveReplaysOnTheDestination(t *testing.T) {
+	s, w := directionalResizeSession(t, Rect{10, 10, 100, 100})
+	if err := s.Perform("move-left"); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{-400, 350, 500, 100}); w.frame != want {
+		t.Fatalf("move-left with resize = %+v; want %+v", w.frame, want)
+	}
+	if err := s.Perform("next-display"); err != nil {
+		t.Fatal(err)
+	}
+	// The replay resizes to the first half of the destination as a fresh press would.
+	if want := (Rect{600, 400, 800, 100}); w.frame != want {
+		t.Fatalf("replayed move-left with resize = %+v; want %+v", w.frame, want)
+	}
+}
+
+func TestDisplayMatchSpecifiedReplaysWithConfiguredSize(t *testing.T) {
+	w := fakeState("w", Rect{10, 10, 100, 100})
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w"}, displayList: matchDisplays}
+	s := newFakeSession(b, false)
+	s.attemptMatchOnNextPrevDisplay = true
+	s.screensOrderedByX = screenOrderingYThenMinX
+	s.specifiedWidth, s.specifiedHeight = 900, 700
+	defer s.Close()
+	if err := s.Perform("specified"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Perform("next-display"); err != nil {
+		t.Fatal(err)
+	}
+	if want := specifiedRect(matchDisplays[1].Visible, 900, 700); w.frame != want {
+		t.Fatalf("replayed specified = %+v; want the configured size centered on the destination %+v", w.frame, want)
 	}
 }
 

@@ -38,15 +38,22 @@ func displayMatchDestination(d ActionDefinition, current, count int) (int, bool)
 	return dest, true
 }
 
-// replayableLastAction returns the definition of the window's last layout
-// action when that action may be replayed on another display. Moves, multi-window
-// actions, resizes, specified sizes, restores and display transfers are not replayed.
+// replayableLastAction returns the definition of the window's last layout action
+// when that action may be replayed on another display. As upstream, every
+// single-window placement replays, including the resize steps, specified sizes and
+// moves. Multi-window, stack-cycle and Todo actions act on more than this window,
+// a display transfer needs the window's source display to mean anything, and
+// restore has no calculation, so those keep the ordinary transfer.
 func replayableLastAction(state *historyState) (ActionDefinition, bool) {
 	if state.lastAction == "" {
 		return ActionDefinition{}, false
 	}
 	last, ok := LookupAction(state.lastAction)
-	if !ok || !cycleMonitorEligible(last) || last.kind == kindMove || last.kind == kindMultiWindow || last.kind == kindStackCycle || last.kind == kindTodo {
+	if !ok {
+		return ActionDefinition{}, false
+	}
+	switch last.kind {
+	case kindMultiWindow, kindStackCycle, kindTodo, kindDisplayNext, kindDisplayPrev, kindDisplayIndex:
 		return ActionDefinition{}, false
 	}
 	return last, true
