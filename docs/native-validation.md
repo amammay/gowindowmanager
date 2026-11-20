@@ -142,6 +142,7 @@ Case 8 runs its listener without `--config`. With a config and no menu bar, the 
 | Date | Commit / macOS build | Passed | Skipped | Results file |
 | --- | --- | --- | --- | --- |
 | 2026-11-20 | `7a3f3ed` / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8 | 4 (needs `--include-apps`), 7 (other windows on the primary display) | `native-smoke-20261120-084151.md` |
+| 2026-11-20 | `629c3ad` + Dock correction (uncommitted) / 27.2.1 (26B131) | the same cases, with every requested and observed frame unchanged | the same two | `native-smoke-20261120-085358.md` |
 
 Details from that run: case 2 repeated Left to widths 1280, 1706.67 and 853.33 before Return maximized; case 3 restored 100,130,500,400 exactly; case 5 sampled 41 frames with 2 distinct intermediate frames and settled at 0,31,1280,1327 with an exact restore; case 6 delivered both URL actions to the listener pid; case 8 had the second `listen` exit 0 with `asked the running listener (pid N)`, the lock naming the holder, and the lock released after the holder exited.
 

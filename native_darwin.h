@@ -8,6 +8,11 @@ int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int
 // Writes the mouse location in the same global, top-flipped space as rg_displays
 // frames. Returns 0 on success and -1 when there are no screens.
 int rg_cursor_location(double *x, double *y);
+// rg_dock_info reads the Dock's live Accessibility list frame, in the same
+// top-left space as rg_displays, and whether the Dock hides automatically.
+// available is false when the Dock's list cannot be read; callers then keep the
+// reported visible frame, as upstream DockUtil does.
+void rg_dock_info(RGRect *frame, bool *available, bool *autohide);
 // Warps the mouse cursor to the global point (x, y) in the display-frame space.
 // Returns 0 on success and -1 when CoreGraphics reports an error.
 int rg_warp_cursor(double x, double y);

@@ -57,6 +57,51 @@ int rg_displays(RGRect *frames, RGRect *visible, double *topInsets, int cap, int
     }
 }
 
+void rg_dock_info(RGRect *frame, bool *available, bool *autohide) {
+    @autoreleasepool {
+        if (frame) { *frame = (RGRect){0, 0, 0, 0}; }
+        if (available) { *available = false; }
+        if (autohide) {
+            Boolean keyExists = false;
+            Boolean value = CFPreferencesGetAppBooleanValue(CFSTR("autohide"), CFSTR("com.apple.dock"), &keyExists);
+            *autohide = keyExists && value;
+        }
+        NSArray<NSScreen *> *screens = [NSScreen screens];
+        if (!frame || !available || !screens.count) { return; }
+        NSRunningApplication *dock = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"].firstObject;
+        if (!dock) { return; }
+        AXUIElementRef app = AXUIElementCreateApplication(dock.processIdentifier);
+        if (!app) { return; }
+        // Bound every call so a stalled Dock cannot hold up a placement.
+        AXUIElementSetMessagingTimeout(app, 0.1);
+        CFTypeRef children = NULL;
+        bool found = false;
+        if (AXUIElementCopyAttributeValue(app, kAXChildrenAttribute, &children) == kAXErrorSuccess && children) {
+            CFArrayRef array = (CFArrayRef)children;
+            for (CFIndex i = 0; i < CFArrayGetCount(array) && !found; i++) {
+                AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(array, i);
+                CFTypeRef role = NULL;
+                if (AXUIElementCopyAttributeValue(child, kAXRoleAttribute, &role) != kAXErrorSuccess || !role) { continue; }
+                if (CFEqual(role, kAXListRole)) {
+                    AXUIElementSetMessagingTimeout(child, 0.1);
+                    NSRect listFrame;
+                    if (readRect(child, &listFrame)) {
+                        // Accessibility positions already use the top-left global
+                        // space that rg_displays converts NSScreen frames into, so
+                        // the list frame is written as it is.
+                        *frame = (RGRect){listFrame.origin.x, listFrame.origin.y, listFrame.size.width, listFrame.size.height};
+                        found = true;
+                    }
+                }
+                CFRelease(role);
+            }
+            CFRelease(children);
+        }
+        CFRelease(app);
+        *available = found;
+    }
+}
+
 int rg_cursor_location(double *x, double *y) {
     @autoreleasepool {
         NSArray<NSScreen *> *screens = [NSScreen screens];
