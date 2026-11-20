@@ -2922,11 +2922,12 @@ void rg_haptic_alignment(void) {
 //
 // Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
 // 4 Reflow Todo, 5 Quit, 6 Launch at Login. Tags 10, 11 and 12 are separators. The
-// titles of 1 and 3 are templates with the frontmost.app placeholder (see
-// rgStatusFrontmostTitle). The unauthorized menu, shown while Accessibility access is missing, uses tags 20 (disabled notice), 21
-// (Authorize) and 22 (separator), with 5 for Quit. Window-action items have
-// tags from RG_STATUS_TAG_ACTION_BASE (1000) to RG_STATUS_TAG_SUBMENU_BASE (2000),
-// and submenus have tags from RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them.
+// unauthorized menu, shown while Accessibility access is missing, uses tags 20
+// (disabled notice), 21 (Authorize) and 22 (separator), with 5 for Quit.
+// Window-action items have tags from RG_STATUS_TAG_ACTION_BASE (1000) to
+// RG_STATUS_TAG_SUBMENU_BASE (2000), and submenus have tags from
+// RG_STATUS_TAG_SUBMENU_BASE on; Go assigns them. When the menu opens, Go decides
+// what it shows (see rgStatusRefresh and presentMenu).
 #define RG_STATUS_TAG_IGNORE_APP 1
 #define RG_STATUS_TAG_USE_TODO_APP 3
 #define RG_STATUS_TAG_SEPARATOR_IGNORE 10
@@ -2948,15 +2949,6 @@ typedef struct {
 static NSStatusItem *statusItem = nil;
 static NSMenu *statusMenu = nil;
 static id statusTarget = nil;
-static NSSet<NSString *> *statusDisabledApps = nil;
-static bool statusTodoEnabled = false;
-static bool statusTodoMode = false;
-static NSString *statusTodoApplication = nil;
-static uint32_t statusTodoWindowID = 0;
-static bool statusHasConfig = false;
-static bool statusCombinedDisplay = false;
-static bool statusShowKeyEquivalents = false;
-static bool statusLaunchAtLogin = false;
 // statusRemovedByUser is set when the item leaves the menu bar while it is started,
 // which is the user removing it. Stop removes the observer first, so Go's own
 // removal does not set it.
@@ -2965,11 +2957,6 @@ static bool statusRemovedByUser = false;
 // The key equivalents are shown only while the menu is open and shortcuts are not
 // paused, as upstream's updateWindowActionMenuItems does.
 static NSMutableDictionary<NSNumber *, NSArray *> *statusActionKeys = nil;
-// statusIgnoreTemplate and statusUseTodoTemplate are the localized titles of the
-// Ignore and Use as Todo App items, with the frontmost.app placeholder that the menu
-// replaces with the frontmost application's name when it opens.
-static NSString *statusIgnoreTemplate = nil;
-static NSString *statusUseTodoTemplate = nil;
 static RGStatusClick statusQueue[RG_STATUS_QUEUE_CAPACITY];
 static int statusQueueHead = 0;
 static int statusQueueCount = 0;
@@ -2995,20 +2982,18 @@ static BOOL rgStatusHasFocusedWindow(uint32_t *windowID) {
     return YES;
 }
 
-// rgStatusRefreshActions sets the enabled, hidden and key-equivalent state of the
-// action items directly in menu, as upstream's updateWindowActionMenuItems does for
-// each menu when it opens. The display moves are hidden on one display or in
-// combined display mode.
-static void rgStatusRefreshActions(NSMenu *menu, BOOL focused) {
-    BOOL hideDisplayMoves = [NSScreen screens].count <= 1 || statusCombinedDisplay;
+// rgStatusApplyActionItems sets the enabled, hidden and key-equivalent state of the
+// action items directly in menu from the Go decision, as upstream's
+// updateWindowActionMenuItems does for each menu when it opens.
+static void rgStatusApplyActionItems(NSMenu *menu, bool actionEnabled, bool hideDisplayMoves, bool showKeyEquivalents) {
     for (NSMenuItem *item in menu.itemArray) {
         if (!rgStatusIsActionTag(item.tag)) continue;
-        item.enabled = focused;
+        item.enabled = actionEnabled;
         if (item.tag == RG_STATUS_TAG_PREVIOUS_DISPLAY || item.tag == RG_STATUS_TAG_NEXT_DISPLAY) {
             item.hidden = hideDisplayMoves;
         }
         NSArray *key = statusActionKeys[@(item.tag)];
-        if (statusShowKeyEquivalents && key) {
+        if (showKeyEquivalents && key) {
             item.keyEquivalent = key[0];
             item.keyEquivalentModifierMask = [key[1] unsignedLongLongValue];
         } else {
@@ -3029,67 +3014,62 @@ static void rgStatusClearActions(NSMenu *menu) {
     }
 }
 
-// rgStatusFrontmostTitle fills the frontmost.app placeholder of a localized title with
-// the application's name, as upstream's AppDelegate does. The item is hidden when there
-// is no name, so the placeholder is only removed then.
-static NSString *rgStatusFrontmostTitle(NSString *template, NSString *name) {
-    NSString *text = template ?: @"";
-    return [[text stringByReplacingOccurrencesOfString:@"frontmost.app" withString:name ?: @""]
-        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+// rgStatusApplyRootItems applies the Go presentation of the fixed root items: each
+// item's visibility, enabled and check state, title, and the application (and
+// window) a click names.
+static void rgStatusApplyRootItems(NSMenu *menu, const RGMenuPresentationItem *items, int count) {
+    for (int i = 0; i < count; i++) {
+        const RGMenuPresentationItem *state = &items[i];
+        NSMenuItem *item = [menu itemWithTag:state->tag];
+        if (!item) continue;
+        item.hidden = state->hidden;
+        item.enabled = state->enabled;
+        if (state->state >= 0) {
+            item.state = state->state ? NSControlStateValueOn : NSControlStateValueOff;
+        }
+        if (state->hasTitle) {
+            item.title = state->title[0] ? [NSString stringWithUTF8String:state->title] : @"";
+        }
+        if (state->hasBundleID && state->bundleID[0]) {
+            NSString *bundleID = [NSString stringWithUTF8String:state->bundleID];
+            item.representedObject = state->windowID != 0 ? @[bundleID, @(state->windowID)] : bundleID;
+        } else {
+            item.representedObject = nil;
+        }
+    }
 }
 
-// rgStatusRefresh sets the titles, states and visibility of the menu items for the
-// frontmost application at the moment the menu opens. It reads the frontmost
-// application through Accessibility, as the listener's shortcut pause does, since
-// NSWorkspace is not kept current by this thread's event pump. A submenu refreshes
-// only its own action items, as upstream does.
+// rgStatusRefresh applies the Go decision for the menu that is opening. It gathers
+// what only the moment of opening can tell: the focused window, and for the root
+// menu the frontmost application and its display name. The frontmost application is
+// read through Accessibility, as the listener's shortcut pause does, since
+// NSWorkspace is not kept current by this thread's event pump. A submenu applies only
+// its action items, as upstream does.
 static void rgStatusRefresh(NSMenu *menu) {
+    BOOL root = menu == statusMenu;
     uint32_t focusedID = 0;
-    BOOL focused = rgStatusHasFocusedWindow(menu == statusMenu && statusTodoEnabled ? &focusedID : NULL);
-    rgStatusRefreshActions(menu, focused);
-    if (menu != statusMenu) return;
-
+    BOOL focused = rgStatusHasFocusedWindow(root ? &focusedID : NULL);
     char bundle[512];
+    bundle[0] = '\0';
     bool available = false;
-    rg_frontmost_bundle_id(bundle, sizeof bundle, &available, true);
-    NSString *bundleID = available ? [NSString stringWithUTF8String:bundle] : nil;
     NSString *name = nil;
-    if (bundleID) {
-        NSRunningApplication *app = [[NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID] firstObject];
-        name = app.localizedName ?: bundleID;
+    if (root) {
+        rg_frontmost_bundle_id(bundle, sizeof bundle, &available, true);
+        if (available) {
+            NSString *bundleID = [NSString stringWithUTF8String:bundle];
+            NSRunningApplication *app = [[NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID] firstObject];
+            name = app.localizedName;
+        }
     }
-    BOOL ignored = bundleID && [statusDisabledApps containsObject:bundleID];
-
-    NSMenuItem *ignore = [menu itemWithTag:1];
-    ignore.hidden = bundleID == nil;
-    ignore.title = rgStatusFrontmostTitle(statusIgnoreTemplate, name);
-    ignore.state = ignored ? NSControlStateValueOn : NSControlStateValueOff;
-    ignore.enabled = statusHasConfig;
-    ignore.representedObject = bundleID;
-    [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_IGNORE].hidden = bundleID == nil;
-
-    NSMenuItem *toggle = [menu itemWithTag:2];
-    toggle.hidden = !statusTodoEnabled;
-    toggle.state = statusTodoMode ? NSControlStateValueOn : NSControlStateValueOff;
-
-    NSMenuItem *use = [menu itemWithTag:3];
-    use.hidden = !statusTodoEnabled || bundleID == nil;
-    use.title = rgStatusFrontmostTitle(statusUseTodoTemplate, name);
-    use.enabled = statusHasConfig;
-    use.representedObject = bundleID;
-
-    NSMenuItem *useWindow = [menu itemWithTag:RG_STATUS_TAG_USE_TODO_WINDOW];
-    BOOL canSelectWindow = statusTodoEnabled && focusedID != 0 &&
-        focusedID != statusTodoWindowID && [bundleID isEqualToString:statusTodoApplication];
-    useWindow.hidden = !canSelectWindow;
-    useWindow.representedObject = canSelectWindow ? @[bundleID, @(focusedID)] : nil;
-
-    [menu itemWithTag:4].hidden = !statusTodoEnabled;
-    [menu itemWithTag:RG_STATUS_TAG_SEPARATOR_TODO].hidden = !statusTodoEnabled;
-
-    NSMenuItem *login = [menu itemWithTag:RG_STATUS_TAG_LAUNCH_AT_LOGIN];
-    login.state = statusLaunchAtLogin ? NSControlStateValueOn : NSControlStateValueOff;
-    login.enabled = statusHasConfig;
+    RGMenuPresentationItem items[16];
+    bool actionEnabled = focused;
+    bool hideDisplayMoves = false;
+    bool showKeyEquivalents = false;
+    int count = rg_status_present(root, focused, focusedID, bundle, available, (char *)name.UTF8String,
+        (int)[NSScreen screens].count, items, 16, &actionEnabled, &hideDisplayMoves, &showKeyEquivalents);
+    rgStatusApplyActionItems(menu, actionEnabled, hideDisplayMoves, showKeyEquivalents);
+    if (!root) return;
+    rgStatusApplyRootItems(menu, items, count);
 }
 
 @interface RGStatusTarget : NSObject <NSMenuDelegate>
@@ -3198,10 +3178,6 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
         [statusMenu removeAllItems];
         [statusActionKeys release];
         statusActionKeys = [[NSMutableDictionary alloc] init];
-        [statusIgnoreTemplate release];
-        statusIgnoreTemplate = nil;
-        [statusUseTodoTemplate release];
-        statusUseTodoTemplate = nil;
         NSMutableArray<NSMenu *> *stack = [NSMutableArray arrayWithObject:statusMenu];
         for (int i = 0; i < count && entries; i++) {
             const RGMenuEntry *e = &entries[i];
@@ -3218,8 +3194,6 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
                 }
-                if (e->tag == RG_STATUS_TAG_IGNORE_APP) { statusIgnoreTemplate = [title copy]; }
-                if (e->tag == RG_STATUS_TAG_USE_TODO_APP) { statusUseTodoTemplate = [title copy]; }
                 [current addItem:item];
                 break;
             }
@@ -3247,31 +3221,6 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 break;
             }
         }
-    }
-}
-
-// rg_status_set_state records the state the next menu opening shows. disabledApps
-// is the bundle identifiers, one per line. launchAtLogin checks the Launch at Login
-// item, which needs a configuration file like the Ignore item.
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, const char *todoApplication, uint32_t todoWindowID, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin) {
-    @autoreleasepool {
-        NSMutableSet<NSString *> *set = [NSMutableSet set];
-        if (disabledApps) {
-            for (NSString *line in [[NSString stringWithUTF8String:disabledApps] componentsSeparatedByString:@"\n"]) {
-                if (line.length > 0) [set addObject:line];
-            }
-        }
-        [statusDisabledApps release];
-        statusDisabledApps = [set copy];
-        statusTodoEnabled = todoEnabled;
-        statusTodoMode = todoMode;
-        [statusTodoApplication release];
-        statusTodoApplication = todoApplication ? [[NSString alloc] initWithUTF8String:todoApplication] : nil;
-        statusTodoWindowID = todoWindowID;
-        statusHasConfig = hasConfig;
-        statusCombinedDisplay = combinedDisplay;
-        statusShowKeyEquivalents = showKeyEquivalents;
-        statusLaunchAtLogin = launchAtLogin;
     }
 }
 

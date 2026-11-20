@@ -38,9 +38,9 @@ func setHideMenubarIcon(t *testing.T, path string, hide bool) {
 
 func TestMenuBarHiddenSettingCreatesNoItem(t *testing.T) {
 	r := newMenuRig(t, false, hiddenMenuSettings())
-	if r.native.starts != 0 || len(r.native.menus) != 0 || len(r.native.states) != 0 || r.native.stops != 0 {
-		t.Fatalf("hidden item touched the native side: starts=%d menus=%d states=%d stops=%d",
-			r.native.starts, len(r.native.menus), len(r.native.states), r.native.stops)
+	if r.native.starts != 0 || len(r.native.menus) != 0 || r.native.presenters != 0 || r.native.stops != 0 {
+		t.Fatalf("hidden item touched the native side: starts=%d menus=%d presenters=%d stops=%d",
+			r.native.starts, len(r.native.menus), r.native.presenters, r.native.stops)
 	}
 	if r.c.started {
 		t.Fatal("controller started a hidden item")

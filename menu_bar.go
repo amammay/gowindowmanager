@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
@@ -58,7 +59,8 @@ const (
 	menuTagSeparatorUnauthorized = 22
 )
 
-// menuBarState is what the native menu shows when it next opens.
+// menuBarState is the listener state that presentMenu decides from when the menu
+// opens.
 type menuBarState struct {
 	DisabledApps    []string
 	TodoEnabled     bool
@@ -66,9 +68,9 @@ type menuBarState struct {
 	TodoApplication string
 	TodoWindowID    stackWindowID
 	HasConfig       bool
-	// CombinedDisplay hides the display moves on a single screen or in combined
-	// display mode, and ShowKeyEquivalents shows the key equivalents of the window
-	// actions, which are hidden while the shortcuts are paused.
+	// CombinedDisplay hides the display moves in combined display mode, and
+	// ShowKeyEquivalents shows the key equivalents of the window actions, which are
+	// hidden while the shortcuts are paused.
 	CombinedDisplay    bool
 	ShowKeyEquivalents bool
 	// LaunchAtLogin is true while the LaunchAgent is installed.
@@ -100,8 +102,6 @@ type menuBarNative interface {
 	Stop()
 	// SetMenu replaces the menu with the flat entry list.
 	SetMenu([]menuEntry)
-	// SetState pushes the state the menu shows when it next opens.
-	SetState(menuBarState)
 	// Take returns the oldest clicked item and clears it, or reports false.
 	Take() (menuBarClick, bool)
 	// ClickButton opens the menu as a click on the item does, and returns when the
@@ -109,6 +109,9 @@ type menuBarNative interface {
 	ClickButton()
 	// TakeRemoved reports once that the user removed the item from the menu bar.
 	TakeRemoved() bool
+	// SetPresenter registers what the menu shows when it opens. A nil presenter
+	// leaves the sent entries as they are.
+	SetPresenter(present func(menuOpenInput) menuPresentation)
 }
 
 // menuBarController runs the status item for one listener session.
@@ -138,11 +141,16 @@ type menuBarController struct {
 	// adds the item back.
 	settings listenerConfig
 	// entries is the menu last sent, and combinedDisplay is the combinedDisplayMode
-	// setting last synced. pushed is the state last sent, so an idle poll sends
-	// the state again only when it changed, such as when the shortcuts pause.
+	// setting last synced. pushed is the state recorded last, so an idle poll
+	// replaces it only when it changed, such as when the shortcuts pause.
 	entries         []menuEntry
 	combinedDisplay bool
 	pushed          *menuBarState
+	// presentMu guards the snapshot the native menu reads from the main thread
+	// while it opens: the menu last sent and the state last pushed.
+	presentMu      sync.Mutex
+	presentEntries []menuEntry
+	presentState   menuBarState
 }
 
 // Start creates the status item. A failure leaves the controller inert.
@@ -150,9 +158,16 @@ func (c *menuBarController) Start() error {
 	if c.started {
 		return nil
 	}
+	return c.startNative()
+}
+
+// startNative creates the item and registers what it asks when it opens. The
+// presenter is registered before the item can be clicked.
+func (c *menuBarController) startNative() error {
 	if err := c.native.Start(); err != nil {
 		return err
 	}
+	c.native.SetPresenter(c.present)
 	c.started = true
 	return nil
 }
@@ -160,11 +175,34 @@ func (c *menuBarController) Start() error {
 // Stop removes the status item if it is started.
 func (c *menuBarController) Stop() {
 	if c.started {
+		c.native.SetPresenter(nil)
 		c.native.Stop()
 		c.started = false
 		c.entries = nil
 		c.pushed = nil
+		c.presentMu.Lock()
+		c.presentEntries = nil
+		c.presentMu.Unlock()
 	}
+}
+
+// present is what the status menu asks when it opens. It decides from the menu
+// last sent and the state last pushed, so the main thread never reads the
+// listener's fields.
+func (c *menuBarController) present(input menuOpenInput) menuPresentation {
+	c.presentMu.Lock()
+	entries, state := c.presentEntries, c.presentState
+	c.presentMu.Unlock()
+	return presentMenu(entries, state, input)
+}
+
+// sendMenu replaces the native menu and records it for present.
+func (c *menuBarController) sendMenu(entries []menuEntry) {
+	c.native.SetMenu(entries)
+	c.entries = entries
+	c.presentMu.Lock()
+	c.presentEntries = entries
+	c.presentMu.Unlock()
 }
 
 // applyVisibility removes the item when hidden and creates it when it is not. It
@@ -201,8 +239,7 @@ func (c *menuBarController) syncContent(settings listenerConfig) {
 	c.refreshLaunchAtLogin()
 	entries := menuBarEntries(settings)
 	if !slices.Equal(entries, c.entries) {
-		c.native.SetMenu(entries)
-		c.entries = entries
+		c.sendMenu(entries)
 	}
 	c.push(settings.DisabledApps, settings.Todo)
 }
@@ -213,10 +250,9 @@ func (c *menuBarController) syncContent(settings listenerConfig) {
 // OpenMenu returns when the menu closes.
 func (c *menuBarController) OpenMenu() error {
 	if !c.started {
-		if err := c.native.Start(); err != nil {
+		if err := c.startNative(); err != nil {
 			return err
 		}
-		c.started = true
 		c.entries = nil
 		c.pushed = nil
 		c.syncContent(c.settings)
@@ -294,10 +330,14 @@ func (c *menuBarController) state(disabledApps []string, todoEnabled bool) menuB
 	}
 }
 
+// push records the state the menu shows when it opens. Poll calls it on an idle
+// loop only when the state changed, so the snapshot is not replaced needlessly.
 func (c *menuBarController) push(disabledApps []string, todoEnabled bool) {
 	state := c.state(disabledApps, todoEnabled)
 	c.pushed = &state
-	c.native.SetState(state)
+	c.presentMu.Lock()
+	c.presentState = state
+	c.presentMu.Unlock()
 }
 
 // menuBarEntries returns the whole status menu for settings: the window-action
@@ -337,7 +377,7 @@ func (c *menuBarController) ShowUnauthorized() {
 	if !c.started {
 		return
 	}
-	c.native.SetMenu(unauthorizedMenuEntries())
+	c.sendMenu(unauthorizedMenuEntries())
 	c.entries = nil
 }
 

@@ -22,9 +22,12 @@ type fakeMenuBar struct {
 	starts   int
 	stops    int
 	menus    [][]menuEntry
-	states   []menuBarState
 	clicks   []menuBarClick
 	takes    int
+	// present is the presenter registered while the item is started, and
+	// presenters counts the registrations.
+	present    func(menuOpenInput) menuPresentation
+	presenters int
 	// buttonClicks counts ClickButton calls, and onButtonClick runs in place of
 	// the menu when it is set, so a test can queue the clicks the menu makes.
 	buttonClicks  int
@@ -50,8 +53,9 @@ func (f *fakeMenuBar) TakeRemoved() bool {
 func (f *fakeMenuBar) SetMenu(entries []menuEntry) {
 	f.menus = append(f.menus, entries)
 }
-func (f *fakeMenuBar) SetState(s menuBarState) {
-	f.states = append(f.states, s)
+func (f *fakeMenuBar) SetPresenter(present func(menuOpenInput) menuPresentation) {
+	f.present = present
+	f.presenters++
 }
 func (f *fakeMenuBar) Take() (menuBarClick, bool) {
 	f.takes++
@@ -114,12 +118,39 @@ func (r *menuRig) click(tag int, bundleID string) error {
 	return r.c.Poll()
 }
 
-func (r *menuRig) lastState(t *testing.T) menuBarState {
-	t.Helper()
-	if len(r.native.states) == 0 {
-		t.Fatal("no state pushed")
+// present is what the menu shows when it opens for input, with two displays
+// unless the input names a count.
+func (r *menuRig) present(input menuOpenInput) menuPresentation {
+	if input.ScreenCount == 0 {
+		input.ScreenCount = 2
 	}
-	return r.native.states[len(r.native.states)-1]
+	return r.c.present(input)
+}
+
+// presentedItem is the root item with tag in the menu for input.
+func (r *menuRig) presentedItem(t *testing.T, input menuOpenInput, tag int) menuItemState {
+	t.Helper()
+	for _, item := range r.present(input).Items {
+		if item.Tag == tag {
+			return item
+		}
+	}
+	t.Fatalf("no presented item with tag %d", tag)
+	return menuItemState{}
+}
+
+// frontmostMenuInput is the root menu for a focused application with a focused
+// window on a two-display arrangement.
+func frontmostMenuInput(bundleID string) menuOpenInput {
+	return menuOpenInput{
+		Root:              true,
+		Focused:           true,
+		FocusedWindowID:   8,
+		BundleID:          bundleID,
+		BundleIDAvailable: true,
+		AppName:           "Example",
+		ScreenCount:       2,
+	}
 }
 
 func (r *menuRig) fileSettings(t *testing.T) SettingsSnapshot {
@@ -207,8 +238,8 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	if r.reloads != 1 || !slices.Equal(r.session.disabledApps, []string{"com.example.app"}) {
 		t.Fatalf("reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
 	}
-	if !slices.Equal(r.lastState(t).DisabledApps, []string{"com.example.app"}) || !r.lastState(t).HasConfig {
-		t.Fatalf("state after ignore = %+v", r.lastState(t))
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp); item.State != 1 || !item.Enabled {
+		t.Fatalf("Ignore item after ignoring = %+v; want it checked and enabled", item)
 	}
 	if err := r.click(menuTagIgnoreApp, "com.example.app"); err != nil {
 		t.Fatal(err)
@@ -229,8 +260,8 @@ func TestMenuBarIgnoreRefusedWithoutConfig(t *testing.T) {
 	if r.reloads != 0 || len(r.logs) == 0 {
 		t.Fatalf("reloads=%d logs=%v", r.reloads, r.logs)
 	}
-	if r.lastState(t).HasConfig {
-		t.Fatal("hasConfig pushed true without a configuration file")
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp); item.Enabled {
+		t.Fatal("Ignore item enabled without a configuration file")
 	}
 }
 
@@ -279,8 +310,8 @@ func TestMenuBarEnableTodoModeTogglesSessionOnly(t *testing.T) {
 	if r.fileSettings(t).TodoMode {
 		t.Fatal("Enable Todo Mode wrote the configuration file")
 	}
-	if !r.lastState(t).TodoMode {
-		t.Fatalf("state after toggle = %+v", r.lastState(t))
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagTodoMode); item.State != 1 {
+		t.Fatalf("Todo Mode item after toggle = %+v; want it checked", item)
 	}
 	if err := r.click(menuTagTodoMode, ""); err != nil || r.session.todoModeOn {
 		t.Fatalf("second toggle err=%v todoMode=%v", err, r.session.todoModeOn)
@@ -321,8 +352,17 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 		if err := r.c.Poll(); err != nil {
 			t.Fatal(err)
 		}
-		if !r.session.todoWindowKnown || r.session.todoWindowID != 8 || r.lastState(t).TodoWindowID != 8 {
-			t.Fatalf("selected id=%d known=%v menu state=%+v", r.session.todoWindowID, r.session.todoWindowKnown, r.lastState(t))
+		// A different focused window in the Todo app can be selected; the window
+		// that is already the Todo window cannot.
+		input := frontmostMenuInput(todoTestApp)
+		input.FocusedWindowID = 9
+		item := r.presentedItem(t, input, menuTagUseTodoWindow)
+		if !r.session.todoWindowKnown || r.session.todoWindowID != 8 || item.WindowID != 9 || item.Hidden {
+			t.Fatalf("selected id=%d known=%v Todo window item=%+v", r.session.todoWindowID, r.session.todoWindowKnown, item)
+		}
+		selected := frontmostMenuInput(todoTestApp)
+		if item := r.presentedItem(t, selected, menuTagUseTodoWindow); !item.Hidden {
+			t.Fatalf("the selected Todo window is offered again: %+v", item)
 		}
 		if r.reloads != 0 || r.fileSettings(t).TodoApplication != todoTestApp {
 			t.Fatalf("window selection changed the configured application or reloaded")
@@ -380,39 +420,30 @@ func TestMenuBarUnknownTagIgnored(t *testing.T) {
 	}
 }
 
-func TestMenuBarSyncAndPollPushState(t *testing.T) {
+func TestMenuBarSyncRegistersPresenterForTheSentMenu(t *testing.T) {
 	settings := menuTestSettings()
 	settings.DisabledApps = []string{"com.example.app"}
 	r := newMenuRig(t, true, settings)
-	if len(r.native.states) != 1 {
-		t.Fatalf("Sync pushed %d states", len(r.native.states))
+	if r.native.presenters != 1 || r.native.present == nil {
+		t.Fatalf("presenters=%d; Sync must register the presenter once", r.native.presenters)
 	}
-	want := menuBarState{DisabledApps: []string{"com.example.app"}, TodoEnabled: true, TodoMode: false, HasConfig: true}
-	if got := r.lastState(t); !slices.Equal(got.DisabledApps, want.DisabledApps) || got.TodoEnabled != want.TodoEnabled || got.TodoMode != want.TodoMode || got.HasConfig != want.HasConfig {
-		t.Fatalf("state after Sync = %+v", got)
+	item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
+	if item.State != 1 || !item.Enabled {
+		t.Fatalf("Ignore item after Sync = %+v; want it checked and enabled", item)
 	}
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.native.states) != 1 {
-		t.Fatal("Poll without a click pushed state")
-	}
-	if err := r.click(menuTagQuit, ""); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.native.states) != 2 {
-		t.Fatalf("a click must be followed by a state push; states=%d", len(r.native.states))
+	if title := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagUseTodoApp).Title; title != "Use Example as Todo App" {
+		t.Fatalf("Use as Todo App title = %q", title)
 	}
 	r.c.Sync(menuTestSettings())
-	if got := r.lastState(t); len(got.DisabledApps) != 0 {
-		t.Fatalf("Sync did not use the new settings: %+v", got)
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp); item.State != 0 {
+		t.Fatalf("Ignore item after Sync with no disabled apps = %+v; want it unchecked", item)
 	}
 }
 
 func TestMenuBarNoConfigStateHasConfigFalse(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
-	if r.lastState(t).HasConfig {
-		t.Fatal("hasConfig true without --config")
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp); item.Enabled {
+		t.Fatal("Ignore item enabled without --config")
 	}
 }
 
@@ -428,8 +459,8 @@ func TestMenuBarStartFailureLeavesControllerInert(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Stop()
-	if len(native.states) != 0 || native.takes != 0 || native.stops != 0 {
-		t.Fatalf("inert controller touched the native item: states=%d takes=%d stops=%d", len(native.states), native.takes, native.stops)
+	if native.presenters != 0 || native.takes != 0 || native.stops != 0 {
+		t.Fatalf("inert controller touched the native item: presenters=%d takes=%d stops=%d", native.presenters, native.takes, native.stops)
 	}
 }
 
@@ -610,28 +641,28 @@ func TestMenuBarKeyEquivalentsFollowShortcutSuspension(t *testing.T) {
 	settings.ShowAllActionsInMenu = true
 	settings.Shortcuts = []Shortcut{{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"}}
 	r := newMenuRig(t, true, settings)
-	if !r.lastState(t).ShowKeyEquivalents {
+	input := frontmostMenuInput("com.example.app")
+	if !r.present(input).ShowKeyEquivalents {
 		t.Fatal("key equivalents hidden while shortcuts are active")
 	}
 
-	before := len(r.native.states)
-	if err := r.c.Poll(); err != nil || len(r.native.states) != before {
-		t.Fatalf("idle poll pushed %d states", len(r.native.states)-before)
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
 	}
 
 	r.c.todo.suspended = true
 	if err := r.c.Poll(); err != nil {
 		t.Fatal(err)
 	}
-	if r.lastState(t).ShowKeyEquivalents || len(r.native.states) != before+1 {
-		t.Fatalf("paused state = %+v; want key equivalents hidden", r.lastState(t))
+	if r.present(input).ShowKeyEquivalents {
+		t.Fatal("key equivalents shown while the shortcuts are paused")
 	}
 
 	r.c.todo.suspended = false
 	if err := r.c.Poll(); err != nil {
 		t.Fatal(err)
 	}
-	if !r.lastState(t).ShowKeyEquivalents {
+	if !r.present(input).ShowKeyEquivalents {
 		t.Fatal("key equivalents not shown again after resume")
 	}
 }
@@ -639,14 +670,20 @@ func TestMenuBarKeyEquivalentsFollowShortcutSuspension(t *testing.T) {
 func TestMenuBarDisplayMovesHideWithCombinedDisplayMode(t *testing.T) {
 	settings := menuTestSettings()
 	r := newMenuRig(t, true, settings)
-	if r.lastState(t).CombinedDisplay {
-		t.Fatal("combined display pushed while the setting is off")
+	input := frontmostMenuInput("com.example.app")
+	if r.present(input).HideDisplayMoves {
+		t.Fatal("display moves hidden while the setting is off on two displays")
+	}
+	single := input
+	single.ScreenCount = 1
+	if !r.present(single).HideDisplayMoves {
+		t.Fatal("display moves shown on one display")
 	}
 	combined := menuTestSettings()
 	combined.CombinedDisplayMode = true
 	r.c.Sync(combined)
-	if !r.lastState(t).CombinedDisplay {
-		t.Fatal("combinedDisplayMode not pushed")
+	if !r.present(input).HideDisplayMoves {
+		t.Fatal("display moves shown in combined display mode")
 	}
 }
 
@@ -685,8 +722,9 @@ func TestMenuBarLaunchAtLoginItemPlacedBeforeQuit(t *testing.T) {
 func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	agent := attachLoginItem(t, r, menuTestSettings())
-	if r.lastState(t).LaunchAtLogin {
-		t.Fatal("state shows Launch at Login on before the agent exists")
+	input := frontmostMenuInput("com.example.app")
+	if r.presentedItem(t, input, menuTagLaunchAtLogin).State != 0 {
+		t.Fatal("Launch at Login item checked before the agent exists")
 	}
 
 	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
@@ -699,8 +737,8 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	if err != nil || !status.Installed {
 		t.Fatalf("agent after toggle on: status=%+v err=%v", status, err)
 	}
-	if !r.lastState(t).LaunchAtLogin || r.reloads != 1 {
-		t.Fatalf("after toggle on: state=%+v reloads=%d", r.lastState(t), r.reloads)
+	if item := r.presentedItem(t, input, menuTagLaunchAtLogin); item.State != 1 || r.reloads != 1 {
+		t.Fatalf("after toggle on: item=%+v reloads=%d", item, r.reloads)
 	}
 
 	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
@@ -712,8 +750,8 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	if _, err := os.Stat(agent.plistPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("second toggle left the agent: %v", err)
 	}
-	if r.lastState(t).LaunchAtLogin || r.reloads != 2 {
-		t.Fatalf("after toggle off: state=%+v reloads=%d", r.lastState(t), r.reloads)
+	if item := r.presentedItem(t, input, menuTagLaunchAtLogin); item.State != 0 || r.reloads != 2 {
+		t.Fatalf("after toggle off: item=%+v reloads=%d", item, r.reloads)
 	}
 }
 
@@ -724,8 +762,8 @@ func TestMenuBarLaunchAtLoginStateFollowsInstalledAgentAtSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.c.Sync(menuTestSettings())
-	if !r.lastState(t).LaunchAtLogin {
-		t.Fatalf("state after Sync with an installed agent = %+v", r.lastState(t))
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagLaunchAtLogin); item.State != 1 {
+		t.Fatalf("Launch at Login item after Sync with an installed agent = %+v", item)
 	}
 }
 
@@ -753,7 +791,7 @@ func TestMenuBarLaunchAtLoginAgentFailureIsReturnedAfterReload(t *testing.T) {
 	if !r.fileSettings(t).LaunchOnLogin {
 		t.Fatal("the setting was not written before the agent failed")
 	}
-	if r.reloads != 1 || r.lastState(t).LaunchAtLogin {
-		t.Fatalf("after failed install: reloads=%d state=%+v", r.reloads, r.lastState(t))
+	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagLaunchAtLogin); r.reloads != 1 || item.State != 0 {
+		t.Fatalf("after failed install: reloads=%d item=%+v", r.reloads, item)
 	}
 }

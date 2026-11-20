@@ -452,6 +452,80 @@ type darwinMenuBar struct{}
 
 func newMenuBarNative() menuBarNative { return darwinMenuBar{} }
 
+// statusMenuPresenter decides what the status menu shows when it opens. The native
+// menu calls it on the main thread, so it is kept here rather than in the controller.
+var statusMenuPresenter func(menuOpenInput) menuPresentation
+
+func (darwinMenuBar) SetPresenter(present func(menuOpenInput) menuPresentation) {
+	statusMenuPresenter = present
+}
+
+//export rg_status_present
+func rg_status_present(root, focused C.bool, focusedWindowID C.uint32_t, bundleID *C.char, bundleIDAvailable C.bool, appName *C.char, screenCount C.int, items *C.RGMenuPresentationItem, itemCap C.int, actionEnabled, hideDisplayMoves, showKeyEquivalents *C.bool) C.int {
+	input := menuOpenInput{
+		Root:              bool(root),
+		Focused:           bool(focused),
+		FocusedWindowID:   uint32(focusedWindowID),
+		BundleIDAvailable: bool(bundleIDAvailable),
+		ScreenCount:       int(screenCount),
+	}
+	if bundleID != nil {
+		input.BundleID = C.GoString(bundleID)
+	}
+	if appName != nil {
+		input.AppName = C.GoString(appName)
+	}
+	presentation := menuPresentation{ActionEnabled: input.Focused}
+	if statusMenuPresenter != nil {
+		presentation = statusMenuPresenter(input)
+	}
+	if actionEnabled != nil {
+		*actionEnabled = C.bool(presentation.ActionEnabled)
+	}
+	if hideDisplayMoves != nil {
+		*hideDisplayMoves = C.bool(presentation.HideDisplayMoves)
+	}
+	if showKeyEquivalents != nil {
+		*showKeyEquivalents = C.bool(presentation.ShowKeyEquivalents)
+	}
+	if items == nil || itemCap <= 0 {
+		return 0
+	}
+	out := unsafe.Slice(items, int(itemCap))
+	count := 0
+	for _, item := range presentation.Items {
+		if count == len(out) {
+			break
+		}
+		cItem := &out[count]
+		*cItem = C.RGMenuPresentationItem{
+			tag:         C.int(item.Tag),
+			hidden:      C.bool(item.Hidden),
+			enabled:     C.bool(item.Enabled),
+			state:       C.int(item.State),
+			hasTitle:    C.bool(item.HasTitle),
+			hasBundleID: C.bool(item.HasBundleID),
+			windowID:    C.uint32_t(item.WindowID),
+		}
+		setCBuffer(cItem.title[:], item.Title)
+		setCBuffer(cItem.bundleID[:], item.BundleID)
+		count++
+	}
+	return C.int(count)
+}
+
+// setCBuffer writes value and its terminator into dst, truncating to its length.
+func setCBuffer(dst []C.char, value string) {
+	limit := len(dst) - 1
+	if limit < 0 {
+		return
+	}
+	for i := 0; i < limit && i < len(value); i++ {
+		dst[i] = C.char(value[i])
+	}
+	dst[min(len(value), limit)] = 0
+}
+
 func (darwinMenuBar) Start() error {
 	var buf [512]C.char
 	if C.rg_status_start(&buf[0], C.int(len(buf))) != 0 {
@@ -490,14 +564,6 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 		}
 	}
 	C.rg_status_set_menu(&cEntries[0], C.int(len(cEntries)))
-}
-
-func (darwinMenuBar) SetState(state menuBarState) {
-	disabled := C.CString(strings.Join(state.DisabledApps, "\n"))
-	defer C.free(unsafe.Pointer(disabled))
-	todoApp := C.CString(state.TodoApplication)
-	defer C.free(unsafe.Pointer(todoApp))
-	C.rg_status_set_state(disabled, C.bool(state.TodoEnabled), C.bool(state.TodoMode), todoApp, C.uint32_t(state.TodoWindowID), C.bool(state.HasConfig), C.bool(state.CombinedDisplay), C.bool(state.ShowKeyEquivalents), C.bool(state.LaunchAtLogin))
 }
 
 // ClickButton opens the menu as a click on the item does, and returns when it closes.

@@ -100,12 +100,12 @@ func newMenuBarNative() menuBarNative { return unavailableMenuBar{} }
 func (unavailableMenuBar) Start() error {
 	return errors.New("menu bar status item requires macOS with cgo enabled")
 }
-func (unavailableMenuBar) Stop()                      {}
-func (unavailableMenuBar) SetMenu([]menuEntry)        {}
-func (unavailableMenuBar) SetState(menuBarState)      {}
-func (unavailableMenuBar) Take() (menuBarClick, bool) { return menuBarClick{}, false }
-func (unavailableMenuBar) ClickButton()               {}
-func (unavailableMenuBar) TakeRemoved() bool          { return false }
+func (unavailableMenuBar) Stop()                                             {}
+func (unavailableMenuBar) SetMenu([]menuEntry)                               {}
+func (unavailableMenuBar) Take() (menuBarClick, bool)                        { return menuBarClick{}, false }
+func (unavailableMenuBar) ClickButton()                                      {}
+func (unavailableMenuBar) TakeRemoved() bool                                 { return false }
+func (unavailableMenuBar) SetPresenter(func(menuOpenInput) menuPresentation) {}
 
 // openFileWithDefaultApp needs the native open; without it a relaunch cannot open
 // the configuration file.
