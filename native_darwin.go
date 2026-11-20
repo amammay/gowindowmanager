@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 )
@@ -30,14 +31,61 @@ func displays() ([]Display, int, error) {
 		return nil, 0, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
 	ds := make([]Display, n)
+	screenFrames := make([]Rect, n)
 	for i := range ds {
 		ds[i] = Display{
 			Frame:    Rect{float64(frames[i].x), float64(frames[i].y), float64(frames[i].w), float64(frames[i].h)},
 			Visible:  Rect{float64(visible[i].x), float64(visible[i].y), float64(visible[i].w), float64(visible[i].h)},
 			TopInset: float64(topInsets[i]),
 		}
+		screenFrames[i] = ds[i].Frame
+	}
+	// NSScreen.visibleFrame can be stale after the Dock moves or hides, so it is
+	// corrected from the Dock's live frame, as upstream DockUtil does. A failed
+	// read leaves the reported frames alone.
+	dockFrame, dockAvailable, dockAutoHide := dockInfoCached()
+	var dock *Rect
+	if dockAvailable {
+		dock = &dockFrame
+	}
+	for i := range ds {
+		ds[i].Visible = correctedDisplayVisible(ds[i].Frame, ds[i].Visible, screenFrames, dock, dockAutoHide)
 	}
 	return ds, int(primary), nil
+}
+
+// dockInfo reads the Dock's live list frame and whether it hides automatically.
+func dockInfo() (Rect, bool, bool) {
+	var frame C.RGRect
+	var available, autoHide C.bool
+	C.rg_dock_info(&frame, &available, &autoHide)
+	return rectFromNative(frame), bool(available), bool(autoHide)
+}
+
+// dockInfoCacheTTL bounds how often displays() asks the Dock, which the listener
+// samples every 250 ms for Todo reflows. A stale entry can only delay a Dock move
+// by that long, and each read itself is bounded by the native 0.1 s timeout.
+const dockInfoCacheTTL = time.Second
+
+var dockInfoCache struct {
+	mu        sync.Mutex
+	at        time.Time
+	frame     Rect
+	available bool
+	autoHide  bool
+}
+
+// dockInfoCached returns dockInfo, reusing a read younger than dockInfoCacheTTL.
+func dockInfoCached() (Rect, bool, bool) {
+	dockInfoCache.mu.Lock()
+	defer dockInfoCache.mu.Unlock()
+	if !dockInfoCache.at.IsZero() && time.Since(dockInfoCache.at) < dockInfoCacheTTL {
+		return dockInfoCache.frame, dockInfoCache.available, dockInfoCache.autoHide
+	}
+	frame, available, autoHide := dockInfo()
+	dockInfoCache.at = time.Now()
+	dockInfoCache.frame, dockInfoCache.available, dockInfoCache.autoHide = frame, available, autoHide
+	return frame, available, autoHide
 }
 
 // cursorLocation returns the mouse position in the coordinate space of the
