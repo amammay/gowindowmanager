@@ -2,7 +2,7 @@
 
 This is an opt-in manual matrix for macOS Accessibility and Carbon behavior. It is deliberately separate from CI: routine tests use fake windows/displays and never move a real window or register a real global shortcut.
 
-**Current status: every live case below is PENDING.** No native case has been run for this baseline. A passing fake-backend test confirms only the simulated behavior, not the macOS Accessibility or Carbon result.
+**Current status: the automated cases passed on 2026-11-20; the manual cases are still PENDING.** The opt-in suite below ran on commit `7a3f3ed` (macOS 27.2.1, build 26B131, Mac16,11, TextEdit 1.21, one 2560x1440 display with visible 2560x1329 at 0,30): cases 1 (five one-shot placements), 2 (listener repeat cycle, Return and Right), 3 (restore), 5 (animation intermediate frames), 6 (URL delivery) and 8 (single instance) passed, each within the 2-point tolerance; cases 4 (Calculator, `--include-apps` only) and 7 (cooperative neighbour resize) were skipped by their own guards. AX-02 through AX-04, HK-01 and AN-01 through AN-03 have not been run. A passing fake-backend test confirms only the simulated behavior, not the macOS Accessibility or Carbon result.
 
 ## Record the test environment
 
@@ -67,7 +67,7 @@ Record one result row per case; use separate rows for different machines, app ve
 
 | Case | Status | Date | Commit / macOS build | Observed output, frame, and evidence |
 | --- | --- | --- | --- | --- |
-| AX-01 | PENDING |  |  |  |
+| AX-01 | PASS | 2026-11-20 | `7a3f3ed` / 27.2.1 (26B131) | Automated by `scripts/native_smoke.sh` case 1 on TextEdit 1.21: `left-half` requested 0,30,1280,1329 and observed 0,30,1280,1328; `right-half` 1280,30,1280,1329 → 1280,30,1280,1328; `maximize` 0,30,2560,1329 → 0,30,2560,1328; `top-left` 0,30,1280,664.5 → 0,30,1280,664; `center` 1030,494.5,500,400 → 1030,495,500,400. All within 2 points, exit 0, no output. Listener repeat, restore, URL delivery, animation and single-instance cases also passed in the same run. |
 | AX-02 | PENDING |  |  |  |
 | AX-03 | PENDING |  |  |  |
 | AX-04 | PENDING |  |  |  |
@@ -81,7 +81,7 @@ Use a temporary versioned listener config with `experimentalWindowAnimations` en
 - **AN-02 Mouse-down cancellation.** Trigger left-half and press and hold the mouse button on the title bar while the window is moving. Verify the frame stops changing while held. Repeat as needed to catch the motion, then release and restore the window.
 - **AN-03 Constrained settlement.** Repeat on a resizable window whose minimum width exceeds half of the test display. Record the achieved frame after the first action, then run right-half and restore. Verify restore returns to the original frame after the constrained action and the follow-up action.
 
-Record each result using the fields above. All three cases are pending.
+Record each result using the fields above. All three cases are pending. Case 5 of the automated suite covers the animated left-half move and animated restore (41 samples, 2 distinct intermediate frames, requested 0,30,1280,1329 observed 0,31,1280,1327, and restore to 100,130,500,400 exactly); rapid retargeting, mouse-down cancellation and constrained settlement are still manual.
 
 ## Opt-in native smoke suite
 
@@ -137,6 +137,14 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 
 Case 8 runs its listener without `--config`. With a config and no menu bar, the relaunch would open the config file in the default application, which would open a window the script did not create.
 
+### Recorded runs
+
+| Date | Commit / macOS build | Passed | Skipped | Results file |
+| --- | --- | --- | --- | --- |
+| 2026-11-20 | `7a3f3ed` / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8 | 4 (needs `--include-apps`), 7 (other windows on the primary display) | `native-smoke-20261120-084151.md` |
+
+Details from that run: case 2 repeated Left to widths 1280, 1706.67 and 853.33 before Return maximized; case 3 restored 100,130,500,400 exactly; case 5 sampled 41 frames with 2 distinct intermediate frames and settled at 0,31,1280,1327 with an exact restore; case 6 delivered both URL actions to the listener pid; case 8 had the second `listen` exit 0 with `asked the running listener (pid N)`, the lock naming the holder, and the lock released after the holder exited.
+
 ### Results file
 
 Each run writes `native-smoke-<timestamp>.md` into the output directory, in the record format at the top of this document: environment fields, a status table (PASS, FAIL, SKIP, BLOCKED per case), per-case details with the requested and observed frames and the CLI output, and a list of the manual cases marked MANUAL or PENDING. The script exits 1 when any case is FAIL or BLOCKED.
@@ -145,4 +153,4 @@ Attach the results file to the release checklist for each release candidate, and
 
 ## Confirmed automated coverage
 
-The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 through AX-04 and HK-01 remain pending until their live outcomes are recorded above; passing fake checks must not be copied into the native result fields.
+The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 is recorded above from the automated suite's 2026-11-20 run; AX-02 through AX-04 and HK-01 remain pending until their live outcomes are recorded above, and passing fake checks must not be copied into the native result fields.
