@@ -310,12 +310,13 @@ int rg_preferred_languages(char *out, int outLen);
 // rg_status_set_menu replaces the menu with a flat list of entries: an item, a
 // separator, or a submenuBegin that the next submenuEnd closes. An item carries its
 // tag, title, hidden flag, and key equivalent with NSEvent modifier mask, which the
-// menu shows only while the shortcuts are not paused (see rg_status_set_state).
-// rg_status_set_state pushes what the menu shows: disabledApps is the bundle
-// identifiers one per line, and the flags are todo, todoMode and hasConfig (the
-// Ignore and Use items need a configuration file to write), combinedDisplay (hides
-// the display moves with the screen count), showKeyEquivalents, and launchAtLogin
-// (checks the Launch at Login item). rg_status_take
+// menu shows only while the shortcuts are not paused.
+// rg_status_present is the Go decision the menu applies when it opens (see
+// presentMenu). The native side passes what only opening can tell — whether the
+// frontmost application has a focused window and which one, the frontmost
+// application and its display name, and the screen count — and Go writes the
+// action-item flags and the fixed root items into items, returning how many it
+// wrote. rg_status_take
 // returns 1 and the oldest clicked item's tag and bundle identifier (the application
 // the menu named when it opened), or 0 when no click is queued. Every call runs on
 // the main thread.
@@ -332,10 +333,27 @@ typedef struct {
     const char *keyEquivalent;
     unsigned long long modifierMask;
 } RGMenuEntry;
+// RGMenuPresentationItem is one fixed root item as the opened menu shows it. state
+// is -1 to keep the item's check state, 0 for off and 1 for on. title and bundleID
+// apply when their has* flag is set, and windowID is the window a selectable Todo
+// window item names. rg_status_present's bundleID and appName are char * rather
+// than const char * to match the cgo export signature that the Go side generates.
+#define RG_MENU_PRESENTATION_TEXT_LEN 512
+typedef struct {
+    int tag;
+    bool hidden;
+    bool enabled;
+    int state;
+    bool hasTitle;
+    char title[RG_MENU_PRESENTATION_TEXT_LEN];
+    bool hasBundleID;
+    char bundleID[RG_MENU_PRESENTATION_TEXT_LEN];
+    uint32_t windowID;
+} RGMenuPresentationItem;
 int rg_status_start(char *err, int errlen);
 void rg_status_stop(void);
 void rg_status_set_menu(const RGMenuEntry *entries, int count);
-void rg_status_set_state(const char *disabledApps, bool todoEnabled, bool todoMode, const char *todoApplication, uint32_t todoWindowID, bool hasConfig, bool combinedDisplay, bool showKeyEquivalents, bool launchAtLogin);
+int rg_status_present(bool root, bool focused, uint32_t focusedWindowID, char *bundleID, bool bundleIDAvailable, char *appName, int screenCount, RGMenuPresentationItem *items, int itemCap, bool *actionEnabled, bool *hideDisplayMoves, bool *showKeyEquivalents);
 int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID);
 // rg_status_click performs the status button's click, which opens the menu the
 // way a click on the item does, and returns when the menu closes; its clicks are
