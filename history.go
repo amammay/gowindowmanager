@@ -385,42 +385,18 @@ func (s *actionSession) minimumWindowFractions() (float64, float64) {
 	return minimumWindowFraction(s.minimumWindowWidth), minimumWindowFraction(s.minimumWindowHeight)
 }
 
-// placeOnDisplay is placeOn with this session's configured almost-maximize
-// fractions (zero fields select the 0.9 defaults), its configured shrink
-// minimums for halve-* actions and its configured split ratios.
+// placeOnDisplay places any single-window action on one display's usable frame.
+// It is placeOn with this session's configured almost-maximize fractions (zero
+// fields select the 0.9 defaults), its configured shrink minimums for halve-*
+// actions, its configured split ratios, its resize steps with the curtain and
+// minimum rules, its centered-directional-move policy and its configured specified
+// size. A display-transfer replay uses it so the replayed action places exactly as
+// a fresh press on that display would.
 func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) Rect {
-	if d.kind == kindAlmostMax {
+	switch d.kind {
+	case kindAlmostMax:
 		return almostMaximizeRect(visible, s.almostMaximizeWidth, s.almostMaximizeHeight)
-	}
-	if d.kind == kindHalfDouble {
-		minW, minH := s.minimumWindowFractions()
-		return halfDoublePlacementWithMinimums(frame, visible, d.Name, minW, minH)
-	}
-	return placeOnSplit(frame, visible, d, s.splitFor(visible))
-}
-
-// staticPlacement computes the target for an ordinary placement. The
-// specified action uses this session's configured size, almost-maximize
-// uses its configured fractions, and the larger/smaller resize actions use
-// the configured resize steps; zero or non-positive fields (sessions built
-// without settings) fall back to the defaults. The shrinking resize and
-// halve-* actions reject results below the configured minimum fractions.
-// double-* actions are unaffected by the minimums, and halve/double actions
-// are unaffected by the resize steps. The curtainChangeSize and
-// smallerShrinksMaximizedHeight settings control edge pinning for the resize
-// actions in the same way. The move-* actions use the centeredDirectionalMove
-// setting.
-func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
-	d, ok := LookupAction(action)
-	if ok && (d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex) {
-		if target, _, moved := s.displayMoveTarget(d, frame, ds, primary, false); moved {
-			return target, nil
-		}
-	}
-	if ok && d.kind == kindAlmostMax {
-		return almostMaximizeRect(s.selectedVisibleFrame(frame, ds, primary), s.almostMaximizeWidth, s.almostMaximizeHeight), nil
-	}
-	if ok && d.kind == kindResize {
+	case kindResize:
 		sizeStep, widthStep := s.sizeOffset, s.widthStepSize
 		if sizeStep <= 0 {
 			sizeStep = resizeStep
@@ -429,18 +405,51 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 			widthStep = resizeWidthStep
 		}
 		minW, minH := s.minimumWindowFractions()
-		return resizePlacementWithCurtain(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, sizeStep, widthStep, minW, minH, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight), nil
-	}
-	if ok && d.kind == kindHalfDouble {
+		return resizePlacementWithCurtain(frame, visible, d.Name, sizeStep, widthStep, minW, minH, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight)
+	case kindHalfDouble:
 		minW, minH := s.minimumWindowFractions()
-		return halfDoublePlacementWithMinimums(frame, s.selectedVisibleFrame(frame, ds, primary), d.Name, minW, minH), nil
-	}
-	if ok && d.kind == kindMove {
-		bounds := s.selectedVisibleFrame(frame, ds, primary)
+		return halfDoublePlacementWithMinimums(frame, visible, d.Name, minW, minH)
+	case kindMove:
 		if s.resizeOnDirectionalMove {
-			return moveWindowResized(frame, bounds, d.direction, .5, !s.uncenteredDirectionalMove), nil
+			return moveWindowResized(frame, visible, d.direction, .5, !s.uncenteredDirectionalMove)
 		}
-		return moveWindowWithCentering(frame, bounds, d.direction, !s.uncenteredDirectionalMove), nil
+		return moveWindowWithCentering(frame, visible, d.direction, !s.uncenteredDirectionalMove)
+	case kindSpecified:
+		defaults := DefaultSettings()
+		width, height := s.specifiedWidth, s.specifiedHeight
+		if width <= 0 {
+			width = defaults.SpecifiedWidth
+		}
+		if height <= 0 {
+			height = defaults.SpecifiedHeight
+		}
+		return specifiedRect(visible, width, height)
+	}
+	return placeOnSplit(frame, visible, d, s.splitFor(visible))
+}
+
+// staticPlacement computes the target for an ordinary placement. Destination-
+// independent actions (almost-maximize, resize, halve/double, move-* and
+// specified) go through placeOnDisplay on the window's current display, so a
+// display-transfer replay of the same action computes the same frame. The
+// specified action uses this session's configured size, almost-maximize uses its
+// configured fractions, and the larger/smaller resize actions use the configured
+// resize steps; zero or non-positive fields (sessions built without settings) fall
+// back to the defaults. The shrinking resize and halve-* actions reject results
+// below the configured minimum fractions. double-* actions are unaffected by the
+// minimums, and halve/double actions are unaffected by the resize steps. The
+// curtainChangeSize and smallerShrinksMaximizedHeight settings control edge
+// pinning for the resize actions in the same way. The move-* actions use the
+// centeredDirectionalMove setting.
+func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, action string) (Rect, error) {
+	d, ok := LookupAction(action)
+	if ok && (d.kind == kindDisplayNext || d.kind == kindDisplayPrev || d.kind == kindDisplayIndex) {
+		if target, _, moved := s.displayMoveTarget(d, frame, ds, primary, false); moved {
+			return target, nil
+		}
+	}
+	if ok && (d.kind == kindAlmostMax || d.kind == kindResize || d.kind == kindHalfDouble || d.kind == kindMove || d.kind == kindSpecified) {
+		return s.placeOnDisplay(frame, s.selectedVisibleFrame(frame, ds, primary), d), nil
 	}
 	if ok && s.halvesPreserveOtherAxisSize && isHalf(d.Name) {
 		visible := s.selectedVisibleFrame(frame, ds, primary)
@@ -448,18 +457,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 			return target, nil
 		}
 	}
-	if !ok || d.kind != kindSpecified {
-		return placementWithCurrentDisplaySplit(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX, s.displayTolerance(), s.splitFor)
-	}
-	defaults := DefaultSettings()
-	width, height := s.specifiedWidth, s.specifiedHeight
-	if width <= 0 {
-		width = defaults.SpecifiedWidth
-	}
-	if height <= 0 {
-		height = defaults.SpecifiedHeight
-	}
-	return specifiedRect(s.selectedVisibleFrame(frame, ds, primary), width, height), nil
+	return placementWithCurrentDisplaySplit(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX, s.displayTolerance(), s.splitFor)
 }
 
 // placementDisplays returns the displays a placement acts on: ds with the
