@@ -160,6 +160,46 @@ func actionAllowedToExtendOutsideScreen(action string) bool {
 	return false
 }
 
+// windowTraits are the Accessibility traits that choose the fixed-size mover: a
+// window that cannot be resized, and a system dialog.
+type windowTraits struct {
+	resizable    bool
+	systemDialog bool
+}
+
+// windowTraitsSource is a window whose traits can be read before writing, as
+// upstream reads them when it picks the mover chain. A window without it takes the
+// standard chain.
+type windowTraitsSource interface {
+	WindowTraits() windowTraits
+}
+
+// fixedSizeTarget returns the frame upstream's FixedSizeWindowMover writes for a
+// window that cannot resize or is a system dialog, and reports whether that mover
+// applies. It keeps the window's size, aligns the window inside the gapped target
+// zone by the moveFixedSizeToEdge mode, and then clamps it into the visible frame
+// when it fits, so the write never asks for a size the application refuses.
+//
+// willResize follows upstream: the action resizes, or the gapped target differs in
+// size from the window. A system dialog takes the fixed-size mover even when it is
+// resizable.
+func (s *actionSession) fixedSizeTarget(w historyWindow, action string, initial, target, frame Rect, ds []Display, primary int) (Rect, bool) {
+	source, ok := w.(windowTraitsSource)
+	if !ok || len(ds) == 0 {
+		return target, false
+	}
+	traits := source.WindowTraits()
+	willResize := actionResizes(action, s.resizeOnDirectionalMove) ||
+		target.Width != frame.Width || target.Height != frame.Height
+	if (!traits.resizable && willResize) || traits.systemDialog {
+		bounds := ds[BestDisplay(initial, ds, primary)].Visible
+		placed := Rect{X: target.X, Y: target.Y, Width: frame.Width, Height: frame.Height}
+		return alignConstrainedFrame(placed, target, initial, bounds, s.moveFixedSizeToEdge, max(s.gapSize, 0),
+			!actionAllowedToExtendOutsideScreen(action)), true
+	}
+	return target, false
+}
+
 // realignConstrained repositions a window whose resizing write the application
 // constrained, so that it stays aligned to the screen edges its target shares.
 // writeErr is the error from the write of zone, the gapped target, and initial
