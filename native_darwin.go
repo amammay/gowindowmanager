@@ -219,6 +219,14 @@ func (w *focusedWindow) traits() coopWindowTraits {
 	return nativeWindowTraits(t)
 }
 
+// WindowTraits reports the traits the fixed-size mover reads before a write, as
+// upstream reads isResizable() and isSystemDialog when it picks the mover chain. A
+// failed read counts the window as resizable and not a dialog.
+func (w *focusedWindow) WindowTraits() windowTraits {
+	t := w.traits()
+	return windowTraits{resizable: t.resizable, systemDialog: t.systemDialog}
+}
+
 func nativeWindowTraits(t C.RGWindowTraits) coopWindowTraits {
 	out := coopWindowTraits{resizable: bool(t.resizable), systemDialog: bool(t.systemDialog)}
 	if bool(t.hasMinimumSize) {

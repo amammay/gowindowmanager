@@ -100,6 +100,9 @@ func (w *animTestWindow) animationRaw() winAnimWindowRaw {
 func (w *animTestWindow) traits() coopWindowTraits {
 	return coopWindowTraits{resizable: !w.fixedSize}
 }
+func (w *animTestWindow) WindowTraits() windowTraits {
+	return windowTraits{resizable: !w.fixedSize}
+}
 func (w *animTestWindow) Apply(r Rect) error {
 	w.applyCalls++
 	w.ax.frame = r

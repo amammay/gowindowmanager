@@ -1018,6 +1018,13 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			s.postProcessSizeWarning(resizes, requested, actual, ds, primary)
 		}
 	}
+	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
+	// mover: it keeps its size, is aligned inside the requested zone, and is never
+	// animated. A cooperative move plans its own frames, so it is left alone.
+	fixedSize := false
+	if !coop.planned() && action != "restore" && !repeatedRestore {
+		target, fixedSize = s.fixedSizeTarget(w, action, initial, target, frame, ds, primary)
+	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
 	if coop.planned() {
@@ -1026,7 +1033,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		}
 		target, applyErr = coop.run()
 		achieved = target
-	} else if s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement, onCancelled) {
+	} else if !fixedSize && s.animatedMove(w, action, source, initial, target, frame, ds, primary, onSettlement, onCancelled) {
 		// The animator records the achieved frame and handles the notice on settlement.
 		animated = true
 	} else {
