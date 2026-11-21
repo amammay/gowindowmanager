@@ -39,7 +39,7 @@ int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_l
 // The whole write runs inside one AXEnhancedUserInterface adjustment of the
 // window's application: a true read is written false first, and it is written
 // true again afterwards when restoreEnhancedUI is set (see rgEnhancedUIBegin).
-int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect *actual, char *err, int errlen);
+int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, bool sizeFirst, RGRect *actual, char *err, int errlen);
 void rg_focused_close(void *handle);
 bool rg_focused_equal(void *a, void *b);
 int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char *err, int errlen);
