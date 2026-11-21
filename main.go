@@ -216,22 +216,27 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 	if overlapOffsetApplies(action) {
 		target = session.overlapOffsetTarget(window, target, ds, primary)
 	}
-	write := window.Apply
 	if outcome != nil {
 		outcome.RequestedFrame = placementFrameFrom(target)
-		_, verifiesFrame := window.(achievedWriter)
-		write = func(frame Rect) error {
-			achieved, err := writeAchievedFrame(window, frame)
+	}
+	// The first write takes the order upstream's ImmediateFrameOrder picks from the
+	// window's frame before the write. A realigned retry keeps size first.
+	sizeFirst := session.immediateWriteSizeFirst(action, before, target, ds, primary)
+	write := func(frame Rect, sizeFirst bool) error {
+		achieved, err := writeAchievedFrameOrdered(window, frame, sizeFirst)
+		if outcome != nil {
+			_, verifiesFrame := window.(achievedWriter)
 			outcome.ObservedFrame = nil
 			if verifiesFrame && err == nil {
 				outcome.ObservedFrame = placementFrameFrom(achieved)
 			}
 			outcome.recordConstraint(err)
-			return err
 		}
+		return err
 	}
-	if err := write(target); err != nil {
-		realigned, realignErr := session.realignConstrained(write, err, action, initial, target, ds, primary)
+	if err := write(target, sizeFirst); err != nil {
+		realignWrite := func(frame Rect) error { return write(frame, true) }
+		realigned, realignErr := session.realignConstrained(realignWrite, err, action, initial, target, ds, primary)
 		if realignErr != nil {
 			return realignErr
 		}

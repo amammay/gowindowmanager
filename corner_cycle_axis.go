@@ -14,8 +14,8 @@ const (
 // WindowCalculation/RepeatedExecutionsCalculation.swift to top-left origin
 // coordinates at the default even split. See cornerCycleAxisPlacementSplit.
 //
-// Not implemented: selectedCycleSizes and cooperative corner resize; callers
-// pass the fixed 1/2, 2/3 and 1/3 fractions.
+// Callers pass the fraction from the selected cycle sizes; the cooperative
+// cycle (cooperative_cycle.go) passes its own.
 func cornerCycleAxisPlacement(bounds Rect, action string, fraction float64, axis int) Rect {
 	return cornerCycleAxisPlacementSplit(bounds, action, fraction, axis, defaultSideSplit)
 }

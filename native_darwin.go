@@ -342,16 +342,22 @@ func (w *focusedWindow) Apply(target Rect) error { _, err := w.ApplyAchieved(tar
 // after the write. A write the application constrained returns that frame in a
 // *constrainedPlacementError.
 func (w *focusedWindow) ApplyAchieved(target Rect) (Rect, error) {
-	achieved, err := applyNativeWindow(w.handle, w.processID, target)
+	return w.ApplyAchievedOrdered(target, true)
+}
+
+// ApplyAchievedOrdered is ApplyAchieved with the write order chosen by the caller:
+// sizeFirst resizes before moving, and otherwise the window moves before it resizes.
+func (w *focusedWindow) ApplyAchievedOrdered(target Rect, sizeFirst bool) (Rect, error) {
+	achieved, err := applyNativeWindow(w.handle, w.processID, target, sizeFirst)
 	runtime.KeepAlive(w)
 	return achieved, err
 }
 
-func applyNativeWindow(handle unsafe.Pointer, processID int, target Rect) (Rect, error) {
+func applyNativeWindow(handle unsafe.Pointer, processID int, target Rect, sizeFirst bool) (Rect, error) {
 	c := C.RGRect{x: C.double(target.X), y: C.double(target.Y), w: C.double(target.Width), h: C.double(target.Height)}
 	var actual C.RGRect
 	var buf [512]C.char
-	rc := C.rg_focused_apply(handle, c, C.bool(enhancedUIRestoreFor(processID)), &actual, &buf[0], C.int(len(buf)))
+	rc := C.rg_focused_apply(handle, c, C.bool(enhancedUIRestoreFor(processID)), C.bool(sizeFirst), &actual, &buf[0], C.int(len(buf)))
 	achieved := Rect{float64(actual.x), float64(actual.y), float64(actual.w), float64(actual.h)}
 	switch rc {
 	case 0:
@@ -1619,7 +1625,7 @@ func (r *darwinWindowRaw) beginAdjustment() func() {
 }
 
 func (r *darwinWindowRaw) applyAchieved(target Rect) (Rect, error) {
-	achieved, err := applyNativeWindow(r.handle, r.processID, target)
+	achieved, err := applyNativeWindow(r.handle, r.processID, target, true)
 	runtime.KeepAlive(r)
 	return achieved, err
 }

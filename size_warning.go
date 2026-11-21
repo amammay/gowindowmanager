@@ -56,6 +56,21 @@ type achievedWriter interface {
 	ApplyAchieved(Rect) (Rect, error)
 }
 
+// orderedAchievedWriter is an achievedWriter that also chooses the write order: size
+// first, or position first. Upstream's ImmediateFrameOrder picks it per write.
+type orderedAchievedWriter interface {
+	ApplyAchievedOrdered(target Rect, sizeFirst bool) (Rect, error)
+}
+
+// writeAchievedFrameOrdered writes target to w in the chosen order and returns the
+// frame the window reached. A window without an ordered write takes writeAchievedFrame.
+func writeAchievedFrameOrdered(w historyWindow, target Rect, sizeFirst bool) (Rect, error) {
+	if ow, ok := w.(orderedAchievedWriter); ok {
+		return ow.ApplyAchievedOrdered(target, sizeFirst)
+	}
+	return writeAchievedFrame(w, target)
+}
+
 // writeAchievedFrame writes target to w and returns the frame the window reached. A
 // window without a read-back reports target on success, and the constrained
 // error's frame when the application constrained the write.

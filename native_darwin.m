@@ -238,7 +238,7 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
     }
 }
 
-int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect *actualOut, char *err, int errlen) {
+int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, bool sizeFirst, RGRect *actualOut, char *err, int errlen) {
     @autoreleasepool {
         AXUIElementRef win=(__bridge AXUIElementRef)handle;
         NSRect wanted=NSMakeRect(target.x,target.y,target.w,target.h);
@@ -248,9 +248,18 @@ int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, RGRect
         rgEnhancedUIScope enhanced;
         rgEnhancedUIBegin(win, restoreEnhancedUI, &enhanced);
         for (int attempt=0; attempt<2; attempt++) {
-            e1=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
-            e2=put(win,kAXPositionAttribute,kAXValueCGPointType,&p);
-            e3=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+            // Size first, position, size: upstream's sizeFirst order. Position first, size: upstream's
+            // other order, which leaves a window that is already on screen from overflowing while it moves.
+            // The position-first order makes two writes, so e3 repeats e2.
+            if (sizeFirst) {
+                e1=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+                e2=put(win,kAXPositionAttribute,kAXValueCGPointType,&p);
+                e3=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+            } else {
+                e1=put(win,kAXPositionAttribute,kAXValueCGPointType,&p);
+                e2=put(win,kAXSizeAttribute,kAXValueCGSizeType,&s);
+                e3=e2;
+            }
             readable=readRect(win,&actual);
             if (readable && fabs(NSMinX(actual)-NSMinX(wanted))<=2 && fabs(NSMinY(actual)-NSMinY(wanted))<=2 && fabs(actual.size.width-wanted.size.width)<=2 && fabs(actual.size.height-wanted.size.height)<=2) break;
         }

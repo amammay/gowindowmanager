@@ -1036,7 +1036,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		animated = true
 	} else {
 		s.cancelAnimationFor(w)
-		achieved, applyErr = writeAchievedFrame(w, target)
+		achieved, applyErr = writeAchievedFrameOrdered(w, target, s.immediateWriteSizeFirst(action, frame, target, ds, primary))
 		if outcome != nil {
 			outcome.recordConstraint(applyErr)
 			if _, verifies := w.(achievedWriter); verifies && applyErr == nil {
