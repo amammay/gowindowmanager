@@ -889,6 +889,17 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 				lastSub = "two-end"
 			}
 			target, resultingPositionAction = thirdFourthPlacement(action, state.lastAction, lastSub, idx >= 0 && sameFrame(frame, state.lastFrame), frame, bounds)
+		} else if (s.subsequentExecutionMode == SubsequentAcrossMonitor || s.subsequentExecutionMode == SubsequentAcrossAndResize) && repeated && len(ds) > 1 && (action == "move-left" || action == "move-right") {
+			// As upstream MoveLeftRightCalculation, a repeated move traverses to the
+			// adjacent display, wrapping at the ends, and runs the opposite move there
+			// as a first placement. The recorded opposite action makes the next press a first move.
+			destIndex, opposite := planAcrossMove(ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX)
+			ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
+			resultingAction = opposite
+			target = s.placeOnDisplay(frame, ordered[destIndex].Visible, mustAction(opposite))
+			state.moveCycleIndex = firstCycleSizeIndex(fractions)
+			state.preMaxValid = false
+			state.halfCycleIndex = 0
 		} else if s.resizeOnDirectionalMove && d.kind == kindMove {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			fraction := .5
@@ -1268,6 +1279,33 @@ func planAcrossHalf(window Rect, displays []Display, currentIndex int, action st
 		return placeOnSplit(window, ordered[current].Visible, mustAction(action), env.split(ordered[current].Visible)), action
 	}
 	return window, action
+}
+
+// planAcrossMove plans a repeated move-left or move-right across the displays,
+// as upstream MoveLeftRightCalculation does. currentIndex is the window's display
+// as an index into displays. It returns the destination as an index into
+// OrderedDisplaysByX(displays, ordering), which wraps at both ends, and the
+// opposite move the window records on that display. move-left goes to the
+// previous display and records move-right; move-right goes to the next display
+// and records move-left.
+func planAcrossMove(displays []Display, currentIndex int, action string, ordering int) (int, string) {
+	ordered := OrderedDisplaysByX(displays, ordering)
+	if len(ordered) == 0 {
+		return 0, oppositeMove(action)
+	}
+	current := orderedDisplayIndex(displays, ordered, currentIndex)
+	if action == "move-left" {
+		return (current - 1 + len(ordered)) % len(ordered), "move-right"
+	}
+	return (current + 1) % len(ordered), "move-left"
+}
+
+// oppositeMove is the move that undoes a directional move across displays.
+func oppositeMove(action string) string {
+	if action == "move-left" {
+		return "move-right"
+	}
+	return "move-left"
 }
 
 func mustAction(name string) ActionDefinition { d, _ := LookupAction(name); return d }
