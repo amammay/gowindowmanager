@@ -337,11 +337,11 @@ func TestSplitHalvesPreserveDockedPlacementUsesRatio(t *testing.T) {
 	visible := Rect{0, 0, 1001, 1001}
 	r := sideSplit{horizontal: .6, vertical: .3}
 	// A window docked left at 600 wide (the configured split) takes the top 300 when top-half runs.
-	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 600, 1001}, visible, "top-half", false, r); !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left" {
+	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 600, 1001}, visible, "top-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left" {
 		t.Errorf("top-half preserving left docked = %+v, %q, %v; want {0 0 600 300} top-left", got, action, ok)
 	}
 	// A window docked right at 400 wide takes the bottom 700 when bottom-half runs.
-	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{601, 0, 400, 1001}, visible, "bottom-half", false, r); !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right" {
+	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{601, 0, 400, 1001}, visible, "bottom-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right" {
 		t.Errorf("bottom-half preserving right docked = %+v, %q, %v; want {601 301 400 700} bottom-right", got, action, ok)
 	}
 	// Under the default split, a 600-wide window is not a recognized tiled half, so the action does not preserve.
@@ -350,14 +350,15 @@ func TestSplitHalvesPreserveDockedPlacementUsesRatio(t *testing.T) {
 	}
 }
 
-func TestSplitHalvesPreserveCycleReturnsToRatioBase(t *testing.T) {
+func TestSplitHalvesPreserveCycleRestartsAtHalfFromUnselectedSplit(t *testing.T) {
 	visible := Rect{0, 0, 1001, 1001}
 	r := sideSplit{horizontal: .6, vertical: .3}
 	window := Rect{0, 0, 600, 300}
-	// Heights step base 300 -> 2/3 (667) -> 1/3 (333) -> base 300 when the repeat resizes.
-	want := []float64{667, 333, 300}
+	// A 300-high split is not a selected cycle size, so the first repeat restarts at 1/2.
+	// Then heights step 1/2 (500) -> 2/3 (667) -> 1/3 (333) -> 1/2 when the repeat resizes.
+	want := []float64{500, 667, 333, 500}
 	for i, height := range want {
-		got, _, ok := halvesPreserveOtherAxisRectSplit(window, visible, "top-half", true, r)
+		got, _, ok := halvesPreserveOtherAxisRectSplit(window, visible, "top-half", halvesPreserveOptions{resizes: true, split: r, cycleSizes: cycleSizeFractions(defaultCycleSizeBits)})
 		if !ok || got.Height != height || got.Width != 600 {
 			t.Fatalf("cycle step %d = %+v, %v; want height %v and width 600", i+1, got, ok, height)
 		}
@@ -369,7 +370,7 @@ func TestSplitHalvesPreserveRecognizesConfiguredSplitOnly(t *testing.T) {
 	visible := Rect{0, 0, 1001, 1001}
 	// Window docked left at 40% (the complement of the 60% split) is recognized by the complement.
 	r := sideSplit{horizontal: .6, vertical: .5}
-	if got, _, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 400, 1001}, visible, "top-half", false, r); !ok || got != (Rect{0, 0, 400, 500}) {
+	if got, _, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 400, 1001}, visible, "top-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{0, 0, 400, 500}) {
 		t.Errorf("complement-docked window = %+v, %v; want {0 0 400 500}", got, ok)
 	}
 }

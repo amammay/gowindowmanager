@@ -453,7 +453,7 @@ func (s *actionSession) staticPlacement(frame Rect, ds []Display, primary int, a
 	}
 	if ok && s.halvesPreserveOtherAxisSize && isHalf(d.Name) {
 		visible := s.selectedVisibleFrame(frame, ds, primary)
-		if target, _, preserved := halvesPreserveOtherAxisRectSplit(frame, visible, d.Name, subsequentModeResizes(s.subsequentExecutionMode), s.splitFor(visible)); preserved {
+		if target, _, preserved := halvesPreserveOtherAxisRectSplit(frame, visible, d.Name, s.halvesPreserveSettings(visible)); preserved {
 			return target, nil
 		}
 	}
@@ -722,7 +722,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	var preserveTarget Rect
 	preserveAction, preserveOK := "", false
 	if s.halvesPreserveOtherAxisSize && isHalf(action) && len(ds) > 0 {
-		preserveTarget, preserveAction, preserveOK = halvesPreserveOtherAxisRectSplit(frame, s.selectedVisibleFrame(frame, ds, primary), action, subsequentModeResizes(s.subsequentExecutionMode), s.splitFor(s.selectedVisibleFrame(frame, ds, primary)))
+		preserveTarget, preserveAction, preserveOK = halvesPreserveOtherAxisRectSplit(frame, s.selectedVisibleFrame(frame, ds, primary), action, s.halvesPreserveSettings(s.selectedVisibleFrame(frame, ds, primary)))
 	}
 	if action == "restore" {
 		if idx < 0 {

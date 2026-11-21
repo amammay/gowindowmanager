@@ -289,3 +289,54 @@ func TestHalvesPreserveOtherAxisSizeOneShotAndSettings(t *testing.T) {
 		t.Fatalf("resize one-shot left-half = %+v, %v; want %+v", got, err, want)
 	}
 }
+
+func TestHalvesPreserveGapAwareRecognitionAndCycleSizes(t *testing.T) {
+	gapVisible := Rect{0, 25, 1000, 775}
+	gapped := func(gap float64, skipTop bool) halvesPreserveOptions {
+		return halvesPreserveOptions{split: defaultSideSplit, gap: gap, skipTop: skipTop, cycleSizes: cycleSizeFractions(defaultCycleSizeBits)}
+	}
+	cycled := func(resizes bool, bits int, split sideSplit) halvesPreserveOptions {
+		return halvesPreserveOptions{resizes: resizes, split: split, cycleSizes: cycleSizeFractions(bits)}
+	}
+	split60 := sideSplit{horizontal: .6, vertical: .5}
+	for _, tc := range []struct {
+		name       string
+		action     string
+		window     Rect
+		visible    Rect
+		opts       halvesPreserveOptions
+		want       Rect
+		wantAction string
+		wantOK     bool
+	}{
+		// Gap-aware recognition: a gapped left half (gap 10, right edge shared) is docked.
+		{"gapped left half docks for top-half", "top-half", Rect{10, 25, 485, 775}, gapVisible, gapped(10, false), Rect{0, 25, 500, 387}, "top-left", true},
+		// Gap-aware recognition with skipTop: a gapped top half (gap 30) whose top edge is flush is docked.
+		{"skipTop gapped top half docks for left-half", "left-half", Rect{0, 25, 1000, 372}, gapVisible, gapped(30, true), Rect{0, 25, 500, 387}, "top-left", true},
+		{"gapped left half docks at gap 30", "top-half", Rect{30, 25, 455, 775}, gapVisible, gapped(30, false), Rect{0, 25, 500, 387}, "top-left", true},
+		// Without gaps the same inset windows are not tiled, and a top gap is not skipped without skipTop.
+		{"gapped left half not recognized at gap 0", "top-half", Rect{30, 25, 455, 775}, gapVisible, gapped(0, false), Rect{}, "", false},
+		{"gapped top half not recognized without skipTop", "left-half", Rect{0, 25, 1000, 372}, gapVisible, gapped(30, false), Rect{}, "", false},
+		// Cycle progression inside a quarter with default sizes: 1/2 -> 2/3 -> 1/3 -> 1/2.
+		{"default 1/2 to 2/3", "left-half", hpTopLeft, hpVisible, cycled(true, defaultCycleSizeBits, defaultSideSplit), Rect{10, 20, 800, 450}, "top-left", true},
+		{"default 2/3 to 1/3", "left-half", Rect{10, 20, 800, 450}, hpVisible, cycled(true, defaultCycleSizeBits, defaultSideSplit), Rect{10, 20, 400, 450}, "top-left", true},
+		{"default 1/3 to 1/2", "left-half", Rect{10, 20, 400, 450}, hpVisible, cycled(true, defaultCycleSizeBits, defaultSideSplit), hpTopLeft, "top-left", true},
+		// All five sizes: 1/2 -> 2/3 -> 3/4 -> 1/4 -> 1/3 -> 1/2.
+		{"all sizes 1/2 to 2/3", "left-half", hpTopLeft, hpVisible, cycled(true, validCycleSizeBits, defaultSideSplit), Rect{10, 20, 800, 450}, "top-left", true},
+		{"all sizes 2/3 to 3/4", "left-half", Rect{10, 20, 800, 450}, hpVisible, cycled(true, validCycleSizeBits, defaultSideSplit), Rect{10, 20, 900, 450}, "top-left", true},
+		{"all sizes 3/4 to 1/4", "left-half", Rect{10, 20, 900, 450}, hpVisible, cycled(true, validCycleSizeBits, defaultSideSplit), Rect{10, 20, 300, 450}, "top-left", true},
+		{"all sizes 1/4 to 1/3", "left-half", Rect{10, 20, 300, 450}, hpVisible, cycled(true, validCycleSizeBits, defaultSideSplit), Rect{10, 20, 400, 450}, "top-left", true},
+		{"all sizes 1/3 to 1/2", "left-half", Rect{10, 20, 400, 450}, hpVisible, cycled(true, validCycleSizeBits, defaultSideSplit), hpTopLeft, "top-left", true},
+		// A 60% split docks at 720 wide, which is not a selected size, so the cycle restarts at 1/2.
+		{"unselected split restarts at first size", "left-half", Rect{10, 20, 720, 450}, hpVisible, cycled(true, defaultCycleSizeBits, split60), hpTopLeft, "top-left", true},
+		// No selected sizes leaves the preserved window as it is.
+		{"no selected sizes stays", "left-half", hpTopLeft, hpVisible, cycled(true, 0, defaultSideSplit), hpTopLeft, "top-left", true},
+		// Non-resizing repeats leave the window unchanged.
+		{"non-resizing repeat stays", "left-half", hpTopLeft, hpVisible, cycled(false, defaultCycleSizeBits, defaultSideSplit), hpTopLeft, "top-left", true},
+	} {
+		got, gotAction, ok := halvesPreserveOtherAxisRectSplit(tc.window, tc.visible, tc.action, tc.opts)
+		if ok != tc.wantOK || got != tc.want || gotAction != tc.wantAction {
+			t.Errorf("%s: got %+v %q ok=%v; want %+v %q ok=%v", tc.name, got, gotAction, ok, tc.want, tc.wantAction, tc.wantOK)
+		}
+	}
+}
