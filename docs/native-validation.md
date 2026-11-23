@@ -89,6 +89,7 @@ AN-01 and AN-03 are automated by case 10 of the suite, on windows the script cre
 | --- | --- | --- |
 | AN-01 | PASS | Helper window 1130,305 300x232. URL `left-half` then `right-half` with no wait settled at 1280,30 1280x1328 (requested 1280,30 1280x1329), 20 samples over 1 s stayed there, and URL `restore` returned 1130,305 300x232 exactly. |
 | AN-03 | PASS | Helper window with a 1536x400 minimum (60% of the width) at 512,255 1536x432. `left-half` (requested 0,30 1280x1329) settled at 0,30 1536x1328, docked left; `right-half` (requested 1280,30 1280x1329) settled at 1024,30 1536x1328, docked right; `restore` returned 512,255 1536x432 exactly. |
+| AN-02 | PENDING | Mouse-down cancellation needs a real held mouse button, so it stays manual. |
  AN-02 (mouse-down cancellation) stays manual, because it needs a real mouse button held on a moving title bar.
 
 ## Opt-in native smoke suite
