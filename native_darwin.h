@@ -43,8 +43,10 @@ int rg_focused_apply(void *handle, RGRect target, bool restoreEnhancedUI, bool s
 void rg_focused_close(void *handle);
 bool rg_focused_equal(void *a, void *b);
 int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char *err, int errlen);
-// Enumerates the eligible windows of every regular, unhidden running application
-// in NSWorkspace order; each application's windows stay in Accessibility order.
+// Enumerates the eligible windows of every application that owns an on-screen window
+// (any layer, desktop elements excluded), except Dock, WindowManager and Notification
+// Center, in front-to-back order of first appearance; each application's windows stay in
+// Accessibility order.
 // An application whose window list is unavailable is skipped. Returns -1 only
 // when Accessibility is not trusted or memory cannot be allocated.
 int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errlen);
@@ -72,8 +74,9 @@ typedef struct { uint32_t id; int pid; RGRect frame; } RGStackWindow;
 // Cooperative corner resize. rg_window_traits reads whether a window's size can be
 // set (true when unknown, as upstream's isResizable), its minimum size from AXMinSize
 // or AXMinimumSize, and whether it is a system dialog. It returns 0 on success and -1
-// for an invalid handle. rg_coop_windows_open enumerates the windows of every regular,
-// unhidden running application that are standard AXWindow elements, not minimized and
+// for an invalid handle. rg_coop_windows_open enumerates the windows of every application
+// that owns an on-screen window, with the same exclusions and order as rg_all_windows_open,
+// that are standard AXWindow elements, not minimized and
 // not full screen, with a readable frame, in the same order as rg_all_windows_open. Each
 // record carries its retained handle, frame, process identifier, CGWindowID (0 when
 // unavailable) and traits. rg_coop_windows_free releases the array only; the handles

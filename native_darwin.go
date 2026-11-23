@@ -194,8 +194,9 @@ func (w *focusedWindow) ApplicationWindows() ([]historyWindow, error) {
 	return windows, nil
 }
 
-// AllWindows enumerates the eligible windows of every regular running
-// application, stably sorted by process ID descending so that each application's
+// AllWindows enumerates the eligible windows of every application that owns an
+// on-screen window, except Dock, WindowManager and Notification Center, as upstream's
+// getAllWindowElements does. The result is stably sorted by process ID descending so that each application's
 // Accessibility order is kept. Applications whose window lists are unavailable
 // are skipped by the native enumeration.
 func (w *focusedWindow) AllWindows() ([]historyWindow, error) {
