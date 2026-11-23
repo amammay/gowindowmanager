@@ -3,8 +3,9 @@
 # native_smoke.sh: opt-in native smoke suite for rectanglego on macOS.
 #
 # It is never run by CI and never by go test. It acts only on TextEdit documents
-# that it creates, and it drives only the listener and one-shot commands it starts
-# itself, with a temporary config and a private HOME for the listener's lock.
+# and the helper window (case 9) that it creates, and it drives only the listener
+# and one-shot commands it starts itself, with a temporary config and a private
+# HOME for the listener's lock.
 # docs/native-validation.md describes the safety rules, the cases and how to read
 # the results file.
 #
@@ -100,6 +101,7 @@ DOC_IDS=()
 OWN_WINDOWS=()
 LISTENER_PIDS=()
 LISTENER_PID=""
+HELPER_PIDS=()
 STOP_FAILED=0
 CASE_ID=""
 CASE_TITLE=""
@@ -126,6 +128,9 @@ on_exit() {
 	trap - EXIT
 	local pid id
 	for pid in ${LISTENER_PIDS[@]+"${LISTENER_PIDS[@]}"}; do
+		stop_pid "$pid" || true
+	done
+	for pid in ${HELPER_PIDS[@]+"${HELPER_PIDS[@]}"}; do
 		stop_pid "$pid" || true
 	done
 	for id in ${DOC_IDS[@]+"${DOC_IDS[@]}"}; do
@@ -437,7 +442,7 @@ write_config() { # path, then the document on stdin
 # block_all REASON: marks every automated case BLOCKED when the preflight fails.
 block_all() {
 	local id title
-	for id in "1" "2" "3" "4" "5" "6" "7" "8"; do
+	for id in "1" "2" "3" "4" "5" "6" "7" "8" "9"; do
 		case "$id" in
 		1) title="one-shot placements" ;;
 		2) title="listener repeated Left and Return" ;;
@@ -447,6 +452,7 @@ block_all() {
 		6) title="URL delivery of execute-action and restore" ;;
 		7) title="cooperative neighbour resize" ;;
 		8) title="single instance lock" ;;
+		9) title="fixed-size and minimum-size windows the script creates (AX-02)" ;;
 		esac
 		section "$id" "$title"
 		detail "[BLOCKED] $1"
@@ -771,6 +777,140 @@ single_instance_case() {
 	end_case
 }
 
+# Case 9: AX-02 with a window the script creates. The helper's fixedwindow mode owns
+# one fixed-size window and one minimum-size window, so no other app is touched and
+# --include-apps is not needed. rectanglego runs only while that helper is frontmost.
+
+frontmost_pid() {
+	osascript -e 'tell application "System Events" to unix id of first application process whose frontmost is true' 2>/dev/null || true
+}
+
+# settled_frame WINDOW: the frame once two reads 0.1 s apart agree, else the last read.
+settled_frame() {
+	local i prev="" cur=""
+	for ((i = 0; i < 30; i++)); do
+		cur="$(frame_of "$1")"
+		if [[ -n "$cur" && "$cur" == "$prev" ]]; then
+			printf '%s' "$cur"
+			return 0
+		fi
+		prev="$cur"
+		sleep 0.1
+	done
+	printf '%s' "${cur:-not on screen}"
+	return 1
+}
+
+# fixed_subcase LABEL MODE W H ACTION TITLE: one helper window, one one-shot command.
+# A fixed window must keep W x H inside the visible frame. A minimum-size window must
+# keep at least W x H, and stay horizontally inside the visible frame when it fits.
+# A nonzero exit is accepted only with a constrained-placement report.
+fixed_subcase() {
+	local label="$1" mode="$2" w="$3" h="$4" action="$5" title="$6"
+	local out_file="$WORK/$label.helper.out" log="$WORK/$label.helper.log"
+	local hpid hreport hwin front i out rc obs verdict
+	"$HELPER" fixedwindow "$mode" "$w" "$h" "$title" >"$out_file" 2>"$log" &
+	hpid=$!
+	HELPER_PIDS+=("$hpid")
+	for ((i = 0; i < 50; i++)); do
+		grep -q "$TAB" "$out_file" 2>/dev/null && break
+		sleep 0.1
+	done
+	if ! grep -q "$TAB" "$out_file" 2>/dev/null; then
+		stop_pid "$hpid"
+		mark BLOCKED "$label: the helper printed no window line within 5 s: $(tr '\n' ' ' <"$log")"
+		return 0
+	fi
+	IFS="$TAB" read -r hwin hreport <"$out_file" || true
+	OWN_WINDOWS+=("$hwin")
+	detail "$label: helper pid $hpid (reported ${hreport:-?}), window number $hwin, mode $mode, initial ${w}x${h}"
+
+	# macOS 14+ refuses self-activation from an unbundled process, so the helper is
+	# brought forward through System Events by its pid, as the TextEdit window is.
+	front=""
+	for ((i = 0; i < 30; i++)); do
+		front="$(frontmost_pid)"
+		[[ "$front" == "$hpid" ]] && break
+		if ((i % 5 == 0)); then
+			osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $hpid) to true" >/dev/null 2>&1 || true
+		fi
+		sleep 0.1
+	done
+	if [[ "$front" != "$hpid" ]]; then
+		stop_pid "$hpid"
+		mark BLOCKED "$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		return 0
+	fi
+	# Check again immediately before the command, so a focus change cannot send it to another app.
+	front="$(frontmost_pid)"
+	if [[ "$front" != "$hpid" ]]; then
+		stop_pid "$hpid"
+		mark BLOCKED "$label: frontmost pid changed to ${front:-unknown} before the command; rectanglego was not run"
+		return 0
+	fi
+	# W x H is the content size; the frame adds the title bar, so a fixed window's
+	# size is checked against its frame read just before the command.
+	local before
+	before="$(settled_frame "$hwin")" || true
+	detail "$label: frame before the command $before"
+	if [[ "$mode" == fixed ]]; then
+		read -r _ _ w h <<<"$before"
+		w="${w%.*}" h="${h%.*}"
+	fi
+
+	out="$(HOME="$SMOKE_HOME" "$BIN" "$action" 2>&1)" && rc=0 || rc=$?
+	detail "command: $BIN $action (no --config) with helper pid $hpid frontmost"
+	detail "stdout/stderr (exit $rc): ${out:-<empty>}"
+	obs="$(settled_frame "$hwin")" || true
+	LAST_OBS="$obs"
+	if [[ "$mode" == fixed ]]; then
+		detail "requested: size ${w}x${h} kept and inside visible frame $VX $VY $VW $VH; observed $obs"
+	else
+		detail "requested: at least ${w}x${h}, horizontally inside the visible frame when it fits; observed $obs"
+	fi
+	verdict="$(awk -v obs="$obs" -v mode="$mode" -v W="$w" -v H="$h" -v X="$VX" -v Y="$VY" -v VW="$VW" -v VH="$VH" -v tol="$TOL" '
+		function abs(v) { return v < 0 ? -v : v }
+		BEGIN {
+			if (split(obs, O, " ") != 4) { print "no frame on screen"; exit }
+			x = O[1]; y = O[2]; ow = O[3]; oh = O[4]
+			if (mode == "fixed") {
+				if (abs(ow - W) > tol || abs(oh - H) > tol) { print "size is not " W "x" H; exit }
+				if (x < X - tol || y < Y - tol || x + ow > X + VW + tol || y + oh > Y + VH + tol) { print "frame is outside the visible frame"; exit }
+			} else {
+				if (ow < W - tol || oh < H - tol) { print "below the minimum size " W "x" H; exit }
+				if (ow <= VW && (x < X - tol || x + ow > X + VW + tol)) { print "frame is outside the visible frame horizontally"; exit }
+			}
+			print "ok"
+		}')"
+	if [[ "$verdict" != ok ]]; then
+		mark FAIL "$label: $verdict (exit $rc, observed $obs)"
+	elif ((rc != 0)) && ! printf '%s' "$out" | grep -qi 'constrain'; then
+		mark FAIL "$label: exit $rc without a constrained-placement report (observed $obs)"
+	else
+		mark PASS "$label: observed $obs, exit $rc"
+	fi
+	stop_pid "$hpid"
+	detail "$label: helper stopped"
+}
+
+case_fixed_window() {
+	local mw mh
+	begin_case 9 "fixed-size and minimum-size windows the script creates (AX-02)"
+	# The minimum-size width must exceed half the display so that left-half always conflicts.
+	mw=1700
+	if ((${VW%.*} / 2 >= 1700)); then
+		mw="$(awk -v w="$VW" 'BEGIN { printf "%d", w * 0.75 }')"
+	fi
+	mh=900
+	if ((${VH%.*} - 100 < 900)); then
+		mh="$(awk -v h="$VH" 'BEGIN { printf "%d", h * 0.7 }')"
+	fi
+	detail "primary visible frame $VX $VY $VW $VH; minimum-size window ${mw}x${mh}"
+	fixed_subcase 9a-fixed fixed 640 420 maximize "rg-smoke fixed"
+	fixed_subcase 9b-minsize minsize "$mw" "$mh" left-half "rg-smoke minimum"
+	end_case
+}
+
 # ---------------------------------------------------------------------------
 # Setup, environment capture and results
 # ---------------------------------------------------------------------------
@@ -785,6 +925,7 @@ build_helper() {
 #import <CoreServices/CoreServices.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -878,8 +1019,68 @@ static int cmdGetURL(const char *pidArg, const char *urlArg) {
 	return 0;
 }
 
+// fixedwindow MODE W H TITLE: one titled window owned by this process, for case 9.
+// fixed is not resizable. minsize is resizable with contentMinSize W x H. The window
+// is centered at W x H, activated, and "<window number>\t<pid>" is printed and
+// flushed. The process then runs until SIGTERM. It needs no permission.
+static int cmdFixedWindow(const char *modeArg, const char *wArg, const char *hArg, const char *titleArg) {
+	BOOL minsize;
+	if (strcmp(modeArg, "fixed") == 0) {
+		minsize = NO;
+	} else if (strcmp(modeArg, "minsize") == 0) {
+		minsize = YES;
+	} else {
+		fprintf(stderr, "fixedwindow: mode must be fixed or minsize\n");
+		return 2;
+	}
+	int w = atoi(wArg);
+	int h = atoi(hArg);
+	if (w <= 0 || h <= 0) {
+		fprintf(stderr, "fixedwindow: width and height must be positive\n");
+		return 2;
+	}
+	[NSApplication sharedApplication];
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	NSWindowStyleMask mask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
+	if (minsize) {
+		mask |= NSWindowStyleMaskResizable;
+	}
+	NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, w, h)
+	                                               styleMask:mask
+	                                                 backing:NSBackingStoreBuffered
+	                                                   defer:NO];
+	window.title = [NSString stringWithUTF8String:titleArg];
+	if (minsize) {
+		window.contentMinSize = NSMakeSize(w, h);
+	}
+	[window center];
+	[window makeKeyAndOrderFront:nil];
+	if (@available(macOS 14.0, *)) {
+		[NSApp activate];
+	} else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+		[NSApp activateIgnoringOtherApps:YES];
+#pragma clang diagnostic pop
+	}
+	printf("%ld\t%d\n", (long)window.windowNumber, (int)getpid());
+	fflush(stdout);
+	signal(SIGTERM, SIG_IGN);
+	dispatch_source_t term = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0,
+	                                                dispatch_get_main_queue());
+	dispatch_source_set_event_handler(term, ^{
+		exit(0);
+	});
+	dispatch_resume(term);
+	[NSApp run];
+	return 0;
+}
+
 int main(int argc, const char *argv[]) {
 	@autoreleasepool {
+		if (argc == 6 && strcmp(argv[1], "fixedwindow") == 0) {
+			return cmdFixedWindow(argv[2], argv[3], argv[4], argv[5]);
+		}
 		if (argc >= 2 && strcmp(argv[1], "screens") == 0) {
 			return cmdScreens();
 		}
@@ -896,7 +1097,7 @@ int main(int argc, const char *argv[]) {
 		if (argc == 4 && strcmp(argv[1], "geturl") == 0) {
 			return cmdGetURL(argv[2], argv[3]);
 		}
-		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL\n");
+		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL|fixedwindow fixed|minsize W H TITLE\n");
 		return 2;
 	}
 }
@@ -1077,7 +1278,7 @@ write_results() {
 		echo "| drag snapping | MANUAL | Synthetic drags do not move windows on macOS |"
 		echo "| snap preview | MANUAL | Shown only during a real drag |"
 		echo "| stack badge | MANUAL | Needs a real stack and a real drag or cycle |"
-		echo "| AX-02 | PENDING | Needs a constrained window; the script covers only case 4 |"
+		echo "| AX-02 | PENDING | Needs a live constrained-window result; case 9 covers a script-created fixed-size and minimum-size window, case 4 covers Calculator |"
 		echo "| AX-03 | PENDING | Changes Accessibility permission, which the script never does |"
 		echo "| AX-04 | PENDING | Needs a negative-origin display arrangement |"
 		echo "| HK-01 | PENDING | Needs a conflicting shortcut owner |"
@@ -1129,6 +1330,7 @@ main() {
 	case_animations
 	cooperative_case
 	single_instance_case
+	case_fixed_window
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1
