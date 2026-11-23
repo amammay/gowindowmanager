@@ -113,8 +113,8 @@ func TestTodoDisplayReflowSingleChangeReflowsOnceAfterSettle(t *testing.T) {
 	if d.reflows() != 1 {
 		t.Fatalf("reflows = %d after more quiet time; want 1", d.reflows())
 	}
-	if raises := d.rig.todo.raises; raises != 0 {
-		t.Errorf("reflow raised the Todo window %d times; want 0 (bringToFront=false)", raises)
+	if brings := d.rig.todo.brings; brings != 0 {
+		t.Errorf("reflow brought the Todo window to front %d times; want 0 (bringToFront=false)", brings)
 	}
 	if len(d.rig.todo.state.applied) == 0 {
 		t.Error("reflow did not place the Todo window")

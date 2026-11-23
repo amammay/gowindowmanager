@@ -63,8 +63,11 @@ int rg_localized_standard_compare(const char *a, const char *b);
 // that read fails. Only equality between two reads matters. Returns 0 on success and -1
 // when pid is not positive or neither source has the time.
 int rg_process_launch_time(int pid, double *out);
-// Raises one window with kAXRaiseAction. Returns 0 on success and -1 otherwise.
-int rg_focused_raise(void *handle, char *err, int errlen);
+// Brings one window to the front as upstream's bringToFront does: sets AXMain to true
+// when it is not already, then activates its application when it is not active.
+// Returns 0 on success. Returns -1 with the reason in err when the AXMain set fails
+// (activation is still attempted) or the owning process cannot be read.
+int rg_window_bring_to_front(void *handle, char *err, int errlen);
 // Stacked-window cycle. rg_stack_windows lists the on-screen normal windows (layer
 // 0, alpha above 0) of every application other than this process, front to back,
 // with each window's CGWindowID, owner process identifier and top-left bounds. It

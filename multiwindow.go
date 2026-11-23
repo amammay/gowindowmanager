@@ -17,11 +17,13 @@ type allWindowsProvider interface {
 	AllWindows() ([]historyWindow, error)
 }
 
-// raisableWindow is implemented by windows that can be raised within their
-// application. cascade-all raises each window after placing it; reverse-all
-// never raises. A failed raise never fails the placement.
-type raisableWindow interface {
-	Raise() error
+// frontBringableWindow is implemented by windows that can be brought to the front
+// as upstream's bringToFront does: set as their application's main window, and the
+// application activated when it is not already active. Both cascades bring each
+// window to the front after its placement attempt; tile and reverse-all never do.
+// A failed bring-to-front never fails the placement.
+type frontBringableWindow interface {
+	BringToFront() error
 }
 
 // defaultCascadeDelta is Rectangle's cascadeAllDeltaSize default, in points.
@@ -394,17 +396,22 @@ func arrangeApplicationWindows(action string, windows []historyWindow, displays 
 	if action == "cascade-active-app" && len(eligible) > 1 {
 		eligible = append(append([]historyWindow{}, eligible[1:]...), eligible[0])
 	}
+	// Both cascades bring each window to the front after its write attempt, as
+	// upstream's cascadeWindow does whether or not setFrame succeeded. The planned
+	// order runs last, so the last window placed ends up frontmost.
+	bringsToFront := action == "cascade-all" || action == "cascade-active-app"
 	var failures []error
 	for i, window := range eligible {
-		if err := window.Apply(frames[i]); err != nil {
+		err := window.Apply(frames[i])
+		if bringsToFront {
+			bringWindowToFront(window)
+		}
+		if err != nil {
 			failures = append(failures, fmt.Errorf("window %d: %w", i+1, err))
 			continue
 		}
 		if applied != nil {
 			applied(window, frames[i])
-		}
-		if action == "cascade-all" {
-			raiseWindow(window)
 		}
 	}
 	if len(failures) > 0 {
@@ -413,11 +420,11 @@ func arrangeApplicationWindows(action string, windows []historyWindow, displays 
 	return nil
 }
 
-// raiseWindow raises a window that supports raising. The placement has already
-// succeeded, so a raise failure is deliberately ignored.
-func raiseWindow(window historyWindow) {
-	if raiser, ok := window.(raisableWindow); ok {
-		_ = raiser.Raise()
+// bringWindowToFront brings a window that supports it to the front. Placement has
+// already been attempted, so a bring-to-front failure is deliberately ignored.
+func bringWindowToFront(window historyWindow) {
+	if bringer, ok := window.(frontBringableWindow); ok {
+		_ = bringer.BringToFront()
 	}
 }
 

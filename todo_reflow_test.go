@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// todoTestWindow is a fake window that also records raises and reports a
+// todoTestWindow is a fake window that also records bring-to-front calls and reports a
 // process identifier. Frame is fixed at construction; applied frames land in
 // state.applied, as fakeWindow records them.
 type todoTestWindow struct {
@@ -16,8 +16,8 @@ type todoTestWindow struct {
 	frame    Rect
 	bundleID string
 	pid      int
-	raises   int
-	raiseErr error
+	brings   int
+	bringErr error
 }
 
 // newTodoTestWindow returns a window of the Todo application unless bundleID is
@@ -29,9 +29,9 @@ func newTodoTestWindow(id string, frame Rect) *todoTestWindow {
 func (w *todoTestWindow) Frame() Rect                 { return w.frame }
 func (w *todoTestWindow) AppBundleID() (string, bool) { return w.bundleID, true }
 func (w *todoTestWindow) ProcessIdentifier() int      { return w.pid }
-func (w *todoTestWindow) Raise() error {
-	w.raises++
-	return w.raiseErr
+func (w *todoTestWindow) BringToFront() error {
+	w.brings++
+	return w.bringErr
 }
 func (w *todoTestWindow) Apply(r Rect) error {
 	w.state.applyCalls++
@@ -379,8 +379,8 @@ func TestTodoReflowDisabledFocusedAppRefused(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "disabledApps") {
 		t.Fatalf("error = %v; want the disabledApps refusal", err)
 	}
-	if len(todo.state.applied) != 0 || len(shifted.state.applied) != 0 || todo.raises != 0 {
-		t.Error("refused reflow still moved or raised windows")
+	if len(todo.state.applied) != 0 || len(shifted.state.applied) != 0 || todo.brings != 0 {
+		t.Error("refused reflow still moved or brought windows to front")
 	}
 	if r.focused.closed != 1 {
 		t.Errorf("focused window closed %d times; want 1", r.focused.closed)
@@ -432,18 +432,18 @@ func TestTodoReflowRaisesTodoWindowOnlyWhenAsked(t *testing.T) {
 	if err := r.s.reflowTodo(false); err != nil {
 		t.Fatal(err)
 	}
-	if todo.raises != 0 {
-		t.Fatalf("raised %d times without bringToFront", todo.raises)
+	if todo.brings != 0 {
+		t.Fatalf("brought to front %d times without bringToFront", todo.brings)
 	}
 	if err := r.s.reflowTodo(true); err != nil {
 		t.Fatal(err)
 	}
-	if todo.raises != 1 {
-		t.Fatalf("raised %d times with bringToFront; want 1", todo.raises)
+	if todo.brings != 1 {
+		t.Fatalf("brought to front %d times with bringToFront; want 1", todo.brings)
 	}
-	todo.raiseErr = errors.New("raise refused")
+	todo.bringErr = errors.New("bring refused")
 	if err := r.s.reflowTodo(true); err != nil {
-		t.Fatalf("a failed raise failed the reflow: %v", err)
+		t.Fatalf("a failed bring-to-front failed the reflow: %v", err)
 	}
 }
 
@@ -469,8 +469,8 @@ func TestTodoPerformNamesDispatchIdentically(t *testing.T) {
 	if err := b.s.PerformShortcut(Shortcut{Key: "Right", Modifiers: []string{"Control"}, Action: "right-todo"}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(left.state.applied, right.state.applied) || left.raises != right.raises {
-		t.Errorf("left-todo %v raises %d; right-todo %v raises %d", left.state.applied, left.raises, right.state.applied, right.raises)
+	if !slices.Equal(left.state.applied, right.state.applied) || left.brings != right.brings {
+		t.Errorf("left-todo %v brings %d; right-todo %v brings %d", left.state.applied, left.brings, right.state.applied, right.brings)
 	}
 }
 
@@ -483,8 +483,8 @@ func TestTodoReflowTitleBarRunsWithFocusedWindow(t *testing.T) {
 	if err := r.s.performTitleBarAction(focused, "left-todo", false); err != nil {
 		t.Fatal(err)
 	}
-	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) || todo.raises != 1 {
-		t.Errorf("title bar reflow applied %v raises %d; want %v and one raise", todo.state.applied, todo.raises, want)
+	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) || todo.brings != 1 {
+		t.Errorf("title bar reflow applied %v brings %d; want %v and one bring", todo.state.applied, todo.brings, want)
 	}
 	if focused.state.closed != 1 {
 		t.Errorf("focused window closed %d times; want 1", focused.state.closed)
@@ -508,8 +508,8 @@ func TestTodoOneShotReflowsWithFreshSession(t *testing.T) {
 	if want := []Rect{{0, 0, 600, 800}}; !slices.Equal(shifted.state.applied, want) {
 		t.Errorf("one-shot shifted applied %v; want %v", shifted.state.applied, want)
 	}
-	if todo.raises != 1 {
-		t.Errorf("one-shot raised %d times; want 1", todo.raises)
+	if todo.brings != 1 {
+		t.Errorf("one-shot brought to front %d times; want 1", todo.brings)
 	}
 }
 

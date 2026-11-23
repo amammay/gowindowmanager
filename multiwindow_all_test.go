@@ -7,13 +7,14 @@ import (
 	"testing"
 )
 
-// logWindow records placements and raises into a shared log so tests can check
-// the order of operations across windows. Raise failures are configurable.
+// logWindow records placements and bring-to-front calls into a shared log so
+// tests can check the order of operations across windows. Bring-to-front
+// failures are configurable.
 type logWindow struct {
 	historyWindow
 	name     string
 	log      *[]string
-	raiseErr error
+	bringErr error
 }
 
 func (w *logWindow) Apply(r Rect) error {
@@ -21,9 +22,9 @@ func (w *logWindow) Apply(r Rect) error {
 	return w.historyWindow.Apply(r)
 }
 
-func (w *logWindow) Raise() error {
-	*w.log = append(*w.log, "raise:"+w.name)
-	return w.raiseErr
+func (w *logWindow) BringToFront() error {
+	*w.log = append(*w.log, "bring:"+w.name)
+	return w.bringErr
 }
 
 // plainWindow hides every method except the historyWindow ones, so it is not an
@@ -98,7 +99,7 @@ func TestTileAllFiltersAllApplicationsToFocusedDisplayInProviderOrder(t *testing
 	}
 }
 
-func TestCascadeAllUsesOwnSizesOffsetsAndRaisesEachWindowInOrder(t *testing.T) {
+func TestCascadeAllUsesOwnSizesOffsetsAndBringsEachWindowToFrontInOrder(t *testing.T) {
 	bounds := Rect{0, 0, 300, 300}
 	focus, _ := allWindowsFixture(t)
 	focus.state.frame = Rect{10, 10, 50, 50}
@@ -126,7 +127,7 @@ func TestCascadeAllUsesOwnSizesOffsetsAndRaisesEachWindowInOrder(t *testing.T) {
 			t.Errorf("window %d target %+v; want %+v", i, state.applied[0], wantFrames[i])
 		}
 	}
-	wantLog := []string{"apply:x", "raise:x", "apply:y", "raise:y", "apply:z", "raise:z"}
+	wantLog := []string{"apply:x", "bring:x", "apply:y", "bring:y", "apply:z", "bring:z"}
 	if !reflect.DeepEqual(log, wantLog) {
 		t.Fatalf("operation order %v; want %v", log, wantLog)
 	}
@@ -135,13 +136,13 @@ func TestCascadeAllUsesOwnSizesOffsetsAndRaisesEachWindowInOrder(t *testing.T) {
 	}
 }
 
-func TestCascadeAllRaiseFailureDoesNotFailPlacement(t *testing.T) {
+func TestCascadeAllBringToFrontFailureDoesNotFailPlacement(t *testing.T) {
 	bounds := Rect{0, 0, 300, 300}
 	var log []string
 	state := fakeState("solo", Rect{50, 50, 40, 40})
-	window := &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: "solo", log: &log, raiseErr: errors.New("raise refused")}
+	window := &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: "solo", log: &log, bringErr: errors.New("bring refused")}
 	if err := arrangeApplicationWindows("cascade-all", []historyWindow{window}, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil); err != nil {
-		t.Fatalf("raise failure failed the action: %v", err)
+		t.Fatalf("bring-to-front failure failed the action: %v", err)
 	}
 	if state.applied[0] != (Rect{0, 0, 40, 40}) || state.closed != 1 {
 		t.Fatalf("placement applied=%+v closed=%d", state.applied, state.closed)
@@ -327,11 +328,95 @@ func TestReverseAllMirrorsOnlyFocusedDisplayKeepsSizesAndDoesNotRaise(t *testing
 		t.Errorf("enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
 	}
 	for _, entry := range log {
-		if strings.HasPrefix(entry, "raise:") {
-			t.Fatalf("reverse-all raised a window: %v", log)
+		if strings.HasPrefix(entry, "bring:") {
+			t.Fatalf("reverse-all brought a window to front: %v", log)
 		}
 	}
 	if want := []string{"apply:a1", "apply:a2"}; !reflect.DeepEqual(log, want) {
 		t.Fatalf("operation log %v; want %v", log, want)
+	}
+}
+
+func TestCascadeActiveAppBringsEachWindowToFrontInRotatedOrder(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 1000}
+	var log []string
+	var windows []historyWindow
+	for _, name := range []string{"first", "second", "third"} {
+		state := fakeState(name, Rect{10, 10, 100, 100})
+		windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
+	}
+	if err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil); err != nil {
+		t.Fatal(err)
+	}
+	// The first AX window is rotated to the end of the plan, so it is brought to
+	// the front last and ends up frontmost.
+	want := []string{"apply:second", "bring:second", "apply:third", "bring:third", "apply:first", "bring:first"}
+	if !reflect.DeepEqual(log, want) {
+		t.Fatalf("operation order %v; want %v", log, want)
+	}
+}
+
+func TestCascadeBringsWindowToFrontWhenPlacementFails(t *testing.T) {
+	bounds := Rect{0, 0, 300, 300}
+	for _, tc := range []struct {
+		action  string
+		failing string
+		wantErr string
+		wantLog []string
+	}{
+		{"cascade-all", "one", "window 1", []string{"apply:one", "bring:one", "apply:two", "bring:two"}},
+		{"cascade-active-app", "one", "window 2", []string{"apply:two", "bring:two", "apply:one", "bring:one"}},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			var log []string
+			var applied []string
+			var windows []historyWindow
+			var failingState *fakeWindowState
+			for _, name := range []string{"one", "two"} {
+				state := fakeState(name, Rect{10, 10, 40, 40})
+				if name == tc.failing {
+					state.applyErr = errors.New("window disappeared")
+					failingState = state
+				}
+				windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
+			}
+			record := func(w historyWindow, _ Rect) { applied = append(applied, w.(*logWindow).name) }
+			err := arrangeApplicationWindows(tc.action, windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, record)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), "disappeared") {
+				t.Fatalf("expected placement failure naming %s, got %v", tc.wantErr, err)
+			}
+			if !reflect.DeepEqual(log, tc.wantLog) {
+				t.Fatalf("operation order %v; want %v", log, tc.wantLog)
+			}
+			if want := []string{"two"}; !reflect.DeepEqual(applied, want) {
+				t.Fatalf("applied callback saw %v; want only the successful placement %v", applied, want)
+			}
+			if failingState.closed != 1 {
+				t.Fatalf("failing window closed %d times", failingState.closed)
+			}
+		})
+	}
+}
+
+func TestTileAndReverseNeverBringWindowsToFront(t *testing.T) {
+	bounds := Rect{0, 0, 300, 300}
+	for _, action := range []string{"tile-active-app", "tile-all", "reverse-all"} {
+		var log []string
+		var windows []historyWindow
+		for _, name := range []string{"one", "two"} {
+			state := fakeState(name, Rect{10, 10, 40, 40})
+			windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
+		}
+		if err := arrangeApplicationWindows(action, windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		for _, entry := range log {
+			if strings.HasPrefix(entry, "bring:") {
+				t.Errorf("%s brought a window to front: %v", action, log)
+			}
+		}
+		if len(log) != 2 {
+			t.Errorf("%s operation log %v; want two applies only", action, log)
+		}
 	}
 }

@@ -73,6 +73,9 @@ func openFocused() (*focusedWindow, error) {
 	return nil, errors.New("window placement requires macOS with cgo enabled")
 }
 func (*focusedWindow) close() {}
+func (*focusedWindow) BringToFront() error {
+	return errors.New("window bring-to-front requires macOS with cgo enabled")
+}
 func (*focusedWindow) apply(Rect) error {
 	return errors.New("window placement requires macOS with cgo enabled")
 }

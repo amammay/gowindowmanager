@@ -640,11 +640,28 @@ int rg_running_app_pid(const char *bundleID, int *pid) {
     }
 }
 
-int rg_focused_raise(void *handle, char *err, int errlen) {
+// rg_window_bring_to_front ports upstream's AccessibilityElement.bringToFront: the
+// window is set as its application's main window (AXMain) when it is not already,
+// and the application is activated when it is not already active. A failed AXMain
+// set is reported, but the activation still runs; a missing owning process is
+// reported too.
+int rg_window_bring_to_front(void *handle, char *err, int errlen) {
     @autoreleasepool {
-        if (!handle) { seterr(err, errlen, "window is not available to raise"); return -1; }
-        AXError e = AXUIElementPerformAction((AXUIElementRef)handle, kAXRaiseAction);
-        if (e != kAXErrorSuccess) { if (errlen > 0) snprintf(err, errlen, "window raise failed (AX error %d)", (int)e); return -1; }
+        if (!handle) { seterr(err, errlen, "window is not available to bring to front"); return -1; }
+        AXUIElementRef window = (AXUIElementRef)handle;
+        bool isMain = false;
+        AXError setErr = kAXErrorSuccess;
+        if (!axBoolValue(window, kAXMainAttribute, &isMain) || !isMain) {
+            setErr = AXUIElementSetAttributeValue(window, kAXMainAttribute, kCFBooleanTrue);
+        }
+        pid_t pid = 0;
+        AXError pidErr = AXUIElementGetPid(window, &pid);
+        if (pidErr == kAXErrorSuccess && pid > 0) {
+            NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+            if (app && !app.isActive) [app activateWithOptions:0];
+        }
+        if (setErr != kAXErrorSuccess) { if (errlen > 0) snprintf(err, errlen, "window could not be set as its app's main window (AX error %d)", (int)setErr); return -1; }
+        if (pidErr != kAXErrorSuccess || pid <= 0) { seterr(err, errlen, "window has no owning process to activate"); return -1; }
         return 0;
     }
 }
