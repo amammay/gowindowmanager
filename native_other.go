@@ -86,9 +86,13 @@ func newTitleBarNative() titleBarNative { return unavailableTitleBar{} }
 func (unavailableTitleBar) Start() error {
 	return errors.New("title bar double-click requires macOS with cgo enabled")
 }
-func (unavailableTitleBar) Stop()                             {}
-func (unavailableTitleBar) Take() (Point, bool)               { return Point{}, false }
-func (unavailableTitleBar) TakeMouseDown() (Point, bool)      { return Point{}, false }
+func (unavailableTitleBar) Stop()                        {}
+func (unavailableTitleBar) Take() (Point, bool)          { return Point{}, false }
+func (unavailableTitleBar) TakeMouseDown() (Point, bool) { return Point{}, false }
+func (unavailableTitleBar) TakeTabButtonChange() (time.Time, bool) {
+	return time.Time{}, false
+}
+func (unavailableTitleBar) SettleClick()                      {}
 func (unavailableTitleBar) SystemDoubleClickActionNone() bool { return false }
 func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {
 	return titleBarHit{}, errors.New("title bar double-click requires macOS with cgo enabled")

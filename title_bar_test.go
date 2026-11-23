@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeTitleBarNative struct {
@@ -22,6 +23,8 @@ type fakeTitleBarNative struct {
 	hits          int
 	hitFunc       func(Point) (titleBarHit, error)
 	none          bool
+	tabChanges    []time.Time
+	settles       int
 }
 
 func (f *fakeTitleBarNative) Start() error {
@@ -57,6 +60,17 @@ func (f *fakeTitleBarNative) TakeMouseDown() (Point, bool) {
 	f.pendingDown = f.pendingDown[1:]
 	return p, true
 }
+
+func (f *fakeTitleBarNative) TakeTabButtonChange() (time.Time, bool) {
+	if len(f.tabChanges) == 0 {
+		return time.Time{}, false
+	}
+	at := f.tabChanges[0]
+	f.tabChanges = f.tabChanges[1:]
+	return at, true
+}
+
+func (f *fakeTitleBarNative) SettleClick() { f.settles++ }
 
 func (f *fakeTitleBarNative) Hit(p Point) (titleBarHit, error) {
 	f.hits++
@@ -235,7 +249,13 @@ type titleBarFixture struct {
 	ctrl    *titleBarController
 	logs    []string
 	state   *fakeWindowState
+	clock   *fakeTitleClock
 }
+
+// fakeTitleClock is the controller's clock, advanced by the tests.
+type fakeTitleClock struct{ now time.Time }
+
+func (c *fakeTitleClock) Now() time.Time { return c.now }
 
 func newTitleBarFixture(t *testing.T, s SettingsSnapshot) *titleBarFixture {
 	t.Helper()
@@ -245,7 +265,8 @@ func newTitleBarFixture(t *testing.T, s SettingsSnapshot) *titleBarFixture {
 	t.Cleanup(session.Close)
 	f := &titleBarFixture{native: &fakeTitleBarNative{none: true}, backend: backend, session: session, state: st}
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: st, snapshot: st.frame})
-	f.ctrl = &titleBarController{native: f.native, session: session, logf: func(format string, args ...any) {
+	f.clock = &fakeTitleClock{now: time.Unix(1_700_000_000, 0)}
+	f.ctrl = &titleBarController{native: f.native, session: session, now: f.clock.Now, logf: func(format string, args ...any) {
 		f.logs = append(f.logs, format)
 	}}
 	if err := f.ctrl.Sync(s); err != nil {
@@ -260,9 +281,18 @@ func titleBarSettingsOn(action string) SettingsSnapshot {
 	return s
 }
 
+// click takes a double click and lets its settle time pass, so the action runs
+// unless a tab-button change vetoes it.
 func (f *titleBarFixture) click(t *testing.T) {
 	t.Helper()
 	f.native.pending = append(f.native.pending, Point{50, 10})
+	f.ctrl.Poll()
+	f.settle()
+}
+
+// settle advances past the settle time and polls, which decides a taken double click.
+func (f *titleBarFixture) settle() {
+	f.clock.now = f.clock.now.Add(titleBarSettle)
 	f.ctrl.Poll()
 }
 
@@ -575,6 +605,7 @@ func TestTitleBarTabButtonPressSequenceVetoesDoubleClick(t *testing.T) {
 		return hit, nil
 	}
 	f.ctrl.Poll()
+	f.settle()
 	if len(f.state.applied) != 0 {
 		t.Errorf("double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
 	}
@@ -591,7 +622,101 @@ func TestTitleBarNormalPressDoesNotVetoDoubleClick(t *testing.T) {
 		return hit, nil
 	}
 	f.ctrl.Poll()
+	f.settle()
 	if len(f.state.applied) != 1 {
 		t.Errorf("double-click action applied %d times; want 1", len(f.state.applied))
+	}
+}
+
+func TestTitleBarTabChangeBeforeDoubleClickVetoes(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.tabChanges = []time.Time{f.clock.now}
+	f.ctrl.Poll()
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.settle()
+	if len(f.state.applied) != 0 {
+		t.Errorf("double-click action ran (%v); want a veto from the tab-button change", f.state.applied)
+	}
+}
+
+func TestTitleBarTabChangeAfterDoubleClickWithinSettleVetoes(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.clock.now = f.clock.now.Add(10 * time.Millisecond)
+	f.native.tabChanges = []time.Time{f.clock.now}
+	f.ctrl.Poll()
+	if len(f.state.applied) != 0 {
+		t.Fatalf("double click decided before its settle time: %v", f.state.applied)
+	}
+	f.clock.now = f.clock.now.Add(20 * time.Millisecond)
+	f.ctrl.Poll()
+	if len(f.state.applied) != 0 {
+		t.Errorf("double-click action ran (%v); want a veto from a change within the settle time", f.state.applied)
+	}
+}
+
+func TestTitleBarDoubleClickWaitsForSettleWithoutTabChange(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.clock.now = f.clock.now.Add(titleBarSettle - time.Millisecond)
+	f.ctrl.Poll()
+	if len(f.state.applied) != 0 {
+		t.Fatalf("double click ran %v before the settle time", f.state.applied)
+	}
+	f.clock.now = f.clock.now.Add(time.Millisecond)
+	f.ctrl.Poll()
+	if len(f.state.applied) != 1 {
+		t.Errorf("double-click action applied %d times after the settle time; want 1", len(f.state.applied))
+	}
+	if f.native.settles != 1 {
+		t.Errorf("click sequence settled %d times; want 1", f.native.settles)
+	}
+}
+
+func TestTitleBarStaleTabChangeDoesNotVeto(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.tabChanges = []time.Time{f.clock.now.Add(-700 * time.Millisecond)}
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.settle()
+	if len(f.state.applied) != 1 {
+		t.Errorf("double-click action applied %d times after a stale change; want 1", len(f.state.applied))
+	}
+}
+
+func TestTitleBarTabChangeAgingPastWindowDuringSettleDoesNotVeto(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.tabChanges = []time.Time{f.clock.now.Add(-(titleBarTabButtonWindow - 10*time.Millisecond))}
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.settle()
+	if len(f.state.applied) != 1 {
+		t.Errorf("double-click action applied %d times; want 1 once the change is older than the window", len(f.state.applied))
+	}
+}
+
+func TestTitleBarStopClearsPendingDoubleClick(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.ctrl.Stop()
+	if err := f.ctrl.Sync(titleBarSettingsOn("maximize")); err != nil {
+		t.Fatal(err)
+	}
+	f.settle()
+	if len(f.state.applied) != 0 {
+		t.Errorf("double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)
+	}
+	if _, ok := f.ctrl.NextDeadline(); ok {
+		t.Error("NextDeadline reports a pending click after Stop")
 	}
 }

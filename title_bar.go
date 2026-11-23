@@ -9,8 +9,10 @@ import (
 // partial port. The listener taps left mouse-up and mouse-down events, and when
 // a click completes a double click it hit-tests the window under the pointer. The action
 // runs only when that window is the focused window, which the click has just
-// focused. Clicks inside a tab button are vetoed on both the mouse-down sequence
-// and the double-click hit test, so closing tabs does not trigger the action.
+// focused. Clicks inside a tab button are vetoed by the mouse-down sequence, by
+// the double-click hit test and by the frontmost application's AXValueChanged
+// notifications, so closing tabs does not trigger the action. A double click is
+// decided titleBarSettle after it is taken, so a queued notification can join.
 
 // Point is a position in the global, top-left-origin coordinate space.
 type Point struct{ X, Y float64 }
@@ -41,6 +43,14 @@ type titleBarNative interface {
 	Take() (Point, bool)
 	// TakeMouseDown returns the pending mouse-down location and clears it.
 	TakeMouseDown() (Point, bool)
+	// TakeTabButtonChange returns when the latest tab-button value change was
+	// reported, and clears it. The native observer reports a change only when
+	// it classifies the element as a tab button of the click's window, within
+	// the double-click interval of that click.
+	TakeTabButtonChange() (time.Time, bool)
+	// SettleClick closes the native click sequence once a double click has been
+	// decided, so later notifications cannot classify it.
+	SettleClick()
 	// Hit describes the window under the point.
 	Hit(Point) (titleBarHit, error)
 	// SystemDoubleClickActionNone reports the AppleActionOnDoubleClick setting is "None".
@@ -341,9 +351,26 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)
 }
 
+const (
+	// titleBarSettle is how long a taken double click waits so that queued
+	// tab-button notifications can veto it, as upstream's 30 ms settle does.
+	titleBarSettle = 30 * time.Millisecond
+	// titleBarTabButtonWindow is how old a tab-button hit or change may be and
+	// still veto a double click.
+	titleBarTabButtonWindow = 600 * time.Millisecond
+)
+
+// titleBarPendingClick is a taken double click that waits for its settle time.
+type titleBarPendingClick struct {
+	at       Point
+	decideAt time.Time
+}
+
 // titleBarController runs the title bar source for one listener session. It
 // starts the native tap only while doubleClickTitleBar is configured, and it
-// handles at most one pending double click per poll.
+// handles at most one pending double click per poll. A taken double click is
+// decided once titleBarSettle has passed, so a tab-button notification that
+// arrives just after the double click still vetoes it.
 type titleBarController struct {
 	native        titleBarNative
 	session       *actionSession
@@ -351,7 +378,17 @@ type titleBarController struct {
 	started       bool
 	tabButtonHit  bool
 	tabButtonTime time.Time
-	logf          func(format string, args ...any)
+	pending       *titleBarPendingClick
+	// now is the clock; nil uses time.Now.
+	now  func() time.Time
+	logf func(format string, args ...any)
+}
+
+func (c *titleBarController) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
 }
 
 // Sync applies settings: it starts the tap when the title bar action is
@@ -373,17 +410,50 @@ func (c *titleBarController) Sync(s SettingsSnapshot) error {
 	return nil
 }
 
-// Stop removes the tap if it is installed.
+// Stop removes the tap if it is installed, and drops any tab-button state and
+// any double click waiting for its settle time.
 func (c *titleBarController) Stop() {
 	if c.started {
 		c.native.Stop()
 		c.started = false
-		c.tabButtonHit = false
+	}
+	c.tabButtonHit = false
+	c.tabButtonTime = time.Time{}
+	c.pending = nil
+}
+
+// NextDeadline reports how long until a pending double click can be decided,
+// so the listener wakes for it instead of waiting out its poll interval.
+func (c *titleBarController) NextDeadline() (time.Duration, bool) {
+	if c.pending == nil {
+		return 0, false
+	}
+	d := c.pending.decideAt.Sub(c.clock())
+	if d < time.Millisecond {
+		d = time.Millisecond
+	}
+	return d, true
+}
+
+// earliestWake combines two wake sources, reporting the nearer deadline.
+func earliestWake(a, b func() (time.Duration, bool)) func() (time.Duration, bool) {
+	return func() (time.Duration, bool) {
+		da, oka := a()
+		db, okb := b()
+		switch {
+		case oka && okb:
+			return min(da, db), true
+		case oka:
+			return da, true
+		default:
+			return db, okb
+		}
 	}
 }
 
-// Poll takes the pending double click, if any, and runs the title bar action for
-// it. It is a no-op while the tap is not installed.
+// Poll takes the pending mouse-down and tab-button change, takes a new double
+// click when none is waiting, and decides a waiting double click once its
+// settle time has passed. It is a no-op while the tap is not installed.
 func (c *titleBarController) Poll() {
 	if !c.started {
 		return
@@ -394,19 +464,40 @@ func (c *titleBarController) Poll() {
 			hit.Window.Close()
 			if hit.IsTabButton {
 				c.tabButtonHit = true
-				c.tabButtonTime = time.Now()
+				c.tabButtonTime = c.clock()
 			}
 		}
 	}
-	at, ok := c.native.Take()
-	if !ok {
-		return
+	if changedAt, ok := c.native.TakeTabButtonChange(); ok {
+		now := c.clock()
+		if now.Sub(changedAt) <= titleBarTabButtonWindow {
+			c.tabButtonHit = true
+			c.tabButtonTime = changedAt
+		}
 	}
-	if c.tabButtonHit {
-		c.tabButtonHit = false
-		if time.Since(c.tabButtonTime) <= 600*time.Millisecond {
+	if c.pending == nil {
+		at, ok := c.native.Take()
+		if !ok {
 			return
 		}
+		c.pending = &titleBarPendingClick{at: at, decideAt: c.clock().Add(titleBarSettle)}
+	}
+	if c.clock().Before(c.pending.decideAt) {
+		return
+	}
+	at := c.pending.at
+	c.pending = nil
+	c.decide(at)
+}
+
+// decide closes the native click sequence and runs the action for a double
+// click, unless a tab-button hit or change within titleBarTabButtonWindow vetoes it.
+func (c *titleBarController) decide(at Point) {
+	c.native.SettleClick()
+	veto := c.tabButtonHit && c.clock().Sub(c.tabButtonTime) <= titleBarTabButtonWindow
+	c.tabButtonHit = false
+	if veto {
+		return
 	}
 	if err := c.handle(at); err != nil && c.logf != nil {
 		c.logf("title bar double-click failed: %v", err)
