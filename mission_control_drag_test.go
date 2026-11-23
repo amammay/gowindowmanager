@@ -195,7 +195,7 @@ func TestRectangleImportMissionControlDragging(t *testing.T) {
 
 // fakeSnapTap restarts: the tap is installed again only when its configuration
 // changes, and the number changes count only while the filter is on.
-func TestSnapControllerRestartsTapOnMissionControlChange(t *testing.T) {
+func TestSnapControllerMissionControlChanges(t *testing.T) {
 	tap := &fakeSnapTap{}
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
 	if err := c.Sync(snapSettings(nil)); err != nil {
@@ -221,8 +221,8 @@ func TestSnapControllerRestartsTapOnMissionControlChange(t *testing.T) {
 	if err := c.Sync(wider); err != nil {
 		t.Fatal(err)
 	}
-	if tap.starts != 3 || tap.lastStart.AllowedOffscreen != 40 {
-		t.Fatalf("starts %d last %+v; a changed distance restarts the tap", tap.starts, tap.lastStart)
+	if tap.starts != 2 || tap.stops != 1 || tap.mcSets != 1 || tap.lastStart.AllowedOffscreen != 40 {
+		t.Fatalf("starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
 	}
 	longer := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
@@ -232,19 +232,19 @@ func TestSnapControllerRestartsTapOnMissionControlChange(t *testing.T) {
 	if err := c.Sync(longer); err != nil {
 		t.Fatal(err)
 	}
-	if tap.starts != 4 || tap.lastStart.DisallowedMs != 500 {
-		t.Fatalf("starts %d last %+v; a changed duration restarts the tap", tap.starts, tap.lastStart)
+	if tap.starts != 2 || tap.mcSets != 2 || tap.lastStart.DisallowedMs != 500 || tap.lastStart.AllowedOffscreen != 40 {
+		t.Fatalf("starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
 	}
 	// Back to passive listening restarts the tap once. Then a change of the numbers
 	// alone does not, since they are not in use.
 	if err := c.Sync(snapSettings(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if tap.starts != 5 || tap.lastStart != (snapMissionControl{}) {
+	if tap.starts != 3 || tap.lastStart != (snapMissionControl{}) {
 		t.Fatalf("starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
 	}
 	passiveNumbers := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDraggingAllowedOffscreenDistance = 99 })
-	if err := c.Sync(passiveNumbers); err != nil || tap.starts != 5 {
+	if err := c.Sync(passiveNumbers); err != nil || tap.starts != 3 || tap.mcSets != 2 {
 		t.Fatalf("a passive tap must not restart on the numbers: starts %d err %v", tap.starts, err)
 	}
 }

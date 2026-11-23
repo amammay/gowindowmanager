@@ -2652,6 +2652,11 @@ void rg_snap_stop(void) {
     pthread_mutex_unlock(&snapMutex);
 }
 
+void rg_snap_set_mc_params(double allowedOffscreen, int disallowedMs) {
+    mcAllowedOffscreen = allowedOffscreen;
+    mcDisallowedMs = disallowedMs < 0 ? 0 : (uint64_t)disallowedMs;
+}
+
 void rg_mc_filter_reset(double allowedOffscreen, int disallowedMs) {
     mcAllowedOffscreen = allowedOffscreen;
     mcDisallowedMs = disallowedMs < 0 ? 0 : (uint64_t)disallowedMs;

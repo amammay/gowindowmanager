@@ -10,8 +10,8 @@ package main
 // snapMissionControl is the filter configuration a drag tap starts with. Filter is
 // true when missionControlDragging is off, which makes the tap active and filters
 // its drag events. The two numbers apply only then, so they are zero otherwise. A
-// change to any field restarts the tap, as upstream's reloadFromDefaults restarts
-// the monitor when its kind changes.
+// change to Filter restarts the tap, as upstream's reloadFromDefaults restarts the
+// monitor when its kind changes; the two numbers alone are updated in place.
 type snapMissionControl struct {
 	Filter           bool
 	AllowedOffscreen float64

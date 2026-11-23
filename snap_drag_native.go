@@ -47,6 +47,9 @@ type snapTapNative interface {
 	// it the tap is active and needs Accessibility access. It fails when the tap
 	// cannot be created.
 	Start(mc snapMissionControl) error
+	// SetMissionControl changes the running filter's distance and duration
+	// without reinstalling the tap or clearing the filter's state.
+	SetMissionControl(mc snapMissionControl)
 	// Stop removes the tap and empties its queue. It is safe to call when the
 	// tap is not installed.
 	Stop()
@@ -239,7 +242,15 @@ func (c *snapDragController) Sync(s SettingsSnapshot) error {
 		if mc == c.mc && snapping == c.snapping {
 			return nil
 		}
-		// The tap's mode or filter parameters changed, so it is installed again.
+		// Upstream reads the filter's distance and duration on every event and
+		// restarts its monitor only when the kind changes, so a change to the two
+		// numbers alone is applied to the running tap.
+		if snapping == c.snapping && mc.Filter == c.mc.Filter {
+			c.native.SetMissionControl(mc)
+			c.mc = mc
+			return nil
+		}
+		// The tap's mode changed, so it is installed again.
 		// The gesture in progress ends, as Stop ends it.
 		c.Stop()
 	}

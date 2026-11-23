@@ -12,6 +12,7 @@ type fakeSnapTap struct {
 	hit           historyWindow
 	hits          int
 	starts, stops int
+	mcSets        int
 	startErr      error
 	// lastStart is the Mission Control configuration of the latest Start.
 	lastStart snapMissionControl
@@ -46,6 +47,11 @@ func (f *fakeSnapTap) Start(mc snapMissionControl) error {
 }
 
 func (f *fakeSnapTap) Stop() { f.stops++ }
+
+func (f *fakeSnapTap) SetMissionControl(mc snapMissionControl) {
+	f.mcSets++
+	f.lastStart = mc
+}
 
 func (f *fakeSnapTap) Take() []snapDragEvent {
 	out := f.events

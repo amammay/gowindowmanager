@@ -988,6 +988,11 @@ func (darwinSnapTap) Start(mc snapMissionControl) error {
 
 func (darwinSnapTap) Stop() { C.rg_snap_stop() }
 
+// SetMissionControl changes the running filter's distance and duration in place.
+func (darwinSnapTap) SetMissionControl(mc snapMissionControl) {
+	C.rg_snap_set_mc_params(C.double(mc.AllowedOffscreen), C.int(mc.DisallowedMs))
+}
+
 // nativeMCFilterReset sets the drag filter's parameters and clears its state, for
 // the parity test. No tap is involved.
 func nativeMCFilterReset(allowedOffscreen float64, disallowedMs int) {
