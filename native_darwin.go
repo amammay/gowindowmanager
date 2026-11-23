@@ -244,15 +244,41 @@ func (w *focusedWindow) writeFrame(frame Rect) error {
 	return nil
 }
 
-// windowID is the CGWindowID of the window, false when macOS does not vend one.
+// windowID is the window's identifier, as upstream's getWindowId resolves it: the
+// CGWindowID when macOS vends one, else the CG window with the same process and frame,
+// else a derived stand-in from the element's hash. The false result means none. The
+// frame is read fresh, and the on-screen list is read, only when the real ID is missing.
 func (w *focusedWindow) windowID() (uint32, bool) {
 	var id C.uint32_t
 	rc := C.rg_window_id(w.handle, &id)
 	runtime.KeepAlive(w)
-	if rc != 0 {
+	if rc == 0 {
+		return uint32(id), true
+	}
+	frame, hasFrame := w.freshFrame()
+	if !hasFrame {
+		frame = w.Frame()
+		hasFrame = !frame.isNull()
+	}
+	hash, hasHash := elementHash(w.handle)
+	runtime.KeepAlive(w)
+	return resolveWindowID(0, false, w.processID, frame, hasFrame, onScreenSpaceRecords, hash, hasHash)
+}
+
+// elementHash is CFHash of a retained Accessibility window handle.
+func elementHash(handle unsafe.Pointer) (uint64, bool) {
+	var h C.uint64_t
+	if C.rg_element_hash(handle, &h) != 0 {
 		return 0, false
 	}
-	return uint32(id), true
+	return uint64(h), true
+}
+
+// onScreenSpaceRecords is the on-screen window list as space records, nil when the
+// list is unavailable.
+func onScreenSpaceRecords() []spaceWindowRecord {
+	records, _ := visibleSpaceRecords()
+	return records
 }
 
 // traits reads the resizability, minimum size and system-dialog role of the
@@ -298,21 +324,31 @@ func (darwinCooperativeWindows) Windows() ([]coopLiveWindow, error) {
 	}
 	defer C.rg_coop_windows_free(records)
 	out := make([]coopLiveWindow, int(count))
+	inputs := make([]windowIDInput, int(count))
 	for i := range out {
 		record := (*C.RGCoopWindow)(unsafe.Add(unsafe.Pointer(records), uintptr(i)*unsafe.Sizeof(*records)))
 		traits := nativeWindowTraits(record.traits)
 		frame := rectFromNative(record.frame)
+		handle := unsafe.Pointer(record.handle)
+		hash, hasHash := elementHash(handle)
 		out[i] = coopLiveWindow{
 			ID:          uint32(record.windowID),
 			Frame:       frame,
 			Resizable:   traits.resizable,
 			MinimumSize: traits.minimumSize,
 			Window: &focusedWindow{
-				handle:    unsafe.Pointer(record.handle),
+				handle:    handle,
 				frame:     frame,
 				processID: int(record.processID),
 			},
 		}
+		inputs[i] = windowIDInput{ID: out[i].ID, PID: int(record.processID), Frame: frame, Hash: hash, HasHash: hasHash}
+	}
+	// A window whose CGWindowID is unavailable takes the same chain as windowID, with one
+	// shared on-screen list read for the whole enumeration.
+	ids := resolveWindowIDs(inputs, onScreenSpaceRecords)
+	for i := range out {
+		out[i].ID = ids[i]
 	}
 	return out, nil
 }
@@ -818,17 +854,16 @@ func (darwinStackCycle) Windows() ([]stackCycleWindow, error) {
 	return windows, nil
 }
 
-// WindowID returns the CGWindowID of an Accessibility window opened by this
-// package. The window is not retained or released here.
+// WindowID returns the identifier of an Accessibility window opened by this
+// package: its CGWindowID, or the derived stand-in when macOS vends none. The window
+// is not retained or released here.
 func (darwinStackCycle) WindowID(w historyWindow) (stackWindowID, error) {
 	fw, ok := w.(*focusedWindow)
 	if !ok {
 		return 0, fmt.Errorf("focused window identifier is unavailable")
 	}
-	var id C.uint32_t
-	rc := C.rg_window_id(fw.handle, &id)
-	runtime.KeepAlive(fw)
-	if rc != 0 {
+	id, ok := fw.windowID()
+	if !ok {
 		return 0, fmt.Errorf("focused window identifier is unavailable")
 	}
 	return stackWindowID(id), nil
@@ -1106,6 +1141,12 @@ func listWindowRecords(windowID uint32) ([]cursorWindowInfo, bool) {
 // VisibleWindowRecords lists every on-screen window, with no layer filter, as
 // upstream's current-Space check does. ok is false when the list is unavailable.
 func (w *focusedWindow) VisibleWindowRecords() ([]spaceWindowRecord, bool) {
+	return visibleSpaceRecords()
+}
+
+// visibleSpaceRecords reads the on-screen window list with no layer filter, front to
+// back, as space records. ok is false when the list is unavailable.
+func visibleSpaceRecords() ([]spaceWindowRecord, bool) {
 	list, ok := listWindowRecords(0)
 	if !ok {
 		return nil, false

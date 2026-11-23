@@ -79,6 +79,10 @@ void rg_stack_windows_free(RGStackWindow *windows);
 // rg_window_id writes the CGWindowID of a retained Accessibility window handle, as
 // rg_focused_open returns one. Returns 0 on success and -1 when it is unavailable.
 int rg_window_id(void *handle, uint32_t *out);
+// rg_element_hash writes CFHash of a retained Accessibility window handle, the source of
+// a derived window identifier when no CGWindowID is vended. Returns 0 on success and -1
+// for a null handle.
+int rg_element_hash(void *handle, uint64_t *out);
 // rg_stack_raise raises the window windowID of process pid, synchronously, with
 // Accessibility timeouts of 0.25 seconds. It sets the window's main state, raises
 // it, and activates the application only when the frontmost application is one of
