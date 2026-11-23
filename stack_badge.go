@@ -276,11 +276,11 @@ func stackBadgeDisplayTitle(owner, axTitle string) string {
 	return title
 }
 
-// stackBadgeRowLess orders the rows: by title ignoring case, then by window
-// identifier. Upstream compares with localizedStandardCompare, which also orders
-// digit runs by value; this port does not, so "Window 10" sorts before "Window 2".
+// stackBadgeRowLess orders the rows as upstream's StackBadgeListPanel does: by
+// localizedStandardCompare of the titles, which is numeric-aware and ignores case,
+// then by window identifier. Without cgo, naturalCompare stands in for it.
 func stackBadgeRowLess(a, b stackBadgeRow) int {
-	if c := cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)); c != 0 {
+	if c := localizedStandardCompare(a.Title, b.Title); c != 0 {
 		return c
 	}
 	return cmp.Compare(a.ID, b.ID)

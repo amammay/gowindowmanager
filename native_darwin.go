@@ -21,6 +21,16 @@ import (
 
 func init() { runtime.LockOSThread() }
 
+// localizedStandardCompare returns -1, 0 or 1 by Foundation's numeric-aware,
+// case-insensitive order, as upstream's stack badge rows use.
+func localizedStandardCompare(a, b string) int {
+	cA := C.CString(a)
+	defer C.free(unsafe.Pointer(cA))
+	cB := C.CString(b)
+	defer C.free(unsafe.Pointer(cB))
+	return int(C.rg_localized_standard_compare(cA, cB))
+}
+
 func displays() ([]Display, int, error) {
 	var frames, visible [32]C.RGRect
 	var topInsets [32]C.double

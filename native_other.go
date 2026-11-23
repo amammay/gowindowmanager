@@ -25,6 +25,9 @@ func (*unavailableHotkeys) Stop() error { return nil }
 // and the Accessibility functions report that access is not needed.
 func accessibilityTrusted() bool { return true }
 
+// localizedStandardCompare stands in for Foundation's order without cgo.
+func localizedStandardCompare(a, b string) int { return naturalCompare(a, b) }
+
 func promptAccessibility() {}
 
 func openAccessibilitySettings() error {
