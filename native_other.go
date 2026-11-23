@@ -223,9 +223,10 @@ func newSnapTapNative() snapTapNative { return unavailableSnapTap{} }
 
 func snapEventClock() float64 { return time.Since(animationEpoch).Seconds() }
 
-func (unavailableSnapTap) Start(snapMissionControl) error { return errSnapTapNative }
-func (unavailableSnapTap) Stop()                          {}
-func (unavailableSnapTap) Take() []snapDragEvent          { return nil }
+func (unavailableSnapTap) Start(snapMissionControl) error       { return errSnapTapNative }
+func (unavailableSnapTap) Stop()                                {}
+func (unavailableSnapTap) SetMissionControl(snapMissionControl) {}
+func (unavailableSnapTap) Take() []snapDragEvent                { return nil }
 func (unavailableSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
 	return nil, false
 }

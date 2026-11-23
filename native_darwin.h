@@ -265,6 +265,9 @@ typedef struct {
 enum { RG_SNAP_DOWN = 0, RG_SNAP_UP = 1, RG_SNAP_DRAGGED = 2, RG_SNAP_KEYDOWN = 3 };
 int rg_snap_start(bool active, double allowedOffscreen, int disallowedMs, char *err, int errlen);
 void rg_snap_stop(void);
+// rg_snap_set_mc_params changes the drag filter's distance and duration on the running
+// tap without clearing its state, as upstream reads both preferences on every event.
+void rg_snap_set_mc_params(double allowedOffscreen, int disallowedMs);
 int rg_snap_take(RGSnapEvent *out, int max);
 double rg_snap_event_clock(void);
 // rg_mc_filter_reset and rg_mc_filter_step run the drag filter without a tap, for
