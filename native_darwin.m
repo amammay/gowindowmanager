@@ -539,6 +539,38 @@ int rg_app_windows_open(int processID, RGWindowInfo **outWindows, int *outCount,
     }
 }
 
+// rgExcludedOwnerName reports the owner names that upstream's getAllWindowElements leaves out.
+static bool rgExcludedOwnerName(NSString *name) {
+    return [name isEqualToString:@"Dock"] || [name isEqualToString:@"WindowManager"] || [name isEqualToString:@"Notification Center"];
+}
+
+// rgOnScreenWindowOwnerPIDs lists the unique process identifiers that own at least one
+// on-screen window, of any layer, in order of first appearance front to back, as upstream's
+// getAllWindowElements does. An owner named by rgExcludedOwnerName is left out. A window
+// without an owner name counts as the empty name, which is kept. An owner whose process
+// identifier is not positive is skipped.
+static NSArray<NSNumber *> *rgOnScreenWindowOwnerPIDs(void) {
+    NSMutableArray<NSNumber *> *pids = [NSMutableArray array];
+    CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+    if (!list) return pids;
+    NSMutableSet<NSNumber *> *seen = [NSMutableSet set];
+    CFIndex total = CFArrayGetCount(list);
+    for (CFIndex i = 0; i < total; i++) {
+        NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(list, i);
+        if (![info isKindOfClass:[NSDictionary class]]) continue;
+        NSString *name = info[(__bridge NSString *)kCGWindowOwnerName];
+        if (![name isKindOfClass:[NSString class]]) name = @"";
+        if (rgExcludedOwnerName(name)) continue;
+        NSNumber *pid = info[(__bridge NSString *)kCGWindowOwnerPID];
+        if (![pid isKindOfClass:[NSNumber class]] || pid.intValue <= 0) continue;
+        if ([seen containsObject:pid]) continue;
+        [seen addObject:pid];
+        [pids addObject:pid];
+    }
+    CFRelease(list);
+    return pids;
+}
+
 int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int errlen) {
     @autoreleasepool {
         if (!outWindows || !outCount) { seterr(err, errlen, "invalid window enumeration request"); return -1; }
@@ -546,10 +578,8 @@ int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int
         if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
         RGWindowInfo *windows = NULL;
         size_t count = 0, capacity = 0;
-        for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
-            if (app.activationPolicy != NSApplicationActivationPolicyRegular || app.isHidden) continue;
-            pid_t pid = app.processIdentifier;
-            if (pid <= 0) continue;
+        for (NSNumber *pidNumber in rgOnScreenWindowOwnerPIDs()) {
+            pid_t pid = (pid_t)pidNumber.intValue;
             AXUIElementRef appEl = AXUIElementCreateApplication(pid);
             CFTypeRef rawWindows = NULL;
             bool listed = appEl && readValue(appEl, kAXWindowsAttribute, &rawWindows) && CFGetTypeID(rawWindows) == CFArrayGetTypeID();
@@ -684,10 +714,8 @@ int rg_coop_windows_open(RGCoopWindow **outWindows, int *outCount, char *err, in
         if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
         RGCoopWindow *windows = NULL;
         size_t count = 0, capacity = 0;
-        for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications) {
-            if (app.activationPolicy != NSApplicationActivationPolicyRegular || app.isHidden) continue;
-            pid_t pid = app.processIdentifier;
-            if (pid <= 0) continue;
+        for (NSNumber *pidNumber in rgOnScreenWindowOwnerPIDs()) {
+            pid_t pid = (pid_t)pidNumber.intValue;
             AXUIElementRef appEl = AXUIElementCreateApplication(pid);
             CFTypeRef rawWindows = NULL;
             bool listed = appEl && readValue(appEl, kAXWindowsAttribute, &rawWindows) && CFGetTypeID(rawWindows) == CFArrayGetTypeID();

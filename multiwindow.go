@@ -10,8 +10,8 @@ type applicationWindowProvider interface {
 	ApplicationWindows() ([]historyWindow, error)
 }
 
-// allWindowsProvider enumerates the eligible windows of every regular running
-// application. The result is stably sorted by process ID descending, which keeps
+// allWindowsProvider enumerates the eligible windows of every application that owns
+// an on-screen window, except Dock, WindowManager and Notification Center. The result is stably sorted by process ID descending, which keeps
 // each application's Accessibility order intact.
 type allWindowsProvider interface {
 	AllWindows() ([]historyWindow, error)
@@ -52,8 +52,9 @@ func (o gridTilingOptions) limit(direction gridDirection) int {
 }
 
 // performMultiWindowAction routes the multi-window actions: tile-all,
-// cascade-all and reverse-all use every regular application's windows, tile-rows and
-// tile-columns use them with grid stages retained in grid, and the active-app
+// cascade-all and reverse-all use the windows of every application that owns an
+// on-screen window, tile-rows and tile-columns use them with grid stages retained in grid,
+// and the active-app
 // actions use the focused application only.
 func performMultiWindowAction(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	return performMultiWindowActionWithGrid(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, gridTilingOptions{})
