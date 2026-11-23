@@ -2079,6 +2079,73 @@ static void *nwThreadMain(void *arg) {
     return NULL;
 }
 
+// NSWorkspace application notifications feed the new window action. Blocks run
+// on the posting thread, the main thread, as the title-bar activation observer
+// does, so the listener's run loop services them. The events are queued under
+// their own mutex and taken by Go from Poll.
+#define NW_EVENT_CAP 64
+static pthread_mutex_t nwEventMutex = PTHREAD_MUTEX_INITIALIZER;
+static RGWorkspaceEvent nwEvents[NW_EVENT_CAP];
+static int nwEventHead, nwEventCount;
+static id nwWorkspaceTokens[3];
+
+// Own events are dropped here. When the queue is full the oldest event goes, and
+// the scan in Go still finds launches and quits.
+static void nwPushEvent(int kind, pid_t pid, bool regular) {
+    if (pid <= 0 || pid == getpid()) return;
+    pthread_mutex_lock(&nwEventMutex);
+    if (nwEventCount == NW_EVENT_CAP) {
+        nwEventHead = (nwEventHead + 1) % NW_EVENT_CAP;
+        nwEventCount--;
+    }
+    nwEvents[(nwEventHead + nwEventCount) % NW_EVENT_CAP] = (RGWorkspaceEvent){kind, (int)pid, regular};
+    nwEventCount++;
+    pthread_mutex_unlock(&nwEventMutex);
+}
+
+static void nwObserveWorkspace(void) {
+    NSNotificationCenter *center = [[NSWorkspace sharedWorkspace] notificationCenter];
+    NSString *names[3] = {NSWorkspaceDidLaunchApplicationNotification, NSWorkspaceDidActivateApplicationNotification, NSWorkspaceDidTerminateApplicationNotification};
+    int kinds[3] = {RG_WORKSPACE_LAUNCH, RG_WORKSPACE_ACTIVATE, RG_WORKSPACE_TERMINATE};
+    for (int i = 0; i < 3; i++) {
+        int kind = kinds[i];
+        nwWorkspaceTokens[i] = [center addObserverForName:names[i] object:nil queue:nil
+            usingBlock:^(NSNotification *note) {
+                NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+                if (!app) return;
+                nwPushEvent(kind, app.processIdentifier, app.activationPolicy == NSApplicationActivationPolicyRegular);
+            }];
+    }
+}
+
+// Removes the observers and drops queued events, so no event outlives the source.
+static void nwUnobserveWorkspace(void) {
+    NSNotificationCenter *center = [[NSWorkspace sharedWorkspace] notificationCenter];
+    for (int i = 0; i < 3; i++) {
+        if (nwWorkspaceTokens[i]) {
+            [center removeObserver:nwWorkspaceTokens[i]];
+            nwWorkspaceTokens[i] = nil;
+        }
+    }
+    pthread_mutex_lock(&nwEventMutex);
+    nwEventHead = 0;
+    nwEventCount = 0;
+    pthread_mutex_unlock(&nwEventMutex);
+}
+
+int rg_new_window_take_workspace_events(RGWorkspaceEvent *out, int cap) {
+    if (!out || cap <= 0) return 0;
+    pthread_mutex_lock(&nwEventMutex);
+    int taken = 0;
+    while (taken < cap && nwEventCount > 0) {
+        out[taken++] = nwEvents[nwEventHead];
+        nwEventHead = (nwEventHead + 1) % NW_EVENT_CAP;
+        nwEventCount--;
+    }
+    pthread_mutex_unlock(&nwEventMutex);
+    return taken;
+}
+
 int rg_new_window_start(char *err, int errlen) {
     @autoreleasepool {
         pthread_mutex_lock(&nwMutex);
@@ -2102,11 +2169,13 @@ int rg_new_window_start(char *err, int errlen) {
         pthread_mutex_lock(&nwMutex);
         while (!nwReady) pthread_cond_wait(&nwReadyCond, &nwMutex);
         pthread_mutex_unlock(&nwMutex);
+        nwObserveWorkspace();
         return 0;
     }
 }
 
 void rg_new_window_stop(void) {
+    nwUnobserveWorkspace();
     pthread_mutex_lock(&nwMutex);
     if (!nwRunning) {
         pthread_mutex_unlock(&nwMutex);

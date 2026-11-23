@@ -148,6 +148,7 @@ func (unavailableNewWindow) Unobserve(int)               {}
 func (unavailableNewWindow) EnqueueExisting(int) error {
 	return errors.New("new window action requires macOS with cgo enabled")
 }
+func (unavailableNewWindow) TakeWorkspaceEvents() []newWindowWorkspaceEvent { return nil }
 func (unavailableNewWindow) Take(time.Duration) (historyWindow, bool, bool) {
 	return nil, false, false
 }

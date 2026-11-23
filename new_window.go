@@ -2,18 +2,21 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 	"unicode"
 )
 
-// New window action (upstream issue #10, NewWindowActionManager.swift), as a
-// polling port. While newWindowAction names a single-window action, the listener
-// applies it to every window that other applications open after the session
-// starts. Windows that already exist at start are left alone. Upstream reacts to
-// NSWorkspace launch notifications; this port finds launches and quits with a
-// one-second poll, and it attaches the window-created observers on the native
-// thread that owns them.
+// New window action (upstream issue #10, NewWindowActionManager.swift). While
+// newWindowAction names a single-window action, the listener applies it to every
+// window that other applications open after the session starts. Windows that
+// already exist at start are left alone. As upstream does, the workspace launch,
+// activation and termination notifications drive the observers: a launch applies
+// the application's existing windows, and an activation observes it without them
+// and gives an application whose observer failed a second chance. The window-created
+// observers are attached on the native thread that owns them. A one-second scan
+// remains as a fallback for launches and quits the notifications did not report.
 
 // newWindowAliases maps upstream case names to their aliasName values, from
 // WindowAction.swift.
@@ -105,6 +108,23 @@ type newWindowApp struct {
 	Finished bool
 }
 
+// newWindowWorkspaceKind is the NSWorkspace notification an event came from.
+type newWindowWorkspaceKind int
+
+const (
+	workspaceLaunch newWindowWorkspaceKind = iota + 1
+	workspaceActivate
+	workspaceTerminate
+)
+
+// newWindowWorkspaceEvent is one queued workspace notification. Regular reports
+// whether the application is a regular one; the termination kind ignores it.
+type newWindowWorkspaceEvent struct {
+	Kind    newWindowWorkspaceKind
+	PID     int
+	Regular bool
+}
+
 // newWindowEligible checks the role first and probes only as far as necessary.
 func newWindowEligible(isWindow, standard, sheet bool, minimized, fullscreen, frameReadable func() bool) bool {
 	return isWindow && standard && !sheet && !minimized() && !fullscreen() && frameReadable()
@@ -128,6 +148,9 @@ type newWindowNative interface {
 	Unobserve(pid int)
 	// EnqueueExisting queues the current windows of pid as if they were new.
 	EnqueueExisting(pid int) error
+	// TakeWorkspaceEvents returns the workspace notifications queued since the
+	// last call, oldest first. It is empty while the source is stopped.
+	TakeWorkspaceEvents() []newWindowWorkspaceEvent
 	// Take pops the oldest queued window once it is at least minAge old. It
 	// skips a ready window while the primary button is down, and reports false
 	// when none is ready. applied is true when the window should
@@ -248,14 +271,16 @@ func (c *newWindowController) Stop() {
 	}
 }
 
-// Poll rescans applications at most once per newWindowScanInterval, retries
-// observers and existing-window enqueues that are due, and then handles queued
-// windows. It is a no-op while the source is stopped.
+// Poll applies the workspace notifications that arrived since the last pass, then
+// rescans applications at most once per newWindowScanInterval, retries observers
+// and existing-window enqueues that are due, and handles queued windows. It is a
+// no-op while the source is stopped.
 func (c *newWindowController) Poll() {
 	if !c.started {
 		return
 	}
 	now := c.clock()
+	c.handleWorkspaceEvents(now)
 	if now.Sub(c.lastScan) >= newWindowScanInterval {
 		c.lastScan = now
 		c.scan(now)
@@ -269,6 +294,72 @@ func (c *newWindowController) Poll() {
 		}
 	}
 	c.drain()
+}
+
+// handleWorkspaceEvents applies the queued notifications in arrival order. The
+// application's own process is ignored, and so is any launch or activation of an
+// application that is not regular.
+func (c *newWindowController) handleWorkspaceEvents(now time.Time) {
+	for _, ev := range c.native.TakeWorkspaceEvents() {
+		if ev.PID <= 0 || ev.PID == os.Getpid() {
+			continue
+		}
+		switch ev.Kind {
+		case workspaceLaunch:
+			if ev.Regular {
+				c.launched(ev.PID, now)
+			}
+		case workspaceActivate:
+			if ev.Regular {
+				c.activated(ev.PID, now)
+			}
+		case workspaceTerminate:
+			c.native.Unobserve(ev.PID)
+			delete(c.observed, ev.PID)
+		}
+	}
+}
+
+// launched handles a launch notification. An unknown application is observed and
+// its existing windows are queued once the observer is active. A known one that
+// activation observed without them has them queued now, or once its observer is
+// ready. A given-up one gets a fresh attach, with the existing windows to queue.
+func (c *newWindowController) launched(pid int, now time.Time) {
+	obs, known := c.observed[pid]
+	if !known {
+		obs = &newWindowObservation{existingPending: true}
+		c.observed[pid] = obs
+		c.attach(pid, obs, now)
+		c.log("new window action: observing pid %d after launch", pid)
+		return
+	}
+	obs.existingPending = true
+	obs.existingCalls = 0
+	obs.existingDue = now
+	if obs.state == attachGivenUp {
+		obs.calls = 0
+		c.attach(pid, obs, now)
+		c.log("new window action: observing pid %d after launch", pid)
+	}
+}
+
+// activated handles an activation notification. An unknown application is observed
+// without its existing windows, which stay the user's. An observer that gave up is
+// attached again. An observed or retrying application needs nothing.
+func (c *newWindowController) activated(pid int, now time.Time) {
+	obs, known := c.observed[pid]
+	if !known {
+		obs = &newWindowObservation{}
+		c.observed[pid] = obs
+		c.attach(pid, obs, now)
+		c.log("new window action: observing pid %d after activation", pid)
+		return
+	}
+	if obs.state == attachGivenUp {
+		obs.calls = 0
+		c.attach(pid, obs, now)
+		c.log("new window action: observing pid %d after activation", pid)
+	}
 }
 
 // scan observes applications that are new since the last scan and forgets those

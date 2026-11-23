@@ -827,6 +827,33 @@ func rg_new_window_probe(handle unsafe.Pointer, frame *C.RGRect) C.bool {
 	))
 }
 
+// TakeWorkspaceEvents drains the native workspace queue in batches until it is
+// empty, keeping the arrival order.
+func (darwinNewWindow) TakeWorkspaceEvents() []newWindowWorkspaceEvent {
+	var buf [32]C.RGWorkspaceEvent
+	var events []newWindowWorkspaceEvent
+	for {
+		n := int(C.rg_new_window_take_workspace_events(&buf[0], C.int(len(buf))))
+		for _, e := range buf[:n] {
+			var kind newWindowWorkspaceKind
+			switch int(e.kind) {
+			case int(C.RG_WORKSPACE_LAUNCH):
+				kind = workspaceLaunch
+			case int(C.RG_WORKSPACE_ACTIVATE):
+				kind = workspaceActivate
+			case int(C.RG_WORKSPACE_TERMINATE):
+				kind = workspaceTerminate
+			default:
+				continue
+			}
+			events = append(events, newWindowWorkspaceEvent{Kind: kind, PID: int(e.pid), Regular: bool(e.regular)})
+		}
+		if n < len(buf) {
+			return events
+		}
+	}
+}
+
 // Take returns the applied window, which the caller owns, when the verdict is
 // to place it. A rejected window is released by the native side.
 func (darwinNewWindow) Take(minAge time.Duration) (historyWindow, bool, bool) {
