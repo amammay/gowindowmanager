@@ -463,7 +463,7 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 		{"smaller free window ignores settings", Rect{300, 200, 400, 300}, "smaller", false, true, Rect{315, 215, 370, 270}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.curtain, tc.shrinkMax)
+			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, 0, tc.curtain, tc.shrinkMax)
 			if got != tc.want {
 				t.Fatalf("%s on %+v (curtain=%v, shrinkMax=%v) = %+v; want %+v", tc.action, tc.window, tc.curtain, tc.shrinkMax, got, tc.want)
 			}
@@ -472,10 +472,76 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
 		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}, {500, 100, 500, 400}} {
 			want := resizePlacement(w, bounds, action)
-			if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, true, false); got != want {
+			if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, false); got != want {
 				t.Fatalf("%s on %+v with curtain defaults = %+v; want %+v", action, w, got, want)
 			}
 		}
+	}
+}
+
+func TestResizePlacementWithCurtainGap(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	for _, tc := range []struct {
+		name   string
+		window Rect
+		action string
+		gap    float64
+		want   Rect
+	}{
+		// Right edge 7 points inside: within the 10-point gap tolerance, so it is pinned
+		// to maxX - gap. Growing 30 points: X = 1000 - 523 - 10 = 467.
+		{"gap 10 right edge within gap pins to maxX-gap", Rect{500, 100, 493, 400}, "larger-width", 10, Rect{467, 100, 523, 400}},
+		// Same window with gaps off: 7 points is outside the 5-point tolerance, so no pin.
+		// The grown window starts at X=485 and is clamped to maxX-width = 477.
+		{"gap 0 right edge at 7 points is not pinned", Rect{500, 100, 493, 400}, "larger-width", 0, Rect{477, 100, 523, 400}},
+		// Left and right edges both within 10 points: width 1000-2*10 at x=10.
+		{"gap 10 left and right within gap take width 980 at x 10", Rect{5, 100, 990, 400}, "larger-width", 10, Rect{10, 100, 980, 400}},
+		// Top edge 5 points inside: pinned to Y=gap. Grown height 330, Y = 5-15 = -10 pinned to 10.
+		{"gap 10 top edge pins to Y=10", Rect{300, 5, 400, 300}, "larger-height", 10, Rect{300, 10, 400, 330}},
+		// Bottom edge 5 points inside: bottom pinned to maxY-gap = 790. Height 375, Y = 800-375-10 = 415.
+		{"gap 10 bottom edge pins bottom to 790", Rect{300, 450, 400, 345}, "larger-height", 10, Rect{300, 415, 400, 375}},
+		// Top and bottom both within 10 points: height 800-2*10 = 780 at Y=10.
+		{"gap 10 top and bottom within gap take height 780 at Y 10", Rect{300, 5, 400, 790}, "larger-height", 10, Rect{300, 10, 400, 780}},
+		// Top edge 8 points inside: against the top with gap 10, so pinned to Y=10.
+		{"gap 10 top edge at 8 points pins to Y=10", Rect{300, 8, 400, 300}, "larger-height", 10, Rect{300, 10, 400, 330}},
+		// With gaps off, 8 points is outside the 5-point tolerance: the grown window
+		// starts at Y=-7 and is clamped to the visible top, Y=0.
+		{"gap 0 top edge at 8 points is not pinned", Rect{300, 8, 400, 300}, "larger-height", 0, Rect{300, 0, 400, 330}},
+		// All four edges within 10 points: maximized, so smaller shrinks both axes
+		// around the centre (the maximized branch) instead of pinning.
+		{"gap 10 maximized within gap smaller shrinks both axes", Rect{5, 5, 990, 790}, "smaller", 10, Rect{20, 20, 960, 760}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.gap, true, false)
+			if got != tc.want {
+				t.Fatalf("%s on %+v (gap=%v) = %+v; want %+v", tc.action, tc.window, tc.gap, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResizePlacementWithCurtainNegativeGapIsZero(t *testing.T) {
+	bounds := Rect{0, 0, 1000, 800}
+	windows := []Rect{
+		{500, 100, 493, 400},
+		{5, 100, 990, 400},
+		{300, 5, 400, 790},
+		{300, 8, 400, 300},
+		{5, 5, 990, 790},
+		{300, 200, 400, 300},
+	}
+	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
+		for _, w := range windows {
+			for _, shrinkMax := range []bool{false, true} {
+				zero := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, shrinkMax)
+				if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, -10, true, shrinkMax); got != zero {
+					t.Fatalf("%s on %+v with gap -10 (shrinkMax=%v) = %+v; want gap 0 result %+v", action, w, shrinkMax, got, zero)
+				}
+			}
+		}
+	}
+	if got := resizePlacementWithCurtain(Rect{5, 100, 990, 400}, bounds, "larger-width", 30, 30, .25, .25, -10, true, false); got != (Rect{0, 100, 1000, 400}) {
+		t.Fatalf("larger-width both edges with gap -10 = %+v; want {0 100 1000 400}", got)
 	}
 }
 
