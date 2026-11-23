@@ -702,7 +702,7 @@ func TestMenuBarSyncWithoutStartSendsNothing(t *testing.T) {
 func attachLoginItem(t *testing.T, r *menuRig, settings SettingsSnapshot) *loginItemAgent {
 	t.Helper()
 	agent, _ := newTestLoginItemAgent(t)
-	r.c.loginItem = agent
+	r.c.loginItem = &launchAgentBackend{agent: agent}
 	r.c.Sync(settings)
 	return agent
 }

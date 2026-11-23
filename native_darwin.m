@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
+#import <ServiceManagement/ServiceManagement.h>
 #include "native_darwin.h"
 #include <math.h>
 #include <pthread.h>
@@ -4464,5 +4465,48 @@ int rg_confirm_url_task(const char *action, const char *bundleID) {
         [NSApp activateIgnoringOtherApps:YES];
         NSModalResponse response = [alert runModal];
         return response == NSAlertFirstButtonReturn ? 1 : 0;
+    }
+}
+
+// rgCopySMAppServiceError writes the description of error to err, or a fixed text
+// when there is no error object.
+static void rgCopySMAppServiceError(NSError *error, const char *fallback, char *err, int errlen) {
+    if (!err || errlen <= 0) return;
+    const char *text = error ? [[error localizedDescription] UTF8String] : NULL;
+    snprintf(err, errlen, "%s", text ? text : fallback);
+}
+
+int rg_smappservice_status(void) {
+    @autoreleasepool {
+        if (@available(macOS 13.0, *)) {
+            return (int)[[SMAppService mainAppService] status];
+        }
+        return -1;
+    }
+}
+
+int rg_smappservice_register(char *err, int errlen) {
+    @autoreleasepool {
+        if (@available(macOS 13.0, *)) {
+            NSError *error = nil;
+            if ([[SMAppService mainAppService] registerAndReturnError:&error]) return 0;
+            rgCopySMAppServiceError(error, "registering the login item failed", err, errlen);
+            return -1;
+        }
+        rgCopySMAppServiceError(nil, "SMAppService requires macOS 13 or later", err, errlen);
+        return -1;
+    }
+}
+
+int rg_smappservice_unregister(char *err, int errlen) {
+    @autoreleasepool {
+        if (@available(macOS 13.0, *)) {
+            NSError *error = nil;
+            if ([[SMAppService mainAppService] unregisterAndReturnError:&error]) return 0;
+            rgCopySMAppServiceError(error, "unregistering the login item failed", err, errlen);
+            return -1;
+        }
+        rgCopySMAppServiceError(nil, "SMAppService requires macOS 13 or later", err, errlen);
+        return -1;
     }
 }

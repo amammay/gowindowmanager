@@ -326,3 +326,15 @@ func startURLEvents() urlEventSource { return nil }
 // processLaunchTime is unavailable without native support. Window animation needs the
 // native layer, so the launch-time identity check never runs.
 func processLaunchTime(int) (float64, bool) { return 0, false }
+
+// SMAppService needs macOS with cgo, so without it the status is -1 (unavailable)
+// and the selection keeps the LaunchAgent.
+func nativeSMAppServiceStatus() int { return -1 }
+
+func nativeSMAppServiceRegister() error {
+	return errors.New("SMAppService requires macOS with cgo enabled")
+}
+
+func nativeSMAppServiceUnregister() error {
+	return errors.New("SMAppService requires macOS with cgo enabled")
+}

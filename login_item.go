@@ -13,14 +13,18 @@ import (
 	"unicode/utf8"
 )
 
-// Launch at login (upstream's launchOnLogin, which uses SMAppService for the app
-// bundle). This project has no app bundle, so the login item is a per-user
+// Launch at login (upstream's launchOnLogin). The app bundle
+// (RectangleGo.app, scripts/build_app.sh) registers its main app with
+// SMAppService.mainApp, as upstream does; the backend is chosen in
+// login_item_backend.go. A plain binary, which has no bundle, uses a per-user
 // LaunchAgent: a property list in ~/Library/LaunchAgents that launchd loads at the
 // next login. It runs the listener with the same arguments as the command that
 // installed it. Installing writes the file only and does not bootstrap it, so no
 // second listener starts now; quitting the running listener is the way to stop
 // the agent's instance until the next login. Removing deletes the file, and an
-// agent already loaded stays until logout. launchctl is never run.
+// agent already loaded stays until logout. launchctl is never run. The LaunchAgent
+// is never removed automatically when the SMAppService login item is in use; the
+// status command reports it, and it is deleted by hand.
 
 // loginItemLabel is the launchd label of the LaunchAgent.
 const loginItemLabel = "io.github.amammay.rectanglego"
@@ -399,10 +403,12 @@ func expectPlistStart(dec *xml.Decoder, name string) (xml.StartElement, error) {
 	}
 }
 
-// runLoginItemCommand runs login-item install, remove or status and prints the
-// result to out. Install checks that a --config file loads, so the agent never
-// points at a file the listener cannot start with.
-func runLoginItemCommand(args loginItemArgs, agent *loginItemAgent, out io.Writer) error {
+// runLoginItemCommand runs login-item install, remove or status through backend
+// and prints the result to out. agent is the LaunchAgent for this user, which
+// status also reads so it can report a leftover agent when backend is
+// SMAppService. Install checks that a --config file loads, so the login item
+// never points at a file the listener cannot start with.
+func runLoginItemCommand(args loginItemArgs, agent *loginItemAgent, backend launchAtLoginBackend, out io.Writer) error {
 	switch args.verb {
 	case "install":
 		if args.configPath != "" {
@@ -410,13 +416,13 @@ func runLoginItemCommand(args loginItemArgs, agent *loginItemAgent, out io.Write
 				return err
 			}
 		}
-		path, err := agent.Install(args.configPath, args.menuBar)
+		desc, err := backend.Enable(args.configPath, args.menuBar)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "installed: %s\n", path)
+		fmt.Fprintf(out, "installed: %s\n", desc)
 	case "remove":
-		removed, err := agent.Remove()
+		removed, err := backend.Disable()
 		if err != nil {
 			return err
 		}
@@ -424,12 +430,23 @@ func runLoginItemCommand(args loginItemArgs, agent *loginItemAgent, out io.Write
 			fmt.Fprintln(out, "not installed")
 			return nil
 		}
-		fmt.Fprintf(out, "removed: %s\n", agent.plistPath)
+		fmt.Fprintf(out, "removed: %s\n", loginItemTarget(backend))
 	case "status":
-		status, err := agent.Status()
-		if err != nil {
-			return err
-		}
+		return runLoginItemStatus(agent, backend, out)
+	}
+	return nil
+}
+
+// runLoginItemStatus prints whether the login item is installed. With the
+// LaunchAgent it also reports a property list that names a missing program. With
+// SMAppService it reports a pending approval, and a leftover LaunchAgent, which
+// nothing removes automatically.
+func runLoginItemStatus(agent *loginItemAgent, backend launchAtLoginBackend, out io.Writer) error {
+	status, err := agent.Status()
+	if err != nil {
+		return err
+	}
+	if _, ok := backend.(*launchAgentBackend); ok {
 		if status.Installed {
 			fmt.Fprintf(out, "installed: %s\n", status.PlistPath)
 			return nil
@@ -438,8 +455,36 @@ func runLoginItemCommand(args loginItemArgs, agent *loginItemAgent, out io.Write
 		if status.Plist {
 			fmt.Fprintf(out, "%s runs %s, which does not exist; run login-item install to replace it\n", status.PlistPath, status.Program)
 		}
+		return nil
+	}
+	enabled, err := backend.Enabled()
+	if err != nil {
+		return err
+	}
+	if enabled {
+		fmt.Fprintf(out, "installed: %s\n", backend.Describe())
+	} else {
+		fmt.Fprintln(out, "not installed")
+		if smApp, ok := backend.(*smAppServiceBackend); ok {
+			if statusValue, _ := smApp.status(); statusValue == smAppServiceRequiresApprove {
+				fmt.Fprintf(out, "%s\n", smAppServiceApprovalNote)
+			}
+		}
+	}
+	if status.Plist {
+		fmt.Fprintf(out, "a LaunchAgent also exists at %s, which runs %s at login; it is not removed with the login item, so delete that file by hand if you do not want both\n", status.PlistPath, status.Program)
 	}
 	return nil
+}
+
+// loginItemTarget names the login item for remove output: the property list path
+// for the LaunchAgent, as login-item has always printed it, or the backend's
+// description.
+func loginItemTarget(backend launchAtLoginBackend) string {
+	if agent, ok := backend.(*launchAgentBackend); ok {
+		return agent.agent.plistPath
+	}
+	return backend.Describe()
 }
 
 // loginItemArgs is a parsed login-item command.
@@ -486,27 +531,27 @@ func parseLoginItemArgs(args []string) (loginItemArgs, error) {
 }
 
 // ensureLaunchAtLogin is the listener's start-up step for launchOnLogin, as
-// upstream's checkLaunchOnLogin does: when the setting is on and the LaunchAgent
-// is not installed, it installs the agent for this listener's arguments, and it
-// logs a success notice to errOut. It never removes the agent when the setting
-// is off. It needs --config, since the agent must name the file. It reports
+// upstream's checkLaunchOnLogin does: when the setting is on and the login item is
+// not enabled, it enables the backend for this listener's arguments, and it logs a
+// success notice to errOut. It never disables the login item when the setting is
+// off. It needs --config, since the LaunchAgent must name the file. It reports
 // failures and continues starting the listener.
-func ensureLaunchAtLogin(agent *loginItemAgent, configPath string, menuBar bool, config listenerConfig, errOut io.Writer, report func(error)) {
+func ensureLaunchAtLogin(backend launchAtLoginBackend, configPath string, menuBar bool, config listenerConfig, errOut io.Writer, report func(error)) {
 	if !config.LaunchOnLogin || configPath == "" {
 		return
 	}
-	status, err := agent.Status()
+	enabled, err := backend.Enabled()
 	if err != nil {
 		report(err)
 		return
 	}
-	if status.Installed {
+	if enabled {
 		return
 	}
-	path, err := agent.Install(configPath, menuBar)
+	desc, err := backend.Enable(configPath, menuBar)
 	if err != nil {
 		report(err)
 		return
 	}
-	fmt.Fprintf(errOut, "rectanglego: launchOnLogin is on and the login item was missing; installed %s\n", path)
+	fmt.Fprintf(errOut, "rectanglego: launchOnLogin is on and the login item was missing; installed %s\n", desc)
 }

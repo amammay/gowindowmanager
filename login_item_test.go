@@ -510,7 +510,7 @@ func TestLoginItemStatusReportsStaleProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := runLoginItemCommand(loginItemArgs{verb: "status"}, agent, &out); err != nil {
+	if err := runLoginItemCommand(loginItemArgs{verb: "status"}, agent, &launchAgentBackend{agent: agent}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(out.String(), "not installed\n") || !strings.Contains(out.String(), exe+", which does not exist") {
