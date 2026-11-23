@@ -142,6 +142,34 @@ func (b gridBounds) rect() Rect {
 	return Rect{X: float64(b.left), Y: float64(b.top), Width: float64(b.right - b.left), Height: float64(b.bottom - b.top)}
 }
 
+// gridConstraintsFor seeds one window's constraints as upstream's
+// tileWindowsInBands does, in integer points. A window that cannot be resized
+// is fixed at its frame's rounded size. A resizable window may shrink to its
+// minimum size, rounded up, and grow to the bounds. Without a minimum it may
+// shrink to zero. A minimum above the bounds gives an inverted range, which
+// GridTiling treats as infeasible rather than failing.
+func gridConstraintsFor(traits coopWindowTraits, frame Rect, bounds gridBounds) gridWindowConstraints {
+	if !traits.resizable {
+		return gridWindowConstraints{
+			width:  fixedGridConstraint(max(0, roundPoints(frame.Width))),
+			height: fixedGridConstraint(max(0, roundPoints(frame.Height))),
+		}
+	}
+	var minimum coopSize
+	if traits.minimumSize != nil {
+		minimum = *traits.minimumSize
+	}
+	return gridWindowConstraints{
+		width:  resizableGridConstraint(ceilPoints(minimum.Width), bounds.extent(gridColumns)),
+		height: resizableGridConstraint(ceilPoints(minimum.Height), bounds.extent(gridRows)),
+	}
+}
+
+// ceilPoints rounds a point length up to a whole number, never below zero.
+func ceilPoints(v float64) int {
+	return max(0, int(math.Ceil(v)))
+}
+
 // gridSubdivisions lists the distinct stages for a window count and a limit on
 // the windows per group. Each stage is the smallest subdivision that yields its
 // group count, so neighbouring limits that produce the same grid appear once.

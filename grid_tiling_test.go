@@ -267,3 +267,47 @@ func TestGridPerformRepeatToleratesPointOffFrames(t *testing.T) {
 		t.Fatalf("subdivision = %d; a window moved 3 points should reapply stage 1", third.subdivision)
 	}
 }
+
+func TestGridConstraintsFor(t *testing.T) {
+	frame := Rect{X: 0, Y: 0, Width: 33.6, Height: 45.4}
+	minimum := func(width, height float64) *coopSize { return &coopSize{Width: width, Height: height} }
+	tests := []struct {
+		name   string
+		traits coopWindowTraits
+		want   gridWindowConstraints
+	}{
+		{"resizable without minimum", coopWindowTraits{resizable: true}, gridWindowConstraints{
+			width: resizableGridConstraint(0, 100), height: resizableGridConstraint(0, 90)}},
+		{"resizable fractional minimum rounds up", coopWindowTraits{resizable: true, minimumSize: minimum(20.2, 0.5)}, gridWindowConstraints{
+			width: resizableGridConstraint(21, 100), height: resizableGridConstraint(1, 90)}},
+		{"resizable negative minimum is zero", coopWindowTraits{resizable: true, minimumSize: minimum(-4, -0.5)}, gridWindowConstraints{
+			width: resizableGridConstraint(0, 100), height: resizableGridConstraint(0, 90)}},
+		{"non-resizable is fixed at rounded frame size and ignores minimum", coopWindowTraits{resizable: false, minimumSize: minimum(50, 60)}, gridWindowConstraints{
+			width: fixedGridConstraint(34), height: fixedGridConstraint(45)}},
+		{"minimum above bounds gives an inverted range", coopWindowTraits{resizable: true, minimumSize: minimum(150.5, 120)}, gridWindowConstraints{
+			width: resizableGridConstraint(151, 100), height: resizableGridConstraint(120, 90)}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := gridConstraintsFor(tc.traits, frame, gridTestBounds); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("gridConstraintsFor = %+v; want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGridPerformWithMinimumAboveBoundsDoesNotPanic(t *testing.T) {
+	constraints := []gridWindowConstraints{
+		gridConstraintsFor(coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 150, Height: 120}}, Rect{Width: 10, Height: 10}, gridTestBounds),
+		resizableAll(100, 90),
+	}
+	observed := []Rect{{}, {}}
+	var applied []Rect
+	state := gridPerform(observed, gridTestBounds, gridColumns, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
+		applied = append(applied, target)
+		return target, true
+	})
+	if len(state.frames) != 2 || len(applied) != 2 {
+		t.Fatalf("frames %+v applied %+v; want one frame per window", state.frames, applied)
+	}
+}

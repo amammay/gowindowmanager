@@ -264,12 +264,7 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 	constraints := make([]gridWindowConstraints, len(eligible))
 	for index, window := range eligible {
 		observed[index] = boundsOf(window.Frame()).rect()
-		// This project cannot read minimum sizes or resizability, so every window
-		// may take any size the display allows; apply learns the real clamps.
-		constraints[index] = gridWindowConstraints{
-			width:  resizableGridConstraint(0, bounds.extent(gridColumns)),
-			height: resizableGridConstraint(0, bounds.extent(gridRows)),
-		}
+		constraints[index] = gridConstraintsOf(window, bounds)
 	}
 
 	states := options.states
@@ -304,6 +299,19 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		return fmt.Errorf("%s placement failures: %w", action, errors.Join(failures...))
 	}
 	return nil
+}
+
+// gridConstraintsOf reads a window's resizability and minimum size, as upstream
+// does, and seeds its grid constraints from them. A window that does not report
+// traits, or whose read fails (which reports resizable with no minimum), keeps
+// the unconstrained range. Application clamps are still learned from achieved
+// frames by apply.
+func gridConstraintsOf(window historyWindow, bounds gridBounds) gridWindowConstraints {
+	traits := coopWindowTraits{resizable: true}
+	if r, ok := window.(resizableWindow); ok {
+		traits = r.traits()
+	}
+	return gridConstraintsFor(traits, window.Frame(), bounds)
 }
 
 // eligibleWindowsOnDisplay keeps the windows that overlap the selected display
