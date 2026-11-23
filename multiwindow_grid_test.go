@@ -386,3 +386,171 @@ func TestGridMinimumAboveDisplayPlacesEveryWindow(t *testing.T) {
 		}
 	}
 }
+
+// spaceFakeWindow is a fake window that reports a window ID and process ID and,
+// when listable, the on-screen records. Same compares state IDs, as the native
+// handles compare window identity, so the focused handle matches its entry.
+type spaceFakeWindow struct {
+	*fakeWindow
+	id       uint32
+	pid      int
+	visible  []spaceWindowRecord
+	listable bool
+}
+
+func (w *spaceFakeWindow) windowID() (uint32, bool) { return w.id, true }
+func (w *spaceFakeWindow) ProcessIdentifier() int   { return w.pid }
+func (w *spaceFakeWindow) VisibleWindowRecords() ([]spaceWindowRecord, bool) {
+	return w.visible, w.listable
+}
+func (w *spaceFakeWindow) Same(other historyWindow) bool {
+	o, ok := other.(*spaceFakeWindow)
+	return ok && w.state.id == o.state.id
+}
+
+// spaceFixture is the focused window on the left display and three windows on
+// it, each with an ID and PID. The focused window's enumerated entry comes first
+// and shares a frame with "a", so the stable spatial order keeps it on top.
+// "c" lies on another Space. visible is the CG list the focused handle reports.
+// The focused handle is separate from its enumerated entry, as on macOS.
+func spaceFixture(t *testing.T, visible []spaceWindowRecord, listable bool) (*spaceFakeWindow, []Display, map[string]*fakeWindowState) {
+	t.Helper()
+	_, displays := allWindowsFixture(t)
+	entries := []struct {
+		key, stateID string
+		wid          uint32
+		pid          int
+		frame        Rect
+	}{
+		{"focus-entry", "focus", 900, 1, Rect{10, 10, 50, 50}},
+		{"a", "a", 101, 2, Rect{10, 10, 50, 50}},
+		{"b", "b", 102, 3, Rect{100, 20, 50, 50}},
+		{"c", "c", 103, 4, Rect{20, 60, 50, 30}},
+	}
+	focusState := fakeState("focus", entries[0].frame)
+	focusState.bundleID, focusState.bundleAvailable = "com.example.focus", true
+	focus := &spaceFakeWindow{fakeWindow: &fakeWindow{state: focusState, snapshot: focusState.frame}, id: 900, pid: 1, visible: visible, listable: listable}
+
+	states := map[string]*fakeWindowState{}
+	var windows []historyWindow
+	for _, e := range entries {
+		state := fakeState(e.stateID, e.frame)
+		state.bundleID, state.bundleAvailable = "com.example."+e.stateID, true
+		states[e.key] = state
+		windows = append(windows, &spaceFakeWindow{fakeWindow: &fakeWindow{state: state, snapshot: state.frame}, id: e.wid, pid: e.pid, visible: visible, listable: listable})
+	}
+	focus.allWindows = windows
+	return focus, displays, states
+}
+
+func runSpaceGrid(action string, focus historyWindow, displays []Display) error {
+	return performMultiWindowActionWithGrid(action, nil, defaultCascadeDelta, screenEdgeGaps{},
+		func() (historyWindow, error) { return focus, nil },
+		func() ([]Display, int, error) { return displays, 0, nil },
+		nil, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
+}
+
+// spaceFocusedVisible is the CG list when the focused window is on screen.
+var spaceFocusedVisible = []spaceWindowRecord{
+	spaceRec(900, 1, Rect{10, 10, 50, 50}),
+	spaceRec(101, 2, Rect{10, 10, 50, 50}),
+	spaceRec(102, 3, Rect{100, 20, 50, 50}),
+}
+
+func TestTileRowsAndColumnsSkipWindowsOnAnotherSpace(t *testing.T) {
+	focus, displays, states := spaceFixture(t, spaceFocusedVisible, true)
+	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
+		t.Fatal(err)
+	}
+	// Ordered by minY: the focused entry, a, b. Visible is 200x100.
+	want := map[string]Rect{
+		"focus-entry": {0, 0, 200, 34},
+		"a":           {0, 34, 200, 33},
+		"b":           {0, 67, 200, 33},
+	}
+	for key, frame := range want {
+		if states[key].frame != frame {
+			t.Errorf("%s frame %+v; want %+v", key, states[key].frame, frame)
+		}
+	}
+	if states["c"].applyCalls != 0 || states["c"].frame != (Rect{20, 60, 50, 30}) {
+		t.Fatalf("window on another Space was placed: calls %d frame %+v", states["c"].applyCalls, states["c"].frame)
+	}
+	for key, state := range states {
+		if state.closed != 1 {
+			t.Errorf("%s closed %d times; want once", key, state.closed)
+		}
+	}
+	if focus.state.closed != 1 {
+		t.Errorf("focused handle closed %d times; want once", focus.state.closed)
+	}
+
+	focus, displays, states = spaceFixture(t, spaceFocusedVisible, true)
+	if err := runSpaceGrid("tile-columns", focus, displays); err != nil {
+		t.Fatal(err)
+	}
+	if states["c"].applyCalls != 0 {
+		t.Fatalf("tile-columns placed the window on another Space %d times", states["c"].applyCalls)
+	}
+}
+
+func TestTileRowsKeepsFocusedWindowAbsentFromTheList(t *testing.T) {
+	// The focused window's own ID is not in the list, yet it is tiled.
+	visible := []spaceWindowRecord{spaceRec(101, 2, Rect{10, 10, 50, 50}), spaceRec(102, 3, Rect{100, 20, 50, 50})}
+	focus, displays, states := spaceFixture(t, visible, true)
+	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]Rect{
+		"focus-entry": {0, 0, 200, 34},
+		"a":           {0, 34, 200, 33},
+		"b":           {0, 67, 200, 33},
+	}
+	for key, frame := range want {
+		if states[key].frame != frame {
+			t.Errorf("%s frame %+v; want %+v", key, states[key].frame, frame)
+		}
+	}
+	if states["c"].applyCalls != 0 {
+		t.Fatalf("window on another Space was placed %d times", states["c"].applyCalls)
+	}
+}
+
+func TestTileRowsWithoutAvailableListKeepsEveryWindow(t *testing.T) {
+	// A list that cannot be read filters nothing, as before the Space check.
+	focus, displays, states := spaceFixture(t, nil, false)
+	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
+		t.Fatal(err)
+	}
+	if states["c"].applyCalls == 0 {
+		t.Fatal("window was not placed although no Space filter applies")
+	}
+}
+
+func TestTileAllIsNotFilteredToTheCurrentSpace(t *testing.T) {
+	focus, displays, states := spaceFixture(t, spaceFocusedVisible, true)
+	if err := runSpaceGrid("tile-all", focus, displays); err != nil {
+		t.Fatal(err)
+	}
+	if states["c"].applyCalls == 0 {
+		t.Fatal("tile-all skipped a window; only tile-rows and tile-columns filter by Space")
+	}
+}
+
+func TestTileRowsSpaceFilterLeavingNoWindowsIsTheNoEligibleError(t *testing.T) {
+	focus, displays, states := spaceFixture(t, nil, true)
+	// Drop the focused entry so that nothing enumerated is on screen.
+	focus.allWindows = focus.allWindows[1:]
+	err := runSpaceGrid("tile-rows", focus, displays)
+	if err == nil || !strings.Contains(err.Error(), "found no eligible windows") {
+		t.Fatalf("error %v; want the no-eligible-windows error", err)
+	}
+	for _, key := range []string{"a", "b", "c"} {
+		if states[key].applyCalls != 0 {
+			t.Errorf("%s placed although the Space filter dropped it", key)
+		}
+		if states[key].closed != 1 {
+			t.Errorf("%s closed %d times; want once", key, states[key].closed)
+		}
+	}
+}
