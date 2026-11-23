@@ -769,3 +769,21 @@ func TestStackBadgeSettingsDefaultsAndParse(t *testing.T) {
 		}
 	}
 }
+
+// Rows sort by localizedStandardCompare of their titles, then by window identifier.
+// The titles here differ only in digit runs or are identical, so Foundation and
+// naturalCompare order them the same way.
+func TestStackBadgeRowLessOrdersNumericallyThenByID(t *testing.T) {
+	rows := []stackBadgeRow{
+		{ID: 1, Title: "Window 10"},
+		{ID: 3, Title: "Window 2"},
+		{ID: 2, Title: "Window 2"},
+	}
+	slices.SortStableFunc(rows, stackBadgeRowLess)
+	want := []stackWindowID{2, 3, 1}
+	for i, row := range rows {
+		if row.ID != want[i] {
+			t.Fatalf("row %d = %+v; want window %d (order %v)", i, row, want[i], rows)
+		}
+	}
+}

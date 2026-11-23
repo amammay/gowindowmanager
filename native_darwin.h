@@ -52,6 +52,10 @@ int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errle
 // first running application with the bundle identifier. It returns 1 when one is
 // running, 0 when none is, and -1 when the identifier cannot be read.
 int rg_running_app_pid(const char *bundleID, int *pid);
+// rg_localized_standard_compare orders a and b with NSString localizedStandardCompare:,
+// which is numeric-aware and case-insensitive, as upstream's row sort uses. It returns
+// -1, 0 or 1. A NULL or invalid UTF-8 argument is compared as the empty string.
+int rg_localized_standard_compare(const char *a, const char *b);
 // rg_process_launch_time writes the launch time of process pid as seconds since 1970:
 // the kernel's start time from proc_pidinfo, or NSRunningApplication's launch date when
 // that read fails. Only equality between two reads matters. Returns 0 on success and -1

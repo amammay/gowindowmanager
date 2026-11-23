@@ -583,6 +583,19 @@ int rg_process_launch_time(int pid, double *out) {
     }
 }
 
+int rg_localized_standard_compare(const char *a, const char *b) {
+    @autoreleasepool {
+        NSString *left = a ? [NSString stringWithUTF8String:a] : nil;
+        NSString *right = b ? [NSString stringWithUTF8String:b] : nil;
+        if (!left) left = @"";
+        if (!right) right = @"";
+        NSComparisonResult order = [left localizedStandardCompare:right];
+        if (order == NSOrderedAscending) return -1;
+        if (order == NSOrderedDescending) return 1;
+        return 0;
+    }
+}
+
 int rg_running_app_pid(const char *bundleID, int *pid) {
     @autoreleasepool {
         if (!bundleID || !pid) return -1;
