@@ -516,3 +516,13 @@ int rg_stage_state(bool *enabled, bool *stripShow, int *orientation, bool *rtl);
 // identifiers written. It returns the number of groups found (it may exceed groupCap),
 // 0 when WindowManager is not running or has no strip, and -1 on invalid arguments.
 int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes, int groupCap, int *idCount);
+// Launch at login through SMAppService.mainApp, as upstream's LaunchOnLogin does
+// for the app bundle. rg_smappservice_status returns the SMAppServiceStatus raw
+// value: 0 not registered, 1 enabled, 2 requires approval, 3 not found. It returns
+// -1 when the API is unavailable (before macOS 13). rg_smappservice_register and
+// rg_smappservice_unregister return 0 on success and -1 otherwise, with the error's
+// description written to err, NUL-terminated within errlen bytes. Neither is called
+// by the tests; they change the user's login items.
+int rg_smappservice_status(void);
+int rg_smappservice_register(char *err, int errlen);
+int rg_smappservice_unregister(char *err, int errlen);

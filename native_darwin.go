@@ -4,7 +4,7 @@ package main
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework AppKit -framework QuartzCore -framework ApplicationServices -framework Carbon
+#cgo LDFLAGS: -framework AppKit -framework QuartzCore -framework ApplicationServices -framework Carbon -framework ServiceManagement
 #include <stdlib.h>
 #include "native_darwin.h"
 */
@@ -1833,4 +1833,28 @@ func (darwinURLEvents) Confirm(action, bundleID string) bool {
 	cBundleID := C.CString(bundleID)
 	defer C.free(unsafe.Pointer(cBundleID))
 	return C.rg_confirm_url_task(cAction, cBundleID) != 0
+}
+
+// nativeSMAppServiceStatus returns the SMAppServiceStatus of the main app, or -1
+// when SMAppService is unavailable.
+func nativeSMAppServiceStatus() int {
+	return int(C.rg_smappservice_status())
+}
+
+// nativeSMAppServiceRegister registers the main app as a login item.
+func nativeSMAppServiceRegister() error {
+	var buf [512]C.char
+	if C.rg_smappservice_register(&buf[0], C.int(len(buf))) == 0 {
+		return nil
+	}
+	return errors.New(C.GoString(&buf[0]))
+}
+
+// nativeSMAppServiceUnregister removes the main app's login item.
+func nativeSMAppServiceUnregister() error {
+	var buf [512]C.char
+	if C.rg_smappservice_unregister(&buf[0], C.int(len(buf))) == 0 {
+		return nil
+	}
+	return errors.New(C.GoString(&buf[0]))
 }

@@ -73,7 +73,7 @@ type menuBarState struct {
 	// hidden while the shortcuts are paused.
 	CombinedDisplay    bool
 	ShowKeyEquivalents bool
-	// LaunchAtLogin is true while the LaunchAgent is installed.
+	// LaunchAtLogin is true while the login item is enabled.
 	LaunchAtLogin bool
 }
 
@@ -126,10 +126,11 @@ type menuBarController struct {
 	reload func() error
 	// quit ends the listener.
 	quit func()
-	// loginItem installs and removes the LaunchAgent for Launch at Login. Nil when
-	// the home directory is unknown, which disables the item's effect.
-	loginItem *loginItemAgent
-	// launchAtLogin is whether the LaunchAgent was installed when the menu was last
+	// loginItem enables and disables the login item for Launch at Login (the
+	// LaunchAgent, or SMAppService in the app bundle). Nil when the home directory
+	// is unknown, which disables the item's effect.
+	loginItem launchAtLoginBackend
+	// launchAtLogin is whether the login item was enabled when the menu was last
 	// synced or toggled. It is not re-read on each poll.
 	launchAtLogin bool
 	logf          func(format string, args ...any)
@@ -489,11 +490,11 @@ func (c *menuBarController) toggleLaunchAtLogin() error {
 		c.log("menu bar: Launch at Login unavailable: the home directory is unknown")
 		return nil
 	}
-	status, err := c.loginItem.Status()
+	enabled, err := c.loginItem.Enabled()
 	if err != nil {
 		return err
 	}
-	enable := !status.Installed
+	enable := !enabled
 	if _, err := editSettingsFile(c.configPath, WriteSettingsFile, func(s *SettingsSnapshot) bool {
 		if s.LaunchOnLogin == enable {
 			return false
@@ -505,9 +506,9 @@ func (c *menuBarController) toggleLaunchAtLogin() error {
 	}
 	var agentErr error
 	if enable {
-		_, agentErr = c.loginItem.Install(c.configPath, true)
+		_, agentErr = c.loginItem.Enable(c.configPath, true)
 	} else {
-		_, agentErr = c.loginItem.Remove()
+		_, agentErr = c.loginItem.Disable()
 	}
 	c.refreshLaunchAtLogin()
 	if err := c.reloadListener(); err != nil {
@@ -523,12 +524,12 @@ func (c *menuBarController) refreshLaunchAtLogin() {
 	if c.loginItem == nil {
 		return
 	}
-	status, err := c.loginItem.Status()
+	enabled, err := c.loginItem.Enabled()
 	if err != nil {
 		c.log("menu bar: %v", err)
 		return
 	}
-	c.launchAtLogin = status.Installed
+	c.launchAtLogin = enabled
 }
 
 func (c *menuBarController) reloadListener() error {

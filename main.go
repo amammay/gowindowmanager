@@ -284,11 +284,11 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 		if err != nil {
 			return err
 		}
-		agent, err := defaultLoginItemAgent()
+		agent, backend, err := defaultLaunchAtLogin()
 		if err != nil {
 			return err
 		}
-		return runLoginItemCommand(parsed, agent, out)
+		return runLoginItemCommand(parsed, agent, backend, out)
 	}
 	if command != "listen" {
 		outcome.setAction(command)
@@ -329,10 +329,10 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 	// Launch at login, as upstream's checkLaunchOnLogin: once the lock is held, a
 	// listener with the setting on installs the LaunchAgent when it is missing.
 	if configPath != "" && config.LaunchOnLogin {
-		if agent, err := defaultLoginItemAgent(); err != nil {
+		if _, backend, err := defaultLaunchAtLogin(); err != nil {
 			report(err)
 		} else {
-			ensureLaunchAtLogin(agent, configPath, menuBar, config, errOut, report)
+			ensureLaunchAtLogin(backend, configPath, menuBar, config, errOut, report)
 		}
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -409,9 +409,11 @@ func main() {
 		// when upstream shows the welcome window (see welcome.go).
 		onboardingWaited := false
 		if options.menuBar {
-			loginItem, err := defaultLoginItemAgent()
-			if err != nil {
+			var loginItem launchAtLoginBackend
+			if _, backend, err := defaultLaunchAtLogin(); err != nil {
 				logf("%v", err)
+			} else {
+				loginItem = backend
 			}
 			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
 			// hideMenubarIcon keeps the item out of the menu bar, so it is not started.
