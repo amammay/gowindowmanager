@@ -1074,11 +1074,18 @@ func (darwinCursorSource) FrontmostPID() (int, bool) {
 }
 
 func (darwinCursorSource) WindowList(windowID uint32) []cursorWindowInfo {
+	out, _ := listWindowRecords(windowID)
+	return out
+}
+
+// listWindowRecords reads the CG window list, with the same fields for every
+// caller. ok is false when macOS does not supply the list.
+func listWindowRecords(windowID uint32) ([]cursorWindowInfo, bool) {
 	var records *C.RGListedWindow
 	var count C.int
 	var buf [512]C.char
 	if C.rg_window_list_open(C.uint32_t(windowID), &records, &count, &buf[0], C.int(len(buf))) != 0 {
-		return nil
+		return nil, false
 	}
 	defer C.rg_window_list_free(records)
 	out := make([]cursorWindowInfo, int(count))
@@ -1093,7 +1100,21 @@ func (darwinCursorSource) WindowList(windowID uint32) []cursorWindowInfo {
 			Frame:     rectFromNative(record.bounds),
 		}
 	}
-	return out
+	return out, true
+}
+
+// VisibleWindowRecords lists every on-screen window, with no layer filter, as
+// upstream's current-Space check does. ok is false when the list is unavailable.
+func (w *focusedWindow) VisibleWindowRecords() ([]spaceWindowRecord, bool) {
+	list, ok := listWindowRecords(0)
+	if !ok {
+		return nil, false
+	}
+	records := make([]spaceWindowRecord, len(list))
+	for i, info := range list {
+		records[i] = spaceWindowRecord{id: info.ID, pid: info.PID, frame: info.Frame}
+	}
+	return records, true
 }
 
 // OwnWindowIDs is the drag-snap overlay's window number, when the overlay exists.

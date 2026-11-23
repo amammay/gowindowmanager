@@ -248,6 +248,14 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 	} else {
 		eligible = eligibleWindowsOnDisplay(windows, ctx.displays, ctx.primary, ctx.selected)
 	}
+	// The CG list is read after the Accessibility enumeration, not in the same
+	// instant as upstream's forced refresh. Windows dropped here are still in
+	// windows, so the deferred close above releases them.
+	if lister, ok := ctx.provider.(visibleWindowLister); ok {
+		if visible, ok := lister.VisibleWindowRecords(); ok {
+			eligible = windowsOnCurrentSpace(eligible, ctx.focused, visible)
+		}
+	}
 	if len(eligible) == 0 {
 		if gaps.CombinedDisplays {
 			return fmt.Errorf("%s found no eligible windows on any display", action)
