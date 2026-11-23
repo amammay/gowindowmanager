@@ -418,7 +418,8 @@ func minimumWindowFraction(v float64) float64 {
 	return v
 }
 
-func atEdge(gap float64) bool { return math.Abs(gap) <= edgeCurtain }
+// atEdge reports whether a distance to an edge is within the tolerance tol.
+func atEdge(gap, tol float64) bool { return math.Abs(gap) <= tol }
 
 // resizePlacementWithSteps is Rectangle's ChangeSizeCalculation with
 // configurable steps and the default 25% shrink minimum. sizeStep is used by
@@ -431,14 +432,26 @@ func resizePlacementWithSteps(w, bounds Rect, action string, sizeStep, widthStep
 // resizePlacementWithMinimums is resizePlacementWithSteps with the shrink
 // minimum given as width and height fractions of the visible bounds.
 func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction float64) Rect {
-	return resizePlacementWithCurtain(w, bounds, action, sizeStep, widthStep, minWidthFraction, minHeightFraction, true, false)
+	return resizePlacementWithCurtain(w, bounds, action, sizeStep, widthStep, minWidthFraction, minHeightFraction, 0, true, false)
 }
 
 // resizePlacementWithCurtain is resizePlacementWithMinimums with Rectangle's
 // curtainChangeSize and smallerShrinksMaximizedHeight preferences. When curtain
 // is false no edge pinning is applied. When smallerShrinksMaximizedHeight is
 // true, smaller skips the top/bottom edge curtain like smaller-height does.
-func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction float64, curtain, smallerShrinksMaximizedHeight bool) Rect {
+//
+// gap is the window gap, as upstream's ChangeSizeCalculation uses it: when it is
+// positive, a window within gap points of an edge counts as against that edge,
+// is pinned gap points inside it, and a window against all four edges is
+// maximized. When gap is zero or negative (gaps off), the 5-point edge tolerance
+// applies and pinning is flush to the edges. Upstream would apply a negative gap
+// as a raw offset; here it is treated as 0.
+func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction, gap float64, curtain, smallerShrinksMaximizedHeight bool) Rect {
+	g := max(0, gap)
+	tol := edgeCurtain
+	if g > 0 {
+		tol = g
+	}
 	r := w
 	widthOffset, heightOffset := 0.0, 0.0
 	switch action {
@@ -455,7 +468,7 @@ func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthSt
 	case "smaller-height":
 		heightOffset = -sizeStep
 	}
-	maximized := atEdge(w.X-bounds.X) && atEdge(w.maxX()-bounds.maxX()) && atEdge(w.Y-bounds.Y) && atEdge(w.maxY()-bounds.maxY())
+	maximized := atEdge(w.X-bounds.X, tol) && atEdge(w.maxX()-bounds.maxX(), tol) && atEdge(w.Y-bounds.Y, tol) && atEdge(w.maxY()-bounds.maxY(), tol)
 	if widthOffset < 0 && maximized && (action == "smaller" || action == "smaller-width") {
 		r.Width = w.Width + widthOffset
 		r.X = w.X - math.Floor(widthOffset/2)
@@ -463,16 +476,15 @@ func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthSt
 		r.Width = w.Width + widthOffset
 		r.X = w.X - math.Floor(widthOffset/2)
 		if curtain {
-			left, right := atEdge(w.X-bounds.X), atEdge(w.maxX()-bounds.maxX())
+			left, right := atEdge(w.X-bounds.X, tol), atEdge(w.maxX()-bounds.maxX(), tol)
 			if right {
-				r.X = bounds.maxX() - r.Width
+				r.X = bounds.maxX() - r.Width - g
 				if left {
-					r.Width = max(1, bounds.Width)
-					r.X = bounds.X
+					r.Width = max(1, bounds.Width-2*g)
 				}
 			}
 			if left {
-				r.X = bounds.X
+				r.X = bounds.X + g
 			}
 		}
 		if r.Width >= bounds.Width {
@@ -485,17 +497,16 @@ func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthSt
 	} else if heightOffset != 0 {
 		r.Height = w.Height + heightOffset
 		r.Y = w.Y - math.Floor(heightOffset/2)
-		top, bottom := atEdge(w.Y-bounds.Y), atEdge(w.maxY()-bounds.maxY())
+		top, bottom := atEdge(w.Y-bounds.Y, tol), atEdge(w.maxY()-bounds.maxY(), tol)
 		heightCurtain := curtain && action != "smaller-height" && !(smallerShrinksMaximizedHeight && action == "smaller")
 		if heightCurtain && top {
-			r.Y = bounds.Y
+			r.Y = bounds.Y + g
 			if bottom {
-				r.Height = max(1, bounds.Height)
-				r.Y = bounds.Y
+				r.Height = max(1, bounds.Height-2*g)
 			}
 		}
 		if heightCurtain && bottom {
-			r.Y = bounds.maxY() - r.Height
+			r.Y = bounds.maxY() - r.Height - g
 		}
 		if r.Height >= bounds.Height {
 			r.Height = bounds.Height
