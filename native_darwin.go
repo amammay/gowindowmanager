@@ -522,6 +522,18 @@ func (darwinTitleBar) TakeMouseDown() (Point, bool) {
 	return Point{X: float64(x), Y: float64(y)}, true
 }
 
+// TakeTabButtonChange converts the native age of the pending tab-button change
+// into the time it was reported.
+func (darwinTitleBar) TakeTabButtonChange() (time.Time, bool) {
+	var age C.double
+	if C.rg_title_bar_take_tab_change(&age) == 0 {
+		return time.Time{}, false
+	}
+	return time.Now().Add(-time.Duration(float64(age) * float64(time.Second))), true
+}
+
+func (darwinTitleBar) SettleClick() { C.rg_title_bar_settle_click() }
+
 func (darwinTitleBar) Hit(at Point) (titleBarHit, error) {
 	var out C.RGTitleBarHit
 	var handle unsafe.Pointer

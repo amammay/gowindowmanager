@@ -1204,6 +1204,43 @@ static CGPoint titleBarPoint;
 static bool titleBarMouseDownPending;
 static CGPoint titleBarMouseDownPoint;
 
+// The tab-button veto follows upstream's TitleBarTabButtonPress and
+// TitleBarClickSequence. Everything below runs on the main run loop, which also
+// services the event tap, so the click sequence needs no lock. The observer
+// runs its Accessibility reads synchronously, bounded to 40 ms per notification,
+// and only for a notification within the double-click interval of the click.
+typedef struct {
+    bool active;
+    CGWindowID window;
+    CGPoint point;
+    double time;
+    bool confirmed;
+} TitleBarClick;
+static TitleBarClick titleBarClick;
+static bool titleBarTabChangePending;
+static double titleBarTabChangeTime;
+static id titleBarActivation;
+static AXObserverRef titleBarObserver;
+static AXUIElementRef titleBarObservedApp;
+static uint64_t titleBarObserverGeneration;
+
+static void titleBarTrackMouseDown(CGEventRef event) {
+    int64_t count = CGEventGetIntegerValueField(event, kCGMouseEventClickState);
+    int64_t raw = CGEventGetIntegerValueField(event, kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent);
+    if (raw <= 0) raw = CGEventGetIntegerValueField(event, kCGMouseEventWindowUnderMousePointer);
+    CGWindowID window = raw > 0 ? (CGWindowID)raw : 0;
+    double time = (double)CGEventGetTimestamp(event) / 1e9;
+    if (count == 1) {
+        titleBarClick = (TitleBarClick){ .active = window != 0, .window = window, .point = CGEventGetLocation(event), .time = time, .confirmed = false };
+    } else if (count != 2 || !titleBarClick.active || titleBarClick.window != window || time - titleBarClick.time > [NSEvent doubleClickInterval]) {
+        titleBarClick.active = false;
+    }
+}
+
+static void onTitleBarValueChanged(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon);
+static void titleBarObserve(pid_t pid);
+static void titleBarDetachObserver(void);
+
 static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *userData) {
     (void)proxy; (void)userData;
     if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
@@ -1213,6 +1250,7 @@ static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEve
     if (type == kCGEventLeftMouseDown) {
         titleBarMouseDownPoint = CGEventGetLocation(event);
         titleBarMouseDownPending = true;
+        titleBarTrackMouseDown(event);
     } else if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
         titleBarPoint = CGEventGetLocation(event);
         titleBarPending = true;
@@ -1235,11 +1273,29 @@ int rg_titlebar_start(char *err, int errlen) {
         CFRunLoopAddSource(CFRunLoopGetMain(), titleBarSource, kCFRunLoopCommonModes);
         titleBarPending = false;
         titleBarMouseDownPending = false;
+        titleBarClick.active = false;
+        titleBarTabChangePending = false;
+        // Follow the frontmost application's value changes for the tab-button veto.
+        titleBarActivation = [[[NSWorkspace sharedWorkspace] notificationCenter]
+            addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:nil
+            usingBlock:^(NSNotification *note) {
+                NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+                titleBarObserve(app ? app.processIdentifier : -1);
+            }];
+        NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+        titleBarObserve(front ? front.processIdentifier : -1);
         return 0;
     }
 }
 
 void rg_titlebar_stop(void) {
+    if (titleBarActivation) {
+        [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:titleBarActivation];
+        titleBarActivation = nil;
+    }
+    titleBarDetachObserver();
+    titleBarClick.active = false;
+    titleBarTabChangePending = false;
     if (titleBarSource) {
         CFRunLoopRemoveSource(CFRunLoopGetMain(), titleBarSource, kCFRunLoopCommonModes);
         CFRelease(titleBarSource); titleBarSource = NULL;
@@ -1264,6 +1320,135 @@ int rg_titlebar_take_mouse_down(double *x, double *y) {
     *x = titleBarMouseDownPoint.x; *y = titleBarMouseDownPoint.y;
     titleBarMouseDownPending = false;
     return 1;
+}
+
+// titleBarDetachObserver removes the value observer and ends the click sequence,
+// as upstream's removeObserver does. Pending attempts see a new generation and stop.
+static void titleBarDetachObserver(void) {
+    titleBarObserverGeneration++;
+    titleBarClick.active = false;
+    if (titleBarObserver) {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(titleBarObserver), kCFRunLoopCommonModes);
+        CFRelease(titleBarObserver);
+        titleBarObserver = NULL;
+    }
+    if (titleBarObservedApp) {
+        CFRelease(titleBarObservedApp);
+        titleBarObservedApp = NULL;
+    }
+}
+
+static void titleBarAttach(pid_t pid, uint64_t generation, int attempt);
+
+// titleBarObserve follows pid, the frontmost application. It never observes this process.
+static void titleBarObserve(pid_t pid) {
+    titleBarDetachObserver();
+    if (pid <= 0 || pid == getpid()) return;
+    titleBarAttach(pid, titleBarObserverGeneration, 0);
+}
+
+// titleBarAttach registers for value changes. A new application may not have its
+// Accessibility server ready, so cannot-complete is retried up to four times, after
+// 0.2 * 2^attempt seconds, unless the generation has moved on.
+static void titleBarAttach(pid_t pid, uint64_t generation, int attempt) {
+    AXObserverRef observer = NULL;
+    if (AXObserverCreate(pid, onTitleBarValueChanged, &observer) != kAXErrorSuccess || !observer) return;
+    AXUIElementRef app = AXUIElementCreateApplication(pid);
+    AXUIElementSetMessagingTimeout(app, 0.03f);
+    AXError result = AXObserverAddNotification(observer, app, kAXValueChangedNotification, NULL);
+    if (result != kAXErrorSuccess) {
+        CFRelease(app);
+        CFRelease(observer);
+        if (result == kAXErrorCannotComplete && attempt < 4) {
+            double delay = 0.2 * pow(2, attempt);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (generation == titleBarObserverGeneration) titleBarAttach(pid, generation, attempt + 1);
+            });
+        }
+        return;
+    }
+    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), kCFRunLoopCommonModes);
+    titleBarObserver = observer;
+    titleBarObservedApp = app;
+}
+
+static CFTypeRef tabHitRead(AXUIElementRef element, CFStringRef attribute, uint64_t deadline);
+
+// isTabButtonForClick is upstream's TitleBarTabButtonPress.isTabButton: an AXButton
+// whose frame holds the click point, with an AXRadioButton and an AXTabGroup among
+// its ancestors before the AXWindow that owns the click's window. It walks at most
+// 12 parents, and its reads share one 40 ms budget, 10 ms per call.
+static bool isTabButtonForClick(AXUIElementRef element, TitleBarClick click) {
+    uint64_t deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + 40000000;
+    CFTypeRef role = tabHitRead(element, kAXRoleAttribute, deadline);
+    bool button = role && CFEqual(role, kAXButtonRole);
+    if (role) CFRelease(role);
+    if (!button) return false;
+    CFTypeRef position = tabHitRead(element, kAXPositionAttribute, deadline);
+    CFTypeRef size = tabHitRead(element, kAXSizeAttribute, deadline);
+    bool contains = false;
+    if (position && size && CFGetTypeID(position) == AXValueGetTypeID() && CFGetTypeID(size) == AXValueGetTypeID()) {
+        CGPoint origin = CGPointZero;
+        CGSize dimensions = CGSizeZero;
+        if (AXValueGetValue((AXValueRef)position, kAXValueCGPointType, &origin) &&
+            AXValueGetValue((AXValueRef)size, kAXValueCGSizeType, &dimensions)) {
+            contains = CGRectContainsPoint(CGRectMake(origin.x, origin.y, dimensions.width, dimensions.height), click.point);
+        }
+    }
+    if (position) CFRelease(position);
+    if (size) CFRelease(size);
+    if (!contains) return false;
+    AXUIElementRef node = (AXUIElementRef)CFRetain(element);
+    bool tab = false, tabGroup = false, matched = false;
+    for (int depth = 0; depth < 12; depth++) {
+        CFTypeRef nodeRole = tabHitRead(node, kAXRoleAttribute, deadline);
+        if (!nodeRole) break;
+        tab = tab || CFEqual(nodeRole, kAXRadioButtonRole);
+        tabGroup = tabGroup || CFEqual(nodeRole, kAXTabGroupRole);
+        bool isWindow = CFEqual(nodeRole, kAXWindowRole);
+        CFRelease(nodeRole);
+        if (isWindow) {
+            CGWindowID windowID = 0;
+            matched = tab && tabGroup && _AXUIElementGetWindow(node, &windowID) == kAXErrorSuccess && windowID == click.window;
+            break;
+        }
+        CFTypeRef parent = tabHitRead(node, kAXParentAttribute, deadline);
+        if (!parent) break;
+        if (CFGetTypeID(parent) != AXUIElementGetTypeID()) {
+            CFRelease(parent);
+            break;
+        }
+        CFRelease(node);
+        node = (AXUIElementRef)parent;
+    }
+    CFRelease(node);
+    return matched;
+}
+
+// onTitleBarValueChanged classifies a value change against the current click, as
+// upstream does: only within the double-click interval of its mouse-down, and only
+// until one change has been confirmed for that click.
+static void onTitleBarValueChanged(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
+    (void)observer; (void)notification; (void)refcon;
+    if (!titleBarClick.active || titleBarClick.confirmed || !element) return;
+    double received = [[NSProcessInfo processInfo] systemUptime];
+    if (received < titleBarClick.time || received - titleBarClick.time > [NSEvent doubleClickInterval]) return;
+    if (!isTabButtonForClick(element, titleBarClick)) return;
+    titleBarClick.confirmed = true;
+    titleBarTabChangePending = true;
+    titleBarTabChangeTime = received;
+}
+
+int rg_title_bar_take_tab_change(double *age) {
+    if (!titleBarTabChangePending) return 0;
+    if (age) *age = [[NSProcessInfo processInfo] systemUptime] - titleBarTabChangeTime;
+    titleBarTabChangePending = false;
+    return 1;
+}
+
+void rg_title_bar_settle_click(void) {
+    titleBarClick.active = false;
+    titleBarTabChangePending = false;
 }
 
 // Every Accessibility call made for a title bar hit is bounded, so an

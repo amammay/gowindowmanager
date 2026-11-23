@@ -848,6 +848,9 @@ fixed_subcase() {
 		mark BLOCKED "$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
 		return 0
 	fi
+	# A just-activated helper can be frontmost before its window is the focused
+	# Accessibility window, so give activation a moment to finish.
+	sleep 0.3
 	# Check again immediately before the command, so a focus change cannot send it to another app.
 	front="$(frontmost_pid)"
 	if [[ "$front" != "$hpid" ]]; then

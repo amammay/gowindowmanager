@@ -615,7 +615,7 @@ func main() {
 			// Sync also replaces the unauthorized menu shown while waiting.
 			menuBar.Sync(config)
 		}
-		return runListenerWithWake(ctx, source, todo.PerformShortcut, report, poll, session.animator.NextDeadline, reload)
+		return runListenerWithWake(ctx, source, todo.PerformShortcut, report, poll, earliestWake(session.animator.NextDeadline, titleBar.NextDeadline), reload)
 	}
 	args, err := bundleLaunchArgs(os.Args[1:], runningExecutablePath(), os.UserHomeDir)
 	if err != nil {

@@ -159,6 +159,15 @@ int rg_titlebar_start(char *err, int errlen);
 void rg_titlebar_stop(void);
 int rg_titlebar_take(double *x, double *y);
 int rg_titlebar_take_mouse_down(double *x, double *y);
+// rg_title_bar_take_tab_change returns 1 when a tab-button value change is pending,
+// writing its age in seconds since it was reported, and clears it; 0 otherwise.
+// The native observer follows the frontmost application's kAXValueChangedNotification
+// from rg_titlebar_start until rg_titlebar_stop, classifies the element as upstream's
+// isTabButton does for the click within the double-click interval, and reports only
+// positive classifications. rg_title_bar_settle_click closes the current click
+// sequence and drops a pending change.
+int rg_title_bar_take_tab_change(double *age);
+void rg_title_bar_settle_click(void);
 // Describes the window under (x, y): its title bar frame (from the close button
 // and window frame), the frame of its first toolbar child, and the role flags of
 // the deepest element at the point. The window handle has the same type as
