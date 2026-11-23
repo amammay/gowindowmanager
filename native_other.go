@@ -313,3 +313,7 @@ func frontmostProcessID() (int32, bool) { return 0, false }
 // startURLEvents reports no URL queue without native support, so URL actions are
 // not delivered to the listener.
 func startURLEvents() urlEventSource { return nil }
+
+// processLaunchTime is unavailable without native support. Window animation needs the
+// native layer, so the launch-time identity check never runs.
+func processLaunchTime(int) (float64, bool) { return 0, false }

@@ -162,3 +162,63 @@ func TestSnapMouseDownForwardsToTheAnimator(t *testing.T) {
 		t.Fatalf("a drag was forwarded as a mouse-down: %d", downs)
 	}
 }
+
+// launchElement builds an element that carries launch and reads it through launchTime.
+func launchElement(frame Rect, launch float64, launchTime func(pid int32) (float64, bool)) (*winAnimAXWindow, *animAXState) {
+	st := &animAXState{frame: frame}
+	raw := &animFakeRaw{st: st}
+	clock := &animClock{}
+	e := newWinAnimAXWindow(raw, winAnimElementOptions{pid: 4242, hasPID: true, windowID: 7,
+		clock: clock.read, displayRate: 1.0 / 60, launch: launch, hasLaunch: true, launchTime: launchTime})
+	return e, st
+}
+
+func TestElementWritesProceedWhileTheLaunchTimeIsStable(t *testing.T) {
+	e, st := launchElement(Rect{0, 0, 100, 100}, 500, func(int32) (float64, bool) { return 500, true })
+	if e.writeAnimationPosition(winAnimPoint{X: 10, Y: 20}) != winAnimAXSuccess ||
+		e.writeAnimationSize(winAnimSize{Width: 200, Height: 200}) != winAnimAXSuccess {
+		t.Fatal("writes were refused while the launch time matched")
+	}
+	if st.positionWrites != 1 || st.sizeWrites != 1 || e.writeCount != 2 {
+		t.Fatalf("writes position=%d size=%d count=%d; want one each and two counted", st.positionWrites, st.sizeWrites, e.writeCount)
+	}
+}
+
+func TestElementRefusesWritesAfterThePIDIsReused(t *testing.T) {
+	launch := 500.0
+	e, st := launchElement(Rect{0, 0, 100, 100}, 500, func(int32) (float64, bool) { return launch, true })
+	launch = 900 // the process ID now belongs to another process
+	before := Rect{0, 0, 100, 100}
+	if got := e.writeAnimationPosition(winAnimPoint{X: 50, Y: 50}); got != winAnimAXCannotComplete {
+		t.Fatalf("position write result %v; want cannot-complete", got)
+	}
+	if got := e.writeAnimationSize(winAnimSize{Width: 300, Height: 300}); got != winAnimAXCannotComplete {
+		t.Fatalf("size write result %v; want cannot-complete", got)
+	}
+	if st.positionWrites != 0 || st.sizeWrites != 0 || st.frame != before || e.writeCount != 0 {
+		t.Fatalf("a refused write reached the window: position=%d size=%d frame=%+v count=%d",
+			st.positionWrites, st.sizeWrites, st.frame, e.writeCount)
+	}
+	if e.setAnimationFrame(Rect{1, 1, 10, 10}, false) {
+		t.Fatal("setAnimationFrame reported success after the PID was reused")
+	}
+}
+
+func TestElementRefusesWritesWhenTheLaunchTimeIsUnreadable(t *testing.T) {
+	e, st := launchElement(Rect{0, 0, 100, 100}, 500, func(int32) (float64, bool) { return 0, false })
+	if e.writeAnimationPosition(winAnimPoint{X: 5, Y: 5}) != winAnimAXCannotComplete || st.positionWrites != 0 {
+		t.Fatal("a position write went through with an unreadable launch time")
+	}
+}
+
+func TestElementWithoutALaunchTimeKeepsTheOldWrites(t *testing.T) {
+	st := &animAXState{frame: Rect{0, 0, 100, 100}}
+	e := newWinAnimAXWindow(&animFakeRaw{st: st}, winAnimElementOptions{pid: 4242, hasPID: true, windowID: 7})
+	if e.writeAnimationPosition(winAnimPoint{X: 5, Y: 5}) != winAnimAXSuccess ||
+		e.writeAnimationSize(winAnimSize{Width: 60, Height: 60}) != winAnimAXSuccess {
+		t.Fatal("a nil launch time refused writes")
+	}
+	if st.positionWrites != 1 || st.sizeWrites != 1 {
+		t.Fatalf("writes position=%d size=%d; want one each", st.positionWrites, st.sizeWrites)
+	}
+}

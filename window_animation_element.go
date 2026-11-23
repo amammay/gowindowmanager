@@ -39,6 +39,12 @@ type winAnimElementOptions struct {
 	windowID    uint32
 	clock       func() float64
 	displayRate float64 // the display's frame interval, which seeds the resize cadence
+	// launch is the process launch time read when the motion started, and hasLaunch
+	// reports that it was read. launchTime reads the launch time of pid now; nil disables
+	// the identity check, as upstream's mayWrite does not apply to a fake.
+	launch     float64
+	hasLaunch  bool
+	launchTime func(pid int32) (float64, bool)
 }
 
 // winAnimAXWindow is the window element of the animator: upstream's
@@ -52,6 +58,10 @@ type winAnimAXWindow struct {
 	hasBundle bool
 	id        uint32
 	clock     func() float64
+	launch    float64
+	hasLaunch bool
+	// launchTime reads the launch time of pid now; nil disables the identity check.
+	launchTime func(pid int32) (float64, bool)
 
 	st         winAnimWindowState
 	cadence    winAnimResizeCadence
@@ -75,16 +85,19 @@ func newWinAnimAXWindow(raw winAnimWindowRaw, opts winAnimElementOptions) *winAn
 		interval = 1.0 / 60
 	}
 	e := &winAnimAXWindow{
-		raw:       raw,
-		pidValue:  opts.pid,
-		hasPID:    opts.hasPID,
-		bundle:    opts.bundle,
-		hasBundle: opts.hasBundle,
-		id:        opts.windowID,
-		clock:     clock,
-		st:        newWinAnimWindowState(),
-		budget:    newWinAnimFrameBudget(),
-		cadence:   newWinAnimResizeCadence(interval, 0),
+		raw:        raw,
+		pidValue:   opts.pid,
+		hasPID:     opts.hasPID,
+		bundle:     opts.bundle,
+		hasBundle:  opts.hasBundle,
+		id:         opts.windowID,
+		clock:      clock,
+		launch:     opts.launch,
+		hasLaunch:  opts.hasLaunch,
+		launchTime: opts.launchTime,
+		st:         newWinAnimWindowState(),
+		budget:     newWinAnimFrameBudget(),
+		cadence:    newWinAnimResizeCadence(interval, 0),
 	}
 	e.st.sizeInterval = e.cadence.interval()
 	return e
@@ -287,9 +300,24 @@ func (e *winAnimAXWindow) invalidateReads() {
 	}
 }
 
+// mayWrite ports the identity half of WindowAnimationElement.mayWrite: the process still
+// has the launch time the motion started with, so a reused process ID is never written to.
+// The request-current half is the core's cancellation. A nil launchTime disables the check.
+func (e *winAnimAXWindow) mayWrite() bool {
+	if e.launchTime == nil {
+		return true
+	}
+	current, ok := e.launchTime(e.pidValue)
+	return e.hasLaunch && ok && current == e.launch
+}
+
 // writeAnimationPosition ports WindowAnimationElement.writeAnimationPosition. It clears the
-// position and the server frame readback before the write.
+// position and the server frame readback before the write. A write the identity check
+// refuses returns winAnimAXCannotComplete without writing or counting.
 func (e *winAnimAXWindow) writeAnimationPosition(p winAnimPoint) winAnimAXResult {
+	if !e.mayWrite() {
+		return winAnimAXCannotComplete
+	}
 	if reads := e.st.reads; reads != nil {
 		reads.position = nil
 		reads.server = nil
@@ -306,6 +334,9 @@ func (e *winAnimAXWindow) writeAnimationPosition(p winAnimPoint) winAnimAXResult
 // writeAnimationSize ports WindowAnimationElement.writeAnimationSize. A resize can move
 // the origin, so the position readback is cleared too.
 func (e *winAnimAXWindow) writeAnimationSize(s winAnimSize) winAnimAXResult {
+	if !e.mayWrite() {
+		return winAnimAXCannotComplete
+	}
 	if reads := e.st.reads; reads != nil {
 		reads.size = nil
 		reads.position = nil

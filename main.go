@@ -476,7 +476,10 @@ func main() {
 				}
 				return displayFrames(ds)
 			},
-			ServerFrame:          windowServerFrame,
+			ServerFrame: windowServerFrame,
+			LaunchTime: func(pid int32) (float64, bool) {
+				return processLaunchTime(int(pid))
+			},
 			Frontmost:            frontmostProcessID,
 			MissionControlActive: missionControlActive,
 			IsNativeResizeApp: func(bundle string, known bool) bool {
