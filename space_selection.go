@@ -182,8 +182,12 @@ func windowsOnCurrentSpace(windows []historyWindow, focused historyWindow, visib
 	candidates := make([]spaceCandidate, len(windows))
 	for index, window := range windows {
 		candidate := spaceCandidate{frame: window.Frame(), focused: focused != nil && window.Same(focused)}
+		// A derived stand-in is never on screen, so it is not an ID for this filter. The
+		// window is matched by process ID and frame instead, as an ID-less window is.
 		if identified, ok := window.(interface{ windowID() (uint32, bool) }); ok {
-			candidate.windowID, candidate.hasID = identified.windowID()
+			if id, known := identified.windowID(); known && !isDerivedWindowID(id) {
+				candidate.windowID, candidate.hasID = id, true
+			}
 		}
 		if process, ok := window.(interface{ ProcessIdentifier() int }); ok {
 			if pid := process.ProcessIdentifier(); pid > 0 {

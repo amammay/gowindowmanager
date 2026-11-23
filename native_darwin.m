@@ -739,6 +739,17 @@ int rg_window_id(void *handle, uint32_t *out) {
     }
 }
 
+// rg_element_hash writes CFHash of a retained Accessibility element, as upstream's
+// deriveWindowId reads it. The hash is stable for one window across fetches. Returns
+// -1 for a null handle.
+int rg_element_hash(void *handle, uint64_t *out) {
+    @autoreleasepool {
+        if (!handle || !out) return -1;
+        *out = (uint64_t)CFHash((CFTypeRef)handle);
+        return 0;
+    }
+}
+
 static int rgStackRaise(int pid, uint32_t windowID, bool activateAlways, const int *cyclePIDs, int cyclePIDCount, char *err, int errlen) {
     @autoreleasepool {
         if (pid <= 0 || windowID == 0) { seterr(err, errlen, "stacked window is not available to raise"); return -1; }
