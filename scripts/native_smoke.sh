@@ -6,7 +6,8 @@
 # and the helper window (case 9) that it creates, and it drives only the listener
 # and one-shot commands it starts itself, with a temporary config and a private
 # HOME for the listener's lock. The helper windows of cases 9 and 10 are created
-# by the script too.
+# by the script too. Case 11 has a helper hold Control+Option+Left as the exclusive
+# owner, and its listeners bind only F20 and that Left, which fails.
 # docs/native-validation.md describes the safety rules, the cases and how to read
 # the results file.
 #
@@ -446,7 +447,7 @@ write_config() { # path, then the document on stdin
 # block_all REASON: marks every automated case BLOCKED when the preflight fails.
 block_all() {
 	local id title
-	for id in "1" "2" "3" "4" "5" "6" "7" "8" "9" "10"; do
+	for id in "1" "2" "3" "4" "5" "6" "7" "8" "9" "10" "11"; do
 		case "$id" in
 		1) title="one-shot placements" ;;
 		2) title="listener repeated Left and Return" ;;
@@ -458,6 +459,7 @@ block_all() {
 		8) title="single instance lock" ;;
 		9) title="fixed-size and minimum-size windows the script creates (AX-02)" ;;
 		10) title="animations on script-created windows: rapid retarget and constrained settlement (AN-01, AN-03)" ;;
+		11) title="shortcut conflict: Carbon exclusive owner, failed start and rollback (HK-01)" ;;
 		esac
 		section "$id" "$title"
 		detail "[BLOCKED] $1"
@@ -1131,6 +1133,108 @@ JSON
 	end_case
 }
 
+# Case 11: HK-01. The helper's hotkey mode takes Control+Option+Left as the exclusive
+# Carbon owner. A listener with the legacy config (F20 first, Left second) must fail at
+# shortcut 2 and report that nothing was kept registered. A listener with only F20 must
+# then start and keep running. Only F20 and that Left are bound, and the helper holds
+# Left only for the duration of this case.
+hotkey_conflict_case() {
+	begin_case 11 "shortcut conflict: Carbon exclusive owner, failed start and rollback (HK-01)"
+	local hout="$WORK/hk-helper.out" herr="$WORK/hk-helper.err" hpid=""
+	local cfg="$WORK/hk-conflict.json" log="$WORK/hk-conflict-listener.log"
+	local cfg2="$WORK/hk-first.json" log2="$WORK/hk-followup-listener.log"
+	local lpid="" rc=0 i ready=0 exited=0 line
+
+	# Step 1: the helper takes Control+Option+Left (keycode 123; controlKey 0x1000 | optionKey 0x0800 = 6144).
+	"$HELPER" hotkey 123 6144 >"$hout" 2>"$herr" &
+	hpid=$!
+	HELPER_PIDS+=("$hpid")
+	for ((i = 0; i < 30; i++)); do
+		if grep -q '^ready' "$hout" 2>/dev/null; then
+			ready=1
+			break
+		fi
+		kill -0 "$hpid" 2>/dev/null || break
+		sleep 0.1
+	done
+	detail "helper: $HELPER hotkey 123 6144 (Control+Option+Left), pid $hpid, stdout: $(tr '\n' ' ' <"$hout"), stderr: $(tr '\n' ' ' <"$herr")"
+	if ((ready == 0)); then
+		stop_pid "$hpid"
+		mark BLOCKED "the helper could not register Control+Option+Left within 3 s; helper output: $(tr '\n' ' ' <"$hout" 2>/dev/null) $(tr '\n' ' ' <"$herr" 2>/dev/null)"
+		rm -f "$cfg" "$cfg2"
+		end_case
+		return 0
+	fi
+
+	# Steps 2 and 3: the legacy config. The listener must fail at shortcut 2 (Left).
+	write_config "$cfg" <<'JSON'
+{"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"left-half"},{"key":"Left","modifiers":["Control","Option"],"action":"right-half"}]}
+JSON
+	HOME="$SMOKE_HOME" "$BIN" listen --config "$cfg" >"$log" 2>&1 &
+	lpid=$!
+	LISTENER_PIDS+=("$lpid")
+	for ((i = 0; i < 50; i++)); do
+		if ! kill -0 "$lpid" 2>/dev/null; then
+			exited=1
+			break
+		fi
+		sleep 0.1
+	done
+	detail "legacy config: $cfg (temporary), listener pid $lpid, HOME $SMOKE_HOME"
+	detail "legacy config listener log:"
+	sed 's/^/    /' "$log" >>"$REPORT" || true
+	if ((exited == 0)); then
+		stop_pid "$lpid"
+		mark FAIL "conflict not detected: the listener with Left as shortcut 2 was still running after 5 s while the helper held Control+Option+Left; it was stopped"
+	else
+		wait "$lpid" 2>/dev/null && rc=0 || rc=$?
+		detail "legacy config listener exit $rc"
+		if ((rc != 0)) && grep -q "could not register shortcut 2 (OSStatus " "$log" && grep -q "no shortcuts were kept registered" "$log"; then
+			line="$(grep -m1 "could not register shortcut 2" "$log")"
+			detail "[PASS] shortcut 2 failed and no shortcuts were kept registered (exit $rc): $line"
+		elif grep -q "could not register shortcut 1 " "$log"; then
+			mark BLOCKED "first binding F20 (Control+Option+Shift+Command) is unavailable on this machine; choose another combination (exit $rc: $(tr '\n' ' ' <"$log"))"
+		else
+			mark FAIL "legacy config exit $rc without the expected shortcut 2 rollback message: $(tr '\n' ' ' <"$log")"
+		fi
+	fi
+
+	# Step 4: stop the helper and confirm it exited.
+	stop_pid "$hpid"
+	if kill -0 "$hpid" 2>/dev/null; then
+		mark FAIL "helper pid $hpid is still running after SIGTERM"
+	else
+		detail "helper pid $hpid stopped"
+	fi
+
+	# Step 5: the follow-up config binds F20 only. It must start and keep running.
+	write_config "$cfg2" <<'JSON'
+{"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"left-half"}]}
+JSON
+	if start_listener "$cfg2" "$log2"; then
+		lpid="$LISTENER_PID"
+		sleep 0.3
+		detail "follow-up config (F20 only): $cfg2 (temporary), listener pid $lpid"
+		detail "follow-up listener log:"
+		sed 's/^/    /' "$log2" >>"$REPORT" || true
+		if kill -0 "$lpid" 2>/dev/null && ! grep -q "could not register" "$log2"; then
+			detail "[PASS] follow-up listener with F20 only was still running after about 1 s with no registration error"
+		else
+			mark FAIL "follow-up listener with F20 only did not stay running without a registration error"
+		fi
+		stop_pid "$lpid"
+		if kill -0 "$lpid" 2>/dev/null; then
+			mark FAIL "follow-up listener pid $lpid is still running after SIGTERM"
+		fi
+	elif grep -q "could not register shortcut 1 " "$log2"; then
+		mark BLOCKED "first binding F20 (Control+Option+Shift+Command) is unavailable on this machine; choose another combination. Follow-up log: $(tr '\n' ' ' <"$log2")"
+	else
+		mark FAIL "follow-up listener with F20 only did not start: $(tr '\n' ' ' <"$log2")"
+	fi
+	rm -f "$cfg" "$cfg2"
+	end_case
+}
+
 # ---------------------------------------------------------------------------
 # Setup, environment capture and results
 # ---------------------------------------------------------------------------
@@ -1143,6 +1247,7 @@ build_helper() {
 #import <ApplicationServices/ApplicationServices.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreServices/CoreServices.h>
+#import <Carbon/Carbon.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -1296,10 +1401,52 @@ static int cmdFixedWindow(const char *modeArg, const char *wArg, const char *hAr
 	return 0;
 }
 
+// hotkey KEYCODE MODIFIERS: takes one exclusive Carbon hotkey, as the listener does, for
+// case 11. It prints "error <OSStatus>" and exits 3 when the registration fails. On
+// success it prints "ready", holds the hotkey until SIGTERM and unregisters it on exit.
+// It never handles the hotkey event itself.
+static int cmdHotkey(const char *keyArg, const char *modArg) {
+	char *end = NULL;
+	long key = strtol(keyArg, &end, 10);
+	if (end == keyArg || *end != '\0' || key < 0 || key > 127) {
+		fprintf(stderr, "hotkey: keycode must be a number from 0 to 127\n");
+		return 2;
+	}
+	end = NULL;
+	long mods = strtol(modArg, &end, 10);
+	if (end == modArg || *end != '\0' || mods < 0 || mods > 0xFFFF) {
+		fprintf(stderr, "hotkey: modifiers must be a Carbon modifier mask from 0 to 65535\n");
+		return 2;
+	}
+	EventHotKeyRef ref = NULL;
+	EventHotKeyID id = { 'rgsm', 1 };
+	OSStatus status = RegisterEventHotKey((UInt32)key, (UInt32)mods, id,
+	                                      GetApplicationEventTarget(), kEventHotKeyExclusive, &ref);
+	if (status != noErr) {
+		printf("error %d\n", (int)status);
+		fflush(stdout);
+		return 3;
+	}
+	printf("ready\n");
+	fflush(stdout);
+	signal(SIGTERM, SIG_IGN);
+	dispatch_source_t term = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0,
+	                                                dispatch_get_main_queue());
+	dispatch_source_set_event_handler(term, ^{
+		UnregisterEventHotKey(ref);
+		exit(0);
+	});
+	dispatch_resume(term);
+	dispatch_main();
+}
+
 int main(int argc, const char *argv[]) {
 	@autoreleasepool {
 		if (argc == 6 && strcmp(argv[1], "fixedwindow") == 0) {
 			return cmdFixedWindow(argv[2], argv[3], argv[4], argv[5]);
+		}
+		if (argc == 4 && strcmp(argv[1], "hotkey") == 0) {
+			return cmdHotkey(argv[2], argv[3]);
 		}
 		if (argc >= 2 && strcmp(argv[1], "screens") == 0) {
 			return cmdScreens();
@@ -1317,14 +1464,14 @@ int main(int argc, const char *argv[]) {
 		if (argc == 4 && strcmp(argv[1], "geturl") == 0) {
 			return cmdGetURL(argv[2], argv[3]);
 		}
-		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL|fixedwindow fixed|minsize W H TITLE\n");
+		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL|fixedwindow fixed|minsize W H TITLE|hotkey KEYCODE MODIFIERS\n");
 		return 2;
 	}
 }
 HELPER_EOF
 	if ! clang -fobjc-arc -Wall -o "$HELPER" "$WORK/rg-smoke-helper.m" \
 		-framework AppKit -framework ApplicationServices -framework CoreGraphics \
-		-framework CoreServices -framework Foundation >"$WORK/helper-build.log" 2>&1; then
+		-framework CoreServices -framework Carbon -framework Foundation >"$WORK/helper-build.log" 2>&1; then
 		echo "native_smoke.sh: could not compile the helper; see $WORK/helper-build.log" >&2
 		exit 2
 	fi
@@ -1491,18 +1638,18 @@ write_results() {
 		echo "| --- | --- | --- |"
 		printf '%s\n' "$summary_rows"
 		echo
-		echo "## Manual cases (not automated)"
+		echo "## Manual cases and automated runbook items"
 		echo
 		echo "| Case | Status | Why |"
 		echo "| --- | --- | --- |"
 		echo "| drag snapping | MANUAL | Synthetic drags do not move windows on macOS |"
 		echo "| snap preview | MANUAL | Shown only during a real drag |"
 		echo "| stack badge | MANUAL | Needs a real stack and a real drag or cycle |"
-		echo "| AX-02 | PENDING | Needs a live constrained-window result; case 9 covers a script-created fixed-size and minimum-size window, case 4 covers Calculator |"
+		echo "| AX-02 | AUTOMATED | Case 9 covers a script-created fixed-size and minimum-size window; real third-party apps (case 4 covers Calculator) stay manual |"
 		echo "| AX-03 | PENDING | Changes Accessibility permission, which the script never does |"
 		echo "| AX-04 | PENDING | Needs a negative-origin display arrangement |"
-		echo "| HK-01 | PENDING | Needs a conflicting shortcut owner |"
-		echo "| AN-01, AN-03 | PENDING | Automated by case 10 on script-created windows; the runbook records the live result |"
+		echo "| HK-01 | AUTOMATED | Case 11 uses a helper as the exclusive owner of Control+Option+Left; a real owner such as Rectangle stays manual |"
+		echo "| AN-01, AN-03 | AUTOMATED | Case 10 on script-created windows |"
 		echo "| AN-02 | PENDING | Needs a mouse-down while the window moves |"
 		echo
 		echo "## Details"
@@ -1553,6 +1700,7 @@ main() {
 	single_instance_case
 	case_fixed_window
 	case_animation_settle
+	hotkey_conflict_case
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1
