@@ -328,3 +328,61 @@ func TestTileRowsAndColumnsAreCatalogueMultiWindowActions(t *testing.T) {
 		t.Fatalf("listener routed %v", got)
 	}
 }
+
+// traitGridWindow is a grid window that reports fixed traits, as the native
+// backend reads them from Accessibility.
+type traitGridWindow struct {
+	*fakeWindow
+	reading coopWindowTraits
+}
+
+func (w *traitGridWindow) traits() coopWindowTraits { return w.reading }
+
+// withTraits replaces the window at index with one that reports reading.
+func withTraits(focus *fakeWindow, index int, reading coopWindowTraits) {
+	state := focus.allWindows[index].(*fakeWindow).state
+	focus.allWindows[index] = &traitGridWindow{fakeWindow: &fakeWindow{state: state, snapshot: state.frame}, reading: reading}
+}
+
+func TestGridSeedsMinimumWidthFromTraitsOnFirstWrite(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	// Window c is the third in column order; it may not go below 120 points.
+	withTraits(focus, 2, coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 120, Height: 0}})
+	if err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if len(states[2].applied) == 0 {
+		t.Fatal("window c was not placed")
+	}
+	if first := states[2].applied[0]; first.Width < 120 {
+		t.Fatalf("first request for c has width %v; want at least its 120-point minimum", first.Width)
+	}
+}
+
+func TestGridSeedsFixedWindowFromTraitsOnFirstWrite(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	// Window b is the middle row and cannot be resized; its 50-point height is kept.
+	withTraits(focus, 1, coopWindowTraits{resizable: false})
+	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if len(states[1].applied) == 0 {
+		t.Fatal("window b was not placed")
+	}
+	if first := states[1].applied[0]; first.Height != 50 {
+		t.Fatalf("first request for fixed b has height %v; want its 50-point height", first.Height)
+	}
+}
+
+func TestGridMinimumAboveDisplayPlacesEveryWindow(t *testing.T) {
+	focus, displays, states := gridFixture(t)
+	withTraits(focus, 0, coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 500, Height: 500}})
+	if err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
+		t.Fatalf("an impossible minimum failed the action: %v", err)
+	}
+	for _, state := range states[:3] {
+		if state.applyCalls != 1 {
+			t.Errorf("%s applied %d times; want once", state.id, state.applyCalls)
+		}
+	}
+}
