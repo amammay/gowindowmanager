@@ -225,6 +225,16 @@ int rg_running_regular_apps(int *pids, bool *finishedLaunching, int cap);
 int rg_new_window_observe(int pid);
 void rg_new_window_unobserve(int pid);
 int rg_app_existing_windows_enqueue(int pid);
+// NSWorkspace launch, activation and termination notifications for the new window
+// action, queued from rg_new_window_start until rg_new_window_stop. kind is one of
+// RG_WORKSPACE_LAUNCH, RG_WORKSPACE_ACTIVATE or RG_WORKSPACE_TERMINATE; regular is
+// the application's activation policy being regular. rg_new_window_take_workspace_events
+// copies up to cap queued events, oldest first, and returns how many it copied.
+#define RG_WORKSPACE_LAUNCH 1
+#define RG_WORKSPACE_ACTIVATE 2
+#define RG_WORKSPACE_TERMINATE 3
+typedef struct { int kind; int pid; bool regular; } RGWorkspaceEvent;
+int rg_new_window_take_workspace_events(RGWorkspaceEvent *out, int cap);
 int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
 // Drag snapping. rg_snap_start installs a tap for left mouse-down, left mouse-up,
 // left mouse-dragged and key-down events, on the main run loop in common modes, so

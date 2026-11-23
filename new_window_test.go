@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -33,8 +35,11 @@ type fakeNewWindowNative struct {
 	enqueueTimes  []time.Time
 	queue         []fakeNewWindowItem
 	takes         int
-	buttonDown    bool
-	clock         *time.Time
+	// events are the workspace notifications the next TakeWorkspaceEvents returns.
+	events     []newWindowWorkspaceEvent
+	eventTakes int
+	buttonDown bool
+	clock      *time.Time
 }
 
 func (f *fakeNewWindowNative) Start() error {
@@ -49,6 +54,14 @@ func (f *fakeNewWindowNative) Start() error {
 func (f *fakeNewWindowNative) Stop() {
 	f.stops++
 	f.running = false
+	f.events = nil
+}
+
+func (f *fakeNewWindowNative) TakeWorkspaceEvents() []newWindowWorkspaceEvent {
+	f.eventTakes++
+	events := f.events
+	f.events = nil
+	return events
 }
 
 func (f *fakeNewWindowNative) RunningApps() []newWindowApp {
@@ -683,5 +696,200 @@ func TestNewWindowEligibilityShortCircuitsProbes(t *testing.T) {
 				t.Fatalf("eligible=%t probes=%q, want eligible=%t probes=%q", got, probes, tc.eligible, tc.probes)
 			}
 		})
+	}
+}
+
+// workspaceEvents queues notifications for the next Poll.
+func (f *fakeNewWindowNative) workspaceEvents(events ...newWindowWorkspaceEvent) {
+	f.events = append(f.events, events...)
+}
+
+func launchEvent(pid int) newWindowWorkspaceEvent {
+	return newWindowWorkspaceEvent{Kind: workspaceLaunch, PID: pid, Regular: true}
+}
+
+func activateEvent(pid int) newWindowWorkspaceEvent {
+	return newWindowWorkspaceEvent{Kind: workspaceActivate, PID: pid, Regular: true}
+}
+
+func terminateEvent(pid int) newWindowWorkspaceEvent {
+	return newWindowWorkspaceEvent{Kind: workspaceTerminate, PID: pid, Regular: true}
+}
+
+func TestNewWindowLaunchObservesUnknownAppAndQueuesExistingBeforeScan(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	scansBefore := f.native.appsCalls
+	f.native.workspaceEvents(launchEvent(600))
+	f.ctrl.Poll()
+	if f.native.observeCalls[600] != 1 {
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[600])
+	}
+	if !reflect.DeepEqual(f.native.enqueued, []int{600}) {
+		t.Fatalf("enqueued %v; want [600] in the same pass as the launch", f.native.enqueued)
+	}
+	if f.native.appsCalls != scansBefore {
+		t.Errorf("scan ran %d times; the launch should not need one", f.native.appsCalls-scansBefore)
+	}
+	if !reflect.DeepEqual(f.logs, []string{"new window action: observing pid 600 after launch"}) {
+		t.Errorf("logs = %q", f.logs)
+	}
+}
+
+func TestNewWindowLaunchWaitsForObserverBeforeQueueingExisting(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[600] = []int{1, 0}
+	f.native.workspaceEvents(launchEvent(600))
+	f.ctrl.Poll()
+	if len(f.native.enqueueTimes) != 0 {
+		t.Fatal("existing windows were read before the observer was ready")
+	}
+	f.advance(newWindowRetryBase)
+	f.ctrl.Poll()
+	if !reflect.DeepEqual(f.native.enqueued, []int{600}) {
+		t.Fatalf("enqueued %v after the observer became ready; want [600]", f.native.enqueued)
+	}
+}
+
+func TestNewWindowActivateObservesUnknownAppWithoutExisting(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.workspaceEvents(activateEvent(610))
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if f.native.observeCalls[610] != 1 {
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[610])
+	}
+	if len(f.native.enqueued) != 0 {
+		t.Fatalf("activation enqueued existing windows: %v", f.native.enqueued)
+	}
+	if !reflect.DeepEqual(f.logs, []string{"new window action: observing pid 610 after activation"}) {
+		t.Errorf("logs = %q", f.logs)
+	}
+}
+
+func TestNewWindowActivateThenLaunchUpgradesToExisting(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.workspaceEvents(activateEvent(620))
+	f.ctrl.Poll()
+	if len(f.native.enqueued) != 0 {
+		t.Fatal("activation queued existing windows")
+	}
+	f.native.workspaceEvents(launchEvent(620))
+	f.ctrl.Poll()
+	if f.native.observeCalls[620] != 1 {
+		t.Errorf("observe calls = %d; the upgrade should not observe again", f.native.observeCalls[620])
+	}
+	if !reflect.DeepEqual(f.native.enqueued, []int{620}) {
+		t.Fatalf("enqueued %v after launch; want [620]", f.native.enqueued)
+	}
+}
+
+func TestNewWindowGivenUpAppGetsFreshAttachOnActivate(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[630] = []int{-1, 0}
+	f.native.workspaceEvents(activateEvent(630))
+	f.ctrl.Poll()
+	if f.ctrl.observed[630].state != attachGivenUp {
+		t.Fatal("impossible observe did not give up")
+	}
+	f.native.workspaceEvents(activateEvent(630))
+	f.ctrl.Poll()
+	if f.native.observeCalls[630] != 2 || f.ctrl.observed[630].state != attachActive {
+		t.Fatalf("observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[630], f.ctrl.observed[630].state)
+	}
+	if len(f.native.enqueued) != 0 {
+		t.Errorf("activation queued existing windows of a given-up app: %v", f.native.enqueued)
+	}
+}
+
+func TestNewWindowGivenUpAppGetsFreshAttachOnLaunch(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[640] = []int{-1, 0}
+	f.native.workspaceEvents(activateEvent(640))
+	f.ctrl.Poll()
+	if f.ctrl.observed[640].state != attachGivenUp {
+		t.Fatal("impossible observe did not give up")
+	}
+	f.native.workspaceEvents(launchEvent(640))
+	f.ctrl.Poll()
+	if f.native.observeCalls[640] != 2 || f.ctrl.observed[640].state != attachActive {
+		t.Fatalf("observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[640], f.ctrl.observed[640].state)
+	}
+	if !reflect.DeepEqual(f.native.enqueued, []int{640}) {
+		t.Fatalf("enqueued %v; want [640] from the launch", f.native.enqueued)
+	}
+}
+
+func TestNewWindowActiveOrRetryingAppIgnoresActivation(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.script[650] = []int{1, 0}
+	f.native.workspaceEvents(launchEvent(650))
+	f.ctrl.Poll()
+	f.native.workspaceEvents(activateEvent(650))
+	f.ctrl.Poll()
+	if f.native.observeCalls[650] != 1 {
+		t.Fatalf("activation attempted a retrying observer again: calls %d", f.native.observeCalls[650])
+	}
+	f.advance(newWindowRetryBase)
+	f.ctrl.Poll()
+	f.native.workspaceEvents(activateEvent(650))
+	f.ctrl.Poll()
+	if f.native.observeCalls[650] != 2 || len(f.logs) != 1 {
+		t.Fatalf("active observer re-attached: calls %d, logs %q", f.native.observeCalls[650], f.logs)
+	}
+}
+
+func TestNewWindowTerminateUnobservesAndForgets(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.workspaceEvents(launchEvent(660), terminateEvent(660))
+	f.ctrl.Poll()
+	if f.native.observeCalls[660] != 1 {
+		t.Fatalf("launch before terminate: observe calls %d; want 1 (events apply in order)", f.native.observeCalls[660])
+	}
+	if !reflect.DeepEqual(f.native.unobserved, []int{660}) {
+		t.Fatalf("unobserved %v; want [660]", f.native.unobserved)
+	}
+	if _, ok := f.ctrl.observed[660]; ok {
+		t.Fatal("terminated app still tracked")
+	}
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if !reflect.DeepEqual(f.native.unobserved, []int{660}) {
+		t.Errorf("scan unobserved the terminated app again: %v", f.native.unobserved)
+	}
+}
+
+func TestNewWindowIgnoresOwnAndNonRegularEvents(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.workspaceEvents(
+		launchEvent(os.Getpid()),
+		activateEvent(os.Getpid()),
+		newWindowWorkspaceEvent{Kind: workspaceLaunch, PID: 670, Regular: false},
+		newWindowWorkspaceEvent{Kind: workspaceActivate, PID: 671, Regular: false},
+		newWindowWorkspaceEvent{Kind: workspaceLaunch, PID: 0, Regular: true},
+	)
+	f.ctrl.Poll()
+	if len(f.ctrl.observed) != 0 || len(f.native.enqueued) != 0 || len(f.logs) != 0 {
+		t.Fatalf("observed %v, enqueued %v, logs %q; want nothing", f.ctrl.observed, f.native.enqueued, f.logs)
+	}
+	for _, pid := range []int{os.Getpid(), 670, 671} {
+		if f.native.observeCalls[pid] != 0 {
+			t.Errorf("pid %d observed %d times", pid, f.native.observeCalls[pid])
+		}
+	}
+}
+
+func TestNewWindowScanDoesNotTreatActivatedAppAsLaunched(t *testing.T) {
+	f := newNewWindowFixture(t, newWindowSettings("left-half"))
+	f.native.workspaceEvents(activateEvent(680))
+	f.native.apps = []newWindowApp{{PID: 680, Finished: true}}
+	f.ctrl.Poll()
+	f.advance(time.Second)
+	f.ctrl.Poll()
+	if f.native.observeCalls[680] != 1 {
+		t.Fatalf("observe calls = %d; the scan should not observe a known app again", f.native.observeCalls[680])
+	}
+	if len(f.native.enqueued) != 0 {
+		t.Fatalf("scan treated an activated app as launched: enqueued %v", f.native.enqueued)
 	}
 }
