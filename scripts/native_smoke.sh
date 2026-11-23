@@ -5,7 +5,8 @@
 # It is never run by CI and never by go test. It acts only on TextEdit documents
 # and the helper window (case 9) that it creates, and it drives only the listener
 # and one-shot commands it starts itself, with a temporary config and a private
-# HOME for the listener's lock.
+# HOME for the listener's lock. The helper windows of cases 9 and 10 are created
+# by the script too.
 # docs/native-validation.md describes the safety rules, the cases and how to read
 # the results file.
 #
@@ -102,6 +103,9 @@ OWN_WINDOWS=()
 LISTENER_PIDS=()
 LISTENER_PID=""
 HELPER_PIDS=()
+HCUR_PID=""
+HCUR_WIN=""
+FRONT_SEEN=""
 STOP_FAILED=0
 CASE_ID=""
 CASE_TITLE=""
@@ -442,7 +446,7 @@ write_config() { # path, then the document on stdin
 # block_all REASON: marks every automated case BLOCKED when the preflight fails.
 block_all() {
 	local id title
-	for id in "1" "2" "3" "4" "5" "6" "7" "8" "9"; do
+	for id in "1" "2" "3" "4" "5" "6" "7" "8" "9" "10"; do
 		case "$id" in
 		1) title="one-shot placements" ;;
 		2) title="listener repeated Left and Return" ;;
@@ -453,6 +457,7 @@ block_all() {
 		7) title="cooperative neighbour resize" ;;
 		8) title="single instance lock" ;;
 		9) title="fixed-size and minimum-size windows the script creates (AX-02)" ;;
+		10) title="animations on script-created windows: rapid retarget and constrained settlement (AN-01, AN-03)" ;;
 		esac
 		section "$id" "$title"
 		detail "[BLOCKED] $1"
@@ -912,6 +917,221 @@ case_fixed_window() {
 }
 
 # ---------------------------------------------------------------------------
+# Case 10: AN-01 and AN-03 on windows the script creates. One listener with an
+# animation config serves both sub-cases. Each sub-case has its own helper window,
+# and every URL delivery is preceded by a check that the helper is frontmost.
+# ---------------------------------------------------------------------------
+
+# is_frame TEXT: 0 when TEXT is four numbers "x y w h".
+is_frame() {
+	local re='^-?[0-9.]+ -?[0-9.]+ [0-9.]+ [0-9.]+$'
+	[[ "$1" =~ $re ]]
+}
+
+# launch_helper LABEL MODE W H TITLE: starts one helper window and brings it forward by
+# pid, as case 9 does. Sets HCUR_PID and HCUR_WIN. Returns 1 with REASON set, after
+# stopping the helper, when the window cannot be used.
+launch_helper() {
+	local label="$1" mode="$2" w="$3" h="$4" title="$5"
+	local out_file="$WORK/$label.helper.out" log="$WORK/$label.helper.log"
+	local i front="" hreport=""
+	"$HELPER" fixedwindow "$mode" "$w" "$h" "$title" >"$out_file" 2>"$log" &
+	HCUR_PID=$!
+	HELPER_PIDS+=("$HCUR_PID")
+	for ((i = 0; i < 50; i++)); do
+		grep -q "$TAB" "$out_file" 2>/dev/null && break
+		sleep 0.1
+	done
+	if ! grep -q "$TAB" "$out_file" 2>/dev/null; then
+		stop_pid "$HCUR_PID"
+		REASON="$label: the helper printed no window line within 5 s: $(tr '\n' ' ' <"$log")"
+		return 1
+	fi
+	IFS="$TAB" read -r HCUR_WIN hreport <"$out_file" || true
+	OWN_WINDOWS+=("$HCUR_WIN")
+	detail "$label: helper pid $HCUR_PID (reported ${hreport:-?}), window number $HCUR_WIN, mode $mode, initial ${w}x${h}"
+	for ((i = 0; i < 30; i++)); do
+		front="$(frontmost_pid)"
+		[[ "$front" == "$HCUR_PID" ]] && break
+		if ((i % 5 == 0)); then
+			osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $HCUR_PID) to true" >/dev/null 2>&1 || true
+		fi
+		sleep 0.1
+	done
+	if [[ "$front" != "$HCUR_PID" ]]; then
+		stop_pid "$HCUR_PID"
+		REASON="$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		return 1
+	fi
+	return 0
+}
+
+# deliver_url LABEL HELPER_PID ACTION: checks that the helper is frontmost right now,
+# then sends rectanglego://execute-action?name=ACTION to the listener pid. Returns 0
+# when the GetURL event got a reply. Otherwise it marks the case (BLOCKED when the
+# helper was not frontmost, FAIL when the send failed) and returns 1.
+deliver_url() {
+	local label="$1" hpid="$2" action="$3" front out
+	front="$(frontmost_pid)"
+	if [[ "$front" != "$hpid" ]]; then
+		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; rectanglego was not sent it"
+		return 1
+	fi
+	if out="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=$action" 2>&1)"; then
+		detail "sent GetURL execute-action?name=$action to listener pid $LISTENER_PID (helper pid $hpid frontmost)"
+		return 0
+	fi
+	mark FAIL "$label: GetURL send failed for $action: ${out:-no error details}"
+	return 1
+}
+
+# stop_sub_helper HELPER_PID LABEL: ends one sub-case's helper window.
+stop_sub_helper() {
+	stop_pid "$1"
+	detail "$2: helper stopped"
+}
+
+# edge_ok FRAME MIN_W SIDE: 0 when the width is at least MIN_W - TOL and the left (SIDE
+# left) or right (SIDE right) edge is within TOL of the same edge of the visible frame.
+edge_ok() {
+	awk -v a="$1" -v mw="$2" -v side="$3" -v X="$VX" -v W="$VW" -v tol="$TOL" 'BEGIN {
+		if (split(a, A, " ") != 4) exit 1
+		x = A[1]; w = A[3]
+		if (w < mw - tol) exit 1
+		edge = (side == "left") ? x : x + w
+		target = (side == "left") ? X : X + W
+		d = edge - target; if (d < 0) d = -d
+		exit (d <= tol) ? 0 : 1
+	}'
+}
+
+# AN-01: left-half and right-half delivered back to back on a resizable window, then restore.
+an01_rapid_retarget() {
+	local label="10a-AN-01" hpid hwin orig expected settled i n=0 bad=0 first_bad="" s
+	local samples="$WORK/$label.stay.txt"
+	if ! launch_helper "$label" minsize 300 200 "rg-smoke retarget"; then
+		mark BLOCKED "$REASON"
+		return 0
+	fi
+	hpid="$HCUR_PID"
+	hwin="$HCUR_WIN"
+	orig="$(settled_frame "$hwin")" || true
+	detail "$label: original frame $orig (minimum 300x200)"
+	if ! is_frame "$orig"; then
+		stop_sub_helper "$hpid" "$label"
+		mark BLOCKED "$label: the helper window has no readable frame ($orig)"
+		return 0
+	fi
+	expected="$(geom right:0.5)"
+
+	# Two consecutive deliveries with no wait between them. Each one is preceded by a frontmost check.
+	deliver_url "$label" "$hpid" left-half || { stop_sub_helper "$hpid" "$label"; return 0; }
+	deliver_url "$label" "$hpid" right-half || { stop_sub_helper "$hpid" "$label"; return 0; }
+	detail "$label: requested right-half $expected after left-half with no wait"
+
+	check_frame "$label right-half after rapid retarget" "$hwin" "$expected"
+	settled="$(settled_frame "$hwin")" || true
+	detail "$label: settled frame $settled, requested $expected"
+	if ! frame_close "$settled" "$expected"; then
+		mark FAIL "$label: the window did not settle at right-half: $settled (requested $expected)"
+	fi
+
+	# Sample for one more second; every sample must stay at right-half.
+	: >"$samples"
+	for ((i = 0; i < 20; i++)); do
+		printf '%s\n' "$(frame_of "$hwin")" >>"$samples"
+		sleep 0.05
+	done
+	while IFS= read -r s; do
+		n=$((n + 1))
+		if ! frame_close "$s" "$expected"; then
+			bad=$((bad + 1))
+			[[ -n "$first_bad" ]] || first_bad="$s"
+		fi
+	done <"$samples"
+	if ((bad > 0)); then
+		mark FAIL "$label: $bad of $n samples over 1 s left right-half, first $first_bad (requested $expected)"
+	else
+		detail "[PASS] $label: $n samples over 1 s stayed at right-half $expected"
+	fi
+
+	deliver_url "$label" "$hpid" restore || { stop_sub_helper "$hpid" "$label"; return 0; }
+	check_frame "$label restore" "$hwin" "$orig"
+	stop_sub_helper "$hpid" "$label"
+}
+
+# AN-03: a window whose minimum width is 60% of the visible width, left-half then right-half, then restore.
+an03_constrained_settlement() {
+	local label="10b-AN-03" mw hpid hwin orig achieved
+	mw="$(awk -v w="$VW" 'BEGIN { printf "%d", w * 0.6 + 0.5 }')"
+	if ! launch_helper "$label" minsize "$mw" 400 "rg-smoke constrained"; then
+		mark BLOCKED "$REASON"
+		return 0
+	fi
+	hpid="$HCUR_PID"
+	hwin="$HCUR_WIN"
+	orig="$(settled_frame "$hwin")" || true
+	detail "$label: original frame $orig (minimum ${mw}x400, 60% of visible width $VW)"
+	if ! is_frame "$orig"; then
+		stop_sub_helper "$hpid" "$label"
+		mark BLOCKED "$label: the helper window has no readable frame ($orig)"
+		return 0
+	fi
+
+	deliver_url "$label" "$hpid" left-half || { stop_sub_helper "$hpid" "$label"; return 0; }
+	achieved="$(settled_frame "$hwin")" || true
+	detail "$label: left-half requested $(geom left:0.5), settled $achieved (minimum width $mw)"
+	if edge_ok "$achieved" "$mw" left; then
+		detail "[PASS] $label: left-half kept width >= $mw and stayed docked to the left edge"
+	else
+		mark FAIL "$label: left-half settled at $achieved; need width >= $mw and x within $TOL of $VX"
+	fi
+
+	deliver_url "$label" "$hpid" right-half || { stop_sub_helper "$hpid" "$label"; return 0; }
+	achieved="$(settled_frame "$hwin")" || true
+	detail "$label: right-half requested $(geom right:0.5), settled $achieved (minimum width $mw)"
+	if edge_ok "$achieved" "$mw" right; then
+		detail "[PASS] $label: right-half kept width >= $mw and stayed docked to the right edge"
+	else
+		mark FAIL "$label: right-half settled at $achieved; need width >= $mw and right edge within $TOL of $((VX + VW))"
+	fi
+
+	deliver_url "$label" "$hpid" restore || { stop_sub_helper "$hpid" "$label"; return 0; }
+	check_frame "$label restore" "$hwin" "$orig"
+	stop_sub_helper "$hpid" "$label"
+}
+
+# Case 10: animations on script-created windows. Uses the case 5 animation config.
+case_animation_settle() {
+	begin_case 10 "animations on script-created windows: rapid retarget (AN-01) and constrained settlement (AN-03)"
+	local cfg="$SMOKE_HOME/animation-settle-config.json" log="$WORK/animation-settle-listener.log"
+	write_config "$cfg" <<'JSON'
+{
+  "version": 1,
+  "experimentalWindowAnimations": true,
+  "windowSnapping": false,
+  "shortcuts": [
+    {"key": "Left", "modifiers": ["Control", "Option"], "action": "left-half"},
+    {"key": "Delete", "modifiers": ["Control", "Option"], "action": "restore"}
+  ]
+}
+JSON
+	# --menu-bar installs the Apple-event URL handler that GetURL delivery needs, as case 6 relies on.
+	if ! start_listener "$cfg" "$log" --menu-bar; then
+		mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
+		end_case
+		return 0
+	fi
+	detail "listener pid $LISTENER_PID, config (temporary): $cfg, HOME $SMOKE_HOME"
+	an01_rapid_retarget
+	an03_constrained_settlement
+	stop_pid "$LISTENER_PID"
+	detail "listener log after shutdown:"
+	sed 's/^/    /' "$log" >>"$REPORT" || true
+	end_case
+}
+
+# ---------------------------------------------------------------------------
 # Setup, environment capture and results
 # ---------------------------------------------------------------------------
 
@@ -1282,7 +1502,8 @@ write_results() {
 		echo "| AX-03 | PENDING | Changes Accessibility permission, which the script never does |"
 		echo "| AX-04 | PENDING | Needs a negative-origin display arrangement |"
 		echo "| HK-01 | PENDING | Needs a conflicting shortcut owner |"
-		echo "| AN-01, AN-02, AN-03 | PENDING | Need a mouse-down and rapid retargeting |"
+		echo "| AN-01, AN-03 | PENDING | Automated by case 10 on script-created windows; the runbook records the live result |"
+		echo "| AN-02 | PENDING | Needs a mouse-down while the window moves |"
 		echo
 		echo "## Details"
 		cat "$REPORT"
@@ -1331,6 +1552,7 @@ main() {
 	cooperative_case
 	single_instance_case
 	case_fixed_window
+	case_animation_settle
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1

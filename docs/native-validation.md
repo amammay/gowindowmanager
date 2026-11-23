@@ -81,7 +81,15 @@ Use a temporary versioned listener config with `experimentalWindowAnimations` en
 - **AN-02 Mouse-down cancellation.** Trigger left-half and press and hold the mouse button on the title bar while the window is moving. Verify the frame stops changing while held. Repeat as needed to catch the motion, then release and restore the window.
 - **AN-03 Constrained settlement.** Repeat on a resizable window whose minimum width exceeds half of the test display. Record the achieved frame after the first action, then run right-half and restore. Verify restore returns to the original frame after the constrained action and the follow-up action.
 
-Record each result using the fields above. All three cases are pending. Case 5 of the automated suite covers the animated left-half move and animated restore (41 samples, 2 distinct intermediate frames, requested 0,30,1280,1329 observed 0,31,1280,1327, and restore to 100,130,500,400 exactly); rapid retargeting, mouse-down cancellation and constrained settlement are still manual.
+Record each result using the fields above. AN-01 and AN-03 passed on 2026-11-23 (below); AN-02 is pending. Case 5 of the automated suite covers the animated left-half move and animated restore (41 samples, 2 distinct intermediate frames, requested 0,30,1280,1329 observed 0,31,1280,1327, and restore to 100,130,500,400 exactly).
+
+AN-01 and AN-03 are automated by case 10 of the suite, on windows the script creates: AN-01 on a resizable helper window (rapid left-half then right-half, one-second stay check, restore) and AN-03 on a helper window whose minimum width is 60% of the visible width (left-half, right-half, restore). Recorded on 2026-11-23, `09471b9` + case 10 (uncommitted), macOS 27.2.1 (26B131), one 2560x1440 display with visible frame 0,30 2560x1329, results file `native-smoke-20261123-091138.md`:
+
+| Case | Status | Observed |
+| --- | --- | --- |
+| AN-01 | PASS | Helper window 1130,305 300x232. URL `left-half` then `right-half` with no wait settled at 1280,30 1280x1328 (requested 1280,30 1280x1329), 20 samples over 1 s stayed there, and URL `restore` returned 1130,305 300x232 exactly. |
+| AN-03 | PASS | Helper window with a 1536x400 minimum (60% of the width) at 512,255 1536x432. `left-half` (requested 0,30 1280x1329) settled at 0,30 1536x1328, docked left; `right-half` (requested 1280,30 1280x1329) settled at 1024,30 1536x1328, docked right; `restore` returned 512,255 1536x432 exactly. |
+ AN-02 (mouse-down cancellation) stays manual, because it needs a real mouse button held on a moving title bar.
 
 ## Opt-in native smoke suite
 
@@ -117,7 +125,7 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 
 - It creates its own TextEdit documents with `make new document`, identifies each by its document `id`, and records the CoreGraphics window number of each new window. It acts only on those documents and closes them without saving on exit.
 - Case 7 moves a neighbour window, so before it runs the script lists the on-screen layer-0 windows on the primary display. It runs only when every such window belongs to a document the script created. Otherwise the case is SKIP and names the other windows. Terminal windows on the same display therefore cause a SKIP.
-- Case 9 runs a helper process that creates its own window. It runs rectanglego only while that helper is frontmost, checks again just before the command, and kills the helper at the end of each sub-case and on exit.
+- Cases 9 and 10 run helper processes that create their own windows. They run rectanglego only while that helper is frontmost, check again just before each command, and kill the helper at the end of each sub-case and on exit.
 - Focused-window cases check, before each key press or one-shot command, that TextEdit is frontmost and the test window is the focused window.
 - The listener runs from a temporary config in a temporary directory, with `HOME` set to a temporary directory. Its single-instance lock is therefore private to the run, and the script checks that the lock is released after the listener exits.
 - It does not change system settings, does not register LaunchServices, does not install a login item (`launchOnLogin` is never set), and does not touch the privacy database.
@@ -135,8 +143,8 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 | 6 | GetURL Apple events sent to the listener pid: `execute-action?name=left-half`, then `restore` | Same frames as cases 1 and 3. The event is sent directly to the pid, with no LaunchServices involvement. |
 | 7 | Two script-created windows side by side, repeated Left with `cooperativeCornerResize: true` | The left window takes 1/2, 2/3, then 1/3 and the neighbour takes the complement each time. Guarded as above. |
 | 8 | A second `listen` while the first holds the lock | The second process exits 0 and prints `asked the running listener (pid N)`. The holder logs the relaunch route, the lock file names the holder, and the lock is free after the holder exits. The `another rectanglego listener is already running (pid N)` error is printed only if the signal cannot be sent, so it is not the expected result here. |
-
 | 9 | `fixed` 640x420 window: `maximize`; `minsize` window (at least 1700x900, or 75% of the display width when half the display is at least 1700 wide): `left-half` | The helper window is created by the script, so no `--include-apps` is needed. The fixed window keeps 640x420 inside the visible frame. The minimum-size window keeps at least its minimum size, and the CLI either exits 0 or reports a constrained placement. Each command runs only while the helper is frontmost, and the helper is killed afterwards. Marked BLOCKED if the helper never becomes frontmost. |
+| 10 | AN-01 and AN-03 on script-created windows, with one animation listener (the case 5 config). 10a: a `minsize` 300x200 window gets `left-half` then `right-half` with no wait, settles at right-half, stays there for 1 s, then `restore`. 10b: a `minsize` window 60% of the visible width by 400 gets `left-half`, then `right-half`, then `restore`. | 10a: the window settles within 2 points of right-half and every sample over the following second stays there, then restore returns to the original frame. 10b: after left-half the width is at least its minimum and the left edge is within 2 points of the visible left edge; after right-half the width is at least its minimum and the right edge is within 2 points of the visible right edge; restore returns to the original frame. Each URL is sent only while the helper is frontmost (checked right before each one), and the helper is stopped at the end of each sub-case. A sub-case is BLOCKED when the helper is not frontmost. |
 
 Case 8 runs its listener without `--config`. With a config and no menu bar, the relaunch would open the config file in the default application, which would open a window the script did not create.
 
@@ -147,6 +155,7 @@ Case 8 runs its listener without `--config`. With a config and no menu bar, the 
 | 2026-11-20 | `7a3f3ed` / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8 | 4 (needs `--include-apps`), 7 (other windows on the primary display) | `native-smoke-20261120-084151.md` |
 | 2026-11-20 | `629c3ad` + Dock correction (uncommitted) / 27.2.1 (26B131) | the same cases, with every requested and observed frame unchanged | the same two | `native-smoke-20261120-085358.md` |
 | 2026-11-23 | `13c6793` + smoke case 9 (uncommitted) / 27.2.1 (26B131) | 1–3, 5, 6, 8 in every run; 9a in `native-smoke-20261123-084913.md`, 9b in `native-smoke-20261123-084723.md` | 4, 7 as before; 9b BLOCKED in the later run (focus taken by another app before the command) | `native-smoke-20261123-084913.md` |
+| 2026-11-23 | `09471b9` + case 10 (uncommitted) / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8, 9 (9a and 9b in one run), 10 (AN-01, AN-03) | 4, 7 as before | `native-smoke-20261123-091138.md` |
 
 Details from that run: case 2 repeated Left to widths 1280, 1706.67 and 853.33 before Return maximized; case 3 restored 100,130,500,400 exactly; case 5 sampled 41 frames with 2 distinct intermediate frames and settled at 0,31,1280,1327 with an exact restore; case 6 delivered both URL actions to the listener pid; case 8 had the second `listen` exit 0 with `asked the running listener (pid N)`, the lock naming the holder, and the lock released after the holder exited.
 
