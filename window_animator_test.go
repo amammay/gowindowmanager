@@ -357,3 +357,54 @@ func TestWindowAnimatorLogicalFrameIsNotReadForAnotherWindow(t *testing.T) {
 		t.Fatal("LogicalFrame answered for a different window")
 	}
 }
+
+// launchRig is an animator over one fake window whose process launch time the test controls.
+func launchRig(t *testing.T, launch *float64, readable *bool) *animRig {
+	t.Helper()
+	r := newAnimRig(Rect{100, 100, 200, 200}, true)
+	r.animator = newWindowAnimator(windowAnimatorOptions{
+		Enabled: func() bool { return r.enabled },
+		Clock:   r.clock.read,
+		ServerFrame: func(uint32) (Rect, bool) {
+			return r.ax.frame, true
+		},
+		LaunchTime: func(int32) (float64, bool) { return *launch, *readable },
+	})
+	return r
+}
+
+func TestWindowAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
+	launch, readable := 500.0, false
+	r := launchRig(t, &launch, &readable)
+	if r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}) {
+		t.Fatal("Animate ran with an unreadable launch time")
+	}
+	if r.animator.busy() || r.ax.positionWrites != 0 || r.ax.sizeWrites != 0 {
+		t.Fatalf("a refused Animate touched the window: busy=%v position=%d size=%d",
+			r.animator.busy(), r.ax.positionWrites, r.ax.sizeWrites)
+	}
+}
+
+func TestWindowAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
+	launch, readable := 500.0, true
+	r := launchRig(t, &launch, &readable)
+	w := r.window(7)
+	if !r.animator.Animate(w, winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}) {
+		t.Fatal("Animate refused a window whose launch time is readable")
+	}
+	r.tick()
+	if r.ax.positionWrites+r.ax.sizeWrites == 0 {
+		t.Fatal("the motion made no writes while the launch time matched")
+	}
+	launch = 900 // the process ID now belongs to another process
+	positions, sizes := r.ax.positionWrites, r.ax.sizeWrites
+	frame := r.ax.frame
+	for i := 0; i < 30; i++ {
+		r.tick()
+	}
+	if r.ax.positionWrites != positions || r.ax.sizeWrites != sizes || r.ax.frame != frame {
+		t.Fatalf("writes continued after PID reuse: position %d->%d size %d->%d frame %+v->%+v",
+			positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
+	}
+	r.animator.Cancel()
+}

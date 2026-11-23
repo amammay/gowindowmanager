@@ -52,6 +52,11 @@ int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errle
 // first running application with the bundle identifier. It returns 1 when one is
 // running, 0 when none is, and -1 when the identifier cannot be read.
 int rg_running_app_pid(const char *bundleID, int *pid);
+// rg_process_launch_time writes the launch time of process pid as seconds since 1970:
+// the kernel's start time from proc_pidinfo, or NSRunningApplication's launch date when
+// that read fails. Only equality between two reads matters. Returns 0 on success and -1
+// when pid is not positive or neither source has the time.
+int rg_process_launch_time(int pid, double *out);
 // Raises one window with kAXRaiseAction. Returns 0 on success and -1 otherwise.
 int rg_focused_raise(void *handle, char *err, int errlen);
 // Stacked-window cycle. rg_stack_windows lists the on-screen normal windows (layer

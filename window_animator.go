@@ -44,6 +44,10 @@ type windowAnimatorOptions struct {
 	Clock func() float64
 	// FrameInterval is the drive interval in seconds. Zero means 1/60.
 	FrameInterval float64
+	// LaunchTime reads the launch time of a process, which identifies it across PID reuse.
+	// A motion starts only when it reads, and each write is refused once the time changes.
+	// Nil disables the identity check.
+	LaunchTime func(pid int32) (float64, bool)
 }
 
 // windowAnimator owns the direct core and the element of the window it drives.
@@ -67,6 +71,7 @@ type windowAnimator struct {
 	nextScreenAt       float64
 	// nextFrontmostAt throttles the frontmost-application read, which is an Accessibility call.
 	nextFrontmostAt float64
+	launchTime      func(pid int32) (float64, bool)
 }
 
 // animationEpoch anchors the default clock. time.Since reads the monotonic clock.
@@ -81,6 +86,7 @@ func newWindowAnimator(opts windowAnimatorOptions) *windowAnimator {
 		serverFrame:   opts.ServerFrame,
 		clock:         opts.Clock,
 		frameInterval: opts.FrameInterval,
+		launchTime:    opts.LaunchTime,
 	}
 	if a.enabled == nil {
 		a.enabled = func() bool { return false }
@@ -130,9 +136,10 @@ func (a *windowAnimator) busy() bool {
 // elementFor returns the element for w, keeping one element per window so that the core
 // retargets a window it already drives. A different window cancels the previous motion,
 // as upstream does, and releases its element.
-func (a *windowAnimator) elementFor(w animationWindow, id uint32) *winAnimAXWindow {
+func (a *windowAnimator) elementFor(w animationWindow, id uint32, launch float64, hasLaunch bool) *winAnimAXWindow {
 	pid := w.ProcessIdentifier()
-	if el := a.element; el != nil && el.id == id && el.hasPID && el.pidValue == int32(pid) {
+	if el := a.element; el != nil && el.id == id && el.hasPID && el.pidValue == int32(pid) &&
+		el.hasLaunch == hasLaunch && el.launch == launch {
 		el.rebind(w.animationRaw())
 		return el
 	}
@@ -150,6 +157,9 @@ func (a *windowAnimator) elementFor(w animationWindow, id uint32) *winAnimAXWind
 		windowID:    id,
 		clock:       a.clock,
 		displayRate: a.frameInterval,
+		launch:      launch,
+		hasLaunch:   hasLaunch,
+		launchTime:  a.launchTime,
 	})
 	return a.element
 }
@@ -169,12 +179,22 @@ func (a *windowAnimator) animate(w animationWindow, req winAnimAnimateRequest, c
 	if !ok || id == 0 {
 		return false
 	}
+	// Upstream's guard completes with .null when the launch time cannot be read. The
+	// caller then places the window directly, as it does for a window with no identifier.
+	var launch float64
+	hasLaunch := false
+	if a.launchTime != nil {
+		launch, hasLaunch = a.launchTime(int32(w.ProcessIdentifier()))
+		if !hasLaunch {
+			return false
+		}
+	}
 	if a.frontmost != nil {
 		a.frontmostPID, a.hasFrontmost = a.frontmost()
 		a.nextFrontmostAt = a.clock() + 0.1
 	}
 	a.cancelMotionReport()
-	el := a.elementFor(w, id)
+	el := a.elementFor(w, id, launch, hasLaunch)
 	el.prepare(a.frameInterval)
 	if !a.busy() {
 		a.screens = a.displayRects()

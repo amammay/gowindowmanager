@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <libproc.h>
+#include <sys/proc_info.h>
 
 static void seterr(char *e, int n, const char *s) { if (n > 0) snprintf(e, n, "%s", s); }
 static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
@@ -561,6 +563,22 @@ int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int
             }
         }
         *outWindows = windows; *outCount = (int)count;
+        return 0;
+    }
+}
+
+int rg_process_launch_time(int pid, double *out) {
+    @autoreleasepool {
+        if (pid <= 0 || !out) return -1;
+        struct proc_bsdinfo info;
+        int size = (int)sizeof(info);
+        if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size) {
+            *out = (double)info.pbi_start_tvsec + (double)info.pbi_start_tvusec / 1000000.0;
+            return 0;
+        }
+        NSDate *launched = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].launchDate;
+        if (!launched) return -1;
+        *out = launched.timeIntervalSince1970;
         return 0;
     }
 }

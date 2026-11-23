@@ -1710,6 +1710,16 @@ func (w *focusedWindow) animationRaw() winAnimWindowRaw {
 	return &darwinWindowRaw{handle: handle, processID: w.processID}
 }
 
+// processLaunchTime reads the launch time of a process, seconds since 1970, for the
+// window animation identity check. It reports false when the process has no readable time.
+func processLaunchTime(pid int) (float64, bool) {
+	var out C.double
+	if C.rg_process_launch_time(C.int(pid), &out) != 0 {
+		return 0, false
+	}
+	return float64(out), true
+}
+
 // windowServerFrame reads the WindowServer bounds of a CGWindowID, false when it is not listed.
 func windowServerFrame(id uint32) (Rect, bool) {
 	var out C.RGRect
