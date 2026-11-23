@@ -364,11 +364,12 @@ func (darwinCooperativeWindows) Windows() ([]coopLiveWindow, error) {
 	return out, nil
 }
 
-// Raise raises the window within its application (AXRaise). It does not
-// activate the application; see raisableWindow.
-func (w *focusedWindow) Raise() error {
+// BringToFront brings the window to the front as upstream's bringToFront does: it
+// is set as its application's main window and the application is activated when it
+// is not already active. See frontBringableWindow.
+func (w *focusedWindow) BringToFront() error {
 	var buf [512]C.char
-	rc := C.rg_focused_raise(w.handle, &buf[0], C.int(len(buf)))
+	rc := C.rg_window_bring_to_front(w.handle, &buf[0], C.int(len(buf)))
 	runtime.KeepAlive(w)
 	if rc != 0 {
 		return fmt.Errorf("%s", C.GoString(&buf[0]))

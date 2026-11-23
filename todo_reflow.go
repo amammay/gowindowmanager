@@ -51,7 +51,7 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 // reflowTodoFrom runs the Todo reflow with focused, which the session takes
 // ownership of. The source determines the application exclusion policy, and its
 // all-application enumeration supplies the other windows. The Todo window is
-// raised last when bringToFront is set.
+// brought to the front last, as bringWindowToFront does, when bringToFront is set.
 func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coopSource) error {
 	defer focused.Close()
 	if s.todoApplication == "" {
@@ -139,7 +139,7 @@ func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool,
 		}
 	}
 	if bringToFront {
-		raiseWindow(todoWin)
+		bringWindowToFront(todoWin)
 	}
 	if len(failures) > 0 {
 		return fmt.Errorf("todo placement failures: %w", errors.Join(failures...))
