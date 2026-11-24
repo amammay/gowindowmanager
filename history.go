@@ -1110,8 +1110,9 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		screen := ds[BestDisplay(target, ds, primary)].Visible
 		s.sideRatioStore().recordSideAction(resultingAction, initial, screen, s.configuredSplitPercents())
 	}
-	if coop != nil && !coop.crossesDisplays() {
+	if coop != nil && !coop.crossesDisplays() && !coop.alreadyAtTarget(frame, requested) {
 		// Tidies the layout the window left, then reads the frame it now has, as upstream's completion does.
+		// A move that needs no write returns before upstream's completion, so it tidies nothing.
 		coop.cleanUp(coop.focusedNow())
 		target = coop.focusedNow()
 	}

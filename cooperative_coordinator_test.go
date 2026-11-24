@@ -418,3 +418,23 @@ func TestCooperativeWithoutWindowSourceMovesFocusedOnly(t *testing.T) {
 		t.Fatalf("right neighbour was written %v without a window source", right.writes)
 	}
 }
+
+// Upstream's WindowManager returns before the move's completion when the window
+// is already at its target, so a move that needs no write runs no cleanup.
+func TestCooperativeAlreadyAtTargetSkipsCleanup(t *testing.T) {
+	frame := Rect{0, 0, 1280, 1600}
+	if !(&coopMove{}).alreadyAtTarget(frame, frame) {
+		t.Fatal("an unplanned move onto the same frame should be already at its target")
+	}
+	if (&coopMove{}).alreadyAtTarget(frame, Rect{0, 0, 854, 1600}) {
+		t.Fatal("an unplanned move to another frame is not already at its target")
+	}
+	planned := &coopMove{plan: &coopApplicationPlan{}}
+	if planned.alreadyAtTarget(frame, Rect{0, 0, 854, 1600}) {
+		t.Fatal("a planned move that needs writes is not already at its target")
+	}
+	planned.achieved = true
+	if !planned.alreadyAtTarget(frame, Rect{0, 0, 854, 1600}) {
+		t.Fatal("a planned move that needs no write is already at its target")
+	}
+}
