@@ -437,6 +437,9 @@ void rg_settings_close(void);
 int rg_settings_key_loop(char *buf, int len);
 int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars);
 int rg_settings_is_visible(void);
+// rg_settings_press_focused clicks the window's first responder when it is a button
+// and reports whether it did; a test hook for the shortcut recorders.
+int rg_settings_press_focused(void);
 void rg_settings_title(char *buf, int len);
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.

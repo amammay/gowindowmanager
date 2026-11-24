@@ -768,6 +768,10 @@ func settingsWindowSendKey(keyCode int, flags uint, chars string) bool {
 // settingsWindowVisible and settingsWindowTitle read the open window. They are test hooks.
 func settingsWindowVisible() bool { return C.rg_settings_is_visible() != 0 }
 
+// settingsWindowPressFocused clicks the focused button, such as a shortcut recorder.
+// It is a test hook.
+func settingsWindowPressFocused() bool { return C.rg_settings_press_focused() != 0 }
+
 func settingsWindowCurrentTitle() string {
 	var buf [256]C.char
 	C.rg_settings_title(&buf[0], C.int(len(buf)))

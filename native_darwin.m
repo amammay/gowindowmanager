@@ -3870,6 +3870,7 @@ int rg_status_take_removed(void) {
 - (void)stopRecording;
 - (void)showTitle;
 - (void)pressed:(id)sender;
+- (BOOL)record:(NSEvent *)event;
 @end
 
 static NSWindow *settingsWindow = nil;
@@ -4089,6 +4090,8 @@ static void rgSettingsFit(BOOL animate) {
 
 @implementation RGSettingsWindow
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
+    // A recorder that is recording takes every chord, Command-W and Control-Tab too.
+    if ([self.firstResponder isKindOfClass:[RGSettingsRecorder class]] && [(RGSettingsRecorder *)self.firstResponder record:event]) return YES;
     if (event.type == NSEventTypeKeyDown) {
         NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~(NSEventModifierFlagCapsLock | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction);
         NSString *key = event.charactersIgnoringModifiers.lowercaseString;
@@ -4733,6 +4736,20 @@ int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars) {
 }
 
 int rg_settings_is_visible(void) { return settingsWindow.visible ? 1 : 0; }
+
+int rg_settings_press_focused(void) {
+    @autoreleasepool {
+        NSResponder *responder = settingsWindow.firstResponder;
+        // A window that never became key keeps itself as first responder; then the
+        // initial first responder is where Tab would start.
+        if (![responder isKindOfClass:[NSButton class]]) {
+            responder = settingsWindow.initialFirstResponder;
+            if (![responder isKindOfClass:[NSButton class]] || ![settingsWindow makeFirstResponder:responder]) return 0;
+        }
+        [(NSButton *)responder performClick:nil];
+        return 1;
+    }
+}
 
 void rg_settings_title(char *buf, int len) {
     if (buf && len > 0) snprintf(buf, len, "%s", settingsWindow.title.UTF8String ?: "");

@@ -226,7 +226,12 @@ func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settin
 	}
 	for _, group := range settingsShortcutGroups {
 		if group.title != "" {
-			controls = append(controls, settingsControl{ID: "shortcuts." + group.id, Kind: settingsControlSection, Title: localize(group.title), Enabled: true})
+			title := group.title
+			if title != "⋯" {
+				// The ellipsis is a symbol, not words to translate.
+				title = localize(title)
+			}
+			controls = append(controls, settingsControl{ID: "shortcuts." + group.id, Kind: settingsControlSection, Title: title, Enabled: true})
 		}
 		for i, category := range group.categories {
 			if i > 0 {
