@@ -1,0 +1,133 @@
+//go:build darwin && cgo
+
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestSettingsWindowKeyboard opens the real settings window and checks its keyboard
+// wiring: the initial first responder starts a key view loop over the controls, every
+// control has an accessibility label, Control-Tab moves between the tabs, and
+// Command-W closes. Keys are given to the window object in this process, so no input
+// reaches another application. The test shows a window and activates the test binary,
+// so it runs only with RECTANGLEGO_NATIVE_SETTINGS=1.
+func TestSettingsWindowKeyboard(t *testing.T) {
+	if os.Getenv("RECTANGLEGO_NATIVE_SETTINGS") != "1" {
+		t.Skip("set RECTANGLEGO_NATIVE_SETTINGS=1 to open the settings window")
+	}
+	for _, line := range settingsKeyboardReport {
+		t.Log(line)
+	}
+	for _, failure := range settingsKeyboardFailures {
+		t.Error(failure)
+	}
+}
+
+var settingsKeyboardReport, settingsKeyboardFailures []string
+
+// AppKit must run on the main thread, which TestMain owns, so the check runs there.
+func init() {
+	if os.Getenv("RECTANGLEGO_NATIVE_SETTINGS") == "1" {
+		mainThreadChecks = append(mainThreadChecks, checkSettingsWindowKeyboard)
+	}
+}
+
+func checkSettingsWindowKeyboard() {
+	t := &recorder{}
+	defer func() { settingsKeyboardReport, settingsKeyboardFailures = t.logs, t.fails }()
+	native := newSettingsWindowNative()
+	model, err := json.Marshal(settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, LoginItemAvailable: true}))
+	if err != nil {
+		t.Fatal(err)
+		return
+	}
+	if err := native.Show(model); err != nil {
+		t.Fatal(err)
+		return
+	}
+	defer native.Close()
+
+	loop := settingsWindowKeyLoop()
+	t.Logf("key view loop: %q", loop)
+	if len(loop) == 0 {
+		t.Fatal("the settings window has no initial first responder or an empty key view loop")
+		return
+	}
+	if loop[0] != "Snap windows by dragging" {
+		t.Errorf("first control = %q; want the first row of the Snap Areas tab", loop[0])
+	}
+	for _, want := range []string{"Restore window size when unsnapped", "Prevent Mission Control from triggering while dragging"} {
+		if !slices.Contains(loop, want) {
+			t.Errorf("key view loop %q lacks %q", loop, want)
+		}
+	}
+	for _, label := range loop {
+		if len(label) > 3 && label[:2] == "NS" && label != "NSScroller" {
+			t.Errorf("key view loop has an unlabeled %s", label)
+		}
+	}
+
+	const (
+		flagShift   = 1 << 17
+		flagControl = 1 << 18
+		flagCommand = 1 << 20
+		keyTab      = 48
+		keyW        = 13
+	)
+	if got := settingsWindowCurrentTitle(); got != "Snap Areas" {
+		t.Fatalf("title = %q", got)
+		return
+	}
+	if !settingsWindowSendKey(keyTab, flagControl, "\t") || settingsWindowCurrentTitle() != "Behavior" {
+		t.Errorf("Control-Tab: title = %q; want Behavior", settingsWindowCurrentTitle())
+	}
+	checkLabels := func(tab string) {
+		loop := settingsWindowKeyLoop()
+		t.Logf("%s key view loop: %q", tab, loop)
+		if len(loop) < 5 {
+			t.Errorf("%s: key view loop has %d controls", tab, len(loop))
+		}
+		for _, label := range loop {
+			if (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "" {
+				t.Errorf("%s: control without an accessibility label: %q", tab, label)
+			}
+		}
+	}
+	checkLabels("Behavior")
+	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "Snap Areas" {
+		t.Errorf("Control-Shift-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
+	}
+	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "App Settings" {
+		t.Errorf("Control-Shift-Tab wraps: title = %q; want App Settings", settingsWindowCurrentTitle())
+	}
+	checkLabels("App Settings")
+	if settingsWindowSendKey(keyW, 0, "w") {
+		t.Error("a plain w was handled as a window key")
+	}
+	if !settingsWindowVisible() {
+		t.Fatal("settings window is not visible")
+		return
+	}
+	if !settingsWindowSendKey(keyW, flagCommand, "w") || settingsWindowVisible() {
+		t.Error("Command-W did not close the settings window")
+	}
+}
+
+// recorder is the part of testing.T the check uses, as the check runs outside a test.
+type recorder struct{ logs, fails []string }
+
+func (r *recorder) Logf(format string, args ...any) {
+	r.logs = append(r.logs, fmt.Sprintf(format, args...))
+}
+func (r *recorder) Errorf(format string, args ...any) {
+	r.fails = append(r.fails, fmt.Sprintf(format, args...))
+}
+func (r *recorder) Error(args ...any)                 { r.fails = append(r.fails, fmt.Sprint(args...)) }
+func (r *recorder) Fatal(args ...any)                 { r.Error(args...) }
+func (r *recorder) Fatalf(format string, args ...any) { r.Errorf(format, args...) }

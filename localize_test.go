@@ -44,6 +44,9 @@ func TestLocalizeLooksUpTranslations(t *testing.T) {
 		{"ar", "Recommended", "مُستَحسَن"},
 		{"pt-BR", "Move to Center", "Centralizar"},
 		{"de", "Move to Center", "Zentrieren"},
+		// Upstream's German "do nothing" is needs_review, which Xcode ships.
+		{"de", "do nothing", "Nichts tun"},
+		{"es", "Behavior", "Comportamiento"},
 	}
 	for _, tc := range cases {
 		if got := localizeIn(tc.language, tc.key); got != tc.want {
@@ -56,6 +59,12 @@ func TestLocalizeFallsBackToEnglish(t *testing.T) {
 	// English is the key itself, and a key with no translation shows it.
 	if got := localizeIn("", "Enable Todo Mode"); got != "Enable Todo Mode" {
 		t.Fatalf("English text = %q", got)
+	}
+	// Upstream has no German for these two, so the German window shows English.
+	for _, key := range []string{"Behavior", "App Settings"} {
+		if got := localizeIn("de", key); got != key {
+			t.Errorf("localizeIn(de, %q) = %q; upstream has no German, want English", key, got)
+		}
 	}
 	if got := localizeIn("de", "Launch at Login"); got != "Launch at Login" {
 		t.Fatalf("key without a catalog entry = %q", got)

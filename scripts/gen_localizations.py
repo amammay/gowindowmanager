@@ -14,8 +14,9 @@ They come from two places, read here so the list is not kept twice:
   and categories. Rows excluded from the menu are skipped, as the menu never shows
   them.
 
-For each key the table keeps only units whose state is "translated". Units in other
-states (needs_review, new) are not shipped, so those languages show English. The
+For each key the table keeps units whose state is "translated" or "needs_review"
+(Xcode ships both, so upstream's app shows them). Units in other states (new) are not
+shipped, so those languages show English. The
 English entry is not shipped either, because English is the key itself. A translation
 whose placeholders differ from the key's (printf specifiers and the frontmost.app
 placeholder, compared as multisets) is dropped and reported on stderr. Keys with no
@@ -108,7 +109,9 @@ def main() -> int:
             if lang == "en":
                 continue
             unit = localizations[lang].get("stringUnit", {})
-            if unit.get("state") != "translated":
+            # Xcode compiles needs_review values into the app's strings, so upstream
+            # shows them; only untranslated ("new") units are left out.
+            if unit.get("state") not in ("translated", "needs_review"):
                 continue
             value = unit.get("value", "")
             if not value:

@@ -746,6 +746,34 @@ func (darwinSettingsWindow) Take() (settingsWindowChange, bool) {
 
 func (darwinSettingsWindow) Close() { C.rg_settings_close() }
 
+// settingsWindowKeyLoop returns the labels of the views Tab visits in the open
+// settings window, in order. It is a test hook.
+func settingsWindowKeyLoop() []string {
+	buf := make([]C.char, 16384)
+	if C.rg_settings_key_loop(&buf[0], C.int(len(buf))) == 0 {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(C.GoString(&buf[0]), "\n"), "\n")
+}
+
+// settingsWindowSendKey gives the settings window a key-down, in this process only,
+// and reports whether the window handled it. flags is an NSEventModifierFlags mask. It
+// is a test hook.
+func settingsWindowSendKey(keyCode int, flags uint, chars string) bool {
+	cChars := C.CString(chars)
+	defer C.free(unsafe.Pointer(cChars))
+	return C.rg_settings_send_key(C.int(keyCode), C.ulong(flags), cChars) != 0
+}
+
+// settingsWindowVisible and settingsWindowTitle read the open window. They are test hooks.
+func settingsWindowVisible() bool { return C.rg_settings_is_visible() != 0 }
+
+func settingsWindowCurrentTitle() string {
+	var buf [256]C.char
+	C.rg_settings_title(&buf[0], C.int(len(buf)))
+	return C.GoString(&buf[0])
+}
+
 // openFileWithDefaultApp opens path with its default application (Finder's open).
 func openFileWithDefaultApp(path string) error {
 	cPath := C.CString(path)

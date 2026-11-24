@@ -10,9 +10,17 @@ import (
 	"testing"
 )
 
+// mainThreadChecks are run by TestMain before the tests, on the main thread. A test
+// file adds to it in an init function and reports the result from a normal test.
+var mainThreadChecks []func()
+
 // TestMain points the listener lock at a temporary directory, so tests that run
 // listen through execute never take the user's real lock.
 func TestMain(m *testing.M) {
+	// Checks that need AppKit run here, on the main thread that init locked.
+	for _, run := range mainThreadChecks {
+		run()
+	}
 	dir, err := os.MkdirTemp("", "rectanglego-listen-lock")
 	if err != nil {
 		panic(err)

@@ -3795,6 +3795,13 @@ int rg_status_take_removed(void) {
 @interface RGSettingsTabController : NSTabViewController
 @end
 
+// RGSettingsWindow adds the window keys an accessory app has no menu for: Command-W
+// closes the window, and Control-Tab and Control-Shift-Tab move between the tabs
+// (the toolbar tabs have no key of their own). Escape is not handled here: upstream's
+// settings window does not close on it, and a sheet or an open popup takes it first.
+@interface RGSettingsWindow : NSWindow
+@end
+
 @interface RGSettingsTarget : NSObject
 - (void)toggleChanged:(NSButton *)sender;
 - (void)popupChanged:(NSPopUpButton *)sender;
@@ -3824,6 +3831,8 @@ static NSMutableDictionary<NSString *, NSArray<NSButton *> *> *settingsChoiceBox
 static NSMutableArray<NSTextField *> *settingsNotices = nil;
 static NSString *settingsSelectedTab = nil;
 static NSMutableArray<NSArray<NSString *> *> *settingsQueue = nil;
+
+static void rgSettingsFocusFirstControl(NSWindow *window);
 
 static void rgSettingsQueue(NSString *controlID, NSString *value) {
     if (!settingsQueue) settingsQueue = [[NSMutableArray alloc] init];
@@ -3873,8 +3882,56 @@ static void rgSettingsFit(BOOL animate) {
     settingsSelectedTab = [item.identifier copy];
     self.view.window.title = item.label;
     rgSettingsFit(YES);
+    rgSettingsFocusFirstControl(self.view.window);
 }
 @end
+
+@implementation RGSettingsWindow
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if (event.type == NSEventTypeKeyDown) {
+        NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~(NSEventModifierFlagCapsLock | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction);
+        NSString *key = event.charactersIgnoringModifiers.lowercaseString;
+        if (flags == NSEventModifierFlagCommand && [key isEqualToString:@"w"]) {
+            [self performClose:nil];
+            return YES;
+        }
+        BOOL controlTab = (flags & ~NSEventModifierFlagShift) == NSEventModifierFlagControl && event.keyCode == 48;
+        NSTabViewController *tabs = [self.contentViewController isKindOfClass:[NSTabViewController class]] ? (NSTabViewController *)self.contentViewController : nil;
+        if (controlTab && tabs.tabViewItems.count > 1) {
+            NSInteger count = (NSInteger)tabs.tabViewItems.count;
+            NSInteger step = (flags & NSEventModifierFlagShift) ? -1 : 1;
+            tabs.selectedTabViewItemIndex = (tabs.selectedTabViewItemIndex + step + count) % count;
+            return YES;
+        }
+    }
+    return [super performKeyEquivalent:event];
+}
+@end
+
+// rgSettingsFirstKeyControl returns the first visible, enabled control under view in
+// reading order, or nil.
+static NSView *rgSettingsFirstKeyControl(NSView *view) {
+    if (view.hidden) return nil;
+    if ([view isKindOfClass:[NSControl class]] && ((NSControl *)view).enabled && view.acceptsFirstResponder && ![view isKindOfClass:[NSTextField class]]) return view;
+    for (NSView *child in view.subviews) {
+        NSView *found = rgSettingsFirstKeyControl(child);
+        if (found) return found;
+    }
+    return nil;
+}
+
+// rgSettingsFocusFirstControl makes the selected tab's first control the window's
+// initial first responder, where Tab starts. It also takes focus when nothing in the
+// window has it yet, so a keyboard user can start at once.
+static void rgSettingsFocusFirstControl(NSWindow *window) {
+    NSView *root = settingsTabs.tabView.selectedTabViewItem.viewController.view;
+    NSView *first = root ? rgSettingsFirstKeyControl(root) : nil;
+    if (!window || !first) return;
+    window.initialFirstResponder = first;
+    NSResponder *current = window.firstResponder;
+    BOOL inContent = [current isKindOfClass:[NSView class]] && [(NSView *)current isDescendantOf:root];
+    if (!inContent) [window makeFirstResponder:first];
+}
 
 @implementation RGSettingsTarget
 - (NSString *)controlID:(NSControl *)control {
@@ -4038,6 +4095,7 @@ static void rgSettingsApplyControl(NSDictionary *control) {
         for (NSUInteger i = 0; i < boxes.count; i++) {
             NSDictionary *option = i < options.count && [options[i] isKindOfClass:[NSDictionary class]] ? options[i] : @{};
             boxes[i].title = rgSettingsString(option[@"title"]);
+            boxes[i].accessibilityLabel = [NSString stringWithFormat:@"%@: %@", rgSettingsString(control[@"title"]), boxes[i].title];
             boxes[i].state = [values containsObject:rgSettingsString(option[@"value"])] ? NSControlStateValueOn : NSControlStateValueOff;
             boxes[i].enabled = enabled;
         }
@@ -4093,6 +4151,7 @@ static NSView *rgSettingsRow(NSDictionary *control) {
     NSView *line = nil;
     if ([kind isEqualToString:@"toggle"]) {
         NSButton *box = [NSButton checkboxWithTitle:title target:settingsTarget action:@selector(toggleChanged:)];
+        box.accessibilityLabel = title;
         view = box;
         line = box;
     } else if ([kind isEqualToString:@"popup"]) {
@@ -4114,6 +4173,7 @@ static NSView *rgSettingsRow(NSDictionary *control) {
         [slider.widthAnchor constraintEqualToConstant:200].active = YES;
         NSTextField *value = [NSTextField labelWithString:@""];
         value.alignment = NSTextAlignmentRight;
+        value.accessibilityElement = NO;
         [value.widthAnchor constraintEqualToConstant:50].active = YES;
         settingsValueLabels[controlID] = value;
         view = slider;
@@ -4140,6 +4200,10 @@ static NSView *rgSettingsRow(NSDictionary *control) {
         for (NSUInteger i = 0; i < rgSettingsArray(control[@"options"]).count; i++) {
             NSButton *box = [NSButton checkboxWithTitle:@"" target:settingsTarget action:@selector(choiceChanged:)];
             box.identifier = controlID;
+            // Each box is read as its group's title and its own option.
+            id option = rgSettingsArray(control[@"options"])[i];
+            NSString *optionTitle = [option isKindOfClass:[NSDictionary class]] ? rgSettingsString(option[@"title"]) : @"";
+            box.accessibilityLabel = optionTitle.length ? [NSString stringWithFormat:@"%@: %@", title, optionTitle] : title;
             [boxes addObject:box];
             [views addObject:box];
         }
@@ -4155,11 +4219,13 @@ static NSView *rgSettingsRow(NSDictionary *control) {
                 button.imagePosition = NSImageLeading;
             }
         }
+        button.accessibilityLabel = title;
         view = button;
         line = button;
     } else if ([kind isEqualToString:@"label"]) {
         NSTextField *value = [NSTextField labelWithString:@""];
         value.textColor = [NSColor secondaryLabelColor];
+        value.accessibilityLabel = title;
         settingsValueLabels[controlID] = value;
         line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], value]];
     } else if ([kind isEqualToString:@"section"]) {
@@ -4175,7 +4241,11 @@ static NSView *rgSettingsRow(NSDictionary *control) {
             if (@available(macOS 11.0, *)) {
                 NSString *symbol = rgSettingsString(control[@"symbol"]);
                 NSImage *image = symbol.length ? [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] : nil;
-                if (image) [views addObject:[NSImageView imageViewWithImage:image]];
+                if (image) {
+                    NSImageView *icon = [NSImageView imageViewWithImage:image];
+                    icon.accessibilityElement = NO;
+                    [views addObject:icon];
+                }
             }
             [views addObject:heading];
             line = [NSStackView stackViewWithViews:views];
@@ -4288,6 +4358,7 @@ static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
         // Tab order follows the visual order of the rows, including after a rebuild.
         settingsWindow.autorecalculatesKeyViewLoop = YES;
         [settingsWindow recalculateKeyViewLoop];
+        rgSettingsFocusFirstControl(settingsWindow);
     }
 }
 
@@ -4340,7 +4411,7 @@ int rg_settings_show(const char *model, char *err, int errlen) {
             settingsTarget = [[RGSettingsTarget alloc] init];
             settingsTabs = [[RGSettingsTabController alloc] init];
             settingsTabs.tabStyle = NSTabViewControllerTabStyleToolbar;
-            settingsWindow = [[NSWindow windowWithContentViewController:settingsTabs] retain];
+            settingsWindow = [[RGSettingsWindow windowWithContentViewController:settingsTabs] retain];
             settingsWindow.styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
             settingsWindow.releasedWhenClosed = NO;
             if (@available(macOS 11.0, *)) {
@@ -4375,6 +4446,53 @@ int rg_settings_take(char *controlID, int idLen, char *value, int valueLen) {
         snprintf(value, valueLen, "%s", change[1].UTF8String);
         return 1;
     }
+}
+
+// rg_settings_key_loop writes the accessibility label of every view in the settings
+// window's key view loop, starting at the initial first responder, one per line. It
+// is what Tab visits when full keyboard access is on, in order, and lets a test check the loop without synthesizing
+// input. It returns the line count.
+int rg_settings_key_loop(char *buf, int len) {
+    if (!buf || len < 1) return 0;
+    buf[0] = 0;
+    @autoreleasepool {
+        NSView *start = (NSView *)settingsWindow.initialFirstResponder;
+        if (![start isKindOfClass:[NSView class]]) return 0;
+        NSMutableString *text = [NSMutableString string];
+        int count = 0, lines = 0;
+        NSView *view = start;
+        do {
+            // The loop also holds views that never take focus; list the controls.
+            if ([view isKindOfClass:[NSControl class]] && ((NSControl *)view).enabled && !view.hiddenOrHasHiddenAncestor && view.acceptsFirstResponder) {
+                NSString *label = view.accessibilityLabel.length ? view.accessibilityLabel : NSStringFromClass([view class]);
+                [text appendFormat:@"%@\n", label];
+                lines++;
+            }
+            count++;
+            view = view.nextKeyView;
+        } while (view && view != start && count < 200);
+        snprintf(buf, len, "%s", text.UTF8String);
+        return lines;
+    }
+}
+
+// rg_settings_send_key hands a key-down with the keyCode and modifier flags (an
+// NSEventModifierFlags mask) to the settings window's performKeyEquivalent: only, in
+// this process, so no input reaches another application. It returns 1 when the window
+// handled it. rg_settings_is_visible and rg_settings_title let a test see the result.
+int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars) {
+    @autoreleasepool {
+        if (!settingsWindow) return 0;
+        NSString *text = [NSString stringWithUTF8String:chars ? chars : ""];
+        NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:(NSEventModifierFlags)flags timestamp:0 windowNumber:settingsWindow.windowNumber context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:(unsigned short)keyCode];
+        return [settingsWindow performKeyEquivalent:event] ? 1 : 0;
+    }
+}
+
+int rg_settings_is_visible(void) { return settingsWindow.visible ? 1 : 0; }
+
+void rg_settings_title(char *buf, int len) {
+    if (buf && len > 0) snprintf(buf, len, "%s", settingsWindow.title.UTF8String ?: "");
 }
 
 void rg_settings_close(void) {
