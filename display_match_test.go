@@ -503,7 +503,7 @@ func TestDisplayMoveRectDecisions(t *testing.T) {
 		wantMaximized, wantChanged              bool
 	}{
 		{"defaults leave ordinary transfer", ordinary, false, false, true, false, Rect{}, false, false},
-		{"defaults leave maximized transfer", maximized, false, false, true, false, Rect{}, false, false},
+		{"defaults maximize a maximized transfer", maximized, false, false, true, false, dest, true, true},
 		{"no auto-maximize centers maximized", maximized, false, false, false, false, Rect{900, 50, 1000, 800}, false, true},
 		{"no auto-maximize leaves ordinary", ordinary, false, false, false, false, Rect{}, false, false},
 		{"center across centers", ordinary, true, false, true, false, Rect{1350, 400, 100, 100}, false, true},
