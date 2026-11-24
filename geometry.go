@@ -465,7 +465,10 @@ func resizePlacementWithMinimums(w, bounds Rect, action string, sizeStep, widthS
 
 // resizePlacementWithCurtain is resizePlacementWithMinimums with Rectangle's
 // curtainChangeSize and smallerShrinksMaximizedHeight preferences. When curtain
-// is false no edge pinning is applied. When smallerShrinksMaximizedHeight is
+// is false no edge pinning is applied. Upstream computes in bottom-origin
+// coordinates, where the origin moves by floor(offset/2); in this package's
+// top-origin coordinates the top edge moves by ceil(offset/2) (the two agree for
+// even offsets). When smallerShrinksMaximizedHeight is
 // true, smaller skips the top/bottom edge curtain like smaller-height does.
 //
 // gap is the window gap, as upstream's ChangeSizeCalculation uses it: when it is
@@ -521,10 +524,10 @@ func resizePlacementWithCurtain(w, bounds Rect, action string, sizeStep, widthSt
 	}
 	if heightOffset < 0 && maximized && (action == "smaller" || action == "smaller-height") {
 		r.Height = w.Height + heightOffset
-		r.Y = w.Y - math.Floor(heightOffset/2)
+		r.Y = w.Y - math.Ceil(heightOffset/2)
 	} else if heightOffset != 0 {
 		r.Height = w.Height + heightOffset
-		r.Y = w.Y - math.Floor(heightOffset/2)
+		r.Y = w.Y - math.Ceil(heightOffset/2)
 		top, bottom := atEdge(w.Y-bounds.Y, tol), atEdge(w.maxY()-bounds.maxY(), tol)
 		heightCurtain := curtain && action != "smaller-height" && !(smallerShrinksMaximizedHeight && action == "smaller")
 		if heightCurtain && top {
@@ -628,6 +631,18 @@ func cornerRect(f Rect, wFrac, hFrac float64, xside, yside int) Rect {
 	return Rect{x, y, w, h}
 }
 
+// centerOffsetY is the distance from the top of a span of the given height to
+// the top of a window of height size centered in it. Upstream centers in
+// bottom-origin coordinates, y = round((span-size)/2) above the bottom, and
+// flips the result; in this package's top-origin coordinates that is
+// (span-size) - round((span-size)/2), which differs from round((span-size)/2)
+// by one point whenever span-size is an odd number of points (or any
+// half-point). Horizontal centering needs no flip.
+func centerOffsetY(span, size float64) float64 {
+	d := span - size
+	return d - math.Round(d/2)
+}
+
 func centeredRect(f Rect, w, h float64) Rect {
 	w = min(w, f.Width)
 	h = min(h, f.Height)
@@ -646,7 +661,7 @@ func almostMaximizeRect(frame Rect, widthFraction, heightFraction float64) Rect 
 	}
 	w := math.Round(frame.Width * widthFraction)
 	h := math.Round(frame.Height * heightFraction)
-	return Rect{math.Round((frame.Width-w)/2) + frame.X, math.Round((frame.Height-h)/2) + frame.Y, w, h}
+	return Rect{math.Round((frame.Width-w)/2) + frame.X, frame.Y + centerOffsetY(frame.Height, h), w, h}
 }
 
 // specifiedRect is a port of Rectangle's SpecifiedCalculation. A value <= 1 is a
@@ -664,7 +679,7 @@ func specifiedRect(frame Rect, width, height float64) Rect {
 		w = min(frame.Width, math.Round(width))
 	}
 	x := math.Round((frame.Width-w)/2) + frame.X
-	y := math.Round((frame.Height-h)/2) + frame.Y
+	y := frame.Y + centerOffsetY(frame.Height, h)
 	return Rect{x, y, w, h}
 }
 
@@ -809,7 +824,7 @@ func centerExisting(w, f Rect) Rect {
 	if hei > f.Height {
 		hei = f.Height
 	}
-	return Rect{f.X + math.Round((f.Width-wid)/2), f.Y + math.Round((f.Height-hei)/2), wid, hei}
+	return Rect{f.X + math.Round((f.Width-wid)/2), f.Y + centerOffsetY(f.Height, hei), wid, hei}
 }
 
 // moveWindow is Rectangle's directional move with the default centering on
@@ -840,7 +855,7 @@ func moveWindowWithCentering(w, f Rect, direction string, centered bool) Rect {
 			x = f.maxX() - wid
 		}
 		if centered {
-			y = f.Y + math.Round((f.Height-hei)/2)
+			y = f.Y + centerOffsetY(f.Height, hei)
 		} else if w.Height >= f.Height {
 			y = f.Y
 		}
@@ -962,3 +977,14 @@ func transferAxis(pos, size, src, srcSize, dst, dstSize, tol float64) axisSpan {
 	return axisSpan{clamp(origin, dst, dst+slack), length, false, false}
 }
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
+
+// centerExceedsBothAxes reports whether center or center-prominently, applied to
+// window within visible, falls into upstream CenterCalculation's branch for a
+// window strictly larger than the usable frame in both width and height. That
+// branch returns the visible frame with a resulting action of maximize.
+func centerExceedsBothAxes(d ActionDefinition, window, visible Rect) bool {
+	if d.kind != kindCenter && d.kind != kindCenterProminent {
+		return false
+	}
+	return window.Height > visible.Height && window.Width > visible.Width
+}

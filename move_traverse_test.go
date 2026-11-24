@@ -39,10 +39,10 @@ func TestMoveTraverseAcrossMonitorRightWrapsAndRecordsOpposite(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, w := moveTraverseSession(t, tc.mode, false, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 4)
 			performSequence(t, s, w, "move-right", []Rect{
-				{600, 263, 400, 300},  // docks to the right edge of display 0
+				{600, 262, 400, 300},  // docks to the right edge of display 0
 				{1000, 250, 400, 300}, // repeat traverses to display 1's left edge
 				{1600, 250, 400, 300}, // move-left was recorded, so this is a first move-right
-				{0, 263, 400, 300},    // repeat wraps to display 0's left edge
+				{0, 262, 400, 300},    // repeat wraps to display 0's left edge
 			})
 			if got := s.states[0].lastAction; got != "move-left" {
 				t.Fatalf("recorded action = %q; want move-left after the wrap", got)
@@ -54,17 +54,17 @@ func TestMoveTraverseAcrossMonitorRightWrapsAndRecordsOpposite(t *testing.T) {
 func TestMoveTraverseAcrossMonitorLeftWrapsAndRecordsOpposite(t *testing.T) {
 	s, w := moveTraverseSession(t, SubsequentAcrossMonitor, false, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 4)
 	performSequence(t, s, w, "move-left", []Rect{
-		{0, 263, 400, 300},    // docks to the left edge of display 0
+		{0, 262, 400, 300},    // docks to the left edge of display 0
 		{1600, 250, 400, 300}, // repeat wraps to display 1's right edge
 		{1000, 250, 400, 300}, // move-right was recorded, so this is a first move-left
-		{600, 263, 400, 300},  // repeat traverses back to display 0's right edge
+		{600, 262, 400, 300},  // repeat traverses back to display 0's right edge
 	})
 }
 
 func TestMoveTraverseWithResizeOnDirectionalMoveLandsAsHalfWidth(t *testing.T) {
 	s, w := moveTraverseSession(t, SubsequentAcrossMonitor, true, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 3)
 	performSequence(t, s, w, "move-right", []Rect{
-		{500, 263, 500, 300},  // first placement is the right half of display 0
+		{500, 262, 500, 300},  // first placement is the right half of display 0
 		{1000, 250, 500, 300}, // repeat lands as the left half of display 1
 		{1500, 250, 500, 300}, // a first move-right on display 1 is its right half
 	})
@@ -81,7 +81,7 @@ func TestMoveTraverseDoesNotTraverseInOtherModes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, w := moveTraverseSession(t, tc.mode, tc.resize, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 2)
-			performSequence(t, s, w, "move-right", []Rect{{600, 263, 400, 300}, {600, 263, 400, 300}})
+			performSequence(t, s, w, "move-right", []Rect{{600, 262, 400, 300}, {600, 262, 400, 300}})
 		})
 	}
 }
@@ -89,7 +89,7 @@ func TestMoveTraverseDoesNotTraverseInOtherModes(t *testing.T) {
 func TestMoveTraverseResizeModeRepeatStaysOnDisplay(t *testing.T) {
 	// With resizeOnDirectionalMove, a repeat in resize mode cycles the size on the same display.
 	s, w := moveTraverseSession(t, SubsequentResize, true, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 2)
-	performSequence(t, s, w, "move-right", []Rect{{500, 263, 500, 300}})
+	performSequence(t, s, w, "move-right", []Rect{{500, 262, 500, 300}})
 	if err := s.Perform("move-right"); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestMoveTraverseRespectsScreenOrdering(t *testing.T) {
 	displays := moveTraverseDisplays()
 	reversed := []Display{displays[1], displays[0]}
 	s, w := moveTraverseSession(t, SubsequentAcrossMonitor, false, reversed, Rect{100, 100, 400, 300}, 2)
-	performSequence(t, s, w, "move-right", []Rect{{600, 263, 400, 300}, {1000, 250, 400, 300}})
+	performSequence(t, s, w, "move-right", []Rect{{600, 262, 400, 300}, {1000, 250, 400, 300}})
 }
 
 func TestPlanAcrossMoveWraps(t *testing.T) {

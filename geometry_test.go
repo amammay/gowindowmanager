@@ -339,13 +339,13 @@ func TestSpecifiedRectMatchesUpstreamCalculation(t *testing.T) {
 		width, height float64
 		want          Rect
 	}{
-		{"landscape default size centered", Rect{0, 25, 1920, 1055}, 1680, 1050, Rect{120, 28, 1680, 1050}},
+		{"landscape default size centered", Rect{0, 25, 1920, 1055}, 1680, 1050, Rect{120, 27, 1680, 1050}},
 		{"width larger than display is capped", Rect{0, 0, 1000, 800}, 1680, 1050, Rect{0, -125, 1000, 1050}},
 		{"height larger than display is not capped", Rect{0, 0, 1920, 1080}, .5, 2000, Rect{480, -460, 960, 2000}},
-		{"fractions of visible frame", Rect{0, 25, 1920, 1055}, .5, .5, Rect{480, 289, 960, 527.5}},
+		{"fractions of visible frame", Rect{0, 25, 1920, 1055}, .5, .5, Rect{480, 288.5, 960, 527.5}},
 		{"exactly one is a fraction", Rect{10, 20, 1000, 500}, 1, 1, Rect{10, 20, 1000, 500}},
 		{"negative origin display", Rect{-1920, -200, 1920, 1080}, 1680, 1050, Rect{-1800, -185, 1680, 1050}},
-		{"odd dimensions round halves away from zero", Rect{0, 0, 1001, 801}, 500, 400, Rect{251, 201, 500, 400}},
+		{"odd dimensions: x rounds half away from zero, y mirrors upstream bottom-origin rounding", Rect{0, 0, 1001, 801}, 500, 400, Rect{251, 200, 500, 400}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -364,7 +364,7 @@ func TestSpecifiedPlacementUsesDefaultSizeAndIsListed(t *testing.T) {
 		t.Fatalf("specified not accepted as configured action: %v", err)
 	}
 	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
-	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified"); got != (Rect{120, 28, 1680, 1050}) {
+	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified"); got != (Rect{120, 27, 1680, 1050}) {
 		t.Fatalf("one-shot specified = %+v", got)
 	}
 }
@@ -376,7 +376,7 @@ func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
 		widthFrac, heightFrac float64
 		want                  Rect
 	}{
-		{"default fractions use 0.9", Rect{0, 25, 1920, 1055}, 0, 0, Rect{96, 78, 1728, 950}},
+		{"default fractions use 0.9", Rect{0, 25, 1920, 1055}, 0, 0, Rect{96, 77, 1728, 950}},
 		{"configured fractions", Rect{0, 25, 1920, 1055}, .5, .6, Rect{480, 236, 960, 633}},
 		{"one is the full frame", Rect{0, 25, 1920, 1055}, 1, 1, Rect{0, 25, 1920, 1055}},
 		{"negative origin display", Rect{-1000, -200, 1000, 800}, .5, .25, Rect{-750, 100, 500, 200}},
@@ -394,7 +394,7 @@ func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
 
 func TestAlmostMaximizeOneShotUsesDefaultFractions(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
-	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "almost-maximize"); got != (Rect{96, 78, 1728, 950}) {
+	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "almost-maximize"); got != (Rect{96, 77, 1728, 950}) {
 		t.Fatalf("one-shot almost-maximize = %+v", got)
 	}
 }
@@ -600,7 +600,7 @@ func TestMoveWindowResized(t *testing.T) {
 		{"taller than bounds", Rect{120, -50, 400, 900}, bounds, "left", 0.5, false, Rect{0, 0, 500, 800}},
 		{"wider than bounds", Rect{-20, 100, 1200, 300}, bounds, "up", 0.5, false, Rect{0, 0, 1000, 400}},
 		{"negative origin", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "right", 0.5, false, Rect{-500, 50, 500, 300}},
-		{"odd bounds", Rect{10, 10, 300, 200}, Rect{0, 0, 1001, 801}, "left", 0.5, true, Rect{0, 301, 500, 200}},
+		{"odd bounds", Rect{10, 10, 300, 200}, Rect{0, 0, 1001, 801}, "left", 0.5, true, Rect{0, 300, 500, 200}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered); got != tc.want {
@@ -632,7 +632,7 @@ func TestMoveWindowWithCentering(t *testing.T) {
 		{"wider than bounds up", Rect{-20, 100, 1200, 300}, bounds, "up", false, Rect{0, 0, 1000, 300}},
 		{"negative origin right", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "right", false, Rect{-400, 50, 400, 300}},
 		{"negative origin down", Rect{-700, 50, 400, 300}, Rect{-1000, -200, 1000, 800}, "down", false, Rect{-700, 300, 400, 300}},
-		{"odd centered left", Rect{10, 10, 301, 201}, bounds, "left", true, Rect{0, 300, 301, 201}},
+		{"odd centered left", Rect{10, 10, 301, 201}, bounds, "left", true, Rect{0, 299, 301, 201}},
 		{"odd uncentered left", Rect{10, 10, 301, 201}, bounds, "left", false, Rect{0, 10, 301, 201}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

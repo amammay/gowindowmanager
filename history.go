@@ -955,6 +955,12 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			if action == "center-half" {
 				state.centerHalfCycleIndex = baseCycleIndex
 			}
+			if centerExceedsBothAxes(d, frame, s.selectedVisibleFrame(frame, ds, primary)) {
+				// As upstream CenterCalculation: a window larger than the usable frame on
+				// both axes is maximized, and the result counts as a maximize for the
+				// gaps (applyGapsToMaximize) and the recorded last action.
+				resultingAction = "maximize"
+			}
 			if action == "maximize" || action == "almost-maximize" {
 				state.preMaxFrame = frame
 				state.preMaxValid = true
