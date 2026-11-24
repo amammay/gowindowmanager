@@ -5,8 +5,8 @@
 # It is never run by CI and never by go test. It acts only on TextEdit documents
 # and the helper window (case 9) that it creates, and it drives only the listener
 # and one-shot commands it starts itself, with a temporary config and a private
-# HOME for the listener's lock. The helper windows of cases 9 and 10 are created
-# by the script too. Case 11 has a helper hold Control+Option+Left as the exclusive
+# HOME for the listener's lock. The helper windows of cases 9, 10 and 12 to 14 are
+# created by the script too. Case 11 has a helper hold Control+Option+Left as the exclusive
 # owner, and its listeners bind only F20 and that Left, which fails.
 # docs/native-validation.md describes the safety rules, the cases and how to read
 # the results file.
@@ -236,7 +236,7 @@ frame_of() {
 
 # frame_close ACTUAL EXPECTED: 0 when all four values are within TOL points.
 frame_close() {
-	awk -v a="$1" -v b="$2" -v tol="$TOL" 'BEGIN {
+	awk -v a="$1" -v b="$2" -v tol="${3:-$TOL}" 'BEGIN {
 		n = split(a, A, " "); m = split(b, B, " ")
 		if (n != 4 || m != 4) exit 1
 		for (i = 1; i <= 4; i++) { d = A[i] - B[i]; if (d < 0) d = -d; if (d > tol) exit 1 }
@@ -259,13 +259,13 @@ geom() {
 	}'
 }
 
-# wait_frame WINDOW EXPECTED [TENTHS]: polls until the window matches. Prints the
+# wait_frame WINDOW EXPECTED [TENTHS] [TOL]: polls until the window matches. Prints the
 # last observed frame and returns 0 on a match.
 wait_frame() {
 	local i obs=""
 	for ((i = 0; i < ${3:-30}; i++)); do
 		obs="$(frame_of "$1")"
-		if [[ -n "$obs" ]] && frame_close "$obs" "$2"; then
+		if [[ -n "$obs" ]] && frame_close "$obs" "$2" "${4:-$TOL}"; then
 			printf '%s' "$obs"
 			return 0
 		fi
@@ -1252,6 +1252,317 @@ JSON
 }
 
 # ---------------------------------------------------------------------------
+# Cases 12 to 14: helper processes with several windows (helper mode multi).
+# Every command runs only while the helper is frontmost, checked right before it,
+# and every helper is stopped at the end of its sub-case.
+# ---------------------------------------------------------------------------
+
+# MTOL: the tolerance of cases 12 to 14. Fractional sizes round to whole points, and
+# macOS trims a full-height window by one point.
+MTOL=1
+MULTI_WINS=()
+
+# launch_multi LABEL N X Y W H [panel]: starts a multi-window helper, fills MULTI_WINS
+# (window numbers in index order) and HCUR_PID, and brings the helper forward by pid.
+# Returns 1 with REASON set, after stopping the helper, when it cannot be used.
+launch_multi() {
+	local label="$1" n="$2" x="$3" y="$4" w="$5" h="$6" panel="${7:-}"
+	local out_file="$WORK/$label.helper.out" log="$WORK/$label.helper.log"
+	local i front="" num _
+	MULTI_WINS=()
+	"$HELPER" multi "$n" "$x" "$y" "$w" "$h" $panel >"$out_file" 2>"$log" &
+	HCUR_PID=$!
+	HELPER_PIDS+=("$HCUR_PID")
+	for ((i = 0; i < 50; i++)); do
+		[[ "$(wc -l <"$out_file" 2>/dev/null | tr -d ' ')" -ge "$n" ]] && break
+		sleep 0.1
+	done
+	if [[ "$(wc -l <"$out_file" 2>/dev/null | tr -d ' ')" -lt "$n" ]]; then
+		stop_pid "$HCUR_PID"
+		REASON="$label: the helper printed fewer than $n window lines within 5 s: $(tr '\n' ' ' <"$log")"
+		return 1
+	fi
+	while IFS="$TAB" read -r num _; do
+		MULTI_WINS+=("$num")
+		OWN_WINDOWS+=("$num")
+	done <"$out_file"
+	detail "$label: helper pid $HCUR_PID, $n windows ${panel:+(the last one a floating panel) }numbered ${MULTI_WINS[*]} at $x $y $w $h"
+	for ((i = 0; i < 60; i++)); do
+		front="$(frontmost_pid)"
+		[[ "$front" == "$HCUR_PID" ]] && break
+		if ((i % 5 == 0)); then
+			bring_pid_forward "$HCUR_PID"
+		fi
+		sleep 0.1
+	done
+	if [[ "$front" != "$HCUR_PID" ]]; then
+		stop_pid "$HCUR_PID"
+		REASON="$label: helper did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		return 1
+	fi
+	sleep 0.5
+	return 0
+}
+
+# ax_order PID: the helper's window indices (the number in each title) in Accessibility order.
+ax_order() {
+	osascript -e "tell application \"System Events\" to tell (first application process whose unix id is $1) to return name of every window" 2>/dev/null | grep -o '[0-9][0-9]*' | tr '\n' ' ' || true
+}
+
+# ax_focus PID: the index of the helper's Accessibility-focused window.
+ax_focus() {
+	osascript -e "tell application \"System Events\" to tell (first application process whose unix id is $1) to return name of value of attribute \"AXFocusedWindow\"" 2>/dev/null | grep -o '[0-9][0-9]*' | head -1 || true
+}
+
+# cg_order PID: the helper's layer-0 window indices, front to back.
+cg_order() {
+	local num idx out=""
+	for num in $("$HELPER" windows | awk -F'\t' -v p="$1" '$2 == p && $3 == 0 { print $1 }'); do
+		for idx in "${!MULTI_WINS[@]}"; do
+			[[ "${MULTI_WINS[$idx]}" == "$num" ]] && out+="$((idx + 1)) "
+		done
+	done
+	printf '%s' "$out"
+}
+
+# guarded_run LABEL HPID ACTION: runs one one-shot command only when the helper is
+# frontmost right now. Sets CMD_OUT and CMD_RC. Returns 1 after marking BLOCKED
+# otherwise.
+guarded_run() {
+	local label="$1" hpid="$2" action="$3" front
+	front="$(frontmost_pid)"
+	if [[ "$front" != "$hpid" ]]; then
+		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; rectanglego was not run"
+		return 1
+	fi
+	CMD_OUT="$(HOME="$SMOKE_HOME" "$BIN" "$action" 2>&1)" && CMD_RC=0 || CMD_RC=$?
+	detail "$label: ran $BIN $action (no --config) with helper pid $hpid frontmost: exit $CMD_RC, ${CMD_OUT:-<empty>}"
+	return 0
+}
+
+# reset_window PID INDEX X Y W H: puts one helper window back at a frame through System
+# Events (the helper's own window), and waits for it.
+reset_window() {
+	local pid="$1" idx="$2" num="${MULTI_WINS[$2 - 1]}"
+	osascript -e "tell application \"System Events\" to tell (first application process whose unix id is $pid) to tell window \"rg-smoke multi $idx\"
+set size to {$5, $6}
+set position to {$3, $4}
+set size to {$5, $6}
+end tell" >/dev/null 2>&1 || true
+	wait_frame "$num" "$3 $4 $5 $6" 30 "$MTOL" >/dev/null || true
+}
+
+# tile_expected INDEX_IN_AX_ORDER N: the row-major cell on the primary visible frame.
+tile_expected() {
+	awk -v X="$VX" -v Y="$VY" -v W="$VW" -v H="$VH" -v k="$1" -v n="$2" 'BEGIN {
+		cols = int(sqrt(n)); if (cols * cols < n) cols++
+		rows = int((n + cols - 1) / cols)
+		c = k % cols; r = int(k / cols)
+		printf "%.2f %.2f %.2f %.2f", X + W * c / cols, Y + H * r / rows, W / cols, H / rows
+	}'
+}
+
+# Case 12: tile-active-app and cascade-active-app on a helper with several windows.
+case_active_app_multi() {
+	begin_case 12 "tile-active-app and cascade-active-app on a helper with three windows, one a floating panel"
+	local order k idx num exp obs ok i
+	detail "visible frame $VX $VY $VW $VH; helper windows start at $START_FRAME"
+
+	# 12a: tile-active-app with 3 windows is a 2x2 grid with the last cell empty.
+	if ! launch_multi 12a 3 "$START_X" "$START_Y" "$START_W" "$START_H" panel; then
+		mark BLOCKED "$REASON"
+	else
+		local hpid="$HCUR_PID"
+		order="$(ax_order "$hpid")"
+		detail "12a: Accessibility order (window indices): $order; CoreGraphics front to back: $(cg_order "$hpid")"
+		if [[ "$(wc -w <<<"$order")" -ne 3 ]]; then
+			mark BLOCKED "12a: Accessibility listed '$order', not three windows; rectanglego was not run"
+		elif guarded_run 12a "$hpid" tile-active-app; then
+			((CMD_RC == 0)) || mark FAIL "12a: tile-active-app exited $CMD_RC: $CMD_OUT"
+			k=0
+			for idx in $order; do
+				num="${MULTI_WINS[idx - 1]}"
+				exp="$(tile_expected "$k" 3)"
+				if obs="$(wait_frame "$num" "$exp" 30 "$MTOL")"; then
+					detail "12a: window $idx (cell $k): expected $exp, observed $obs (match)"
+				else
+					mark FAIL "12a: window $idx (cell $k): expected $exp, observed $obs"
+				fi
+				k=$((k + 1))
+			done
+		fi
+		stop_sub_helper "$hpid" 12a
+	fi
+
+	# 12b: cascade-active-app: 30-point steps from the visible top-left, the first window last.
+	if ! launch_multi 12b 3 "$START_X" "$START_Y" "$START_W" "$START_H" panel; then
+		mark BLOCKED "$REASON"
+	else
+		local hpid="$HCUR_PID" first fw fh
+		order="$(ax_order "$hpid")"
+		detail "12b: Accessibility order (window indices): $order"
+		if [[ "$(wc -w <<<"$order")" -ne 3 ]]; then
+			mark BLOCKED "12b: Accessibility listed '$order', not three windows; rectanglego was not run"
+		else
+			first="${order%% *}"
+			read -r _ _ fw fh <<<"$(settled_frame "${MULTI_WINS[first - 1]}")"
+			detail "12b: first window in Accessibility order is $first, size ${fw}x${fh}"
+			if guarded_run 12b "$hpid" cascade-active-app; then
+				((CMD_RC == 0)) || mark FAIL "12b: cascade-active-app exited $CMD_RC: $CMD_OUT"
+				k=0
+				for idx in $order; do
+					# the first window goes last; the others keep their order from step 0
+					if ((k == 0)); then i=2; else i=$((k - 1)); fi
+					num="${MULTI_WINS[idx - 1]}"
+					exp="$(awk -v X="$VX" -v Y="$VY" -v i="$i" -v w="$fw" -v h="$fh" 'BEGIN { printf "%.2f %.2f %.2f %.2f", X + 30 * i, Y + 30 * i, w, h }')"
+					if obs="$(wait_frame "$num" "$exp" 30 "$MTOL")"; then
+						detail "12b: window $idx (cascade step $i): expected $exp, observed $obs (match)"
+					else
+						mark FAIL "12b: window $idx (cascade step $i): expected $exp, observed $obs"
+					fi
+					k=$((k + 1))
+				done
+				ok="$(frontmost_pid)"
+				if [[ "$ok" == "$hpid" ]]; then
+					detail "12b: the helper is still frontmost after the cascade"
+				else
+					mark FAIL "12b: frontmost pid after the cascade is ${ok:-unknown}, not the helper $hpid"
+				fi
+			fi
+		fi
+		stop_sub_helper "$hpid" 12b
+	fi
+	end_case
+}
+
+# stack_expected RING FOCUS forward|backward: the helper's front-to-back order after one
+# one-shot run. Upstream's ring is the stack front to back; forward raises the window
+# behind the focused one counted from the back (index - 1), backward the one after it.
+stack_expected() {
+	local -a ring=($1)
+	local n=${#ring[@]} f=-1 i t
+	for i in "${!ring[@]}"; do
+		[[ "${ring[$i]}" == "$2" ]] && f=$i
+	done
+	((f >= 0)) || return 1
+	if [[ "$3" == forward ]]; then t=$(((f - 1 + n) % n)); else t=$(((f + 1) % n)); fi
+	local out="${ring[$t]}"
+	for i in "${!ring[@]}"; do
+		((i == t)) || out+=" ${ring[$i]}"
+	done
+	printf '%s' "$out"
+}
+
+# Case 13: cycle-stacked-windows and its backward form on three stacked helper windows.
+case_stack_cycle() {
+	begin_case 13 "cycle-stacked-windows (forward, forward, backward) on three stacked helper windows"
+	local sx sy sw sh others
+	sx="$(awk -v x="$VX" 'BEGIN { printf "%d", x + 137 }')"
+	sy="$(awk -v y="$VY" 'BEGIN { printf "%d", y + 211 }')"
+	sw=531
+	sh=377
+	if ! launch_multi 13 3 "$sx" "$sy" "$sw" "$sh"; then
+		mark BLOCKED "$REASON"
+		end_case
+		return 0
+	fi
+	local hpid="$HCUR_PID" step label dir action ring focus exp obs i
+	# A stack takes every window whose origin is within a cascade step or two of the
+	# focused one, so any other process's layer-0 window near the origin spoils the case.
+	others="$("$HELPER" windows | awk -F'\t' -v p="$hpid" -v x="$sx" -v y="$sy" '
+		$2 != p && $3 == 0 && $4 - x >= -20 && $4 - x <= 20 && $5 - y >= -20 && $5 - y <= 20 { printf "%s (%s,%s %sx%s); ", $8, $4, $5, $6, $7 }')"
+	if [[ -n "$others" ]]; then
+		stop_sub_helper "$hpid" 13
+		mark SKIP "other windows sit within 20 points of the test origin $sx,$sy and would join the stack: $others"
+		end_case
+		return 0
+	fi
+	detail "13: helper windows at $sx $sy ${sw}x${sh}; no other layer-0 window has an origin within 20 points"
+	for step in "1 cycle-stacked-windows forward" "2 cycle-stacked-windows forward" "3 cycle-stacked-windows-backward backward"; do
+		read -r label action dir <<<"$step"
+		[[ "$dir" == forward ]] || dir=backward
+		ring="$(cg_order "$hpid")"
+		focus="$(ax_focus "$hpid")"
+		if [[ "$(wc -w <<<"$ring")" -ne 3 || -z "$focus" ]] || ! exp="$(stack_expected "$ring" "$focus" "$dir")"; then
+			mark BLOCKED "13/$label: ring '$ring' and focused window '${focus:-none}' cannot be read; rectanglego was not run"
+			break
+		fi
+		detail "13/$label: front to back $ring, focused window $focus; $action should give $exp"
+		guarded_run "13/$label" "$hpid" "$action" || break
+		((CMD_RC == 0)) || mark FAIL "13/$label: $action exited $CMD_RC: $CMD_OUT"
+		obs=""
+		for ((i = 0; i < 30; i++)); do
+			obs="$(cg_order "$hpid")"
+			[[ "$obs" == "$exp " ]] && break
+			sleep 0.1
+		done
+		if [[ "$obs" == "$exp " ]]; then
+			detail "13/$label: front to back is now $obs (match)"
+		else
+			mark FAIL "13/$label: expected front to back $exp, observed ${obs:-nothing}"
+		fi
+		sleep 0.3
+	done
+	stop_sub_helper "$hpid" 13
+	end_case
+}
+
+# calc_expected ACTION W H: expected "x y w h" on the primary visible frame for a window
+# of W x H, from upstream's formulas. Upstream works from the bottom-left of the
+# screen: thirds and ninths floor their sizes and stack from the bottom, so the
+# remainder lands at the top; centering rounds, and center-prominently then raises the
+# window by 0.25 * (visible height - window height).
+calc_expected() {
+	awk -v X="$VX" -v Y="$VY" -v W="$VW" -v H="$VH" -v a="$1" -v w="$2" -v h="$3" '
+		function round(v) { return int(v + 0.5) }
+		BEGIN {
+			tw = int(W / 3); th = int(H / 3)
+			if (a == "first-third") r = sprintf("%f %f %f %f", X, Y, tw, H)
+			else if (a == "center-third") r = sprintf("%f %f %f %f", X + tw, Y, W / 3, H)
+			else if (a == "last-third") r = sprintf("%f %f %f %f", X + W - tw, Y, tw, H)
+			else if (a == "first-two-thirds") r = sprintf("%f %f %f %f", X, Y, int(W * 2 / 3), H)
+			else if (a == "top-vertical-third") r = sprintf("%f %f %f %f", X, Y, W, th)
+			else if (a == "middle-center-ninth") r = sprintf("%f %f %f %f", X + tw, Y + H - 2 * th, tw, th)
+			else if (a == "bottom-left-ninth") r = sprintf("%f %f %f %f", X, Y + H - th, tw, th)
+			else if (a == "maximize") r = sprintf("%f %f %f %f", X, Y, W, H)
+			else if (a == "almost-maximize") {
+				aw = round(W * 0.9); ah = round(H * 0.9)
+				r = sprintf("%f %f %f %f", round((W - aw) / 2) + X, Y + H - round((H - ah) / 2) - ah, aw, ah)
+			} else if (a == "center-prominently") {
+				up = round((H - h) / 2) - 0.25 * h + 0.25 * H
+				r = sprintf("%f %f %f %f", round((W - w) / 2) + X, Y + H - up - h, w, h)
+			} else exit 1
+			print r
+		}'
+}
+
+# Case 14: calculation one-shots on one helper window, reset to its start frame each time.
+case_calculations() {
+	begin_case 14 "calculation one-shots (thirds, ninths, almost-maximize, maximize, center-prominently) on one helper window"
+	if ! launch_multi 14 1 "$START_X" "$START_Y" "$START_W" "$START_H"; then
+		mark BLOCKED "$REASON"
+		end_case
+		return 0
+	fi
+	local hpid="$HCUR_PID" num="${MULTI_WINS[0]}" action exp obs
+	detail "14: visible frame $VX $VY $VW $VH; the window is reset to $START_FRAME before each action"
+	for action in first-third center-third last-third first-two-thirds top-vertical-third middle-center-ninth bottom-left-ninth almost-maximize maximize center-prominently; do
+		reset_window "$hpid" 1 "$START_X" "$START_Y" "$START_W" "$START_H"
+		exp="$(calc_expected "$action" "$START_W" "$START_H")"
+		sleep 0.2
+		guarded_run "14/$action" "$hpid" "$action" || break
+		((CMD_RC == 0)) || mark FAIL "14/$action: exit $CMD_RC: $CMD_OUT"
+		if obs="$(wait_frame "$num" "$exp" 30 "$MTOL")"; then
+			detail "14/$action: expected $exp, observed $obs (match)"
+		else
+			mark FAIL "14/$action: expected $exp, observed $obs"
+		fi
+	done
+	stop_sub_helper "$hpid" 14
+	end_case
+}
+
+# ---------------------------------------------------------------------------
 # Setup, environment capture and results
 # ---------------------------------------------------------------------------
 
@@ -1417,6 +1728,73 @@ static int cmdFixedWindow(const char *modeArg, const char *wArg, const char *hAr
 	return 0;
 }
 
+// multi N X Y W H [panel]: N titled, resizable windows owned by this process, all at the
+// same top-left frame X Y W H (global, top-left origin). With "panel" the last one is a
+// floating utility NSPanel that stays visible when the app is inactive. Titles are
+// "rg-smoke multi 1" to "rg-smoke multi N". One "<window number>\t<pid>\t<index>" line
+// is printed per window in index order. Window 1 is left as the key window and frontmost
+// of the regular windows. The process then runs until SIGTERM.
+static int cmdMulti(int argc, const char *argv[]) {
+	int n = atoi(argv[2]);
+	double x = atof(argv[3]), y = atof(argv[4]), w = atof(argv[5]), h = atof(argv[6]);
+	BOOL panel = argc == 8 && strcmp(argv[7], "panel") == 0;
+	if (n < 1 || n > 12 || w <= 0 || h <= 0 || (argc == 8 && !panel)) {
+		fprintf(stderr, "multi: N must be 1 to 12, W and H positive, last argument panel\n");
+		return 2;
+	}
+	[NSApplication sharedApplication];
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	CGFloat screenHeight = [NSScreen screens][0].frame.size.height;
+	NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+	NSWindowStyleMask mask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+	                         NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+	for (int i = 1; i <= n; i++) {
+		NSWindow *window;
+		if (panel && i == n) {
+			NSPanel *p = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, w, h)
+			                                        styleMask:mask | NSWindowStyleMaskUtilityWindow
+			                                          backing:NSBackingStoreBuffered
+			                                            defer:NO];
+			p.floatingPanel = YES;
+			p.hidesOnDeactivate = NO;
+			window = p;
+		} else {
+			window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, w, h)
+			                                     styleMask:mask
+			                                       backing:NSBackingStoreBuffered
+			                                         defer:NO];
+		}
+		window.releasedWhenClosed = NO;
+		window.title = [NSString stringWithFormat:@"rg-smoke multi %d", i];
+		[window setFrame:NSMakeRect(x, screenHeight - y - h, w, h) display:YES];
+		[windows addObject:window];
+	}
+	for (int i = n - 1; i >= 0; i--) {
+		[windows[i] makeKeyAndOrderFront:nil];
+	}
+	if (@available(macOS 14.0, *)) {
+		[NSApp activate];
+	} else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+		[NSApp activateIgnoringOtherApps:YES];
+#pragma clang diagnostic pop
+	}
+	for (int i = 0; i < n; i++) {
+		printf("%ld\t%d\t%d\n", (long)windows[i].windowNumber, (int)getpid(), i + 1);
+	}
+	fflush(stdout);
+	signal(SIGTERM, SIG_IGN);
+	dispatch_source_t term = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0,
+	                                                dispatch_get_main_queue());
+	dispatch_source_set_event_handler(term, ^{
+		exit(0);
+	});
+	dispatch_resume(term);
+	[NSApp run];
+	return 0;
+}
+
 // hotkey KEYCODE MODIFIERS: takes one exclusive Carbon hotkey, as the listener does, for
 // case 11. It prints "error <OSStatus>" and exits 3 when the registration fails. On
 // success it prints "ready", holds the hotkey until SIGTERM and unregisters it on exit.
@@ -1461,6 +1839,9 @@ int main(int argc, const char *argv[]) {
 		if (argc == 6 && strcmp(argv[1], "fixedwindow") == 0) {
 			return cmdFixedWindow(argv[2], argv[3], argv[4], argv[5]);
 		}
+		if ((argc == 7 || argc == 8) && strcmp(argv[1], "multi") == 0) {
+			return cmdMulti(argc, argv);
+		}
 		if (argc == 4 && strcmp(argv[1], "hotkey") == 0) {
 			return cmdHotkey(argv[2], argv[3]);
 		}
@@ -1480,7 +1861,7 @@ int main(int argc, const char *argv[]) {
 		if (argc == 4 && strcmp(argv[1], "geturl") == 0) {
 			return cmdGetURL(argv[2], argv[3]);
 		}
-		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL|fixedwindow fixed|minsize W H TITLE|hotkey KEYCODE MODIFIERS\n");
+		fprintf(stderr, "usage: rg-smoke-helper screens|windows|trusted|lockprobe PATH|geturl PID URL|fixedwindow fixed|minsize W H TITLE|multi N X Y W H [panel]|hotkey KEYCODE MODIFIERS\n");
 		return 2;
 	}
 }
@@ -1717,6 +2098,9 @@ main() {
 	case_fixed_window
 	case_animation_settle
 	hotkey_conflict_case
+	case_active_app_multi
+	case_stack_cycle
+	case_calculations
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1
