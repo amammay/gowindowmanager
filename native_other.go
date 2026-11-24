@@ -51,6 +51,9 @@ func commandFrontmostBundleID() (string, bool) { return "", false }
 // never activates without the native query.
 func screensHaveSeparateSpaces() bool { return true }
 
+// dockInfoCached reports no Dock reading without the native query.
+func dockInfoCached() (Rect, bool, bool) { return Rect{}, false, false }
+
 func displays() ([]Display, int, error) {
 	return nil, 0, errors.New("window placement requires macOS with cgo enabled")
 }

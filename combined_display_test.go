@@ -256,3 +256,49 @@ func TestCombinedDisplaysTileAllKeepsFocusedDisplayOnly(t *testing.T) {
 		t.Fatalf("tile-all moved a window on another display in combined mode: %+v", states[3].frame)
 	}
 }
+
+func init() {
+	// Keep tests off the real Dock; individual tests substitute readings.
+	combinedDockFunc = func() combinedDock { return combinedDock{} }
+}
+
+// With the Dock on the bottom of the left display, a stale visible frame that
+// misses its inset is corrected on the union, as upstream corrects the combined
+// frame once more against the Dock.
+func TestCombinedDisplaysUnionCorrectedForDock(t *testing.T) {
+	// Top-origin: Dock occupies the bottom 70 points of the two-display union.
+	displays := []Display{
+		{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}},
+		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 25, 1000, 775}},
+	}
+	dock := combinedDock{Frame: Rect{400, 730, 1200, 70}, Known: true}
+	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{CombinedDisplays: true, Dock: dock})
+	want := Rect{0, 25, 2000, 705}
+	for i, d := range got {
+		if d.Visible != want {
+			t.Fatalf("display %d Visible = %+v; want %+v", i, d.Visible, want)
+		}
+	}
+}
+
+func TestCombinedDisplaysUnknownDockLeavesUnion(t *testing.T) {
+	got := applyScreenEdgeGaps(combinedSideBySide, 0, screenEdgeGaps{CombinedDisplays: true})
+	if got[0].Visible != combinedUnion {
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, combinedUnion)
+	}
+}
+
+func TestCombinedDisplaysDerivationReadsDock(t *testing.T) {
+	withSeparateSpaces(t, false)
+	orig := combinedDockFunc
+	t.Cleanup(func() { combinedDockFunc = orig })
+	want := combinedDock{Frame: Rect{1, 2, 3, 4}, Known: true, AutoHide: true}
+	combinedDockFunc = func() combinedDock { return want }
+	on := DefaultSettings()
+	on.CombinedDisplayMode = true
+	if got := screenEdgeGapsFromSettings(on).Dock; got != want {
+		t.Fatalf("Dock = %+v; want %+v", got, want)
+	}
+	combinedDockFunc = func() combinedDock { t.Fatal("dock read with setting off"); return combinedDock{} }
+	screenEdgeGapsFromSettings(DefaultSettings())
+}

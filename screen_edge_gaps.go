@@ -21,11 +21,31 @@ type screenEdgeGaps struct {
 	// when combinedDisplayMode is on and the displays do not have separate
 	// Spaces; see combinedDisplaysActive.
 	CombinedDisplays bool
+	// Dock is the Dock reading used to correct the combined frame, as
+	// upstream's adjustedVisibleFrame corrects the union against the Dock; it
+	// matters only while CombinedDisplays is set.
+	Dock combinedDock
 	// Todo reserves the Todo sidebar on one display; see todoReservation.
 	Todo todoReservation
 	// Stage reserves the Stage Manager strip on each display that shows one; see
 	// stageReservation.
 	Stage stageReservation
+}
+
+// combinedDock is a reading of the Dock for the combined display frame. Known is
+// false when the Dock's frame could not be read, which leaves the union
+// uncorrected.
+type combinedDock struct {
+	Frame    Rect
+	Known    bool
+	AutoHide bool
+}
+
+// combinedDockFunc reads the Dock for combined display mode. It is a variable
+// so tests can substitute the native query.
+var combinedDockFunc = func() combinedDock {
+	frame, known, autoHide := dockInfoCached()
+	return combinedDock{Frame: frame, Known: known, AutoHide: autoHide}
 }
 
 // stageReservation is the Stage Manager strip's share of a display's usable frame,
@@ -107,6 +127,11 @@ func (g screenEdgeGaps) forPlacement(center bool) screenEdgeGaps {
 
 // screenEdgeGapsFromSettings projects the validated settings into gaps.
 func screenEdgeGapsFromSettings(s SettingsSnapshot) screenEdgeGaps {
+	combined := combinedDisplaysActive(s)
+	var dock combinedDock
+	if combined {
+		dock = combinedDockFunc()
+	}
 	return screenEdgeGaps{
 		Top:              s.ScreenEdgeGapTop,
 		Bottom:           s.ScreenEdgeGapBottom,
@@ -115,7 +140,8 @@ func screenEdgeGapsFromSettings(s SettingsSnapshot) screenEdgeGaps {
 		TopNotch:         s.ScreenEdgeGapTopNotch,
 		IgnoreMenuBar:    s.IgnoreMenuBar,
 		MainScreenOnly:   s.ScreenEdgeGapsOnMainScreenOnly,
-		CombinedDisplays: combinedDisplaysActive(s),
+		CombinedDisplays: combined,
+		Dock:             dock,
 		Stage:            stageReservation{Size: s.StageSize, AlwaysAccount: s.AlwaysAccountForStage},
 	}
 }
@@ -144,6 +170,18 @@ func unionVisible(displays []Display) Rect {
 		v := d.Visible
 		minX, minY = min(minX, v.X), min(minY, v.Y)
 		maxX, maxY = max(maxX, v.X+v.Width), max(maxY, v.Y+v.Height)
+	}
+	return Rect{X: minX, Y: minY, Width: maxX - minX, Height: maxY - minY}
+}
+
+// unionFrames returns the smallest rectangle containing every display's frame.
+func unionFrames(displays []Display) Rect {
+	minX, minY := displays[0].Frame.X, displays[0].Frame.Y
+	maxX, maxY := minX+displays[0].Frame.Width, minY+displays[0].Frame.Height
+	for _, d := range displays[1:] {
+		f := d.Frame
+		minX, minY = min(minX, f.X), min(minY, f.Y)
+		maxX, maxY = max(maxX, f.X+f.Width), max(maxY, f.Y+f.Height)
 	}
 	return Rect{X: minX, Y: minY, Width: maxX - minX, Height: maxY - minY}
 }
@@ -190,6 +228,15 @@ func applyScreenEdgeGaps(displays []Display, primary int, g screenEdgeGaps) []Di
 	}
 	if g.CombinedDisplays && len(out) >= 2 {
 		union := unionVisible(out)
+		// Upstream corrects the union for the Dock once more, against the
+		// combined screen frame alone, since the per-display corrections
+		// each saw only their own screen.
+		var dockFrame *Rect
+		if g.Dock.Known {
+			f := g.Dock.Frame
+			dockFrame = &f
+		}
+		union = correctedDisplayVisible(unionFrames(out), union, []Rect{unionFrames(out)}, dockFrame, g.Dock.AutoHide)
 		for i := range out {
 			out[i].Visible = union
 		}
