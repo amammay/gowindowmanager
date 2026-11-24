@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -154,9 +155,16 @@ func TestSettingsWindowModelWithoutConfigDisablesEverything(t *testing.T) {
 		t.Fatalf("notice = %q", model.Notice)
 	}
 	for _, c := range allSettingsControls(model) {
+		// Sections and labels send nothing, and export needs no config file.
+		if c.Kind == settingsControlSection || c.Kind == settingsControlLabel || c.ID == settingsIDExportRectangleConfig {
+			continue
+		}
 		if c.Enabled {
 			t.Errorf("control %s enabled without a config file", c.ID)
 		}
+	}
+	if !settingsControlByID(t, model, settingsIDExportRectangleConfig).Enabled {
+		t.Error("export disabled without a config file")
 	}
 }
 
@@ -289,6 +297,27 @@ func TestSettingsWindowChangesRoundTripThroughConfigFile(t *testing.T) {
 		{settingsIDShowAdditionalSizesInMenu, "true"},
 		{settingsIDHideMenubarIcon, "true"},
 		{settingsIDShortcutPreset, shortcutPresetRectangleRecommended},
+		{settingsIDUnsnapRestore, "false"},
+		{settingsIDHapticFeedbackOnSnap, "true"},
+		{settingsIDAnimateFootprint, "true"},
+		{settingsIDFootprintBlur, "true"},
+		{settingsIDBlurAppearance, "2"},
+		{settingsIDSnapBeforeReachingEdges, "true"},
+		{settingsIDPreventMissionControlDragging, "true"},
+		{settingsIDSelectedCycleSizes, "2,8"},
+		{settingsIDCornerCycleExpansionAxis, "1"},
+		{settingsIDSkipGapTopEdge, "true"},
+		{settingsIDDoubleClickTitleBar, "true"},
+		{settingsIDGreenButtonOverride, "true"},
+		{settingsIDCenterAcrossDisplays, "true"},
+		{settingsIDStackBadge, "true"},
+		{settingsIDHorizontalSplitRatio, "60"},
+		{settingsIDTodo, "true"},
+		{settingsIDTodoSidebarWidth, "320"},
+		{settingsIDTodoSidebarSide, "2"},
+		{settingsIDStageSize, "250"},
+		{settingsIDExperimentalWindowAnimations, "true"},
+		{settingsIDAllowAnyShortcut, "true"},
 	}
 	for _, change := range changes {
 		var applyErr error
@@ -312,6 +341,248 @@ func TestSettingsWindowChangesRoundTripThroughConfigFile(t *testing.T) {
 		!settingsControlByID(t, model, settingsIDHideMenubarIcon).On ||
 		settingsControlByID(t, model, settingsIDShortcutPreset).Selected != shortcutPresetRectangleRecommended {
 		t.Fatalf("model after the round trip = %+v", model)
+	}
+	for _, id := range []string{settingsIDHapticFeedbackOnSnap, settingsIDAnimateFootprint, settingsIDFootprintBlur, settingsIDSnapBeforeReachingEdges, settingsIDPreventMissionControlDragging, settingsIDSkipGapTopEdge, settingsIDDoubleClickTitleBar, settingsIDGreenButtonOverride, settingsIDCenterAcrossDisplays, settingsIDStackBadge, settingsIDTodo, settingsIDExperimentalWindowAnimations, settingsIDAllowAnyShortcut} {
+		if !settingsControlByID(t, model, id).On {
+			t.Errorf("%s is off after the round trip", id)
+		}
+	}
+	if settingsControlByID(t, model, settingsIDUnsnapRestore).On || settingsControlByID(t, model, settingsIDUnsnapRestoreFromSizeChange).Enabled {
+		t.Error("unsnapRestore off did not survive the round trip or left its follow-up enabled")
+	}
+	if c := settingsControlByID(t, model, settingsIDBlurAppearance); c.Selected != "2" || c.Hidden {
+		t.Errorf("blurAppearance = %+v", c)
+	}
+	if c := settingsControlByID(t, model, settingsIDSelectedCycleSizes); !slices.Equal(c.Values, []string{"2", "8"}) {
+		t.Errorf("cycle sizes = %+v", c)
+	}
+	if c := settingsControlByID(t, model, settingsIDCornerCycleExpansionAxis); c.Selected != "1" {
+		t.Errorf("corner axis = %+v", c)
+	}
+	if loaded.HorizontalSplitRatio != 60 || loaded.TodoSidebarWidth != 320 || loaded.TodoSidebarSide != todoSideLeft || loaded.StageSize != 250 || loaded.SelectedCycleSizes != cycleOneHalf|cycleOneQuarter {
+		t.Errorf("numbers after the round trip: split=%v todo=%v side=%v stage=%v sizes=%b", loaded.HorizontalSplitRatio, loaded.TodoSidebarWidth, loaded.TodoSidebarSide, loaded.StageSize, loaded.SelectedCycleSizes)
+	}
+}
+
+func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
+	withDisplayLanguage(t, "")
+	settings := DefaultSettings()
+	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true})
+	var ids []string
+	for _, c := range model.Tabs[0].Controls {
+		if c.Kind != settingsControlSection {
+			ids = append(ids, c.ID)
+		}
+	}
+	want := []string{settingsIDWindowSnapping, settingsIDUnsnapRestore, settingsIDUnsnapRestoreFromSizeChange, settingsIDHapticFeedbackOnSnap, settingsIDAnimateFootprint, settingsIDFootprintBlur, settingsIDBlurAppearance, settingsIDSnapBeforeReachingEdges, settingsIDPreventMissionControlDragging}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("snap area controls = %q; want %q", ids, want)
+	}
+	// Defaults: the blur appearance is hidden until blur is on, the animation and
+	// the early snap are off, and Mission Control dragging is allowed.
+	if !settingsControlByID(t, model, settingsIDBlurAppearance).Hidden ||
+		settingsControlByID(t, model, settingsIDAnimateFootprint).On ||
+		settingsControlByID(t, model, settingsIDSnapBeforeReachingEdges).On ||
+		settingsControlByID(t, model, settingsIDPreventMissionControlDragging).On {
+		t.Fatalf("snap area defaults = %+v", model.Tabs[0].Controls)
+	}
+	settings.UnsnapRestore = false
+	if settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDUnsnapRestoreFromSizeChange).Enabled {
+		t.Fatal("the size change restore is enabled with unsnap restore off")
+	}
+}
+
+func TestSettingsWindowModelBehaviorHidesRowsAsUpstream(t *testing.T) {
+	settings := DefaultSettings()
+	settings.SubsequentExecutionMode = SubsequentNone
+	settings.GapSize = 0
+	settings.Todo = false
+	settings.UseCursorScreenDetection = false
+	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true, SeparateSpaces: true})
+	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDUseCursorScreenDetection, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
+		if !settingsControlByID(t, model, id).Hidden {
+			t.Errorf("%s shown", id)
+		}
+	}
+	settings.SubsequentExecutionMode = SubsequentResize
+	settings.CooperativeCornerResize = true
+	settings.GapSize = 5
+	settings.Todo = true
+	settings.UseCursorScreenDetection = true
+	model = settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true})
+	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDUseCursorScreenDetection, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
+		if settingsControlByID(t, model, id).Hidden {
+			t.Errorf("%s hidden", id)
+		}
+	}
+	sizes := settingsControlByID(t, model, settingsIDSelectedCycleSizes)
+	var titles []string
+	for _, o := range sizes.Options {
+		titles = append(titles, o.Title)
+	}
+	if !slices.Equal(titles, []string{"½", "⅔", "¾", "¼", "⅓"}) || !slices.Equal(sizes.Values, []string{"2", "1", "4"}) {
+		t.Fatalf("cycle sizes = %+v", sizes)
+	}
+}
+
+func TestSettingsWindowModelAppSettings(t *testing.T) {
+	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, ConfigDir: "/cfg", Version: "1.2.3"})
+	if c := settingsControlByID(t, model, settingsIDVersion); c.Kind != settingsControlLabel || c.Text != "v1.2.3" {
+		t.Errorf("version = %+v", c)
+	}
+	if c := settingsControlByID(t, settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, Version: "v0.4.0"}), settingsIDVersion); c.Text != "v0.4.0" {
+		t.Errorf("a v-prefixed version = %q", c.Text)
+	}
+	imp := settingsControlByID(t, model, settingsIDImportRectangleConfig)
+	if imp.Kind != settingsControlButton || imp.Panel != settingsPanelOpen || imp.Dir != "/cfg" || imp.Confirm == nil {
+		t.Errorf("import = %+v", imp)
+	}
+	exp := settingsControlByID(t, model, settingsIDExportRectangleConfig)
+	if exp.Kind != settingsControlButton || exp.Panel != settingsPanelSave || exp.FileName != "RectangleConfig.json" || exp.Dir != "/cfg" || exp.Confirm != nil {
+		t.Errorf("export = %+v", exp)
+	}
+}
+
+func TestApplySettingsWindowChangeNewControls(t *testing.T) {
+	cases := []struct {
+		change  settingsWindowChange
+		prepare func(*SettingsSnapshot)
+		changed bool
+		check   func(SettingsSnapshot) bool
+	}{
+		{settingsWindowChange{settingsIDAnimateFootprint, "true"}, nil, true, func(s SettingsSnapshot) bool { return s.FootprintAnimationDurationMultiplier == 0.75 }},
+		// A custom multiplier is kept when the animation is already on.
+		{settingsWindowChange{settingsIDAnimateFootprint, "true"}, func(s *SettingsSnapshot) { s.FootprintAnimationDurationMultiplier = 2 }, false, func(s SettingsSnapshot) bool { return s.FootprintAnimationDurationMultiplier == 2 }},
+		{settingsWindowChange{settingsIDAnimateFootprint, "false"}, func(s *SettingsSnapshot) { s.FootprintAnimationDurationMultiplier = 2 }, true, func(s SettingsSnapshot) bool { return s.FootprintAnimationDurationMultiplier == 0 }},
+		{settingsWindowChange{settingsIDSnapBeforeReachingEdges, "true"}, nil, true, func(s SettingsSnapshot) bool { return s.SnapBeforeReachingEdges == 20 }},
+		{settingsWindowChange{settingsIDSnapBeforeReachingEdges, "true"}, func(s *SettingsSnapshot) { s.SnapBeforeReachingEdges = 35 }, false, func(s SettingsSnapshot) bool { return s.SnapBeforeReachingEdges == 35 }},
+		{settingsWindowChange{settingsIDPreventMissionControlDragging, "true"}, nil, true, func(s SettingsSnapshot) bool { return !s.MissionControlDragging }},
+		{settingsWindowChange{settingsIDDoubleClickTitleBar, "true"}, nil, true, func(s SettingsSnapshot) bool { return s.DoubleClickTitleBar == "maximize" }},
+		{settingsWindowChange{settingsIDDoubleClickTitleBar, "true"}, func(s *SettingsSnapshot) { s.DoubleClickTitleBar = "center" }, false, func(s SettingsSnapshot) bool { return s.DoubleClickTitleBar == "center" }},
+		{settingsWindowChange{settingsIDDoubleClickTitleBar, "false"}, func(s *SettingsSnapshot) { s.DoubleClickTitleBar = "center" }, true, func(s SettingsSnapshot) bool { return s.DoubleClickTitleBar == "" }},
+		{settingsWindowChange{settingsIDSelectedCycleSizes, ""}, nil, true, func(s SettingsSnapshot) bool { return s.SelectedCycleSizes == 0 }},
+		{settingsWindowChange{settingsIDSelectedCycleSizes, "1,2,4"}, nil, false, func(s SettingsSnapshot) bool { return s.SelectedCycleSizes == defaultCycleSizeBits }},
+		{settingsWindowChange{settingsIDHorizontalSplitRatio, "33.4"}, nil, true, func(s SettingsSnapshot) bool { return s.HorizontalSplitRatio == 33 }},
+		{settingsWindowChange{settingsIDVerticalSplitRatio, "70"}, nil, true, func(s SettingsSnapshot) bool { return s.VerticalSplitRatio == 70 }},
+		{settingsWindowChange{settingsIDTodoSidebarSide, "2"}, nil, true, func(s SettingsSnapshot) bool { return s.TodoSidebarSide == todoSideLeft }},
+		// Without a display the unit changes and the number stays.
+		{settingsWindowChange{settingsIDTodoSidebarWidthUnit, "2"}, nil, true, func(s SettingsSnapshot) bool {
+			return s.TodoSidebarWidthUnit == todoWidthPercent && s.TodoSidebarWidth == defaultTodoSidebarWidth
+		}},
+		{settingsWindowChange{settingsIDCombinedDisplayMode, "true"}, nil, true, func(s SettingsSnapshot) bool { return s.CombinedDisplayMode }},
+		{settingsWindowChange{settingsIDAllowAnyShortcut, "true"}, nil, true, func(s SettingsSnapshot) bool { return s.AllowAnyShortcut }},
+	}
+	for _, tc := range cases {
+		settings := DefaultSettings()
+		if tc.prepare != nil {
+			tc.prepare(&settings)
+		}
+		changed, err := applySettingsWindowChange(&settings, tc.change)
+		if err != nil || changed != tc.changed || !tc.check(settings) {
+			t.Errorf("%+v: changed=%v err=%v", tc.change, changed, err)
+		}
+	}
+	// With the display's width the Todo width converts, as upstream's unit change.
+	settings := DefaultSettings()
+	if changed, err := applySettingsWindowChangeOn(&settings, settingsWindowChange{settingsIDTodoSidebarWidthUnit, "2"}, 1600); err != nil || !changed || settings.TodoSidebarWidth != 25 {
+		t.Fatalf("todo unit change on 1600 points: changed=%v err=%v width=%v", changed, err, settings.TodoSidebarWidth)
+	}
+	for _, bad := range []settingsWindowChange{
+		{settingsIDAnimateFootprint, "yes"},
+		{settingsIDBlurAppearance, "3"},
+		{settingsIDCornerCycleExpansionAxis, "2"},
+		{settingsIDSelectedCycleSizes, "3"},
+		{settingsIDSelectedCycleSizes, "2,x"},
+		{settingsIDHorizontalSplitRatio, "0"},
+		{settingsIDVerticalSplitRatio, "100"},
+		{settingsIDTodoSidebarWidth, "-5"},
+		{settingsIDTodoSidebarWidthUnit, "0"},
+		{settingsIDTodoSidebarSide, "left"},
+		{settingsIDStageSize, "401"},
+		{settingsIDImportRectangleConfig, "/tmp/x.json"},
+		{settingsIDExportRectangleConfig, "/tmp/x.json"},
+	} {
+		settings := DefaultSettings()
+		if changed, err := applySettingsWindowChange(&settings, bad); err == nil || changed {
+			t.Errorf("%+v: changed=%v err=%v; want an error", bad, changed, err)
+		}
+	}
+}
+
+func TestMenuBarSettingsExportAndImport(t *testing.T) {
+	settings := menuTestSettings()
+	settings.GapSize = 9
+	r, window := newSettingsRig(t, true, settings)
+	exported := t.TempDir() + "/RectangleConfig.json"
+	window.changes = []settingsWindowChange{{settingsIDExportRectangleConfig, exported}}
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if r.reloads != 0 {
+		t.Fatalf("export reloaded %d times", r.reloads)
+	}
+	data, err := os.ReadFile(exported)
+	if err != nil || !strings.Contains(string(data), `"gapSize"`) {
+		t.Fatalf("export: err=%v data=%.200s", err, data)
+	}
+
+	// Change the config, then import the export back over it.
+	window.changes = []settingsWindowChange{{settingsIDGapSize, "30"}}
+	if err := r.c.Poll(); err != nil || r.fileSettings(t).GapSize != 30 {
+		t.Fatalf("gap change: err=%v", err)
+	}
+	window.changes = []settingsWindowChange{{settingsIDImportRectangleConfig, exported}}
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.fileSettings(t).GapSize; got != 9 || r.reloads != 2 {
+		t.Fatalf("after import gap=%v reloads=%d", got, r.reloads)
+	}
+
+	// A file that is not a Rectangle export leaves the config as it was.
+	before, _ := os.ReadFile(r.path)
+	bad := t.TempDir() + "/bad.json"
+	if err := os.WriteFile(bad, []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	window.changes = []settingsWindowChange{{settingsIDImportRectangleConfig, bad}}
+	if err := r.c.Poll(); err == nil {
+		t.Fatal("a broken import was accepted")
+	}
+	if after, _ := os.ReadFile(r.path); string(after) != string(before) || r.reloads != 2 {
+		t.Fatal("a broken import changed the config or reloaded")
+	}
+}
+
+func TestMenuBarSettingsExportWorksWithoutConfig(t *testing.T) {
+	r, window := newSettingsRig(t, false, menuTestSettings())
+	exported := t.TempDir() + "/RectangleConfig.json"
+	window.changes = []settingsWindowChange{
+		{settingsIDExportRectangleConfig, exported},
+		{settingsIDImportRectangleConfig, exported},
+	}
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(exported); err != nil {
+		t.Fatalf("export without --config: %v", err)
+	}
+	if r.reloads != 0 || !slices.ContainsFunc(r.logs, func(s string) bool { return strings.Contains(s, "need --config") }) {
+		t.Fatalf("import without --config: reloads=%d logs=%q", r.reloads, r.logs)
+	}
+}
+
+func TestMenuBarSettingsTodoUnitUsesPrimaryDisplay(t *testing.T) {
+	r, window := newSettingsRig(t, true, menuTestSettings())
+	r.c.displays = func() ([]Display, int, error) {
+		return []Display{{Visible: Rect{Width: 1000}}, {Visible: Rect{Width: 2000}}}, 1, nil
+	}
+	window.changes = []settingsWindowChange{{settingsIDTodoSidebarWidthUnit, "2"}}
+	if err := r.c.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	if file := r.fileSettings(t); file.TodoSidebarWidthUnit != todoWidthPercent || file.TodoSidebarWidth != 20 {
+		t.Fatalf("todo width=%v unit=%v", file.TodoSidebarWidth, file.TodoSidebarWidthUnit)
 	}
 }
 
@@ -481,5 +752,17 @@ func TestMenuBarCloseClosesSettingsWindow(t *testing.T) {
 	r.c.Close()
 	if window.closes != 1 || r.c.started {
 		t.Fatalf("closes=%d started=%v", window.closes, r.c.started)
+	}
+}
+
+func TestSettingsConfigDir(t *testing.T) {
+	if got := settingsConfigDir(""); got != "" {
+		t.Errorf("no config: %q", got)
+	}
+	if got := settingsConfigDir("/a/b/settings.json"); got != "/a/b" {
+		t.Errorf("absolute: %q", got)
+	}
+	if got := settingsConfigDir("settings.json"); !filepath.IsAbs(got) {
+		t.Errorf("relative: %q", got)
 	}
 }
