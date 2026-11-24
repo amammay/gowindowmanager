@@ -53,7 +53,7 @@ Enable your terminal app if it is listed and you run the CLI from that app. To a
 
 ## Structured diagnostics
 
-Set `RECTANGLEGO_DIAGNOSTICS=json` to get one JSON object on stderr per reported CLI or listener error, or one outcome per one-shot placement. Each object has a stable `code` and a short `message`. Fatal errors still exit with status 2. Standard output is unchanged.
+Set `RECTANGLEGO_DIAGNOSTICS=json` to get one JSON object on stderr per reported CLI or listener error, or one outcome per one-shot placement. Each object has a stable `code` and a short `message`. Fatal errors exit with a status that names the cause (see [Exit codes](#exit-codes)). Standard output is unchanged.
 
 ```sh
 RECTANGLEGO_DIAGNOSTICS=json gowindowmanager listen --menu-bar
@@ -61,9 +61,9 @@ RECTANGLEGO_DIAGNOSTICS=json gowindowmanager listen --menu-bar
 
 Common codes include `invalid_arguments`, `config_read_failed`, `invalid_config`, `accessibility_denied`, `shortcut_registration_failed`, `listener_already_running`, `placement_constrained`, and `no_displays`. Other errors use `operation_failed`. JSON mode uses fixed messages that omit raw error details, paths, and window metadata. It suppresses free-form listener notices and config import/export notes. Run without the environment variable to see the regular text output, including native error details.
 
-A one-shot action, including an action passed to `open-url`, emits a single `placement_outcome` with the canonical `action` and a `status` of `applied`, `constrained`, or `failed`. For single-window writes, `requested_frame` contains the intended frame and `observed_frame` contains the verified result, when available. Frames use `x`, `y`, `width`, and `height` in logical points. Batch actions, stack cycling, and Todo actions report command status without individual frames. An unresolved constraint still exits 2. A constraint recovered by realignment exits 0. Errors without a recognized placement action still use the regular `code` and `message` format.
+A one-shot action, including an action passed to `open-url`, emits a single `placement_outcome` with the canonical `action`, a `source`, the target `app_bundle_id` (never a window title), a completion `time`, `duration_ms`, and a `status` of `applied`, `constrained`, `skipped`, or `failed`. A `skipped` record carries a `reason`: `disabled_app`, `no_focused_window`, `not_authorized` or `no_eligible_windows`. A `constrained` record for a window that cannot resize has the reason `fixed_size`. For single-window writes, `requested_frame` contains the intended frame and `observed_frame` contains the verified result, when available. Frames use `x`, `y`, `width`, and `height` in logical points. Batch actions, stack cycling, and Todo actions report status without individual frames. A constraint recovered by realignment exits 0. Errors without a recognized placement action still use the regular `code` and `message` format.
 
-The listener emits the same record for single-window actions, with a `source` such as `shortcut`, `menu`, `url`, `drag_snap`, `title_bar`, or `new_window`. Animated requests report when they settle, fail verification, or are cancelled, including when a newer motion replaces them. A `cancelled` record includes the requested frame when available. Listener batch, stack, Todo and cooperative neighbour actions keep their existing error reporting.
+The listener emits the same record for every action, with a `source` of `shortcut`, `menu`, `url`, `drag_snap`, `title_bar`, or `new_window` (one-shot commands use `one_shot`, or `url` for `open-url`), including batch, stack cycling and Todo actions. Animated requests report when they settle, fail verification, or are cancelled, including when a newer motion replaces them. A `cancelled` record includes the requested frame when available. The listener logs a line for a constrained success; skipped and failed actions log their error as before.
 
 Set `RECTANGLEGO_DIAGNOSTICS_CAPTURE=1` to retain those redacted JSON records across CLI and listener invocations on macOS and Linux. Capture can run with either stderr format. It leaves stdout, stderr and exit codes as they would be without capture. It is off by default and stops when the variable is removed.
 
@@ -72,7 +72,17 @@ RECTANGLEGO_DIAGNOSTICS_CAPTURE=1 gowindowmanager listen --menu-bar
 gowindowmanager diagnostics export > rectanglego-diagnostics.jsonl
 ```
 
-Export prints the retained records from oldest to newest, or prints nothing if no records are stored. The cache keeps the newest 256 records within 256 KiB. It lives under `rectanglego/diagnostics/records.jsonl` in the user cache directory (`~/Library/Caches` on macOS), with a private directory and files. Cache failures can drop records without interrupting placement. Records omit window titles, contents and configuration paths, but may contain window coordinates. Disabling capture leaves previous records available for export. Delete `records.jsonl` when you no longer want to keep them.
+Export prints the retained records from oldest to newest, or prints nothing if no records are stored. Filters combine: `--since 1h` (a duration or RFC 3339 time), `--source menu` and `--outcome skipped` keep only matching outcome records. The cache keeps the newest 256 records (`RECTANGLEGO_DIAGNOSTICS_LIMIT=N` lowers that) within 256 KiB. It lives under `rectanglego/diagnostics/records.jsonl` in the user cache directory (`~/Library/Caches` on macOS), with a private directory and files. Cache failures can drop records without interrupting placement. Records omit window titles, contents and configuration paths, but may contain window coordinates. Disabling capture leaves previous records available for export. Delete `records.jsonl` when you no longer want to keep them.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The action was applied, or a constraint was recovered by realignment |
+| 2 | The action failed, or the arguments or configuration were invalid |
+| 3 | The action was skipped: disabled application, no focused window, or no eligible windows |
+| 4 | Accessibility access has not been granted |
+| 5 | The window accepted a different frame than requested (constrained) |
 
 ## Commands
 

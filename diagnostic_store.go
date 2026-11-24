@@ -32,7 +32,7 @@ func (capture diagnosticCapture) Write(p []byte) (int, error) {
 	return capture.out.Write(p)
 }
 
-func exportDiagnostics(out io.Writer) error {
+func exportDiagnostics(out io.Writer, filter exportFilter) error {
 	dir, err := diagnosticStoreDir()
 	if err != nil {
 		return err
@@ -44,6 +44,6 @@ func exportDiagnostics(out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = out.Write(data)
+	_, err = out.Write(filterDiagnostics(data, filter))
 	return err
 }

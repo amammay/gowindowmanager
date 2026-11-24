@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 )
 
 type diagnosticCode string
@@ -40,6 +41,7 @@ func describeDiagnostic(err error) cliDiagnostic {
 	var categorized *classifiedDiagnosticError
 	var constrained *constrainedPlacementError
 	var running *listenerRunningError
+	var skip *skippedActionError
 	switch {
 	case errors.As(err, &categorized):
 		switch categorized.code {
@@ -54,6 +56,8 @@ func describeDiagnostic(err error) cliDiagnostic {
 		case diagnosticRegistration:
 			return cliDiagnostic{diagnosticRegistration, "Global shortcut registration failed. Check for conflicting keyboard shortcuts."}
 		}
+	case errors.As(err, &skip):
+		return cliDiagnostic{diagnosticSkipped, describeSkip(skip.reason)}
 	case errors.As(err, &constrained):
 		return cliDiagnostic{diagnosticConstrained, "The window accepted a different frame than requested."}
 	case errors.As(err, &running):
@@ -86,7 +90,15 @@ type placementOutcome struct {
 	ObservedFrame  *placementFrame `json:"observed_frame,omitempty"`
 	Code           diagnosticCode  `json:"code,omitempty"`
 	Message        string          `json:"message,omitempty"`
-	constrained    bool
+	// Time is the RFC 3339 completion time. AppBundleID names the target
+	// application; window titles are never recorded. Reason qualifies a
+	// skipped or constrained status.
+	Time        string `json:"time,omitempty"`
+	AppBundleID string `json:"app_bundle_id,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	DurationMS  int64  `json:"duration_ms"`
+	constrained bool
+	started     time.Time
 }
 
 type placementFrame struct {
@@ -140,11 +152,19 @@ func writePlacementOutcome(out io.Writer, outcome *placementOutcome, err error) 
 		outcome.Status = "failed"
 		diagnostic := describeDiagnostic(err)
 		outcome.Code, outcome.Message = diagnostic.Code, diagnostic.Message
+		var skip *skippedActionError
+		var categorized *classifiedDiagnosticError
+		if errors.As(err, &skip) {
+			outcome.Status, outcome.Reason = "skipped", string(skip.reason)
+		} else if errors.As(err, &categorized) && categorized.code == diagnosticAccessibility {
+			outcome.Status, outcome.Reason = "skipped", string(skipNotAuthorized)
+		}
 	}
 	if outcome.constrained {
 		outcome.Status = "constrained"
 		outcome.Code, outcome.Message = diagnosticConstrained, "The window accepted a different frame than requested."
 	}
+	outcome.finish()
 	_ = json.NewEncoder(out).Encode(outcome)
 }
 
@@ -177,7 +197,7 @@ func unreportedDiagnosticError(err error) error {
 var errUnverifiedAnimation = errors.New("animation ended without a verified frame")
 
 func listenerPlacementOutcome(action string, source coopSource) *placementOutcome {
-	outcome := &placementOutcome{}
+	outcome := newPlacementOutcome("")
 	outcome.setAction(action)
 	switch source {
 	case coopSourceKeyboardShortcut:

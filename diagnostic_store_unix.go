@@ -88,7 +88,7 @@ func appendDiagnostic(dir string, record []byte) error {
 	}
 	data = append(data, record...)
 	count := bytes.Count(data, []byte{'\n'})
-	for len(data) > diagnosticByteLimit || count > diagnosticRecordLimit {
+	for len(data) > diagnosticByteLimit || count > diagnosticRecordCap() {
 		data = data[bytes.IndexByte(data, '\n')+1:]
 		count--
 	}
