@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -84,6 +86,9 @@ const (
 	// value: 0 system, 1 light or 2 dark. Any other value is refused, so this
 	// project's default applies, as upstream's IntEnumDefault falls back.
 	rectBlurAppearance
+	// rectEnhancedUI reads the "int" member. An unknown raw value becomes
+	// disableEnable, as upstream's invalidValueFallback for enhancedUI does.
+	rectEnhancedUI
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
@@ -150,7 +155,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"cornerCycleExpansionAxis": rectInt,
 	"screensOrderedByX":        rectInt,
 	"moveFixedSizeToEdge":      rectInt,
-	"enhancedUI":               rectInt,
+	"enhancedUI":               rectEnhancedUI,
 	"tileRowsMaxWindows":       rectInt,
 	"tileColumnsMaxWindows":    rectInt,
 
@@ -402,6 +407,19 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 		return rectangleRequired(value, "double", "float")
 	case rectInt:
 		return rectangleRequired(value, "int")
+	case rectEnhancedUI:
+		n, err := rectangleIntMember(value)
+		if err != nil {
+			return nil, err
+		}
+		switch enhancedUIMode(n) {
+		case enhancedUIDisableEnable, enhancedUIDisableOnly, enhancedUIFrontmostDisable, enhancedUIAutomatic:
+		default:
+			// Upstream's IntEnumDefault loads an unknown raw value as the
+			// configured invalidValueFallback, which is disableEnable.
+			n = int(enhancedUIDisableEnable)
+		}
+		return json.Marshal(n)
 	case rectOptionalBool:
 		n, err := rectangleIntMember(value)
 		if err != nil {
@@ -469,9 +487,9 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 		}
 		return json.Marshal(name)
 	case rectString:
-		raw, err := rectangleRequired(value, "string")
-		if err != nil {
-			return nil, err
+		raw, ok := rectangleMember(value, "string")
+		if !ok {
+			return nil, nil // Rectangle's unset string is {}; the default applies.
 		}
 		var encoded string
 		if err := json.Unmarshal(raw, &encoded); err != nil {
@@ -506,9 +524,9 @@ func convertRectangleDefault(kind rectangleValueKind, value map[string]json.RawM
 		}
 		return rectangleFootprintColorDocument(encoded)
 	case rectNewWindowAction:
-		raw, err := rectangleRequired(value, "string")
-		if err != nil {
-			return nil, err
+		raw, ok := rectangleMember(value, "string")
+		if !ok {
+			return nil, nil // Rectangle's unset string is {}; off is the default.
 		}
 		var encoded string
 		if err := json.Unmarshal(raw, &encoded); err != nil {
@@ -569,14 +587,34 @@ func validateRectangleValue(key string, raw json.RawMessage) error {
 func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string]json.RawMessage, allowAnyShortcut bool) []ImportNote {
 	var notes []ImportNote
 	chords := map[string]*rectangleChord{}
-	for _, upstream := range sortedRawKeys(objects) {
-		label := "shortcuts." + upstream
+	appShortcuts := map[string]*rectangleChord{}
+	for _, member := range sortedRawKeys(objects) {
+		upstream := member
+		label := "shortcuts." + member
+		if field, isApp := rectangleAppShortcutFields[upstream]; isApp {
+			if chord, note := importRectangleAppShortcut(label, objects[member], allowAnyShortcut); note != nil {
+				notes = append(notes, *note)
+			} else if chord != nil {
+				chord.field = field
+				appShortcuts[upstream] = chord
+			}
+			continue
+		}
+		if primary, isAlias := rectangleShortcutAliases[upstream]; isAlias {
+			// Upstream reads shortcuts[action.name] ?? shortcuts[aliasName], so an
+			// alias counts only when the action's own name is absent.
+			if _, named := objects[primary]; named {
+				notes = append(notes, ImportNote{importNoteSkipped, label, fmt.Sprintf("not imported: %s is also present and takes precedence, as in Rectangle", primary)})
+				continue
+			}
+			upstream = primary
+		}
 		name, rejectedInCycle, pos, ok := rectangleActionFor(upstream)
 		if !ok {
 			notes = append(notes, ImportNote{importNoteUnsupported, label, "no matching action in this project"})
 			continue
 		}
-		keyCode, flags, err := decodeRectangleShortcut(objects[upstream])
+		keyCode, flags, err := decodeRectangleShortcut(objects[member])
 		if err != nil {
 			notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: " + err.Error()})
 			continue
@@ -606,7 +644,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 			chord = &rectangleChord{key: chordKey, keyName: keyName, mods: mods}
 			chords[chordKey] = chord
 		}
-		chord.actions = append(chord.actions, rectangleChordAction{upstream: upstream, name: name, rejectedInCycle: rejectedInCycle, pos: pos})
+		chord.actions = append(chord.actions, rectangleChordAction{upstream: member, name: name, rejectedInCycle: rejectedInCycle, pos: pos})
 	}
 
 	var kept []*rectangleChord
@@ -633,6 +671,33 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 		}
 		return kept[i].key < kept[j].key
 	})
+
+	for _, upstream := range slices.Sorted(maps.Keys(appShortcuts)) {
+		chord := appShortcuts[upstream]
+		label := "shortcuts." + upstream
+		conflict := ""
+		if _, taken := chords[chord.key]; taken {
+			conflict = "an action"
+		} else {
+			for _, other := range slices.Sorted(maps.Keys(appShortcuts)) {
+				if o := appShortcuts[other]; o != nil && other < upstream && o.key == chord.key {
+					conflict = other
+				}
+			}
+		}
+		if conflict != "" {
+			notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: shares its key combination with " + conflict + "; this project's default applies"})
+			delete(appShortcuts, upstream)
+			continue
+		}
+		raw, err := json.Marshal(todoShortcutDocument{Key: chord.keyName, Modifiers: chord.mods})
+		if err != nil {
+			notes = append(notes, ImportNote{importNoteSkipped, label, "not imported: " + err.Error()})
+			continue
+		}
+		doc[chord.field] = raw
+		notes = append(notes, ImportNote{importNoteImported, label, "imported as " + chord.key})
+	}
 
 	var shortcuts []Shortcut
 	for i, chord := range kept {
@@ -670,6 +735,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 
 // rectangleChord is one key combination with the actions bound to it.
 type rectangleChord struct {
+	field   string
 	key     string
 	keyName string
 	mods    []string
@@ -869,4 +935,48 @@ func runRectangleImport(path string, out, errOut io.Writer) error {
 		fmt.Fprintf(errOut, "%s: %s: %s\n", note.Kind, note.Key, note.Message)
 	}
 	return nil
+}
+
+// rectangleAppShortcutFields maps the shortcut keys upstream exports for
+// TodoManager.defaultsKeys and StackBadgeManager.defaultsKeys to the top-level
+// settings member that holds each one.
+var rectangleAppShortcutFields = map[string]string{
+	"toggleTodo":       "toggleTodo",
+	"reflowTodo":       "reflowTodo",
+	"toggleStackBadge": "toggleStackBadge",
+}
+
+// rectangleShortcutAliases maps upstream WindowAction.aliasName values to the
+// action name whose shortcut they stand in for.
+var rectangleShortcutAliases = func() map[string]string {
+	m := make(map[string]string, len(newWindowAliases))
+	for name, alias := range newWindowAliases {
+		m[alias] = name
+	}
+	return m
+}()
+
+// importRectangleAppShortcut decodes one Todo or stack badge shortcut. It
+// returns a chord to import, or a note when it is skipped. An unbound shortcut
+// (negative keyCode) returns neither, so the default applies.
+func importRectangleAppShortcut(label string, raw json.RawMessage, allowAnyShortcut bool) (*rectangleChord, *ImportNote) {
+	keyCode, flags, err := decodeRectangleShortcut(raw)
+	if err != nil {
+		return nil, &ImportNote{importNoteSkipped, label, "not imported: " + err.Error()}
+	}
+	if keyCode < 0 {
+		return nil, nil
+	}
+	keyName, ok := rectangleKeyName(keyCode)
+	if !ok {
+		return nil, &ImportNote{importNoteSkipped, label, fmt.Sprintf("not imported: keyCode %d has no key name in this project", keyCode)}
+	}
+	mods, _ := rectangleModifiers(flags)
+	if len(mods) == 0 && !allowAnyShortcut && !isMouseButtonKey(keyName) {
+		return nil, &ImportNote{importNoteSkipped, label, "not imported: shortcut has no Shift, Control, Option or Command modifier"}
+	}
+	if mods == nil {
+		mods = []string{}
+	}
+	return &rectangleChord{key: strings.Join(mods, "+") + "+" + keyName, keyName: keyName, mods: mods}, nil
 }

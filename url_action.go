@@ -115,6 +115,17 @@ func ParseURL(raw string) (urlRequest, error) {
 	return parseActionQuery(query)
 }
 
+// urlAliasActions maps the URL form of upstream's WindowAction.aliasName values
+// to their actions, because execute-action matches an action's alias name as well
+// as its own name.
+var urlAliasActions = map[string]string{
+	"left-side":      "left-half",
+	"right-side":     "right-half",
+	"bottom-side":    "bottom-half",
+	"top-side":       "top-half",
+	"center-section": "center-half",
+}
+
 // parseActionQuery resolves the name of an execute-action URL against the
 // action catalogue.
 func parseActionQuery(query url.Values) (urlRequest, error) {
@@ -128,6 +139,9 @@ func parseActionQuery(query url.Values) (urlRequest, error) {
 	}
 	if name == "restore" {
 		return urlRequest{Action: name}, nil
+	}
+	if canonical, ok := urlAliasActions[name]; ok {
+		name = canonical
 	}
 	def, ok := LookupAction(name)
 	if !ok {

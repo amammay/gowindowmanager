@@ -178,9 +178,7 @@
     "moveFixedSizeToEdge": {
       "int": 3
     },
-    "newWindowAction": {
-      "string": ""
-    },
+    "newWindowAction": {},
     "obtainWindowOnClick": {
       "int": 1
     },
@@ -298,9 +296,7 @@
     "todo": {
       "int": 2
     },
-    "todoApplication": {
-      "string": ""
-    },
+    "todoApplication": {},
     "todoMode": {
       "bool": false
     },
@@ -379,8 +375,16 @@
       "keyCode": 123,
       "modifierFlags": 1835008
     },
+    "reflowTodo": {
+      "keyCode": 45,
+      "modifierFlags": 786432
+    },
     "restore": {
       "keyCode": 51,
+      "modifierFlags": 786432
+    },
+    "toggleTodo": {
+      "keyCode": 11,
       "modifierFlags": 786432
     }
   },
