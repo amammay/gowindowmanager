@@ -45,3 +45,7 @@ Details, safety rules and the case list are in [docs/native-validation.md](nativ
 - [ ] PENDING native cases and partial parity listed in the release notes.
 - [ ] Bundle checks pass, or the app bundle workflow was run for this commit.
 - [ ] README and PARITY.md match the behaviour being released.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and push to `main`. The `macos` job runs `scripts/release_check.sh` against the pinned upstream commit (including the unsigned ad hoc bundle build) and uploads the report as the `release-check-report` artifact; `linux-nocgo` runs gofmt, vet and tests with `CGO_ENABLED=0`. CI never grabs hotkeys, needs Accessibility or moves windows: native smoke tests are opt-in by environment variable and stay off. Signing, notarization and updates are not part of CI.
