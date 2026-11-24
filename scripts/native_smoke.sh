@@ -1546,7 +1546,7 @@ calc_expected() {
 
 # Case 14: calculation one-shots on one helper window, reset to its start frame each time.
 case_calculations() {
-	begin_case 14 "calculation one-shots (thirds, ninths, almost-maximize, maximize, center-prominently) on one helper window"
+	begin_case 14 "calculation one-shots (thirds, corner thirds, ninths, almost-maximize, maximize, center-prominently, specified) on one helper window"
 	if ! launch_multi 14 1 "$START_X" "$START_Y" "$START_W" "$START_H"; then
 		mark BLOCKED "$REASON"
 		end_case
