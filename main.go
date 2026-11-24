@@ -17,7 +17,7 @@ const usage = `rectanglego <action>
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions
   version    Print the version of this build (also --version)
-  diagnostics export  Print retained diagnostic records as JSON Lines
+  diagnostics export [--since 1h|RFC3339] [--source S] [--outcome O]  Print retained diagnostic records as JSON Lines
   listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item
   login-item install [--config file.json] [--menu-bar]  Write the per-user LaunchAgent that runs listen at login (the options are for install only)
   login-item remove|status  Delete the LaunchAgent, or print whether it is installed (read-only for status)
@@ -38,7 +38,10 @@ func parseCommand(args []string) (string, string, bool, error) {
 		return versionCommand, "", false, nil
 	}
 	if args[0] == diagnosticsCommand {
-		if len(args) == 2 && args[1] == "export" {
+		if len(args) >= 2 && args[1] == "export" {
+			if _, err := parseExportFilter(args[2:], outcomeClock()); err != nil {
+				return "", "", false, err
+			}
 			return diagnosticsCommand, "", false, nil
 		}
 		return "", "", false, fmt.Errorf("invalid arguments\n%s", usage)
@@ -268,7 +271,11 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 		return nil
 	}
 	if command == diagnosticsCommand {
-		return exportDiagnostics(out)
+		filter, err := parseExportFilter(args[2:], outcomeClock())
+		if err != nil {
+			return &classifiedDiagnosticError{diagnosticInvalidArguments, err}
+		}
+		return exportDiagnostics(out, filter)
 	}
 	if command == importRectangleConfigCommand {
 		return runRectangleImport(configPath, out, errOut)
@@ -450,11 +457,20 @@ func main() {
 			reload.config = config
 		}
 		session := newActionSession(config)
+		// Outcomes are always built, so enabling or disabling the sinks cannot
+		// change placement. Skipped and failed actions already log their error;
+		// a constrained success has no error, so it gets a summary line.
+		var outcomeSink io.Writer = io.Discard
 		if structured || capture {
-			session.reportPlacement = func(outcome *placementOutcome, err error) {
-				writePlacementOutcome(structuredOutput, outcome, err)
+			outcomeSink = structuredOutput
+		}
+		session.reportPlacement = func(outcome *placementOutcome, err error) {
+			writePlacementOutcome(outcomeSink, outcome, err)
+			if err == nil && outcome.Status == "constrained" {
+				logf("%s", outcomeSummary(outcome))
 			}
 		}
+		session.frontmostBundle = frontmostBundleID
 		session.open = func() (historyWindow, error) { return openFocused() }
 		session.displays = displays
 		session.cursorLocation = cursorLocation
@@ -633,7 +649,7 @@ func main() {
 	}
 	var outcome *placementOutcome
 	if structured || capture {
-		outcome = &placementOutcome{}
+		outcome = newPlacementOutcome("one_shot")
 	}
 	action := func(name string, settings SettingsSnapshot) error { return performAction(name, settings, outcome) }
 	err = executeWithDiagnostics(args, os.Stdout, textDiagnostics, action, listen, report, outcome)
@@ -642,6 +658,6 @@ func main() {
 		diagnosticReporter(os.Stderr, false)(err)
 	}
 	if err != nil {
-		os.Exit(2)
+		os.Exit(exitCodeFor(err))
 	}
 }

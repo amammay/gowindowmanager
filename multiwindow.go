@@ -276,9 +276,9 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 	}
 	if len(eligible) == 0 {
 		if gaps.CombinedDisplays {
-			return fmt.Errorf("%s found no eligible windows on any display", action)
+			return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on any display", action))
 		}
-		return fmt.Errorf("%s found no eligible windows on the focused display", action)
+		return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", action))
 	}
 	bounds := boundsOf(ctx.displays[ctx.selected].Visible)
 	if bounds.extent(gridRows) <= 0 || bounds.extent(gridColumns) <= 0 {
@@ -383,7 +383,7 @@ func arrangeApplicationWindows(action string, windows []historyWindow, displays 
 	}
 	eligible := eligibleWindowsOnDisplay(windows, displays, primary, selected)
 	if len(eligible) == 0 {
-		return fmt.Errorf("%s found no eligible windows on the focused display", action)
+		return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", action))
 	}
 	var frames []Rect
 	var err error

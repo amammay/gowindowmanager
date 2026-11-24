@@ -43,7 +43,7 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 	}
 	focused, err := s.open()
 	if err != nil {
-		return err
+		return s.recordNonWindowAction("reflow-todo", coopSourceMenuItem, nil, func() error { return err })
 	}
 	return s.reflowTodoFrom(focused, bringToFront, coopSourceMenuItem)
 }
@@ -53,6 +53,10 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 // all-application enumeration supplies the other windows. The Todo window is
 // brought to the front last, as bringWindowToFront does, when bringToFront is set.
 func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coopSource) error {
+	return s.recordNonWindowAction("reflow-todo", source, focused, func() error { return s.reflowTodoNow(focused, bringToFront, source) })
+}
+
+func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, source coopSource) error {
 	defer focused.Close()
 	if s.todoApplication == "" {
 		return errTodoApplicationUnset

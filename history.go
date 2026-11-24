@@ -45,6 +45,7 @@ type historyState struct {
 // actionSession owns retained window identities and all history for one listener run.
 type actionSession struct {
 	reportPlacement                           func(*placementOutcome, error)
+	frontmostBundle                           func() (string, bool)
 	open                                      func() (historyWindow, error)
 	displays                                  func() ([]Display, int, error)
 	states                                    []*historyState
@@ -321,6 +322,7 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	updated.missionControlActive = s.missionControlActive
 	updated.logf = s.logf
 	updated.reportPlacement = s.reportPlacement
+	updated.frontmostBundle = s.frontmostBundle
 	updated.stackNative = s.stackNative
 	updated.overlapNative = s.overlapNative
 	updated.todoNative = s.todoNative
@@ -581,12 +583,14 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 		action = d.Name
 		if d.kind == kindMultiWindow {
 			if s.activeAppArrangement == nil {
-				return fmt.Errorf("%s is unavailable in this session", action)
+				return s.recordNonWindowAction(action, source, nil, func() error { return fmt.Errorf("%s is unavailable in this session", action) })
 			}
-			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+			return s.recordNonWindowAction(action, source, nil, func() error {
+				return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+			})
 		}
 		if d.kind == kindStackCycle {
-			return s.cycleStackedWindows(d.direction == "forward")
+			return s.recordNonWindowAction(action, source, nil, func() error { return s.cycleStackedWindows(d.direction == "forward") })
 		}
 		if d.kind == kindTodo {
 			return s.reflowTodo(true)
@@ -613,6 +617,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	animated := false
 	if s.reportPlacement != nil {
 		outcome = listenerPlacementOutcome(action, source)
+		outcome.setApp(w)
 		defer func() {
 			if outcome != nil && !animated {
 				s.reportPlacement(outcome, result)
@@ -1049,6 +1054,9 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	fixedSize := false
 	if !coop.planned() && action != "restore" && !repeatedRestore {
 		target, fixedSize = s.fixedSizeTarget(w, action, initial, target, frame, ds, primary)
+		if fixedSize && outcome != nil {
+			outcome.Reason, outcome.constrained = reasonFixedSize, true
+		}
 	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
@@ -1437,7 +1445,7 @@ func checkApplicationAllowed(w historyWindow, disabledApps []string) error {
 	}
 	for _, excluded := range disabledApps {
 		if bundleID == excluded {
-			return fmt.Errorf("action skipped: disabledApps excludes application bundle ID %q", bundleID)
+			return skipped(skipDisabledApp, fmt.Errorf("action skipped: disabledApps excludes application bundle ID %q", bundleID))
 		}
 	}
 	return nil

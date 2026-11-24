@@ -341,12 +341,14 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
 		w.Close()
 		if s.activeAppArrangement == nil {
-			return fmt.Errorf("%s is unavailable in this session", action)
+			return s.recordNonWindowAction(action, coopSourceTitleBar, nil, func() error { return fmt.Errorf("%s is unavailable in this session", action) })
 		}
-		return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+		return s.recordNonWindowAction(action, coopSourceTitleBar, nil, func() error {
+			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
+		})
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
-		return s.cycleStackedFrom(w, d.direction == "forward")
+		return s.recordNonWindowAction(action, coopSourceTitleBar, w, func() error { return s.cycleStackedFrom(w, d.direction == "forward") })
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
 		return s.reflowTodoFrom(w, true, coopSourceTitleBar)

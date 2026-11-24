@@ -165,7 +165,7 @@ func openFocused() (*focusedWindow, error) {
 		if !accessibilityTrusted() {
 			return nil, &classifiedDiagnosticError{diagnosticAccessibility, err}
 		}
-		return nil, err
+		return nil, skipped(skipNoFocusedWindow, err)
 	}
 	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable), processID: int(processID)}, nil
 }

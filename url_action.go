@@ -222,6 +222,7 @@ func runOpenURL(args []string, out io.Writer, action func(string, SettingsSnapsh
 		return runTaskURL(req, configPath, out, deps)
 	}
 	deps.placement.setAction(req.Action)
+	deps.placement.setSource("url")
 	settings, err := loadListenerConfig(configPath)
 	if err != nil {
 		return err
