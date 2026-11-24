@@ -191,6 +191,8 @@ type snapDragController struct {
 	// onMouseDown, when set, is called for each left mouse-down the tap delivers, so the
 	// window animator can cancel a motion the user grabs.
 	onMouseDown func(timestamp float64)
+	// onRelease, when set, finishes the running window animation at a release into a zone.
+	onRelease func()
 }
 
 // newSnapDragController builds the controller. frontmost reports the bundle
@@ -214,6 +216,11 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		Resolve: c.resolve,
 		Screens: c.screenList,
 	})
+	c.machine.finishMotion = func() {
+		if c.onRelease != nil {
+			c.onRelease()
+		}
+	}
 	return c
 }
 

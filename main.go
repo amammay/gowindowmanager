@@ -517,6 +517,7 @@ func main() {
 		snapDrag := newSnapDragController(newSnapTapNative(), session, frontmostBundleID, session.logf)
 		// A left mouse-down cancels a running window animation, as upstream's mouse monitor does.
 		snapDrag.onMouseDown = session.animator.MouseDown
+		snapDrag.onRelease = session.animator.Finish
 		if err := snapDrag.Sync(config); err != nil {
 			report(fmt.Errorf("mouse event tap unavailable: %w", err))
 		}

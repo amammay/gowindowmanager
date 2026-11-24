@@ -1010,3 +1010,33 @@ func TestSnapDragHapticOffOrWithoutSinkMethodIsSilent(t *testing.T) {
 	g.send(dragDragged(520, 160, 1.04))
 	g.expect(t, "resolve 520,160 prior=none", "show rightHalf")
 }
+
+func TestSnapDragReleaseIntoZoneFinishesMotion(t *testing.T) {
+	f := newDragFixture(previewOnly)
+	finished := 0
+	f.m.finishMotion = func() { finished++ }
+	f.send(dragDown(150, 110, 1.00))
+	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	f.send(dragDragged(300, 160, 1.02))
+	f.send(dragDragged(520, 160, 1.04))
+	if finished != 0 {
+		t.Fatalf("finish during the drag = %d, want 0", finished)
+	}
+	f.send(dragUp(520, 180, 1.16))
+	if finished != 1 {
+		t.Fatalf("finish at a release into a zone = %d, want 1", finished)
+	}
+}
+
+func TestSnapDragReleaseWithoutZoneDoesNotFinishMotion(t *testing.T) {
+	f := newDragFixture(previewOnly)
+	finished := 0
+	f.m.finishMotion = func() { finished++ }
+	f.send(dragDown(150, 110, 1.00))
+	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
+	f.send(dragDragged(300, 160, 1.02))
+	f.send(dragUp(300, 160, 1.04))
+	if finished != 0 {
+		t.Fatalf("finish without a zone = %d, want 0", finished)
+	}
+}
