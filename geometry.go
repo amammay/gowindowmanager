@@ -667,7 +667,8 @@ func centeredBand(f Rect, axis int, fraction float64) Rect {
 		return Rect{f.X + math.Round((f.Width-w)/2), f.Y, w, f.Height}
 	}
 	h := math.Round(f.Height * fraction)
-	return Rect{f.X, f.Y + math.Round((f.Height-h)/2), f.Width, h}
+	// Upstream centers in bottom-origin coordinates, so the top offset mirrors the rounding.
+	return Rect{f.X, f.Y + centerOffsetY(f.Height, h), f.Width, h}
 }
 
 // centerHalfCycleRect is Rectangle's CenterHalfCalculation for one cycle

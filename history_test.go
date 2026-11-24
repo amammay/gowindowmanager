@@ -1881,7 +1881,7 @@ func TestCenterHalfCyclesInListener(t *testing.T) {
 	t.Run("portrait display cycles height", func(t *testing.T) {
 		portrait := []Display{{Frame: Rect{0, 0, 800, 1000}, Visible: Rect{0, 0, 800, 1000}}}
 		got := performAll(t, noop, portrait, "center-half", "center-half", "center-half")
-		expectFrames(t, "portrait center-half x3", got, Rect{0, 250, 800, 500}, Rect{0, 167, 800, 667}, Rect{0, 334, 800, 333})
+		expectFrames(t, "portrait center-half x3", got, Rect{0, 250, 800, 500}, Rect{0, 166, 800, 667}, Rect{0, 333, 800, 333})
 	})
 	t.Run("changing action restarts cycle", func(t *testing.T) {
 		got := performAll(t, noop, singleDisplay, "center-half", "center-half", "left-half", "center-half")
