@@ -174,8 +174,8 @@ func (r *coopRuntime) flip(f Rect) Rect { return coopFlip(f, r.primaryTop) }
 // keeps: an identified, resizable window with a readable frame that intersects
 // screen (top-left). The focused window is among them, as in upstream's cleanup.
 // The native enumeration applies upstream's isWindow, minimized, full-screen and
-// hidden checks. Deviation: a window whose CGWindowID is unavailable is skipped,
-// where upstream derives a stand-in identifier.
+// hidden checks. A window whose CGWindowID is unavailable arrives with a derived
+// stand-in identifier, as upstream's getWindowId chain gives it; an ID of 0 is skipped.
 func (m *coopMove) windowsOn(screen Rect) []coopLiveWindow {
 	all, err := m.rt.source.Windows()
 	if err != nil {
@@ -718,6 +718,17 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 // crossesDisplays reports whether the move put the window on another display.
 // Cooperative cleanup does not run for such a move, as upstream skips it.
 func (m *coopMove) crossesDisplays() bool { return !m.req.destinationIsCurrent }
+
+// alreadyAtTarget reports whether upstream's WindowManager would return before
+// the move's completion ("Window is already at its target frame"): a planned move
+// that needs no write, or an unplanned one whose window is exactly at its target.
+// Such a move runs no cleanup of the layout it left.
+func (m *coopMove) alreadyAtTarget(frame, target Rect) bool {
+	if m.plan != nil {
+		return m.achieved
+	}
+	return frame == target
+}
 
 // planned reports whether the move has a cooperative plan to carry out.
 func (m *coopMove) planned() bool { return m != nil && m.plan != nil }
