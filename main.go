@@ -573,7 +573,13 @@ func main() {
 		if urlSource != nil {
 			urls = &urlController{source: urlSource, session: session, configPath: options.configPath, write: WriteSettingsFile, logf: logf}
 		}
+		trustMonitor := &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityPollInterval, logf: logf}
+		if menuBar != nil && menuBar.started {
+			trustMonitor.onLost = menuBar.ShowUnauthorized
+			trustMonitor.onRegained = func() { menuBar.Sync(current) }
+		}
 		poll := func() error {
+			trustMonitor.Poll()
 			titleBar.Poll()
 			greenButton.Poll()
 			mouseButtons.Poll()
