@@ -3760,7 +3760,8 @@ int rg_status_take_removed(void) {
 }
 
 // Settings window (listen --menu-bar, settings_window.go). Go builds the model, a
-// JSON object of tabs, each with toggle, popup and slider controls, and this code
+// JSON object of tabs, each with toggle, popup, slider, number, choices, button,
+// label and section rows, and this code
 // only renders it: an NSTabViewController in toolbar style, as upstream's
 // SettingsTabViewController, whose window title follows the selected tab. The
 // window is created once and kept, so Settings… always brings the same window
@@ -3769,13 +3770,27 @@ int rg_status_take_removed(void) {
 // controls is applied in place; one with others rebuilds the content.
 //
 // A user change is queued as the control ID and a string value ("true" or "false"
-// for a toggle, the option value for a popup, the whole number for a slider), and
-// Go drains the queue on the listener loop, writes the --config file, reloads, and
-// sends the model again. A slider queues its value when the drag ends, as
-// upstream's onEditingChanged commit does. A popup with a confirm entry asks in a
-// sheet first, and a cancelled choice shows the selection again.
+// for a toggle, the option value for a popup, the whole number for a slider or a
+// number field, the checked values joined by commas for choices, and the chosen
+// path or "" for a button), and Go drains the queue on the listener loop, writes
+// the --config file, reloads, and sends the model again. A slider queues its value
+// when the drag ends, as upstream's onEditingChanged commit does, and a number
+// field when editing ends. A popup or button with a confirm entry asks in a sheet
+// first, and a cancelled popup choice shows the selection again. A button with a
+// panel runs an open panel (JSON files) or a save panel as a sheet, and queues
+// only a chosen path. A hidden row stays in the structure and is only hidden, so
+// a row that appears or goes away does not rebuild the tab. Each tab scrolls when
+// it is taller than RG_SETTINGS_MAX_HEIGHT.
 #define RG_SETTINGS_QUEUE_CAPACITY 32
 #define RG_SETTINGS_WIDTH 500.0
+#define RG_SETTINGS_MAX_HEIGHT 620.0
+
+// RGSettingsFlippedClipView keeps a tab's rows pinned to the top of its scroll view.
+@interface RGSettingsFlippedClipView : NSClipView
+@end
+@implementation RGSettingsFlippedClipView
+- (BOOL)isFlipped { return YES; }
+@end
 
 @interface RGSettingsTabController : NSTabViewController
 @end
@@ -3784,6 +3799,9 @@ int rg_status_take_removed(void) {
 - (void)toggleChanged:(NSButton *)sender;
 - (void)popupChanged:(NSPopUpButton *)sender;
 - (void)sliderChanged:(NSSlider *)sender;
+- (void)numberChanged:(NSTextField *)sender;
+- (void)choiceChanged:(NSButton *)sender;
+- (void)buttonClicked:(NSButton *)sender;
 @end
 
 static NSWindow *settingsWindow = nil;
@@ -3799,6 +3817,10 @@ static NSMutableDictionary<NSString *, NSControl *> *settingsControls = nil;
 static NSMutableDictionary<NSString *, NSTextField *> *settingsNotes = nil;
 static NSMutableDictionary<NSString *, NSTextField *> *settingsValueLabels = nil;
 static NSMutableDictionary<NSString *, NSDictionary *> *settingsModelControls = nil;
+// settingsRows maps a control ID to its whole row, which a hidden entry hides, and
+// settingsChoiceBoxes maps a choices control to its checkboxes in option order.
+static NSMutableDictionary<NSString *, NSView *> *settingsRows = nil;
+static NSMutableDictionary<NSString *, NSArray<NSButton *> *> *settingsChoiceBoxes = nil;
 static NSMutableArray<NSTextField *> *settingsNotices = nil;
 static NSString *settingsSelectedTab = nil;
 static NSMutableArray<NSArray<NSString *> *> *settingsQueue = nil;
@@ -3907,6 +3929,88 @@ static void rgSettingsFit(BOOL animate) {
     rgSettingsQueue(controlID, [NSString stringWithFormat:@"%.0f", round(sender.doubleValue)]);
 }
 
+- (void)numberChanged:(NSTextField *)sender {
+    NSString *controlID = [self controlID:sender];
+    NSDictionary *model = settingsModelControls[controlID];
+    NSString *text = [sender.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (text.length == 0) {
+        sender.doubleValue = rgSettingsNumber(model[@"number"]);
+        return;
+    }
+    double value = round(text.doubleValue);
+    if (value == round(rgSettingsNumber(model[@"number"]))) return;
+    rgSettingsQueue(controlID, [NSString stringWithFormat:@"%.0f", value]);
+}
+
+- (void)choiceChanged:(NSButton *)sender {
+    NSString *controlID = [self controlID:sender];
+    NSArray *options = rgSettingsArray(settingsModelControls[controlID][@"options"]);
+    NSArray<NSButton *> *boxes = settingsChoiceBoxes[controlID];
+    NSMutableArray<NSString *> *values = [NSMutableArray array];
+    for (NSUInteger i = 0; i < boxes.count && i < options.count; i++) {
+        if (boxes[i].state == NSControlStateValueOn && [options[i] isKindOfClass:[NSDictionary class]]) {
+            [values addObject:rgSettingsString(options[i][@"value"])];
+        }
+    }
+    rgSettingsQueue(controlID, [values componentsJoinedByString:@","]);
+}
+
+// runPanelFor runs the button's file panel as a sheet, or queues the click.
+- (void)runPanelFor:(NSString *)controlID window:(NSWindow *)window {
+    NSDictionary *model = settingsModelControls[controlID];
+    NSString *panelKind = rgSettingsString(model[@"panel"]);
+    NSSavePanel *panel = nil;
+    if ([panelKind isEqualToString:@"open"]) {
+        NSOpenPanel *open = [NSOpenPanel openPanel];
+        open.canChooseDirectories = NO;
+        open.allowsMultipleSelection = NO;
+        panel = open;
+    } else if ([panelKind isEqualToString:@"save"]) {
+        panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = rgSettingsString(model[@"fileName"]);
+    } else {
+        rgSettingsQueue(controlID, @"");
+        return;
+    }
+    NSString *dir = rgSettingsString(model[@"dir"]);
+    if (dir.length) panel.directoryURL = [NSURL fileURLWithPath:dir isDirectory:YES];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    panel.allowedFileTypes = @[@"json"];
+#pragma clang diagnostic pop
+    NSString *queuedID = [[controlID copy] autorelease];
+    void (^done)(NSModalResponse) = ^(NSModalResponse response) {
+        if (response == NSModalResponseOK && panel.URL.path.length) rgSettingsQueue(queuedID, panel.URL.path);
+    };
+    if (window) {
+        [panel beginSheetModalForWindow:window completionHandler:done];
+    } else {
+        done([panel runModal]);
+    }
+}
+
+- (void)buttonClicked:(NSButton *)sender {
+    NSString *controlID = [self controlID:sender];
+    NSDictionary *model = settingsModelControls[controlID];
+    NSDictionary *confirm = [model[@"confirm"] isKindOfClass:[NSDictionary class]] ? model[@"confirm"] : nil;
+    NSWindow *window = sender.window;
+    if (!confirm || !window) {
+        [self runPanelFor:controlID window:window];
+        return;
+    }
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    alert.messageText = rgSettingsString(confirm[@"message"]);
+    alert.informativeText = rgSettingsString(confirm[@"info"]);
+    [alert addButtonWithTitle:rgSettingsString(confirm[@"ok"])];
+    [alert addButtonWithTitle:rgSettingsString(confirm[@"cancel"])];
+    NSString *queuedID = [[controlID copy] autorelease];
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        if (response != NSAlertFirstButtonReturn) return;
+        // The alert's sheet is still closing; the panel's sheet follows it.
+        dispatch_async(dispatch_get_main_queue(), ^{ [self runPanelFor:queuedID window:window]; });
+    }];
+}
+
 @end
 
 static NSTextField *rgSettingsCaption(NSString *text) {
@@ -3920,12 +4024,40 @@ static NSTextField *rgSettingsCaption(NSString *text) {
 // rgSettingsApplyControl shows one model entry in its control.
 static void rgSettingsApplyControl(NSDictionary *control) {
     NSString *controlID = rgSettingsString(control[@"id"]);
-    NSControl *view = settingsControls[controlID];
-    if (!view) return;
+    NSView *rowView = settingsRows[controlID];
+    if (!rowView) return;
+    NSDictionary *previous = [[settingsModelControls[controlID] retain] autorelease];
     settingsModelControls[controlID] = control;
-    view.enabled = rgSettingsBool(control[@"enabled"]);
+    rowView.hidden = rgSettingsBool(control[@"hidden"]);
+    BOOL enabled = rgSettingsBool(control[@"enabled"]);
     NSString *kind = rgSettingsString(control[@"kind"]);
-    if ([kind isEqualToString:@"toggle"]) {
+    if ([kind isEqualToString:@"choices"]) {
+        NSArray *options = rgSettingsArray(control[@"options"]);
+        NSArray *values = rgSettingsArray(control[@"values"]);
+        NSArray<NSButton *> *boxes = settingsChoiceBoxes[controlID];
+        for (NSUInteger i = 0; i < boxes.count; i++) {
+            NSDictionary *option = i < options.count && [options[i] isKindOfClass:[NSDictionary class]] ? options[i] : @{};
+            boxes[i].title = rgSettingsString(option[@"title"]);
+            boxes[i].state = [values containsObject:rgSettingsString(option[@"value"])] ? NSControlStateValueOn : NSControlStateValueOff;
+            boxes[i].enabled = enabled;
+        }
+    }
+    NSControl *view = settingsControls[controlID];
+    view.enabled = enabled;
+    if ([kind isEqualToString:@"label"]) {
+        settingsValueLabels[controlID].stringValue = rgSettingsString(control[@"text"]);
+    } else if ([kind isEqualToString:@"number"]) {
+        NSTextField *field = (NSTextField *)view;
+        NSNumberFormatter *formatter = field.formatter;
+        formatter.minimum = @(rgSettingsNumber(control[@"min"]));
+        formatter.maximum = @(rgSettingsNumber(control[@"max"]));
+        // A field with typed text not sent yet keeps it; otherwise it shows the model,
+        // also while it has focus, so a converted value replaces the one sent.
+        NSString *typed = field.currentEditor ? field.currentEditor.string : field.stringValue;
+        BOOL unsent = field.currentEditor && typed.doubleValue != round(rgSettingsNumber(previous[@"number"]));
+        if (!unsent) field.doubleValue = round(rgSettingsNumber(control[@"number"]));
+        settingsValueLabels[controlID].stringValue = rgSettingsString(control[@"unit"]);
+    } else if ([kind isEqualToString:@"toggle"]) {
         ((NSButton *)view).state = rgSettingsBool(control[@"on"]) ? NSControlStateValueOn : NSControlStateValueOff;
     } else if ([kind isEqualToString:@"popup"]) {
         NSPopUpButton *popup = (NSPopUpButton *)view;
@@ -3986,17 +4118,84 @@ static NSView *rgSettingsRow(NSDictionary *control) {
         settingsValueLabels[controlID] = value;
         view = slider;
         line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], slider, value]];
+    } else if ([kind isEqualToString:@"number"]) {
+        NSTextField *field = [NSTextField textFieldWithString:@""];
+        NSNumberFormatter *formatter = [[[NSNumberFormatter alloc] init] autorelease];
+        formatter.allowsFloats = NO;
+        formatter.usesGroupingSeparator = NO;
+        field.formatter = formatter;
+        field.alignment = NSTextAlignmentRight;
+        field.target = settingsTarget;
+        field.action = @selector(numberChanged:);
+        field.cell.sendsActionOnEndEditing = YES;
+        field.accessibilityLabel = title;
+        [field.widthAnchor constraintEqualToConstant:80].active = YES;
+        NSTextField *unit = [NSTextField labelWithString:@""];
+        settingsValueLabels[controlID] = unit;
+        view = field;
+        line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], field, unit]];
+    } else if ([kind isEqualToString:@"choices"]) {
+        NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:[NSTextField labelWithString:title]];
+        NSMutableArray<NSButton *> *boxes = [NSMutableArray array];
+        for (NSUInteger i = 0; i < rgSettingsArray(control[@"options"]).count; i++) {
+            NSButton *box = [NSButton checkboxWithTitle:@"" target:settingsTarget action:@selector(choiceChanged:)];
+            box.identifier = controlID;
+            [boxes addObject:box];
+            [views addObject:box];
+        }
+        settingsChoiceBoxes[controlID] = boxes;
+        line = [NSStackView stackViewWithViews:views];
+        ((NSStackView *)line).spacing = 12;
+    } else if ([kind isEqualToString:@"button"]) {
+        NSButton *button = [NSButton buttonWithTitle:title target:settingsTarget action:@selector(buttonClicked:)];
+        if (@available(macOS 11.0, *)) {
+            NSString *symbol = rgSettingsString(control[@"symbol"]);
+            if (symbol.length) {
+                button.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+                button.imagePosition = NSImageLeading;
+            }
+        }
+        view = button;
+        line = button;
+    } else if ([kind isEqualToString:@"label"]) {
+        NSTextField *value = [NSTextField labelWithString:@""];
+        value.textColor = [NSColor secondaryLabelColor];
+        settingsValueLabels[controlID] = value;
+        line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], value]];
+    } else if ([kind isEqualToString:@"section"]) {
+        if (title.length == 0) {
+            NSBox *separator = [[[NSBox alloc] initWithFrame:NSZeroRect] autorelease];
+            separator.boxType = NSBoxSeparator;
+            [separator.widthAnchor constraintEqualToConstant:RG_SETTINGS_WIDTH - 60].active = YES;
+            line = separator;
+        } else {
+            NSTextField *heading = [NSTextField labelWithString:title];
+            heading.font = [NSFont boldSystemFontOfSize:[NSFont systemFontSize]];
+            NSMutableArray<NSView *> *views = [NSMutableArray array];
+            if (@available(macOS 11.0, *)) {
+                NSString *symbol = rgSettingsString(control[@"symbol"]);
+                NSImage *image = symbol.length ? [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] : nil;
+                if (image) [views addObject:[NSImageView imageViewWithImage:image]];
+            }
+            [views addObject:heading];
+            line = [NSStackView stackViewWithViews:views];
+            heading.accessibilityRole = NSAccessibilityStaticTextRole;
+        }
     } else {
         return nil;
     }
-    view.identifier = controlID;
-    settingsControls[controlID] = view;
+    if (view) {
+        view.identifier = controlID;
+        settingsControls[controlID] = view;
+    }
     NSTextField *note = rgSettingsCaption(@"");
     settingsNotes[controlID] = note;
     NSStackView *row = [NSStackView stackViewWithViews:@[line, note]];
     row.orientation = NSUserInterfaceLayoutOrientationVertical;
     row.alignment = NSLayoutAttributeLeading;
     row.spacing = 2;
+    row.detachesHiddenViews = YES;
+    settingsRows[controlID] = row;
     rgSettingsApplyControl(control);
     return row;
 }
@@ -4004,9 +4203,10 @@ static NSView *rgSettingsRow(NSDictionary *control) {
 // rgSettingsSize sizes a tab's view to fit its rows at the window width.
 static void rgSettingsSize(NSViewController *controller) {
     NSView *root = controller.view;
-    [root layoutSubtreeIfNeeded];
-    NSSize fit = root.fittingSize;
-    NSSize size = NSMakeSize(RG_SETTINGS_WIDTH, fit.height);
+    NSView *rows = [root isKindOfClass:[NSScrollView class]] ? ((NSScrollView *)root).documentView : root;
+    [rows layoutSubtreeIfNeeded];
+    NSSize fit = rows.fittingSize;
+    NSSize size = NSMakeSize(RG_SETTINGS_WIDTH, MIN(fit.height, RG_SETTINGS_MAX_HEIGHT));
     controller.preferredContentSize = size;
 }
 
@@ -4030,6 +4230,8 @@ static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
     [settingsNotes removeAllObjects];
     [settingsValueLabels removeAllObjects];
     [settingsModelControls removeAllObjects];
+    [settingsRows removeAllObjects];
+    [settingsChoiceBoxes removeAllObjects];
     [settingsNotices removeAllObjects];
     while (settingsTabs.tabViewItems.count > 0) {
         [settingsTabs removeTabViewItem:settingsTabs.tabViewItems.lastObject];
@@ -4054,8 +4256,17 @@ static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
         stack.edgeInsets = NSEdgeInsetsMake(20, 30, 24, 30);
         stack.detachesHiddenViews = YES;
         [stack.widthAnchor constraintEqualToConstant:RG_SETTINGS_WIDTH].active = YES;
+        NSScrollView *scroll = [[[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, RG_SETTINGS_WIDTH, 100)] autorelease];
+        scroll.contentView = [[[RGSettingsFlippedClipView alloc] init] autorelease];
+        scroll.hasVerticalScroller = YES;
+        scroll.autohidesScrollers = YES;
+        scroll.drawsBackground = NO;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+        scroll.documentView = stack;
+        [stack.topAnchor constraintEqualToAnchor:scroll.contentView.topAnchor].active = YES;
+        [stack.leadingAnchor constraintEqualToAnchor:scroll.contentView.leadingAnchor].active = YES;
         NSViewController *controller = [[[NSViewController alloc] init] autorelease];
-        controller.view = stack;
+        controller.view = scroll;
         NSString *title = rgSettingsString(tab[@"title"]);
         controller.title = title;
         rgSettingsSize(controller);
@@ -4123,6 +4334,8 @@ int rg_settings_show(const char *model, char *err, int errlen) {
             settingsNotes = [[NSMutableDictionary alloc] init];
             settingsValueLabels = [[NSMutableDictionary alloc] init];
             settingsModelControls = [[NSMutableDictionary alloc] init];
+            settingsRows = [[NSMutableDictionary alloc] init];
+            settingsChoiceBoxes = [[NSMutableDictionary alloc] init];
             settingsNotices = [[NSMutableArray alloc] init];
             settingsTarget = [[RGSettingsTarget alloc] init];
             settingsTabs = [[RGSettingsTabController alloc] init];

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -915,12 +914,7 @@ func compactRectangleJSON(raw json.RawMessage) string {
 // runRectangleImport prints the converted settings document to out and one
 // line per note to errOut. It only reads the input file.
 func runRectangleImport(path string, out, errOut io.Writer) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return fmt.Errorf("open Rectangle config: %w", err)
-	}
-	defer f.Close()
-	settings, notes, err := ImportRectangleConfig(f)
+	settings, notes, err := importRectangleConfigFile(path)
 	if err != nil {
 		return err
 	}

@@ -139,7 +139,10 @@ type menuBarController struct {
 	// settingsWindow is the native settings window that Settings… opens. Nil
 	// disables the item's effect.
 	settingsWindow settingsWindowNative
-	started        bool
+	// displays lists the displays and the primary index, for the settings that
+	// depend on the screen. Nil leaves them unconverted.
+	displays func() ([]Display, int, error)
+	started  bool
 	// hidden is whether the item is removed on purpose: by hideMenubarIcon, or by
 	// the user for this session when there is no configuration file to save it.
 	hidden bool
