@@ -17,19 +17,17 @@ import "math"
 // The released size restore runs from RunDeferred, which the controller calls
 // at the start of its next poll, not from a main-queue turn as upstream does.
 //
-// Not ported in this slice. Each call site that the slice omits has a TODO:
-//   - filter(event:), the Mission Control drag clamp.
-//   - WindowAnimator calls (finishForNewDrag, finish), the footprint animation
-//     origin and duration, and the blur completion of snapPreviewCompletion.
-//     Without blur, upstream orders the footprint out before posting the snap,
-//     so the machine hides the preview before every Commit. With blur, upstream
-//     keeps the footprint until the placement completes; this port hides it
-//     before the commit in both paths, so the blur fades out first.
+// Differences from upstream that remain, each marked with a TODO at its call site
+// or described in the controller (snap_drag_native.go):
+//   - WindowAnimator.shared.finish() at a release into a zone. A mouse-down
+//     already cancels a running motion through the controller, so only a motion
+//     that starts during the drag itself, such as one from a keyboard action,
+//     is left running at the release.
 //   - traceNativeInput diagnostics.
-//   - the footprint's waitingForPlacement state, which keyDown and the
-//     window-activation notification also clear.
-//   - reading the event's target window. The lookup is by the point, and the
-//     event's window ID is recorded only.
+//   - the footprint's waitingForPlacement state is handled by the controller:
+//     a key press, another window action, a new motion, a mouse-down that
+//     cancels the motion and an activation that cancels it all end the held
+//     preview.
 
 type snapDragEventKind int
 

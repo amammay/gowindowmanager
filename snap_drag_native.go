@@ -321,6 +321,12 @@ func (c *snapDragController) Poll() {
 		if ev.Kind == snapDragDown && c.onMouseDown != nil {
 			c.onMouseDown(ev.Timestamp)
 		}
+		if ev.Kind == snapDragKeyDown {
+			// Any key press ends a preview that waits for the placement, as
+			// upstream's keyDown does with box.waitingForPlacement. The motion
+			// continues, and the held preview's later cleanup does nothing.
+			c.HidePreview()
+		}
 		c.machine.Handle(ev)
 		c.releaseUnreferenced()
 	}

@@ -307,6 +307,15 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			r.settle(t)
 		}, false},
 		{"stopped", func(t *testing.T, r *animRig, c *snapDragController) { c.Stop(); r.settle(t) }, false},
+		{"key press", func(t *testing.T, r *animRig, c *snapDragController) {
+			tap := c.native.(*animatedFootprintTap)
+			tap.events = []snapDragEvent{{Kind: snapDragKeyDown, KeyCode: 0}}
+			c.Poll()
+			if c.footprintHeld || !r.animator.busy() {
+				t.Fatal("a key press did not dismiss the waiting preview while the animation continued")
+			}
+			r.settle(t)
+		}, false},
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
