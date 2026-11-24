@@ -178,8 +178,8 @@ func TestRealignSkipsNonResizingCenter(t *testing.T) {
 	if a.frame != constrained {
 		t.Fatalf("center moved the constrained window to %+v; want no realignment", a.frame)
 	}
-	if len(s.states) != 0 {
-		t.Fatalf("untracked center tracked %d windows", len(s.states))
+	if len(s.states) != 1 {
+		t.Fatalf("center tracked %d windows, want 1", len(s.states))
 	}
 	s.Close()
 }

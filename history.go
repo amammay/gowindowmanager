@@ -516,6 +516,16 @@ func (s *actionSession) recordBatchPlacement(w historyWindow, frame Rect) {
 	s.states[idx] = &historyState{window: old.window, restoreFrame: old.restoreFrame, lastFrame: frame}
 }
 
+// track retains the history of a newly seen window, evicting the oldest one past
+// maxTrackedWindows.
+func (s *actionSession) track(state *historyState) {
+	s.states = append(s.states, state)
+	if len(s.states) > maxTrackedWindows {
+		s.states[0].window.Close()
+		s.states = s.states[1:]
+	}
+}
+
 func (s *actionSession) Perform(action string) error {
 	return s.perform(action, nil, "", coopSourceKeyboardShortcut)
 }
@@ -1092,7 +1102,16 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	if applyErr != nil {
 		var constrained *constrainedPlacementError
 		if idx < 0 {
-			state.window.Close()
+			if errors.As(applyErr, &constrained) {
+				// Upstream records the restore frame before it moves a window, so a
+				// first placement the application constrained still restores. The
+				// marker keeps the next action from taking the constrained frame
+				// for a move the user made.
+				s.track(&historyState{window: w, restoreFrame: state.restoreFrame, lastFrame: frame,
+					cycleSizes: s.selectedCycleSizes, constrainedFrame: constrained.Actual, constrainedValid: true})
+			} else {
+				state.window.Close()
+			}
 		} else if errors.As(applyErr, &constrained) {
 			// Record only the marker on the stored state; the working copy holds speculative changes.
 			stored := *s.states[idx]
@@ -1155,11 +1174,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		state.lastSubPosition = displayReplaySub
 	}
 	if idx < 0 {
-		s.states = append(s.states, state)
-		if len(s.states) > maxTrackedWindows {
-			s.states[0].window.Close()
-			s.states = s.states[1:]
-		}
+		s.track(state)
 	} else {
 		s.states[idx] = state
 	}
