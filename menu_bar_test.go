@@ -558,8 +558,8 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 		t.Fatalf("the menu does not end with Quit: %+v", got)
 	}
 	// As upstream: window actions, a separator, the Todo items and their separator,
-	// then Ignore, its separator, Launch at Login and Quit.
-	tail := []int{menuTagUseTodoWindow, menuTagReflowTodo, menuTagSeparatorTodo, menuTagIgnoreApp, menuTagSeparatorIgnore, menuTagLaunchAtLogin, menuTagSeparatorLogin, menuTagQuit}
+	// then Ignore, its separator, Settings…, Launch at Login and Quit.
+	tail := []int{menuTagUseTodoWindow, menuTagReflowTodo, menuTagSeparatorTodo, menuTagIgnoreApp, menuTagSeparatorIgnore, menuTagSettings, menuTagLaunchAtLogin, menuTagSeparatorLogin, menuTagQuit}
 	for i, tag := range tail {
 		if got := menu[len(menu)-len(tail)+i].Tag; got != tag {
 			t.Fatalf("fixed item %d from the end has tag %d; want %d", len(tail)-i, got, tag)

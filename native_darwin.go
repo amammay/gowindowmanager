@@ -713,6 +713,39 @@ func (darwinMenuBar) ClickButton() { C.rg_status_click() }
 // TakeRemoved reports once that the user removed the item from the menu bar.
 func (darwinMenuBar) TakeRemoved() bool { return C.rg_status_take_removed() != 0 }
 
+// darwinSettingsWindow is the settings window (settings_window.go) backed by an
+// AppKit window in native_darwin.m.
+type darwinSettingsWindow struct{}
+
+func newSettingsWindowNative() settingsWindowNative { return darwinSettingsWindow{} }
+
+func (darwinSettingsWindow) Show(model []byte) error {
+	cModel := C.CString(string(model))
+	defer C.free(unsafe.Pointer(cModel))
+	var buf [256]C.char
+	if C.rg_settings_show(cModel, &buf[0], C.int(len(buf))) != 0 {
+		return errors.New(C.GoString(&buf[0]))
+	}
+	return nil
+}
+
+func (darwinSettingsWindow) Update(model []byte) {
+	cModel := C.CString(string(model))
+	defer C.free(unsafe.Pointer(cModel))
+	C.rg_settings_update(cModel)
+}
+
+func (darwinSettingsWindow) Take() (settingsWindowChange, bool) {
+	var id [128]C.char
+	var value [256]C.char
+	if C.rg_settings_take(&id[0], C.int(len(id)), &value[0], C.int(len(value))) == 0 {
+		return settingsWindowChange{}, false
+	}
+	return settingsWindowChange{ID: C.GoString(&id[0]), Value: C.GoString(&value[0])}, true
+}
+
+func (darwinSettingsWindow) Close() { C.rg_settings_close() }
+
 // openFileWithDefaultApp opens path with its default application (Finder's open).
 func openFileWithDefaultApp(path string) error {
 	cPath := C.CString(path)

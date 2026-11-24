@@ -415,12 +415,12 @@ func main() {
 			} else {
 				loginItem = backend
 			}
-			menuBar = &menuBarController{native: newMenuBarNative(), configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
+			menuBar = &menuBarController{native: newMenuBarNative(), settingsWindow: newSettingsWindowNative(), configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
 			// hideMenubarIcon keeps the item out of the menu bar, so it is not started.
 			if err := menuBar.applyVisibility(config.HideMenubarIcon); err != nil {
 				report(fmt.Errorf("menu bar unavailable: %w", err))
 			}
-			defer menuBar.Stop()
+			defer menuBar.Close()
 			if menuBar.started && !accessibilityTrusted() {
 				menuBar.ShowUnauthorized()
 				trusted, err := awaitAccessibility(ctx, accessibilityWait{

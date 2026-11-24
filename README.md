@@ -303,6 +303,7 @@ Upstream's group search is on the main screen's strip; this port searches every 
 - **Use *App* as Todo App** sets `todoApplication` to the application named when the menu opened, then runs the Todo reflow when Todo mode is on.
 - **Use as Todo Window** selects the focused window of the configured Todo app for this listener session. When Todo mode is on, the listener reflows immediately. If the selected window closes, the listener falls back to the first available window of that app.
 - **Reflow Todo** runs the Todo reflow.
+- **Settings…** (Command-comma while the menu is open) opens the settings window, described below.
 - **Quit rectanglego** ends the listener.
 
 The window actions follow upstream's menu (`addWindowActionMenuItems`), with localized titles and no item images. Each action runs on the focused window, as the shortcut does, but without the keyboard-only cursor move or Mission Control suppression, which upstream's menu source also skips; `disabledApps` still applies. The action items are disabled while no focused window exists, and the next-display and previous-display items are hidden with one display or in `combinedDisplayMode`. A shown key equivalent is the first single-action shortcut configured for that action, and none is shown while the shortcuts are paused. Keys that are not printable (function and keypad keys) show none.
@@ -324,9 +325,11 @@ First-launch welcome: upstream shows its welcome window once, after access had t
 The listener handles `SIGUSR1` on its loop:
 
 - With `relaunchOpensMenu` on, it opens the menu as upstream's `openMenu` does. A hidden item is added for that one opening and removed again afterwards. Without `--menu-bar` there is no menu, so the listener logs that and opens nothing.
-- With `relaunchOpensMenu` off, upstream opens the Preferences window. This project has no settings window, so Preferences maps to the `--config` file, which the listener opens in its default application. Without `--config` the menu opens instead when there is one, and otherwise the listener only logs.
+- With `relaunchOpensMenu` off, upstream opens the Preferences window. A relaunch does not open this project's settings window yet, so Preferences maps to the `--config` file, which the listener opens in its default application. Without `--config` the menu opens instead when there is one, and otherwise the listener only logs.
 
-Not yet: item images, the settings window, and upstream's authorization window. The titles are localized as described in [Localization](#localization).
+Settings window: **Settings…** opens one native window, and choosing it again brings the same window forward. As upstream's, it has toolbar tabs and is titled with the selected tab. Only the tabs with a ported control are shown so far: **Snap Areas** (Snap windows by dragging, `windowSnapping`), **Behavior** (Repeated commands, `subsequentExecutionMode`; Gaps between windows, `gapSize`, 0 to 100 and saved as a whole number when the slider is released; Show Extra shortcuts in menu, `showAdditionalSizesInMenu`) and **App Settings** (Launch on login, which works as the Launch at Login item; Hide menu bar icon, `hideMenubarIcon`; Default Shortcuts, `shortcutPreset`). Choosing a Default Shortcuts set replaces the shortcut list with that set's defaults; while the list is customized the popup shows Custom and asks before replacing it. Each change writes the `--config` file and reloads the listener, as the menu items do, and the window then shows what the file holds. Without `--config` every control is disabled and the window says why. Upstream's Shortcuts tab and its other settings are not ported yet; edit the file for those.
+
+Not yet: item images and upstream's authorization window. The titles are localized as described in [Localization](#localization).
 
 ## Localization
 

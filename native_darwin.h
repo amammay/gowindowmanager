@@ -418,6 +418,18 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID
 // NSWorkspace accepts it.
 void rg_status_click(void);
 int rg_status_take_removed(void);
+
+// Settings window (listen --menu-bar, settings_window.go). The model is the JSON
+// that Go builds: tabs of toggle, popup and slider controls. rg_settings_show
+// creates the window from it, or brings the open window forward and applies it, and
+// activates the application; it returns -1 with err set when the model does not
+// parse. rg_settings_update applies a model to the open window and does nothing
+// when it is closed. rg_settings_take returns 1 with the oldest queued change (the
+// control ID and its value), or 0. rg_settings_close closes the window.
+int rg_settings_show(const char *model, char *err, int errlen);
+void rg_settings_update(const char *model);
+int rg_settings_take(char *id, int idLen, char *value, int valueLen);
+void rg_settings_close(void);
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
 // rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions

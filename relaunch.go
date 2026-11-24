@@ -9,9 +9,9 @@ import (
 
 // A second launch of the app while a listener runs is upstream's
 // applicationShouldHandleReopen. Upstream opens the status menu when
-// relaunchOpensMenu is on, and the Preferences window otherwise. This port has no
-// settings window, so the Preferences choice opens the --config file in the
-// default application instead. The second launch is `listen`, which finds the lock
+// relaunchOpensMenu is on, and the Preferences window otherwise. This port does not
+// open its settings window for a relaunch yet, so the Preferences choice opens the
+// --config file in the default application instead. The second launch is `listen`, which finds the lock
 // held, signals the holder with SIGUSR1 (askRunningListener), and exits. The
 // holder then runs the route below on its loop.
 
