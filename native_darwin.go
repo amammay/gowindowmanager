@@ -1882,11 +1882,16 @@ func (darwinURLEvents) Take() (urlEvent, bool) {
 }
 
 func (darwinURLEvents) Confirm(action, bundleID string) bool {
-	cAction := C.CString(action)
-	defer C.free(unsafe.Pointer(cAction))
-	cBundleID := C.CString(bundleID)
-	defer C.free(unsafe.Pointer(cBundleID))
-	return C.rg_confirm_url_task(cAction, cBundleID) != 0
+	title, message, allow, cancel := urlTaskAlertText(action, bundleID)
+	cTitle := C.CString(title)
+	defer C.free(unsafe.Pointer(cTitle))
+	cMessage := C.CString(message)
+	defer C.free(unsafe.Pointer(cMessage))
+	cAllow := C.CString(allow)
+	defer C.free(unsafe.Pointer(cAllow))
+	cCancel := C.CString(cancel)
+	defer C.free(unsafe.Pointer(cCancel))
+	return C.rg_confirm_url_task(cTitle, cMessage, cAllow, cCancel) != 0
 }
 
 // nativeSMAppServiceStatus returns the SMAppServiceStatus of the main app, or -1

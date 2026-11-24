@@ -1,6 +1,10 @@
 package main
 
-import "strings"
+import (
+	"regexp"
+	"strconv"
+	"strings"
+)
 
 // Localization of the desktop UI (issue #21). The strings come from upstream
 // Rectangle's String Catalog, as generated into localizations_gen.go. The catalog's
@@ -138,4 +142,55 @@ func englishOrLanguage(language string) string {
 		return ""
 	}
 	return language
+}
+
+var objcArgumentPattern = regexp.MustCompile(`%(?:(\d+)\$)?@`)
+
+// formatObjectArguments fills the %@ and %n$@ placeholders of a catalog string with
+// args, in order for plain %@ and by position for %n$@, as Foundation's
+// stringWithFormat does. A placeholder without an argument is left empty.
+func formatObjectArguments(format string, args ...string) string {
+	next := 0
+	return objcArgumentPattern.ReplaceAllStringFunc(format, func(match string) string {
+		index := next
+		if m := objcArgumentPattern.FindStringSubmatch(match); m[1] != "" {
+			index, _ = strconv.Atoi(m[1])
+			index--
+		} else {
+			next++
+		}
+		if index < 0 || index >= len(args) {
+			return ""
+		}
+		return args[index]
+	})
+}
+
+// urlTaskAlertText returns the localized title, message and button titles of the
+// confirmation alert for an execute-task URL (upstream's "Allow Rectangle URL action?").
+func urlTaskAlertText(action, bundleID string) (title, message, allow, cancel string) {
+	return localize("Allow Rectangle URL action?"),
+		formatObjectArguments(localize("An external source asked Rectangle to perform \"%@\" on app bundle id \"%@\". Allow?"), action, bundleID),
+		localize("Allow"), localize("Cancel")
+}
+
+// languageEnvironmentVariable overrides the preferred languages of one listener, as a
+// comma-separated list in preference order (for example "de,en"). The command line
+// does not accept Cocoa's -AppleLanguages argument, so this is the way to start a
+// listener in another language, for live checks.
+const languageEnvironmentVariable = "RECTANGLEGO_LANGUAGES"
+
+// desktopLanguages returns the preferred languages of the listener: the override when
+// set, otherwise the system's list.
+func desktopLanguages(override string) []string {
+	var preferred []string
+	for _, tag := range strings.Split(override, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			preferred = append(preferred, tag)
+		}
+	}
+	if len(preferred) > 0 {
+		return preferred
+	}
+	return preferredLanguages()
 }

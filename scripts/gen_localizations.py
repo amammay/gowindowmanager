@@ -82,7 +82,8 @@ def used_keys() -> list[str]:
 
 
 def placeholders(text: str) -> list[str]:
-    return sorted(PLACEHOLDER.findall(text))
+    # %1$@ and %@ are the same placeholder: positions only reorder the arguments.
+    return sorted(re.sub(r"%\d+\$", "%", found) for found in PLACEHOLDER.findall(text))
 
 
 def main() -> int:

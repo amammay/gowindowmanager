@@ -3,7 +3,9 @@
 RectangleGo is a Go port of [Rectangle](https://github.com/rxhanson/Rectangle),
 pinned to upstream commit 875182d2690e4b8fdf485467b31a3233d630581f. The port's
 behaviour and default shortcuts follow Rectangle, and its license text is
-reproduced below. The same text ships in the app bundle as `Contents/Resources/LICENSE`.
+reproduced below. The desktop UI translations (`localizations_gen.go`) are extracted from
+Rectangle's `Localizable.xcstrings` by `scripts/gen_localizations.py` and are covered by the
+same license. The same text ships in the app bundle as `Contents/Resources/LICENSE`.
 
 ## Rectangle (MIT License)
 

@@ -21,8 +21,13 @@ func withDisplayLanguage(t *testing.T, language string) {
 // specifiers, and the frontmost.app placeholder that the status menu replaces.
 var placeholderPattern = regexp.MustCompile(`%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|t|j|q|L)?[@dDuUxXoOfeEgGcCsSpaiF]|frontmost\.app`)
 
+var positionPattern = regexp.MustCompile(`%\d+\$`)
+
 func sortedPlaceholders(text string) []string {
 	found := placeholderPattern.FindAllString(text, -1)
+	for i := range found {
+		found[i] = positionPattern.ReplaceAllString(found[i], "%")
+	}
 	slices.Sort(found)
 	return found
 }
@@ -255,5 +260,36 @@ func TestSizeWarningTitleInLanguage(t *testing.T) {
 	withDisplayLanguage(t, "pt-BR")
 	if got := localize("Minimum window size reached"); got != "Tamanho mínimo da janela atingido" {
 		t.Fatalf("size warning title = %q", got)
+	}
+}
+
+func TestURLTaskAlertText(t *testing.T) {
+	title, message, allow, cancel := urlTaskAlertText("tile", "com.example.App")
+	if title != "Allow Rectangle URL action?" || allow != "Allow" || cancel != "Cancel" ||
+		message != `An external source asked Rectangle to perform "tile" on app bundle id "com.example.App". Allow?` {
+		t.Fatalf("English alert = %q %q %q %q", title, message, allow, cancel)
+	}
+	withDisplayLanguage(t, "es")
+	title, message, _, _ = urlTaskAlertText("tile", "com.example.App")
+	if title == "Allow Rectangle URL action?" || !strings.Contains(message, "tile") || !strings.Contains(message, "com.example.App") || strings.Contains(message, "%") {
+		t.Fatalf("Spanish alert = %q %q", title, message)
+	}
+}
+
+func TestFormatObjectArgumentsPositions(t *testing.T) {
+	if got := formatObjectArguments("%2$@ then %1$@", "a", "b"); got != "b then a" {
+		t.Fatalf("positional = %q", got)
+	}
+	if got := formatObjectArguments("%@ %@ %@", "a", "b"); got != "a b " {
+		t.Fatalf("missing = %q", got)
+	}
+}
+
+func TestDesktopLanguagesOverride(t *testing.T) {
+	if got := desktopLanguages(" de-AT, en ,"); !reflect.DeepEqual(got, []string{"de-AT", "en"}) {
+		t.Fatalf("override = %q", got)
+	}
+	if got := resolveLanguage(desktopLanguages("de-AT,en")); got != "de" {
+		t.Fatalf("de-AT resolves to %q", got)
 	}
 }
