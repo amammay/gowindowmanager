@@ -19,10 +19,6 @@ import "math"
 //
 // Differences from upstream that remain, each marked with a TODO at its call site
 // or described in the controller (snap_drag_native.go):
-//   - WindowAnimator.shared.finish() at a release into a zone. A mouse-down
-//     already cancels a running motion through the controller, so only a motion
-//     that starts during the drag itself, such as one from a keyboard action,
-//     is left running at the release.
 //   - traceNativeInput diagnostics.
 //   - the footprint's waitingForPlacement state is handled by the controller:
 //     a key press, another window action, a new motion, a mouse-down that
@@ -502,6 +498,8 @@ type snapDragMachine struct {
 	releasedRestore *snapDragReleasedRestore
 	releaseToken    uint64
 	screens         func() []snapDragScreen
+	// finishMotion jumps a running window animation to its destination. Nil does nothing.
+	finishMotion func()
 }
 
 func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine {
@@ -592,7 +590,11 @@ func (m *snapDragMachine) mouseUp(ev snapDragEvent) {
 	}
 	m.nativeGesture.end()
 	// TODO: traceNativeInput(event, phase: "up").
-	// TODO: if windowMoving && currentSnapArea != nil { WindowAnimator.shared.finish() }
+	if m.windowMoving && m.currentSnapArea != nil && m.finishMotion != nil {
+		// Upstream's WindowAnimator.shared.finish(): a motion started during the drag
+		// jumps to its destination before the release commits a zone.
+		m.finishMotion()
+	}
 	if m.currentSnapArea != nil {
 		// A coalesced final drag can leave the preview on the previous zone.
 		// Commit the release event's position, including withdrawal from an edge.
