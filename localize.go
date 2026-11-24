@@ -26,8 +26,15 @@ func setDisplayLanguage(preferred []string) {
 	displayLanguage = resolveLanguage(preferred)
 }
 
+// localizeObserver, when set by a test, sees every key localize is asked for. The
+// catalog coverage test uses it to find keys that localize_keys.go does not list.
+var localizeObserver func(key string)
+
 // localize returns the desktop UI text for key in the display language.
 func localize(key string) string {
+	if localizeObserver != nil {
+		localizeObserver(key)
+	}
 	return localizeIn(displayLanguage, key)
 }
 

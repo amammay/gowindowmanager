@@ -430,6 +430,12 @@ int rg_settings_show(const char *model, char *err, int errlen);
 void rg_settings_update(const char *model);
 int rg_settings_take(char *id, int idLen, char *value, int valueLen);
 void rg_settings_close(void);
+// Test hooks: the key view loop's labels, a key sent to the window only, its visibility
+// and its title.
+int rg_settings_key_loop(char *buf, int len);
+int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars);
+int rg_settings_is_visible(void);
+void rg_settings_title(char *buf, int len);
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
 // rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions
