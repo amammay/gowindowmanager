@@ -106,6 +106,7 @@
     "footprintBorderWidth": {
       "float": 2
     },
+    "footprintColor": {},
     "footprintFade": {
       "int": 1
     },
@@ -142,6 +143,7 @@
     "ignoredSnapAreas": {
       "int": 0
     },
+    "landscapeSnapAreas": {},
     "launchOnLogin": {
       "bool": false
     },
@@ -172,12 +174,11 @@
     "moveFixedSizeToEdge": {
       "int": 1
     },
-    "newWindowAction": {
-      "string": ""
-    },
+    "newWindowAction": {},
     "obtainWindowOnClick": {
       "int": 1
     },
+    "portraitSnapAreas": {},
     "relaunchOpensMenu": {
       "bool": false
     },
@@ -271,6 +272,9 @@
     "subsequentExecutionMode": {
       "int": 2
     },
+    "systemWideMouseDown": {
+      "int": 0
+    },
     "systemWideMouseDownApps": {
       "string": "[\"com.microsoft.teams2\",\"org.languagetool.desktop\"]"
     },
@@ -286,9 +290,7 @@
     "todo": {
       "int": 2
     },
-    "todoApplication": {
-      "string": ""
-    },
+    "todoApplication": {},
     "todoMode": {
       "bool": false
     },
@@ -335,8 +337,16 @@
       "keyCode": 36,
       "modifierFlags": 786432
     },
+    "reflowTodo": {
+      "keyCode": 45,
+      "modifierFlags": 786432
+    },
     "rightHalf": {
       "keyCode": 124,
+      "modifierFlags": 786432
+    },
+    "toggleTodo": {
+      "keyCode": 11,
       "modifierFlags": 786432
     }
   },

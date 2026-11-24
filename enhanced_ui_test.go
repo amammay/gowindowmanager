@@ -358,10 +358,12 @@ func TestEnhancedUIRectangleImport(t *testing.T) {
 		t.Fatalf("expected imported note for enhancedUI, got %+v", notes)
 	}
 	settings, notes = importRectangleString(t, rectangleExport("", `"enhancedUI":{"int":9}`))
-	if settings.EnhancedUI != int(enhancedUIAutomatic) {
-		t.Fatalf("rejected enhancedUI must keep the default, got %d", settings.EnhancedUI)
+	// Upstream's IntEnumDefault loads an unknown raw value as its
+	// invalidValueFallback, which is disableEnable for enhancedUI.
+	if settings.EnhancedUI != int(enhancedUIDisableEnable) {
+		t.Fatalf("unknown enhancedUI must fall back to disableEnable, got %d", settings.EnhancedUI)
 	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.enhancedUI"); !ok {
-		t.Fatalf("expected skipped note for enhancedUI 9, got %+v", notes)
+	if _, ok := findRectangleNote(notes, importNoteImported, "defaults.enhancedUI"); !ok {
+		t.Fatalf("expected imported note for enhancedUI 9, got %+v", notes)
 	}
 }

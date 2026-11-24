@@ -45,6 +45,10 @@ func exportedRectangleShortcuts(t *testing.T, settings SettingsSnapshot) (map[st
 	if err := json.Unmarshal(doc["shortcuts"], &shortcuts); err != nil {
 		t.Fatal(err)
 	}
+	// The Todo and stack badge shortcuts have their own test.
+	for _, key := range []string{"toggleTodo", "reflowTodo", "toggleStackBadge"} {
+		delete(shortcuts, key)
+	}
 	return shortcuts, notes
 }
 
@@ -175,26 +179,25 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 			t.Errorf("%s = %s, want %s", key, got, wantJSON)
 		}
 	}
-	// An unconfigured snap-area map has no Rectangle value, so it is not exported.
-	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true, "footprintColor": true, "systemWideMouseDown": true}
+	// An unconfigured JSON-string value has no Rectangle value, which upstream
+	// exports as the empty object {}. An unset optional bool exports as 0.
+	unconfigured := map[string]bool{"landscapeSnapAreas": true, "portraitSnapAreas": true, "footprintColor": true, "newWindowAction": true, "todoApplication": true}
 	for key := range rectangleImportableKeys {
-		if _, ok := defaults[key]; !ok && !unconfigured[key] {
+		member, ok := defaults[key]
+		if !ok {
 			t.Errorf("importable key %s not exported", key)
+		} else if unconfigured[key] && len(member) != 0 {
+			t.Errorf("unconfigured %s = %v; want {}", key, member)
 		}
 	}
-	for key := range unconfigured {
-		if _, ok := defaults[key]; ok {
-			t.Errorf("unconfigured %s must not be exported", key)
-		}
-	}
-	if want := len(rectangleImportableKeys) - len(unconfigured) + 1; len(defaults) != want {
+	if want := len(rectangleImportableKeys) + 1; len(defaults) != want {
 		t.Errorf("exported %d defaults, want %d importable keys plus cycleSizesIsChanged", len(defaults), want)
 	}
 }
 
-// TestRectangleExportSystemWideMouseDownTriState checks that the notSet state of
-// systemWideMouseDown is absent from the export, and that true and false are
-// exported as Rectangle's 1 and 2.
+// TestRectangleExportSystemWideMouseDownTriState checks the notSet state of
+// systemWideMouseDown, and that true and false are
+// exported as Rectangle's 1 and 2, and notSet as 0, as upstream exports it.
 func TestRectangleExportSystemWideMouseDownTriState(t *testing.T) {
 	yes, no := true, false
 	cases := []struct {
@@ -202,7 +205,7 @@ func TestRectangleExportSystemWideMouseDownTriState(t *testing.T) {
 		value *bool
 		want  string // empty means absent
 	}{
-		{"not set is absent", nil, ""},
+		{"not set is 0", nil, `{"int":0}`},
 		{"true is 1", &yes, `{"int":1}`},
 		{"false is 2", &no, `{"int":2}`},
 	}
@@ -212,11 +215,8 @@ func TestRectangleExportSystemWideMouseDownTriState(t *testing.T) {
 			s.SystemWideMouseDown = tc.value
 			defaults := exportedRectangleDefaults(t, s)
 			member, ok := defaults["systemWideMouseDown"]
-			if tc.want == "" {
-				if ok {
-					t.Fatalf("exported %v; want absent", member)
-				}
-				return
+			if !ok {
+				t.Fatal("systemWideMouseDown is absent; Rectangle always exports it")
 			}
 			got, err := json.Marshal(member)
 			if err != nil {
@@ -233,8 +233,7 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 	for _, settings := range []SettingsSnapshot{DefaultSettings(), decodeRectangleTestSettings(t, rectangleRichSettingsPath)} {
 		defaults := exportedRectangleDefaults(t, settings)
 		for key, kind := range rectangleImportableKeys {
-			// systemWideMouseDown is absent when notSet, which TestRectangleExportSystemWideMouseDownTriState checks.
-			if kind != rectOptionalBool || key == "systemWideMouseDown" && defaults[key] == nil {
+			if kind != rectOptionalBool {
 				continue
 			}
 			var got struct {
@@ -243,8 +242,8 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 			if err := json.Unmarshal(encodeRectangleTestMember(t, defaults[key]), &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.Int != 1 && got.Int != 2 {
-				t.Errorf("%s encoded as int %d; optional bools must be 1 or 2", key, got.Int)
+			if got.Int < 0 || got.Int > 2 {
+				t.Errorf("%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
 			}
 		}
 	}
@@ -279,7 +278,7 @@ func TestRectangleExportValueEncoding(t *testing.T) {
 		{"disabled apps empty", rectDisabledApps, []string{}, `{"string":"[]"}`},
 		{"disabled apps sorted", rectDisabledApps, []string{"com.b", "com.a"}, `{"string":"[\"com.a\",\"com.b\"]"}`},
 		{"footprint color", rectFootprintColor, &footprintColor{Red: 0.1, Green: 0.5, Blue: 0.9, Alpha: 1}, `{"string":"{\"red\":0.1,\"green\":0.5,\"blue\":0.9,\"alpha\":1}"}`},
-		{"footprint color unset", rectFootprintColor, (*footprintColor)(nil), `null`},
+		{"footprint color unset", rectFootprintColor, (*footprintColor)(nil), `{}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -537,8 +536,8 @@ func TestRectangleExportFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	for key, member := range defaults {
-		if len(member) != 1 {
-			t.Errorf("defaults.%s has %d members, want exactly one", key, len(member))
+		if len(member) > 1 {
+			t.Errorf("defaults.%s has %d members, want at most one", key, len(member))
 		}
 	}
 	var shortcuts map[string]map[string]json.RawMessage
@@ -986,9 +985,9 @@ func TestRectangleExportFootprint(t *testing.T) {
 		}
 	}
 
-	// An unset color is not written, so Rectangle's black applies.
-	if _, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]; ok {
-		t.Fatal("unset footprintColor was exported")
+	// An unset color is the empty object, as upstream encodes an unset string.
+	if got, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]; !ok || string(got["string"]) != "" || len(got) != 0 {
+		t.Fatalf("unset footprintColor = %v; want {}", got)
 	}
 }
 
@@ -1068,5 +1067,45 @@ func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 	defaults = exportedRectangleDefaults(t, s)
 	if got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"])); got != `{"string":"[]"}` {
 		t.Errorf("empty fullIgnoreBundleIds = %s, want an empty array string", got)
+	}
+}
+
+// TestRectangleExportTodoAndStackBadgeShortcuts checks that the Todo and stack
+// badge shortcuts are exported beside the actions, as upstream does for
+// TodoManager.defaultsKeys and StackBadgeManager.defaultsKeys, and that they
+// import back.
+func TestRectangleExportTodoAndStackBadgeShortcuts(t *testing.T) {
+	s := DefaultSettings()
+	s.StackBadgeToggleShortcut = &Shortcut{Key: "S", Modifiers: []string{"Control", "Option", "Shift"}}
+	s.TodoReflowShortcut = nil
+	doc, _ := exportRectangleTestDoc(t, s)
+	var shortcuts map[string]rectangleExportedShortcut
+	if err := json.Unmarshal(doc["shortcuts"], &shortcuts); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := shortcuts["toggleTodo"], (rectangleExportedShortcut{KeyCode: 11, ModifierFlags: 786432}); got != want {
+		t.Errorf("toggleTodo = %+v; want %+v", got, want)
+	}
+	if got, want := shortcuts["toggleStackBadge"], (rectangleExportedShortcut{KeyCode: 1, ModifierFlags: 786432 | 131072}); got != want {
+		t.Errorf("toggleStackBadge = %+v; want %+v", got, want)
+	}
+	if _, ok := shortcuts["reflowTodo"]; ok {
+		t.Error("unbound reflowTodo was exported")
+	}
+	data, _, err := ExportRectangleConfig(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.TodoToggleShortcut, s.TodoToggleShortcut) || !reflect.DeepEqual(got.StackBadgeToggleShortcut, s.StackBadgeToggleShortcut) {
+		t.Errorf("round trip: toggleTodo %+v, toggleStackBadge %+v", got.TodoToggleShortcut, got.StackBadgeToggleShortcut)
+	}
+	// An absent reflowTodo imports as the default, as in Rectangle where an unbound
+	// key is registered again at its default.
+	if !reflect.DeepEqual(got.TodoReflowShortcut, DefaultSettings().TodoReflowShortcut) {
+		t.Errorf("reflowTodo = %+v; want the default", got.TodoReflowShortcut)
 	}
 }

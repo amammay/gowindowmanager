@@ -130,9 +130,9 @@ func TestRectangleExportSnapAreasFormat(t *testing.T) {
 		t.Fatalf("empty portrait = %s; want %s", got, want)
 	}
 
-	// An unconfigured map is absent from the defaults object.
-	if _, ok := exportedRectangleDefaults(t, DefaultSettings())["landscapeSnapAreas"]; ok {
-		t.Fatal("unconfigured landscape map must not be exported")
+	// An unconfigured map is the empty object, as upstream encodes an unset string.
+	if member, ok := exportedRectangleDefaults(t, DefaultSettings())["landscapeSnapAreas"]; !ok || len(member) != 0 {
+		t.Fatalf("unconfigured landscape map = %v; want {}", member)
 	}
 }
 

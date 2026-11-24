@@ -56,6 +56,17 @@ func ExportRectangleConfig(settings SettingsSnapshot) ([]byte, []ImportNote, err
 		return nil, nil, fmt.Errorf("export Rectangle config: %w", err)
 	}
 	shortcuts, shortcutNotes := exportRectangleShortcuts(valid.Shortcuts)
+	// Upstream exports the Todo and stack badge shortcuts beside the actions
+	// and omits them when unbound.
+	for upstream, s := range map[string]*Shortcut{
+		"toggleTodo":       valid.TodoToggleShortcut,
+		"reflowTodo":       valid.TodoReflowShortcut,
+		"toggleStackBadge": valid.StackBadgeToggleShortcut,
+	} {
+		if s != nil {
+			shortcuts[upstream] = map[string]any{"keyCode": rectangleKeyCode(s.Key), "modifierFlags": rectangleExportFlags(s.Modifiers)}
+		}
+	}
 	notes = append(notes, shortcutNotes...)
 	if valid.ShortcutPreset != shortcutPresetGo {
 		notes = append(notes, ImportNote{importNoteWarning, "shortcutPreset", fmt.Sprintf("preset %q has no Rectangle equivalent; only its resolved shortcut list is exported", valid.ShortcutPreset)})
@@ -255,11 +266,10 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 			return map[string]any{"int": 2}, nil
 		}
 		if v, ok := field.(*bool); ok {
-			// Nil is notSet, which Rectangle stores as 0. Like the other unset values,
-			// it is absent from the document, and the importer reads absence as notSet.
+			// Nil is notSet, which Rectangle exports as 0 and reads back as unset.
 			switch {
 			case v == nil:
-				return nil, nil
+				return map[string]any{"int": 0}, nil
 			case *v:
 				return map[string]any{"int": 1}, nil
 			}
@@ -273,7 +283,7 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 		if v, ok := field.(float64); ok {
 			return map[string]any{"double": rectangleFloat(v)}, nil
 		}
-	case rectInt, rectCycleSizes, rectBlurAppearance:
+	case rectInt, rectCycleSizes, rectBlurAppearance, rectEnhancedUI:
 		if v, ok := field.(int); ok {
 			return map[string]any{"int": v}, nil
 		}
@@ -303,12 +313,15 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 		}
 	case rectNewWindowAction, rectString:
 		if v, ok := field.(string); ok {
+			if v == "" {
+				return map[string]any{}, nil // Rectangle's unset string encodes as {}.
+			}
 			return map[string]any{"string": v}, nil
 		}
 	case rectSnapAreas:
 		if v, ok := field.(map[directional]snapAreaConfig); ok {
 			if v == nil {
-				return nil, nil // Unconfigured: Rectangle stores no value.
+				return map[string]any{}, nil // Unconfigured: Rectangle encodes the unset string as {}.
 			}
 			encoded, err := rectangleSnapAreaJSON(v)
 			if err != nil {
@@ -319,7 +332,7 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 	case rectFootprintColor:
 		if v, ok := field.(*footprintColor); ok {
 			if v == nil {
-				return nil, nil // Unset: Rectangle stores no value, so black applies.
+				return map[string]any{}, nil // Unset: Rectangle encodes the unset string as {}.
 			}
 			encoded, err := rectangleFootprintColorJSON(*v)
 			if err != nil {
@@ -387,10 +400,7 @@ func exportRectangleShortcuts(shortcuts []Shortcut) (map[string]any, []ImportNot
 	var notes []ImportNote
 	for _, s := range shortcuts {
 		flags := rectangleExportFlags(s.Modifiers)
-		keyCode := int(carbonKeys[s.Key])
-		if code, ok := mouseButtonKeyCode(s.Key); ok {
-			keyCode = int(code)
-		}
+		keyCode := rectangleKeyCode(s.Key)
 		for _, action := range shortcutActionList(s) {
 			upstream := rectangleUpstreamName(action)
 			label := "shortcuts." + upstream
@@ -406,6 +416,14 @@ func exportRectangleShortcuts(shortcuts []Shortcut) (map[string]any, []ImportNot
 		}
 	}
 	return out, notes
+}
+
+// rectangleKeyCode returns the macOS virtual keycode of a key name.
+func rectangleKeyCode(key string) int {
+	if code, ok := mouseButtonKeyCode(key); ok {
+		return int(code)
+	}
+	return int(carbonKeys[key])
 }
 
 // rectangleExportFlags returns the NSEvent modifier bits for canonical modifier

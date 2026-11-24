@@ -631,6 +631,10 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		if key == "blurAppearance" {
 			return rectBlurAppearance
 		}
+		// enhancedUI is an IntEnumDefault whose unknown values load as disableEnable.
+		if key == "enhancedUI" {
+			return rectEnhancedUI
+		}
 		return expectedKind(typ)
 	}
 
@@ -785,7 +789,7 @@ func TestRectangleImportNewWindowAction(t *testing.T) {
 		{"multi-window action", `{"string":"tile-all"}`, "", true},
 		{"display transfer", `{"string":"next-display"}`, "", true},
 		{"unknown name", `{"string":"no-such-action"}`, "", true},
-		{"wrong member", `{"int":1}`, "", true},
+		{"wrong member reads as unset, as upstream loads nil", `{"int":1}`, "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -985,5 +989,99 @@ func TestRectangleImportFullIgnoreAndHapticKeys(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[\" com.zeta\"]"}`))
 	if !reflect.DeepEqual(settings.FullIgnoreBundleIds, defaultFullIgnoreBundleIds()) || len(notes) == 0 {
 		t.Fatalf("invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIds, notes)
+	}
+}
+
+// TestRectangleImportAliasAndAppShortcuts checks the shortcut keys that
+// upstream's load reads besides the action names: aliasName values when the
+// action's own name is absent, and the Todo and stack badge defaults keys.
+func TestRectangleImportAliasAndAppShortcuts(t *testing.T) {
+	const ctrlOpt = 786432
+	t.Run("alias stands in for an absent name", func(t *testing.T) {
+		settings, _ := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"leftSide":{"keyCode":123,"modifierFlags":%d},"centerSection":{"keyCode":8,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
+		got := map[string]string{}
+		for _, s := range settings.Shortcuts {
+			got[s.Action] = s.Key
+		}
+		if got["left-half"] != "Left" || got["center-half"] != "C" || len(got) != 2 {
+			t.Fatalf("shortcuts = %+v", settings.Shortcuts)
+		}
+	})
+	t.Run("own name wins over alias", func(t *testing.T) {
+		settings, notes := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"leftHalf":{"keyCode":123,"modifierFlags":%d},"leftSide":{"keyCode":124,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
+		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "Left" {
+			t.Fatalf("shortcuts = %+v", settings.Shortcuts)
+		}
+		if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.leftSide"); !ok {
+			t.Fatalf("notes = %+v", notes)
+		}
+	})
+	t.Run("todo and stack badge", func(t *testing.T) {
+		settings, _ := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"toggleTodo":{"keyCode":1,"modifierFlags":%d},"reflowTodo":{"keyCode":-1,"modifierFlags":0},"toggleStackBadge":{"keyCode":2,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
+		if s := settings.TodoToggleShortcut; s == nil || s.Key != "S" || !reflect.DeepEqual(s.Modifiers, []string{"Control", "Option"}) {
+			t.Fatalf("toggleTodo = %+v", s)
+		}
+		if !reflect.DeepEqual(settings.TodoReflowShortcut, DefaultSettings().TodoReflowShortcut) {
+			t.Fatalf("unbound reflowTodo = %+v; want the default", settings.TodoReflowShortcut)
+		}
+		if s := settings.StackBadgeToggleShortcut; s == nil || s.Key != "D" {
+			t.Fatalf("toggleStackBadge = %+v", s)
+		}
+	})
+	t.Run("conflicts are skipped", func(t *testing.T) {
+		settings, notes := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"leftHalf":{"keyCode":1,"modifierFlags":%d},"toggleTodo":{"keyCode":1,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
+		if !reflect.DeepEqual(settings.TodoToggleShortcut, DefaultSettings().TodoToggleShortcut) {
+			t.Fatalf("toggleTodo = %+v; want the default", settings.TodoToggleShortcut)
+		}
+		if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.toggleTodo"); !ok {
+			t.Fatalf("notes = %+v", notes)
+		}
+	})
+}
+
+// TestRectangleImportSwiftFormatting checks a document laid out as upstream's
+// JSONEncoder writes it with prettyPrinted and sortedKeys: a space before each
+// colon, escaped slashes, float members with a float32 spelling, unknown keys
+// and a JSON-string member.
+func TestRectangleImportSwiftFormatting(t *testing.T) {
+	doc := `{
+  "bundleId" : "com.knollsoft.Rectangle",
+  "defaults" : {
+    "disabledApps" : {
+      "string" : "[\"com.apple.Safari\",\"com.example\\/app\"]"
+    },
+    "footprintAlpha" : {
+      "double" : 0.29999999999999999
+    },
+    "gapSize" : {
+      "float" : 12.5
+    },
+    "futureSetting" : {
+      "int" : 7
+    },
+    "windowSnapping" : {
+      "int" : 2
+    }
+  },
+  "shortcuts" : {
+    "maximize" : {
+      "keyCode" : 36,
+      "modifierFlags" : 786432
+    }
+  },
+  "version" : "99"
+}`
+	settings, notes := importRectangleString(t, doc)
+	if settings.GapSize != 12.5 || settings.WindowSnapping {
+		t.Fatalf("gapSize %v windowSnapping %v", settings.GapSize, settings.WindowSnapping)
+	}
+	if !reflect.DeepEqual(settings.DisabledApps, []string{"com.apple.Safari", "com.example/app"}) {
+		t.Fatalf("disabledApps = %q", settings.DisabledApps)
+	}
+	if _, ok := findRectangleNote(notes, importNoteUnsupported, "defaults.futureSetting"); !ok {
+		t.Fatalf("unknown key must be reported, notes = %+v", notes)
+	}
+	if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "maximize" {
+		t.Fatalf("shortcuts = %+v", settings.Shortcuts)
 	}
 }

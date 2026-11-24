@@ -125,11 +125,7 @@ func TestSystemWideMouseDownRectangleRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.value == nil {
-				if strings.Contains(string(data), `"systemWideMouseDown"`) {
-					t.Fatalf("notSet exported: %s", data)
-				}
-			} else if !strings.Contains(string(data), `"systemWideMouseDown": {`+"\n"+`      "int": `+tc.int+"\n") {
+			if !strings.Contains(string(data), `"systemWideMouseDown": {`+"\n"+`      "int": `+tc.int+"\n") {
 				t.Fatalf("export lacks int %s: %s", tc.int, data)
 			}
 			got, _, err := ImportRectangleConfig(bytes.NewReader(data))
