@@ -25,6 +25,7 @@ type fakeTitleBarNative struct {
 	none          bool
 	tabChanges    []time.Time
 	settles       int
+	resets        int
 }
 
 func (f *fakeTitleBarNative) Start() error {
@@ -68,6 +69,14 @@ func (f *fakeTitleBarNative) TakeTabButtonChange() (time.Time, bool) {
 	at := f.tabChanges[0]
 	f.tabChanges = f.tabChanges[1:]
 	return at, true
+}
+
+func (f *fakeTitleBarNative) TakeSequenceReset() bool {
+	if f.resets == 0 {
+		return false
+	}
+	f.resets--
+	return true
 }
 
 func (f *fakeTitleBarNative) SettleClick() { f.settles++ }
@@ -718,5 +727,28 @@ func TestTitleBarStopClearsPendingDoubleClick(t *testing.T) {
 	}
 	if _, ok := f.ctrl.NextDeadline(); ok {
 		t.Error("NextDeadline reports a pending click after Stop")
+	}
+}
+
+func TestTitleBarSequenceResetForgetsTabButtonPress(t *testing.T) {
+	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
+	f.backend.next = []string{"a"}
+	f.native.pendingDown = []Point{{10, 10}}
+	f.native.hitFunc = func(p Point) (titleBarHit, error) {
+		hit := titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
+		hit.IsTabButton = p.X == 10 && f.native.takesDown == 1 && f.native.hits == 1
+		return hit, nil
+	}
+	f.ctrl.Poll() // the press lands on a tab button
+	if !f.ctrl.tabButtonHit {
+		t.Fatal("tab-button press was not recorded")
+	}
+	// A key press between the clicks ends the sequence, as upstream's does.
+	f.native.resets = 1
+	f.native.pending = []Point{{50, 10}}
+	f.ctrl.Poll()
+	f.settle()
+	if len(f.state.applied) != 1 {
+		t.Errorf("double-click action applied %d times; want 1 after the sequence reset", len(f.state.applied))
 	}
 }

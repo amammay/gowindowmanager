@@ -48,6 +48,10 @@ type titleBarNative interface {
 	// it classifies the element as a tab button of the click's window, within
 	// the double-click interval of that click.
 	TakeTabButtonChange() (time.Time, bool)
+	// TakeSequenceReset reports, once, that a drag, right press or key press
+	// ended the click sequence since the last left press. Upstream's
+	// TitleBarTabButtonPress forgets a tab-button press on those events.
+	TakeSequenceReset() bool
 	// SettleClick closes the native click sequence once a double click has been
 	// decided, so later notifications cannot classify it.
 	SettleClick()
@@ -467,6 +471,10 @@ func (c *titleBarController) Poll() {
 				c.tabButtonTime = c.clock()
 			}
 		}
+	}
+	if c.native.TakeSequenceReset() {
+		c.tabButtonHit = false
+		c.tabButtonTime = time.Time{}
 	}
 	if changedAt, ok := c.native.TakeTabButtonChange(); ok {
 		now := c.clock()
