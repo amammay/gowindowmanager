@@ -557,8 +557,13 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 	if got := menu[len(menu)-1]; got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit rectanglego" {
 		t.Fatalf("the menu does not end with Quit: %+v", got)
 	}
-	if menu[len(menu)-2].Tag != menuTagSeparatorLogin || menu[len(menu)-3].Tag != menuTagLaunchAtLogin || menu[len(menu)-4].Tag != menuTagSeparatorTodo || menu[len(menu)-5].Tag != menuTagReflowTodo {
-		t.Fatal("the fixed Todo and Launch at Login items do not follow the window actions in order")
+	// As upstream: window actions, a separator, the Todo items and their separator,
+	// then Ignore, its separator, Launch at Login and Quit.
+	tail := []int{menuTagUseTodoWindow, menuTagReflowTodo, menuTagSeparatorTodo, menuTagIgnoreApp, menuTagSeparatorIgnore, menuTagLaunchAtLogin, menuTagSeparatorLogin, menuTagQuit}
+	for i, tag := range tail {
+		if got := menu[len(menu)-len(tail)+i].Tag; got != tag {
+			t.Fatalf("fixed item %d from the end has tag %d; want %d", len(tail)-i, got, tag)
+		}
 	}
 
 	r.c.Sync(menuTestSettings())
@@ -793,5 +798,27 @@ func TestMenuBarLaunchAtLoginAgentFailureIsReturnedAfterReload(t *testing.T) {
 	}
 	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagLaunchAtLogin); r.reloads != 1 || item.State != 0 {
 		t.Fatalf("after failed install: reloads=%d item=%+v", r.reloads, item)
+	}
+}
+
+func TestWindowActionMenuItemsCarryUpstreamImages(t *testing.T) {
+	settings := menuTestSettings()
+	settings.ShowAllActionsInMenu = true
+	entries := menuBarEntries(settings)
+	withImage := 0
+	for _, e := range entries {
+		if e.Kind != menuEntryItem || e.Tag < menuTagWindowActionBase || e.Tag >= menuTagSubmenuBase {
+			if e.Image != "" {
+				t.Fatalf("fixed item %d has an image %q", e.Tag, e.Image)
+			}
+			continue
+		}
+		if e.Image == "" || len(menuImageData(e.Image)) == 0 {
+			t.Fatalf("action item %q (tag %d) has no embedded image %q", e.Title, e.Tag, e.Image)
+		}
+		withImage++
+	}
+	if withImage == 0 {
+		t.Fatal("no action item has an image")
 	}
 }

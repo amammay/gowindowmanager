@@ -3644,6 +3644,13 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 item.target = statusTarget;
                 item.hidden = e->hidden;
                 item.enabled = !e->disabled;
+                if (e->image && e->imageLen > 0) {
+                    // Upstream draws the template image at 18x12.
+                    NSImage *image = [[[NSImage alloc] initWithData:[NSData dataWithBytes:e->image length:e->imageLen]] autorelease];
+                    image.size = NSMakeSize(18, 12);
+                    image.template = YES;
+                    item.image = image;
+                }
                 NSString *key = e->keyEquivalent ? [NSString stringWithUTF8String:e->keyEquivalent] : @"";
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];

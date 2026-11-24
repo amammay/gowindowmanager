@@ -685,6 +685,13 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 		title := C.CString(e.Title)
 		key := C.CString(e.KeyEquivalent)
 		allocated = append(allocated, unsafe.Pointer(title), unsafe.Pointer(key))
+		var image unsafe.Pointer
+		var imageLen C.int
+		if data := menuImageData(e.Image); len(data) > 0 {
+			image = C.CBytes(data)
+			imageLen = C.int(len(data))
+			allocated = append(allocated, image)
+		}
 		cEntries[i] = C.RGMenuEntry{
 			kind:          C.int(e.Kind),
 			tag:           C.int(e.Tag),
@@ -693,6 +700,8 @@ func (darwinMenuBar) SetMenu(entries []menuEntry) {
 			disabled:      C.bool(e.Disabled),
 			keyEquivalent: key,
 			modifierMask:  C.ulonglong(e.ModifierMask),
+			image:         image,
+			imageLen:      imageLen,
 		}
 	}
 	C.rg_status_set_menu(&cEntries[0], C.int(len(cEntries)))
