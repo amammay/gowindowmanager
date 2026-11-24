@@ -491,6 +491,17 @@ static bool eligibleWindow(AXUIElementRef window, NSRect *frame) {
     return readRect(window, frame) && frame->size.width > 0 && frame->size.height > 0;
 }
 
+// unfilteredWindow is the reverse-all candidate test. Upstream's ReverseAllManager
+// mirrors every window of the on-screen applications and applies none of the
+// eligibility checks (role, minimized, system dialog, hidden application). Two
+// deliberate differences are kept: a full-screen window is left out, as in
+// eligibleWindow, and so is a window without a readable positive frame.
+static bool unfilteredWindow(AXUIElementRef window, NSRect *frame) {
+    bool flag = false;
+    if (axBoolValue(window, CFSTR("AXFullScreen"), &flag) && flag) return false;
+    return readRect(window, frame) && frame->size.width > 0 && frame->size.height > 0;
+}
+
 // applicationHidden reports whether the application's AXHidden attribute is true.
 // Upstream reads this from the application element. If the read fails, the
 // application is treated as not hidden.
@@ -507,14 +518,14 @@ static bool applicationHidden(int processID) {
 // to the growing record array. A hidden application contributes no windows. It
 // returns false when the array cannot grow; the records already appended remain
 // owned by the caller.
-static bool appendEligibleWindows(CFArrayRef elements, int processID, RGWindowInfo **windows, size_t *count, size_t *capacity) {
-    if (applicationHidden(processID)) return true;
+static bool appendEligibleWindows(CFArrayRef elements, int processID, bool unfiltered, RGWindowInfo **windows, size_t *count, size_t *capacity) {
+    if (!unfiltered && applicationHidden(processID)) return true;
     CFIndex elementCount = CFArrayGetCount(elements);
     for (CFIndex i = 0; i < elementCount; i++) {
         AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
         if (!window || CFGetTypeID(window) != AXUIElementGetTypeID()) continue;
         NSRect frame;
-        if (!eligibleWindow(window, &frame)) continue;
+        if (!(unfiltered ? unfilteredWindow(window, &frame) : eligibleWindow(window, &frame))) continue;
         if (*count == *capacity) {
             size_t next = *capacity ? *capacity * 2 : 8;
             if (next > SIZE_MAX / sizeof(RGWindowInfo) || next > INT_MAX) return false;
@@ -551,7 +562,7 @@ int rg_app_windows_open(int processID, RGWindowInfo **outWindows, int *outCount,
         CFArrayRef elements = (CFArrayRef)rawWindows;
         RGWindowInfo *windows = NULL;
         size_t count = 0, capacity = 0;
-        bool ok = appendEligibleWindows(elements, processID, &windows, &count, &capacity);
+        bool ok = appendEligibleWindows(elements, processID, false, &windows, &count, &capacity);
         CFRelease(elements); CFRelease(app);
         if (!ok) {
             releaseWindowRecords(windows, count);
@@ -595,7 +606,7 @@ static NSArray<NSNumber *> *rgOnScreenWindowOwnerPIDs(void) {
     return pids;
 }
 
-int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int errlen) {
+int rg_all_windows_open(bool unfiltered, RGWindowInfo **outWindows, int *outCount, char *err, int errlen) {
     @autoreleasepool {
         if (!outWindows || !outCount) { seterr(err, errlen, "invalid window enumeration request"); return -1; }
         *outWindows = NULL; *outCount = 0;
@@ -609,7 +620,7 @@ int rg_all_windows_open(RGWindowInfo **outWindows, int *outCount, char *err, int
             bool listed = appEl && readValue(appEl, kAXWindowsAttribute, &rawWindows) && CFGetTypeID(rawWindows) == CFArrayGetTypeID();
             if (appEl) CFRelease(appEl);
             if (!listed) { if (rawWindows) CFRelease(rawWindows); continue; }
-            bool ok = appendEligibleWindows((CFArrayRef)rawWindows, (int)pid, &windows, &count, &capacity);
+            bool ok = appendEligibleWindows((CFArrayRef)rawWindows, (int)pid, unfiltered, &windows, &count, &capacity);
             CFRelease(rawWindows);
             if (!ok) {
                 releaseWindowRecords(windows, count);

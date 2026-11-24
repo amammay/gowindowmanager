@@ -259,6 +259,9 @@ type fakeWindow struct {
 	allWindows         []historyWindow
 	allWindowsErr      error
 	allWindowsCalls    int
+	// unfilteredWindows, when non-nil, is what reverse-all enumerates.
+	unfilteredWindows []historyWindow
+	unfilteredCalls   int
 }
 
 func (w *fakeWindow) Frame() Rect                 { return w.snapshot }
@@ -269,6 +272,13 @@ func (w *fakeWindow) ApplicationWindows() ([]historyWindow, error) {
 }
 func (w *fakeWindow) AllWindows() ([]historyWindow, error) {
 	w.allWindowsCalls++
+	return w.allWindows, w.allWindowsErr
+}
+func (w *fakeWindow) AllWindowsUnfiltered() ([]historyWindow, error) {
+	w.unfilteredCalls++
+	if w.unfilteredWindows != nil {
+		return w.unfilteredWindows, w.allWindowsErr
+	}
 	return w.allWindows, w.allWindowsErr
 }
 func (w *fakeWindow) Apply(r Rect) error {

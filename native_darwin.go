@@ -199,11 +199,19 @@ func (w *focusedWindow) ApplicationWindows() ([]historyWindow, error) {
 // getAllWindowElements does. The result is stably sorted by process ID descending so that each application's
 // Accessibility order is kept. Applications whose window lists are unavailable
 // are skipped by the native enumeration.
-func (w *focusedWindow) AllWindows() ([]historyWindow, error) {
+func (w *focusedWindow) AllWindows() ([]historyWindow, error) { return w.allWindows(false) }
+
+// AllWindowsUnfiltered is AllWindows without the eligibility checks, as upstream's
+// reverse-all uses: minimized windows, windows of hidden applications, system
+// dialogs and non-AXWindow elements are included. Full-screen windows and windows
+// without a readable positive frame stay out.
+func (w *focusedWindow) AllWindowsUnfiltered() ([]historyWindow, error) { return w.allWindows(true) }
+
+func (w *focusedWindow) allWindows(unfiltered bool) ([]historyWindow, error) {
 	var records *C.RGWindowInfo
 	var count C.int
 	var buf [512]C.char
-	if C.rg_all_windows_open(&records, &count, &buf[0], C.int(len(buf))) != 0 {
+	if C.rg_all_windows_open(C.bool(unfiltered), &records, &count, &buf[0], C.int(len(buf))) != 0 {
 		return nil, fmt.Errorf("%s", C.GoString(&buf[0]))
 	}
 	defer C.rg_app_windows_records_free(records)
