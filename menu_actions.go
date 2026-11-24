@@ -9,8 +9,8 @@ import (
 // The status menu lists the window actions that upstream lists, in upstream's
 // order, grouped into submenus as upstream groups them. The tables below are the
 // menu fields of WindowAction.active at commit 875182d, and each row maps to a
-// project action through rectangleActionFor. Upstream item images and the Mission
-// Control and drag-snapping interplay are not ported. The titles are localized with
+// project action through rectangleActionFor. Item images are in menu_images.go. The Mission
+// Control and drag-snapping interplay is not ported. The titles are localized with
 // localize (localize.go).
 //
 // The tree is pure: buildWindowActionMenu returns it for the two menu settings, and
@@ -272,6 +272,7 @@ type windowMenuNode struct {
 	action string
 	tag    int
 	title  string
+	image  string
 	hidden bool
 	items  []windowMenuNode
 }
@@ -294,7 +295,7 @@ func buildWindowActionMenu(showAdditional, showAllActions bool) []windowMenuNode
 	var categories []*categoryMenu
 	for _, item := range items {
 		row := item.row
-		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: localize(row.display)}
+		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: localize(row.display), image: windowMenuImageNames[row.upstream]}
 		if !showAllActions && row.category != "" {
 			if !(windowMenuSubmenuOnlyWhenAdditional[row.category] && !showAdditional) {
 				if len(top) != 0 && row.firstInGroup {
@@ -349,6 +350,7 @@ type menuEntry struct {
 	Kind          menuEntryKind
 	Tag           int
 	Title         string
+	Image         string
 	Hidden        bool
 	Disabled      bool
 	KeyEquivalent string
@@ -366,7 +368,7 @@ func flattenWindowActionMenu(nodes []windowMenuNode, keys map[string]menuKeyEqui
 		for _, n := range list {
 			switch n.kind {
 			case windowMenuNodeItem:
-				e := menuEntry{Kind: menuEntryItem, Tag: n.tag, Title: n.title}
+				e := menuEntry{Kind: menuEntryItem, Tag: n.tag, Title: n.title, Image: n.image}
 				if k, ok := keys[n.action]; ok {
 					e.KeyEquivalent, e.ModifierMask = k.key, k.mask
 				}

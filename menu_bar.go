@@ -347,15 +347,17 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 	tree := buildWindowActionMenu(settings.ShowAdditionalSizesInMenu, settings.ShowAllActionsInMenu)
 	entries := flattenWindowActionMenu(tree, windowActionKeyEquivalents(settings.Shortcuts))
 	return append(entries,
-		// The Ignore and Use as Todo App titles are templates: the native menu replaces
+		// The Todo items come first and the Ignore item follows them, as in upstream,
+		// whose storyboard items trail the dynamically inserted ones. The Ignore and
+		// Use as Todo App titles are templates: the native menu replaces
 		// frontmost.app with the application's name when the menu opens.
-		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize("Ignore frontmost.app")},
-		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: localize("Enable Todo Mode")},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: localize("Use frontmost.app as Todo App")},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: localize("Use as Todo Window")},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: localize("Reflow Todo")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize("Ignore frontmost.app")},
+		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
 		// Launch at Login has no catalog entry (upstream's is "Launch on login"), so it
 		// stays English.
 		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},

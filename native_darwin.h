@@ -383,6 +383,9 @@ typedef struct {
     bool disabled;
     const char *keyEquivalent;
     unsigned long long modifierMask;
+    // image is PNG data of imageLen bytes, or NULL for an item without an image.
+    const void *image;
+    int imageLen;
 } RGMenuEntry;
 // RGMenuPresentationItem is one fixed root item as the opened menu shows it. state
 // is -1 to keep the item's check state, 0 for off and 1 for on. title and bundleID
