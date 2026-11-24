@@ -792,6 +792,19 @@ frontmost_pid() {
 	osascript -e 'tell application "System Events" to unix id of first application process whose frontmost is true' 2>/dev/null || true
 }
 
+# bring_pid_forward PID: asks System Events to make PID frontmost. An app that holds
+# focus (such as the one running this script) can refuse a direct hand-off, so after a
+# failed attempt Finder is made frontmost first; that moves no windows, and the
+# caller still checks the frontmost pid before running any command.
+bring_pid_forward() {
+	osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $1) to true" >/dev/null 2>&1 || true
+	sleep 0.2
+	[[ "$(frontmost_pid)" == "$1" ]] && return 0
+	osascript -e 'tell application "System Events" to set frontmost of process "Finder" to true' >/dev/null 2>&1 || true
+	sleep 0.2
+	osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $1) to true" >/dev/null 2>&1 || true
+}
+
 # settled_frame WINDOW: the frame once two reads 0.1 s apart agree, else the last read.
 settled_frame() {
 	local i prev="" cur=""
@@ -835,11 +848,11 @@ fixed_subcase() {
 	# macOS 14+ refuses self-activation from an unbundled process, so the helper is
 	# brought forward through System Events by its pid, as the TextEdit window is.
 	front=""
-	for ((i = 0; i < 30; i++)); do
+	for ((i = 0; i < 60; i++)); do
 		front="$(frontmost_pid)"
 		[[ "$front" == "$hpid" ]] && break
 		if ((i % 5 == 0)); then
-			osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $hpid) to true" >/dev/null 2>&1 || true
+			bring_pid_forward "$hpid"
 		fi
 		sleep 0.1
 	done
@@ -955,11 +968,11 @@ launch_helper() {
 	IFS="$TAB" read -r HCUR_WIN hreport <"$out_file" || true
 	OWN_WINDOWS+=("$HCUR_WIN")
 	detail "$label: helper pid $HCUR_PID (reported ${hreport:-?}), window number $HCUR_WIN, mode $mode, initial ${w}x${h}"
-	for ((i = 0; i < 30; i++)); do
+	for ((i = 0; i < 60; i++)); do
 		front="$(frontmost_pid)"
 		[[ "$front" == "$HCUR_PID" ]] && break
 		if ((i % 5 == 0)); then
-			osascript -e "tell application \"System Events\" to set frontmost of (first application process whose unix id is $HCUR_PID) to true" >/dev/null 2>&1 || true
+			bring_pid_forward "$HCUR_PID"
 		fi
 		sleep 0.1
 	done
