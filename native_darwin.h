@@ -49,7 +49,9 @@ int rg_app_windows_open(int process_id, RGWindowInfo **windows, int *count, char
 // Accessibility order.
 // An application whose window list is unavailable is skipped. Returns -1 only
 // when Accessibility is not trusted or memory cannot be allocated.
-int rg_all_windows_open(RGWindowInfo **windows, int *count, char *err, int errlen);
+// With unfiltered true, the eligibility checks are skipped (reverse-all, as upstream),
+// except that full-screen windows and windows without a readable positive frame stay out.
+int rg_all_windows_open(bool unfiltered, RGWindowInfo **windows, int *count, char *err, int errlen);
 // Todo window lookup. rg_running_app_pid writes the process identifier of the
 // first running application with the bundle identifier. It returns 1 when one is
 // running, 0 when none is, and -1 when the identifier cannot be read.

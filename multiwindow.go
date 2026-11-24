@@ -17,6 +17,15 @@ type allWindowsProvider interface {
 	AllWindows() ([]historyWindow, error)
 }
 
+// unfilteredWindowsProvider enumerates the windows of the same applications as
+// allWindowsProvider without the eligibility checks. Upstream's reverse-all applies
+// none (no role, minimized, system-dialog or hidden-application test), so it
+// mirrors minimized and hidden-application windows as well. Full-screen windows
+// and windows without a readable frame stay out, as a deliberate difference.
+type unfilteredWindowsProvider interface {
+	AllWindowsUnfiltered() ([]historyWindow, error)
+}
+
 // frontBringableWindow is implemented by windows that can be brought to the front
 // as upstream's bringToFront does: set as their application's main window, and the
 // application activated when it is not already active. Both cascades bring each
@@ -172,7 +181,13 @@ func performAllWindowsMultiWindowExcluding(action string, disabledApps []string,
 		return err
 	}
 	defer ctx.focused.Close()
-	windows, err := ctx.provider.AllWindows()
+	enumerate := ctx.provider.AllWindows
+	if action == "reverse-all" {
+		if p, ok := ctx.focused.(unfilteredWindowsProvider); ok {
+			enumerate = p.AllWindowsUnfiltered
+		}
+	}
+	windows, err := enumerate()
 	if err != nil {
 		closeHistoryWindows(windows)
 		return err

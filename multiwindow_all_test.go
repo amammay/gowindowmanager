@@ -324,8 +324,8 @@ func TestReverseAllMirrorsOnlyFocusedDisplayKeepsSizesAndDoesNotRaise(t *testing
 	if sb1.applyCalls != 0 || sb1.closed != 1 {
 		t.Errorf("window on other display: applies=%d closed=%d", sb1.applyCalls, sb1.closed)
 	}
-	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
-		t.Errorf("enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 0 || focus.enumerationCalls != 0 {
+		t.Errorf("enumeration unfiltered=%d all=%d active=%d", focus.unfilteredCalls, focus.allWindowsCalls, focus.enumerationCalls)
 	}
 	for _, entry := range log {
 		if strings.HasPrefix(entry, "bring:") {
@@ -418,5 +418,44 @@ func TestTileAndReverseNeverBringWindowsToFront(t *testing.T) {
 		if len(log) != 2 {
 			t.Errorf("%s operation log %v; want two applies only", action, log)
 		}
+	}
+}
+
+// Upstream's reverse-all applies no eligibility filter, so it mirrors windows
+// the eligible set leaves out (minimized, hidden application, system dialog). It
+// still obeys the display filter and the candidate exclusion.
+func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
+	focus, displays := allWindowsFixture(t)
+	eligible := fakeState("eligible", Rect{0, 0, 50, 50})
+	minimized := fakeState("minimized", Rect{20, 10, 50, 50})
+	todo := fakeState("todo", Rect{30, 10, 50, 50})
+	elsewhere := fakeState("elsewhere", Rect{250, 10, 50, 50})
+	wrap := func(s *fakeWindowState) historyWindow { return &fakeWindow{state: s, snapshot: s.frame} }
+	focus.allWindows = []historyWindow{wrap(eligible)}
+	focus.unfilteredWindows = []historyWindow{wrap(eligible), wrap(minimized), wrap(todo), wrap(elsewhere)}
+	exclude := func(w historyWindow) bool { return w.(*fakeWindow).state == todo }
+	get := func() ([]Display, int, error) { return displays, 0, nil }
+	open := func() (historyWindow, error) { return focus, nil }
+	err := performMultiWindowActionExcluding("reverse-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, exclude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 0 {
+		t.Fatalf("reverse-all enumeration unfiltered=%d all=%d", focus.unfilteredCalls, focus.allWindowsCalls)
+	}
+	if got := minimized.applied; len(got) != 1 || got[0] != (Rect{130, 10, 50, 50}) {
+		t.Errorf("minimized window applied %+v; want one mirrored frame", got)
+	}
+	if eligible.applyCalls != 1 || todo.applyCalls != 0 || elsewhere.applyCalls != 0 {
+		t.Errorf("applies eligible=%d todo=%d elsewhere=%d", eligible.applyCalls, todo.applyCalls, elsewhere.applyCalls)
+	}
+	if todo.closed != 1 {
+		t.Errorf("excluded window closed %d times; want 1", todo.closed)
+	}
+	if err := performMultiWindowActionExcluding("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 1 || minimized.applyCalls != 1 {
+		t.Errorf("tile-all must use the eligible set: unfiltered=%d all=%d minimizedApplies=%d", focus.unfilteredCalls, focus.allWindowsCalls, minimized.applyCalls)
 	}
 }

@@ -64,6 +64,9 @@ func (*focusedWindow) ApplicationWindows() ([]historyWindow, error) {
 func (*focusedWindow) AllWindows() ([]historyWindow, error) {
 	return nil, errors.New("multi-window operations require macOS with cgo enabled")
 }
+func (*focusedWindow) AllWindowsUnfiltered() ([]historyWindow, error) {
+	return nil, errors.New("multi-window operations require macOS with cgo enabled")
+}
 func (w *focusedWindow) Frame() Rect           { return w.frame }
 func (w *focusedWindow) Apply(r Rect) error    { return w.apply(r) }
 func (*focusedWindow) Same(historyWindow) bool { return false }
