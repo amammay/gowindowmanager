@@ -86,6 +86,10 @@ func shortcutPresetShortcuts(name string) ([]Shortcut, error) {
 			{Key: "F", Modifiers: []string{"Control", "Option"}, Action: "center-third"},
 			{Key: "T", Modifiers: []string{"Control", "Option"}, Action: "last-two-thirds"},
 			{Key: "G", Modifiers: []string{"Control", "Option"}, Action: "last-third"},
+			// Upstream binds centerTwoThirds only when installVersion > 94. This
+			// port has no install marker and is a fresh install of a current
+			// build, so the condition always holds.
+			{Key: "R", Modifiers: []string{"Control", "Option"}, Action: "center-two-thirds"},
 		}
 	default:
 		return nil, fmt.Errorf("unsupported shortcutPreset %q (supported: go, spectacle, rectangle-recommended)", name)
