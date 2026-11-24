@@ -1524,7 +1524,15 @@ calc_expected() {
 			else if (a == "top-vertical-third") r = sprintf("%f %f %f %f", X, Y, W, th)
 			else if (a == "middle-center-ninth") r = sprintf("%f %f %f %f", X + tw, Y + H - 2 * th, tw, th)
 			else if (a == "bottom-left-ninth") r = sprintf("%f %f %f %f", X, Y + H - th, tw, th)
-			else if (a == "maximize") r = sprintf("%f %f %f %f", X, Y, W, H)
+			else if (a == "top-left-third" || a == "top-right-third") {
+				# Landscape only: width floor(2W/3), height floor(H/2); the top edge sits H/2-floor(H/2) below the visible top.
+				cx = (a == "top-left-third") ? X : X + W / 3
+				r = sprintf("%f %f %f %f", cx, Y + H / 2 - int(H / 2), int(2 * W / 3), int(H / 2))
+			} else if (a == "specified") {
+				# Default 1680 x 1050 (no --config): width capped to the frame, height not, centered.
+				sw = (W < 1680) ? W : 1680
+				r = sprintf("%f %f %f %f", round((W - sw) / 2) + X, Y + H - round((H - 1050) / 2) - 1050, sw, 1050)
+			} else if (a == "maximize") r = sprintf("%f %f %f %f", X, Y, W, H)
 			else if (a == "almost-maximize") {
 				aw = round(W * 0.9); ah = round(H * 0.9)
 				r = sprintf("%f %f %f %f", round((W - aw) / 2) + X, Y + H - round((H - ah) / 2) - ah, aw, ah)
@@ -1538,7 +1546,7 @@ calc_expected() {
 
 # Case 14: calculation one-shots on one helper window, reset to its start frame each time.
 case_calculations() {
-	begin_case 14 "calculation one-shots (thirds, ninths, almost-maximize, maximize, center-prominently) on one helper window"
+	begin_case 14 "calculation one-shots (thirds, corner thirds, ninths, almost-maximize, maximize, center-prominently, specified) on one helper window"
 	if ! launch_multi 14 1 "$START_X" "$START_Y" "$START_W" "$START_H"; then
 		mark BLOCKED "$REASON"
 		end_case
@@ -1546,7 +1554,20 @@ case_calculations() {
 	fi
 	local hpid="$HCUR_PID" num="${MULTI_WINS[0]}" action exp obs
 	detail "14: visible frame $VX $VY $VW $VH; the window is reset to $START_FRAME before each action"
-	for action in first-third center-third last-third first-two-thirds top-vertical-third middle-center-ninth bottom-left-ninth almost-maximize maximize center-prominently; do
+	local actions="first-third center-third last-third first-two-thirds top-vertical-third middle-center-ninth bottom-left-ninth almost-maximize maximize center-prominently"
+	# Corner thirds are orientation aware (portrait differs from upstream on purpose) and specified's default
+	# height is 1050, so each runs only where its expected frame is known to fit.
+	if awk -v W="$VW" -v H="$VH" 'BEGIN { exit !(W > H) }'; then
+		actions="$actions top-left-third top-right-third"
+	else
+		detail "14: visible frame is not landscape; top-left-third and top-right-third not run"
+	fi
+	if awk -v H="$VH" 'BEGIN { exit !(H >= 1050) }'; then
+		actions="$actions specified"
+	else
+		detail "14: visible height $VH is under 1050; specified not run"
+	fi
+	for action in $actions; do
 		reset_window "$hpid" 1 "$START_X" "$START_Y" "$START_W" "$START_H"
 		exp="$(calc_expected "$action" "$START_W" "$START_H")"
 		sleep 0.2
