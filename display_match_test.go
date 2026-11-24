@@ -440,8 +440,8 @@ func TestCenterOnFitsExceedsAndRounds(t *testing.T) {
 		{"fits", Rect{0, 0, 100, 100}, dest, Rect{100, 50, 100, 100}},
 		{"exceeds one axis", Rect{0, 0, 400, 100}, dest, Rect{0, 50, 300, 100}},
 		{"exceeds both is destination", Rect{0, 0, 500, 500}, Rect{10, 20, 300, 200}, Rect{10, 20, 300, 200}},
-		{"odd difference rounds half up", Rect{0, 0, 101, 101}, dest, Rect{100, 50, 101, 101}},
-		{"odd difference rounds up on dest", Rect{0, 0, 100, 100}, Rect{0, 0, 301, 301}, Rect{101, 101, 100, 100}},
+		{"odd vertical difference rounds toward the bottom edge as upstream", Rect{0, 0, 101, 101}, dest, Rect{100, 49, 101, 101}},
+		{"odd difference rounds up on x, down on y", Rect{0, 0, 100, 100}, Rect{0, 0, 301, 301}, Rect{101, 100, 100, 100}},
 		{"non-zero origins", Rect{5, 5, 100, 100}, Rect{1000, -200, 300, 200}, Rect{1100, -150, 100, 100}},
 	}
 	for _, tc := range cases {

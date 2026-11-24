@@ -1271,7 +1271,7 @@ func TestSpecifiedUsesConfiguredSizeAndRestores(t *testing.T) {
 	if err := s.Perform("specified"); err != nil {
 		t.Fatal(err)
 	}
-	if want := (Rect{360, 153, 1200, 800}); a.frame != want {
+	if want := (Rect{360, 152, 1200, 800}); a.frame != want {
 		t.Fatalf("configured specified frame = %+v; want %+v", a.frame, want)
 	}
 	if err := s.Perform("restore"); err != nil {
@@ -1294,7 +1294,7 @@ func TestSpecifiedZeroSessionUsesDefaults(t *testing.T) {
 	if err := s.Perform("specified"); err != nil {
 		t.Fatal(err)
 	}
-	if want := (Rect{120, 28, 1680, 1050}); a.frame != want {
+	if want := (Rect{120, 27, 1680, 1050}); a.frame != want {
 		t.Fatalf("default specified frame = %+v; want %+v", a.frame, want)
 	}
 }
@@ -1359,7 +1359,7 @@ func TestAlmostMaximizeZeroSessionUsesDefaults(t *testing.T) {
 	if err := s.Perform("almost-maximize"); err != nil {
 		t.Fatal(err)
 	}
-	if want := (Rect{96, 78, 1728, 950}); a.frame != want {
+	if want := (Rect{96, 77, 1728, 950}); a.frame != want {
 		t.Fatalf("default almost-maximize frame = %+v; want %+v", a.frame, want)
 	}
 }
