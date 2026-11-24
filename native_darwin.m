@@ -896,9 +896,11 @@ static int rgStackRaise(int pid, uint32_t windowID, bool activateAlways, const i
         if (!axBoolValue(target, kAXMainAttribute, &isMain) || !isMain) {
             AXUIElementSetAttributeValue(target, kAXMainAttribute, kCFBooleanTrue);
         }
-        AXError raised = AXUIElementPerformAction(target, kAXRaiseAction);
+        // Upstream ignores whether the app accepted the raise and still activates.
+        // (Its badge focus only sets the window main and activates; the extra raise
+        // here is harmless and keeps the window forward without a live check.)
+        AXUIElementPerformAction(target, kAXRaiseAction);
         CFRelease(target);
-        if (raised != kAXErrorSuccess) { if (errlen > 0) snprintf(err, errlen, "window raise failed (AX error %d)", (int)raised); return -1; }
         // Upstream activates the application only when the user is still one of the
         // cycle's applications, so a walk does not pull a newly focused app forward.
         pid_t frontmost = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
