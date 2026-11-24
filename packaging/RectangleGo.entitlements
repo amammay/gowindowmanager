@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the hardened-runtime Developer ID build. The dict is
+  deliberately empty:
+    - Accessibility (AXUIElement) is a TCC permission the user grants in System
+      Settings, not an entitlement.
+    - SMAppService login items need no entitlement for a non-sandboxed app.
+    - The app only receives Apple events (rectanglego:// URLs); sending them to
+      other apps would need com.apple.security.automation.apple-events plus
+      NSAppleEventsUsageDescription, which it does not do.
+    - Go's cgo binary has no JIT or unsigned executable memory, so none of the
+      com.apple.security.cs.* exceptions are needed.
+  Add a key here only together with the code that needs it.
+-->
+<plist version="1.0">
+<dict/>
+</plist>
