@@ -35,8 +35,48 @@ Details, safety rules and the case list are in [docs/native-validation.md](nativ
 - Architectures: the universal bundle must contain both `arm64` and `x86_64`. The release check and the workflow both verify this with `lipo -archs`.
 - Minimum macOS: `LSMinimumSystemVersion` in `Info.plist` must match the value in the README's [Optional app bundle](../README.md#optional-app-bundle) section (currently 13.0).
 - License notices: `Contents/Resources/LICENSE` and `Contents/Resources/THIRD_PARTY_NOTICES.md` must be byte-identical to `RECTANGLE-LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
-- Signing: the bundle is signed ad hoc with `--adhoc-sign` (`codesign --sign -`). Developer ID signing and notarization are **not implemented**, and neither is an update channel. Both are tracked in [issue #20](https://github.com/amammay/gowindowmanager/issues/20). Signing credentials stay outside source control; never commit them or put them in workflow files.
-- Build the bundle with `scripts/build_app.sh --arch universal --adhoc-sign --out dist`, or run the manual [app bundle workflow](../.github/workflows/app-bundle.yml) (`workflow_dispatch`). The workflow builds, lints the plist, checks architectures and the signature, runs `rectanglego version`, and uploads the zipped bundle as an artifact.
+- Signing: without credentials the bundle is signed ad hoc (`codesign --sign -`). Developer ID signing and notarization are implemented in `scripts/package_release.sh` and switch on by environment variable (see [Release packaging](#release-packaging)); an update channel is not implemented. Both are tracked in [issue #20](https://github.com/amammay/gowindowmanager/issues/20). Signing credentials stay outside source control; never commit them or put them in workflow files.
+- The manual [app bundle workflow](../.github/workflows/app-bundle.yml) (`workflow_dispatch`) builds, lints the plist, checks architectures and the signature and uploads a zipped bundle. The full pipeline is [release.yml](../.github/workflows/release.yml).
+
+## Release packaging
+
+Version: the single source of truth is the git tag `vX.Y.Z` (no VERSION file to drift from the tag). `build_app.sh` injects it into the binary (`rectanglego version`) and `CFBundleShortVersionString`/`CFBundleVersion`. Untagged builds report `git describe` (for example `1.2.0-3-gabc1234`) and use its numeric part in the plist.
+
+```sh
+git tag v1.2.0                      # on a clean, checked-out release commit
+scripts/package_release.sh --upstream /tmp/rectangle-upstream --release
+```
+
+This runs `release_check.sh`, builds the universal (arm64 + x86_64, `lipo`) app, signs it, and writes `dist/RectangleGo-<version>.zip` (`ditto`), `dist/RectangleGo-<version>.dmg` (`hdiutil`, with an `Applications` symlink) and `dist/SHA256SUMS`. Without `--release` any commit can be packaged as a snapshot. Every step fails the script with a message.
+
+**Developer ID signing and notarization.** Both are off until you set these; the script never stores or requests credentials:
+
+| Variable | Needs from you |
+| --- | --- |
+| `RG_SIGN_IDENTITY` | A *Developer ID Application* certificate (Apple Developer Program) installed in your keychain, for example `Developer ID Application: Name (TEAMID)`. Signs with the hardened runtime, a secure timestamp and `packaging/RectangleGo.entitlements`. |
+| `RG_NOTARY_PROFILE` | A notarytool keychain profile, created once with `xcrun notarytool store-credentials <name> --apple-id ... --team-id ... --password <app-specific password>`. Requires `RG_SIGN_IDENTITY`. The app and the dmg are submitted with `--wait` and stapled. |
+| `RG_KEYCHAIN` | Optional keychain path (CI). |
+
+```sh
+RG_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" RG_NOTARY_PROFILE=rectanglego \
+  scripts/package_release.sh --upstream /tmp/rectangle-upstream --release
+```
+
+The entitlements file is empty on purpose: Accessibility is a TCC grant, `SMAppService` login items need no entitlement for an unsandboxed app, the app only receives Apple events and the Go binary needs no JIT exceptions.
+
+**Verify** a signed and notarized result (mount the dmg read-only, or unzip the zip, and check the app):
+
+```sh
+codesign --verify --deep --strict --verbose=2 RectangleGo.app
+codesign -dv --verbose=4 RectangleGo.app 2>&1 | grep -E 'Authority|flags|Timestamp'   # flags include runtime
+spctl -a -vv RectangleGo.app            # accepted, source=Notarized Developer ID
+xcrun stapler validate RectangleGo.app  # also run it on the .dmg
+shasum -a 256 -c SHA256SUMS
+```
+
+An ad hoc build shows `Signature=adhoc` and `spctl` rejects it; that is expected. Changing the signing identity changes the app's code identity, so macOS asks again for the Accessibility permission when moving from an ad hoc to a Developer ID build.
+
+**CI.** `release.yml` runs the same script on `macos-latest` for a manual dispatch or a `vX.Y.Z` tag push, uploads the artifacts and, for tags, creates a draft GitHub release. Optional repository secrets (documented in the workflow header) enable signing; without them it produces ad hoc artifacts. It does not run while the repository's Actions billing is broken; use the script locally.
 
 ## 5. Before tagging
 
