@@ -258,7 +258,7 @@ func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
 	ffAssertCloses(t, b, []int{1, 1})
 }
 
-func TestFFConstrainedFirstPlacementIsNotTrackedAndClosesHandleOnce(t *testing.T) {
+func TestFFConstrainedFirstPlacementTracksRestoreFrame(t *testing.T) {
 	orig := Rect{10, 10, 300, 200}
 	constrained := Rect{0, 0, 640, 800}
 	w := ffWin("a", orig)
@@ -272,12 +272,18 @@ func TestFFConstrainedFirstPlacementIsNotTrackedAndClosesHandleOnce(t *testing.T
 	if w.frame != constrained {
 		t.Fatalf("constrained window frame=%+v want %+v", w.frame, constrained)
 	}
-	if len(s.states) != 0 {
-		t.Fatalf("constrained first placement tracked %d windows", len(s.states))
+	// Upstream records the restore frame before the write, so restore works.
+	if len(s.states) != 1 {
+		t.Fatalf("constrained first placement tracked %d windows, want 1", len(s.states))
 	}
-	ffAssertCloses(t, b, []int{1})
-	ffRestoreUnavailable(t, s.Perform("restore"))
-	ffAssertCloses(t, b, []int{1, 1})
+	ffAssertCloses(t, b, []int{0})
+	if err := s.Perform("restore"); err != nil {
+		t.Fatal(err)
+	}
+	if w.frame != orig {
+		t.Fatalf("restore frame=%+v want %+v", w.frame, orig)
+	}
+	ffAssertCloses(t, b, []int{0, 1})
 }
 
 func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testing.T) {
@@ -1016,7 +1022,7 @@ func TestFFMarkerClearedBySuccessMakesOldConstrainedFrameAUserMove(t *testing.T)
 }
 
 // (g) A constrained failure on a never-tracked window tracks nothing.
-func TestFFConstrainedFailureOnUntrackedWindowTracksNothing(t *testing.T) {
+func TestFFConstrainedFailureOnUntrackedWindowKeepsRestoreFrameThroughMarker(t *testing.T) {
 	orig := Rect{10, 10, 300, 200}
 	constrained := Rect{0, 0, 640, 800}
 	w := ffWin("a", orig)
@@ -1027,9 +1033,11 @@ func TestFFConstrainedFailureOnUntrackedWindowTracksNothing(t *testing.T) {
 	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
-	if len(s.states) != 0 {
-		t.Fatalf("untracked constrained placement tracked %d windows", len(s.states))
+	// A following action must not take the constrained frame for a user move.
+	if err := s.Perform("right-half"); err != nil {
+		t.Fatal(err)
 	}
-	ffAssertCloses(t, b, []int{1})
-	ffRestoreUnavailable(t, s.Perform("restore"))
+	if got := s.states[0].restoreFrame; got != orig {
+		t.Fatalf("restoreFrame=%+v want %+v", got, orig)
+	}
 }
