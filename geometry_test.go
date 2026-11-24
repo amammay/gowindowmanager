@@ -257,13 +257,13 @@ func TestActionCatalogAndOrientationGeometry(t *testing.T) {
 		}
 		return r
 	}
-	if got := grid(landscape, "top-left-third"); got != (Rect{X: -11, Y: 4, Width: 667, Height: 350}) {
+	if got := grid(landscape, "top-left-third"); got != (Rect{X: -11, Y: 4.5, Width: 667, Height: 350}) {
 		t.Fatalf("landscape top-left-third: %#v", got)
 	}
 	if got := grid(portrait, "top-left-third"); got != (Rect{X: -11, Y: 4, Width: 350, Height: 667}) {
 		t.Fatalf("portrait top-left-third: %#v", got)
 	}
-	if got := grid(portrait, "top-right-third"); got != (Rect{X: 340, Y: 4, Width: 350, Height: 667}) {
+	if got := grid(portrait, "top-right-third"); got != (Rect{X: 339.5, Y: 4, Width: 350, Height: 667}) {
 		t.Fatalf("portrait top-right-third: %#v", got)
 	}
 	for _, action := range []string{"top-left-third", "top-right-third"} {
@@ -272,10 +272,10 @@ func TestActionCatalogAndOrientationGeometry(t *testing.T) {
 			t.Fatalf("%s escaped its visible frame: %#v", action, r)
 		}
 	}
-	if got := grid(portrait, "top-center-sixth"); got != (Rect{X: -11, Y: 337, Width: 350, Height: 333}) {
+	if got := grid(portrait, "top-center-sixth"); got != (Rect{X: -11, Y: 339, Width: 350, Height: 333}) {
 		t.Fatalf("portrait sixth transpose: %#v", got)
 	}
-	if got := grid(portrait, "top-center-left-eighth"); got != (Rect{X: 340, Y: 4, Width: 350, Height: 250}) {
+	if got := grid(portrait, "top-center-left-eighth"); got != (Rect{X: 339, Y: 4, Width: 350, Height: 250}) {
 		t.Fatalf("portrait eighth ordinal: %#v", got)
 	}
 	if got := grid(landscape, "center-half"); got != (Rect{X: 239, Y: 4, Width: 501, Height: 701}) {

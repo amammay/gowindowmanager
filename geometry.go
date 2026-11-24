@@ -377,13 +377,7 @@ func placeOnSplit(window, frame Rect, d ActionDefinition, r sideSplit) Rect {
 		if d.span == 0 {
 			return cornerSplitRect(frame, trailingSide(d.cornerX), trailingSide(d.cornerY), r)
 		}
-		var wf, hf float64
-		if frame.Width > frame.Height {
-			wf, hf = 2.0/3, .5
-		} else {
-			wf, hf = .5, 2.0/3
-		}
-		return cornerRect(frame, wf, hf, d.cornerX, d.cornerY)
+		return cornerThirdRect(frame, d.cornerX, d.cornerY)
 	case kindCenteredFraction:
 		if frame.Width > frame.Height {
 			return centeredBand(frame, 0, d.span)
@@ -396,11 +390,7 @@ func placeOnSplit(window, frame Rect, d ActionDefinition, r sideSplit) Rect {
 		}
 		return orientedBand(frame, axis, d)
 	case kindVerticalBand:
-		if d.Name == "middle-vertical-third" {
-			height := frame.Height / 3
-			return Rect{frame.X, frame.maxY() - math.Floor(frame.Height/3) - height, frame.Width, height}
-		}
-		return band(frame, 1, d.count, d.index, d.span)
+		return orientedBand(frame, 1, d)
 	case kindAxisBand:
 		if frame.Width > frame.Height {
 			return axisBand(frame, 0, d.count, d.index)
@@ -619,18 +609,6 @@ func constrainResize(r, bounds Rect) Rect {
 	return r
 }
 
-func cornerRect(f Rect, wFrac, hFrac float64, xside, yside int) Rect {
-	w, h := math.Floor(f.Width*wFrac), math.Floor(f.Height*hFrac)
-	x, y := f.X, f.Y
-	if xside > 0 {
-		x = f.maxX() - w
-	}
-	if yside > 0 {
-		y = f.maxY() - h
-	}
-	return Rect{x, y, w, h}
-}
-
 // centerOffsetY is the distance from the top of a span of the given height to
 // the top of a window of height size centered in it. Upstream centers in
 // bottom-origin coordinates, y = round((span-size)/2) above the bottom, and
@@ -702,42 +680,6 @@ func centerHalfCycleRect(f Rect, fraction float64) Rect {
 	return centeredBand(f, 1, fraction)
 }
 
-func band(f Rect, axis, count, index int, span float64) Rect {
-	length := f.Width
-	if axis == 1 {
-		length = f.Height
-	}
-	if span == 0 {
-		span = 1 / float64(count)
-	}
-	size := math.Floor(length * span)
-	if axis == 0 {
-		var x float64
-		switch {
-		case span == 1/float64(count):
-			x = f.X + math.Floor(length*float64(index)/float64(count))
-		case index == 0:
-			x = f.X
-		case index == count-1:
-			x = f.maxX() - size
-		default:
-			x = f.X + math.Floor(length/float64(count))
-		}
-		return Rect{x, f.Y, size, f.Height}
-	}
-	var y float64
-	if span == 1/float64(count) {
-		y = f.Y + math.Floor(length*float64(index)/float64(count))
-	} else if index == 0 {
-		y = f.Y
-	} else if index == count-1 {
-		y = f.maxY() - size
-	} else {
-		y = f.Y + math.Floor((length-size)/2)
-	}
-	return Rect{f.X, y, f.Width, size}
-}
-
 func axisBand(f Rect, axis, count, index int) Rect {
 	length := f.Width
 	if axis == 1 {
@@ -751,67 +693,101 @@ func axisBand(f Rect, axis, count, index int) Rect {
 	return Rect{f.X, f.Y + start, f.Width, end - start}
 }
 
+// bandSpan places the band of a third, two-thirds, fourth or three-fourths
+// action along a side of the given length, measured from the leading (left or
+// top) edge as the landscape statements of the pinned calculations measure it.
+// The centered bands are measured from the bottom edge in Cocoa coordinates, so
+// a vertical band mirrors its start (mirrored); the division remainders fall
+// where upstream's floor and unfloored terms put them.
+func bandSpan(length float64, d ActionDefinition) (start, size float64, mirrored bool) {
+	switch d.count {
+	case 3:
+		switch {
+		case d.span < .5 && d.index == 1:
+			return math.Floor(length / 3), length / 3, true
+		case d.span < .5:
+			size = math.Floor(length / 3)
+		case d.index == 1:
+			return math.Floor(length/3) / 2, length / 3 * 2, true
+		default:
+			size = math.Floor(length * 2 / 3)
+		}
+	case 4:
+		switch {
+		case d.span < .5:
+			size = math.Floor(length / 4)
+			if d.index > 0 && d.index < 3 {
+				return size * float64(d.index), size, false
+			}
+		case d.index == 1:
+			return math.Floor(length/4) / 2, length / 4 * 3, true
+		default:
+			size = math.Floor(length * 3 / 4)
+		}
+	}
+	if d.index == d.count-1 {
+		return length - size, size, false
+	}
+	return 0, size, false
+}
+
 func orientedBand(f Rect, axis int, d ActionDefinition) Rect {
 	length := f.Width
 	if axis == 1 {
 		length = f.Height
 	}
-	size := math.Floor(length * d.span)
-	start := 0.0
-	if d.index == d.count-1 {
-		start = length - size
-	} else if d.index > 0 {
-		start = math.Floor(length * float64(d.index) / float64(d.count))
-	}
-	if d.count == 4 && d.span == .25 && d.index > 0 && d.index < 3 {
-		start = math.Floor(length/4) * float64(d.index)
-	}
-	if d.index == 1 && d.count == 3 && d.span == 1.0/3 {
-		size = length / 3
-	}
-	if d.index == 1 && d.count == 3 && d.span == 2.0/3 {
-		size = length * 2 / 3
-		start = math.Floor(length/3) / 2
-	}
-	if d.index == 1 && d.count == 4 && d.span == .75 {
-		size = length * .75
-		start = math.Floor(length/4) / 2
-	}
+	start, size, mirrored := bandSpan(length, d)
 	if axis == 0 {
 		return Rect{f.X + start, f.Y, size, f.Height}
+	}
+	if mirrored {
+		start = length - start - size
 	}
 	return Rect{f.X, f.Y + start, f.Width, size}
 }
 
+// cornerThirdRect is Rectangle's top/bottom left/right third: two thirds of the
+// width by half the height on a landscape frame, half the width by two thirds
+// of the height otherwise. The right cells start at an unfloored third (or
+// half) of the width. Only the landscape top-left cell starts at the remainder
+// of half the height, as upstream's maxY - height / 2 does. A portrait top cell
+// stays in the visible frame; upstream's maxY - height / 3 puts it above the
+// display.
+func cornerThirdRect(f Rect, xside, yside int) Rect {
+	var w, h, right float64
+	top := f.Y
+	if f.Width > f.Height {
+		w, h, right = math.Floor(2.0*f.Width/3.0), math.Floor(f.Height/2.0), f.Width/3.0
+		if xside < 0 {
+			top = f.Y + f.Height/2.0 - h
+		}
+	} else {
+		w, h, right = math.Floor(f.Width/2.0), math.Floor(2.0*f.Height/3.0), f.Width/2.0
+	}
+	x, y := f.X, top
+	if xside > 0 {
+		x = f.X + right
+	}
+	if yside > 0 {
+		y = f.maxY() - h
+	}
+	return Rect{x, y, w, h}
+}
+
 func gridCell(f Rect, d ActionDefinition) Rect {
-	cols, rows := d.colsLandscape, d.rowsLandscape
-	idx := d.gridIndex
+	cols, rows, orientation := d.colsLandscape, d.rowsLandscape, 0
 	if f.Width <= f.Height {
-		cols, rows = d.colsPortrait, d.rowsPortrait
-		if d.transposePortrait {
-			portraitIndex := []int{0, 2, 1, 4, 3, 5}
-			idx = portraitIndex[idx]
-		}
+		cols, rows, orientation = d.colsPortrait, d.rowsPortrait, 1
 	}
-	col, row := idx%cols, idx/cols
+	p := gridPlacements[d.Name][orientation]
 	cellW, cellH := math.Floor(f.Width/float64(cols)), math.Floor(f.Height/float64(rows))
-	x, y := f.X+cellW*float64(col), f.Y+cellH*float64(row)
-	// Rectangle's twelfths and sixteenths leave any horizontal division
-	// remainder at the right edge. Their lower rows are anchored from the
-	// bottom, while upper rows are anchored from the top.
-	if strings.HasSuffix(d.Name, "-twelfth") || strings.HasSuffix(d.Name, "-sixteenth") {
-		if row >= (rows+1)/2 {
-			y = f.maxY() - cellH*float64(rows-row)
-		} else if rows == 3 && row == 1 {
-			y = f.maxY() - cellH*2
-		}
-		return Rect{x, y, cellW, cellH}
-	}
-	if col == cols-1 {
+	x := f.X + cellW*float64(p.col)
+	if p.xRight {
 		x = f.maxX() - cellW
 	}
-	if row == rows-1 {
-		y = f.maxY() - cellH
+	y := f.Y + cellH*float64(p.row)
+	if p.yBottom {
+		y = f.maxY() - cellH*float64(rows-p.row)
 	}
 	return Rect{x, y, cellW, cellH}
 }
