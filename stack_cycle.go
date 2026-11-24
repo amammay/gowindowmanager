@@ -50,6 +50,14 @@ func (s *actionSession) cycleStackedWindows(forward bool) error {
 // cycleStackedFrom cycles the stack of w, which the session takes ownership of.
 // w is the focused window, as the title bar and listener sources guarantee.
 func (s *actionSession) cycleStackedFrom(w historyWindow, forward bool) error {
+	return s.cycleStackedWindowFrom(w, forward, true)
+}
+
+// cycleStackedWindowFrom is cycleStackedFrom for a window that is not
+// necessarily the focused one. With isFocused false, as for the window under the
+// pointer, the front window of w's stack counts as the focused one, as upstream's
+// windowIsFocused: false (preservesFocus) does.
+func (s *actionSession) cycleStackedWindowFrom(w historyWindow, forward, isFocused bool) error {
 	if s.stackNative == nil {
 		w.Close()
 		return errStackCycleUnavailable
@@ -77,7 +85,7 @@ func (s *actionSession) cycleStackedFrom(w historyWindow, forward bool) error {
 	if s.stackSessionSameSizeOnly != s.stackSameSizeOnly {
 		s.stackSession = nil
 	}
-	next, target, ringPIDs, ok := planStackCycle(forward, windows, focused, true, s.stackOffsetSize, s.stackMaxCascade, s.stackSameSizeOnly, s.stackSession, false)
+	next, target, ringPIDs, ok := planStackCycle(forward, windows, focused, isFocused, s.stackOffsetSize, s.stackMaxCascade, s.stackSameSizeOnly, s.stackSession, false)
 	if !ok {
 		s.stackSession = nil
 		return errNoStackedWindows

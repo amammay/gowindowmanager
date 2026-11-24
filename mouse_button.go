@@ -218,7 +218,9 @@ func (s *actionSession) performShortcutOnWindow(w historyWindow, shortcut Shortc
 			}
 			return s.activeAppArrangement(d.Name, s.disabledApps, s.cascadeDelta, s.edgeGaps)
 		case kindStackCycle:
-			return s.cycleStackedFrom(w, d.direction == "forward")
+			// The window under the pointer is not focused, so the front window of
+			// its stack stands in for the focus, as upstream's preservesFocus does.
+			return s.cycleStackedWindowFrom(w, d.direction == "forward", false)
 		case kindTodo:
 			return s.reflowTodoFrom(w, true, coopSourceKeyboardShortcut)
 		}

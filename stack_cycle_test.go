@@ -21,6 +21,9 @@ type fakeStackNative struct {
 	listCalls  int
 	idCalls    int
 	raiseCalls int
+	// focusID, when set, is the window WindowID reports, standing in for a window
+	// that is not at the front, such as the one under the pointer.
+	focusID stackWindowID
 }
 
 func (f *fakeStackNative) Windows() ([]stackCycleWindow, error) {
@@ -32,6 +35,9 @@ func (f *fakeStackNative) WindowID(historyWindow) (stackWindowID, error) {
 	f.idCalls++
 	if f.windowErr != nil {
 		return 0, f.windowErr
+	}
+	if f.focusID != 0 {
+		return f.focusID, nil
 	}
 	if len(f.order) == 0 {
 		return 0, errors.New("no focused window")
@@ -458,5 +464,31 @@ func TestStackCycleSettingsRoundTrip(t *testing.T) {
 	}
 	if got.CyclingOverlapOffsetSize != 17.5 || got.CyclingOverlapMaxCascade != 4 || !got.StackSameSizeOnly {
 		t.Errorf("round trip = %v, %d, %v", got.CyclingOverlapOffsetSize, got.CyclingOverlapMaxCascade, got.StackSameSizeOnly)
+	}
+}
+
+// A window under the pointer that is not at the front of its stack counts as the
+// front window, so the walk starts from the front rather than from the hovered
+// window, as upstream's windowIsFocused: false does.
+func TestCycleStackedWindowFromUnfocusedWindowStartsFromFront(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		isFocused bool
+		want      stackWindowID
+	}{
+		{"focused window steps from itself", true, 2},
+		{"unfocused window steps from the stack front", false, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			native := &fakeStackNative{order: stackTestThree(), focusID: 3}
+			s := newStackTestSession(native, &fakeWindowState{})
+			w, _ := s.open()
+			if err := s.cycleStackedWindowFrom(w, true, tc.isFocused); err != nil {
+				t.Fatal(err)
+			}
+			if len(native.raises) != 1 || native.raises[0] != tc.want {
+				t.Fatalf("raises = %v, want [%d]", native.raises, tc.want)
+			}
+		})
 	}
 }
