@@ -691,3 +691,20 @@ func TestTodoReservationOutOfRangeDisplayIsIgnored(t *testing.T) {
 		}
 	}
 }
+
+// Upstream extends each screen past its menu bar before the combined union is
+// taken, so every display sees the extended union, not a union re-extended
+// against each display's own frame.
+func TestIgnoreMenuBarExtendsBeforeCombining(t *testing.T) {
+	ds := []Display{
+		{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 25, 100, 75}},
+		{Frame: Rect{100, 0, 100, 100}, Visible: Rect{100, 25, 100, 75}},
+	}
+	out := applyScreenEdgeGaps(ds, 0, screenEdgeGaps{IgnoreMenuBar: true, CombinedDisplays: true})
+	want := Rect{0, 0, 200, 100}
+	for i, d := range out {
+		if d.Visible != want {
+			t.Errorf("display %d visible %+v, want %+v", i, d.Visible, want)
+		}
+	}
+}

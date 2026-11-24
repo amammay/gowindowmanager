@@ -192,8 +192,12 @@ func TestResizeActionsAreListedAndConfigurable(t *testing.T) {
 
 func TestBestDisplayOverlapAndPrimaryTie(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 0, 100, 100}}, {Frame: Rect{100, 0, 100, 100}, Visible: Rect{100, 0, 100, 100}}}
-	if got := BestDisplay(Rect{90, 0, 20, 100}, ds, 1); got != 1 {
-		t.Fatalf("tie chose %d, want primary 1", got)
+	// As upstream screenContaining, an exact overlap tie goes to the first ordered display.
+	if got := BestDisplay(Rect{90, 0, 20, 100}, ds, 1); got != 0 {
+		t.Fatalf("tie chose %d, want first ordered 0", got)
+	}
+	if got := BestDisplay(Rect{500, 0, 20, 100}, ds, 1); got != 1 {
+		t.Fatalf("no overlap chose %d, want primary 1", got)
 	}
 	if got := BestDisplay(Rect{10, 0, 120, 100}, ds, 1); got != 0 {
 		t.Fatalf("largest overlap chose %d, want 0", got)
@@ -738,7 +742,7 @@ func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
 	}
 }
 
-func TestDisplayOrderingDoesNotChangeCurrentDisplayOnOverlapTie(t *testing.T) {
+func TestDisplayOrderingPicksFirstOrderedContainingDisplay(t *testing.T) {
 	primary := Display{Frame: Rect{1000, 0, 100, 100}, Visible: Rect{1000, 0, 100, 100}}
 	first := Display{Frame: Rect{20, 0, 100, 100}, Visible: Rect{20, 0, 100, 100}}
 	second := Display{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 10, 100, 90}}
@@ -749,7 +753,8 @@ func TestDisplayOrderingDoesNotChangeCurrentDisplayOnOverlapTie(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (Rect{20, 0, 50, 100}); got != want {
+		// The window lies inside both overlapping displays; the first ordered one wins.
+		if want := (Rect{0, 10, 50, 90}); got != want {
 			t.Errorf("ordering %d selected %+v; want %+v", order, got, want)
 		}
 	}

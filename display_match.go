@@ -176,7 +176,12 @@ func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attem
 			return centerOn(window, dest), false, true
 		}
 	}
-	if !autoMaximize && deemedMaximized(window, source, tolerance) {
+	if deemedMaximized(window, source, tolerance) {
+		// Upstream NextPrevDisplayCalculation: a window deemed maximized follows
+		// autoMaximize, maximizing on the destination or else centering.
+		if autoMaximize {
+			return dest, true, true
+		}
 		return centerOn(window, dest), false, true
 	}
 	return window, false, false

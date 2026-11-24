@@ -211,16 +211,44 @@ func overlapArea(a, b Rect) float64 {
 	return w * h
 }
 
+// BestDisplay is BestDisplayOrdered with the default screen ordering.
 func BestDisplay(window Rect, displays []Display, primary int) int {
+	return BestDisplayOrdered(window, displays, primary, screenOrderingYThenMinX)
+}
+
+// BestDisplayOrdered is the index in displays of the display a window is on, as
+// upstream ScreenDetection.screenContaining decides it over the ordered
+// screens: the first ordered display whose frame wholly contains the window,
+// else the first ordered display with the strictly largest overlap. A window
+// that overlaps no display falls back to primary (upstream uses NSScreen.main).
+func BestDisplayOrdered(window Rect, displays []Display, primary, ordering int) int {
 	if len(displays) == 0 {
 		return -1
 	}
 	if primary < 0 || primary >= len(displays) {
 		primary = 0
 	}
-	best, area := primary, overlapArea(window, displays[primary].Frame)
-	for i, d := range displays {
-		if a := overlapArea(window, d.Frame); a > area {
+	order := make([]int, len(displays))
+	for i := range order {
+		order[i] = i
+	}
+	orderedDisplays := OrderedDisplaysByX(displays, ordering)
+	pos := func(i int) int {
+		for j, d := range orderedDisplays {
+			if d == displays[i] {
+				return j
+			}
+		}
+		return i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return pos(order[a]) < pos(order[b]) })
+	best, area := primary, 0.0
+	for _, i := range order {
+		f := displays[i].Frame
+		if window.X >= f.X && window.Y >= f.Y && window.maxX() <= f.maxX() && window.maxY() <= f.maxY() {
+			return i
+		}
+		if a := overlapArea(window, f); a > area {
 			best, area = i, a
 		}
 	}

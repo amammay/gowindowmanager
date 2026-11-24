@@ -53,5 +53,5 @@ func (s *actionSession) currentDisplay(frame Rect, ds []Display, primary int) in
 	if s.cursorResolved && s.cursorIndex < len(ds) {
 		return s.cursorIndex
 	}
-	return BestDisplay(frame, ds, primary)
+	return BestDisplayOrdered(frame, ds, primary, s.screensOrderedByX)
 }
