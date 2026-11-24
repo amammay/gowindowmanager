@@ -464,27 +464,51 @@ int rg_builtin_assistive_enabled(void) {
     }
 }
 
-// eligibleWindow reports whether an Accessibility window is a standard, visible,
-// non-fullscreen window with a positive frame. Both application enumerations use it.
+// eligibleWindow reports whether an Accessibility window is eligible for the
+// multi-window actions, following upstream's MultiWindowManager.windowsOnScreen:
+// the role must be AXWindow, the window must not be minimized, and its subrole
+// must not be AXSystemDialog (a missing subrole is allowed, and so is AXDialog or
+// AXFloatingWindow). The application's AXHidden state is checked once per
+// application by appendEligibleWindows, as upstream reads it from the application
+// element rather than from each window.
+//
+// Two deliberate differences from upstream are kept. A full-screen window is
+// rejected because writes to it either fail or pull it out of its Space. A window
+// without a readable positive frame is rejected because it cannot be planned.
 static bool eligibleWindow(AXUIElementRef window, NSRect *frame) {
     CFTypeRef role = NULL, subrole = NULL;
     bool roleOK = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
     if (role) CFRelease(role);
     if (!roleOK) return false;
-    bool standard = readValue(window, kAXSubroleAttribute, &subrole) && CFEqual(subrole, kAXStandardWindowSubrole);
+    bool systemDialog = readValue(window, kAXSubroleAttribute, &subrole) && CFEqual(subrole, CFSTR("AXSystemDialog"));
     if (subrole) CFRelease(subrole);
-    if (!standard) return false;
+    if (systemDialog) return false;
     bool flag = false;
     if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) return false;
-    if (axBoolValue(window, CFSTR("AXHidden"), &flag) && flag) return false;
+    // Deliberate difference from upstream: full-screen windows are left out.
     if (axBoolValue(window, CFSTR("AXFullScreen"), &flag) && flag) return false;
+    // Deliberate difference from upstream: a window without a readable positive frame is left out.
     return readRect(window, frame) && frame->size.width > 0 && frame->size.height > 0;
 }
 
+// applicationHidden reports whether the application's AXHidden attribute is true.
+// Upstream reads this from the application element. If the read fails, the
+// application is treated as not hidden.
+static bool applicationHidden(int processID) {
+    AXUIElementRef app = AXUIElementCreateApplication((pid_t)processID);
+    if (!app) return false;
+    bool flag = false;
+    bool hidden = axBoolValue(app, CFSTR("AXHidden"), &flag) && flag;
+    CFRelease(app);
+    return hidden;
+}
+
 // appendEligibleWindows retains and appends every eligible element of elements
-// to the growing record array. It returns false when the array cannot grow; the
-// records already appended remain owned by the caller.
+// to the growing record array. A hidden application contributes no windows. It
+// returns false when the array cannot grow; the records already appended remain
+// owned by the caller.
 static bool appendEligibleWindows(CFArrayRef elements, int processID, RGWindowInfo **windows, size_t *count, size_t *capacity) {
+    if (applicationHidden(processID)) return true;
     CFIndex elementCount = CFArrayGetCount(elements);
     for (CFIndex i = 0; i < elementCount; i++) {
         AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
