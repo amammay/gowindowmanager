@@ -1093,7 +1093,7 @@ func TestVersionedShortcutPresetsAndExplicitPrecedence(t *testing.T) {
 	}{
 		{shortcutPresetGo, 3, "left-half", "Left", "Control+Option"},
 		{shortcutPresetSpectacle, 16, "maximize", "F", "Option+Command"},
-		{shortcutPresetRectangleRecommended, 21, "top-left", "U", "Control+Option"},
+		{shortcutPresetRectangleRecommended, 22, "top-left", "U", "Control+Option"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"` + tc.name + `"}`))
@@ -1225,7 +1225,7 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 	if listenerErr == nil || listenerErr.Error() != "test end" {
 		t.Fatalf("listener error=%v; want fake poll completion", listenerErr)
 	}
-	if len(registered) != 21 || registered[4].Key != "J" || applied.ShortcutPreset != shortcutPresetRectangleRecommended {
+	if len(registered) != 22 || registered[4].Key != "J" || applied.ShortcutPreset != shortcutPresetRectangleRecommended {
 		t.Fatalf("reload did not update preset bindings/settings: registered=%d applied=%q", len(registered), applied.ShortcutPreset)
 	}
 }
@@ -1264,7 +1264,7 @@ func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {
 			"maximize|Return|Control+Option", "maximize-height|Up|Control+Option+Shift", "previous-display|Left|Control+Option+Command", "next-display|Right|Control+Option+Command",
 			"larger|Equal|Control+Option", "smaller|Minus|Control+Option", "center|C|Control+Option", "restore|Delete|Control+Option",
 			"first-third|D|Control+Option", "first-two-thirds|E|Control+Option", "center-third|F|Control+Option",
-			"last-two-thirds|T|Control+Option", "last-third|G|Control+Option",
+			"last-two-thirds|T|Control+Option", "last-third|G|Control+Option", "center-two-thirds|R|Control+Option",
 		},
 	}
 	for name, expected := range want {
@@ -1278,6 +1278,33 @@ func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {
 		}
 		if strings.Join(got, "\n") != strings.Join(expected, "\n") {
 			t.Errorf("%s preset bindings differ:\n got %s\nwant %s", name, strings.Join(got, "\n"), strings.Join(expected, "\n"))
+		}
+	}
+}
+
+// The recommended preset is upstream's alternateDefault set, including the
+// centerTwoThirds binding that upstream gates on installVersion > 94.
+func TestRecommendedPresetBindsCenterTwoThirds(t *testing.T) {
+	set, err := shortcutPresetShortcuts(shortcutPresetRectangleRecommended)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, s := range set {
+		if s.Action == "center-two-thirds" {
+			found = s.Key == "R" && reflect.DeepEqual(s.Modifiers, []string{"Control", "Option"})
+		}
+	}
+	if !found {
+		t.Fatal("rectangle-recommended lacks Control+Option+R for center-two-thirds")
+	}
+	spec, err := shortcutPresetShortcuts(shortcutPresetSpectacle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range spec {
+		if s.Action == "center-two-thirds" {
+			t.Fatal("spectacleDefault has no centerTwoThirds binding")
 		}
 	}
 }
