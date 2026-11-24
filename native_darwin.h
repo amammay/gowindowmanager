@@ -420,7 +420,9 @@ void rg_status_click(void);
 int rg_status_take_removed(void);
 
 // Settings window (listen --menu-bar, settings_window.go). The model is the JSON
-// that Go builds: tabs of toggle, popup and slider controls. rg_settings_show
+// that Go builds: tabs of toggle, popup, slider, number, choices, button, label,
+// section and shortcut recorder rows. A recorder suspends the registered shortcuts
+// while it records and queues the keycode and modifier flags. rg_settings_show
 // creates the window from it, or brings the open window forward and applies it, and
 // activates the application; it returns -1 with err set when the model does not
 // parse. rg_settings_update applies a model to the open window and does nothing
@@ -435,6 +437,9 @@ void rg_settings_close(void);
 int rg_settings_key_loop(char *buf, int len);
 int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars);
 int rg_settings_is_visible(void);
+// rg_settings_press_focused clicks the window's first responder when it is a button
+// and reports whether it did; a test hook for the shortcut recorders.
+int rg_settings_press_focused(void);
 void rg_settings_title(char *buf, int len);
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.

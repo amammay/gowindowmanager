@@ -90,7 +90,7 @@ func TestSettingsWindowModelTabsFollowUpstream(t *testing.T) {
 	for _, tab := range model.Tabs {
 		tabs = append(tabs, tab.Title)
 	}
-	if want := []string{"Snap Areas", "Behavior", "App Settings"}; !slices.Equal(tabs, want) {
+	if want := []string{"Shortcuts", "Snap Areas", "Behavior", "App Settings"}; !slices.Equal(tabs, want) {
 		t.Fatalf("tabs = %q; want %q", tabs, want)
 	}
 	if model.Notice != "" {
@@ -369,8 +369,8 @@ func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
 	settings := DefaultSettings()
 	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true})
 	var ids []string
-	for _, c := range model.Tabs[0].Controls {
-		if c.Kind != settingsControlSection {
+	for _, c := range model.Tabs[1].Controls {
+		if c.Kind != settingsControlSection && !strings.HasPrefix(c.ID, settingsSnapAreaPrefix) {
 			ids = append(ids, c.ID)
 		}
 	}
@@ -384,7 +384,7 @@ func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
 		settingsControlByID(t, model, settingsIDAnimateFootprint).On ||
 		settingsControlByID(t, model, settingsIDSnapBeforeReachingEdges).On ||
 		settingsControlByID(t, model, settingsIDPreventMissionControlDragging).On {
-		t.Fatalf("snap area defaults = %+v", model.Tabs[0].Controls)
+		t.Fatalf("snap area defaults = %+v", model.Tabs[1].Controls)
 	}
 	settings.UnsnapRestore = false
 	if settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDUnsnapRestoreFromSizeChange).Enabled {

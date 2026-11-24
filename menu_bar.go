@@ -139,6 +139,9 @@ type menuBarController struct {
 	// settingsWindow is the native settings window that Settings… opens. Nil
 	// disables the item's effect.
 	settingsWindow settingsWindowNative
+	// settingsErrors maps a settings control to why its last change was refused,
+	// which the window shows on the row.
+	settingsErrors map[string]string
 	// displays lists the displays and the primary index, for the settings that
 	// depend on the screen. Nil leaves them unconverted.
 	displays func() ([]Display, int, error)

@@ -1210,6 +1210,12 @@ static int pendingHotkey;
 static UInt32 hotkeyGeneration;
 enum { hotkeyIndexBits = 6, hotkeyIndexMask = (1 << hotkeyIndexBits) - 1 };
 static const UInt32 hotkeySignature = 'RGgo';
+// The registered chords, kept so a settings recorder can suspend them while it
+// records and register them again after, as upstream's ShortcutRecordingObserver
+// does. hotkeysSuspended is true while they are unregistered for a recorder.
+static UInt32 hotkeyKeycodes[hotkeyCapacity];
+static UInt32 hotkeyModifiers[hotkeyCapacity];
+static bool hotkeysSuspended;
 
 static OSStatus onHotkey(EventHandlerCallRef next, EventRef event, void *userData) {
     EventHotKeyID id = {0, 0};
@@ -1240,8 +1246,39 @@ static OSStatus unregisterHotkeys(void) {
     pendingHotkey = 0;
     if (!hasHotkeys && !hotkeyHandler) {
         hotkeyCount = 0;
+        hotkeysSuspended = false;
     }
     return first;
+}
+
+// rgHotkeysSuspend unregisters the listener's shortcuts while a settings recorder
+// records, so a chord in use reaches the recorder instead of running its action.
+// The handler and the chords are kept for rgHotkeysResume.
+static void rgHotkeysSuspend(void) {
+    if (hotkeysSuspended || !hotkeyHandler) return;
+    for (int i = 0; i < hotkeyCount; i++) {
+        if (hotkeyRefs[i] && UnregisterEventHotKey(hotkeyRefs[i]) == noErr) hotkeyRefs[i] = NULL;
+    }
+    pendingHotkey = 0;
+    hotkeysSuspended = true;
+}
+
+// rgHotkeysResume registers the suspended shortcuts again. A registration started
+// while they were suspended has already replaced them, so then it does nothing.
+static void rgHotkeysResume(void) {
+    if (!hotkeysSuspended) return;
+    hotkeysSuspended = false;
+    if (!hotkeyHandler) return;
+    for (int i = 0; i < hotkeyCount; i++) {
+        if (hotkeyRefs[i]) continue;
+        EventHotKeyID id = { hotkeySignature, (hotkeyGeneration << hotkeyIndexBits) | ((UInt32)i + 1) };
+        OSStatus status = RegisterEventHotKey(hotkeyKeycodes[i], hotkeyModifiers[i], id,
+                                              GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
+        if (status != noErr) {
+            hotkeyRefs[i] = NULL;
+            NSLog(@"rectanglego: could not register shortcut %d again after recording (OSStatus %d)", i + 1, (int)status);
+        }
+    }
 }
 
 int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers, int count, char *err, int errlen) {
@@ -1258,8 +1295,11 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
         if (status != noErr) { snprintf(err, errlen, "Carbon could not install the hotkey event handler (OSStatus %d)", (int)status); return status; }
         hotkeyCount = count;
         pendingHotkey = 0;
+        hotkeysSuspended = false;
         hotkeyGeneration++;
         for (int i = 0; i < count; i++) {
+            hotkeyKeycodes[i] = (UInt32)keycodes[i];
+            hotkeyModifiers[i] = (UInt32)modifiers[i];
             EventHotKeyID id = { hotkeySignature, (hotkeyGeneration << hotkeyIndexBits) | ((UInt32)i + 1) };
             status = RegisterEventHotKey((UInt32)keycodes[i], (UInt32)modifiers[i], id,
                                          GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
@@ -3781,6 +3821,16 @@ int rg_status_take_removed(void) {
 // only a chosen path. A hidden row stays in the structure and is only hidden, so
 // a row that appears or goes away does not rebuild the tab. Each tab scrolls when
 // it is taller than RG_SETTINGS_MAX_HEIGHT.
+//
+// A shortcut row is a recorder (RGSettingsRecorder) and a clear button. Clicking
+// the recorder makes it the first responder and starts recording, which suspends
+// the listener's registered shortcuts until it stops (rgHotkeysSuspend). The next
+// key press in this window is queued as its virtual keycode and the Control,
+// Option, Shift and Command bits of its modifier flags; Escape without modifiers
+// cancels, and Delete without modifiers clears ("", as the clear button does).
+// Recording stops on that press, on a click elsewhere, and when the window stops
+// being key or closes. Go maps and validates the chord; the recorder never
+// registers anything.
 #define RG_SETTINGS_QUEUE_CAPACITY 32
 #define RG_SETTINGS_WIDTH 500.0
 #define RG_SETTINGS_MAX_HEIGHT 620.0
@@ -3809,6 +3859,18 @@ int rg_status_take_removed(void) {
 - (void)numberChanged:(NSTextField *)sender;
 - (void)choiceChanged:(NSButton *)sender;
 - (void)buttonClicked:(NSButton *)sender;
+- (void)clearShortcut:(NSButton *)sender;
+@end
+
+@interface RGSettingsRecorder : NSButton
+@property (nonatomic, copy) NSString *chord;
+@property (nonatomic, copy) NSString *placeholder;
+@property (nonatomic, copy) NSString *prompt;
+@property (nonatomic, readonly) BOOL recording;
+- (void)stopRecording;
+- (void)showTitle;
+- (void)pressed:(id)sender;
+- (BOOL)record:(NSEvent *)event;
 @end
 
 static NSWindow *settingsWindow = nil;
@@ -3828,6 +3890,8 @@ static NSMutableDictionary<NSString *, NSDictionary *> *settingsModelControls = 
 // settingsChoiceBoxes maps a choices control to its checkboxes in option order.
 static NSMutableDictionary<NSString *, NSView *> *settingsRows = nil;
 static NSMutableDictionary<NSString *, NSArray<NSButton *> *> *settingsChoiceBoxes = nil;
+// settingsClearButtons maps a shortcut row to its clear button.
+static NSMutableDictionary<NSString *, NSButton *> *settingsClearButtons = nil;
 static NSMutableArray<NSTextField *> *settingsNotices = nil;
 static NSString *settingsSelectedTab = nil;
 static NSMutableArray<NSArray<NSString *> *> *settingsQueue = nil;
@@ -3860,6 +3924,144 @@ static NSString *rgSettingsSliderText(double value, NSString *unit) {
     return unit.length ? [NSString stringWithFormat:@"%.0f %@", round(value), unit] : [NSString stringWithFormat:@"%.0f", round(value)];
 }
 
+static const NSEventModifierFlags rgRecorderModifierMask =
+    NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagCommand;
+
+// rgRecorderModifierText is the held modifiers as MASShortcut shows them.
+static NSString *rgRecorderModifierText(NSEventModifierFlags flags) {
+    NSMutableString *text = [NSMutableString string];
+    if (flags & NSEventModifierFlagControl) [text appendString:@"⌃"];
+    if (flags & NSEventModifierFlagOption) [text appendString:@"⌥"];
+    if (flags & NSEventModifierFlagShift) [text appendString:@"⇧"];
+    if (flags & NSEventModifierFlagCommand) [text appendString:@"⌘"];
+    return text;
+}
+
+@implementation RGSettingsRecorder {
+    BOOL _recording;
+}
+
+- (BOOL)recording { return _recording; }
+- (BOOL)acceptsFirstResponder { return self.enabled; }
+- (BOOL)canBecomeKeyView { return self.enabled; }
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    if (_recording) rgHotkeysResume();
+    [_chord release];
+    [_placeholder release];
+    [_prompt release];
+    [super dealloc];
+}
+
+- (void)showTitle {
+    if (_recording) return;
+    self.title = self.chord.length ? self.chord : (self.placeholder ?: @"");
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)window {
+    [self stopRecording];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self];
+    if (window) {
+        [center addObserver:self selector:@selector(windowStopped:) name:NSWindowDidResignKeyNotification object:window];
+        [center addObserver:self selector:@selector(windowStopped:) name:NSWindowWillCloseNotification object:window];
+    }
+    [super viewWillMoveToWindow:window];
+}
+
+- (void)windowStopped:(NSNotification *)note {
+    [self stopRecording];
+}
+
+- (void)startRecording {
+    if (_recording || !self.enabled || !self.window) return;
+    if (self.window.firstResponder != self && ![self.window makeFirstResponder:self]) return;
+    _recording = YES;
+    rgHotkeysSuspend();
+    self.title = self.prompt ?: @"";
+}
+
+- (void)stopRecording {
+    if (!_recording) return;
+    _recording = NO;
+    rgHotkeysResume();
+    [self showTitle];
+}
+
+- (void)setEnabled:(BOOL)enabled {
+    if (!enabled) [self stopRecording];
+    [super setEnabled:enabled];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    if (_recording) {
+        [self stopRecording];
+        return;
+    }
+    [self startRecording];
+}
+
+- (BOOL)resignFirstResponder {
+    [self stopRecording];
+    return [super resignFirstResponder];
+}
+
+// record takes one key press while recording and reports whether it used it.
+- (BOOL)record:(NSEvent *)event {
+    if (!_recording || event.type != NSEventTypeKeyDown || self.window.firstResponder != self) return NO;
+    NSEventModifierFlags flags = event.modifierFlags & rgRecorderModifierMask;
+    unsigned short code = event.keyCode;
+    if (flags == 0 && code == 53) {
+        [self stopRecording];
+        return YES;
+    }
+    NSString *value = (flags == 0 && (code == 51 || code == 117))
+        ? @""
+        : [NSString stringWithFormat:@"%u %lu", (unsigned)code, (unsigned long)flags];
+    NSString *controlID = [[self.identifier copy] autorelease];
+    [self stopRecording];
+    rgSettingsQueue(controlID, value);
+    return YES;
+}
+
+- (void)keyDown:(NSEvent *)event {
+    if ([self record:event]) return;
+    // Space or Return starts recording from the keyboard, as a click does.
+    if (!_recording && (event.keyCode == 49 || event.keyCode == 36) && (event.modifierFlags & rgRecorderModifierMask) == 0) {
+        [self startRecording];
+        return;
+    }
+    [super keyDown:event];
+}
+
+// Chords with Command reach the window's views as key equivalents before keyDown;
+// while recording they are recorded instead of running a menu item or a button.
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if ([self record:event]) return YES;
+    return [super performKeyEquivalent:event];
+}
+
+- (void)flagsChanged:(NSEvent *)event {
+    if (_recording) {
+        NSString *held = rgRecorderModifierText(event.modifierFlags & rgRecorderModifierMask);
+        self.title = held.length ? held : (self.prompt ?: @"");
+        return;
+    }
+    [super flagsChanged:event];
+}
+
+// pressed is the button's action, which an Accessibility press or performClick
+// sends: it starts recording, or stops it, as a click does.
+- (void)pressed:(id)sender {
+    if (_recording) {
+        [self stopRecording];
+    } else {
+        [self startRecording];
+    }
+}
+@end
+
 // rgSettingsFit sizes the window to the selected tab's content, keeping its top
 // edge, as upstream's tab controller resizes to each tab.
 static void rgSettingsFit(BOOL animate) {
@@ -3888,6 +4090,8 @@ static void rgSettingsFit(BOOL animate) {
 
 @implementation RGSettingsWindow
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
+    // A recorder that is recording takes every chord, Command-W and Control-Tab too.
+    if ([self.firstResponder isKindOfClass:[RGSettingsRecorder class]] && [(RGSettingsRecorder *)self.firstResponder record:event]) return YES;
     if (event.type == NSEventTypeKeyDown) {
         NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~(NSEventModifierFlagCapsLock | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction);
         NSString *key = event.charactersIgnoringModifiers.lowercaseString;
@@ -4046,6 +4250,10 @@ static void rgSettingsFocusFirstControl(NSWindow *window) {
     }
 }
 
+- (void)clearShortcut:(NSButton *)sender {
+    rgSettingsQueue([self controlID:sender], @"");
+}
+
 - (void)buttonClicked:(NSButton *)sender {
     NSString *controlID = [self controlID:sender];
     NSDictionary *model = settingsModelControls[controlID];
@@ -4129,6 +4337,15 @@ static void rgSettingsApplyControl(NSDictionary *control) {
             [popup.menu addItem:item];
             if ([item.representedObject isEqual:selected]) [popup selectItem:item];
         }
+    } else if ([kind isEqualToString:@"shortcut"]) {
+        RGSettingsRecorder *recorder = (RGSettingsRecorder *)view;
+        recorder.chord = rgSettingsString(control[@"text"]);
+        recorder.placeholder = rgSettingsString(control[@"placeholder"]);
+        recorder.prompt = rgSettingsString(control[@"prompt"]);
+        [recorder showTitle];
+        NSButton *clear = settingsClearButtons[controlID];
+        clear.hidden = recorder.chord.length == 0;
+        clear.enabled = enabled;
     } else if ([kind isEqualToString:@"slider"]) {
         NSSlider *slider = (NSSlider *)view;
         slider.minValue = rgSettingsNumber(control[@"min"]);
@@ -4194,6 +4411,33 @@ static NSView *rgSettingsRow(NSDictionary *control) {
         settingsValueLabels[controlID] = unit;
         view = field;
         line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], field, unit]];
+    } else if ([kind isEqualToString:@"shortcut"]) {
+        RGSettingsRecorder *recorder = [[[RGSettingsRecorder alloc] initWithFrame:NSZeroRect] autorelease];
+        recorder.bezelStyle = NSBezelStyleRounded;
+        recorder.target = recorder;
+        recorder.action = @selector(pressed:);
+        recorder.accessibilityLabel = title;
+        [recorder.widthAnchor constraintEqualToConstant:160].active = YES;
+        NSButton *clear = [NSButton buttonWithTitle:@"" target:settingsTarget action:@selector(clearShortcut:)];
+        clear.bordered = NO;
+        if (@available(macOS 11.0, *)) {
+            clear.image = [NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:nil];
+        } else {
+            clear.title = @"×";
+        }
+        clear.imagePosition = NSImageOnly;
+        clear.identifier = controlID;
+        clear.accessibilityLabel = title;
+        settingsClearButtons[controlID] = clear;
+        NSTextField *label = [NSTextField labelWithString:title];
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
+        [label setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        // A fixed title column lines the recorders up, as upstream's table does.
+        [label.widthAnchor constraintEqualToConstant:240].active = YES;
+        view = recorder;
+        NSStackView *stack = [NSStackView stackViewWithViews:@[label, recorder, clear]];
+        stack.detachesHiddenViews = NO;
+        line = stack;
     } else if ([kind isEqualToString:@"choices"]) {
         NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:[NSTextField labelWithString:title]];
         NSMutableArray<NSButton *> *boxes = [NSMutableArray array];
@@ -4302,6 +4546,7 @@ static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
     [settingsModelControls removeAllObjects];
     [settingsRows removeAllObjects];
     [settingsChoiceBoxes removeAllObjects];
+    [settingsClearButtons removeAllObjects];
     [settingsNotices removeAllObjects];
     while (settingsTabs.tabViewItems.count > 0) {
         [settingsTabs removeTabViewItem:settingsTabs.tabViewItems.lastObject];
@@ -4407,6 +4652,7 @@ int rg_settings_show(const char *model, char *err, int errlen) {
             settingsModelControls = [[NSMutableDictionary alloc] init];
             settingsRows = [[NSMutableDictionary alloc] init];
             settingsChoiceBoxes = [[NSMutableDictionary alloc] init];
+            settingsClearButtons = [[NSMutableDictionary alloc] init];
             settingsNotices = [[NSMutableArray alloc] init];
             settingsTarget = [[RGSettingsTarget alloc] init];
             settingsTabs = [[RGSettingsTabController alloc] init];
@@ -4490,6 +4736,20 @@ int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars) {
 }
 
 int rg_settings_is_visible(void) { return settingsWindow.visible ? 1 : 0; }
+
+int rg_settings_press_focused(void) {
+    @autoreleasepool {
+        NSResponder *responder = settingsWindow.firstResponder;
+        // A window that never became key keeps itself as first responder; then the
+        // initial first responder is where Tab would start.
+        if (![responder isKindOfClass:[NSButton class]]) {
+            responder = settingsWindow.initialFirstResponder;
+            if (![responder isKindOfClass:[NSButton class]] || ![settingsWindow makeFirstResponder:responder]) return 0;
+        }
+        [(NSButton *)responder performClick:nil];
+        return 1;
+    }
+}
 
 void rg_settings_title(char *buf, int len) {
     if (buf && len > 0) snprintf(buf, len, "%s", settingsWindow.title.UTF8String ?: "");
