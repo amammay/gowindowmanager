@@ -230,8 +230,46 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
             }
         }
         AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
-        if (!readValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win)) { CFRelease(appEl); seterr(err, errlen, "frontmost application has no focused Accessibility window"); return -1; }
+        AXError focusErr = AXUIElementCopyAttributeValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win);
+        if (focusErr != kAXErrorSuccess || !win) {
+            win = NULL;
+            // Upstream getFrontWindowElement: the application's focused window, then its
+            // first window, then the window of the system-wide focused element.
+            CFTypeRef list = NULL;
+            if (AXUIElementCopyAttributeValue(appEl, kAXWindowsAttribute, &list) == kAXErrorSuccess && list) {
+                if (CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayGetCount((CFArrayRef)list) > 0) {
+                    CFTypeRef first = CFArrayGetValueAtIndex((CFArrayRef)list, 0);
+                    if (first && CFGetTypeID(first) == AXUIElementGetTypeID()) win = (AXUIElementRef)CFRetain(first);
+                }
+                CFRelease(list);
+            }
+            if (!win && focusErr != kAXErrorAPIDisabled && focusErr != kAXErrorCannotComplete) {
+                AXUIElementRef system = AXUIElementCreateSystemWide();
+                CFTypeRef focusedEl = NULL;
+                if (AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute, &focusedEl) == kAXErrorSuccess && focusedEl) {
+                    CFTypeRef owner = NULL;
+                    if (CFGetTypeID(focusedEl) == AXUIElementGetTypeID() &&
+                        AXUIElementCopyAttributeValue((AXUIElementRef)focusedEl, kAXWindowAttribute, &owner) == kAXErrorSuccess && owner &&
+                        CFGetTypeID(owner) == AXUIElementGetTypeID()) {
+                        pid_t ownerPid = 0;
+                        if (AXUIElementGetPid((AXUIElementRef)owner, &ownerPid) == kAXErrorSuccess && ownerPid == app.processIdentifier) { win = (AXUIElementRef)owner; owner = NULL; }
+                    }
+                    if (owner) CFRelease(owner);
+                    CFRelease(focusedEl);
+                }
+                CFRelease(system);
+            }
+        }
         CFRelease(appEl);
+        if (!win) {
+            switch (focusErr) {
+            case kAXErrorAPIDisabled: seterr(err, errlen, accessibilityGuidance); break;
+            case kAXErrorCannotComplete: seterr(err, errlen, "frontmost application did not answer Accessibility requests (it may be busy or not scriptable)"); break;
+            case kAXErrorInvalidUIElement: seterr(err, errlen, "frontmost application's Accessibility element is no longer valid (the application may have quit)"); break;
+            default: seterr(err, errlen, "frontmost application has no focused Accessibility window"); break;
+            }
+            return -1;
+        }
         NSRect original;
         if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return -1; }
         out->x=original.origin.x; out->y=original.origin.y; out->w=original.size.width; out->h=original.size.height;
