@@ -243,3 +243,29 @@ func TestPresentMenuLaunchAtLoginFollowsTheAgent(t *testing.T) {
 		t.Fatal("Launch at Login enabled without --config")
 	}
 }
+
+// Upstream enables Reflow Todo only while Todo mode is on, and checks and
+// disables Use as Todo App while the frontmost application already is the Todo app.
+func TestPresentMenuTodoItemEnablement(t *testing.T) {
+	input := presentationInput("com.example.app")
+	state := presentationState()
+	state.TodoApplication = "com.other.app"
+
+	p := presentMenu(presentationEntries(), state, input)
+	if item := presentationItem(t, p, menuTagReflowTodo); item.Enabled {
+		t.Fatalf("Reflow Todo enabled while Todo mode is off: %+v", item)
+	}
+	if item := presentationItem(t, p, menuTagUseTodoApp); !item.Enabled || item.State != 0 {
+		t.Fatalf("Use as Todo App for another app = %+v", item)
+	}
+
+	state.TodoMode = true
+	state.TodoApplication = "com.example.app"
+	p = presentMenu(presentationEntries(), state, input)
+	if item := presentationItem(t, p, menuTagReflowTodo); !item.Enabled {
+		t.Fatalf("Reflow Todo disabled while Todo mode is on: %+v", item)
+	}
+	if item := presentationItem(t, p, menuTagUseTodoApp); item.Enabled || item.State != 1 {
+		t.Fatalf("Use as Todo App for the Todo app = %+v", item)
+	}
+}

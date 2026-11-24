@@ -78,6 +78,7 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 	canSelectWindow := state.TodoEnabled && input.Focused && input.FocusedWindowID != 0 &&
 		input.BundleIDAvailable && input.BundleID == state.TodoApplication &&
 		input.FocusedWindowID != uint32(state.TodoWindowID)
+	todoAppActive := input.BundleIDAvailable && input.BundleID == state.TodoApplication
 	presentation.Items = []menuItemState{
 		{
 			Tag:         menuTagIgnoreApp,
@@ -102,10 +103,12 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			State:   boolState(state.TodoMode),
 		},
 		{
-			Tag:         menuTagUseTodoApp,
-			Hidden:      !state.TodoEnabled || !input.BundleIDAvailable,
-			Enabled:     state.HasConfig,
-			State:       -1,
+			Tag:    menuTagUseTodoApp,
+			Hidden: !state.TodoEnabled || !input.BundleIDAvailable,
+			// As upstream's updateTodoModeMenuItems, the item is checked and
+			// disabled while the frontmost application already is the Todo app.
+			Enabled:     state.HasConfig && !todoAppActive,
+			State:       boolState(todoAppActive),
 			Title:       menuFrontmostTitle(menuEntryTitle(entries, menuTagUseTodoApp), name),
 			HasTitle:    true,
 			BundleID:    input.BundleID,
@@ -121,9 +124,10 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			WindowID:    selectWindowID(canSelectWindow, input.FocusedWindowID),
 		},
 		{
-			Tag:     menuTagReflowTodo,
-			Hidden:  !state.TodoEnabled,
-			Enabled: true,
+			Tag:    menuTagReflowTodo,
+			Hidden: !state.TodoEnabled,
+			// Upstream enables Reflow Todo only while Todo mode is on.
+			Enabled: state.TodoMode,
 			State:   -1,
 		},
 		{
