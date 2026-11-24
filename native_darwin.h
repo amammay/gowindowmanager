@@ -167,6 +167,9 @@ int rg_titlebar_start(char *err, int errlen);
 void rg_titlebar_stop(void);
 int rg_titlebar_take(double *x, double *y);
 int rg_titlebar_take_mouse_down(double *x, double *y);
+// rg_titlebar_take_reset returns 1 once after a drag, right press or key press
+// ended the click sequence since the last left press, and clears it.
+int rg_titlebar_take_reset(void);
 // rg_title_bar_take_tab_change returns 1 when a tab-button value change is pending,
 // writing its age in seconds since it was reported, and clears it; 0 otherwise.
 // The native observer follows the frontmost application's kAXValueChangedNotification

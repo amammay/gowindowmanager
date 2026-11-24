@@ -98,6 +98,7 @@ func (unavailableTitleBar) TakeMouseDown() (Point, bool) { return Point{}, false
 func (unavailableTitleBar) TakeTabButtonChange() (time.Time, bool) {
 	return time.Time{}, false
 }
+func (unavailableTitleBar) TakeSequenceReset() bool           { return false }
 func (unavailableTitleBar) SettleClick()                      {}
 func (unavailableTitleBar) SystemDoubleClickActionNone() bool { return false }
 func (unavailableTitleBar) Hit(Point) (titleBarHit, error) {

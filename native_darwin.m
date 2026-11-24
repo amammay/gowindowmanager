@@ -1301,6 +1301,10 @@ typedef struct {
 } TitleBarClick;
 static TitleBarClick titleBarClick;
 static bool titleBarTabChangePending;
+// A drag, right press or key press ends the click sequence, as upstream's
+// TitleBarTabButtonPress does for those events. It is set until the next left
+// press and read by Go, which then drops its own tab-button state.
+static bool titleBarResetPending;
 static double titleBarTabChangeTime;
 static id titleBarActivation;
 static AXObserverRef titleBarObserver;
@@ -1333,7 +1337,13 @@ static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEve
     if (type == kCGEventLeftMouseDown) {
         titleBarMouseDownPoint = CGEventGetLocation(event);
         titleBarMouseDownPending = true;
+        titleBarResetPending = false;
         titleBarTrackMouseDown(event);
+    } else if (type == kCGEventLeftMouseDragged || type == kCGEventRightMouseDown || type == kCGEventKeyDown) {
+        titleBarClick.active = false;
+        titleBarTabChangePending = false;
+        titleBarMouseDownPending = false;
+        titleBarResetPending = true;
     } else if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
         titleBarPoint = CGEventGetLocation(event);
         titleBarPending = true;
@@ -1345,7 +1355,7 @@ int rg_titlebar_start(char *err, int errlen) {
     @autoreleasepool {
         if (titleBarTap) { seterr(err, errlen, "title bar double-click listener is already started"); return -1; }
         titleBarTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly,
-                                       CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp), onTitleBarEvent, NULL);
+                                       CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp) | CGEventMaskBit(kCGEventLeftMouseDragged) | CGEventMaskBit(kCGEventRightMouseDown) | CGEventMaskBit(kCGEventKeyDown), onTitleBarEvent, NULL);
         if (!titleBarTap) { seterr(err, errlen, "could not create the mouse event tap; grant Input Monitoring access and retry"); return -1; }
         titleBarSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, titleBarTap, 0);
         if (!titleBarSource) {
@@ -1396,6 +1406,12 @@ int rg_titlebar_take(double *x, double *y) {
     *x = titleBarPoint.x; *y = titleBarPoint.y;
     titleBarPending = false;
     return 1;
+}
+
+int rg_titlebar_take_reset(void) {
+    bool pending = titleBarResetPending;
+    titleBarResetPending = false;
+    return pending ? 1 : 0;
 }
 
 int rg_titlebar_take_mouse_down(double *x, double *y) {
