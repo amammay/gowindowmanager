@@ -121,6 +121,21 @@ func (unavailableMenuBar) ClickButton()                                      {}
 func (unavailableMenuBar) TakeRemoved() bool                                 { return false }
 func (unavailableMenuBar) SetPresenter(func(menuOpenInput) menuPresentation) {}
 
+// unavailableSettingsWindow reports that the settings window needs the native
+// darwin build.
+type unavailableSettingsWindow struct{}
+
+func newSettingsWindowNative() settingsWindowNative { return unavailableSettingsWindow{} }
+
+func (unavailableSettingsWindow) Show([]byte) error {
+	return errors.New("the settings window requires macOS with cgo")
+}
+func (unavailableSettingsWindow) Update([]byte) {}
+func (unavailableSettingsWindow) Take() (settingsWindowChange, bool) {
+	return settingsWindowChange{}, false
+}
+func (unavailableSettingsWindow) Close() {}
+
 // openFileWithDefaultApp needs the native open; without it a relaunch cannot open
 // the configuration file.
 func openFileWithDefaultApp(string) error {

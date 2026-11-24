@@ -3413,7 +3413,8 @@ void rg_haptic_alignment(void) {
 // open, in a small queue that rg_status_take drains.
 //
 // Fixed item tags: 1 Ignore the app, 2 Enable Todo Mode, 3 Use the app as Todo App,
-// 4 Reflow Todo, 5 Quit, 6 Launch at Login. Tags 10, 11 and 12 are separators. The
+// 4 Reflow Todo, 5 Quit, 6 Launch at Login, 7 Use as Todo Window, 8 Settings…
+// (see the settings window below). Tags 10, 11 and 12 are separators. The
 // unauthorized menu, shown while Accessibility access is missing, uses tags 20
 // (disabled notice), 21 (Authorize) and 22 (separator), with 5 for Quit.
 // Window-action items have tags from RG_STATUS_TAG_ACTION_BASE (1000) to
@@ -3692,6 +3693,10 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                 NSString *key = e->keyEquivalent ? [NSString stringWithUTF8String:e->keyEquivalent] : @"";
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
+                } else if (key.length > 0) {
+                    // A fixed item, such as Settings…, keeps its key equivalent.
+                    item.keyEquivalent = key;
+                    item.keyEquivalentModifierMask = e->modifierMask;
                 }
                 [current addItem:item];
                 break;
@@ -3752,6 +3757,415 @@ int rg_status_take_removed(void) {
     if (!statusRemovedByUser) { return 0; }
     statusRemovedByUser = false;
     return 1;
+}
+
+// Settings window (listen --menu-bar, settings_window.go). Go builds the model, a
+// JSON object of tabs, each with toggle, popup and slider controls, and this code
+// only renders it: an NSTabViewController in toolbar style, as upstream's
+// SettingsTabViewController, whose window title follows the selected tab. The
+// window is created once and kept, so Settings… always brings the same window
+// forward; closing it only orders it out. The selected tab is kept across
+// openings, as upstream's static currentTab. A model with the same tabs and
+// controls is applied in place; one with others rebuilds the content.
+//
+// A user change is queued as the control ID and a string value ("true" or "false"
+// for a toggle, the option value for a popup, the whole number for a slider), and
+// Go drains the queue on the listener loop, writes the --config file, reloads, and
+// sends the model again. A slider queues its value when the drag ends, as
+// upstream's onEditingChanged commit does. A popup with a confirm entry asks in a
+// sheet first, and a cancelled choice shows the selection again.
+#define RG_SETTINGS_QUEUE_CAPACITY 32
+#define RG_SETTINGS_WIDTH 500.0
+
+@interface RGSettingsTabController : NSTabViewController
+@end
+
+@interface RGSettingsTarget : NSObject
+- (void)toggleChanged:(NSButton *)sender;
+- (void)popupChanged:(NSPopUpButton *)sender;
+- (void)sliderChanged:(NSSlider *)sender;
+@end
+
+static NSWindow *settingsWindow = nil;
+static RGSettingsTabController *settingsTabs = nil;
+static RGSettingsTarget *settingsTarget = nil;
+// settingsSignature names the model's tabs and controls, so an update with the same
+// structure is applied in place.
+static NSString *settingsSignature = nil;
+// settingsControls maps a control ID to its NSControl, settingsNotes to its caption,
+// settingsValueLabels to a slider's value label, and settingsModelControls to the
+// control's last model entry.
+static NSMutableDictionary<NSString *, NSControl *> *settingsControls = nil;
+static NSMutableDictionary<NSString *, NSTextField *> *settingsNotes = nil;
+static NSMutableDictionary<NSString *, NSTextField *> *settingsValueLabels = nil;
+static NSMutableDictionary<NSString *, NSDictionary *> *settingsModelControls = nil;
+static NSMutableArray<NSTextField *> *settingsNotices = nil;
+static NSString *settingsSelectedTab = nil;
+static NSMutableArray<NSArray<NSString *> *> *settingsQueue = nil;
+
+static void rgSettingsQueue(NSString *controlID, NSString *value) {
+    if (!settingsQueue) settingsQueue = [[NSMutableArray alloc] init];
+    if (settingsQueue.count >= RG_SETTINGS_QUEUE_CAPACITY || !controlID || !value) return;
+    [settingsQueue addObject:@[controlID, value]];
+}
+
+static NSString *rgSettingsString(id value) {
+    return [value isKindOfClass:[NSString class]] ? value : @"";
+}
+
+static BOOL rgSettingsBool(id value) {
+    return [value respondsToSelector:@selector(boolValue)] ? [value boolValue] : NO;
+}
+
+static double rgSettingsNumber(id value) {
+    return [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : 0;
+}
+
+static NSArray *rgSettingsArray(id value) {
+    return [value isKindOfClass:[NSArray class]] ? value : @[];
+}
+
+static NSString *rgSettingsSliderText(double value, NSString *unit) {
+    return unit.length ? [NSString stringWithFormat:@"%.0f %@", round(value), unit] : [NSString stringWithFormat:@"%.0f", round(value)];
+}
+
+// rgSettingsFit sizes the window to the selected tab's content, keeping its top
+// edge, as upstream's tab controller resizes to each tab.
+static void rgSettingsFit(BOOL animate) {
+    NSTabViewItem *item = settingsTabs.tabView.selectedTabViewItem;
+    if (!settingsWindow || !item) return;
+    NSSize content = item.viewController.preferredContentSize;
+    if (content.height <= 0) return;
+    NSRect frame = settingsWindow.frame;
+    NSRect next = [settingsWindow frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)];
+    next.origin.x = frame.origin.x;
+    next.origin.y = NSMaxY(frame) - next.size.height;
+    if (NSEqualRects(next, frame)) return;
+    [settingsWindow setFrame:next display:YES animate:animate && settingsWindow.visible];
+}
+
+@implementation RGSettingsTabController
+- (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item {
+    [super tabView:tabView didSelectTabViewItem:item];
+    [settingsSelectedTab release];
+    settingsSelectedTab = [item.identifier copy];
+    self.view.window.title = item.label;
+    rgSettingsFit(YES);
+}
+@end
+
+@implementation RGSettingsTarget
+- (NSString *)controlID:(NSControl *)control {
+    return control.identifier;
+}
+
+- (void)toggleChanged:(NSButton *)sender {
+    rgSettingsQueue([self controlID:sender], sender.state == NSControlStateValueOn ? @"true" : @"false");
+}
+
+// selectModelValueOf shows the model's selection again in popup.
+- (void)selectModelValueOf:(NSPopUpButton *)popup {
+    NSString *selected = rgSettingsString(settingsModelControls[popup.identifier][@"selected"]);
+    for (NSMenuItem *item in popup.itemArray) {
+        if ([item.representedObject isEqual:selected]) { [popup selectItem:item]; return; }
+    }
+}
+
+- (void)popupChanged:(NSPopUpButton *)sender {
+    NSString *controlID = [self controlID:sender];
+    NSDictionary *model = settingsModelControls[controlID];
+    NSString *value = sender.selectedItem.representedObject;
+    if (!value || [value isEqual:rgSettingsString(model[@"selected"])]) return;
+    NSDictionary *confirm = [model[@"confirm"] isKindOfClass:[NSDictionary class]] ? model[@"confirm"] : nil;
+    if (!confirm || !sender.window) {
+        rgSettingsQueue(controlID, value);
+        return;
+    }
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    alert.messageText = rgSettingsString(confirm[@"message"]);
+    alert.informativeText = rgSettingsString(confirm[@"info"]);
+    [alert addButtonWithTitle:rgSettingsString(confirm[@"ok"])];
+    [alert addButtonWithTitle:rgSettingsString(confirm[@"cancel"])];
+    NSString *chosen = [[value copy] autorelease];
+    [alert beginSheetModalForWindow:sender.window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn) {
+            rgSettingsQueue(controlID, chosen);
+        } else {
+            [self selectModelValueOf:sender];
+        }
+    }];
+}
+
+- (void)sliderChanged:(NSSlider *)sender {
+    NSString *controlID = [self controlID:sender];
+    NSDictionary *model = settingsModelControls[controlID];
+    settingsValueLabels[controlID].stringValue = rgSettingsSliderText(sender.doubleValue, rgSettingsString(model[@"unit"]));
+    // A drag reports every step; only its end, or a change from the keyboard or
+    // Accessibility, is a commit.
+    NSEventType type = NSApp.currentEvent ? NSApp.currentEvent.type : NSEventTypeApplicationDefined;
+    if (type == NSEventTypeLeftMouseDragged || type == NSEventTypeLeftMouseDown) return;
+    rgSettingsQueue(controlID, [NSString stringWithFormat:@"%.0f", round(sender.doubleValue)]);
+}
+
+@end
+
+static NSTextField *rgSettingsCaption(NSString *text) {
+    NSTextField *label = [NSTextField wrappingLabelWithString:text ?: @""];
+    label.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    label.textColor = [NSColor secondaryLabelColor];
+    label.preferredMaxLayoutWidth = RG_SETTINGS_WIDTH - 60;
+    return label;
+}
+
+// rgSettingsApplyControl shows one model entry in its control.
+static void rgSettingsApplyControl(NSDictionary *control) {
+    NSString *controlID = rgSettingsString(control[@"id"]);
+    NSControl *view = settingsControls[controlID];
+    if (!view) return;
+    settingsModelControls[controlID] = control;
+    view.enabled = rgSettingsBool(control[@"enabled"]);
+    NSString *kind = rgSettingsString(control[@"kind"]);
+    if ([kind isEqualToString:@"toggle"]) {
+        ((NSButton *)view).state = rgSettingsBool(control[@"on"]) ? NSControlStateValueOn : NSControlStateValueOff;
+    } else if ([kind isEqualToString:@"popup"]) {
+        NSPopUpButton *popup = (NSPopUpButton *)view;
+        [popup removeAllItems];
+        NSString *selected = rgSettingsString(control[@"selected"]);
+        for (id option in rgSettingsArray(control[@"options"])) {
+            if (![option isKindOfClass:[NSDictionary class]]) continue;
+            NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:rgSettingsString(option[@"title"]) action:nil keyEquivalent:@""] autorelease];
+            item.representedObject = rgSettingsString(option[@"value"]);
+            item.enabled = !rgSettingsBool(option[@"disabled"]);
+            [popup.menu addItem:item];
+            if ([item.representedObject isEqual:selected]) [popup selectItem:item];
+        }
+    } else if ([kind isEqualToString:@"slider"]) {
+        NSSlider *slider = (NSSlider *)view;
+        slider.minValue = rgSettingsNumber(control[@"min"]);
+        slider.maxValue = rgSettingsNumber(control[@"max"]);
+        slider.doubleValue = rgSettingsNumber(control[@"number"]);
+        settingsValueLabels[controlID].stringValue = rgSettingsSliderText(slider.doubleValue, rgSettingsString(control[@"unit"]));
+    }
+    NSTextField *note = settingsNotes[controlID];
+    NSString *noteText = rgSettingsString(control[@"note"]);
+    note.stringValue = noteText;
+    note.hidden = noteText.length == 0;
+}
+
+// rgSettingsRow builds one control's row and registers its views.
+static NSView *rgSettingsRow(NSDictionary *control) {
+    NSString *controlID = rgSettingsString(control[@"id"]);
+    NSString *kind = rgSettingsString(control[@"kind"]);
+    NSString *title = rgSettingsString(control[@"title"]);
+    NSControl *view = nil;
+    NSView *line = nil;
+    if ([kind isEqualToString:@"toggle"]) {
+        NSButton *box = [NSButton checkboxWithTitle:title target:settingsTarget action:@selector(toggleChanged:)];
+        view = box;
+        line = box;
+    } else if ([kind isEqualToString:@"popup"]) {
+        NSPopUpButton *popup = [[[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO] autorelease];
+        popup.autoenablesItems = NO;
+        popup.target = settingsTarget;
+        popup.action = @selector(popupChanged:);
+        popup.accessibilityLabel = title;
+        // Upstream's longest mode title is wider than the window, so the popup is
+        // capped and truncates its title.
+        [popup setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [popup.widthAnchor constraintLessThanOrEqualToConstant:280].active = YES;
+        view = popup;
+        line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], popup]];
+    } else if ([kind isEqualToString:@"slider"]) {
+        NSSlider *slider = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:settingsTarget action:@selector(sliderChanged:)];
+        slider.continuous = YES;
+        slider.accessibilityLabel = title;
+        [slider.widthAnchor constraintEqualToConstant:200].active = YES;
+        NSTextField *value = [NSTextField labelWithString:@""];
+        value.alignment = NSTextAlignmentRight;
+        [value.widthAnchor constraintEqualToConstant:50].active = YES;
+        settingsValueLabels[controlID] = value;
+        view = slider;
+        line = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:title], slider, value]];
+    } else {
+        return nil;
+    }
+    view.identifier = controlID;
+    settingsControls[controlID] = view;
+    NSTextField *note = rgSettingsCaption(@"");
+    settingsNotes[controlID] = note;
+    NSStackView *row = [NSStackView stackViewWithViews:@[line, note]];
+    row.orientation = NSUserInterfaceLayoutOrientationVertical;
+    row.alignment = NSLayoutAttributeLeading;
+    row.spacing = 2;
+    rgSettingsApplyControl(control);
+    return row;
+}
+
+// rgSettingsSize sizes a tab's view to fit its rows at the window width.
+static void rgSettingsSize(NSViewController *controller) {
+    NSView *root = controller.view;
+    [root layoutSubtreeIfNeeded];
+    NSSize fit = root.fittingSize;
+    NSSize size = NSMakeSize(RG_SETTINGS_WIDTH, fit.height);
+    controller.preferredContentSize = size;
+}
+
+static NSString *rgSettingsSignatureOf(NSArray *tabs) {
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (id tab in tabs) {
+        if (![tab isKindOfClass:[NSDictionary class]]) continue;
+        [parts addObject:rgSettingsString(tab[@"id"])];
+        for (id control in rgSettingsArray(tab[@"controls"])) {
+            if (![control isKindOfClass:[NSDictionary class]]) continue;
+            [parts addObject:[NSString stringWithFormat:@"%@:%@", rgSettingsString(control[@"id"]), rgSettingsString(control[@"kind"])]];
+        }
+        [parts addObject:@"|"];
+    }
+    return [parts componentsJoinedByString:@","];
+}
+
+// rgSettingsBuild replaces the window's tabs with the model's.
+static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
+    [settingsControls removeAllObjects];
+    [settingsNotes removeAllObjects];
+    [settingsValueLabels removeAllObjects];
+    [settingsModelControls removeAllObjects];
+    [settingsNotices removeAllObjects];
+    while (settingsTabs.tabViewItems.count > 0) {
+        [settingsTabs removeTabViewItem:settingsTabs.tabViewItems.lastObject];
+    }
+    NSInteger selectIndex = 0;
+    for (id tab in tabs) {
+        if (![tab isKindOfClass:[NSDictionary class]]) continue;
+        NSMutableArray<NSView *> *rows = [NSMutableArray array];
+        NSTextField *noticeLabel = rgSettingsCaption(notice);
+        noticeLabel.hidden = notice.length == 0;
+        [settingsNotices addObject:noticeLabel];
+        [rows addObject:noticeLabel];
+        for (id control in rgSettingsArray(tab[@"controls"])) {
+            if (![control isKindOfClass:[NSDictionary class]]) continue;
+            NSView *row = rgSettingsRow(control);
+            if (row) [rows addObject:row];
+        }
+        NSStackView *stack = [NSStackView stackViewWithViews:rows];
+        stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+        stack.alignment = NSLayoutAttributeLeading;
+        stack.spacing = 14;
+        stack.edgeInsets = NSEdgeInsetsMake(20, 30, 24, 30);
+        stack.detachesHiddenViews = YES;
+        [stack.widthAnchor constraintEqualToConstant:RG_SETTINGS_WIDTH].active = YES;
+        NSViewController *controller = [[[NSViewController alloc] init] autorelease];
+        controller.view = stack;
+        NSString *title = rgSettingsString(tab[@"title"]);
+        controller.title = title;
+        rgSettingsSize(controller);
+        NSTabViewItem *item = [NSTabViewItem tabViewItemWithViewController:controller];
+        item.label = title;
+        item.identifier = rgSettingsString(tab[@"id"]);
+        if (@available(macOS 11.0, *)) {
+            item.image = [NSImage imageWithSystemSymbolName:rgSettingsString(tab[@"symbol"]) accessibilityDescription:title];
+        }
+        if (settingsSelectedTab && [item.identifier isEqual:settingsSelectedTab]) {
+            selectIndex = (NSInteger)settingsTabs.tabViewItems.count;
+        }
+        [settingsTabs addTabViewItem:item];
+    }
+    if (settingsTabs.tabViewItems.count > 0) {
+        settingsTabs.selectedTabViewItemIndex = selectIndex;
+        settingsWindow.title = settingsTabs.tabViewItems[selectIndex].label;
+        rgSettingsFit(NO);
+    }
+}
+
+// rgSettingsApply shows the model in the window, building it when its structure
+// changed. It returns NO when the model does not parse.
+static BOOL rgSettingsApply(const char *json) {
+    if (!json) return NO;
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    id model = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![model isKindOfClass:[NSDictionary class]]) return NO;
+    NSArray *tabs = rgSettingsArray(model[@"tabs"]);
+    NSString *notice = rgSettingsString(model[@"notice"]);
+    NSString *signature = rgSettingsSignatureOf(tabs);
+    if (![signature isEqual:settingsSignature]) {
+        [settingsSignature release];
+        settingsSignature = [signature copy];
+        rgSettingsBuild(tabs, notice);
+        return YES;
+    }
+    for (NSTextField *label in settingsNotices) {
+        label.stringValue = notice;
+        label.hidden = notice.length == 0;
+    }
+    for (id tab in tabs) {
+        if (![tab isKindOfClass:[NSDictionary class]]) continue;
+        for (id control in rgSettingsArray(tab[@"controls"])) {
+            if ([control isKindOfClass:[NSDictionary class]]) rgSettingsApplyControl(control);
+        }
+    }
+    // A caption that appeared or went away changes a tab's height.
+    for (NSTabViewItem *item in settingsTabs.tabViewItems) {
+        rgSettingsSize(item.viewController);
+    }
+    rgSettingsFit(YES);
+    return YES;
+}
+
+int rg_settings_show(const char *model, char *err, int errlen) {
+    @autoreleasepool {
+        rgEnsureApplication();
+        BOOL created = NO;
+        if (!settingsWindow) {
+            settingsControls = [[NSMutableDictionary alloc] init];
+            settingsNotes = [[NSMutableDictionary alloc] init];
+            settingsValueLabels = [[NSMutableDictionary alloc] init];
+            settingsModelControls = [[NSMutableDictionary alloc] init];
+            settingsNotices = [[NSMutableArray alloc] init];
+            settingsTarget = [[RGSettingsTarget alloc] init];
+            settingsTabs = [[RGSettingsTabController alloc] init];
+            settingsTabs.tabStyle = NSTabViewControllerTabStyleToolbar;
+            settingsWindow = [[NSWindow windowWithContentViewController:settingsTabs] retain];
+            settingsWindow.styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
+            settingsWindow.releasedWhenClosed = NO;
+            if (@available(macOS 11.0, *)) {
+                settingsWindow.toolbarStyle = NSWindowToolbarStylePreference;
+            }
+            created = YES;
+        }
+        if (!rgSettingsApply(model)) {
+            seterr(err, errlen, "settings window: the model is not a JSON object");
+            return -1;
+        }
+        if (created) [settingsWindow center];
+        [NSApp activateIgnoringOtherApps:YES];
+        [settingsWindow makeKeyAndOrderFront:nil];
+        return 0;
+    }
+}
+
+void rg_settings_update(const char *model) {
+    @autoreleasepool {
+        if (!settingsWindow) return;
+        rgSettingsApply(model);
+    }
+}
+
+int rg_settings_take(char *controlID, int idLen, char *value, int valueLen) {
+    if (!controlID || idLen < 1 || !value || valueLen < 1 || settingsQueue.count == 0) return 0;
+    @autoreleasepool {
+        NSArray<NSString *> *change = [[settingsQueue.firstObject retain] autorelease];
+        [settingsQueue removeObjectAtIndex:0];
+        snprintf(controlID, idLen, "%s", change[0].UTF8String);
+        snprintf(value, valueLen, "%s", change[1].UTF8String);
+        return 1;
+    }
+}
+
+void rg_settings_close(void) {
+    @autoreleasepool {
+        [settingsWindow close];
+        [settingsQueue removeAllObjects];
+    }
 }
 
 // rg_open_file opens path with its default application, as Finder does on a

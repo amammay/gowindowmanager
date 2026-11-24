@@ -9,8 +9,9 @@ import (
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
 // RectangleStatusItem). It is opt-in with listen --menu-bar. It lists the window
 // actions, as upstream's addWindowActionMenuItems does (see menu_actions.go), and
-// the ignore-app, Todo, launch at login and quit items. The settings window,
-// hideMenuBarIcon and upstream's authorization window are not ported. While
+// the ignore-app, Todo, Settings…, launch at login and quit items. Settings… opens
+// the settings window (settings_window.go). Upstream's authorization window is not
+// ported. While
 // Accessibility access is missing, the status item shows the unauthorized menu
 // instead, see accessibility_onboarding.go.
 //
@@ -46,6 +47,7 @@ const (
 	menuTagQuit            = 5
 	menuTagLaunchAtLogin   = 6
 	menuTagUseTodoWindow   = 7
+	menuTagSettings        = 8
 	menuTagSeparatorIgnore = 10
 	menuTagSeparatorTodo   = 11
 	menuTagSeparatorLogin  = 12
@@ -134,7 +136,10 @@ type menuBarController struct {
 	// synced or toggled. It is not re-read on each poll.
 	launchAtLogin bool
 	logf          func(format string, args ...any)
-	started       bool
+	// settingsWindow is the native settings window that Settings… opens. Nil
+	// disables the item's effect.
+	settingsWindow settingsWindowNative
+	started        bool
 	// hidden is whether the item is removed on purpose: by hideMenubarIcon, or by
 	// the user for this session when there is no configuration file to save it.
 	hidden bool
@@ -218,11 +223,22 @@ func (c *menuBarController) applyVisibility(hidden bool) error {
 	return c.Start()
 }
 
+// Close removes the status item and closes the settings window, when the
+// listener ends.
+func (c *menuBarController) Close() {
+	c.Stop()
+	if c.settingsWindow != nil {
+		c.settingsWindow.Close()
+	}
+}
+
 // Sync applies hideMenubarIcon, then sends the menu for settings when its entries
 // changed, and then pushes the state, with the session's effective Todo mode. It
-// runs at start and after every reload.
+// runs at start and after every reload. An open settings window shows the settings
+// too, also while the item is hidden.
 func (c *menuBarController) Sync(settings listenerConfig) {
 	c.settings = settings
+	defer c.updateSettings()
 	if err := c.applyVisibility(settings.HideMenubarIcon); err != nil {
 		c.log("menu bar: %v", err)
 		return
@@ -294,6 +310,11 @@ func (c *menuBarController) iconRemoved() error {
 // when it changed. A fatal error from the reload is returned unchanged, so the
 // listener stops. Other errors are returned for the listener to report.
 func (c *menuBarController) Poll() error {
+	// The settings window stays open while the item is hidden, so its changes are
+	// applied first and whether or not the item is started.
+	if err := c.pollSettings(); err != nil {
+		return err
+	}
 	if !c.started {
 		return nil
 	}
@@ -358,6 +379,9 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize("Ignore frontmost.app")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
+		// Settings… follows the Ignore separator, as in upstream's storyboard menu.
+		// Its Command-comma key equivalent is the one upstream's app menu gives it.
+		menuEntry{Kind: menuEntryItem, Tag: menuTagSettings, Title: settingsWindowTitle(), KeyEquivalent: ",", ModifierMask: nsEventModifierCommand},
 		// Launch at Login has no catalog entry (upstream's is "Launch on login"), so it
 		// stays English.
 		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},
@@ -417,6 +441,8 @@ func (c *menuBarController) handle(click menuBarClick) error {
 		return c.session.reflowTodo(true)
 	case menuTagLaunchAtLogin:
 		return c.toggleLaunchAtLogin()
+	case menuTagSettings:
+		return c.openSettings()
 	case menuTagQuit:
 		if c.quit != nil {
 			c.quit()
@@ -496,7 +522,21 @@ func (c *menuBarController) toggleLaunchAtLogin() error {
 	if err != nil {
 		return err
 	}
-	enable := !enabled
+	return c.setLaunchAtLogin(!enabled)
+}
+
+// setLaunchAtLogin turns Launch at Login on or off, for the menu item and the
+// settings window: it writes launchOnLogin, installs or removes the login item and
+// reloads, as toggleLaunchAtLogin describes.
+func (c *menuBarController) setLaunchAtLogin(enable bool) error {
+	if c.configPath == "" {
+		c.log("menu bar: Launch at Login needs --config so the change can be saved")
+		return nil
+	}
+	if c.loginItem == nil {
+		c.log("menu bar: Launch at Login unavailable: the home directory is unknown")
+		return nil
+	}
 	if _, err := editSettingsFile(c.configPath, WriteSettingsFile, func(s *SettingsSnapshot) bool {
 		if s.LaunchOnLogin == enable {
 			return false
