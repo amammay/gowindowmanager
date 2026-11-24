@@ -4074,6 +4074,9 @@ static void rgSettingsBuild(NSArray *tabs, NSString *notice) {
         settingsTabs.selectedTabViewItemIndex = selectIndex;
         settingsWindow.title = settingsTabs.tabViewItems[selectIndex].label;
         rgSettingsFit(NO);
+        // Tab order follows the visual order of the rows, including after a rebuild.
+        settingsWindow.autorecalculatesKeyViewLoop = YES;
+        [settingsWindow recalculateKeyViewLoop];
     }
 }
 
@@ -5008,17 +5011,15 @@ int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundle
     return truncated ? 2 : 1;
 }
 
-int rg_confirm_url_task(const char *action, const char *bundleID) {
+int rg_confirm_url_task(const char *title, const char *message, const char *allow, const char *cancel) {
     @autoreleasepool {
         rgEnsureApplication();
         NSAlert *alert = [[NSAlert alloc] init];
         alert.alertStyle = NSAlertStyleWarning;
-        alert.messageText = @"Allow Rectangle URL action?";
-        alert.informativeText = [NSString stringWithFormat:@"An external source asked Rectangle to perform \"%@\" on app bundle id \"%@\". Allow?",
-                                 [NSString stringWithUTF8String:action ? action : ""],
-                                 [NSString stringWithUTF8String:bundleID ? bundleID : ""]];
-        [alert addButtonWithTitle:@"Allow"];
-        [alert addButtonWithTitle:@"Cancel"];
+        alert.messageText = [NSString stringWithUTF8String:title ? title : ""];
+        alert.informativeText = [NSString stringWithUTF8String:message ? message : ""];
+        [alert addButtonWithTitle:[NSString stringWithUTF8String:allow ? allow : ""]];
+        [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel ? cancel : ""]];
         [NSApp activateIgnoringOtherApps:YES];
         NSModalResponse response = [alert runModal];
         return response == NSAlertFirstButtonReturn ? 1 : 0;

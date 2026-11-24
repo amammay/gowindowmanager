@@ -44,6 +44,26 @@ var localizationLanguages = []string{
 // language, sorted by code. The English text is the key itself, and a language without
 // a row shows it. The rows are positional, so gofmt leaves them as written.
 var localizationTable = map[string][]localizedText{
+	"Allow": {
+		{"es", "Permitir"},
+		{"es-419", "Permitir"},
+		{"fa", "اجازه دادن"},
+		{"hi", "अनुमति दें"},
+		{"pt-BR", "Permitir"},
+		{"uk", "Дозволити"},
+		{"zh-Hans", "允许"},
+		{"zh-Hant", "允許"},
+	},
+	"Allow Rectangle URL action?": {
+		{"es", "¿Permitir la acción de URL de Rectangle?"},
+		{"es-419", "¿Permitir la acción de URL de Rectangle?"},
+		{"fa", "اجازهٔ اجرای فرمان URL به Rectangle داده شود؟"},
+		{"hi", "Rectangle URL क्रिया की अनुमति दें?"},
+		{"pt-BR", "Permitir ação de URL do Rectangle?"},
+		{"uk", "Дозволити дію Rectangle через URL?"},
+		{"zh-Hans", "允许 Rectangle 执行 URL 操作？"},
+		{"zh-Hant", "是否允許 Rectangle 執行 URL 動作？"},
+	},
 	"Almost Maximize": {
 		{"ar", "تكبير تقريبا"},
 		{"ca", "Quasi maximitzar"},
@@ -77,6 +97,16 @@ var localizationTable = map[string][]localizedText{
 		{"zh-Hans", "接近最大化"},
 		{"zh-Hant", "近乎放到最大"},
 		{"zh-Hant-HK", "幾乎放到最大"},
+	},
+	"An external source asked Rectangle to perform \"%@\" on app bundle id \"%@\". Allow?": {
+		{"es", "Una fuente externa ha pedido a Rectangle que ejecute \"%1$@\" en la app con identificador de paquete \"%2$@\". ¿Permitirlo?"},
+		{"es-419", "Una fuente externa ha pedido a Rectangle que ejecute \"%1$@\" en la app con identificador de paquete \"%2$@\". ¿Permitirlo?"},
+		{"fa", "یک منبع خارجی از Rectangle درخواست کرده است تا «%1$@» را روی شناسهٔ بستهٔ برنامهٔ «%2$@» اجرا کند. اجازه می‌دهید؟"},
+		{"hi", "एक बाहरी स्रोत ने Rectangle से ऐप बंडल आईडी \"%2$@\" पर \"%1$@\" करने को कहा है। अनुमति दें?"},
+		{"pt-BR", "Uma fonte externa pediu ao Rectangle para executar \"%1$@\" no app com bundle ID \"%2$@\". Permitir?"},
+		{"uk", "Зовнішнє джерело просить Rectangle виконати «%1$@» для застосунку з ідентифікатором «%2$@». Дозволити?"},
+		{"zh-Hans", "外部来源请求 Rectangle 对包标识符为“%2$@”的 App 执行“%1$@”操作。是否允许？"},
+		{"zh-Hant", "外部來源請求 Rectangle 執行「%@」動作，目標應用程式的套件識別碼為「%@」。是否允許？"},
 	},
 	"App Settings": {
 		{"es", "Ajustes de la app"},
@@ -2909,5 +2939,15 @@ var localizationTable = map[string][]localizedText{
 		{"es", "Mover a la pantalla contigua en las acciones de lado y alternar tamaños en el último borde"},
 		{"es-419", "Mover a la pantalla contigua en las acciones de lado y alternar tamaños en el último borde"},
 		{"fr", "déplacer vers le moniteur adjacent lors des actions latérales et alterner la taille au dernier bord"},
+	},
+	"px": {
+		{"fa", "px"},
+		{"hi", "px"},
+		{"ko", "px"},
+		{"pt-BR", "px"},
+		{"uk", "пкс"},
+		{"vi", "px"},
+		{"zh-Hans", "px"},
+		{"zh-Hant", "px"},
 	},
 }

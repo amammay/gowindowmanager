@@ -384,7 +384,7 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		menuEntry{Kind: menuEntryItem, Tag: menuTagSettings, Title: settingsWindowTitle(), KeyEquivalent: ",", ModifierMask: nsEventModifierCommand},
 		// Launch at Login has no catalog entry (upstream's is "Launch on login"), so it
 		// stays English.
-		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: "Launch at Login"},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: localize("Launch at Login")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorLogin},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: quitTitle()},
 	)

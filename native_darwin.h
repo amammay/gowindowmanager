@@ -156,7 +156,7 @@ int rg_hotkeys_stop(char *err, int errlen);
 // returns 1 when the user allows it.
 void rg_url_events_start(void);
 int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundleAvailable, bool *selfTriggered);
-int rg_confirm_url_task(const char *action, const char *bundleID);
+int rg_confirm_url_task(const char *title, const char *message, const char *allow, const char *cancel);
 // Title bar double-click. rg_titlebar_start installs a listen-only tap for left
 // mouse-down and mouse-up events and fails when a tap is already installed.
 // rg_titlebar_take returns 1 and clears the pending click (global top-left

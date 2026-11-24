@@ -174,7 +174,7 @@ func settingsWindowModelFor(settings SettingsSnapshot, env settingsWindowEnv) se
 	editable := env.HasConfig
 	model := settingsWindowModel{}
 	if !env.HasConfig {
-		model.Notice = "These settings can't be saved without a configuration file. Start listen with --config FILE to change them here."
+		model.Notice = localize("These settings can't be saved without a configuration file. Start listen with --config FILE to change them here.")
 	}
 
 	modes := make([]settingsOption, 0, len(settingsSubsequentModes))
@@ -213,7 +213,7 @@ func settingsWindowModelFor(settings SettingsSnapshot, env settingsWindowEnv) se
 			ID: "behavior", Title: localize("Behavior"), Symbol: "gearshape",
 			Controls: []settingsControl{
 				{ID: settingsIDSubsequentExecutionMode, Kind: settingsControlPopup, Title: localize("Repeated commands"), Enabled: editable, Options: modes, Selected: selectedMode},
-				{ID: settingsIDGapSize, Kind: settingsControlSlider, Title: localize("Gaps between windows"), Enabled: editable, Min: 0, Max: settingsGapSizeMax, Number: settings.GapSize, Unit: "px"},
+				{ID: settingsIDGapSize, Kind: settingsControlSlider, Title: localize("Gaps between windows"), Enabled: editable, Min: 0, Max: settingsGapSizeMax, Number: settings.GapSize, Unit: localize("px")},
 				// Upstream's title marks Extra in Markdown italics; the window shows plain text.
 				{ID: settingsIDShowAdditionalSizesInMenu, Kind: settingsControlToggle, Title: strings.ReplaceAll(localize("Show *Extra* shortcuts in menu"), "*", ""), Enabled: editable, On: settings.ShowAdditionalSizesInMenu},
 			},
@@ -237,7 +237,7 @@ func settingsPresetControl(settings SettingsSnapshot, editable bool) settingsCon
 	}
 	control := settingsControl{
 		ID: settingsIDShortcutPreset, Kind: settingsControlPopup, Title: localize("Default Shortcuts"),
-		Enabled: editable, Note: "Choosing a set replaces the shortcut list with its defaults.",
+		Enabled: editable, Note: localize("Choosing a set replaces the shortcut list with its defaults."),
 	}
 	selected := settings.ShortcutPreset
 	if selected == "" {
@@ -245,11 +245,11 @@ func settingsPresetControl(settings SettingsSnapshot, editable bool) settingsCon
 	}
 	if !welcomeShortcutsAreDefaults(settings) {
 		selected = settingsPresetCustom
-		options = append(options, settingsOption{Value: settingsPresetCustom, Title: "Custom", Disabled: true})
+		options = append(options, settingsOption{Value: settingsPresetCustom, Title: localize("Custom"), Disabled: true})
 		control.Confirm = &settingsConfirm{
 			Message: localize("Default Shortcuts"),
-			Info:    "Your customized shortcuts will be replaced by the defaults of the chosen set.",
-			OK:      "Replace",
+			Info:    localize("Your customized shortcuts will be replaced by the defaults of the chosen set."),
+			OK:      localize("Replace"),
 			Cancel:  localize("Cancel"),
 		}
 	}
