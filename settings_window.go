@@ -15,9 +15,9 @@ import (
 // Settings window (upstream issue #17: AppDelegate.openPreferences and the
 // SettingsWindow views). The status menu's Settings… item opens one native window,
 // and opening it again brings the same window forward. Its tabs follow upstream's
-// SettingsTabViewController order and names, keeping only the tabs that have a
-// ported control: Snap Areas, Behavior and App Settings. Upstream's Shortcuts tab,
-// the snap area pickers and the shortcut recorders on Behavior are not ported yet.
+// SettingsTabViewController order and names: Shortcuts, Snap Areas, Behavior and
+// App Settings. The Shortcuts tab, the recorders and the snap area pickers are in
+// settings_shortcuts.go and settings_snap_pickers.go.
 //
 // Go decides everything the window shows. settingsWindowModelFor maps the settings
 // to a model of tabs and controls, which is sent to the native window as JSON, and
@@ -185,7 +185,11 @@ type settingsControl struct {
 	FileName string              `json:"fileName,omitempty"`
 	Dir      string              `json:"dir,omitempty"`
 	Hidden   bool                `json:"hidden,omitempty"`
-	Confirm  *settingsConfirm    `json:"confirm,omitempty"`
+	// Placeholder and Prompt are what a shortcut recorder shows while unbound and
+	// while it records.
+	Placeholder string           `json:"placeholder,omitempty"`
+	Prompt      string           `json:"prompt,omitempty"`
+	Confirm     *settingsConfirm `json:"confirm,omitempty"`
 }
 
 // settingsOption is one popup choice. A disabled choice is shown but not chosen.
@@ -226,6 +230,12 @@ type settingsWindowEnv struct {
 	// SeparateSpaces is whether each display has its own Space, which hides
 	// combined display mode as upstream does.
 	SeparateSpaces bool
+	// PortraitConnected is whether a portrait display is connected, which shows
+	// the portrait snap area pickers as upstream does.
+	PortraitConnected bool
+	// RowErrors maps a control ID to why its last change was refused, shown as
+	// the row's caption.
+	RowErrors map[string]string
 }
 
 type settingsModeChoice struct {
@@ -314,15 +324,23 @@ func settingsWindowModelFor(settings SettingsSnapshot, env settingsWindowEnv) se
 		model.Notice = localize("These settings can't be saved without a configuration file. Start listen with --config FILE to change them here.")
 	}
 	model.Tabs = []settingsTab{
-		{ID: "snapAreas", Title: localize("Snap Areas"), Symbol: "rectangle.split.2x2", Controls: settingsSnapAreaControls(settings, env.HasConfig)},
+		{ID: "shortcuts", Title: localize("Shortcuts"), Symbol: "keyboard", Controls: settingsShortcutControls(settings, env.HasConfig)},
+		{ID: "snapAreas", Title: localize("Snap Areas"), Symbol: "rectangle.split.2x2", Controls: append(settingsSnapAreaControls(settings, env.HasConfig), settingsSnapAreaPickerControls(settings, env.PortraitConnected, env.HasConfig)...)},
 		{ID: "behavior", Title: localize("Behavior"), Symbol: "gearshape", Controls: settingsBehaviorControls(settings, env)},
 		{ID: "appSettings", Title: localize("App Settings"), Symbol: "app.badge", Controls: settingsAppControls(settings, env)},
+	}
+	for i := range model.Tabs {
+		for j := range model.Tabs[i].Controls {
+			if msg := env.RowErrors[model.Tabs[i].Controls[j].ID]; msg != "" {
+				model.Tabs[i].Controls[j].Note = msg
+			}
+		}
 	}
 	return model
 }
 
-// settingsSnapAreaControls mirrors the toggles of upstream's SnapAreaSettingsView.
-// Its per-area pickers are not ported yet.
+// settingsSnapAreaControls mirrors the toggles of upstream's SnapAreaSettingsView;
+// settingsSnapAreaPickerControls follows them with the per-area pickers.
 func settingsSnapAreaControls(settings SettingsSnapshot, editable bool) []settingsControl {
 	blur := settingsControl{
 		ID: settingsIDBlurAppearance, Kind: settingsControlPopup, Title: localize("Blur appearance"), Enabled: editable,
@@ -351,7 +369,7 @@ func settingsSnapAreaControls(settings SettingsSnapshot, editable bool) []settin
 }
 
 // settingsBehaviorControls mirrors upstream's BehaviorSettingsView. The disclosure
-// groups are section headings here, and the shortcut recorders are not ported.
+// groups are section headings here.
 func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
 	editable := env.HasConfig
 	modes := make([]settingsOption, 0, len(settingsSubsequentModes))
@@ -418,6 +436,9 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 		withNote(settingsToggle(settingsIDCyclingOverlapOffset, "Offset window position on overlap", settings.CyclingOverlapOffset, editable), "This leaves a little space showing the window below and is best with gaps between windows"),
 		withNote(settingsToggle(settingsIDStackSameSizeOnly, "Only stack windows of the same size", settings.StackSameSizeOnly, editable), "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"),
 		withNote(settingsToggle(settingsIDStackBadge, "Show stacked window list on hover", settings.StackBadge, editable), "Hover cursor near the top left corner of a window to show the list"),
+		settingsAppShortcutRow(settings, settingsAppShortcutToggleStackBadge, "Toggle window list", editable),
+		settingsShortcutRow(settings, "cycle-stacked-windows", localize("Cycle stacked windows"), editable),
+		withNote(settingsShortcutRow(settings, "cycle-stacked-windows-backward", localize("Cycle stacked windows backward"), editable), "Bring forward the windows snapped to the same area as the focused window, one at a time"),
 
 		settingsSection("behavior.splitRatio", "Side Split Ratio", "rectangle.split.2x1"),
 		split(settingsIDHorizontalSplitRatio, "Horizontal (L/R, %)", settings.HorizontalSplitRatio),
@@ -428,6 +449,8 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 		hiddenUnless(todoWidth, settings.Todo),
 		hiddenUnless(todoUnit, settings.Todo),
 		hiddenUnless(todoSideControl, settings.Todo),
+		hiddenUnless(settingsAppShortcutRow(settings, settingsAppShortcutToggleTodo, "Toggle Todo", editable), settings.Todo),
+		hiddenUnless(settingsAppShortcutRow(settings, settingsAppShortcutReflowTodo, "Reflow Todo", editable), settings.Todo),
 
 		settingsSection("behavior.stage", "Stage Manager", "squares.leading.rectangle"),
 		withNote(settingsControl{ID: settingsIDStageSize, Kind: settingsControlSlider, Title: localize("Recent apps area"), Enabled: editable, Min: 0, Max: settingsStageSizeMax, Number: settings.StageSize, Unit: localize("px")}, "If the area is too small, recent apps will be hidden"),
@@ -483,6 +506,15 @@ func settingsAppControls(settings SettingsSnapshot, env settingsWindowEnv) []set
 		importButton,
 		exportButton,
 		settingsPresetControl(settings, editable),
+		{
+			ID: settingsIDRestoreDefaults, Kind: settingsControlButton, Title: localize("Restore Default Shortcuts & Snap Areas"), Enabled: editable,
+			Confirm: &settingsConfirm{
+				Message: localize("Default Shortcuts"),
+				Info:    localize("Every shortcut is replaced by the defaults of the selected set, and the snap areas by their defaults."),
+				OK:      localize("Restore"),
+				Cancel:  localize("Cancel"),
+			},
+		},
 	}
 }
 
@@ -601,6 +633,15 @@ func applySettingsWindowChangeOn(settings *SettingsSnapshot, change settingsWind
 			return 0, fmt.Errorf("settings window: unknown %s %q", change.ID, change.Value)
 		}
 		return value, nil
+	}
+	if action, ok := strings.CutPrefix(change.ID, settingsShortcutPrefix); ok {
+		return applySettingsShortcutChange(settings, action, change.Value)
+	}
+	if key, ok := strings.CutPrefix(change.ID, settingsAppShortcutPrefix); ok {
+		return applySettingsAppShortcutChange(settings, key, change.Value)
+	}
+	if rest, ok := strings.CutPrefix(change.ID, settingsSnapAreaPrefix); ok {
+		return applySettingsSnapAreaChange(settings, rest, change.Value)
 	}
 	if field, ok := settingsBoolFields[change.ID]; ok {
 		value, err := parseBool()
@@ -753,6 +794,23 @@ func applySettingsWindowChangeOn(settings *SettingsSnapshot, change settingsWind
 		}
 		*settings = next
 		return true, nil
+	case settingsIDRestoreShortcuts, settingsIDRestoreDefaults:
+		return restoreDefaultShortcuts(settings, change.ID == settingsIDRestoreDefaults)
+	case settingsIDTileRowsMax, settingsIDTileColumnsMax:
+		value, err := parseNumber(1, settingsTileMaxWindowsMax)
+		if err != nil {
+			return false, err
+		}
+		if change.ID == settingsIDTileRowsMax {
+			return settingsChanged(&settings.TileRowsMaxWindows, int(value)), nil
+		}
+		return settingsChanged(&settings.TileColumnsMaxWindows, int(value)), nil
+	case settingsIDWidthStepSize:
+		value, err := parseNumber(1, settingsWidthStepMax)
+		if err != nil {
+			return false, err
+		}
+		return settingsChanged(&settings.WidthStepSize, value), nil
 	case settingsIDLaunchOnLogin:
 		return false, fmt.Errorf("settings window: launchOnLogin is applied through the login item")
 	case settingsIDImportRectangleConfig, settingsIDExportRectangleConfig:
@@ -763,7 +821,15 @@ func applySettingsWindowChangeOn(settings *SettingsSnapshot, change settingsWind
 
 // settingsEnv is the model environment for the controller's current state.
 func (c *menuBarController) settingsEnv() settingsWindowEnv {
+	portrait := false
+	if c.displays != nil {
+		if ds, _, err := c.displays(); err == nil {
+			portrait = portraitDisplayConnected(ds)
+		}
+	}
 	return settingsWindowEnv{
+		PortraitConnected:  portrait,
+		RowErrors:          c.settingsErrors,
 		HasConfig:          c.configPath != "",
 		ConfigDir:          settingsConfigDir(c.configPath),
 		LoginItemAvailable: c.loginItem != nil,
@@ -809,7 +875,17 @@ func (c *menuBarController) pollSettings() error {
 			break
 		}
 		handled = true
-		if err := c.applySettingsChange(change); err != nil {
+		err := c.applySettingsChange(change)
+		// A refusal the window words itself is shown on the row until the row's
+		// next change.
+		delete(c.settingsErrors, change.ID)
+		if msg := settingsRowError(err); msg != "" {
+			if c.settingsErrors == nil {
+				c.settingsErrors = map[string]string{}
+			}
+			c.settingsErrors[change.ID] = msg
+		}
+		if err != nil {
 			var fatal *fatalShortcutReloadError
 			if errors.As(err, &fatal) {
 				return err
