@@ -6,7 +6,7 @@
 # and the helper window (case 9) that it creates, and it drives only the listener
 # and one-shot commands it starts itself, with a temporary config and a private
 # HOME for the listener's lock. The helper windows of cases 9, 10 and 12 to 14 are
-# created by the script too. Case 11 has a helper hold Control+Option+Left as the exclusive
+# created by the script too, and case 15 shows only its own test process's panels. Case 11 has a helper hold Control+Option+Left as the exclusive
 # owner, and its listeners bind only F20 and that Left, which fails.
 # docs/native-validation.md describes the safety rules, the cases and how to read
 # the results file.
@@ -2061,8 +2061,8 @@ write_results() {
 		echo "| Case | Status | Why |"
 		echo "| --- | --- | --- |"
 		echo "| drag snapping | MANUAL | Synthetic drags do not move windows on macOS |"
-		echo "| snap preview | MANUAL | Shown only during a real drag |"
-		echo "| stack badge | MANUAL | Needs a real stack and a real drag or cycle |"
+		echo "| snap preview | MANUAL | Shown only during a real drag; case 15 covers the panel itself |"
+		echo "| stack badge | MANUAL | Needs a real stack and a real pointer hover; case 15 covers the list panel itself |"
 		echo "| AX-02 | AUTOMATED | Case 9 covers a script-created fixed-size and minimum-size window; real third-party apps (case 4 covers Calculator) stay manual |"
 		echo "| AX-03 | PENDING | Changes Accessibility permission, which the script never does |"
 		echo "| AX-04 | PENDING | Needs a negative-origin display arrangement |"
@@ -2077,6 +2077,43 @@ write_results() {
 	} >"$file"
 	echo
 	echo "Results: $file"
+}
+
+# Case 15: the drag-snap footprint, the minimum window size notice and the stack badge
+# list, shown by an opt-in cgo test in its own process (panels_native_darwin_test.go,
+# RECTANGLEGO_NATIVE_PANELS=1). The test shows only its own non-activating panels,
+# reads CGWindowListCopyWindowInfo filtered to its pid, fakes reduce motion and reduce
+# transparency in the presentation input, and synthesizes no input. It runs with the
+# private HOME, and the frontmost pid is checked here as well as inside the test.
+case_native_panels() {
+	local title="native panels: footprint fade, blur and blurAppearance, size notice, stack badge list"
+	if ! command -v go >/dev/null 2>&1; then
+		skip_case 15 "$title" "go is needed to build the panel test"
+		return 0
+	fi
+	begin_case 15 "$title"
+	local test_bin="$WORK/panels.test" log="$WORK/panels.log" before after rc=0
+	if ! (cd "$REPO_ROOT" && go test -c -o "$test_bin" .) >"$log" 2>&1; then
+		mark FAIL "15: could not build the panel test: $(tail -5 "$log" | tr '\n' ' ')"
+		end_case
+		return 0
+	fi
+	before="$(frontmost_pid)"
+	(cd "$WORK" && HOME="$SMOKE_HOME" RECTANGLEGO_NATIVE_PANELS=1 "$test_bin" -test.run '^TestNativePanels$' -test.v -test.count=1) >"$log" 2>&1 || rc=$?
+	after="$(frontmost_pid)"
+	detail "15: frontmost pid before $before, after $after; test exit $rc"
+	detail '```text'
+	sed 's/^    //' "$log" >>"$REPORT"
+	detail '```'
+	if [[ -z "$before" || "$before" != "$after" ]]; then
+		mark FAIL "15: the frontmost pid changed from '$before' to '$after'"
+	fi
+	if [[ "$rc" -ne 0 ]] || ! grep -q '^--- PASS: TestNativePanels' "$log"; then
+		mark FAIL "15: the panel test failed (exit $rc)"
+	else
+		mark PASS "15: $(grep -c -- '--- PASS: TestNativePanels/' "$log") panel sub-cases passed"
+	fi
+	end_case
 }
 
 main() {
@@ -2122,6 +2159,7 @@ main() {
 	case_active_app_multi
 	case_stack_cycle
 	case_calculations
+	case_native_panels
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1
