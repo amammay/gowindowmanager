@@ -212,14 +212,30 @@ int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, boo
     }
 }
 
+int rg_focused_failure(int axError, char *err, int errlen) {
+    switch ((AXError)axError) {
+    // The application answered and has no focused window to report.
+    case kAXErrorSuccess:
+    case kAXErrorNoValue:
+    case kAXErrorAttributeUnsupported: seterr(err, errlen, "frontmost application has no focused Accessibility window"); return RG_FOCUSED_NO_WINDOW;
+    case kAXErrorAPIDisabled: seterr(err, errlen, accessibilityGuidance); return RG_FOCUSED_NOT_AUTHORIZED;
+    case kAXErrorCannotComplete: seterr(err, errlen, "frontmost application did not answer Accessibility requests (it may be busy or not scriptable)"); break;
+    case kAXErrorInvalidUIElement: seterr(err, errlen, "frontmost application's Accessibility element is no longer valid (the application may have quit)"); break;
+    default:
+        if (errlen > 0) snprintf(err, errlen, "could not read the frontmost application's focused window (AX error %d)", axError);
+        break;
+    }
+    return RG_FOCUSED_FAILED;
+}
+
 int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, char *err, int errlen) {
     @autoreleasepool {
-        if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return -1; }
+        if (!bundleID || bundleIDLen < 1 || !bundleIDAvailable || !processID) { seterr(err, errlen, "invalid bundle identifier output buffer"); return RG_FOCUSED_FAILED; }
         bundleID[0] = '\0';
         *bundleIDAvailable = false;
-        if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return -1; }
+        if (!AXIsProcessTrusted()) { seterr(err, errlen, accessibilityGuidance); return RG_FOCUSED_NOT_AUTHORIZED; }
         NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
-        if (!app) { seterr(err, errlen, "could not identify the frontmost application"); return -1; }
+        if (!app) { seterr(err, errlen, "could not identify the frontmost application"); return RG_FOCUSED_NO_WINDOW; }
         NSString *identifier = app.bundleIdentifier;
         if (identifier) {
             const char *utf8 = identifier.UTF8String;
@@ -261,17 +277,9 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
             }
         }
         CFRelease(appEl);
-        if (!win) {
-            switch (focusErr) {
-            case kAXErrorAPIDisabled: seterr(err, errlen, accessibilityGuidance); break;
-            case kAXErrorCannotComplete: seterr(err, errlen, "frontmost application did not answer Accessibility requests (it may be busy or not scriptable)"); break;
-            case kAXErrorInvalidUIElement: seterr(err, errlen, "frontmost application's Accessibility element is no longer valid (the application may have quit)"); break;
-            default: seterr(err, errlen, "frontmost application has no focused Accessibility window"); break;
-            }
-            return -1;
-        }
+        if (!win) return rg_focused_failure(focusErr, err, errlen);
         NSRect original;
-        if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return -1; }
+        if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return RG_FOCUSED_FAILED; }
         out->x=original.origin.x; out->y=original.origin.y; out->w=original.size.width; out->h=original.size.height;
         *processID = (int)app.processIdentifier;
         *handle=(void *)win; // CopyAttributeValue returned a retained reference.
