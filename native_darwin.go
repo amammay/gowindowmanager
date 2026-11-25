@@ -852,6 +852,30 @@ func (darwinGreenButton) Take() (historyWindow, bool) {
 	}, true
 }
 
+// darwinAppActivation is the disabledApps observer of workspace activations.
+type darwinAppActivation struct{}
+
+func newAppActivationNative() appActivationNative { return darwinAppActivation{} }
+
+func (darwinAppActivation) Start() error {
+	C.rg_app_activation_start()
+	return nil
+}
+
+func (darwinAppActivation) Stop() { C.rg_app_activation_stop() }
+
+func (darwinAppActivation) Take() (appIdentity, bool) {
+	var bundleID [512]C.char
+	var available C.bool
+	if !bool(C.rg_app_activation_take(&bundleID[0], C.int(len(bundleID)), &available)) {
+		return appIdentity{}, false
+	}
+	if !bool(available) {
+		return appIdentity{}, true
+	}
+	return appIdentity{bundleID: C.GoString(&bundleID[0]), available: true}, true
+}
+
 // darwinNewWindow is the new window action source backed by the native observer
 // thread and the Accessibility window-created notification.
 type darwinNewWindow struct{}

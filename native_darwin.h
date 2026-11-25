@@ -247,6 +247,14 @@ int rg_app_existing_windows_enqueue(int pid);
 typedef struct { int kind; int pid; bool regular; } RGWorkspaceEvent;
 int rg_new_window_take_workspace_events(RGWorkspaceEvent *out, int cap);
 int rg_new_window_take(double minAgeSeconds, RGRect *frame, void **handle, char *bundleID, int bundleIDLen, bool *bundleIDAvailable, int *processID, int *verdict);
+// The disabledApps observer of NSWorkspace activations, installed from
+// rg_app_activation_start until rg_app_activation_stop. rg_app_activation_take
+// reports whether an application was activated since the previous call, and writes
+// the bundle identifier of the latest one; available is false when it has none or
+// it does not fit.
+void rg_app_activation_start(void);
+void rg_app_activation_stop(void);
+bool rg_app_activation_take(char *bundleID, int bundleIDLen, bool *available);
 // Drag snapping. rg_snap_start installs a tap for left mouse-down, left mouse-up,
 // left mouse-dragged and key-down events, on the main run loop in common modes, so
 // it is serviced while the listener waits in rg_hotkeys_next. It fails when a tap

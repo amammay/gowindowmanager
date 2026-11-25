@@ -10,9 +10,9 @@ import (
 // frontmost application is listed in disabledApps, upstream unbinds every
 // window-action shortcut so the key chords reach that application. The listener
 // does the same by unregistering its configured shortcuts while such an
-// application is frontmost. Upstream reacts to the activation notification, and
-// this port polls the frontmost application once per listener loop instead. The
-// Todo bindings stay registered, as upstream's TodoManager keeps its own keys.
+// application is frontmost, following workspace activations as upstream does (see
+// app_activation.go). The Todo and stack badge bindings stay registered, as
+// upstream's TodoManager and StackBadgeManager keep their own keys.
 //
 // The configured shortcuts are unregistered only; the session still checks
 // disabledApps for every action that does run, so a race is still refused.
@@ -35,10 +35,9 @@ func shortcutsSuspendedFor(bundleID string, available bool, disabledApps []strin
 	return slices.Contains(disabledApps, bundleID)
 }
 
-// withoutConfiguredShortcuts keeps only the Todo bindings of set, in order. It is
-// the registration while the configured shortcuts are suspended. The stack badge
-// toggle is a configured-style binding for this purpose, so it is dropped too: the
-// disabled application receives its chord, as it does the window actions.
+// withoutConfiguredShortcuts keeps only the Todo and stack badge toggle bindings
+// of set, in order. It is the registration while the configured shortcuts are
+// suspended.
 func withoutConfiguredShortcuts(set []Shortcut) []Shortcut {
 	out := make([]Shortcut, 0, len(set))
 	for _, s := range set {
@@ -116,10 +115,11 @@ func applyKeyboardRegistration(registrar shortcutRegistrar, registered, target [
 }
 
 // Poll suspends or resumes the configured shortcuts to match the frontmost
-// application. It makes no native call while the state is unchanged. A
-// recoverable failure is returned once, and it is not retried until the
-// frontmost application or disabledApps changes. A fatal error is returned
-// unchanged, so the listener stops.
+// application, as frontAppTracker last saw it, and the current disabledApps. It
+// makes no native call while the state is unchanged. A recoverable failure is
+// returned once, and it is not retried until the frontmost application or
+// disabledApps changes. A fatal error is returned unchanged, so the listener
+// stops.
 func (h *todoHotkeys) Poll() error {
 	if h.frontmost == nil {
 		return nil

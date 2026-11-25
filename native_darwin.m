@@ -2256,6 +2256,68 @@ static void *nwThreadMain(void *arg) {
     return NULL;
 }
 
+// The disabledApps activation observer, as upstream's ApplicationToggle installs
+// its own. The block runs on the posting thread, the main thread, which the
+// listener's run loop services. Only the latest activation is kept, this process's
+// own included, so its windows resume the shortcuts.
+static pthread_mutex_t activationMutex = PTHREAD_MUTEX_INITIALIZER;
+static id activationToken;
+static NSString *activationBundleID;
+static bool activationPending;
+
+void rg_app_activation_stop(void) {
+    @autoreleasepool {
+        if (activationToken) {
+            [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:activationToken];
+            activationToken = nil;
+        }
+        pthread_mutex_lock(&activationMutex);
+        [activationBundleID release];
+        activationBundleID = nil;
+        activationPending = false;
+        pthread_mutex_unlock(&activationMutex);
+    }
+}
+
+void rg_app_activation_start(void) {
+    @autoreleasepool {
+        rg_app_activation_stop();
+        activationToken = [[[NSWorkspace sharedWorkspace] notificationCenter]
+            addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:nil
+            usingBlock:^(NSNotification *note) {
+                NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+                if (!app) return;
+                NSString *identifier = [app.bundleIdentifier copy];
+                pthread_mutex_lock(&activationMutex);
+                [activationBundleID release];
+                activationBundleID = identifier; // owned
+                activationPending = true;
+                pthread_mutex_unlock(&activationMutex);
+            }];
+    }
+}
+
+bool rg_app_activation_take(char *bundleID, int bundleIDLen, bool *available) {
+    @autoreleasepool {
+        if (!bundleID || bundleIDLen < 1 || !available) return false;
+        bundleID[0] = '\0';
+        *available = false;
+        pthread_mutex_lock(&activationMutex);
+        bool pending = activationPending;
+        NSString *identifier = [activationBundleID autorelease]; // ownership moves here
+        activationPending = false;
+        activationBundleID = nil;
+        pthread_mutex_unlock(&activationMutex);
+        const char *utf8 = identifier.UTF8String;
+        size_t needed = [identifier lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+        if (utf8 && needed > 0 && needed < (size_t)bundleIDLen && strlen(utf8) == needed) {
+            memcpy(bundleID, utf8, needed + 1);
+            *available = true;
+        }
+        return pending;
+    }
+}
+
 // NSWorkspace application notifications feed the new window action. Blocks run
 // on the posting thread, the main thread, as the title-bar activation observer
 // does, so the listener's run loop services them. The events are queued under

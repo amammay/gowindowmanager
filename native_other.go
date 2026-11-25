@@ -157,6 +157,18 @@ func (unavailableGreenButton) Start() error {
 func (unavailableGreenButton) Stop()                       {}
 func (unavailableGreenButton) Take() (historyWindow, bool) { return nil, false }
 
+// unavailableAppActivation has no workspace observer, so only the fallback reads
+// run, and they report no frontmost application.
+type unavailableAppActivation struct{}
+
+func newAppActivationNative() appActivationNative { return unavailableAppActivation{} }
+
+func (unavailableAppActivation) Start() error {
+	return errors.New("application activation notifications require macOS with cgo enabled")
+}
+func (unavailableAppActivation) Stop()                     {}
+func (unavailableAppActivation) Take() (appIdentity, bool) { return appIdentity{}, false }
+
 // unavailableNewWindow reports that the new window action needs the native
 // observers, so the listener never places a new window.
 type unavailableNewWindow struct{}

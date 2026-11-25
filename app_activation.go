@@ -1,0 +1,108 @@
+package main
+
+import "time"
+
+// Frontmost application tracking for disabledApps (upstream issue #16,
+// ApplicationToggle). Upstream observes NSWorkspace's didActivateApplication
+// notification, and the listener does the same: each activation is applied on the
+// next loop pass, with the bundle identifier the notification carries.
+//
+// A one-second read of the focused application remains as a fallback, for a
+// notification that was not delivered. The read applies only when its own answer
+// changes from the previous read. A read that keeps disagreeing with the last
+// activation therefore does not undo it: the read names the owner of another
+// application's window when the activated one has none and does not answer
+// Accessibility requests.
+
+// appActivationFallbackInterval is the spacing of the fallback reads.
+const appActivationFallbackInterval = time.Second
+
+// appIdentity is a frontmost application's bundle identifier, which an
+// application may not have.
+type appIdentity struct {
+	bundleID  string
+	available bool
+}
+
+// appActivationNative is the workspace activation observer. Tests substitute a fake.
+type appActivationNative interface {
+	// Start installs the observer. It fails where there is none.
+	Start() error
+	// Stop removes the observer and drops a pending activation. It is safe to call
+	// when the observer is not installed.
+	Stop()
+	// Take returns the latest activation since the previous call, and false when
+	// there was none. Earlier ones are superseded, since only the frontmost
+	// application matters.
+	Take() (appIdentity, bool)
+}
+
+// frontAppTracker holds the frontmost application of a running listener. The
+// disabled-application shortcut suspension and the drag snapping pause read it.
+type frontAppTracker struct {
+	native appActivationNative
+	// read asks for the focused application now. It is the initial value and the
+	// fallback.
+	read func() (string, bool)
+	now  func() time.Time
+	logf func(format string, args ...any)
+
+	current  appIdentity
+	lastRead appIdentity
+	nextRead time.Time
+}
+
+func (t *frontAppTracker) clock() time.Time {
+	if t.now != nil {
+		return t.now()
+	}
+	return time.Now()
+}
+
+func (t *frontAppTracker) readNow() appIdentity {
+	bundleID, available := t.read()
+	if !available {
+		return appIdentity{}
+	}
+	return appIdentity{bundleID: bundleID, available: true}
+}
+
+// Start installs the observer and then reads the application that is already
+// frontmost, so that an activation between the two is not lost. Without an
+// observer the fallback reads still follow the frontmost application.
+func (t *frontAppTracker) Start() {
+	if err := t.native.Start(); err != nil && t.logf != nil {
+		t.logf("application activation notifications unavailable, reading the frontmost application every %s: %v", appActivationFallbackInterval, err)
+	}
+	t.current = t.readNow()
+	t.lastRead = t.current
+	t.nextRead = t.clock().Add(appActivationFallbackInterval)
+}
+
+// Stop removes the observer.
+func (t *frontAppTracker) Stop() { t.native.Stop() }
+
+// Poll runs the fallback read when it is due and then applies a pending
+// activation, which wins over a read made in the same pass. It must run before
+// the consumers of Current in each listener pass.
+func (t *frontAppTracker) Poll() {
+	if now := t.clock(); !now.Before(t.nextRead) {
+		t.nextRead = now.Add(appActivationFallbackInterval)
+		if got := t.readNow(); got != t.lastRead {
+			t.lastRead = got
+			t.current = got
+		}
+	}
+	if activated, ok := t.native.Take(); ok {
+		if !activated.available {
+			activated = appIdentity{}
+		}
+		t.current = activated
+	}
+}
+
+// Current returns the frontmost application as of the last Poll. It makes no
+// native call.
+func (t *frontAppTracker) Current() (string, bool) {
+	return t.current.bundleID, t.current.available
+}
