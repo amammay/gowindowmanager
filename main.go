@@ -530,7 +530,11 @@ func main() {
 			report(fmt.Errorf("new window action unavailable: %w", err))
 		}
 		defer newWindow.Stop()
-		snapDrag := newSnapDragController(newSnapTapNative(), session, frontmostBundleID, session.logf)
+		// The frontmost application for disabledApps follows workspace activations.
+		frontApp := &frontAppTracker{native: newAppActivationNative(), read: frontmostBundleID, logf: logf}
+		frontApp.Start()
+		defer frontApp.Stop()
+		snapDrag := newSnapDragController(newSnapTapNative(), session, frontApp.Current, session.logf)
 		// A left mouse-down cancels a running window animation, as upstream's mouse monitor does.
 		snapDrag.onMouseDown = session.animator.MouseDown
 		snapDrag.onRelease = session.animator.Finish
@@ -569,7 +573,7 @@ func main() {
 		// reflow never runs from a layout recorded while Todo was off.
 		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
 		todo := newTodoHotkeys(session, config)
-		todo.frontmost = frontmostBundleID
+		todo.frontmost = frontApp.Current
 		todo.stackBadge = stackBadge
 		mouseButtons.perform = todo.PerformShortcut
 		todo.mouse = mouseButtons
@@ -598,6 +602,8 @@ func main() {
 			trustMonitor.onRegained = func() { menuBar.Sync(current) }
 		}
 		poll := func() error {
+			// First, since snap drag and the shortcut suspension read it.
+			frontApp.Poll()
 			trustMonitor.Poll()
 			titleBar.Poll()
 			greenButton.Poll()

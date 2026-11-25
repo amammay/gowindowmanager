@@ -191,8 +191,8 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 // registrar, the set currently registered and the last applied config. It
 // performs the two internal bindings itself and hands every other shortcut to
 // the session. While a disabled application is frontmost, the configured
-// shortcuts are unregistered and only the Todo bindings stay registered; see
-// app_toggle.go.
+// shortcuts are unregistered and only the Todo and stack badge bindings stay;
+// see app_toggle.go.
 type todoHotkeys struct {
 	session   *actionSession
 	registrar shortcutRegistrar
