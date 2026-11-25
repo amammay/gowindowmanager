@@ -415,8 +415,8 @@ type SettingsSnapshot struct {
 	HideMenubarIcon bool `json:"hideMenubarIcon"`
 	// RelaunchOpensMenu makes a second launch of the app open the menu bar menu,
 	// as upstream's relaunchOpensMenu does for applicationShouldHandleReopen. With
-	// it off, the relaunch opens the --config file instead, since this port has no
-	// settings window (see relaunch.go). Upstream's default is false. It is
+	// it off, the relaunch opens the settings window, or the --config file when
+	// there is no window (see relaunch.go). Upstream's default is false. It is
 	// versioned-only.
 	RelaunchOpensMenu bool `json:"relaunchOpensMenu"`
 	// WasWelcomeDisplayed records that the first-launch welcome window has been
