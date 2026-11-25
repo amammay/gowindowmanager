@@ -110,9 +110,9 @@ type SettingsSnapshot struct {
 	// cycling. As upstream, it is disabled unless explicitly set to true.
 	TraverseSingleScreen bool `json:"traverseSingleScreen"`
 	// AttemptMatchOnNextPrevDisplay makes next-display, previous-display and the
-	// indexed display actions replay the window's last eligible layout action on
-	// the destination display, instead of the edge-preserving transfer. It is
-	// versioned-only and disabled unless explicitly set to true.
+	// indexed display actions replay the window's last eligible action on the
+	// destination display, instead of the edge-preserving transfer; a remembered
+	// display move replays as centering. It is versioned-only and disabled unless explicitly set to true.
 	AttemptMatchOnNextPrevDisplay bool `json:"attemptMatchOnNextPrevDisplay"`
 	// CenterAcrossDisplays makes next-display, previous-display and the indexed
 	// display actions center the window on the destination (or maximize it when

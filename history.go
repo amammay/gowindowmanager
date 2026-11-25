@@ -396,6 +396,10 @@ func (s *actionSession) minimumWindowFractions() (float64, float64) {
 // a fresh press on that display would.
 func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) Rect {
 	switch d.kind {
+	case kindDisplayNext, kindDisplayPrev, kindDisplayIndex:
+		// Only a replay gets here: upstream runs a remembered transfer's rect
+		// calculation with no last action, which centers the window.
+		return centerOn(frame, visible)
 	case kindAlmostMax:
 		return almostMaximizeRect(visible, s.almostMaximizeWidth, s.almostMaximizeHeight)
 	case kindResize:
@@ -703,6 +707,8 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	if len(actionGroup) > 0 {
 		groupAction = action
 	}
+	unchanged := *state
+	stayedPut := false
 	var target Rect
 	repeatedRestore := false
 	repeated := idx >= 0 && state.lastAction == action && sameFrame(frame, state.lastFrame)
@@ -734,6 +740,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			return err
 		}
 	}
+	stayedPut = s.targetsCurrentDisplay(d, frame, ds, primary)
 	var preserveTarget Rect
 	preserveAction, preserveOK := "", false
 	if s.halvesPreserveOtherAxisSize && isHalf(action) && len(ds) > 0 {
@@ -1187,13 +1194,21 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	if displayReplayApplied {
 		state.lastSubPosition = displayReplaySub
 	}
+	if stayedPut {
+		// Only the shortcut cycle advances; the window's last action stays replayable.
+		unchanged.lastFrame = state.lastFrame
+		unchanged.lastShortcutGroup, unchanged.lastShortcutAction = shortcutGroup, groupAction
+		*state = unchanged
+	}
 	if idx < 0 {
 		s.track(state)
 	} else {
 		s.states[idx] = state
 	}
 	s.applyCooperativeRecords(coop)
-	s.warpCursorAfter(frame, target, ds, primary, keyboard)
+	if !stayedPut {
+		s.warpCursorAfter(frame, target, ds, primary, keyboard)
+	}
 	return nil
 }
 
