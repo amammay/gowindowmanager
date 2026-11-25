@@ -582,6 +582,9 @@ func main() {
 		}
 		if menuBar != nil {
 			relaunch.openMenu = menuBar.OpenMenu
+			if menuBar.settingsWindow != nil {
+				relaunch.openSettings = menuBar.openSettings
+			}
 		}
 		// URL actions run through the session, so they keep its history. The reload
 		// is set below, once the hotkey source exists.

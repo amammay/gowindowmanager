@@ -16,6 +16,7 @@ import (
 // relaunchRecord is what a relaunch handler did.
 type relaunchRecord struct {
 	menus  int
+	window fakeSettingsWindow
 	opened []string
 	logs   []string
 }
@@ -40,26 +41,36 @@ func newRelaunchHandler(hasMenu, opensMenu bool, configPath string) (*relaunchHa
 	return h, rec
 }
 
+// withSettingsWindow gives the handler a menu bar controller's settings window
+// backed by the record's fake, as the listener wires it.
+func withSettingsWindow(h *relaunchHandler, rec *relaunchRecord) {
+	menuBar := &menuBarController{native: &fakeMenuBar{}, settingsWindow: &rec.window}
+	h.openSettings = menuBar.openSettings
+}
+
 func TestRelaunchRouteTable(t *testing.T) {
 	cases := []struct {
-		hasMenu, opensMenu, hasConfig bool
-		want                          relaunchAction
-		note                          bool
+		hasMenu, hasSettings, opensMenu, hasConfig bool
+		want                                       relaunchAction
+		note                                       bool
 	}{
-		{true, true, true, relaunchOpenMenu, false},
-		{true, true, false, relaunchOpenMenu, false},
-		{true, false, true, relaunchOpenConfig, false},
-		{true, false, false, relaunchOpenMenu, true},
-		{false, true, true, relaunchNothing, true},
-		{false, true, false, relaunchNothing, true},
-		{false, false, true, relaunchOpenConfig, true},
-		{false, false, false, relaunchNothing, true},
+		{true, true, true, true, relaunchOpenMenu, false},
+		{true, true, true, false, relaunchOpenMenu, false},
+		{true, true, false, true, relaunchOpenSettings, false},
+		{true, true, false, false, relaunchOpenSettings, false},
+		{true, false, true, true, relaunchOpenMenu, false},
+		{true, false, false, true, relaunchOpenConfig, true},
+		{true, false, false, false, relaunchOpenMenu, true},
+		{false, false, true, true, relaunchNothing, true},
+		{false, false, true, false, relaunchNothing, true},
+		{false, false, false, true, relaunchOpenConfig, true},
+		{false, false, false, false, relaunchNothing, true},
 	}
 	for _, c := range cases {
-		got, note := relaunchRoute(c.hasMenu, c.opensMenu, c.hasConfig)
+		got, note := relaunchRoute(c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig)
 		if got != c.want || (note != "") != c.note {
-			t.Errorf("route(menu=%v opens=%v config=%v) = %v note=%q; want %v note=%v",
-				c.hasMenu, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
+			t.Errorf("route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v",
+				c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
 		}
 	}
 }
@@ -74,7 +85,58 @@ func TestRelaunchOpensMenuWhenSettingOn(t *testing.T) {
 	}
 }
 
-func TestRelaunchOpensConfigWhenSettingOff(t *testing.T) {
+func TestRelaunchShowsSettingsWindowWhenSettingOff(t *testing.T) {
+	for _, configPath := range []string{"", filepath.Join(t.TempDir(), "settings.json")} {
+		h, rec := newRelaunchHandler(true, false, configPath)
+		withSettingsWindow(h, rec)
+		if err := h.Handle(); err != nil {
+			t.Fatal(err)
+		}
+		if len(rec.window.shows) != 1 || rec.menus != 0 || len(rec.opened) != 0 || len(rec.logs) != 0 {
+			t.Fatalf("config %q: shows=%d menus=%d opened=%q logs=%q",
+				configPath, len(rec.window.shows), rec.menus, rec.opened, rec.logs)
+		}
+	}
+}
+
+func TestRelaunchOpensMenuNotSettingsWindowWhenSettingOn(t *testing.T) {
+	h, rec := newRelaunchHandler(true, true, filepath.Join(t.TempDir(), "settings.json"))
+	withSettingsWindow(h, rec)
+	if err := h.Handle(); err != nil {
+		t.Fatal(err)
+	}
+	if rec.menus != 1 || len(rec.window.shows) != 0 || len(rec.opened) != 0 {
+		t.Fatalf("menus=%d shows=%d opened=%q", rec.menus, len(rec.window.shows), rec.opened)
+	}
+}
+
+func TestRelaunchFallsBackToConfigWhenSettingsWindowFails(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "settings.json")
+	h, rec := newRelaunchHandler(true, false, configPath)
+	withSettingsWindow(h, rec)
+	rec.window.showErr = errors.New("no window server")
+	if err := h.Handle(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(rec.opened, []string{configPath}) || rec.menus != 0 ||
+		!logsContain(rec.logs, "no window server") || !logsContain(rec.logs, "--config file opened") {
+		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+	}
+}
+
+func TestRelaunchFallsBackToMenuWhenSettingsWindowFailsWithoutConfig(t *testing.T) {
+	h, rec := newRelaunchHandler(true, false, "")
+	withSettingsWindow(h, rec)
+	rec.window.showErr = errors.New("no window server")
+	if err := h.Handle(); err != nil {
+		t.Fatal(err)
+	}
+	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no window server") {
+		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+	}
+}
+
+func TestRelaunchWithoutSettingsWindowOpensConfig(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "settings.json")
 	h, rec := newRelaunchHandler(true, false, configPath)
 	if err := h.Handle(); err != nil {
@@ -94,7 +156,7 @@ func TestRelaunchWithoutConfigOpensMenuAndLogs(t *testing.T) {
 	if err := h.Handle(); err != nil {
 		t.Fatal(err)
 	}
-	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no --config") {
+	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no settings window or --config file") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
@@ -114,7 +176,7 @@ func TestRelaunchWithoutMenuBarOpensConfigWhenSettingOff(t *testing.T) {
 	if err := h.Handle(); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.opened) != 1 || rec.menus != 0 || !logsContain(rec.logs, "no menu bar item") {
+	if len(rec.opened) != 1 || rec.menus != 0 || !logsContain(rec.logs, "no settings window") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }

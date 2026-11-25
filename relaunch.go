@@ -9,35 +9,38 @@ import (
 
 // A second launch of the app while a listener runs is upstream's
 // applicationShouldHandleReopen. Upstream opens the status menu when
-// relaunchOpensMenu is on, and the Preferences window otherwise. This port does not
-// open its settings window for a relaunch yet, so the Preferences choice opens the
-// --config file in the default application instead. The second launch is `listen`, which finds the lock
-// held, signals the holder with SIGUSR1 (askRunningListener), and exits. The
-// holder then runs the route below on its loop.
+// relaunchOpensMenu is on, and the Preferences window otherwise, which is this
+// port's settings window. Without a settings window (no --menu-bar), or when it
+// cannot be shown, the Preferences choice opens the --config file in the default
+// application instead. The second launch is `listen`, which finds the lock held,
+// signals the holder with SIGUSR1 (askRunningListener), and exits. The holder then
+// runs the route below on its loop.
 
 type relaunchAction int
 
 const (
 	relaunchNothing relaunchAction = iota
 	relaunchOpenMenu
+	relaunchOpenSettings
 	relaunchOpenConfig
 )
 
 // relaunchRoute picks what a relaunch does in the running listener. The note is
 // logged when the route falls back or has nothing to open. A menu request without
-// --menu-bar cannot open a menu, and one without --config cannot open a file.
-func relaunchRoute(hasMenu, opensMenu, hasConfig bool) (relaunchAction, string) {
+// --menu-bar cannot open a menu. A settings request without a settings window
+// opens the --config file, or else the menu.
+func relaunchRoute(hasMenu, hasSettings, opensMenu, hasConfig bool) (relaunchAction, string) {
 	switch {
-	case hasMenu && opensMenu:
+	case opensMenu && hasMenu:
 		return relaunchOpenMenu, ""
-	case hasMenu && hasConfig:
-		return relaunchOpenConfig, ""
-	case hasMenu:
-		return relaunchOpenMenu, "relaunch: no --config file to open, so the menu opened instead"
 	case opensMenu:
 		return relaunchNothing, "relaunch: no menu bar item to open (start listen with --menu-bar)"
+	case hasSettings:
+		return relaunchOpenSettings, ""
 	case hasConfig:
-		return relaunchOpenConfig, "relaunch: no menu bar item (start listen with --menu-bar), so the --config file opened"
+		return relaunchOpenConfig, "relaunch: no settings window (start listen with --menu-bar), so the --config file opened"
+	case hasMenu:
+		return relaunchOpenMenu, "relaunch: no settings window or --config file to open, so the menu opened instead"
 	default:
 		return relaunchNothing, "relaunch: no menu bar item or --config file to open"
 	}
@@ -47,6 +50,9 @@ func relaunchRoute(hasMenu, opensMenu, hasConfig bool) (relaunchAction, string) 
 type relaunchHandler struct {
 	// openMenu opens the status menu. Nil when the listener has no menu bar item.
 	openMenu func() error
+	// openSettings opens the settings window or brings it forward. Nil when the
+	// listener has no settings window.
+	openSettings func() error
 	// configPath is the --config file, or empty when there is none.
 	configPath string
 	// opensMenu reads the current relaunchOpensMenu setting.
@@ -56,11 +62,21 @@ type relaunchHandler struct {
 	logf     func(format string, args ...any)
 }
 
-// Handle runs the route for one relaunch request.
+// Handle runs the route for one relaunch request. A settings window that cannot be
+// shown is logged, and the route then runs as it does without one.
 func (h *relaunchHandler) Handle() error {
-	action, note := relaunchRoute(h.openMenu != nil, h.opensMenu(), h.configPath != "")
-	if note != "" && h.logf != nil {
-		h.logf("%s", note)
+	opensMenu := h.opensMenu()
+	action, note := h.route(opensMenu, h.openSettings != nil)
+	if action == relaunchOpenSettings {
+		err := h.openSettings()
+		if err == nil {
+			return nil
+		}
+		h.log("relaunch: %v", err)
+		action, note = h.route(opensMenu, false)
+	}
+	if note != "" {
+		h.log("%s", note)
 	}
 	switch action {
 	case relaunchOpenMenu:
@@ -73,6 +89,16 @@ func (h *relaunchHandler) Handle() error {
 		return h.openFile(path)
 	}
 	return nil
+}
+
+func (h *relaunchHandler) route(opensMenu, hasSettings bool) (relaunchAction, string) {
+	return relaunchRoute(h.openMenu != nil, hasSettings, opensMenu, h.configPath != "")
+}
+
+func (h *relaunchHandler) log(format string, args ...any) {
+	if h.logf != nil {
+		h.logf(format, args...)
+	}
 }
 
 // pollRelaunch runs the route once when a relaunch request is waiting on signals.
