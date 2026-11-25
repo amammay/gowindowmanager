@@ -205,8 +205,10 @@ func ignoreMenuBarVisible(d Display) Rect {
 // mutated.
 //
 // IgnoreMenuBar runs first, on every display, as upstream corrects each screen's
-// frame before combining. CombinedDisplays runs next when there are at least two
-// displays: every usable frame becomes the union of all of them. An active Stage Manager reservation narrows the usable frame of each
+// frame before combining. CombinedDisplays runs next: every usable frame becomes the
+// union of all of them, corrected for the Dock against the combined screen frame. With
+// one display the union is that display's own frame, and the Dock correction still runs,
+// as upstream's adjustedVisibleFrame runs it for any number of screens. An active Stage Manager reservation narrows the usable frame of each
 // display whose strip is visible, as applyStageReservation describes. An active Todo
 // reservation then narrows the usable frame of its display, and it is not limited by
 // MainScreenOnly. Then, for each display the
@@ -226,7 +228,7 @@ func applyScreenEdgeGaps(displays []Display, primary int, g screenEdgeGaps) []Di
 			out[i].Visible = ignoreMenuBarVisible(out[i])
 		}
 	}
-	if g.CombinedDisplays && len(out) >= 2 {
+	if g.CombinedDisplays && len(out) > 0 {
 		union := unionVisible(out)
 		// Upstream corrects the union for the Dock once more, against the
 		// combined screen frame alone, since the per-display corrections

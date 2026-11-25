@@ -12,7 +12,7 @@
 # the results file.
 #
 # Usage:
-#   RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+#   RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 #
 # Compatible with the bash 3.2 that macOS ships: no associative arrays, no mapfile,
 # and empty arrays are expanded with the ${arr[@]+"${arr[@]}"} form under set -u.
@@ -26,18 +26,21 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 usage() {
 	cat <<'USAGE'
-Usage: RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+Usage: RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 
   --out DIR        directory for the results file (default ./native-smoke-results)
   --binary PATH    rectanglego binary to test (default: built from this checkout into a temp dir)
   --include-apps   also run case 4 against Calculator, when Calculator is already running.
                    This moves a window that the script did not create; see the runbook.
+  --only N[,N...]  run only the listed cases (numbers 1 to 17); cases 2, 3 and 6 share one
+                   listener and run together when any of them is listed.
 USAGE
 }
 
 OUT_DIR="./native-smoke-results"
 BIN=""
 INCLUDE_APPS=0
+ONLY=""
 while (($# > 0)); do
 	case "$1" in
 	--out)
@@ -53,6 +56,11 @@ while (($# > 0)); do
 	--include-apps)
 		INCLUDE_APPS=1
 		shift
+		;;
+	--only)
+		[[ $# -ge 2 && "$2" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "native_smoke.sh: --only needs case numbers such as 9,16" >&2; exit 2; }
+		ONLY=",$2,"
+		shift 2
 		;;
 	-h | --help)
 		usage
@@ -2079,6 +2087,192 @@ write_results() {
 	echo "Results: $file"
 }
 
+# want ID...: 0 when --only was not given or names one of the IDs.
+want() {
+	local id
+	[[ -z "$ONLY" ]] && return 0
+	for id in "$@"; do
+		[[ "$ONLY" == *",$id,"* ]] && return 0
+	done
+	return 1
+}
+
+# ---------------------------------------------------------------------------
+# Case 16: moveFixedSizeToEdge on a fixed-size helper window. Each one-shot runs with a
+# temporary --config that sets the alignment, and the expected origin is computed here
+# from upstream's ClampedWindowAligner, which works in Accessibility (top-left)
+# coordinates: the window keeps its size, and on each axis it goes to the zone edge
+# that the target shares with the visible frame alone, or is centred, rounding the
+# offset from the zone's top or left, when it shares both or neither. corners (2)
+# aligns only when the target is a corner, centered (3) never aligns, and leadingCorner
+# (4) puts the window at the zone's top-left. AppKit reports the helper's size as
+# settable, so, as upstream's isResizable() would, the standard write runs first and the
+# realignment (upstream EdgeAlignmentWindowMover) moves the window; when the first write
+# already left it aligned, the command reports a constrained placement (exit 5), which
+# is accepted with that report, as in case 9.
+# ---------------------------------------------------------------------------
+
+# align_expected MODE ACTION W H: prints the expected "x y" for the window's top-left.
+align_expected() {
+	awk -v mode="$1" -v action="$2" -v W="$3" -v H="$4" -v X="$VX" -v Y="$VY" -v VW="$VW" -v VH="$VH" '
+		function round(v) { return v < 0 ? -int(-v + 0.5) : int(v + 0.5) }
+		BEGIN {
+			hw = int(VW / 2); hh = int(VH / 2)
+			if (action == "left-half") { zx = X; zy = Y; zw = hw; zh = VH; l = 1; r = 0; t = 1; b = 1 }
+			else if (action == "right-half") { zx = X + VW - hw; zy = Y; zw = hw; zh = VH; l = 0; r = 1; t = 1; b = 1 }
+			else if (action == "top-left") { zx = X; zy = Y; zw = hw; zh = hh; l = 1; r = 0; t = 1; b = 0 }
+			else if (action == "top-right") { zx = X + VW - hw; zy = Y; zw = hw; zh = hh; l = 0; r = 1; t = 1; b = 0 }
+			else if (action == "bottom-left") { zx = X; zy = Y + VH - hh; zw = hw; zh = hh; l = 1; r = 0; t = 0; b = 1 }
+			else { print "unknown"; exit }
+			if (mode == 4) { printf "%d %d", zx, zy; exit }
+			corner = (l + r == 1 && t + b == 1)
+			if (mode == 3 || (mode == 2 && !corner)) { l = r = t = b = 0 }
+			if (l && !r) x = zx; else if (r && !l) x = zx + zw - W; else x = zx + round((zw - W) / 2)
+			if (t && !b) y = zy; else if (b && !t) y = zy + zh - H; else y = zy + round((zh - H) / 2)
+			printf "%d %d", x, y
+		}'
+}
+
+case_fixed_alignment() {
+	local spec mode action cfg want obs ow oh w h before verdict front out rc
+	begin_case 16 "moveFixedSizeToEdge: a fixed-size helper window aligned in each mode (upstream ClampedWindowAligner)"
+	if ! launch_helper 16-fixed fixed 640 420 "rg-smoke align"; then
+		mark BLOCKED "$REASON"
+		end_case
+		return 0
+	fi
+	sleep 0.3
+	before="$(settled_frame "$HCUR_WIN")" || true
+	read -r _ _ w h <<<"$before"
+	w="${w%.*}" h="${h%.*}"
+	detail "16: frame before the commands $before; visible frame $VX $VY $VW $VH"
+	for spec in "1 left-half" "1 right-half" "1 top-right" "1 bottom-left" "2 top-left" "2 left-half" "3 top-right" "4 bottom-left" "4 right-half"; do
+		read -r mode action <<<"$spec"
+		cfg="$SMOKE_HOME/align-$mode.json"
+		write_config "$cfg" <<JSON
+{
+  "version": 1,
+  "moveFixedSizeToEdge": $mode
+}
+JSON
+		front="$(frontmost_pid)"
+		if [[ "$front" != "$HCUR_PID" ]]; then
+			mark BLOCKED "16: frontmost pid was ${front:-unknown}, not helper $HCUR_PID, before $action; rectanglego was not run"
+			break
+		fi
+		out="$(HOME="$SMOKE_HOME" "$BIN" "$action" --config "$cfg" 2>&1)" && rc=0 || rc=$?
+		obs="$(settled_frame "$HCUR_WIN")" || true
+		want="$(align_expected "$mode" "$action" "$w" "$h")"
+		detail "16: moveFixedSizeToEdge $mode, $action: exit $rc ${out:+($out) }observed $obs, want origin $want size ${w}x${h}"
+		verdict="$(awk -v obs="$obs" -v want="$want" -v W="$w" -v H="$h" '
+			function abs(v) { return v < 0 ? -v : v }
+			BEGIN {
+				if (split(obs, O, " ") != 4) { print "no frame on screen"; exit }
+				split(want, E, " ")
+				if (abs(O[3] - W) > 1 || abs(O[4] - H) > 1) { print "size changed to " O[3] "x" O[4]; exit }
+				if (abs(O[1] - E[1]) > 1 || abs(O[2] - E[2]) > 1) { print "origin " O[1] "," O[2] " is not " E[1] "," E[2]; exit }
+				print "ok"
+			}')"
+		if [[ "$verdict" != ok ]]; then
+			mark FAIL "16: moveFixedSizeToEdge $mode, $action: ${verdict} (exit $rc)"
+		elif ((rc != 0)) && ! printf '%s' "$out" | grep -qi 'constrain'; then
+			mark FAIL "16: moveFixedSizeToEdge $mode, $action: exit $rc without a constrained-placement report"
+		else
+			mark PASS "16: moveFixedSizeToEdge $mode, $action: $obs"
+		fi
+	done
+	stop_pid "$HCUR_PID"
+	detail "16: helper stopped"
+	end_case
+}
+
+# ---------------------------------------------------------------------------
+# Case 17: cyclingOverlapOffset with two helper processes. Helper A takes bottom-left
+# and stays there as the obstacle; helper B takes bottom-left with the offset off,
+# which lands it exactly on A, and then with it on, which moves it one step of
+# cyclingOverlapOffsetSize (11) right and, since the bottom-left quarter has room above
+# it, 11 up, as upstream's OverlapOffsetGeometry steps in AppKit space. Only the
+# helpers' windows move; another process's window near the quarter's corner would be
+# an obstacle too, so the case is SKIP when one is there.
+# ---------------------------------------------------------------------------
+
+case_overlap_offset() {
+	local apid awin bpid bwin cfg_off cfg_on afr afr2 obs others qx qy verdict spec
+	begin_case 17 "cyclingOverlapOffset: a placement landing on another application's window is offset (two helper processes)"
+	qx="$(awk -v x="$VX" 'BEGIN { printf "%d", x }')"
+	qy="$(awk -v y="$VY" -v h="$VH" 'BEGIN { printf "%d", y + h - int(h / 2) }')"
+	others="$("$HELPER" windows | awk -F'\t' -v x="$qx" -v y="$qy" '
+		$3 == 0 && $4 - x >= -20 && $4 - x <= 20 && $5 - y >= -20 && $5 - y <= 20 { printf "%s (%s,%s %sx%s); ", $8, $4, $5, $6, $7 }')"
+	if [[ -n "$others" ]]; then
+		mark SKIP "other windows sit within 20 points of the bottom-left quarter's corner $qx,$qy and would be obstacles: $others"
+		end_case
+		return 0
+	fi
+	cfg_off="$SMOKE_HOME/overlap-off.json"
+	cfg_on="$SMOKE_HOME/overlap-on.json"
+	printf '{\n  "version": 1,\n  "cyclingOverlapOffset": false\n}\n' | write_config "$cfg_off"
+	printf '{\n  "version": 1,\n  "cyclingOverlapOffset": true\n}\n' | write_config "$cfg_on"
+	if ! launch_helper 17-obstacle minsize 300 200 "rg-smoke overlap A"; then
+		mark BLOCKED "$REASON"
+		end_case
+		return 0
+	fi
+	apid="$HCUR_PID" awin="$HCUR_WIN"
+	sleep 0.3
+	guarded_run "17/obstacle" "$apid" bottom-left || { stop_sub_helper "$apid" 17; end_case; return 0; }
+	afr="$(settled_frame "$awin")" || true
+	detail "17: obstacle A (pid $apid) at $afr after bottom-left, exit $CMD_RC"
+	if ((CMD_RC != 0)) || ! is_frame "$afr"; then
+		mark BLOCKED "17: the obstacle did not take bottom-left (exit $CMD_RC, frame ${afr:-none})"
+		stop_sub_helper "$apid" 17
+		end_case
+		return 0
+	fi
+	if ! launch_helper 17-placed minsize 300 200 "rg-smoke overlap B"; then
+		mark BLOCKED "$REASON"
+		stop_sub_helper "$apid" 17
+		end_case
+		return 0
+	fi
+	bpid="$HCUR_PID" bwin="$HCUR_WIN"
+	sleep 0.3
+	for spec in "off 0 0" "on 11 -11"; do
+		local which dx dy cfg out rc front
+		read -r which dx dy <<<"$spec"
+		cfg="$cfg_off"
+		[[ "$which" == on ]] && cfg="$cfg_on"
+		front="$(frontmost_pid)"
+		if [[ "$front" != "$bpid" ]]; then
+			mark BLOCKED "17/$which: frontmost pid was ${front:-unknown}, not helper $bpid; rectanglego was not run"
+			break
+		fi
+		out="$(HOME="$SMOKE_HOME" "$BIN" bottom-left --config "$cfg" 2>&1)" && rc=0 || rc=$?
+		obs="$(settled_frame "$bwin")" || true
+		detail "17/$which: bottom-left on B (pid $bpid) with cyclingOverlapOffset $which: exit $rc ${out:+($out) }observed $obs; want A's frame $afr moved by $dx,$dy"
+		verdict="$(awk -v obs="$obs" -v a="$afr" -v dx="$dx" -v dy="$dy" '
+			function abs(v) { return v < 0 ? -v : v }
+			BEGIN {
+				if (split(obs, O, " ") != 4) { print "no frame on screen"; exit }
+				split(a, A, " ")
+				if (abs(O[3] - A[3]) > 1 || abs(O[4] - A[4]) > 1) { print "size " O[3] "x" O[4] " is not " A[3] "x" A[4]; exit }
+				if (abs(O[1] - A[1] - dx) > 1 || abs(O[2] - A[2] - dy) > 1) { print "origin " O[1] "," O[2] " is not " A[1] + dx "," A[2] + dy; exit }
+				print "ok"
+			}')"
+		if ((rc != 0)) || [[ "$verdict" != ok ]]; then
+			mark FAIL "17/$which: $verdict (exit $rc)"
+		else
+			mark PASS "17/$which: $obs"
+		fi
+	done
+	afr2="$(settled_frame "$awin")" || true
+	if [[ "$afr2" != "$afr" ]]; then
+		mark FAIL "17: the obstacle moved from $afr to ${afr2:-none}"
+	fi
+	stop_sub_helper "$bpid" 17
+	stop_sub_helper "$apid" 17
+	end_case
+}
+
 # Case 15: the drag-snap footprint, the minimum window size notice and the stack badge
 # list, shown by an opt-in cgo test in its own process (panels_native_darwin_test.go,
 # RECTANGLEGO_NATIVE_PANELS=1). The test shows only its own non-activating panels,
@@ -2143,23 +2337,27 @@ main() {
 		exit 1
 	fi
 	echo "Display visible frame: $VX $VY $VW $VH; start frame $START_FRAME"
-	one_shot_case left-half left:0.5
-	one_shot_case right-half right:0.5
-	one_shot_case maximize left:1
-	one_shot_case top-left topleft
-	one_shot_case center center 500 400
-	main_listener_group
-	case_fixed_size
-	case_animations
-	cooperative_case
-	single_instance_case
-	case_fixed_window
-	case_animation_settle
-	hotkey_conflict_case
-	case_active_app_multi
-	case_stack_cycle
-	case_calculations
-	case_native_panels
+	if want 1; then
+		one_shot_case left-half left:0.5
+		one_shot_case right-half right:0.5
+		one_shot_case maximize left:1
+		one_shot_case top-left topleft
+		one_shot_case center center 500 400
+	fi
+	if want 2 3 6; then main_listener_group; fi
+	if want 4; then case_fixed_size; fi
+	if want 5; then case_animations; fi
+	if want 7; then cooperative_case; fi
+	if want 8; then single_instance_case; fi
+	if want 9; then case_fixed_window; fi
+	if want 10; then case_animation_settle; fi
+	if want 11; then hotkey_conflict_case; fi
+	if want 12; then case_active_app_multi; fi
+	if want 13; then case_stack_cycle; fi
+	if want 14; then case_calculations; fi
+	if want 15; then case_native_panels; fi
+	if want 16; then case_fixed_alignment; fi
+	if want 17; then case_overlap_offset; fi
 	local rc=0
 	while IFS="$TAB" read -r id status _; do
 		[[ "$status" == FAIL || "$status" == BLOCKED ]] && rc=1

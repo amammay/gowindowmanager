@@ -3854,13 +3854,112 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID
     return 1;
 }
 
+// rgTopLeftRect converts an AppKit frame to the top-left coordinates of the window list.
+static RGRect rgTopLeftRect(NSRect frame) {
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    CGFloat primaryHeight = screens.count > 0 ? screens[0].frame.size.height : 0;
+    return (RGRect){frame.origin.x, primaryHeight - NSMaxY(frame), frame.size.width, frame.size.height};
+}
+
+// rgWindowListEntry reads one of this process's windows from the window server.
+static bool rgWindowListEntry(uint32_t number, RGRect *bounds, int *layer, bool *onscreen) {
+    CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, number);
+    if (!list) { return false; }
+    bool found = false;
+    for (NSDictionary *info in (NSArray *)list) {
+        if ([info[(NSString *)kCGWindowNumber] unsignedIntValue] != number) { continue; }
+        CGRect r = CGRectZero;
+        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)info[(NSString *)kCGWindowBounds], &r);
+        if (bounds) { *bounds = (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height}; }
+        if (layer) { *layer = [info[(NSString *)kCGWindowLayer] intValue]; }
+        if (onscreen) { *onscreen = [info[(NSString *)kCGWindowIsOnscreen] boolValue]; }
+        found = true;
+    }
+    CFRelease(list);
+    return found;
+}
+
+// Test-only state for rg_status_test_arm; see native_darwin.h.
+static bool rgStatusTestArmed = false;
+static double rgStatusTestDelay = 0;
+static RGStatusMenuProbe rgStatusTestResult;
+
+void rg_status_test_arm(double delay) {
+    rgStatusTestArmed = true;
+    rgStatusTestDelay = delay;
+    memset(&rgStatusTestResult, 0, sizeof rgStatusTestResult);
+}
+
+int rg_status_test_probe(RGStatusMenuProbe *out) {
+    if (!out) { return 0; }
+    *out = rgStatusTestResult;
+    return rgStatusTestResult.recorded ? 1 : 0;
+}
+
+static void rgStatusTestRecord(NSMenu *menu) {
+    RGStatusMenuProbe *p = &rgStatusTestResult;
+    p->recorded = true;
+    p->itemVisible = statusItem.isVisible;
+    p->appActive = NSApp.isActive;
+    p->menuItems = (int)menu.numberOfItems;
+    int visible = 0;
+    for (NSMenuItem *item in menu.itemArray) {
+        if (!item.hidden && !item.separatorItem) { visible++; }
+    }
+    p->visibleItems = visible;
+    NSWindow *buttonWindow = statusItem.button.window;
+    if (buttonWindow) {
+        // The menu bar may host the button's window outside this process, so the
+        // window list need not show it; AppKit's frame is used instead.
+        p->buttonBounds = rgTopLeftRect(buttonWindow.frame);
+    }
+    CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+    if (!list) { return; }
+    int pid = getpid();
+    double best = 0;
+    for (NSDictionary *info in (NSArray *)list) {
+        if ([info[(NSString *)kCGWindowOwnerPID] intValue] != pid) { continue; }
+        if ([info[(NSString *)kCGWindowLayer] intValue] != (int)CGWindowLevelForKey(kCGPopUpMenuWindowLevelKey)) { continue; }
+        CGRect r = CGRectZero;
+        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)info[(NSString *)kCGWindowBounds], &r);
+        p->menuWindows++;
+        if (r.size.width * r.size.height > best) {
+            best = r.size.width * r.size.height;
+            p->menuBounds = (RGRect){r.origin.x, r.origin.y, r.size.width, r.size.height};
+        }
+    }
+    CFRelease(list);
+}
+
 // rg_status_click performs the status button's click (listen --menu-bar), which
 // opens the menu modally, so the call returns when the menu closes. Clicks made in
 // it are queued for rg_status_take, which the listener drains afterwards.
 void rg_status_click(void) {
     @autoreleasepool {
         if (!statusItem || !statusItem.button) { return; }
+        id observer = nil;
+        NSTimer *fallback = nil;
+        if (rgStatusTestArmed) {
+            rgStatusTestArmed = false;
+            rgStatusTestResult.clicked = true;
+            NSMenu *menu = statusItem.menu;
+            double delay = rgStatusTestDelay;
+            observer = [[NSNotificationCenter defaultCenter] addObserverForName:NSMenuDidBeginTrackingNotification object:menu queue:nil usingBlock:^(NSNotification *note) {
+                rgStatusTestResult.began = true;
+                NSTimer *probe = [NSTimer timerWithTimeInterval:delay repeats:NO block:^(NSTimer *timer) {
+                    rgStatusTestRecord(menu);
+                    [menu cancelTrackingWithoutAnimation];
+                }];
+                [[NSRunLoop currentRunLoop] addTimer:probe forMode:NSRunLoopCommonModes];
+            }];
+            fallback = [NSTimer timerWithTimeInterval:delay + 2 repeats:NO block:^(NSTimer *timer) {
+                [menu cancelTrackingWithoutAnimation];
+            }];
+            [[NSRunLoop currentRunLoop] addTimer:fallback forMode:NSRunLoopCommonModes];
+        }
         [statusItem.button performClick:nil];
+        [fallback invalidate];
+        if (observer) { [[NSNotificationCenter defaultCenter] removeObserver:observer]; }
     }
 }
 
@@ -5580,6 +5679,69 @@ static NSButton *rgWelcomeButton(NSString *title, id target, SEL action, BOOL pr
     return button;
 }
 
+// Test-only state for rg_welcome_test_arm; see native_darwin.h.
+static int rgWelcomeTestPress = -1;
+static double rgWelcomeTestDelay = 0;
+static RGWelcomeProbe rgWelcomeTestResult;
+
+void rg_welcome_test_arm(int press, double delay) {
+    rgWelcomeTestPress = press;
+    rgWelcomeTestDelay = delay;
+    memset(&rgWelcomeTestResult, 0, sizeof rgWelcomeTestResult);
+}
+
+int rg_welcome_test_probe(RGWelcomeProbe *out) {
+    if (!out) { return 0; }
+    *out = rgWelcomeTestResult;
+    return rgWelcomeTestResult.recorded ? 1 : 0;
+}
+
+static void rgWelcomeTestRecord(NSWindow *window, NSButton *recommendedButton, NSButton *spectacleButton, NSString *heading) {
+    RGWelcomeProbe *p = &rgWelcomeTestResult;
+    p->recorded = true;
+    p->modal = [NSApp modalWindow] == window;
+    p->key = window.isKeyWindow;
+    p->appActive = NSApp.isActive;
+    p->titled = (window.styleMask & NSWindowStyleMaskTitled) != 0;
+    p->closable = (window.styleMask & NSWindowStyleMaskClosable) != 0;
+    p->titleHidden = window.titleVisibility == NSWindowTitleHidden;
+    p->transparentTitlebar = window.titlebarAppearsTransparent;
+    p->windowNumber = (uint32_t)window.windowNumber;
+    p->listed = rgWindowListEntry(p->windowNumber, &p->bounds, &p->layer, &p->onscreen);
+    NSScreen *main = [NSScreen mainScreen];
+    if (main) { p->screenFrame = rgTopLeftRect(main.frame); }
+    p->recommendedHasImage = recommendedButton.image != nil;
+    p->recommendedDefault = [recommendedButton.keyEquivalent isEqualToString:@"\r"];
+    p->spectacleDefault = [spectacleButton.keyEquivalent isEqualToString:@"\r"];
+    int buttons = 0;
+    NSMutableArray<NSView *> *pending = [NSMutableArray arrayWithObject:window.contentView];
+    while (pending.count > 0) {
+        NSView *view = pending.lastObject;
+        [pending removeLastObject];
+        if ([view isKindOfClass:[NSButton class]]) { buttons++; }
+        [pending addObjectsFromArray:view.subviews];
+    }
+    p->buttonCount = buttons;
+    snprintf(p->heading, sizeof p->heading, "%s", heading.UTF8String ?: "");
+    snprintf(p->recommended, sizeof p->recommended, "%s", recommendedButton.title.UTF8String ?: "");
+    snprintf(p->spectacle, sizeof p->spectacle, "%s", spectacleButton.title.UTF8String ?: "");
+}
+
+static void rgWelcomeTestPressNow(int press, NSWindow *window, NSButton *recommendedButton, NSButton *spectacleButton) {
+    switch (press) {
+    case 1: [recommendedButton performClick:nil]; break;
+    case 2: [spectacleButton performClick:nil]; break;
+    case 3: {
+        NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
+                                       timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:window.windowNumber
+                                         context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+        if (![window performKeyEquivalent:key]) { [NSApp stopModalWithCode:-1]; }
+        break;
+    }
+    default: [window performClose:nil]; break;
+    }
+}
+
 int rg_welcome_run(const char *heading, const char *subtitle, const char *recommended, const char *spectacle, const char *conflict, const char *cycles) {
     @autoreleasepool {
         rgEnsureApplication();
@@ -5636,7 +5798,19 @@ int rg_welcome_run(const char *heading, const char *subtitle, const char *recomm
 
         [NSApp activateIgnoringOtherApps:YES];
         [window makeKeyAndOrderFront:nil];
+        NSTimer *testTimer = nil;
+        if (rgWelcomeTestPress >= 0) {
+            int press = rgWelcomeTestPress;
+            rgWelcomeTestPress = -1;
+            NSString *headingText = headingLabel.stringValue;
+            testTimer = [NSTimer timerWithTimeInterval:rgWelcomeTestDelay repeats:NO block:^(NSTimer *timer) {
+                rgWelcomeTestRecord(window, recommendedButton, spectacleButton, headingText);
+                rgWelcomeTestPressNow(press, window, recommendedButton, spectacleButton);
+            }];
+            [[NSRunLoop currentRunLoop] addTimer:testTimer forMode:NSModalPanelRunLoopMode];
+        }
         NSInteger response = [NSApp runModalForWindow:window];
+        [testTimer invalidate];
         window.delegate = nil;
         [window orderOut:nil];
         [window release];

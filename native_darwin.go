@@ -2119,3 +2119,70 @@ func ownOnscreenWindows() []ownWindow {
 // spinMainRunLoop runs the main run loop for d, so timers, fades and dispatched hides
 // fire. It must be called on the main thread. It is a test hook.
 func spinMainRunLoop(d time.Duration) { C.rg_test_spin(C.double(d.Seconds())) }
+
+// welcomeProbe is the welcome window's AppKit and window server state, recorded inside
+// its modal loop. It is a test hook for the opt-in RECTANGLEGO_NATIVE_WELCOME check.
+type welcomeProbe struct {
+	Modal, Key, AppActive, Titled, Closable, TitleHidden, TransparentTitlebar   bool
+	Listed, Onscreen, RecommendedHasImage, RecommendedDefault, SpectacleDefault bool
+	WindowNumber                                                                uint32
+	Layer, ButtonCount                                                          int
+	Bounds, ScreenFrame                                                         Rect
+	Heading, Recommended, Spectacle                                             string
+}
+
+// welcomeTestPress is how armWelcomeTest ends the welcome window's modal loop.
+type welcomeTestPress int
+
+const (
+	welcomeTestClose       welcomeTestPress = 0
+	welcomeTestRecommended welcomeTestPress = 1
+	welcomeTestSpectacle   welcomeTestPress = 2
+	welcomeTestReturnKey   welcomeTestPress = 3
+)
+
+// armWelcomeTest makes the next welcome window record a probe after delay and then end
+// with press, inside this process. It is a test hook.
+func armWelcomeTest(press welcomeTestPress, delay time.Duration) {
+	C.rg_welcome_test_arm(C.int(press), C.double(delay.Seconds()))
+}
+
+// takeWelcomeProbe returns the probe the armed welcome window recorded, false when it
+// recorded none. It is a test hook.
+func takeWelcomeProbe() (welcomeProbe, bool) {
+	var p C.RGWelcomeProbe
+	ok := C.rg_welcome_test_probe(&p) != 0
+	return welcomeProbe{
+		Modal: bool(p.modal), Key: bool(p.key), AppActive: bool(p.appActive), Titled: bool(p.titled),
+		Closable: bool(p.closable), TitleHidden: bool(p.titleHidden), TransparentTitlebar: bool(p.transparentTitlebar),
+		Listed: bool(p.listed), Onscreen: bool(p.onscreen), RecommendedHasImage: bool(p.recommendedHasImage),
+		RecommendedDefault: bool(p.recommendedDefault), SpectacleDefault: bool(p.spectacleDefault),
+		WindowNumber: uint32(p.windowNumber), Layer: int(p.layer), ButtonCount: int(p.buttonCount),
+		Bounds: rectFromNative(p.bounds), ScreenFrame: rectFromNative(p.screenFrame),
+		Heading: C.GoString(&p.heading[0]), Recommended: C.GoString(&p.recommended[0]), Spectacle: C.GoString(&p.spectacle[0]),
+	}, ok
+}
+
+// statusMenuProbe is the status menu's state, recorded while it tracks. It is a test
+// hook for the opt-in RECTANGLEGO_NATIVE_RELAUNCH check.
+type statusMenuProbe struct {
+	Clicked, Began, ItemVisible, AppActive bool
+	MenuItems, VisibleItems, MenuWindows   int
+	ButtonBounds, MenuBounds               Rect
+}
+
+// armStatusMenuTest makes the next status button click record a probe delay after its
+// menu begins tracking and then cancel the tracking. It is a test hook.
+func armStatusMenuTest(delay time.Duration) { C.rg_status_test_arm(C.double(delay.Seconds())) }
+
+// takeStatusMenuProbe returns what the armed click recorded, false when the menu never
+// reached the probe. It is a test hook.
+func takeStatusMenuProbe() (statusMenuProbe, bool) {
+	var p C.RGStatusMenuProbe
+	ok := C.rg_status_test_probe(&p) != 0
+	return statusMenuProbe{
+		Clicked: bool(p.clicked), Began: bool(p.began), ItemVisible: bool(p.itemVisible), AppActive: bool(p.appActive),
+		MenuItems: int(p.menuItems), VisibleItems: int(p.visibleItems), MenuWindows: int(p.menuWindows),
+		ButtonBounds: rectFromNative(p.buttonBounds), MenuBounds: rectFromNative(p.menuBounds),
+	}, ok
+}
