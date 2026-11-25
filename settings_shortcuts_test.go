@@ -421,6 +421,12 @@ func TestPortraitDisplayConnected(t *testing.T) {
 	if portraitDisplayConnected([]Display{landscape}) || !portraitDisplayConnected([]Display{landscape, portrait}) {
 		t.Fatal("portrait detection")
 	}
+	// Upstream's test is !frame.isLandscape, and the snap areas of a square display
+	// use the portrait map (snapFrame.isLandscape), so its pickers must show.
+	square := Display{Frame: Rect{Width: 1920, Height: 1920}}
+	if !portraitDisplayConnected([]Display{landscape, square}) {
+		t.Fatal("a square display does not show the portrait pickers that apply to it")
+	}
 }
 
 func TestMenuBarSettingsShortcutRefusalShownOnRow(t *testing.T) {

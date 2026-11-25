@@ -435,10 +435,12 @@ int rg_status_take_removed(void);
 // activates the application; it returns -1 with err set when the model does not
 // parse. rg_settings_update applies a model to the open window and does nothing
 // when it is closed. rg_settings_take returns 1 with the oldest queued change (the
-// control ID and its value), or 0. rg_settings_close closes the window.
+// control ID and its value), or 0. When either does not fit its buffer it returns -1,
+// leaves the change queued and sets idNeeded and valueNeeded to the sizes, NUL
+// included. rg_settings_close closes the window.
 int rg_settings_show(const char *model, char *err, int errlen);
 void rg_settings_update(const char *model);
-int rg_settings_take(char *id, int idLen, char *value, int valueLen);
+int rg_settings_take(char *id, int idLen, char *value, int valueLen, int *idNeeded, int *valueNeeded);
 void rg_settings_close(void);
 // Test hooks: the key view loop's labels, a key sent to the window only, its visibility
 // and its title.
@@ -448,6 +450,8 @@ int rg_settings_is_visible(void);
 // rg_settings_press_focused clicks the window's first responder when it is a button
 // and reports whether it did; a test hook for the shortcut recorders.
 int rg_settings_press_focused(void);
+// rg_settings_queue_for_test queues a change as a control would; a test hook.
+void rg_settings_queue_for_test(const char *controlID, const char *value);
 void rg_settings_title(char *buf, int len);
 // Test hooks for the shortcut recorders; they deliver events in this process only.
 void rg_settings_set_quiet(int quiet);
