@@ -173,6 +173,29 @@ Each run writes `native-smoke-<timestamp>.md` into the output directory, in the 
 
 Attach the results file to the release checklist for each release candidate, and note the commit and macOS build it records. A SKIP or a MANUAL row is not a pass. Keep the manual matrix above for the cases the script does not cover.
 
+## Settings window shortcut recorders
+
+`TestSettingsWindowRecorder` types chords into the recorders of the real settings window. It is opt-in, shows a window, and is not run by CI:
+
+```
+RECTANGLEGO_NATIVE_RECORDER=1 go test -count=1 -run TestSettingsWindowRecorder -v .
+```
+
+It builds the key, modifier and mouse events in the test process and hands them to the window object (`performKeyEquivalent:` for Control and Command chords, then `sendEvent:`). Nothing is posted to the system, no global shortcut is registered, HOME and the configuration are temporary, and the window is ordered behind other windows without activating the test binary. Each recorded chord goes through the window's change queue, the controller and the configuration file, and the row is read back. It covers:
+
+- chords with Control, Option, Shift and Command, including Command-W, Control-Tab, and Control with Delete or Escape, and that other modifier flags are dropped;
+- Escape cancelling, and Delete and Forward Delete clearing, on the Shortcuts and Behavior tabs;
+- a modifier pressed on its own, which is shown while held and records nothing;
+- a chord used by another action or a Todo binding, and one with no modifier: the file keeps its contents and the row shows why;
+- Space and Return starting a recording, and their auto-repeat;
+- recording ending on a second click, a click on another recorder or on the window background, the resign-key notification, and close.
+
+Not covered: real keyboard hardware and input sources, chords that macOS or another app takes before the window sees them, the suspension of registered global shortcuts while recording (none are registered here), mouse-button recording (not implemented), and a click that ends a recording by landing on another kind of control.
+
+| Date | Commit / macOS build | Result |
+| --- | --- | --- |
+| 2026-11-25 | `fd99edc` + recorder test and fixes (uncommitted) / 27.2.1 (26B131) | PASS. The first run found two defects, fixed here: the auto-repeat of the Space or Return that started a recording was recorded (and refused), and a click on the window background left the recorder recording, so the next key there was recorded. |
+
 ## Confirmed automated coverage
 
 The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 is recorded above from the automated suite's 2026-11-20 run; AX-02 through AX-04 and HK-01 remain pending until their live outcomes are recorded above, and passing fake checks must not be copied into the native result fields.

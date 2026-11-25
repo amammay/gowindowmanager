@@ -778,6 +778,53 @@ func settingsWindowCurrentTitle() string {
 	return C.GoString(&buf[0])
 }
 
+// The rest are test hooks for the shortcut recorders. settingsWindowSetQuiet makes
+// Show leave the process inactive and the window behind others.
+func settingsWindowSetQuiet(quiet bool) {
+	var v C.int
+	if quiet {
+		v = 1
+	}
+	C.rg_settings_set_quiet(v)
+}
+
+func settingsWindowAppActive() bool { return C.rg_settings_app_active() != 0 }
+
+// settingsWindowDeliverKey sends the window a key-down, or with down false a
+// flags-changed event, in this process only. It returns 1 when the key-equivalent
+// path took it, 2 when it went to sendEvent:, and 0 without a window.
+func settingsWindowDeliverKey(down bool, keyCode int, flags uint, chars string, repeat bool) int {
+	cChars := C.CString(chars)
+	defer C.free(unsafe.Pointer(cChars))
+	var cDown, cRepeat C.int
+	if down {
+		cDown = 1
+	}
+	if repeat {
+		cRepeat = 1
+	}
+	return int(C.rg_settings_deliver_key(cDown, C.int(keyCode), C.ulong(flags), cChars, cRepeat))
+}
+
+// settingsWindowClick clicks the recorder with id, or the window background when id
+// is "".
+func settingsWindowClick(id string) bool {
+	cID := C.CString(id)
+	defer C.free(unsafe.Pointer(cID))
+	return C.rg_settings_click(cID) != 0
+}
+
+// settingsWindowRow reads a recorder row. ok is false when there is no such recorder.
+func settingsWindowRow(id string) (title, note string, recording, ok bool) {
+	cID := C.CString(id)
+	defer C.free(unsafe.Pointer(cID))
+	var cTitle, cNote [512]C.char
+	state := C.rg_settings_row(cID, &cTitle[0], C.int(len(cTitle)), &cNote[0], C.int(len(cNote)))
+	return C.GoString(&cTitle[0]), C.GoString(&cNote[0]), state == 1, state >= 0
+}
+
+func settingsWindowResignKey() { C.rg_settings_resign_key() }
+
 // openFileWithDefaultApp opens path with its default application (Finder's open).
 func openFileWithDefaultApp(path string) error {
 	cPath := C.CString(path)

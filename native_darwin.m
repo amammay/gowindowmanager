@@ -3890,8 +3890,10 @@ int rg_status_take_removed(void) {
 // key press in this window is queued as its virtual keycode and the Control,
 // Option, Shift and Command bits of its modifier flags; Escape without modifiers
 // cancels, and Delete without modifiers clears ("", as the clear button does).
-// Recording stops on that press, on a click elsewhere, and when the window stops
-// being key or closes. Go maps and validates the chord; the recorder never
+// Recording stops on that press, on a click elsewhere in the window (RGSettingsWindow
+// sees it, as most views do not take focus when clicked), and when the window stops
+// being key or closes. Auto-repeats are ignored, so holding the Space or Return that
+// started recording does not record it. Go maps and validates the chord; the recorder never
 // registers anything.
 #define RG_SETTINGS_QUEUE_CAPACITY 32
 #define RG_SETTINGS_WIDTH 500.0
@@ -3957,6 +3959,9 @@ static NSMutableDictionary<NSString *, NSButton *> *settingsClearButtons = nil;
 static NSMutableArray<NSTextField *> *settingsNotices = nil;
 static NSString *settingsSelectedTab = nil;
 static NSMutableArray<NSArray<NSString *> *> *settingsQueue = nil;
+// settingsQuiet is set by a test: the window is then ordered behind other windows,
+// and the process is not activated.
+static BOOL settingsQuiet = NO;
 
 static void rgSettingsFocusFirstControl(NSWindow *window);
 
@@ -4072,6 +4077,7 @@ static NSString *rgRecorderModifierText(NSEventModifierFlags flags) {
 // record takes one key press while recording and reports whether it used it.
 - (BOOL)record:(NSEvent *)event {
     if (!_recording || event.type != NSEventTypeKeyDown || self.window.firstResponder != self) return NO;
+    if (event.isARepeat) return YES;
     NSEventModifierFlags flags = event.modifierFlags & rgRecorderModifierMask;
     unsigned short code = event.keyCode;
     if (flags == 0 && code == 53) {
@@ -4090,7 +4096,7 @@ static NSString *rgRecorderModifierText(NSEventModifierFlags flags) {
 - (void)keyDown:(NSEvent *)event {
     if ([self record:event]) return;
     // Space or Return starts recording from the keyboard, as a click does.
-    if (!_recording && (event.keyCode == 49 || event.keyCode == 36) && (event.modifierFlags & rgRecorderModifierMask) == 0) {
+    if (!_recording && !event.isARepeat && (event.keyCode == 49 || event.keyCode == 36) && (event.modifierFlags & rgRecorderModifierMask) == 0) {
         [self startRecording];
         return;
     }
@@ -4151,6 +4157,17 @@ static void rgSettingsFit(BOOL animate) {
 @end
 
 @implementation RGSettingsWindow
+- (void)sendEvent:(NSEvent *)event {
+    // A click anywhere but on the recording recorder ends its recording. A click on
+    // the recorder itself reaches its mouseDown:, which stops it.
+    if ((event.type == NSEventTypeLeftMouseDown || event.type == NSEventTypeRightMouseDown) &&
+        [self.firstResponder isKindOfClass:[RGSettingsRecorder class]] &&
+        [self.contentView.superview hitTest:event.locationInWindow] != self.firstResponder) {
+        [(RGSettingsRecorder *)self.firstResponder stopRecording];
+    }
+    [super sendEvent:event];
+}
+
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     // A recorder that is recording takes every chord, Command-W and Control-Tab too.
     if ([self.firstResponder isKindOfClass:[RGSettingsRecorder class]] && [(RGSettingsRecorder *)self.firstResponder record:event]) return YES;
@@ -4732,8 +4749,12 @@ int rg_settings_show(const char *model, char *err, int errlen) {
             return -1;
         }
         if (created) [settingsWindow center];
-        [NSApp activateIgnoringOtherApps:YES];
-        [settingsWindow makeKeyAndOrderFront:nil];
+        if (settingsQuiet) {
+            [settingsWindow orderBack:nil];
+        } else {
+            [NSApp activateIgnoringOtherApps:YES];
+            [settingsWindow makeKeyAndOrderFront:nil];
+        }
         return 0;
     }
 }
@@ -4815,6 +4836,95 @@ int rg_settings_press_focused(void) {
 
 void rg_settings_title(char *buf, int len) {
     if (buf && len > 0) snprintf(buf, len, "%s", settingsWindow.title.UTF8String ?: "");
+}
+
+void rg_settings_set_quiet(int quiet) { settingsQuiet = quiet != 0; }
+
+// rg_settings_app_active handles this process's pending events for a moment, which is
+// how AppKit learns of an activation, and reports whether the process is active.
+int rg_settings_app_active(void) {
+    @autoreleasepool {
+        NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.3];
+        NSEvent *event;
+        while ((event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES])) {
+            [NSApp sendEvent:event];
+        }
+        return NSApp.active || NSRunningApplication.currentApplication.active ? 1 : 0;
+    }
+}
+
+// rg_settings_deliver_key hands the settings window a key-down, or with down 0 a
+// flags-changed event, in this process only. As NSApplication does, a key-down with
+// Control or Command goes to performKeyEquivalent: first; everything else, and an
+// unhandled chord, goes to sendEvent:. It returns 1 when performKeyEquivalent: took
+// the event, 2 when it went to sendEvent:, or 0 without a window.
+int rg_settings_deliver_key(int down, int keyCode, unsigned long flags, const char *chars, int repeat) {
+    @autoreleasepool {
+        if (!settingsWindow) return 0;
+        NSString *text = down ? [NSString stringWithUTF8String:chars ? chars : ""] : @"";
+        NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:(NSEventModifierFlags)flags timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:settingsWindow.windowNumber context:nil characters:text charactersIgnoringModifiers:text isARepeat:repeat != 0 keyCode:(unsigned short)keyCode];
+        if (!event) return 0;
+        if (down && (flags & (NSEventModifierFlagControl | NSEventModifierFlagCommand)) && [settingsWindow performKeyEquivalent:event]) return 1;
+        [settingsWindow sendEvent:event];
+        return 2;
+    }
+}
+
+// rg_settings_click sends the settings window a left click, in this process only,
+// on the recorder with controlID, selecting its tab first, or with an empty
+// controlID on the window's empty bottom-left corner. It returns 1 when the click
+// point hits the intended view. It sends no click to any other kind of control,
+// whose tracking loop would wait for the real mouse.
+int rg_settings_click(const char *controlID) {
+    @autoreleasepool {
+        if (!settingsWindow || !controlID) return 0;
+        NSView *target = nil;
+        NSPoint point = NSMakePoint(5, 5);
+        if (controlID[0]) {
+            target = settingsControls[[NSString stringWithUTF8String:controlID]];
+            if (![target isKindOfClass:[RGSettingsRecorder class]]) return 0;
+            NSArray<NSTabViewItem *> *items = settingsTabs.tabViewItems;
+            for (NSUInteger i = 0; i < items.count; i++) {
+                if ([target isDescendantOf:items[i].viewController.view]) settingsTabs.selectedTabViewItemIndex = (NSInteger)i;
+            }
+            [settingsWindow layoutIfNeeded];
+            [target scrollRectToVisible:target.bounds];
+            [settingsWindow layoutIfNeeded];
+            point = [target convertPoint:NSMakePoint(NSMidX(target.bounds), NSMidY(target.bounds)) toView:nil];
+        }
+        NSView *hit = [settingsWindow.contentView.superview hitTest:point];
+        if (target ? hit != target : [hit isKindOfClass:[NSControl class]]) return 0;
+        NSEventType types[] = { NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp };
+        for (int i = 0; i < 2; i++) {
+            NSEvent *event = [NSEvent mouseEventWithType:types[i] location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:settingsWindow.windowNumber context:nil eventNumber:0 clickCount:1 pressure:i ? 0 : 1];
+            [settingsWindow sendEvent:event];
+        }
+        return 1;
+    }
+}
+
+// rg_settings_row writes the title of the recorder with controlID and its row's
+// caption ("" when hidden). It returns 1 while it records, 0 when idle, or -1 when
+// there is no such recorder.
+int rg_settings_row(const char *controlID, char *title, int titleLen, char *note, int noteLen) {
+    if (!controlID || !title || titleLen < 1 || !note || noteLen < 1) return -1;
+    @autoreleasepool {
+        NSString *key = [NSString stringWithUTF8String:controlID];
+        RGSettingsRecorder *recorder = (RGSettingsRecorder *)settingsControls[key];
+        if (![recorder isKindOfClass:[RGSettingsRecorder class]]) return -1;
+        NSTextField *caption = settingsNotes[key];
+        snprintf(title, titleLen, "%s", recorder.title.UTF8String ?: "");
+        snprintf(note, noteLen, "%s", caption.hidden ? "" : (caption.stringValue.UTF8String ?: ""));
+        return recorder.recording ? 1 : 0;
+    }
+}
+
+// rg_settings_resign_key posts the notification AppKit posts when the settings
+// window stops being key.
+void rg_settings_resign_key(void) {
+    @autoreleasepool {
+        if (settingsWindow) [[NSNotificationCenter defaultCenter] postNotificationName:NSWindowDidResignKeyNotification object:settingsWindow];
+    }
 }
 
 void rg_settings_close(void) {

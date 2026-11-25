@@ -449,6 +449,13 @@ int rg_settings_is_visible(void);
 // and reports whether it did; a test hook for the shortcut recorders.
 int rg_settings_press_focused(void);
 void rg_settings_title(char *buf, int len);
+// Test hooks for the shortcut recorders; they deliver events in this process only.
+void rg_settings_set_quiet(int quiet);
+int rg_settings_app_active(void);
+int rg_settings_deliver_key(int down, int keyCode, unsigned long flags, const char *chars, int repeat);
+int rg_settings_click(const char *controlID);
+int rg_settings_row(const char *controlID, char *title, int titleLen, char *note, int noteLen);
+void rg_settings_resign_key(void);
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
 // rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions
