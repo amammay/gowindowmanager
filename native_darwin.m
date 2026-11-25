@@ -4766,14 +4766,31 @@ void rg_settings_update(const char *model) {
     }
 }
 
-int rg_settings_take(char *controlID, int idLen, char *value, int valueLen) {
-    if (!controlID || idLen < 1 || !value || valueLen < 1 || settingsQueue.count == 0) return 0;
+int rg_settings_take(char *controlID, int idLen, char *value, int valueLen, int *idNeeded, int *valueNeeded) {
+    if (!controlID || idLen < 1 || !value || valueLen < 1 || !idNeeded || !valueNeeded || settingsQueue.count == 0) return 0;
     @autoreleasepool {
-        NSArray<NSString *> *change = [[settingsQueue.firstObject retain] autorelease];
+        NSArray<NSString *> *change = settingsQueue.firstObject;
+        const char *idText = change[0].UTF8String ?: "", *valueText = change[1].UTF8String ?: "";
+        size_t idSize = strlen(idText) + 1, valueSize = strlen(valueText) + 1;
+        if (idSize > INT_MAX || valueSize > INT_MAX) {
+            [settingsQueue removeObjectAtIndex:0];
+            return 0;
+        }
+        *idNeeded = (int)idSize;
+        *valueNeeded = (int)valueSize;
+        // A change that does not fit stays queued, so the caller can take it whole.
+        if (idSize > (size_t)idLen || valueSize > (size_t)valueLen) return -1;
+        memcpy(controlID, idText, idSize);
+        memcpy(value, valueText, valueSize);
         [settingsQueue removeObjectAtIndex:0];
-        snprintf(controlID, idLen, "%s", change[0].UTF8String);
-        snprintf(value, valueLen, "%s", change[1].UTF8String);
         return 1;
+    }
+}
+
+void rg_settings_queue_for_test(const char *controlID, const char *value) {
+    if (!controlID || !value) return;
+    @autoreleasepool {
+        rgSettingsQueue([NSString stringWithUTF8String:controlID], [NSString stringWithUTF8String:value]);
     }
 }
 
@@ -5777,7 +5794,7 @@ int rg_url_take(char *url, int urlLen, char *bundle, int bundleLen, bool *bundle
 int rg_confirm_url_task(const char *title, const char *message, const char *allow, const char *cancel) {
     @autoreleasepool {
         rgEnsureApplication();
-        NSAlert *alert = [[NSAlert alloc] init];
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
         alert.alertStyle = NSAlertStyleWarning;
         alert.messageText = [NSString stringWithUTF8String:title ? title : ""];
         alert.informativeText = [NSString stringWithUTF8String:message ? message : ""];

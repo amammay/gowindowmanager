@@ -735,13 +735,24 @@ func (darwinSettingsWindow) Update(model []byte) {
 	C.rg_settings_update(cModel)
 }
 
+// Take returns the oldest queued change whole. A value such as an import or
+// export path can be longer than the first buffers, so they grow to the sizes
+// the native side reports.
 func (darwinSettingsWindow) Take() (settingsWindowChange, bool) {
-	var id [128]C.char
-	var value [256]C.char
-	if C.rg_settings_take(&id[0], C.int(len(id)), &value[0], C.int(len(value))) == 0 {
-		return settingsWindowChange{}, false
+	id := make([]C.char, 128)
+	value := make([]C.char, 256)
+	for {
+		var idNeeded, valueNeeded C.int
+		switch C.rg_settings_take(&id[0], C.int(len(id)), &value[0], C.int(len(value)), &idNeeded, &valueNeeded) {
+		case 1:
+			return settingsWindowChange{ID: C.GoString(&id[0]), Value: C.GoString(&value[0])}, true
+		case -1:
+			id = make([]C.char, max(len(id), int(idNeeded)))
+			value = make([]C.char, max(len(value), int(valueNeeded)))
+		default:
+			return settingsWindowChange{}, false
+		}
 	}
-	return settingsWindowChange{ID: C.GoString(&id[0]), Value: C.GoString(&value[0])}, true
 }
 
 func (darwinSettingsWindow) Close() { C.rg_settings_close() }
@@ -771,6 +782,16 @@ func settingsWindowVisible() bool { return C.rg_settings_is_visible() != 0 }
 // settingsWindowPressFocused clicks the focused button, such as a shortcut recorder.
 // It is a test hook.
 func settingsWindowPressFocused() bool { return C.rg_settings_press_focused() != 0 }
+
+// settingsWindowQueueForTest queues a change as a settings control would. It is a
+// test hook and needs no open window.
+func settingsWindowQueueForTest(id, value string) {
+	cID := C.CString(id)
+	defer C.free(unsafe.Pointer(cID))
+	cValue := C.CString(value)
+	defer C.free(unsafe.Pointer(cValue))
+	C.rg_settings_queue_for_test(cID, cValue)
+}
 
 func settingsWindowCurrentTitle() string {
 	var buf [256]C.char

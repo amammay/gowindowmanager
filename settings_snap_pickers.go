@@ -185,11 +185,12 @@ func applySettingsSnapAreaChange(settings *SettingsSnapshot, rest, value string)
 	return true, nil
 }
 
-// portraitDisplayConnected reports whether a display is taller than it is wide, as
-// upstream's NSScreen.portraitDisplayConnected.
+// portraitDisplayConnected reports whether a display is not landscape (not wider
+// than it is tall, so a square display counts), as upstream's
+// NSScreen.portraitDisplayConnected. Snap areas pick their map the same way.
 func portraitDisplayConnected(displays []Display) bool {
 	for _, d := range displays {
-		if d.Frame.Height > d.Frame.Width {
+		if !(snapFrame{W: d.Frame.Width, H: d.Frame.Height}).isLandscape() {
 			return true
 		}
 	}
