@@ -51,20 +51,24 @@ const (
 
 // coopSource maps upstream's ExecutionSource onto the entry points of this repo.
 // Upstream allows a cooperative resize only from a keyboard shortcut and from
-// drag-to-snap. The other sources do not resize.
+// drag-to-snap. The other sources do not resize. One-shot CLI commands take none
+// of these: they place through performOneShotPlacement, which has no window
+// source and no history, so they never reach the coordinator.
 type coopSource int
 
 const (
-	// coopSourceKeyboardShortcut is a listener hotkey (shortcuts.go). Allowed.
+	// coopSourceKeyboardShortcut is a listener hotkey (shortcuts.go) or a mouse
+	// button shortcut (mouse_button.go), as upstream's are. Allowed.
 	coopSourceKeyboardShortcut coopSource = iota
 	// coopSourceMenuItem is a menu bar item (menu_actions.go). Not allowed.
 	coopSourceMenuItem
-	// coopSourceURL is a URL or one-shot command (url_action.go and the
-	// configured one-shot commands). Not allowed.
+	// coopSourceURL is a rectangle:// URL the listener received (url_action.go).
+	// Not allowed.
 	coopSourceURL
 	// coopSourceDragToSnap is a drag-to-snap placement (snap_drag.go). Allowed.
 	coopSourceDragToSnap
-	// coopSourceTitleBar is a title bar double-click or drag (title_bar.go). Not allowed.
+	// coopSourceTitleBar is a title bar double-click or drag (title_bar.go) or a
+	// green button click (green_button.go). Not allowed.
 	coopSourceTitleBar
 	// coopSourceNewWindow is a new-window placement (new_window.go). Not allowed.
 	coopSourceNewWindow
