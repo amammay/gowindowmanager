@@ -695,13 +695,16 @@ int rg_process_launch_time(int pid, double *out) {
     }
 }
 
+// rgText converts text for display. A NULL or non-UTF-8 argument has no NSString,
+// and AppKit raises on nil, so it shows as empty.
+static NSString *rgText(const char *text) {
+    NSString *string = text ? [NSString stringWithUTF8String:text] : nil;
+    return string ?: @"";
+}
+
 int rg_localized_standard_compare(const char *a, const char *b) {
     @autoreleasepool {
-        NSString *left = a ? [NSString stringWithUTF8String:a] : nil;
-        NSString *right = b ? [NSString stringWithUTF8String:b] : nil;
-        if (!left) left = @"";
-        if (!right) right = @"";
-        NSComparisonResult order = [left localizedStandardCompare:right];
+        NSComparisonResult order = [rgText(a) localizedStandardCompare:rgText(b)];
         if (order == NSOrderedAscending) return -1;
         if (order == NSOrderedDescending) return 1;
         return 0;
@@ -1109,7 +1112,7 @@ int rg_stack_badge_show(const RGStackBadgeRow *rows, int count, int selected, RG
         CGFloat width = frame.w;
         CGFloat height = frame.h;
         for (int i = 0; i < count; i++) {
-            NSString *title = [NSString stringWithUTF8String:rows[i].title];
+            NSString *title = rgText(rows[i].title);
             NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:(pid_t)rows[i].processID];
             NSImage *icon = app.icon;
             NSRect rowFrame = NSMakeRect(padding, height - padding - (CGFloat)(i + 1) * rowHeight, width - padding * 2, rowHeight);
@@ -3631,10 +3634,10 @@ static void rgStatusApplyRootItems(NSMenu *menu, const RGMenuPresentationItem *i
             item.state = state->state ? NSControlStateValueOn : NSControlStateValueOff;
         }
         if (state->hasTitle) {
-            item.title = state->title[0] ? [NSString stringWithUTF8String:state->title] : @"";
+            item.title = rgText(state->title);
         }
-        if (state->hasBundleID && state->bundleID[0]) {
-            NSString *bundleID = [NSString stringWithUTF8String:state->bundleID];
+        NSString *bundleID = state->hasBundleID ? rgText(state->bundleID) : @"";
+        if (bundleID.length) {
             item.representedObject = state->windowID != 0 ? @[bundleID, @(state->windowID)] : bundleID;
         } else {
             item.representedObject = nil;
@@ -3658,8 +3661,8 @@ static void rgStatusRefresh(NSMenu *menu) {
     NSString *name = nil;
     if (root) {
         rg_frontmost_bundle_id(bundle, sizeof bundle, &available, true);
-        if (available) {
-            NSString *bundleID = [NSString stringWithUTF8String:bundle];
+        NSString *bundleID = available ? rgText(bundle) : @"";
+        if (bundleID.length) {
             NSRunningApplication *app = [[NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID] firstObject];
             name = app.localizedName;
         }
@@ -3785,7 +3788,7 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
         for (int i = 0; i < count && entries; i++) {
             const RGMenuEntry *e = &entries[i];
             NSMenu *current = stack.lastObject;
-            NSString *title = e->title ? [NSString stringWithUTF8String:e->title] : @"";
+            NSString *title = rgText(e->title);
             switch (e->kind) {
             case RG_MENU_ITEM: {
                 NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:title action:@selector(menuItemClicked:) keyEquivalent:@""] autorelease];
@@ -3800,7 +3803,7 @@ void rg_status_set_menu(const RGMenuEntry *entries, int count) {
                     image.template = YES;
                     item.image = image;
                 }
-                NSString *key = e->keyEquivalent ? [NSString stringWithUTF8String:e->keyEquivalent] : @"";
+                NSString *key = rgText(e->keyEquivalent);
                 if (rgStatusIsActionTag(e->tag) && key.length > 0) {
                     statusActionKeys[@(e->tag)] = @[key, @(e->modifierMask)];
                 } else if (key.length > 0) {
@@ -4960,11 +4963,13 @@ void rg_settings_close(void) {
 }
 
 // rg_open_file opens path with its default application, as Finder does on a
-// double-click. It returns 1 when NSWorkspace accepts the file.
+// double-click. It returns 1 when NSWorkspace accepts the file, 0 when it does not,
+// and -1 when path is missing or not valid UTF-8, which names no file to open.
 int rg_open_file(const char *path) {
     @autoreleasepool {
-        if (!path) { return 0; }
-        NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+        NSString *string = path ? [NSString stringWithUTF8String:path] : nil;
+        if (!string) { return -1; }
+        NSURL *url = [NSURL fileURLWithPath:string];
         return [[NSWorkspace sharedWorkspace] openURL:url] ? 1 : 0;
     }
 }
@@ -5420,7 +5425,7 @@ void rg_size_warning_show(RGRect visible, const char *text) {
         NSArray<NSScreen *> *screens = [NSScreen screens];
         if (!screens.count || !(visible.w > 0) || !(visible.h > 0)) { rg_size_warning_hide(); return; }
         sizeWarningCreate();
-        sizeWarningTitle.stringValue = text ? [NSString stringWithUTF8String:text] : @"";
+        sizeWarningTitle.stringValue = rgText(text);
         CGFloat top = NSMaxY(screens[0].frame);
         RGRect vr = convert(NSMakeRect(visible.x, visible.y, visible.w, visible.h), top);
         NSRect area = NSMakeRect(vr.x, vr.y, vr.w, vr.h);
@@ -5575,10 +5580,6 @@ static NSButton *rgWelcomeButton(NSString *title, id target, SEL action, BOOL pr
     return button;
 }
 
-static NSString *rgWelcomeString(const char *text) {
-    return text ? [NSString stringWithUTF8String:text] : @"";
-}
-
 int rg_welcome_run(const char *heading, const char *subtitle, const char *recommended, const char *spectacle, const char *conflict, const char *cycles) {
     @autoreleasepool {
         rgEnsureApplication();
@@ -5589,19 +5590,19 @@ int rg_welcome_run(const char *heading, const char *subtitle, const char *recomm
             icon = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:nil];
             icon.template = YES;
         }
-        NSButton *recommendedButton = rgWelcomeButton(rgWelcomeString(recommended), target, @selector(recommended:), YES);
+        NSButton *recommendedButton = rgWelcomeButton(rgText(recommended), target, @selector(recommended:), YES);
         if (icon) {
             recommendedButton.image = icon;
             recommendedButton.imagePosition = NSImageLeading;
         }
-        NSButton *spectacleButton = rgWelcomeButton(rgWelcomeString(spectacle), target, @selector(spectacle:), NO);
+        NSButton *spectacleButton = rgWelcomeButton(rgText(spectacle), target, @selector(spectacle:), NO);
 
-        NSTextField *headingLabel = [NSTextField labelWithString:rgWelcomeString(heading)];
+        NSTextField *headingLabel = [NSTextField labelWithString:rgText(heading)];
         headingLabel.font = [NSFont systemFontOfSize:26 weight:NSFontWeightBold];
         headingLabel.alignment = NSTextAlignmentCenter;
-        NSTextField *subtitleLabel = rgWelcomeText(rgWelcomeString(subtitle), [NSFont systemFontOfSize:13], 332);
-        NSTextField *conflictLabel = rgWelcomeText(rgWelcomeString(conflict), [NSFont systemFontOfSize:10], 332);
-        NSTextField *cyclesLabel = rgWelcomeText(rgWelcomeString(cycles), [NSFont systemFontOfSize:10], 332);
+        NSTextField *subtitleLabel = rgWelcomeText(rgText(subtitle), [NSFont systemFontOfSize:13], 332);
+        NSTextField *conflictLabel = rgWelcomeText(rgText(conflict), [NSFont systemFontOfSize:10], 332);
+        NSTextField *cyclesLabel = rgWelcomeText(rgText(cycles), [NSFont systemFontOfSize:10], 332);
 
         NSStackView *buttons = [NSStackView stackViewWithViews:@[recommendedButton, spectacleButton]];
         buttons.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -5882,10 +5883,10 @@ int rg_confirm_url_task(const char *title, const char *message, const char *allo
         rgEnsureApplication();
         NSAlert *alert = [[[NSAlert alloc] init] autorelease];
         alert.alertStyle = NSAlertStyleWarning;
-        alert.messageText = [NSString stringWithUTF8String:title ? title : ""];
-        alert.informativeText = [NSString stringWithUTF8String:message ? message : ""];
-        [alert addButtonWithTitle:[NSString stringWithUTF8String:allow ? allow : ""]];
-        [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel ? cancel : ""]];
+        alert.messageText = rgText(title);
+        alert.informativeText = rgText(message);
+        [alert addButtonWithTitle:rgText(allow)];
+        [alert addButtonWithTitle:rgText(cancel)];
         [NSApp activateIgnoringOtherApps:YES];
         NSModalResponse response = [alert runModal];
         return response == NSAlertFirstButtonReturn ? 1 : 0;

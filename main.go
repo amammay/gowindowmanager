@@ -597,10 +597,6 @@ func main() {
 			urls = &urlController{source: urlSource, session: session, configPath: options.configPath, write: WriteSettingsFile, logf: logf}
 		}
 		trustMonitor := &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityPollInterval, logf: logf}
-		if menuBar != nil && menuBar.started {
-			trustMonitor.onLost = menuBar.ShowUnauthorized
-			trustMonitor.onRegained = func() { menuBar.Sync(current) }
-		}
 		poll := func() error {
 			// First, since snap drag and the shortcut suspension read it.
 			frontApp.Poll()
@@ -646,6 +642,7 @@ func main() {
 			if reload != nil {
 				menuBar.reload = reloadFromFile
 			}
+			menuBar.watchTrust(trustMonitor)
 			// Sync also replaces the unauthorized menu shown while waiting.
 			menuBar.Sync(config)
 		}

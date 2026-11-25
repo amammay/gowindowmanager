@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"strings"
+	"unicode/utf8"
 )
 
 const CurrentSettingsVersion = 1
@@ -1525,7 +1526,7 @@ func validateBundleIDList(name string, ids []string) ([]string, error) {
 // validBundleID is the bundle identifier rule shared by every bundle identifier
 // setting: non-empty, with no surrounding white space.
 func validBundleID(bundleID string) bool {
-	return bundleID != "" && strings.TrimSpace(bundleID) == bundleID
+	return bundleID != "" && utf8.ValidString(bundleID) && strings.TrimSpace(bundleID) == bundleID
 }
 
 // decodeBool requires a JSON boolean. Explicit null is rejected; omitting the

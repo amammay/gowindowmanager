@@ -160,7 +160,7 @@ func TestAccessibilityWaitPromptsOnlyOnce(t *testing.T) {
 	}
 }
 
-func TestMenuBarShowUnauthorizedReplacesMenuUntilSync(t *testing.T) {
+func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	native := &fakeMenuBar{}
 	session := newActionSession(menuTestSettings())
 	c := &menuBarController{native: native, session: session}
@@ -191,9 +191,14 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilSync(t *testing.T) {
 	if got[2].Kind != menuEntrySeparator {
 		t.Fatalf("entry 2 kind = %v, want a separator", got[2].Kind)
 	}
+	// A reload while access is missing keeps the unauthorized menu.
 	c.Sync(menuTestSettings())
+	if len(native.menus) != 1 {
+		t.Fatalf("Sync replaced the unauthorized menu: %d menus", len(native.menus))
+	}
+	c.ShowAuthorized()
 	if !hasMenuTag(native.menus[len(native.menus)-1], menuTagIgnoreApp) || len(native.menus) != 2 {
-		t.Fatalf("Sync after the unauthorized menu did not send the main menu: %d menus", len(native.menus))
+		t.Fatalf("ShowAuthorized did not send the main menu: %d menus", len(native.menus))
 	}
 }
 
