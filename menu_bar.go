@@ -152,6 +152,9 @@ type menuBarController struct {
 	// settings is the configuration last synced. OpenMenu sends its menu when it
 	// adds the item back.
 	settings listenerConfig
+	// unauthorized is whether Accessibility access is missing, so that the item
+	// shows the unauthorized menu, also when it is added while access is missing.
+	unauthorized bool
 	// entries is the menu last sent, and combinedDisplay is the combinedDisplayMode
 	// setting last synced. pushed is the state recorded last, so an idle poll
 	// replaces it only when it changed, such as when the shortcuts pause.
@@ -261,6 +264,9 @@ func (c *menuBarController) syncContent(settings listenerConfig) {
 	c.combinedDisplay = settings.CombinedDisplayMode
 	c.refreshLaunchAtLogin()
 	entries := menuBarEntries(settings)
+	if c.unauthorized {
+		entries = unauthorizedMenuEntries()
+	}
 	if !slices.Equal(entries, c.entries) {
 		c.sendMenu(entries)
 	}
@@ -403,15 +409,32 @@ func quitTitle() string {
 }
 
 // ShowUnauthorized replaces the menu with the unauthorized menu, which offers
-// Authorize and Quit while Accessibility access is missing. The next Sync sends the
-// main menu, because the entries last sent are cleared here. It does nothing when
-// the status item is not started.
+// Authorize and Quit while Accessibility access is missing. An item that is not
+// started gets that menu when it is added. ShowAuthorized ends this.
 func (c *menuBarController) ShowUnauthorized() {
-	if !c.started {
-		return
+	c.unauthorized = true
+	if c.started {
+		c.sendMenu(unauthorizedMenuEntries())
 	}
-	c.sendMenu(unauthorizedMenuEntries())
-	c.entries = nil
+}
+
+// ShowAuthorized brings the main menu back once Accessibility access is granted. It
+// does not add an item that is hidden or was removed.
+func (c *menuBarController) ShowAuthorized() {
+	c.unauthorized = false
+	if c.started {
+		c.syncContent(c.settings)
+	}
+}
+
+// watchTrust makes the menu follow m, whether or not the item is started yet,
+// because a reload can add it later. It takes m's first sample, and the next Sync
+// sends the menu that matches it.
+func (c *menuBarController) watchTrust(m *accessibilityMonitor) {
+	m.onLost = c.ShowUnauthorized
+	m.onRegained = c.ShowAuthorized
+	m.Poll()
+	c.unauthorized = !m.last
 }
 
 // unauthorizedMenuEntries is the menu shown while Accessibility access is missing,

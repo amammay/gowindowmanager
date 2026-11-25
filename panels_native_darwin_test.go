@@ -83,6 +83,7 @@ func runNativePanelCases() {
 		{"FootprintBlurAppearance", footprintBlurCase},
 		{"SizeWarningNotice", sizeWarningCase},
 		{"StackBadgeList", stackBadgeCase},
+		{"InvalidUTF8Text", invalidUTF8TextCase},
 	}
 	for _, c := range cases {
 		r := &recorder{}
@@ -604,4 +605,16 @@ func stackBadgeCase(r *recorder, visible Rect) {
 	if native.Visible() || slices.ContainsFunc(ownOnscreenWindows(), func(w ownWindow) bool { return w.Number == probe.WindowNumber }) {
 		r.Error("list: still shown right after the hide")
 	}
+}
+
+// invalidUTF8TextCase gives the panels text that is not valid UTF-8, such as a name
+// cut inside a character. Without the native guards AppKit raises on the nil string
+// and the process aborts.
+func invalidUTF8TextCase(r *recorder, visible Rect) {
+	rows := []stackBadgeRow{{ID: 1, PID: os.Getpid(), Title: "cut\xe7\xaa"}}
+	if err := (darwinStackBadge{}).Show(rows, 0, Rect{X: visible.X + 40, Y: visible.Y + 40, Width: 240, Height: 30}); err != nil {
+		r.Errorf("stack badge: %v", err)
+	}
+	showSizeWarningText(visible, "cut\xe7\xaa")
+	spinMainRunLoop(50 * time.Millisecond)
 }

@@ -450,8 +450,6 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID
 // queued for rg_status_take. It does nothing when the item is not started.
 // rg_status_take_removed returns 1 once after the user removed the item from the
 // menu bar (Command-drag), which is seen as isVisible going from true to false.
-// rg_open_file opens a file with its default application and returns 1 when
-// NSWorkspace accepts it.
 void rg_status_click(void);
 int rg_status_take_removed(void);
 
@@ -488,6 +486,9 @@ int rg_settings_deliver_key(int down, int keyCode, unsigned long flags, const ch
 int rg_settings_click(const char *controlID);
 int rg_settings_row(const char *controlID, char *title, int titleLen, char *note, int noteLen);
 void rg_settings_resign_key(void);
+// rg_open_file opens a file with its default application. It returns 1 when
+// NSWorkspace accepts it, 0 when it does not, and -1 for a path that is not valid
+// UTF-8.
 int rg_open_file(const char *path);
 // Accessibility onboarding. rg_accessibility_trusted reports AXIsProcessTrusted.
 // rg_accessibility_prompt shows the system prompt once (AXIsProcessTrustedWithOptions

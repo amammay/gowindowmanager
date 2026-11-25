@@ -664,16 +664,17 @@ func rg_status_present(root, focused C.bool, focusedWindowID C.uint32_t, bundleI
 	return C.int(count)
 }
 
-// setCBuffer writes value and its terminator into dst, truncating to its length.
+// setCBuffer writes value and its terminator into dst, truncating to its length
+// between characters.
 func setCBuffer(dst []C.char, value string) {
-	limit := len(dst) - 1
-	if limit < 0 {
+	if len(dst) == 0 {
 		return
 	}
-	for i := 0; i < limit && i < len(value); i++ {
+	value = utf8Prefix(value, len(dst)-1)
+	for i := 0; i < len(value); i++ {
 		dst[i] = C.char(value[i])
 	}
-	dst[min(len(value), limit)] = 0
+	dst[len(value)] = 0
 }
 
 func (darwinMenuBar) Start() error {
@@ -868,7 +869,10 @@ func settingsWindowResignKey() { C.rg_settings_resign_key() }
 func openFileWithDefaultApp(path string) error {
 	cPath := C.CString(path)
 	defer C.free(unsafe.Pointer(cPath))
-	if C.rg_open_file(cPath) == 0 {
+	switch C.rg_open_file(cPath) {
+	case -1:
+		return fmt.Errorf("could not open %q: the path is not valid UTF-8", path)
+	case 0:
 		return fmt.Errorf("could not open %s", path)
 	}
 	return nil
@@ -1702,13 +1706,7 @@ func (darwinStackBadge) Show(rows []stackBadgeRow, selected int, frame Rect) err
 	for i, row := range rows {
 		cRows[i].windowID = C.uint32_t(row.ID)
 		cRows[i].processID = C.int(row.PID)
-		title := row.Title
-		if len(title) > len(cRows[i].title)-1 {
-			title = title[:len(cRows[i].title)-1]
-		}
-		for j := 0; j < len(title); j++ {
-			cRows[i].title[j] = C.char(title[j])
-		}
+		setCBuffer(cRows[i].title[:], row.Title)
 	}
 	var first *C.RGStackBadgeRow
 	if len(cRows) > 0 {
@@ -1764,7 +1762,11 @@ func newSizeWarningNative() sizeWarningNative { return darwinSizeWarning{} }
 // Show shows the notice on the display whose visible frame is visible, with the
 // localized title.
 func (darwinSizeWarning) Show(visible Rect) {
-	title := C.CString(localize("Minimum window size reached"))
+	showSizeWarningText(visible, localize("Minimum window size reached"))
+}
+
+func showSizeWarningText(visible Rect, text string) {
+	title := C.CString(text)
 	defer C.free(unsafe.Pointer(title))
 	C.rg_size_warning_show(C.RGRect{x: C.double(visible.X), y: C.double(visible.Y), w: C.double(visible.Width), h: C.double(visible.Height)}, title)
 }
