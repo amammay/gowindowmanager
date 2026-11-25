@@ -388,6 +388,22 @@ void rg_haptic_alignment(void);
 // two captions are passed in the display language. It runs modally and returns 1 for
 // the Recommended button, 2 for the Spectacle button, and 0 when the window was closed.
 int rg_welcome_run(const char *heading, const char *subtitle, const char *recommended, const char *spectacle, const char *conflict, const char *cycles);
+// Test-only hooks (welcome_native_darwin_test.go). rg_welcome_test_arm makes the next
+// rg_welcome_run record an RGWelcomeProbe after delay seconds inside its modal loop and
+// then end it as a user would: press 1 performs a click on Recommended, 2 on Spectacle,
+// 3 sends a Return key event to the window object, and 0 performs the close button. The
+// press and the key event stay inside this process; nothing is posted to the system.
+typedef struct {
+    bool recorded, modal, key, appActive, titled, closable, titleHidden, transparentTitlebar;
+    bool listed, onscreen, recommendedHasImage, recommendedDefault, spectacleDefault;
+    uint32_t windowNumber;
+    int layer, buttonCount;
+    RGRect bounds;       // CGWindowList bounds, top-left origin
+    RGRect screenFrame;  // the main screen's frame, top-left origin
+    char heading[256], recommended[128], spectacle[128];
+} RGWelcomeProbe;
+void rg_welcome_test_arm(int press, double delay);
+int rg_welcome_test_probe(RGWelcomeProbe *out);
 // rg_preferred_languages writes the user's preferred languages, one per line, into out
 // and returns 1, or 0 when none can be read.
 int rg_preferred_languages(char *out, int outLen);
@@ -451,6 +467,19 @@ int rg_status_take(int *tag, char *bundleID, int bundleIDLen, uint32_t *windowID
 // rg_status_take_removed returns 1 once after the user removed the item from the
 // menu bar (Command-drag), which is seen as isVisible going from true to false.
 void rg_status_click(void);
+// Test-only hooks (relaunch_native_darwin_test.go). rg_status_test_arm makes the next
+// rg_status_click record an RGStatusMenuProbe delay seconds after the status menu begins
+// tracking and then cancel the tracking, as a click elsewhere would, so the call
+// returns. A fallback cancels the menu after delay plus two seconds if the probe never
+// runs. Nothing is posted to the system.
+typedef struct {
+    bool clicked, began, recorded, itemVisible, appActive;
+    int menuItems, visibleItems, menuWindows;
+    RGRect buttonBounds;  // the status button's window frame from AppKit, top-left origin
+    RGRect menuBounds;    // the largest on-screen menu window of this process, top-left origin
+} RGStatusMenuProbe;
+void rg_status_test_arm(double delay);
+int rg_status_test_probe(RGStatusMenuProbe *out);
 int rg_status_take_removed(void);
 
 // Settings window (listen --menu-bar, settings_window.go). The model is the JSON

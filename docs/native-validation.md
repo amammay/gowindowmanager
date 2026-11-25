@@ -97,9 +97,10 @@ AN-01 and AN-03 are automated by case 10 of the suite, on windows the script cre
 `scripts/native_smoke.sh` automates the safe subset of the cases above, and the focused-window cases it covers. It is opt-in: it refuses to run unless `RECTANGLEGO_NATIVE_SMOKE=1` is set, and it is never run by CI or by `go test`. It does not change any setting and never touches another app's windows, except case 4 under `--include-apps`.
 
 ```sh
-RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps]
+RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 ```
 
+- `--only N[,N...]` runs only the listed cases, for example `--only 9,16`. Cases 2, 3 and 6 share one listener and run together when any of them is listed. A run with `--only` is a partial run and does not replace a full run for a release.
 - `--out DIR` sets the results directory (default `./native-smoke-results/`, which is gitignored).
 - `--binary PATH` tests an existing binary. Without it, the script builds `rectanglego` from this checkout into its temp directory, so the repository's binary is not overwritten.
 - `--include-apps` also runs case 4 against Calculator, but only when Calculator is already running. The script never launches other apps. This is the one exception to the rule that other apps' windows are not touched, which is why it needs its own flag.
@@ -126,7 +127,7 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 
 - It creates its own TextEdit documents with `make new document`, identifies each by its document `id`, and records the CoreGraphics window number of each new window. It acts only on those documents and closes them without saving on exit.
 - Case 7 moves a neighbour window, so before it runs the script lists the on-screen layer-0 windows on the primary display. It runs only when every such window belongs to a document the script created. Otherwise the case is SKIP and names the other windows. Terminal windows on the same display therefore cause a SKIP.
-- Cases 9, 10, 12, 13 and 14 run helper processes that create their own windows. They run rectanglego only while that helper is frontmost, check again just before each command, and kill the helper at the end of each sub-case and on exit.
+- Cases 9, 10, 12, 13, 14, 16 and 17 run helper processes that create their own windows. They run rectanglego only while that helper is frontmost, check again just before each command, and kill the helper at the end of each sub-case and on exit.
 - Case 11 briefly holds Control+Option+Left in a helper process (`rg-smoke-helper hotkey`), which is the exclusive Carbon owner for that combination. The listener it starts binds only F20 and the conflicting Left, and the Left registration is expected to fail. The helper and every listener are stopped on exit, and the temporary configs are removed.
 - Focused-window cases check, before each key press or one-shot command, that TextEdit is frontmost and the test window is the focused window.
 - The listener runs from a temporary config in a temporary directory, with `HOME` set to a temporary directory. Its single-instance lock is therefore private to the run, and the script checks that the lock is released after the listener exits.
@@ -153,6 +154,8 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 | 13 | `cycle-stacked-windows`, `cycle-stacked-windows`, `cycle-stacked-windows-backward` on three helper windows at an unusual frame (visible origin + 137, 211; 531 x 377). | Before each run the script reads the helper's front-to-back order and its Accessibility-focused window, and expects upstream's ring rule: from the stack [A, B, C] with A focused, forward raises C and backward raises B. Each one-shot starts a fresh ring. SKIP when any other process has a layer-0 window whose origin is within 20 points of the test origin, since it would join the stack. |
 | 14 | One-shot calculations on one helper window, reset to its start frame before each: `first-third`, `center-third`, `last-third`, `first-two-thirds`, `top-vertical-third`, `middle-center-ninth`, `bottom-left-ninth`, `almost-maximize`, `maximize`, `center-prominently`. | Frames computed in the script from the primary visible frame with upstream's formulas (floored thirds and ninths stacked from the bottom, rounded centering, `center-prominently` raised by a quarter of the spare height), each value within 1 point, which covers the one point macOS trims from a full-height window. |
 | 15 | The drag-snap footprint, the minimum window size notice and the stack badge list, each shown by the panel test's own process (sub-cases `FootprintFlatFade`, `FootprintFadeSkipped`, `FootprintBlurAppearance`, `SizeWarningNotice`, `StackBadgeList`). | See [Native panel cases](#native-panel-cases). The window server lists only the panel under test for this pid, at the expected frame and level; each panel is non-activating, never key or main, and leaves the process inactive; the footprint and the notice ignore the mouse, while the list takes row clicks by design; each hides on time; and the frontmost pid is unchanged. |
+| 16 | `moveFixedSizeToEdge` on one `fixed` 640x420 helper window: one-shot `left-half`, `right-half`, `top-right` and `bottom-left` with mode 1 (edgesAndCorners), `top-left` and `left-half` with 2 (corners), `top-right` with 3 (centered), and `bottom-left` and `right-half` with 4 (leadingCorner), each with a temporary `--config`. | The window keeps its size, and its origin is computed in the script from upstream's `ClampedWindowAligner` in Accessibility coordinates, each value within 1 point: edge-aligned on an axis whose target shares one visible-frame edge, centred (offset rounded from the zone's top or left) when it shares both or neither, corners mode aligning only for a corner target, centered never, and leadingCorner at the zone's top-left. AppKit reports the helper's size as settable, so the standard write runs and the realignment (upstream `EdgeAlignmentWindowMover`) places it, and an exit 5 is accepted only with a constrained-placement report, as in case 9. |
+| 17 | `cyclingOverlapOffset` with two helper processes: A takes `bottom-left` and stays as the obstacle; B then takes `bottom-left` with a temporary `--config` that turns the offset off, and again with one that turns it on. SKIP when another process has a layer-0 window within 20 points of the quarter's top-left corner. | Off: B lands on A's frame. On: B keeps A's size and moves 11 points right and 11 up (one `cyclingOverlapOffsetSize` step, which upstream takes up and right in AppKit space when the quarter has room above it), each value within 1 point. A does not move. |
 
 Case 8 runs its listener without `--config`. With a config and no menu bar, the relaunch would open the config file in the default application, which would open a window the script did not create.
 
@@ -185,8 +188,14 @@ Recorded on 2026-11-25 in the full suite run, `fd99edc` + case 15 (uncommitted),
 | 2026-11-23 | `55e1d1b` + case 11 (uncommitted) / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8, 9, 10, 11 | 4, 7 as before | `native-smoke-20261123-102437.md` |
 | 2026-11-24 | `2f2910d` + cases 12 to 14 (uncommitted) / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14 | 4, 7 as before | `native-smoke-20261124-090807.md` |
 | 2026-11-25 | `fd99edc` + case 15 (uncommitted) / 27.2.1 (26B131) | 1 (five placements), 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15 (five panel sub-cases) | 4, 7 as before | `native-smoke-20261125-091331.md` |
+| 2026-11-25 | `92d8014` + case 16 (uncommitted) / 27.2.1 (26B131) | 16 (nine placements), run alone with `--only 16` | none | `native-smoke-20261125-115239.md` |
+| 2026-11-25 | `92d8014` + case 17 (uncommitted) / 27.2.1 (26B131) | 17 (offset off and on), run alone with `--only 17` | none | `native-smoke-20261125-115453.md` |
 
-Details from that run: case 2 repeated Left to widths 1280, 1706.67 and 853.33 before Return maximized; case 3 restored 100,130,500,400 exactly; case 5 sampled 41 frames with 2 distinct intermediate frames and settled at 0,31,1280,1327 with an exact restore; case 6 delivered both URL actions to the listener pid; case 8 had the second `listen` exit 0 with `asked the running listener (pid N)`, the lock naming the holder, and the lock released after the holder exited.
+Details from the first recorded run (`native-smoke-20261120-084151.md`): case 2 repeated Left to widths 1280, 1706.67 and 853.33 before Return maximized; case 3 restored 100,130,500,400 exactly; case 5 sampled 41 frames with 2 distinct intermediate frames and settled at 0,31,1280,1327 with an exact restore; case 6 delivered both URL actions to the listener pid; case 8 had the second `listen` exit 0 with `asked the running listener (pid N)`, the lock naming the holder, and the lock released after the holder exited.
+
+Case 16 on its own (visible frame 0,30 2560x1329, helper frame 640x452 with its title bar): mode 1 gave 0,469 for `left-half`, 1920,469 for `right-half`, 1920,30 for `top-right` and 0,907 for `bottom-left`; mode 2 gave 0,30 for `top-left` (exit 5, already aligned after the first write) and 320,469 for `left-half`; mode 3 gave 1600,136 for `top-right`; mode 4 gave 0,695 for `bottom-left` and 1280,30 for `right-half` (exit 5). The size never changed.
+
+Case 17 on its own: A took bottom-left at 0,695 1280x664; B landed on 0,695 with the offset off and on 11,684 with it on; A stayed at 0,695.
 
 ### Results file
 
@@ -216,6 +225,38 @@ Not covered: real keyboard hardware and input sources, chords that macOS or anot
 | Date | Commit / macOS build | Result |
 | --- | --- | --- |
 | 2026-11-25 | `fd99edc` + recorder test and fixes (uncommitted) / 27.2.1 (26B131) | PASS. The first run found two defects, fixed here: the auto-repeat of the Space or Return that started a recording was recorded (and refused), and a click on the window background left the recorder recording, so the next key there was recorded. |
+
+## Welcome window
+
+`TestNativeWelcome` opens the real first-launch welcome window four times through `runWelcomeOnboarding`, with a temporary `--config` and a private `HOME`. It is opt-in and is not run by CI:
+
+```sh
+RECTANGLEGO_NATIVE_WELCOME=1 go test -count=1 -run '^TestNativeWelcome$' -v .
+```
+
+Inside the modal loop a test-only hook (`rg_welcome_test_arm`) records the window's AppKit and window-server state, then ends it as a user would: `performClick:` on Recommended, on Spectacle, a Return key event handed to the window object, or `performClose:`. Nothing is posted to the system. It checks the localized heading and button titles, that the window is modal, key and at the modal panel level (8) with the process active, as upstream's `NSApp.runModal(for:)` makes it, that it is titled and closable with its title hidden and its titlebar transparent, 380 points wide and centred horizontally on the main screen, that Recommended alone is the default button and has the menu bar symbol, that the window leaves the window list afterwards, and that the file then holds `wasWelcomeDisplayed` with the chosen preset and mode (Recommended, Return and close: `rectangle-recommended` and `across-monitor`; Spectacle: `spectacle` and `resize`). The window activates the test binary, as upstream's does, so focus leaves the frontmost application while it runs; focus moving elsewhere mid-case fails that case.
+
+Not covered: the launch that triggers it, which needs `listen --menu-bar` to wait for an Accessibility grant, so it needs a user granting access in System Settings.
+
+| Date | Commit / macOS build | Result |
+| --- | --- | --- |
+| 2026-11-25 | `92d8014` + welcome test (uncommitted) / 27.2.1 (26B131) | PASS in two consecutive runs (window 380x323 at 1090,282 on a 2560x1440 screen, layer 8). An earlier run failed only the close case, with the window no longer key and the process inactive: focus had moved to another application during the case. |
+
+## Relaunch route
+
+`TestNativeRelaunch` runs the relaunch handler that a second launch signals against the test process's own status item and settings window. It is opt-in and is not run by CI:
+
+```sh
+RECTANGLEGO_NATIVE_RELAUNCH=1 go test -count=1 -run '^TestNativeRelaunch$' -v .
+```
+
+With `relaunchOpensMenu` on, the handler opens the status menu through the same `performClick:` on the test's own status button that the listener uses; a test-only hook (`rg_status_test_arm`) records the menu while it tracks and then cancels the tracking in the process, as a click elsewhere would. With `hideMenubarIcon` on too, the item is added for that one click and removed afterwards, as upstream's `openMenu` does. With `relaunchOpensMenu` off, the settings window opens, also while the icon is hidden. Nothing is posted to the system, the controller has no login item, and the configuration and `HOME` are temporary. The status item shows in the menu bar for a few seconds.
+
+The status button's own window is not in the window list under the test's pid on this macOS, so its position is read from AppKit. With the icon hidden, the menu opens at the left of the screen (x -80 in the run below), since the item is clicked before the menu bar has placed it; upstream's `openMenu` adds and clicks the item the same way.
+
+| Date | Commit / macOS build | Result |
+| --- | --- | --- |
+| 2026-11-25 | `92d8014` + relaunch test (uncommitted) / 27.2.1 (26B131) | PASS. The menu tracked with 29 shown items, one menu window under the status button at 1888,0 36x30, and the process stayed inactive; the hidden icon was removed again after the click; the settings window opened as the one normal-level window, 492x696, in both icon states. |
 
 ## Confirmed automated coverage
 

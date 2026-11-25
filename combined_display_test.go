@@ -68,6 +68,24 @@ func TestCombinedDisplaysSingleDisplayUnchanged(t *testing.T) {
 	}
 }
 
+// Upstream's adjustedVisibleFrame corrects the combined frame for the Dock with any
+// number of screens, so a single display whose usable frame misses the Dock's inset
+// takes it from the combined correction too.
+func TestCombinedDisplaysSingleDisplayCorrectedForDock(t *testing.T) {
+	single := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
+	dock := combinedDock{Frame: Rect{300, 730, 400, 70}, Known: true}
+	got := applyScreenEdgeGaps(single, 0, screenEdgeGaps{CombinedDisplays: true, Dock: dock})
+	if want := (Rect{0, 25, 1000, 705}); got[0].Visible != want {
+		t.Fatalf("single display Visible = %+v; want %+v", got[0].Visible, want)
+	}
+	// A usable frame that already carries the Dock's inset is left as it is.
+	corrected := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 705}}}
+	got = applyScreenEdgeGaps(corrected, 0, screenEdgeGaps{CombinedDisplays: true, Dock: dock})
+	if got[0].Visible != corrected[0].Visible {
+		t.Fatalf("corrected single display Visible = %+v; want %+v", got[0].Visible, corrected[0].Visible)
+	}
+}
+
 func TestCombinedDisplaysGapsApplyToUnion(t *testing.T) {
 	g := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, TopNotch: -1, CombinedDisplays: true}
 	got := applyScreenEdgeGaps(combinedSideBySide, 0, g)
