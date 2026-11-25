@@ -65,9 +65,13 @@ func (h *coopFakeHandle) traits() coopWindowTraits {
 // to each window on every call, as the native enumeration does.
 type coopFakeSource struct {
 	windows []*coopFakeWindow
+	// calls counts the enumerations, which only the coordinator makes, so a
+	// source that does not cooperate leaves it at zero.
+	calls int
 }
 
 func (f *coopFakeSource) Windows() ([]coopLiveWindow, error) {
+	f.calls++
 	out := make([]coopLiveWindow, 0, len(f.windows))
 	for _, w := range f.windows {
 		out = append(out, coopLiveWindow{
