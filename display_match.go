@@ -38,12 +38,12 @@ func displayMatchDestination(d ActionDefinition, current, count int) (int, bool)
 	return dest, true
 }
 
-// replayableLastAction returns the definition of the window's last layout action
-// when that action may be replayed on another display. As upstream, every
-// single-window placement replays, including the resize steps, specified sizes and
-// moves. Multi-window, stack-cycle and Todo actions act on more than this window,
-// a display transfer needs the window's source display to mean anything, and
-// restore has no calculation, so those keep the ordinary transfer.
+// replayableLastAction returns the definition of the window's last action when
+// that action may be replayed on another display. As upstream, every
+// single-window placement replays, including the resize steps, specified sizes,
+// moves and the display transfers themselves (see placeOnDisplay). Multi-window,
+// stack-cycle and Todo actions, and restore, are never a window's replayable last
+// action upstream either, so those keep the ordinary transfer.
 func replayableLastAction(state *historyState) (ActionDefinition, bool) {
 	if state.lastAction == "" {
 		return ActionDefinition{}, false
@@ -53,14 +53,16 @@ func replayableLastAction(state *historyState) (ActionDefinition, bool) {
 		return ActionDefinition{}, false
 	}
 	switch last.kind {
-	case kindMultiWindow, kindStackCycle, kindTodo, kindDisplayNext, kindDisplayPrev, kindDisplayIndex:
+	case kindMultiWindow, kindStackCycle, kindTodo:
 		return ActionDefinition{}, false
 	}
 	return last, true
 }
 
 // displayReplaySubPosition returns the sub-position that a fresh press of the
-// named action records under the given subsequent mode.
+// named action records under the given subsequent mode. Upstream drops the
+// sub-action from a replayed result, so its next repeat starts over at the base
+// position; here a replay counts as the fresh press it places like.
 func displayReplaySubPosition(mode SubsequentExecutionMode, name string) string {
 	if !subsequentModeEnabled(mode) {
 		return ""
@@ -100,6 +102,17 @@ func (s *actionSession) displayMatchReplay(d ActionDefinition, frame Rect, ds []
 		action:      state.lastAction,
 		subPosition: displayReplaySubPosition(s.subsequentExecutionMode, last.Name),
 	}, true
+}
+
+// targetsCurrentDisplay reports an indexed display move to the display the
+// window is already on. Upstream SpecificDisplayCalculation returns no result for
+// it, so the window's history stays as it was.
+func (s *actionSession) targetsCurrentDisplay(d ActionDefinition, frame Rect, ds []Display, primary int) bool {
+	if d.kind != kindDisplayIndex || len(ds) == 0 {
+		return false
+	}
+	ordered := OrderedDisplaysByX(ds, s.screensOrderedByX)
+	return orderedDisplayIndex(ds, ordered, s.currentDisplay(frame, ds, primary)) == d.index
 }
 
 // displayMoveTolerance is the edge tolerance transferPlacement passes to transferRect.
@@ -155,7 +168,13 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 // displayMoveRect decides the placement of a display-transfer action whose
 // replay does not apply. changed=false means the ordinary edge-preserving
 // transfer applies unchanged. maximized reports that the result is a
-// maximize on dest, which the caller records as the window's last action.
+// maximize on dest, which the caller gaps and records as the window's last action.
+//
+// autoMaximize applies to next, previous and indexed moves alike. This is a
+// deliberate difference: upstream SpecificDisplayCalculation overrides the
+// maximize-aware calculation with a plain centering one, so its indexed moves
+// center a maximized window whatever autoMaximize says, although its own comments
+// there ask for parity with next and previous and for autoMaximize to be followed.
 func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
 	return displayMoveRectWithTolerance(window, source, dest, centerAcross, attemptMatch, autoMaximize, lastWasMaximize, displayMoveTolerance)
 }
@@ -173,7 +192,8 @@ func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attem
 		case lastWasMaximize && autoMaximize:
 			return dest, true, true
 		default:
-			return centerOn(window, dest), false, true
+			target, maximized = centerForDisplayMove(window, dest)
+			return target, maximized, true
 		}
 	}
 	if deemedMaximized(window, source, tolerance) {
@@ -182,9 +202,28 @@ func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attem
 		if autoMaximize {
 			return dest, true, true
 		}
-		return centerOn(window, dest), false, true
+		target, maximized = centerForDisplayMove(window, dest)
+		return target, maximized, true
 	}
 	return window, false, false
+}
+
+// centerForDisplayMove centers window on dest. As upstream CenterCalculation, a
+// window larger than dest on both axes fills it and counts as maximized.
+func centerForDisplayMove(window, dest Rect) (Rect, bool) {
+	return centerOn(window, dest), window.Width > dest.Width && window.Height > dest.Height
+}
+
+// oneShotResultingAction is the action a first placement counts as, which
+// decides its gaps: a display move that maximizes on the destination takes the
+// maximize gaps, as in the listener.
+func (s *actionSession) oneShotResultingAction(frame Rect, ds []Display, primary int, action string) string {
+	if d, ok := LookupAction(action); ok {
+		if _, maximized, moved := s.displayMoveTarget(d, frame, ds, primary, false); moved && maximized {
+			return "maximize"
+		}
+	}
+	return action
 }
 
 // displayMoveTarget resolves the destination of a display-transfer action and

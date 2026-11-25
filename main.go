@@ -215,7 +215,7 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 		return err
 	}
 	initial := target
-	target = session.gapTarget(target, ds, primary, action)
+	target = session.gapTarget(target, ds, primary, session.oneShotResultingAction(before, ds, primary, action))
 	if overlapOffsetApplies(action) {
 		target = session.overlapOffsetTarget(window, target, ds, primary)
 	}
