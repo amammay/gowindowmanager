@@ -351,6 +351,26 @@ void rg_footprint_close(void);
 // rg_footprint_accessibility reads the reduce-motion and reduce-transparency flags
 // of the display, as NSWorkspace reports them.
 void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency);
+// Panel probes, test hooks for the opt-in RECTANGLEGO_NATIVE_PANELS check: rg_panel_probe
+// reads the AppKit state of one of this process's panels (RG_PANEL_*), returning 0 when it
+// has not been created; rg_own_windows lists this process's on-screen windows from
+// CGWindowListCopyWindowInfo, writing up to capacity and returning the count; rg_test_spin
+// runs the main run loop for seconds, so timers, fades and dispatched hides fire.
+#define RG_PANEL_FOOTPRINT 0
+#define RG_PANEL_SIZE_WARNING 1
+#define RG_PANEL_STACK_BADGE 2
+typedef struct {
+    uint32_t windowNumber;
+    bool visible, key, main, canBecomeKey, ignoresMouse, nonactivating, appActive;
+    bool dark, appearanceSet, blurShown;
+    int level, blurMaterial, rows;
+    double windowAlpha, contentOpacity, borderWidth;
+    RGFootprintColor fill;
+} RGPanelProbe;
+typedef struct { uint32_t windowNumber; int layer; double alpha; bool onscreen; RGRect bounds; } RGOwnWindow;
+int rg_panel_probe(int kind, RGPanelProbe *out);
+int rg_own_windows(RGOwnWindow *out, int capacity);
+void rg_test_spin(double seconds);
 // rg_haptic_alignment performs the alignment haptic on the default performer, as
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.
