@@ -240,9 +240,20 @@ func TestExportFilters(t *testing.T) {
 			t.Errorf("%v kept %d lines, want %d", tc.args, got, tc.want)
 		}
 	}
-	for _, bad := range [][]string{{"--since"}, {"--since", "soon"}, {"--bogus", "x"}} {
-		if _, err := parseExportFilter(bad, now); err == nil {
-			t.Errorf("%v accepted", bad)
+	for _, bad := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--since"}, "--since requires a value"},
+		{[]string{"--source="}, "--source requires a value"},
+		{[]string{"--since", "soon"}, `invalid --since "soon"`},
+		{[]string{"--bogus", "x"}, `unknown diagnostics export option "--bogus"`},
+		{[]string{"--bogus"}, `unknown diagnostics export option "--bogus"`},
+		{[]string{"--bogus="}, `unknown diagnostics export option "--bogus"`},
+		{[]string{"--source", "menu", "--bogus"}, `unknown diagnostics export option "--bogus"`},
+	} {
+		if _, err := parseExportFilter(bad.args, now); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("%v: err = %v, want %q", bad.args, err, bad.want)
 		}
 	}
 	if _, _, _, err := parseCommand([]string{"diagnostics", "export", "--source", "menu"}); err != nil {

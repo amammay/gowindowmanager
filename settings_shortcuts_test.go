@@ -497,3 +497,39 @@ func TestMenuBarSettingsSnapPickerWritesFile(t *testing.T) {
 		t.Fatalf("portrait top row = %+v", row)
 	}
 }
+
+// As upstream's restoreDefaults, which removes only the window actions' keys, a
+// restore leaves the Todo and window list bindings alone even when the restored
+// preset takes one of their chords. The configured shortcut is then registered and
+// the internal binding is not, as upstream's isTodoShortcutBindable and
+// isToggleShortcutBindable decide.
+func TestRestoreDefaultShortcutsOutranksInternalBindings(t *testing.T) {
+	for _, preset := range []string{shortcutPresetGo, shortcutPresetRectangleRecommended, shortcutPresetSpectacle} {
+		defaults, err := shortcutPresetShortcuts(preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings := DefaultSettings()
+		settings.ShortcutPreset = preset
+		settings.Shortcuts = []Shortcut{{Key: "f20", Modifiers: []string{"control"}, Action: "maximize"}}
+		settings.Todo, settings.TodoMode = true, true
+		internal := func(i int) *Shortcut {
+			return &Shortcut{Key: defaults[i].Key, Modifiers: defaults[i].Modifiers}
+		}
+		settings.TodoToggleShortcut, settings.TodoReflowShortcut, settings.StackBadgeToggleShortcut = internal(0), internal(1), internal(2)
+		if _, err := restoreDefaultShortcuts(&settings, false); err != nil {
+			t.Fatal(err)
+		}
+		validated, err := validateSettings(settings)
+		if err != nil {
+			t.Fatalf("%s: %v", preset, err)
+		}
+		if validated.TodoToggleShortcut == nil || validated.TodoReflowShortcut == nil || validated.StackBadgeToggleShortcut == nil {
+			t.Fatalf("%s: an internal binding was cleared", preset)
+		}
+		set, skipped := listenerShortcutSet(validated, true)
+		if len(set) != len(defaults) || len(skipped) != 3 {
+			t.Fatalf("%s: registered %d of %d, skipped %q", preset, len(set), len(defaults), skipped)
+		}
+	}
+}

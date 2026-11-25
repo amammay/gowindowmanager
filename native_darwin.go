@@ -153,6 +153,28 @@ type focusedWindow struct {
 	processID         int
 }
 
+// focusedOpenError classifies a failed rg_focused_open for the exit code and the
+// outcome record: having no focused window is a skip, refused Accessibility is
+// not authorized, and anything else is a failure.
+func focusedOpenError(status C.int, message string) error {
+	err := errors.New(message)
+	switch status {
+	case C.RG_FOCUSED_NO_WINDOW:
+		return skipped(skipNoFocusedWindow, err)
+	case C.RG_FOCUSED_NOT_AUTHORIZED:
+		return &classifiedDiagnosticError{diagnosticAccessibility, err}
+	}
+	return err
+}
+
+// focusedFailure is the error openFocused returns when no window was found and
+// reading the focused one returned the AXError axError.
+func focusedFailure(axError int) error {
+	var buf [512]C.char
+	status := C.rg_focused_failure(C.int(axError), &buf[0], C.int(len(buf)))
+	return focusedOpenError(status, C.GoString(&buf[0]))
+}
+
 func openFocused() (*focusedWindow, error) {
 	var out C.RGRect
 	var handle unsafe.Pointer
@@ -160,12 +182,8 @@ func openFocused() (*focusedWindow, error) {
 	var bundleID [512]C.char
 	var bundleIDAvailable C.bool
 	var processID C.int
-	if C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &buf[0], C.int(len(buf))) != 0 {
-		err := errors.New(C.GoString(&buf[0]))
-		if !accessibilityTrusted() {
-			return nil, &classifiedDiagnosticError{diagnosticAccessibility, err}
-		}
-		return nil, skipped(skipNoFocusedWindow, err)
+	if status := C.rg_focused_open(&out, &handle, &bundleID[0], C.int(len(bundleID)), &bundleIDAvailable, &processID, &buf[0], C.int(len(buf))); status != 0 {
+		return nil, focusedOpenError(status, C.GoString(&buf[0]))
 	}
 	return &focusedWindow{handle: handle, frame: Rect{float64(out.x), float64(out.y), float64(out.w), float64(out.h)}, bundleID: C.GoString(&bundleID[0]), bundleIDAvailable: bool(bundleIDAvailable), processID: int(processID)}, nil
 }

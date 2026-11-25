@@ -32,6 +32,14 @@ int rg_screens_have_separate_spaces(void);
 // NSWorkspace.frontmostApplication goes stale; a failed read reports unavailable.
 // Without it NSWorkspace is read, which is current in a fresh one-shot process.
 int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, bool useAccessibility);
+
+// rg_focused_open's failure results.
+enum { RG_FOCUSED_FAILED = -1, RG_FOCUSED_NO_WINDOW = -2, RG_FOCUSED_NOT_AUTHORIZED = -3 };
+
+// rg_focused_failure classifies the AXError of a focused-window read that found no
+// window: it writes the message to err and returns one of the failure results.
+int rg_focused_failure(int ax_error, char *err, int errlen);
+
 int rg_focused_open(RGRect *out, void **handle, char *bundle_id, int bundle_id_len, bool *bundle_id_available, int *process_id, char *err, int errlen);
 // Returns 0 on success, -2 when the window was moved but the application
 // constrained it, and -1 otherwise. The read-back frame is written to *actual in

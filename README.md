@@ -79,7 +79,7 @@ Export prints the retained records from oldest to newest, or prints nothing if n
 | Code | Meaning |
 | --- | --- |
 | 0 | The action was applied, or a constraint was recovered by realignment |
-| 2 | The action failed, or the arguments or configuration were invalid |
+| 2 | The action failed, including when the frontmost application is busy, has quit or its focused window cannot be read, or the arguments or configuration were invalid |
 | 3 | The action was skipped: disabled application, no focused window, or no eligible windows |
 | 4 | Accessibility access has not been granted |
 | 5 | The window accepted a different frame than requested (constrained) |

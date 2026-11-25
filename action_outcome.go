@@ -177,9 +177,14 @@ func parseExportFilter(args []string, now time.Time) (exportFilter, error) {
 	var f exportFilter
 	for i := 0; i < len(args); i++ {
 		name, value, ok := strings.Cut(args[i], "=")
+		switch name {
+		case "--since", "--source", "--outcome":
+		default:
+			return f, fmt.Errorf("unknown diagnostics export option %q", name)
+		}
 		if !ok {
 			if i+1 >= len(args) {
-				return f, fmt.Errorf("%s requires a value", args[i])
+				return f, fmt.Errorf("%s requires a value", name)
 			}
 			i++
 			value = args[i]
@@ -198,8 +203,6 @@ func parseExportFilter(args []string, now time.Time) (exportFilter, error) {
 			f.source = value
 		case "--outcome":
 			f.outcome = value
-		default:
-			return f, fmt.Errorf("unknown diagnostics export option %q", name)
 		}
 	}
 	return f, nil
