@@ -576,6 +576,9 @@ func main() {
 		}
 		defer snapDrag.Stop()
 		enhancedUI := newEnhancedUIActivation(newEnhancedUINative(), session.logf)
+		// The frontmost application is read only after an activation, as upstream
+		// applies the policy from didActivateApplication.
+		enhancedUI.activations = frontApp.Activations
 		// The stacked window badge (upstream issue #12). Its poll reads nothing while
 		// the stackBadge setting is off.
 		stackBadge := newStackBadgeController(newStackBadgeNative(), config, nil)
@@ -602,8 +605,8 @@ func main() {
 				}
 			}
 		}
-		// Samples the display layout whether or not Todo mode is on, so the
-		// reflow never runs from a layout recorded while Todo was off.
+		// Samples the display layout only while Todo mode is on. Turning it on records
+		// the layout in effect, so the reflow never runs from a layout recorded earlier.
 		todoDisplays := newTodoDisplayReflow(session, displays, time.Now, session.logf)
 		todo := newTodoHotkeys(session, config)
 		todo.frontmost = frontApp.Current
@@ -629,7 +632,7 @@ func main() {
 		if urlSource != nil {
 			urls = &urlController{source: urlSource, session: session, configPath: options.configPath, write: WriteSettingsFile, logf: logf}
 		}
-		trustMonitor := &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityPollInterval, logf: logf}
+		trustMonitor := &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityMonitorInterval, logf: logf}
 		poll := func() error {
 			// First, since snap drag and the shortcut suspension read it.
 			frontApp.Poll()

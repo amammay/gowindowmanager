@@ -367,3 +367,96 @@ func TestEnhancedUIRectangleImport(t *testing.T) {
 		t.Fatalf("expected imported note for enhancedUI 9, got %+v", notes)
 	}
 }
+
+// countingActivationNative counts the frontmost reads of fakeActivationNative.
+type countingActivationNative struct {
+	*fakeActivationNative
+	reads int
+}
+
+func (f *countingActivationNative) FrontmostProcess() (int, string, bool) {
+	f.reads++
+	return f.fakeActivationNative.FrontmostProcess()
+}
+
+// With an activation count, an idle listener makes no frontmost read: Poll reads
+// only after the count changes, and for enhancedUIActivationReads after that.
+func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
+	clock := time.Unix(1000, 0)
+	native := &countingActivationNative{fakeActivationNative: &fakeActivationNative{processID: 42, bundleID: testSafari, ok: true}}
+	var activations uint64
+	c := newEnhancedUIActivation(native, nil)
+	c.mode = func() enhancedUIMode { return enhancedUIAutomatic }
+	c.now = func() time.Time { return clock }
+	c.activations = func() uint64 { return activations }
+	tick := func(n int) {
+		for range n {
+			clock = clock.Add(100 * time.Millisecond)
+			c.Poll()
+		}
+	}
+
+	c.Poll() // the first active pass reads
+	tick(100)
+	if native.reads > 4 {
+		t.Fatalf("frontmost read %d times in 10 idle seconds; want only the reads right after the start", native.reads)
+	}
+	reads := native.reads
+	tick(100)
+	if native.reads != reads {
+		t.Fatalf("frontmost read %d times in 10 more idle seconds; want 0", native.reads-reads)
+	}
+
+	// An activation of Chrome is read and written after the delay.
+	native.processID, native.bundleID = 43, testChrome
+	activations++
+	tick(2)
+	if !reflect.DeepEqual(native.writes, []int{43}) {
+		t.Fatalf("writes after an activation = %v; want [43]", native.writes)
+	}
+	reads = native.reads
+	tick(100)
+	if native.reads-reads > 3 {
+		t.Fatalf("frontmost read %d times after the activation settled", native.reads-reads)
+	}
+
+	// The Accessibility answer can trail the notification: the activation is
+	// counted while the read still names the previous process.
+	activations++
+	tick(1)
+	native.processID = 44
+	tick(1)
+	if !reflect.DeepEqual(native.writes, []int{43}) {
+		t.Fatalf("writes before the delay = %v", native.writes)
+	}
+	tick(1)
+	if !reflect.DeepEqual(native.writes, []int{43, 44}) {
+		t.Fatalf("writes after a trailing answer = %v; want [43 44]", native.writes)
+	}
+}
+
+// A mode that never writes on activation makes no frontmost read, and switching to
+// one that does reads on the next pass without waiting for an activation.
+func TestEnhancedUIActivationOffModeMakesNoNativeCall(t *testing.T) {
+	clock := time.Unix(1000, 0)
+	native := &countingActivationNative{fakeActivationNative: &fakeActivationNative{processID: 42, bundleID: testChrome, ok: true}}
+	mode := enhancedUIDisableEnable
+	c := newEnhancedUIActivation(native, nil)
+	c.mode = func() enhancedUIMode { return mode }
+	c.now = func() time.Time { return clock }
+	c.activations = func() uint64 { return 7 }
+	for range 50 {
+		clock = clock.Add(100 * time.Millisecond)
+		c.Poll()
+	}
+	if native.reads != 0 {
+		t.Fatalf("frontmost read %d times in a mode that never writes on activation", native.reads)
+	}
+	mode = enhancedUIFrontmostDisable
+	c.Poll()
+	clock = clock.Add(enhancedUIActivationDelay)
+	c.Poll()
+	if native.reads == 0 || !reflect.DeepEqual(native.writes, []int{42}) {
+		t.Fatalf("reads = %d writes = %v after switching mode; want a read and [42]", native.reads, native.writes)
+	}
+}

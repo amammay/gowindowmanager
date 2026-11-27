@@ -47,3 +47,25 @@ func TestAccessibilityMonitorStartingUntrustedIsNotALoss(t *testing.T) {
 	m := &accessibilityMonitor{trusted: func() bool { return false }, now: time.Now, logf: func(string, ...any) { t.Fatal("logged") }, onLost: func() { t.Fatal("lost") }}
 	m.Poll()
 }
+
+// The running listener samples trust once per accessibilityMonitorInterval, which
+// is also the default for a monitor without an interval.
+func TestAccessibilityMonitorDefaultsToTheRunningInterval(t *testing.T) {
+	if accessibilityMonitorInterval != time.Second {
+		t.Fatalf("accessibilityMonitorInterval = %v; want 1s", accessibilityMonitorInterval)
+	}
+	clock := time.Unix(0, 0)
+	samples := 0
+	m := &accessibilityMonitor{
+		trusted: func() bool { samples++; return true },
+		now:     func() time.Time { return clock },
+		logf:    func(string, ...any) {},
+	}
+	for range 100 { // ten seconds of 100 ms loop passes
+		m.Poll()
+		clock = clock.Add(100 * time.Millisecond)
+	}
+	if samples != 10 {
+		t.Fatalf("trust sampled %d times in 10 s; want 10", samples)
+	}
+}

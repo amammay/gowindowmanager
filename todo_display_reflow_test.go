@@ -188,29 +188,61 @@ func TestTodoDisplayReflowRevertBeforeSettleStillReflows(t *testing.T) {
 	}
 }
 
-func TestTodoDisplayReflowTodoOffUpdatesLastLayoutWithoutReflow(t *testing.T) {
-	cases := map[string]func(s *actionSession){
-		"todo off":     func(s *actionSession) { s.todoEnabled = false },
-		"todoMode off": func(s *actionSession) { s.todoModeOn = false },
-		"no todo app":  func(s *actionSession) { s.todoApplication = "" },
+// While Todo is inactive the poll reads no display at all, and turning it back on
+// records the layout in effect, so only a later change reflows.
+func TestTodoDisplayReflowTodoInactiveReadsNoDisplay(t *testing.T) {
+	cases := map[string]func(s *actionSession, on bool){
+		"todo off":     func(s *actionSession, on bool) { s.todoEnabled = on },
+		"todoMode off": func(s *actionSession, on bool) { s.todoModeOn = on },
+		"no todo app": func(s *actionSession, on bool) {
+			s.todoApplication = ""
+			if on {
+				s.todoApplication = todoTestSettings().TodoApplication
+			}
+		},
 	}
-	for name, disable := range cases {
+	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
 			d := newTodoDisplayTestRig(todoTestSettings())
-			disable(d.rig.s)
+			set(d.rig.s, false)
+			before := d.src.calls
 			d.src.layout = todoLayoutB
-			d.stepUntilChanging(t)
-			d.step(15)
+			d.step(100)
+			if got := d.src.calls - before; got != 0 {
+				t.Fatalf("displays() called %d times in 10 s with Todo inactive; want 0", got)
+			}
 			if d.reflows() != 0 {
 				t.Fatalf("reflowed %d times with Todo inactive", d.reflows())
 			}
-			if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
-				t.Fatalf("lastLayout = %v; want the new layout recorded", d.reflow.lastLayout)
+			set(d.rig.s, true)
+			d.step(50)
+			if d.reflows() != 0 {
+				t.Fatalf("turning Todo back on reflowed %d times for a change made while it was off", d.reflows())
 			}
-			if d.reflow.layoutChanged {
-				t.Error("layoutChanged still set after the settle")
+			if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
+				t.Fatalf("lastLayout = %v; want the layout in effect when Todo came on", d.reflow.lastLayout)
+			}
+			d.src.layout = todoLayoutC
+			d.stepUntilChanging(t)
+			d.step(15)
+			if d.reflows() != 1 {
+				t.Fatalf("reflows = %d after a change with Todo on; want 1", d.reflows())
 			}
 		})
+	}
+}
+
+// A change in progress when Todo turns off is dropped.
+func TestTodoDisplayReflowTurningTodoOffDropsAPendingChange(t *testing.T) {
+	d := newTodoDisplayTestRig(todoTestSettings())
+	d.src.layout = todoLayoutB
+	d.stepUntilChanging(t)
+	d.rig.s.todoModeOn = false
+	d.step(15)
+	d.rig.s.todoModeOn = true
+	d.step(50)
+	if d.reflows() != 0 {
+		t.Fatalf("reflowed %d times for a change Todo was off for at its settle", d.reflows())
 	}
 }
 
@@ -218,9 +250,11 @@ func TestTodoDisplayReflowTurningTodoOnDoesNotReflowFromStaleLayout(t *testing.T
 	settings := todoTestSettings()
 	settings.TodoMode = false
 	d := newTodoDisplayTestRig(settings)
+	if d.src.calls != 0 {
+		t.Fatalf("construction with Todo mode off read the displays %d times", d.src.calls)
+	}
 	d.src.layout = todoLayoutB
-	d.stepUntilChanging(t)
-	d.step(15)
+	d.step(50)
 	d.rig.s.todoModeOn = true
 	d.step(50)
 	if d.reflows() != 0 {

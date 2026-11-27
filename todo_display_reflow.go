@@ -19,9 +19,12 @@ import (
 // layout too. Polling cannot observe notifications at all, so this is the
 // closest equivalent.
 //
-// The layout is sampled whether or not Todo mode is on, so lastLayout tracks the
-// screens as upstream does. Turning Todo mode on therefore never reflows from a
-// layout that was recorded while it was off.
+// The layout is sampled only while the reflow could run: Todo enabled, Todo mode
+// on and a Todo application set. An idle listener with Todo off then reads no
+// display. Upstream's lastLayout keeps following the screens while Todo is off, so
+// that turning it on never reflows from a layout recorded earlier. Here the first
+// pass with Todo active records the layout in effect as lastLayout instead, which
+// has the same result: the reflow follows only a change made while Todo is on.
 
 const (
 	// todoDisplaySampleInterval is how often the display layout is sampled.
@@ -69,8 +72,9 @@ type todoDisplayReflow struct {
 	loggedErrs map[string]bool
 }
 
-// newTodoDisplayReflow returns a controller that samples the layout from now. It
-// reads the layout once, so lastLayout starts at the layout in effect now.
+// newTodoDisplayReflow returns a controller that samples the layout from now. With
+// Todo active it reads the layout once, so lastLayout starts at the layout in
+// effect now.
 func newTodoDisplayReflow(session *actionSession, displays func() ([]Display, int, error), now func() time.Time, logf func(format string, args ...any)) *todoDisplayReflow {
 	r := &todoDisplayReflow{
 		session:        session,
@@ -81,14 +85,27 @@ func newTodoDisplayReflow(session *actionSession, displays func() ([]Display, in
 		logf:           logf,
 		loggedErrs:     map[string]bool{},
 	}
-	r.sample(now())
+	if r.todoActive() {
+		r.sample(now())
+	}
 	return r
 }
 
 // Poll samples the layout when a sample is due and settles a pending change once
 // it has been quiet for the settle delay. It is called from the listener loop.
 func (r *todoDisplayReflow) Poll() {
+	if !r.todoActive() {
+		// A change in progress is dropped, since its settle would not reflow, and
+		// the next active pass records the layout afresh.
+		r.primed, r.changing, r.layoutChanged = false, false, false
+		r.sampledAt = time.Time{}
+		return
+	}
 	now := r.now()
+	if !r.primed && r.sampledAt.IsZero() {
+		r.sample(now)
+		return
+	}
 	if now.Sub(r.sampledAt) >= r.sampleInterval {
 		r.sample(now)
 	}
@@ -96,6 +113,12 @@ func (r *todoDisplayReflow) Poll() {
 		r.changing = false
 		r.settle()
 	}
+}
+
+// todoActive reports whether a settled change would reflow Todo mode.
+func (r *todoDisplayReflow) todoActive() bool {
+	s := r.session
+	return s.todoEnabled && s.todoModeOn && s.todoApplication != ""
 }
 
 // sample reads the layout and records a notification when it differs from the
@@ -132,10 +155,10 @@ func (r *todoDisplayReflow) settle() {
 	}
 	r.layoutChanged = false
 	r.lastLayout = r.lastSample
-	s := r.session
-	if !s.todoEnabled || !s.todoModeOn || s.todoApplication == "" {
+	if !r.todoActive() {
 		return
 	}
+	s := r.session
 	if err := s.reflowTodo(false); err != nil {
 		r.log("todo reflow after display change: %v", err)
 	}
