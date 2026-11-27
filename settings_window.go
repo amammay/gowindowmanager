@@ -407,7 +407,7 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 	}
 	todoSideControl := settingsControl{
 		ID: settingsIDTodoSidebarSide, Kind: settingsControlPopup, Title: localize("Todo side"), Enabled: editable,
-		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize("Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize("Right")}},
+		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize("Todo Side Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize("Todo Side Right")}},
 		Selected: strconv.Itoa(int(settings.TodoSidebarSide)),
 	}
 

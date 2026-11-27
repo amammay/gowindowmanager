@@ -42,13 +42,15 @@ func localize(key string) string {
 // English. A key without a translation in that language shows its English text, as
 // the String Catalog does.
 func localizeIn(language, key string) string {
-	if language == "" {
-		return key
-	}
-	for _, translation := range localizationTable[key] {
-		if translation.language == language {
-			return translation.text
+	if language != "" {
+		for _, translation := range localizationTable[key] {
+			if translation.language == language {
+				return translation.text
+			}
 		}
+	}
+	if english, ok := englishTexts[key]; ok {
+		return english
 	}
 	return key
 }
