@@ -366,7 +366,7 @@ func TestRectangleImportCapsShortcutsAtValidatorLimit(t *testing.T) {
 		if len(entries) == rectangleMaxShortcuts+1 {
 			break
 		}
-		entries = append(entries, fmt.Sprintf(`%q:{"keyCode":%d,"modifierFlags":786432}`, def.Name, codes[len(entries)]))
+		entries = append(entries, fmt.Sprintf(`%q:{"keyCode":%d,"modifierFlags":786432}`, rectangleUpstreamName(def.Name), codes[len(entries)]))
 	}
 	settings, notes := importRectangleString(t, rectangleExport(strings.Join(entries, ","), ""))
 	if len(settings.Shortcuts) != rectangleMaxShortcuts {

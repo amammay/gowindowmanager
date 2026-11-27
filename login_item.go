@@ -317,7 +317,10 @@ func xmlText(s string) (string, error) {
 			b.WriteString("&quot;")
 		case r == '\'':
 			b.WriteString("&apos;")
-		case r == '\t' || r == '\n' || r == '\r':
+		case r == '\r':
+			// A literal carriage return is read back as a line feed.
+			b.WriteString("&#xD;")
+		case r == '\t' || r == '\n':
 			b.WriteRune(r)
 		case r < 0x20, r == 0xFFFE, r == 0xFFFF, r >= 0xD800 && r <= 0xDFFF:
 			return "", fmt.Errorf("plist value contains character U+%04X, which XML cannot carry", r)

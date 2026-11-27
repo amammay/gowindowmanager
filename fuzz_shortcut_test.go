@@ -1,0 +1,121 @@
+package main
+
+import (
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// Fuzz targets for shortcut and chord strings. Nothing is registered.
+
+// FuzzShortcutStrings validates one shortcut from its strings: key name,
+// modifiers and actions.
+func FuzzShortcutStrings(f *testing.F) {
+	for _, preset := range []string{shortcutPresetGo, shortcutPresetSpectacle, shortcutPresetRectangleRecommended} {
+		set, err := shortcutPresetShortcuts(preset)
+		if err != nil {
+			f.Fatal(err)
+		}
+		for _, s := range set {
+			f.Add(s.Key, strings.Join(s.Modifiers, "+"), strings.Join(shortcutActionList(s), ","))
+		}
+	}
+	f.Add(" enter ", "ctrl+CMD+meta", "MAX")
+	f.Add("\u017fpace", "control", "maximize")
+	f.Add("r\u0131ght", "control", "maximize")
+	f.Add("m", "control", "max\u0130mize")
+	f.Add("button4", "", "restore,left-half")
+	f.Add("MiddleButton", "shift+shift", "tile-all,center")
+	f.Add("Button032", "alt", ",")
+	f.Add("button+5", "Option", "todo-toggle,reverse-all")
+	f.Fuzz(func(t *testing.T, key, modifiers, actions string) {
+		in := Shortcut{Key: key}
+		if modifiers != "" {
+			in.Modifiers = strings.Split(modifiers, "+")
+		}
+		if list := strings.Split(actions, ","); len(list) > 1 {
+			in.Actions = list
+		} else {
+			in.Action = actions
+		}
+		out, err := validateShortcuts([]Shortcut{in})
+		if err != nil {
+			return
+		}
+		s := out[0]
+		// A key is accepted only as its own name, ignoring ASCII case and
+		// surrounding space, or as Enter for Return.
+		typed := asciiLower(strings.TrimSpace(key))
+		if typed != asciiLower(s.Key) && !(typed == "enter" && s.Key == "Return") {
+			t.Fatalf("key %q was accepted as %q", key, s.Key)
+		}
+		if _, ok := carbonKeys[s.Key]; !ok && !isMouseButtonKey(s.Key) {
+			t.Fatalf("unknown canonical key %q", s.Key)
+		}
+		if code, ok := rectangleKeyName(int64(rectangleKeyCode(s.Key))); !ok || code != s.Key {
+			t.Fatalf("key %q does not survive its keycode: %q", s.Key, code)
+		}
+		if len(s.Modifiers) != len(in.Modifiers) {
+			t.Fatalf("modifiers %q became %v", modifiers, s.Modifiers)
+		}
+		for _, raw := range in.Modifiers {
+			name := asciiLower(strings.TrimSpace(raw))
+			switch name {
+			case "ctrl":
+				name = "control"
+			case "cmd", "meta":
+				name = "command"
+			}
+			if !slices.ContainsFunc(s.Modifiers, func(m string) bool { return asciiLower(m) == name }) {
+				t.Fatalf("modifier %q was accepted as one of %v", raw, s.Modifiers)
+			}
+		}
+		if flags := rectangleExportFlags(s.Modifiers); flags != 0 {
+			if back, unknown := rectangleModifiers(flags); unknown != 0 || !slices.Equal(back, s.Modifiers) {
+				t.Fatalf("modifiers %v do not survive their flags: %v", s.Modifiers, back)
+			}
+		}
+		given := shortcutActionList(in)
+		for i, name := range shortcutActionList(s) {
+			typed := asciiLower(strings.TrimSpace(given[i]))
+			def, ok := LookupAction(typed)
+			if !(ok && def.Name == name) && !(typed == "restore" && name == "restore") {
+				t.Fatalf("action %q was accepted as %q", given[i], name)
+			}
+		}
+		again, err := validateShortcuts(out)
+		if err != nil || !reflect.DeepEqual(out, again) {
+			t.Fatalf("validation is not stable: %+v then %+v, %v", out, again, err)
+		}
+	})
+}
+
+// FuzzRecordedChord parses the settings window recorder's "keycode flags" value.
+func FuzzRecordedChord(f *testing.F) {
+	for _, seed := range []string{"123 786432", "0 0", "36 1179648", "4294967295 18446744073709551615", "4294967296 0", "-1 0", "123", "1 2 3", "  8\t256 ", "0x7B 0", "+1 +2"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, value string) {
+		key, mods, err := parseRecordedChord(value)
+		if err != nil {
+			if key != "" || mods != nil {
+				t.Fatalf("rejected %q returned %q %v", value, key, mods)
+			}
+			return
+		}
+		fields := strings.Fields(value)
+		code, err1 := strconv.ParseUint(fields[0], 10, 32)
+		flags, err2 := strconv.ParseUint(fields[1], 10, 64)
+		if len(fields) != 2 || err1 != nil || err2 != nil || carbonKeys[key] != uint32(code) || mods == nil {
+			t.Fatalf("%q parsed as %q %v", value, key, mods)
+		}
+		if want, _ := rectangleModifiers(flags); !slices.Equal(mods, want) {
+			t.Fatalf("%q: modifiers %v, want %v", value, mods, want)
+		}
+		if _, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: mods, Action: "maximize"}}); err != nil {
+			t.Fatalf("recorded chord %q does not validate: %v", value, err)
+		}
+	})
+}

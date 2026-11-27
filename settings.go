@@ -1826,10 +1826,13 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, err
 	}
 	settings.DisabledApps = disabledApps
+	// An alias is stored under its canonical name, which the Rectangle export needs.
 	if name := settings.DoubleClickTitleBar; name != "" && name != "restore" {
-		if _, ok := LookupAction(name); !ok {
+		def, ok := LookupAction(name)
+		if !ok {
 			return SettingsSnapshot{}, fmt.Errorf("doubleClickTitleBar must be an action name or empty; unknown action %q", name)
 		}
+		settings.DoubleClickTitleBar = def.Name
 	}
 	titleBarIgnored, err := validateBundleIDList("doubleClickTitleBarIgnoredApps", settings.DoubleClickTitleBarIgnoredApps)
 	if err != nil {

@@ -168,6 +168,10 @@ func parseSince(value string, now time.Time) (time.Time, error) {
 		return now.Add(-d), nil
 	}
 	if t, err := time.Parse(time.RFC3339, value); err == nil {
+		// The zero time means no --since, which would export every line unfiltered.
+		if t.IsZero() {
+			t = t.Add(time.Nanosecond)
+		}
 		return t, nil
 	}
 	return time.Time{}, fmt.Errorf("invalid --since %q: use a duration such as 1h or an RFC 3339 time", value)

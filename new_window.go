@@ -72,7 +72,7 @@ func isDisplayActionKind(k actionKind) bool {
 // anything unknown. Aliases of this CLI are not accepted, since upstream does not
 // accept them.
 func newWindowActionName(value string) (string, bool) {
-	v := strings.ToLower(strings.TrimSpace(value))
+	v := asciiLower(strings.TrimSpace(value))
 	if v == "" {
 		return "", false
 	}
