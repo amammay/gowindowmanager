@@ -187,3 +187,45 @@ func TestWriteSettingsFileUnusablePaths(t *testing.T) {
 		t.Errorf("leftover files: %v, %v", entries, err)
 	}
 }
+
+// A link whose target steps through ".." after another link leads where the system
+// resolves it, which is not where cleaning the path as text would put it.
+func TestWriteSettingsFileDotDotThroughLink(t *testing.T) {
+	for _, relative := range []bool{true, false} {
+		root := t.TempDir()
+		configDir, inner := filepath.Join(root, "config"), filepath.Join(root, "dotfiles", "inner")
+		for _, dir := range []string{configDir, inner} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		target := filepath.Join(root, "dotfiles", "settings.json")
+		if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(inner, filepath.Join(configDir, "dir")); err != nil {
+			t.Fatal(err)
+		}
+		destination := "dir/../settings.json"
+		if !relative {
+			destination = configDir + "/" + destination
+		}
+		link := filepath.Join(configDir, "settings.json")
+		if err := os.Symlink(destination, link); err != nil {
+			t.Fatal(err)
+		}
+		settings := DefaultSettings()
+		settings.GapSize = 7
+
+		if err := WriteSettingsFile(link, settings); err != nil {
+			t.Fatal(err)
+		}
+
+		if got, err := loadListenerConfig(link); err != nil || got.GapSize != 7 {
+			t.Errorf("relative=%v: the link reads gapSize %v, %v", relative, got.GapSize, err)
+		}
+		if entries, err := os.ReadDir(configDir); err != nil || len(entries) != 2 {
+			t.Errorf("relative=%v: stray files beside the link: %v, %v", relative, entries, err)
+		}
+	}
+}
