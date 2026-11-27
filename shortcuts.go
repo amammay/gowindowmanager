@@ -216,7 +216,7 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 // (MiddleButton, Button4 to Button32) is accepted too; see mouse_button_shortcut.go.
 // Errors use prefix.
 func shortcutKeyName(raw, prefix string) (string, error) {
-	key := strings.ToUpper(strings.TrimSpace(raw))
+	key := asciiUpper(strings.TrimSpace(raw))
 	if key == "ENTER" {
 		key = "RETURN"
 	}
@@ -237,7 +237,7 @@ func shortcutKeyName(raw, prefix string) (string, error) {
 func shortcutModifierList(raw []string, prefix string) ([]string, error) {
 	mods := map[string]bool{}
 	for _, r := range raw {
-		m := strings.ToLower(strings.TrimSpace(r))
+		m := asciiLower(strings.TrimSpace(r))
 		if m == "cmd" || m == "meta" {
 			m = "command"
 		}
@@ -304,7 +304,7 @@ func normalizeShortcutActions(s Shortcut, shortcutNumber int) ([]string, error) 
 	seen := map[string]bool{}
 	actions := make([]string, len(rawActions))
 	for i, raw := range rawActions {
-		action := strings.ToLower(strings.TrimSpace(raw))
+		action := asciiLower(strings.TrimSpace(raw))
 		def, ok := LookupAction(action)
 		if action == "restore" {
 			ok = true

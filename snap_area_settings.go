@@ -213,7 +213,7 @@ func validateSnapAreaMap(name string, m map[directional]snapAreaConfig, orientat
 		var canonical snapAreaConfig
 		switch {
 		case config.action != "":
-			def, ok := LookupAction(strings.ToLower(strings.TrimSpace(config.action)))
+			def, ok := LookupAction(asciiLower(strings.TrimSpace(config.action)))
 			if !ok {
 				return nil, fmt.Errorf("%s: invalid action %q", where, config.action)
 			}

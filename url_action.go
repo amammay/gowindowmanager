@@ -95,10 +95,10 @@ func ParseURL(raw string) (urlRequest, error) {
 		return urlRequest{}, errors.New("action URL must not specify a port")
 	}
 	var task bool
-	switch {
-	case strings.EqualFold(u.Host, "execute-task"):
+	switch asciiLower(u.Host) {
+	case "execute-task":
 		task = true
-	case strings.EqualFold(u.Host, "execute-action"):
+	case "execute-action":
 	default:
 		return urlRequest{}, fmt.Errorf("unsupported action URL host %q; expected execute-action or execute-task", u.Host)
 	}

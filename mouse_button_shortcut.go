@@ -47,7 +47,7 @@ func mouseButtonName(button int) (string, bool) {
 // its event button number. It accepts MiddleButton and Button4 through Button32.
 // Button1, Button2 and Button3 are rejected, as is anything else.
 func mouseButtonNumber(raw string) (int, bool) {
-	name := strings.ToUpper(strings.TrimSpace(raw))
+	name := asciiUpper(strings.TrimSpace(raw))
 	if name == strings.ToUpper(mouseButtonMiddleName) {
 		return mouseButtonMinNumber, true
 	}

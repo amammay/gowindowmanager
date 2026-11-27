@@ -32,6 +32,8 @@ const (
 	rectangleImportMaxBytes      = 1 << 20
 	// rectangleMaxShortcuts mirrors the limit enforced by validateShortcuts.
 	rectangleMaxShortcuts = 32
+	// rectangleMaxCycleActions mirrors the limit on one shortcut's actions.
+	rectangleMaxCycleActions = 32
 )
 
 // rectangleValueKind is the conversion applied to one upstream preference.
@@ -662,6 +664,12 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 			}
 			chord.actions = remaining
 		}
+		if len(chord.actions) > rectangleMaxCycleActions {
+			for _, action := range chord.actions[rectangleMaxCycleActions:] {
+				notes = append(notes, ImportNote{importNoteSkipped, "shortcuts." + action.upstream, fmt.Sprintf("not imported: an action cycle holds at most %d actions", rectangleMaxCycleActions)})
+			}
+			chord.actions = chord.actions[:rectangleMaxCycleActions]
+		}
 		if len(chord.actions) > 0 {
 			kept = append(kept, chord)
 		}
@@ -759,12 +767,18 @@ type rectangleChordAction struct {
 // actions command lists it.
 func rectangleActionFor(upstream string) (name string, rejectedInCycle bool, pos int, ok bool) {
 	action := rectangleActionName(upstream)
+	// Rectangle reads shortcuts by its own spelling only. A kebab-case name or one
+	// of this project's aliases is not that spelling, and accepting it would bind
+	// one action twice.
+	if action == "restore" && upstream != "restore" {
+		return "", false, 0, false
+	}
 	catalogue := ActionList()
 	if action == "restore" {
 		return "restore", false, len(catalogue), true
 	}
 	def, found := LookupAction(action)
-	if !found {
+	if !found || rectangleUpstreamName(def.Name) != upstream {
 		return "", false, 0, false
 	}
 	for i, d := range catalogue {
