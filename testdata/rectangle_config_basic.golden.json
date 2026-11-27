@@ -167,6 +167,7 @@
   "centerHalfCycles": false,
   "selectedCycleSizes": 3,
   "thirdsAndFourthsAcrossDisplays": false,
+  "verticalSixthsCycleTwelfths": false,
   "halvesPreserveOtherAxisSize": false,
   "cornerCycleExpansionAxis": 1,
   "cooperativeCornerResize": false,

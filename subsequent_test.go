@@ -420,10 +420,13 @@ func TestVerticalThirdRepeatsRespectNoneCycleMonitorFailureAndReset(t *testing.T
 	})
 }
 
-func TestMiddleVerticalThirdUsesFractionalHeightOnUnevenBounds(t *testing.T) {
+// TestMiddleVerticalThirdFillsTheRemainderOnUnevenBounds is upstream's #1961:
+// the middle third starts at floor(height / 3) and takes what the top and
+// bottom thirds leave, so the three tile on whole pixels.
+func TestMiddleVerticalThirdFillsTheRemainderOnUnevenBounds(t *testing.T) {
 	displays := []Display{{Frame: Rect{-100, -200, 1001, 701}, Visible: Rect{-100, -200, 1001, 701}}}
 	got, err := Placement(Rect{0, 0, 100, 100}, displays, 0, "middle-vertical-third")
-	want := Rect{X: -100, Y: -200 + 701 - 233 - 701.0/3, Width: 1001, Height: 701.0 / 3}
+	want := Rect{X: -100, Y: -200 + 233, Width: 1001, Height: 701 - 2*233}
 	if err != nil {
 		t.Fatal(err)
 	}

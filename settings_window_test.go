@@ -496,7 +496,7 @@ func TestApplySettingsWindowChangeNewControls(t *testing.T) {
 	for _, bad := range []settingsWindowChange{
 		{settingsIDAnimateFootprint, "yes"},
 		{settingsIDBlurAppearance, "3"},
-		{settingsIDCornerCycleExpansionAxis, "2"},
+		{settingsIDCornerCycleExpansionAxis, "3"},
 		{settingsIDSelectedCycleSizes, "3"},
 		{settingsIDSelectedCycleSizes, "2,x"},
 		{settingsIDHorizontalSplitRatio, "0"},

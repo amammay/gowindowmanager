@@ -743,11 +743,14 @@ func bandSpan(length float64, d ActionDefinition) (start, size float64, mirrored
 	case 3:
 		switch {
 		case d.span < .5 && d.index == 1:
-			return math.Floor(length / 3), length / 3, true
+			// The center third fills what the first and last thirds leave.
+			third := math.Floor(length / 3)
+			return third, length - third*2, true
 		case d.span < .5:
 			size = math.Floor(length / 3)
 		case d.index == 1:
-			return math.Floor(length/3) / 2, length / 3 * 2, true
+			size = math.Floor(length/3) * 2
+			return math.Floor((length - size) / 2), size, true
 		default:
 			size = math.Floor(length * 2 / 3)
 		}

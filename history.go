@@ -81,6 +81,10 @@ type actionSession struct {
 	centerHalfCycles               bool
 	selectedCycleSizes             int
 	thirdsAndFourthsAcrossDisplays bool
+	// verticalSixthsCycleTwelfths is the hidden verticalSixthsCycleTwelfths
+	// flag: a repeated vertical sixth cycles through the whole sixth and its two
+	// halves instead of first and last walking across the screen.
+	verticalSixthsCycleTwelfths bool
 	// halvesPreserveOtherAxisSize makes the half actions keep a tiled window's
 	// other-axis extent; it defaults to false.
 	halvesPreserveOtherAxisSize bool
@@ -271,6 +275,7 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		centerHalfCycles:                settings.CenterHalfCycles,
 		selectedCycleSizes:              settings.SelectedCycleSizes,
 		thirdsAndFourthsAcrossDisplays:  settings.ThirdsAndFourthsAcrossDisplays,
+		verticalSixthsCycleTwelfths:     settings.VerticalSixthsCycleTwelfths,
 		halvesPreserveOtherAxisSize:     settings.HalvesPreserveOtherAxisSize,
 		cornerCycleExpansionAxis:        settings.CornerCycleExpansionAxis,
 		traverseSingleScreen:            settings.TraverseSingleScreen,
@@ -821,7 +826,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			split := s.splitFor(bounds)
 			// The base half is the split ratio; a cycled 1/2 entry is the same base.
-			fraction, next, _ := s.repeatCycleStep(frame, fractions, state.halfCycleIndex, true, action,
+			fraction, next, _ := s.repeatCycleStep(frame, bounds, fractions, state.halfCycleIndex, true, action,
 				func(f float64) Rect { return halfCycleRect(frame, bounds, action, f, split) }, nil)
 			state.halfCycleIndex = next
 			target = halfCycleRect(frame, bounds, action, fraction, split)
@@ -830,12 +835,13 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			split := s.splitFor(bounds)
 			gapped := func(r Rect) Rect { return s.gapTarget(r, ds, primary, action) }
 			// The base corner is the split ratio; a cycled 1/2 entry is the same base.
-			fraction, next, _ := s.repeatCycleStep(frame, fractions, state.cornerCycleIndex, false, action,
+			axis := cornerCycleAxisFor(s.cornerCycleExpansionAxis, bounds)
+			fraction, next, _ := s.repeatCycleStep(frame, bounds, fractions, state.cornerCycleIndex, false, action,
 				func(f float64) Rect {
-					return cornerCycleTarget(frame, bounds, action, f, s.cornerCycleExpansionAxis, split)
+					return cornerCycleTarget(frame, bounds, action, f, axis, split)
 				}, gapped)
 			state.cornerCycleIndex = next
-			target = cornerCycleTarget(frame, bounds, action, fraction, s.cornerCycleExpansionAxis, split)
+			target = cornerCycleTarget(frame, bounds, action, fraction, axis, split)
 		} else if s.subsequentExecutionMode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action) {
 			requested := cornerPosition(action)
 			next := requested
@@ -854,7 +860,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			target, resultingAction = planAcrossHalf(frame, ds, s.currentDisplay(frame, ds, primary), action, s.subsequentExecutionMode, s.screensOrderedByX, state, fractions, cycleEnv{split: s.splitFor, cooperative: s.cooperativeCornerResize})
 		} else if s.subsequentExecutionMode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d) {
 			state.centerHalfCycleIndex = baseCycleIndex
-			if isTrackedVerticalThirdAction(action) || isTrackedVerticalBandAction(action) {
+			if isTrackedVerticalThirdAction(action) || s.tracksVerticalBand(action) {
 				verticalRepeatApplied = true
 			}
 			if isTrackedCornerThirdAction(action) {
@@ -871,6 +877,10 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 				next := (current + 1) % len(ordered)
 				target = s.placeOnDisplay(frame, ordered[next].Visible, d)
 			}
+		} else if subsequentModeEnabled(s.subsequentExecutionMode) && s.verticalSixthsCycleTwelfths && isVerticalSixthAction(action) {
+			bounds := s.selectedVisibleFrame(frame, ds, primary)
+			target, resultingPositionAction = verticalSixthCyclePlacement(action, state.lastSubPosition, repeated, frame, bounds)
+			verticalRepeatApplied = true
 		} else if subsequentModeEnabled(s.subsequentExecutionMode) && isTrackedVerticalBandAction(action) {
 			bounds := s.selectedVisibleFrame(frame, ds, primary)
 			target, resultingPositionAction = verticalBandRepeatPlacement(action, state.lastSubPosition, repeated, frame, bounds)
@@ -947,7 +957,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			fraction := .5
 			if repeated {
 				var ok bool
-				fraction, state.moveCycleIndex, ok = s.repeatCycleStep(frame, fractions, state.moveCycleIndex, false, action,
+				fraction, state.moveCycleIndex, ok = s.repeatCycleStep(frame, bounds, fractions, state.moveCycleIndex, false, action,
 					func(f float64) Rect {
 						return moveWindowResized(frame, bounds, d.direction, f, !s.uncenteredDirectionalMove)
 					}, nil)
@@ -965,7 +975,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			fraction := .5
 			if repeated {
 				var ok bool
-				fraction, state.centerHalfCycleIndex, ok = s.repeatCycleStep(frame, fractions, state.centerHalfCycleIndex, false, action,
+				fraction, state.centerHalfCycleIndex, ok = s.repeatCycleStep(frame, bounds, fractions, state.centerHalfCycleIndex, false, action,
 					func(f float64) Rect { return centerHalfCycleRect(bounds, f) }, nil)
 				if !ok {
 					fraction = .5
@@ -1512,4 +1522,11 @@ func (s *actionSession) overlapOffsetTarget(w historyWindow, target Rect, ds []D
 	}
 	screen := ds[BestDisplay(target, ds, primary)].Visible
 	return applyOverlapOffset(target, id, true, screen, windows, ds[primary].Frame.maxY(), s.stackOffsetSize, s.stackMaxCascade)
+}
+
+// tracksVerticalBand reports whether a repeat of action records the vertical
+// band it reached: the first and last sixth and eighth always do, and with
+// verticalSixthsCycleTwelfths every vertical sixth does.
+func (s *actionSession) tracksVerticalBand(action string) bool {
+	return isTrackedVerticalBandAction(action) || (s.verticalSixthsCycleTwelfths && isVerticalSixthAction(action))
 }

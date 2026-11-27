@@ -67,7 +67,7 @@ func displayReplaySubPosition(mode SubsequentExecutionMode, name string) string 
 	if !subsequentModeEnabled(mode) {
 		return ""
 	}
-	if isTrackedVerticalBandAction(name) || isTrackedVerticalThirdAction(name) ||
+	if isTrackedVerticalBandAction(name) || isVerticalSixthAction(name) || isTrackedVerticalThirdAction(name) ||
 		isTrackedCornerThirdAction(name) || isTrackedCornerSixthAction(name) || isTrackedCenterSixthAction(name) ||
 		isTrackedGridAction(gridEighthRepeatOrder, name) || isTrackedGridAction(gridNinthRepeatOrder, name) ||
 		isTrackedGridAction(gridTwelfthRepeatOrder, name) || isTrackedGridAction(gridSixteenthRepeatOrder, name) {

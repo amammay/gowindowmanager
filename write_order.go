@@ -59,5 +59,5 @@ func (s *actionSession) immediateWriteSizeFirst(action string, frame, target Rec
 	targetDisplay := BestDisplay(target, ds, primary)
 	currentDisplay := s.currentDisplay(frame, ds, primary)
 	return immediateSizeFirst(frame, target, ds[targetDisplay].Visible, currentDisplay != targetDisplay,
-		preferSizeFirstFor(action, s.cornerCycleExpansionAxis))
+		preferSizeFirstFor(action, cornerCycleAxisFor(s.cornerCycleExpansionAxis, ds[targetDisplay].Visible)))
 }

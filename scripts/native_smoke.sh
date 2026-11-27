@@ -1518,15 +1518,19 @@ case_stack_cycle() {
 # calc_expected ACTION W H: expected "x y w h" on the primary visible frame for a window
 # of W x H, from upstream's formulas. Upstream works from the bottom-left of the
 # screen: thirds and ninths floor their sizes and stack from the bottom, so the
-# remainder lands at the top; centering rounds, and center-prominently then raises the
-# window by 0.25 * (visible height - window height).
+# remainder lands at the top; the center thirds (Rectangle 2.0.5, #1961) take the
+# remainder between the first and last thirds, and the center two thirds are
+# 2 * floor(W / 3) wide with a floored left margin; centering rounds, and
+# center-prominently then raises the window by 0.25 * (visible height - window height).
 calc_expected() {
 	awk -v X="$VX" -v Y="$VY" -v W="$VW" -v H="$VH" -v a="$1" -v w="$2" -v h="$3" '
 		function round(v) { return int(v + 0.5) }
 		BEGIN {
 			tw = int(W / 3); th = int(H / 3)
 			if (a == "first-third") r = sprintf("%f %f %f %f", X, Y, tw, H)
-			else if (a == "center-third") r = sprintf("%f %f %f %f", X + tw, Y, W / 3, H)
+			else if (a == "center-third") r = sprintf("%f %f %f %f", X + tw, Y, W - 2 * tw, H)
+			else if (a == "center-two-thirds") r = sprintf("%f %f %f %f", X + int((W - 2 * tw) / 2), Y, 2 * tw, H)
+			else if (a == "middle-vertical-third") r = sprintf("%f %f %f %f", X, Y + th, W, H - 2 * th)
 			else if (a == "last-third") r = sprintf("%f %f %f %f", X + W - tw, Y, tw, H)
 			else if (a == "first-two-thirds") r = sprintf("%f %f %f %f", X, Y, int(W * 2 / 3), H)
 			else if (a == "top-vertical-third") r = sprintf("%f %f %f %f", X, Y, W, th)
@@ -1562,7 +1566,7 @@ case_calculations() {
 	fi
 	local hpid="$HCUR_PID" num="${MULTI_WINS[0]}" action exp obs
 	detail "14: visible frame $VX $VY $VW $VH; the window is reset to $START_FRAME before each action"
-	local actions="first-third center-third last-third first-two-thirds top-vertical-third middle-center-ninth bottom-left-ninth almost-maximize maximize center-prominently"
+	local actions="first-third center-third last-third first-two-thirds center-two-thirds top-vertical-third middle-vertical-third middle-center-ninth bottom-left-ninth almost-maximize maximize center-prominently"
 	# Corner thirds are orientation aware (portrait differs from upstream on purpose) and specified's default
 	# height is 1050, so each runs only where its expected frame is known to fit.
 	if awk -v W="$VW" -v H="$VH" 'BEGIN { exit !(W > H) }'; then

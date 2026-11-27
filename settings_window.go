@@ -393,7 +393,8 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 	}
 	axis := settingsControl{
 		ID: settingsIDCornerCycleExpansionAxis, Kind: settingsControlPopup, Title: localize("Cyclic corner shortcuts expand"), Enabled: editable,
-		Options:  []settingsOption{{Value: "0", Title: localize("horizontally")}, {Value: "1", Title: localize("vertically")}},
+		Options: []settingsOption{{Value: "0", Title: localize("horizontally")}, {Value: "1", Title: localize("vertically")},
+			{Value: "2", Title: localize("based on display orientation")}},
 		Selected: strconv.Itoa(settings.CornerCycleExpansionAxis),
 	}
 	split := func(id, title string, value float64) settingsControl {
@@ -708,7 +709,7 @@ func applySettingsWindowChangeOn(settings *SettingsSnapshot, change settingsWind
 		}
 		return settingsChanged(&settings.BlurAppearance, value), nil
 	case settingsIDCornerCycleExpansionAxis:
-		value, err := parseChoice(0, 1)
+		value, err := parseChoice(cornerCycleExpansionHorizontal, cornerCycleExpansionVertical, cornerCycleExpansionDisplayOrientation)
 		if err != nil {
 			return false, err
 		}

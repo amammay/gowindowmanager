@@ -83,13 +83,13 @@ func TestCooperativeCycleAdvancesFromManualTwoThirdsFrame(t *testing.T) {
 	}
 
 	s := &actionSession{cooperativeCornerResize: true, cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
-	fraction, next, ok := s.repeatCycleStep(manual, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
+	fraction, next, ok := s.repeatCycleStep(manual, Rect{0, 0, 1600, 900}, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
 	if !ok || fraction != 1.0/3 || next != 2 {
 		t.Fatalf("session repeatCycleStep on = (%v, %d, %v); want (1/3, 2, true)", fraction, next, ok)
 	}
 
 	off := &actionSession{cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
-	fraction, next, ok = off.repeatCycleStep(manual, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
+	fraction, next, ok = off.repeatCycleStep(manual, Rect{0, 0, 1600, 900}, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
 	if !ok || fraction != 2.0/3 || next != 1 {
 		t.Fatalf("repeatCycleStep off = (%v, %d, %v); want the stored-index step (2/3, 1, true)", fraction, next, ok)
 	}

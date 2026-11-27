@@ -90,6 +90,12 @@ type SettingsSnapshot struct {
 	// ThirdsAndFourthsAcrossDisplays makes repeated first/last third and
 	// fourth actions traverse ordered displays in across-monitor mode.
 	ThirdsAndFourthsAcrossDisplays bool `json:"thirdsAndFourthsAcrossDisplays"`
+	// VerticalSixthsCycleTwelfths is Rectangle's hidden
+	// verticalSixthsCycleTwelfths flag (2.0.5): a repeated vertical sixth
+	// cycles through the whole sixth, its leading half and its trailing half
+	// instead of first and last walking through the six positions. It
+	// defaults to false.
+	VerticalSixthsCycleTwelfths bool `json:"verticalSixthsCycleTwelfths"`
 	// HalvesPreserveOtherAxisSize makes left-half, right-half, top-half and
 	// bottom-half keep a tiled window's other-axis extent. As upstream, it
 	// defaults to false.
@@ -97,8 +103,9 @@ type SettingsSnapshot struct {
 	// CornerCycleExpansionAxis selects which dimension a repeated top-left,
 	// top-right, bottom-left or bottom-right cycles in the resize and
 	// across-and-resize modes. Values match Rectangle's
-	// CornerCycleExpansionAxis: 0=horizontal (width, the default), 1=vertical
-	// (height).
+	// CornerCycleExpansionMode: 0=horizontal (width, the default), 1=vertical
+	// (height), 2=based on display orientation (width on a landscape display,
+	// height on a portrait or square one).
 	CornerCycleExpansionAxis int `json:"cornerCycleExpansionAxis"`
 	// CooperativeCornerResize makes repeated cycles continue from the window's
 	// current frame and learns each display's side split ratios. Neighbor
@@ -635,6 +642,7 @@ type settingsDocument struct {
 	CenterHalfCycles                 json.RawMessage `json:"centerHalfCycles"`
 	SelectedCycleSizes               json.RawMessage `json:"selectedCycleSizes"`
 	ThirdsAndFourthsAcrossDisplays   json.RawMessage `json:"thirdsAndFourthsAcrossDisplays"`
+	VerticalSixthsCycleTwelfths      json.RawMessage `json:"verticalSixthsCycleTwelfths"`
 	HalvesPreserveOtherAxisSize      json.RawMessage `json:"halvesPreserveOtherAxisSize"`
 	CornerCycleExpansionAxis         json.RawMessage `json:"cornerCycleExpansionAxis"`
 	CooperativeCornerResize          json.RawMessage `json:"cooperativeCornerResize"`
@@ -950,6 +958,13 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 			return SettingsSnapshot{}, err
 		}
 		settings.ThirdsAndFourthsAcrossDisplays = value
+	}
+	if len(doc.VerticalSixthsCycleTwelfths) > 0 {
+		value, err := decodeBool("verticalSixthsCycleTwelfths", doc.VerticalSixthsCycleTwelfths)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		settings.VerticalSixthsCycleTwelfths = value
 	}
 	if len(doc.HalvesPreserveOtherAxisSize) > 0 {
 		value, err := decodeBool("halvesPreserveOtherAxisSize", doc.HalvesPreserveOtherAxisSize)
@@ -1699,9 +1714,9 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	// Deliberate difference from upstream, which falls back to horizontal for an
 	// unknown value: unknown values are rejected here, like screensOrderedByX.
 	switch settings.CornerCycleExpansionAxis {
-	case cornerCycleExpansionHorizontal, cornerCycleExpansionVertical:
+	case cornerCycleExpansionHorizontal, cornerCycleExpansionVertical, cornerCycleExpansionDisplayOrientation:
 	default:
-		return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be 0 (horizontal) or 1 (vertical); got %d", settings.CornerCycleExpansionAxis)
+		return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be 0 (horizontal), 1 (vertical) or 2 (display orientation); got %d", settings.CornerCycleExpansionAxis)
 	}
 	// An empty value means no Todo application; anything else must be a bundle identifier.
 	if settings.TodoApplication != "" && !validBundleID(settings.TodoApplication) {
