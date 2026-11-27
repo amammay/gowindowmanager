@@ -1061,9 +1061,6 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	fixedSize := false
 	if !coop.planned() && action != "restore" && !repeatedRestore {
 		target, fixedSize = s.fixedSizeTarget(w, action, initial, target, frame, ds, primary)
-		if fixedSize && outcome != nil {
-			outcome.Reason, outcome.constrained = reasonFixedSize, true
-		}
 	}
 	// achieved is the frame the window reached, read back where the window allows it.
 	achieved := target
@@ -1112,6 +1109,9 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 				applyErr = realignErr
 			}
 		}
+	}
+	if fixedSize {
+		outcome.recordFixedSize(applyErr)
 	}
 	var constrainedWrite *constrainedPlacementError
 	if errors.As(applyErr, &constrainedWrite) {

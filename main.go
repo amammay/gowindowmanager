@@ -248,12 +248,7 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
 	// mover in a single write, as in the listener: it keeps its size and is aligned
 	// inside the requested zone before the write.
-	if fixed, ok := session.fixedSizeTarget(window, action, initial, target, before, ds, primary); ok {
-		target = fixed
-		if outcome != nil {
-			outcome.Reason, outcome.constrained = reasonFixedSize, true
-		}
-	}
+	target, fixedSize := session.fixedSizeTarget(window, action, initial, target, before, ds, primary)
 	// The first write takes the order upstream's ImmediateFrameOrder picks from the
 	// window's frame before the write. A realigned retry keeps size first.
 	sizeFirst := session.immediateWriteSizeFirst(action, before, target, ds, primary)
@@ -269,13 +264,19 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 		}
 		return err
 	}
-	if err := write(target, sizeFirst); err != nil {
+	writeErr := write(target, sizeFirst)
+	if writeErr != nil {
 		realignWrite := func(frame Rect) error { return write(frame, true) }
-		realigned, realignErr := session.realignConstrained(realignWrite, err, action, initial, target, ds, primary)
-		if realignErr != nil {
-			return realignErr
+		var realigned Rect
+		if realigned, writeErr = session.realignConstrained(realignWrite, writeErr, action, initial, target, ds, primary); writeErr == nil {
+			target = realigned
 		}
-		target = realigned
+	}
+	if fixedSize {
+		outcome.recordFixedSize(writeErr)
+	}
+	if writeErr != nil {
+		return writeErr
 	}
 	session.warpCursorAfter(before, target, ds, primary, false)
 	return nil
