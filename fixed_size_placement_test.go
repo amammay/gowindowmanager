@@ -138,3 +138,42 @@ func TestFixedSizeWindowIsNotAnimated(t *testing.T) {
 		t.Fatalf("window at %+v; want %+v", r.ax.frame, want)
 	}
 }
+
+// TestOneShotFixedSizeSingleWrite covers the one-shot command: a window that cannot
+// resize takes the fixed-size mover in one aligned write, as in the listener,
+// while a resizable window still writes the zone.
+func TestOneShotFixedSizeSingleWrite(t *testing.T) {
+	noCursor := func() (float64, float64, bool) { return 0, 0, false }
+	noWarp := func(x, y float64) bool { return false }
+	displays := func() ([]Display, int, error) { return []Display{{Frame: alignBounds, Visible: alignBounds}}, 0, nil }
+	cases := []struct {
+		name      string
+		traits    windowTraits
+		want      Rect
+		wantFixed bool
+	}{
+		{"fixed size aligns in one write", windowTraits{resizable: false}, Rect{0, 250, 400, 300}, true},
+		{"system dialog takes the fixed-size mover", windowTraits{resizable: true, systemDialog: true}, Rect{0, 250, 400, 300}, true},
+		{"resizable window writes the zone", windowTraits{resizable: true}, Rect{0, 0, 600, 800}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &fakeWindowState{id: "w", frame: Rect{300, 300, 400, 300}}
+			w := traitsWindow{&fakeWindow{state: state, snapshot: state.frame}, tc.traits}
+			outcome := &placementOutcome{Action: "left-half"}
+			open := func() (historyWindow, error) { return w, nil }
+			if err := performOneShotPlacement("left-half", DefaultSettings(), open, displays, noCursor, noWarp, nil, outcome); err != nil {
+				t.Fatal(err)
+			}
+			if len(state.applied) != 1 || state.applied[0] != tc.want {
+				t.Fatalf("writes = %+v; want one write of %+v", state.applied, tc.want)
+			}
+			if fixed := outcome.Reason == reasonFixedSize && outcome.constrained; fixed != tc.wantFixed {
+				t.Fatalf("outcome reason=%q constrained=%v; want fixed=%v", outcome.Reason, outcome.constrained, tc.wantFixed)
+			}
+			if outcome.RequestedFrame == nil || *outcome.RequestedFrame != *placementFrameFrom(Rect{0, 0, 600, 800}) {
+				t.Fatalf("requested frame = %+v; want the zone", outcome.RequestedFrame)
+			}
+		})
+	}
+}
