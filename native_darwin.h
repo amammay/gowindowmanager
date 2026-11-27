@@ -139,6 +139,9 @@ int rg_stack_badge_is_key(void);
 void rg_stack_badge_make_key(void);
 int rg_stack_badge_take(RGStackBadgeEvent *out);
 int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titleLen, char *owner, int ownerLen);
+// rg_utf8_prefix_for_test copies text the way rg_stack_badge_title copies a title: the
+// longest prefix of whole characters that fits out. A test hook.
+void rg_utf8_prefix_for_test(const char *text, char *out, int outLen);
 void rg_app_windows_records_free(RGWindowInfo *windows);
 // Minimum window size notice (upstream WindowSizeWarning). rg_size_warning_show shows
 // it centered 32 points above the bottom of the visible frame of the display, in the

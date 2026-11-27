@@ -1700,6 +1700,16 @@ func (darwinStackBadge) Title(w stackCycleWindow) (string, string) {
 	return C.GoString(&title[0]), C.GoString(&owner[0])
 }
 
+// nativeUTF8PrefixForTest copies text into a C buffer of size bytes as
+// rg_stack_badge_title copies a window title. It is a test hook.
+func nativeUTF8PrefixForTest(text string, size int) string {
+	cText := C.CString(text)
+	defer C.free(unsafe.Pointer(cText))
+	buf := make([]C.char, size)
+	C.rg_utf8_prefix_for_test(cText, &buf[0], C.int(len(buf)))
+	return C.GoString(&buf[0])
+}
+
 // Show shows the list with rows, the selected row highlighted, in frame.
 func (darwinStackBadge) Show(rows []stackBadgeRow, selected int, frame Rect) error {
 	cRows := make([]C.RGStackBadgeRow, len(rows))
