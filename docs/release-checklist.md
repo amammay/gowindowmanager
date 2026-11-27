@@ -22,7 +22,7 @@ Run it from a terminal that has Accessibility access, on the macOS build being r
 RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh --out native-smoke-results
 ```
 
-Details, safety rules and the case list are in [docs/native-validation.md](native-validation.md#opt-in-native-smoke-suite). A SKIP or BLOCKED case is not a pass. Add a row for the run to the **Recorded runs** table in [docs/native-validation.md](native-validation.md#recorded-runs), with the commit, macOS build, passed and skipped cases, and the results file name.
+The separate opt-in tests for the settings window recorders, the welcome window and the relaunch route are described in the same document. Details, safety rules and the case list are in [docs/native-validation.md](native-validation.md#opt-in-native-smoke-suite). A SKIP or BLOCKED case is not a pass. Add a row for the run to the **Recorded runs** table in [docs/native-validation.md](native-validation.md#recorded-runs), with the commit, macOS build, passed and skipped cases, and the results file name.
 
 ## 3. Review open validation and parity
 
@@ -88,4 +88,4 @@ An ad hoc build shows `Signature=adhoc` and `spctl` rejects it; that is expected
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and push to `main`. The `macos` job runs `scripts/release_check.sh` against the pinned upstream commit (including the unsigned ad hoc bundle build) and uploads the report as the `release-check-report` artifact; `linux-nocgo` runs gofmt, vet and tests with `CGO_ENABLED=0`. CI never grabs hotkeys, needs Accessibility or moves windows: native smoke tests are opt-in by environment variable and stay off. Signing, notarization and updates are not part of CI.
+`.github/workflows/ci.yml` runs on every pull request and push to `main`. The `macos` job runs `scripts/release_check.sh` against the pinned upstream commit (including the ad hoc signed bundle build) and uploads the report as the `release-check-report` artifact, then smoke-tests a Go installation; `linux-nocgo` runs gofmt, vet, build and tests with `CGO_ENABLED=0`; `action-parity` checks action parity, the preference inventory and the generated localizations. CI never grabs hotkeys, needs Accessibility or moves windows: native smoke tests are opt-in by environment variable and stay off. Signing, notarization and updates are not part of CI.
