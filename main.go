@@ -422,7 +422,7 @@ func main() {
 			} else {
 				loginItem = backend
 			}
-			menuBar = &menuBarController{native: newMenuBarNative(), settingsWindow: newSettingsWindowNative(), displays: displays, configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem}
+			menuBar = &menuBarController{native: newMenuBarNative(), settingsWindow: newSettingsWindowNative(), displays: displays, configPath: options.configPath, quit: cancelListener, logf: logf, loginItem: loginItem, openAccessibility: openAccessibilitySettings}
 			// hideMenubarIcon keeps the item out of the menu bar, so it is not started.
 			if err := menuBar.applyVisibility(config.HideMenubarIcon); err != nil {
 				report(fmt.Errorf("menu bar unavailable: %w", err))

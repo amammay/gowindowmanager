@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -209,4 +210,41 @@ func hasMenuTag(entries []menuEntry, tag int) bool {
 		}
 	}
 	return false
+}
+
+// TestMenuBarAuthorizeOpensSettingsWhileListening covers the unauthorized menu shown
+// after access is revoked in a running listener: Authorize opens System Settings
+// through the controller, and a failure is logged without ending the listener.
+func TestMenuBarAuthorizeOpensSettingsWhileListening(t *testing.T) {
+	var opens int
+	var openErr error
+	var logged []string
+	c := &menuBarController{
+		native:            &fakeMenuBar{},
+		session:           newActionSession(menuTestSettings()),
+		openAccessibility: func() error { opens++; return openErr },
+		logf:              func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) },
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	c.ShowUnauthorized()
+	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
+		t.Fatalf("Authorize = %v", err)
+	}
+	if opens != 1 {
+		t.Fatalf("opens = %d, want 1", opens)
+	}
+	openErr = errors.New("no System Settings")
+	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
+		t.Fatalf("Authorize with a failing open = %v, want nil", err)
+	}
+	if opens != 2 || len(logged) != 1 || !strings.Contains(logged[0], "no System Settings") {
+		t.Fatalf("opens=%d logged=%q", opens, logged)
+	}
+	// Without a backend the item does nothing.
+	c.openAccessibility = nil
+	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
+		t.Fatalf("Authorize without a backend = %v", err)
+	}
 }
