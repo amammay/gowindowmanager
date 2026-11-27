@@ -133,6 +133,17 @@ func (o *placementOutcome) recordConstraint(err error) {
 	}
 }
 
+// recordFixedSize annotates the placement of a window the fixed-size mover placed,
+// given the final write error. A write that failed outright is not a constraint:
+// its record stays failed, as its exit status says.
+func (o *placementOutcome) recordFixedSize(writeErr error) {
+	var constrained *constrainedPlacementError
+	if o == nil || writeErr != nil && !errors.As(writeErr, &constrained) {
+		return
+	}
+	o.Reason, o.constrained = reasonFixedSize, true
+}
+
 func reportCommandResult(out io.Writer, report func(error), outcome *placementOutcome, err error) {
 	if outcome == nil || outcome.Action == "" {
 		if err != nil {

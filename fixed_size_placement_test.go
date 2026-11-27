@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"errors"
+	"testing"
+)
 
 // traitsWindow is a fake window that reports Accessibility traits, so the
 // fixed-size mover applies. The embedded fake keeps the ordinary history behavior.
@@ -176,4 +180,51 @@ func TestOneShotFixedSizeSingleWrite(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A fixed-size placement whose write fails outright is a failure, not a constraint:
+// the record must agree with the exit status, in one-shot commands and the listener.
+func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
+	boom := errors.New("window placement was requested but its resulting frame could not be verified")
+	displays := []Display{{Frame: alignBounds, Visible: alignBounds}}
+	newWindow := func() (*fakeWindowState, traitsWindow) {
+		state := &fakeWindowState{id: "a", frame: Rect{300, 300, 400, 300}, applyErr: boom}
+		return state, traitsWindow{&fakeWindow{state: state, snapshot: state.frame}, windowTraits{resizable: false}}
+	}
+	check := func(t *testing.T, outcome *placementOutcome, err error) {
+		t.Helper()
+		if !errors.Is(err, boom) {
+			t.Fatalf("err = %v; want the write failure", err)
+		}
+		var out bytes.Buffer
+		writePlacementOutcome(&out, outcome, err)
+		if outcome.Status != "failed" || outcome.Reason != "" || outcome.Code == diagnosticConstrained {
+			t.Fatalf("record = %s", out.String())
+		}
+	}
+	t.Run("one-shot", func(t *testing.T) {
+		_, w := newWindow()
+		outcome := &placementOutcome{Action: "left-half"}
+		err := performOneShotPlacement("left-half", DefaultSettings(),
+			func() (historyWindow, error) { return w, nil },
+			func() ([]Display, int, error) { return displays, 0, nil },
+			func() (float64, float64, bool) { return 0, 0, false },
+			func(x, y float64) bool { return false }, nil, outcome)
+		check(t, outcome, err)
+	})
+	t.Run("listener", func(t *testing.T) {
+		state, w := newWindow()
+		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": state}, next: []string{"a"}, displayList: displays}
+		s := newFakeSession(backend, false)
+		s.open = func() (historyWindow, error) { return w, nil }
+		defer s.Close()
+		var outcome *placementOutcome
+		var reported error
+		s.reportPlacement = func(o *placementOutcome, err error) { outcome, reported = o, err }
+		err := s.Perform("left-half")
+		if outcome == nil {
+			t.Fatalf("no outcome reported (err %v)", err)
+		}
+		check(t, outcome, reported)
+	})
 }
