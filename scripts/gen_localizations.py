@@ -4,7 +4,7 @@
 Usage: python3 scripts/gen_localizations.py /path/to/Rectangle/Localizable.xcstrings
 
 The output is written next to the repository root as localizations_gen.go. The
-catalog must be from Rectangle commit 875182d2690e4b8fdf485467b31a3233d630581f.
+catalog must be from Rectangle commit adbc8a0560367a6c0a56b2e8ae6f39a24740ab14.
 
 Keys are the English strings the desktop UI shows, which are also the catalog keys.
 They come from two places, read here so the list is not kept twice:
@@ -32,7 +32,7 @@ import re
 import sys
 from pathlib import Path
 
-SOURCE_COMMIT = "875182d2690e4b8fdf485467b31a3233d630581f"
+SOURCE_COMMIT = "adbc8a0560367a6c0a56b2e8ae6f39a24740ab14"
 REPO = Path(__file__).resolve().parent.parent
 OUTPUT = REPO / "localizations_gen.go"
 

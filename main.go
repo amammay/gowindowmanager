@@ -232,6 +232,10 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 	gaps.Todo = session.todoReservationFor(ds, primary, window)
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
 	session.resolveCursorDisplay(ds)
+	if d, ok := LookupAction(action); ok && displayActionKind(d.kind) {
+		// Display actions count from the window's display, as upstream 2.0.5 ScreenSelector.
+		session.cursorResolved = false
+	}
 	before := window.Frame()
 	target, err := session.staticPlacement(before, ds, primary, action)
 	if err != nil {

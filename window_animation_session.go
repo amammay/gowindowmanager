@@ -1,5 +1,7 @@
 package main
 
+import "os"
+
 // The session's side of the window animator: the gate that upstream's WindowAnimator.enabled
 // and WindowManager.execute apply, and the routing of one placement to the animator.
 
@@ -55,12 +57,19 @@ func (s *actionSession) animatableWindow(w historyWindow) (animationWindow, bool
 	if r, ok := w.(resizableWindow); ok && !r.traits().resizable {
 		return nil, false
 	}
+	if aw.ProcessIdentifier() == os.Getpid() {
+		// Upstream 2.0.5 AccessibilityElement.canAnimate (d3cded5): this process's own
+		// windows, such as Settings, are placed immediately. Animator writes run off the
+		// main thread, and AX writes to our own windows are carried out in-process there.
+		return nil, false
+	}
 	return aw, true
 }
 
 // animatedMove routes one placement through the animator, as upstream's WindowManager does.
 // It reports true when the animator took the move. It reports false, and the caller writes
-// the frame at once, when animation is off, the window is fixed-size or not identified, or the
+// the frame at once, when animation is off, the window is fixed-size, not identified or one of
+// this process's own, or the
 // move leaves its display and is not a drag to snap. A restore is animated without placement
 // and without the display check, as upstream's restore is.
 func (s *actionSession) animatedMove(w historyWindow, action string, source coopSource, initial, target, frame Rect, ds []Display, primary int, completion func(Rect), cancelled func()) bool {

@@ -71,7 +71,7 @@ type settingsShortcutGroup struct {
 	categories [][]string
 }
 
-// settingsShortcutGroups is ShortcutsViewController.setupGroups at commit 875182d.
+// settingsShortcutGroups is ShortcutsViewController.setupGroups at commit adbc8a0.
 // The Extra group is nested in the ⋯ group upstream; here it follows it.
 var settingsShortcutGroups = []settingsShortcutGroup{
 	{id: "standard", categories: [][]string{

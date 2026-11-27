@@ -399,7 +399,13 @@ func TestSettingsWindowModelBehaviorHidesRowsAsUpstream(t *testing.T) {
 	settings.Todo = false
 	settings.UseCursorScreenDetection = false
 	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true, SeparateSpaces: true})
-	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDUseCursorScreenDetection, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
+	// Upstream 2.0.5 (1e13c27) shows cursor screen detection even while it is off.
+	if cursor := settingsControlByID(t, model, settingsIDUseCursorScreenDetection); cursor.Hidden || cursor.On ||
+		cursor.Title != "Move window to display where cursor is" ||
+		cursor.Note != "Commands use the display containing the cursor instead of the window." {
+		t.Errorf("cursor screen detection row = %+v", cursor)
+	}
+	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
 		if !settingsControlByID(t, model, id).Hidden {
 			t.Errorf("%s shown", id)
 		}
@@ -765,4 +771,22 @@ func TestSettingsConfigDir(t *testing.T) {
 	if got := settingsConfigDir("settings.json"); !filepath.IsAbs(got) {
 		t.Errorf("relative: %q", got)
 	}
+}
+
+// TestSettingsWindowCursorScreenDetectionUnderAcrossDisplays checks upstream 2.0.5's
+// placement of the cursor screen detection toggle: first under Across Display Settings.
+func TestSettingsWindowCursorScreenDetectionUnderAcrossDisplays(t *testing.T) {
+	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true})
+	for _, tab := range model.Tabs {
+		for i, c := range tab.Controls {
+			if c.ID != "behavior.acrossDisplays" {
+				continue
+			}
+			if i+1 >= len(tab.Controls) || tab.Controls[i+1].ID != settingsIDUseCursorScreenDetection {
+				t.Fatalf("control after Across Display Settings = %+v", tab.Controls[i+1])
+			}
+			return
+		}
+	}
+	t.Fatal("no Across Display Settings section")
 }

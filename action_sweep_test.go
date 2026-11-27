@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Hand-computed from Rectangle commit 875182d. Upstream works in bottom-origin
+// Hand-computed from Rectangle commit adbc8a0. Upstream works in bottom-origin
 // coordinates; the expectations below are converted to this package's top-origin.
 
 func TestVerticalBandsMatchUpstreamFormulas(t *testing.T) {

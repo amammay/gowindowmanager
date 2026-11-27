@@ -40,6 +40,13 @@ type historyState struct {
 	// actionCount is how many times lastAction has run in a row on this window,
 	// as upstream's RectangleAction.count, which cooperative cleanup reads.
 	actionCount int
+	// cursorScreenFrame and cursorCommand are upstream 2.0.5 CursorScreenHistory for
+	// this window: the frame of the display under the cursor and the command pressed
+	// when cursor screen detection last chose the window's display. cursorScreenSet
+	// is false until the first such press.
+	cursorScreenFrame Rect
+	cursorCommand     string
+	cursorScreenSet   bool
 }
 
 // actionSession owns retained window identities and all history for one listener run.
@@ -723,7 +730,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	restoreByRepeat := s.repeatedMaximizeRestoresPrevious && (action == "maximize" || action == "almost-maximize") && repeated && state.preMaxValid
 	var ds []Display
 	primary := 0
-	if action != "restore" && !restoreByRepeat {
+	if action != "restore" && (!restoreByRepeat || s.cursorScreenSelectionApplies(d, ok)) {
 		ds, primary, err = s.displays()
 		if err != nil {
 			if idx < 0 {
@@ -738,6 +745,19 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 				state.window.Close()
 			}
 			return err
+		}
+		forget := s.selectCursorScreen(d, ok, action, idx, state, frame, ds, primary)
+		unchanged.cursorScreenFrame, unchanged.cursorCommand, unchanged.cursorScreenSet = state.cursorScreenFrame, state.cursorCommand, state.cursorScreenSet
+		if forget {
+			// A first press on the cursor's display is not a repeat of the window's last action.
+			forgetLastAction(state, baseCycleIndex)
+			forgetLastAction(&unchanged, baseCycleIndex)
+			coopLast = nil
+			repeated, restoreByRepeat = false, false
+		}
+		if restoreByRepeat {
+			// The displays were read only to choose the cursor's display.
+			ds, primary = nil, 0
 		}
 	}
 	stayedPut = s.targetsCurrentDisplay(d, frame, ds, primary)
@@ -1052,7 +1072,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			state.lastFrame = actual
 		}
 		if warningGeneration == s.sizeWarningGeneration {
-			s.postProcessSizeWarning(resizes, requested, actual, ds, primary)
+			s.postProcessSizeWarning(resizes, requested, actual, ds, primary, sizeWarningBundleID(w))
 		}
 	}
 	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
@@ -1118,7 +1138,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		achieved = constrainedWrite.Actual
 	}
 	if !animated && (applyErr == nil || constrainedWrite != nil) {
-		s.postProcessSizeWarning(resizes, requested, achieved, ds, primary)
+		s.postProcessSizeWarning(resizes, requested, achieved, ds, primary, sizeWarningBundleID(w))
 	}
 	if applyErr != nil {
 		var constrained *constrainedPlacementError
@@ -1207,7 +1227,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	}
 	s.applyCooperativeRecords(coop)
 	if !stayedPut {
-		s.warpCursorAfter(frame, target, ds, primary, keyboard)
+		s.warpCursorAfterFor(state, frame, target, ds, primary, keyboard)
 	}
 	return nil
 }

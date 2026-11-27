@@ -4,13 +4,13 @@
 
 ## Baseline and scope
 
-The reference is [Rectangle commit `875182d`](https://github.com/rxhanson/Rectangle/tree/875182d), MIT licensed. Its `Rectangle/WindowAction/WindowAction.swift` defines 143 entries in `WindowAction.active`. This CLI lists 143 names: 142 one-shot placements/actions and `restore`, which is available only during a running listener session. Aliases do not count as additional actions.
+The reference is [Rectangle commit `adbc8a0`](https://github.com/rxhanson/Rectangle/tree/adbc8a0), MIT licensed. Its `Rectangle/WindowAction/WindowAction.swift` defines 143 entries in `WindowAction.active`. This CLI lists 143 names: 142 one-shot placements/actions and `restore`, which is available only during a running listener session. Aliases do not count as additional actions.
 
 The map at [`docs/action-parity.tsv`](docs/action-parity.tsv) records every upstream action exactly once as `implemented`, `partial`, or `pending`. Reproduce the count and check its membership against both the pinned source and CLI catalogue:
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git /tmp/rectangle-upstream
-git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
+git -C /tmp/rectangle-upstream checkout adbc8a0560367a6c0a56b2e8ae6f39a24740ab14
 python3 scripts/check_action_parity.py /tmp/rectangle-upstream/Rectangle/WindowAction/WindowAction.swift
 ```
 
@@ -30,11 +30,11 @@ The TSV is the per-action snapshot, including the category/evidence link for eac
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git /tmp/rectangle-upstream
-git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
+git -C /tmp/rectangle-upstream checkout adbc8a0560367a6c0a56b2e8ae6f39a24740ab14
 python3 scripts/check_preference_inventory.py /tmp/rectangle-upstream/Rectangle/Config/Defaults.swift
 ```
 
-At the pinned commit the inventory covers 119 declared preferences: 93 supported, 20 partial and 6 unsupported (`lastVersion`, `installVersion`, `SUEnableAutomaticChecks` (see [#20](https://github.com/amammay/gowindowmanager/issues/20)), `altThirdCycle`, `notifiedOfProblemApps` and `internalTilingNotified`). The partial rows each name their difference in `docs/preference-inventory.tsv`: `subsequentExecutionMode` (the default is `none` here, `resize` upstream), `cycleSizesIsChanged` (no separate key), `alternateDefaultShortcuts` (the default preset is `go`, not Spectacle), `gapSize`, `moveFixedSizeToEdge`, `cyclingOverlapOffset`, `stackBadge`, `todoMode` (the toggle shortcut never writes the file), `cooperativeCornerResize` (runs only for keyboard shortcut and drag-to-snap placements), `newWindowAction`, `doubleClickTitleBar`, `doubleClickTitleBarRestore`, `doubleClickTitleBarIgnoredApps` and `doubleClickToolBarIgnoredApps` (title bar listener differences), `launchOnLogin` (plain binaries use a LaunchAgent), `wasWelcomeDisplayed` (the triggering launch needs a person to grant Accessibility), `experimentalWindowAnimations` (the mouse-down cancel), and `missionControlDragging`, `missionControlDraggingAllowedOffscreenDistance` and `missionControlDraggingDisallowedDuration`, whose active tap has not filtered a real drag. Each row's note ends with the reason it stays partial. Everything else, including the drag-snap, footprint geometry, Todo sidebar, mouse-lookup and animation-app preferences, is supported. `Config/Config.swift` declares no preferences itself; it serializes `Defaults.array` for import and export, which is tracked under [#18](https://github.com/amammay/gowindowmanager/issues/18).
+At the pinned commit the inventory covers 120 declared preferences: 93 supported, 21 partial and 6 unsupported (`lastVersion`, `installVersion`, `SUEnableAutomaticChecks` (see [#20](https://github.com/amammay/gowindowmanager/issues/20)), `altThirdCycle`, `notifiedOfProblemApps` and `internalTilingNotified`). The partial rows each name their difference in `docs/preference-inventory.tsv`: `subsequentExecutionMode` (the default is `none` here, `resize` upstream), `cycleSizesIsChanged` (no separate key), `alternateDefaultShortcuts` (the default preset is `go`, not Spectacle), `gapSize`, `moveFixedSizeToEdge`, `cyclingOverlapOffset`, `stackBadge`, `todoMode` (the toggle shortcut never writes the file), `cooperativeCornerResize` (runs only for keyboard shortcut and drag-to-snap placements), `newWindowAction`, `doubleClickTitleBar`, `doubleClickTitleBarRestore`, `doubleClickTitleBarIgnoredApps` and `doubleClickToolBarIgnoredApps` (title bar listener differences), `launchOnLogin` (plain binaries use a LaunchAgent), `wasWelcomeDisplayed` (the triggering launch needs a person to grant Accessibility), `experimentalWindowAnimations` (the mouse-down cancel), and `missionControlDragging`, `missionControlDraggingAllowedOffscreenDistance` and `missionControlDraggingDisallowedDuration`, whose active tap has not filtered a real drag. `verticalSixthsCycleTwelfths` is new in upstream 2.0.5 (5bf3a33) and stays partial until that calculation change is ported. Each row's note ends with the reason it stays partial. Everything else, including the drag-snap, footprint geometry, Todo sidebar, mouse-lookup and animation-app preferences, is supported. `Config/Config.swift` declares no preferences itself; it serializes `Defaults.array` for import and export, which is tracked under [#18](https://github.com/amammay/gowindowmanager/issues/18).
 
 ## Evidence and known limits
 

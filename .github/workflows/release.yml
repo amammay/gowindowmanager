@@ -39,7 +39,7 @@ jobs:
       - name: Check out pinned upstream Rectangle
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git "$RUNNER_TEMP/rectangle-upstream"
-          git -C "$RUNNER_TEMP/rectangle-upstream" checkout 875182d2690e4b8fdf485467b31a3233d630581f
+          git -C "$RUNNER_TEMP/rectangle-upstream" checkout adbc8a0560367a6c0a56b2e8ae6f39a24740ab14
       - name: Import signing certificate and notary profile
         if: ${{ env.RG_SIGN_IDENTITY != '' }}
         env:

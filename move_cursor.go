@@ -26,6 +26,16 @@ func cursorWarpPoint(before, after Rect, ds []Display, primary int, keyboard, mo
 // each display's Frame, and the reservation changes only the usable Visible
 // frame. The reserved area therefore never changes whether the cursor warps.
 func (s *actionSession) warpCursorAfter(before, after Rect, ds []Display, primary int, keyboard bool) {
+	s.warpCursorAfterFor(nil, before, after, ds, primary, keyboard)
+}
+
+// warpCursorAfterFor is warpCursorAfter for the window whose history is state,
+// which may be nil. With cursor screen detection on it ports upstream 2.0.5
+// ScreenSelector: a window that crossed onto the display already under the
+// cursor was sent there by the cursor, so moveCursorAcrossDisplays leaves the
+// cursor where it is; and a warp onto a display records that display for the
+// window, since Rectangle moving the cursor is not the user pointing elsewhere.
+func (s *actionSession) warpCursorAfterFor(state *historyState, before, after Rect, ds []Display, primary int, keyboard bool) {
 	if s.warpCursor == nil || (!(keyboard && s.moveCursor) && !s.moveCursorAcrossDisplays) {
 		return
 	}
@@ -36,7 +46,31 @@ func (s *actionSession) warpCursorAfter(before, after Rect, ds []Display, primar
 		}
 		ds, primary = applyScreenEdgeGaps(loaded, p, s.edgeGaps), p
 	}
-	if x, y, ok := cursorWarpPoint(before, after, ds, primary, keyboard, s.moveCursor, s.moveCursorAcrossDisplays); ok {
-		s.warpCursor(x, y)
+	across := s.moveCursorAcrossDisplays
+	if across && s.cursorOnDisplayOf(after, ds, primary) {
+		across = false
 	}
+	x, y, ok := cursorWarpPoint(before, after, ds, primary, keyboard, s.moveCursor, across)
+	if !ok {
+		return
+	}
+	s.warpCursor(x, y)
+	if state != nil && s.useCursorScreenDetection && len(ds) > 0 {
+		state.cursorScreenFrame = ds[BestDisplay(after, ds, primary)].Frame
+		state.cursorScreenSet = true
+	}
+}
+
+// cursorOnDisplayOf reports whether cursor screen detection is on and the cursor
+// is on the display frame lands on, as upstream's shouldMoveCursorAcrossDisplays.
+func (s *actionSession) cursorOnDisplayOf(frame Rect, ds []Display, primary int) bool {
+	if !s.useCursorScreenDetection || s.cursorLocation == nil || len(ds) == 0 {
+		return false
+	}
+	x, y, ok := s.cursorLocation()
+	if !ok {
+		return false
+	}
+	i, found := cursorDisplayIndex(x, y, ds)
+	return found && i == BestDisplay(frame, ds, primary)
 }

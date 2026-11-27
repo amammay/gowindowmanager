@@ -4,11 +4,11 @@ Use this list to cut a release candidate. Each step links to the document that h
 
 ## 1. Automated checks
 
-Check out the pinned upstream Rectangle commit `875182d` (see [PARITY.md](../PARITY.md#baseline-and-scope)), then run the release check from the repository root:
+Check out the pinned upstream Rectangle commit `adbc8a0` (see [PARITY.md](../PARITY.md#baseline-and-scope)), then run the release check from the repository root:
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/rxhanson/Rectangle.git /tmp/rectangle-upstream
-git -C /tmp/rectangle-upstream checkout 875182d2690e4b8fdf485467b31a3233d630581f
+git -C /tmp/rectangle-upstream checkout adbc8a0560367a6c0a56b2e8ae6f39a24740ab14
 scripts/release_check.sh --upstream /tmp/rectangle-upstream --out dist/release-check
 ```
 

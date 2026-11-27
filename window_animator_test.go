@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"os"
 	"testing"
 	"time"
 )
@@ -407,4 +408,20 @@ func TestWindowAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
 			positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
 	}
 	r.animator.Cancel()
+}
+
+// TestAnimatableWindowSkipsOwnProcess ports upstream 2.0.5 canAnimate (d3cded5): a
+// window of this process is placed immediately, never animated.
+func TestAnimatableWindowSkipsOwnProcess(t *testing.T) {
+	r := newAnimRig(Rect{100, 100, 200, 200}, true)
+	s := &actionSession{animator: r.animator, experimentalWindowAnimations: true}
+	other := r.window(7)
+	if _, ok := s.animatableWindow(other); !ok {
+		t.Fatal("another process's window is not animatable")
+	}
+	own := r.window(8)
+	own.pid = os.Getpid()
+	if _, ok := s.animatableWindow(own); ok {
+		t.Fatal("this process's window is animatable")
+	}
 }

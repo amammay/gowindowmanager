@@ -120,26 +120,33 @@ func TestCursorScreenDetectionGridUsesCursorDisplay(t *testing.T) {
 	}
 }
 
-func TestCursorScreenDetectionNextDisplayStartsFromCursorDisplay(t *testing.T) {
-	// The window overlaps A and the cursor is on B. With the setting on,
-	// next-display moves from B to C; with it off, from A to B.
+func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
+	// Upstream 2.0.5 testNextDisplayCountsFromWindowDisplay: the window overlaps A
+	// and the cursor is on B. Display actions count from the window's display, so
+	// next-display moves from A to B whether the setting is on or off.
 	window := Rect{100, 100, 300, 300}
-	on, onWindow := cursorTestSession(cursorThreeDisplays, window, true, fixedCursor(1500, 400), 1)
-	defer on.Close()
-	performCursorAction(t, on, "next-display")
-	if onWindow.frame.X < 2000 {
-		t.Fatalf("next-display with cursor on B = %+v; want a frame on C", onWindow.frame)
+	for _, enabled := range []bool{true, false} {
+		s, w := cursorTestSession(cursorThreeDisplays, window, enabled, fixedCursor(1500, 400), 1)
+		performCursorAction(t, s, "next-display")
+		s.Close()
+		if w.frame.X < 1000 || w.frame.X >= 2000 {
+			t.Fatalf("next-display (setting %v) with cursor on B = %+v; want a frame on B", enabled, w.frame)
+		}
 	}
-
-	off, offWindow := cursorTestSession(cursorThreeDisplays, window, false, fixedCursor(1500, 400), 1)
-	defer off.Close()
-	performCursorAction(t, off, "next-display")
-	if offWindow.frame.X < 1000 || offWindow.frame.X >= 2000 {
-		t.Fatalf("next-display with setting off = %+v; want a frame on B", offWindow.frame)
+	// A one-shot display action ignores the cursor too.
+	settings := DefaultSettings()
+	settings.UseCursorScreenDetection = true
+	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorThreeDisplays}
+	if err := performOneShotActionWithCursor("next-display", settings, b.open, b.displays, fixedCursor(1500, 400)); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.states["w"].frame; got.X < 1000 || got.X >= 2000 {
+		t.Fatalf("one-shot next-display with cursor on B = %+v; want a frame on B", got)
 	}
 }
 
-func TestCursorScreenDetectionAcrossMonitorRepeatStartsFromCursorDisplay(t *testing.T) {
+func TestCursorScreenDetectionPointingElsewhereIsNotARepeatAcrossMonitor(t *testing.T) {
+	// Upstream 2.0.5 testPointingAtAnotherDisplayIsNotARepeatWhenRepeatsCrossDisplays.
 	cursor := [2]float64{100, 400} // A first, then B
 	current := func() (float64, float64, bool) { return cursor[0], cursor[1], true }
 	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, current, 2)
@@ -152,12 +159,13 @@ func TestCursorScreenDetectionAcrossMonitorRepeatStartsFromCursorDisplay(t *test
 	}
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{500, 0, 500, 800}); w.frame != want {
-		t.Fatalf("repeated left-half with cursor on B = %+v; want A's right half %+v", w.frame, want)
+	// Treated as a repeat, this used to bounce the window to the right half of A.
+	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
+		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
 	}
 }
 
-func TestCursorScreenDetectionCycleMonitorRepeatStartsFromCursorDisplay(t *testing.T) {
+func TestCursorScreenDetectionPointingElsewhereIsNotARepeatCycleMonitor(t *testing.T) {
 	cursor := [2]float64{100, 400}
 	current := func() (float64, float64, bool) { return cursor[0], cursor[1], true }
 	s, w := cursorTestSession(cursorThreeDisplays, Rect{100, 100, 300, 300}, true, current, 2)
@@ -167,8 +175,145 @@ func TestCursorScreenDetectionCycleMonitorRepeatStartsFromCursorDisplay(t *testi
 	performCursorAction(t, s, "left-half")
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{2000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("cycle-monitor repeat with cursor on B = %+v; want C's left half %+v", w.frame, want)
+	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
+		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
+	}
+}
+
+func TestCursorScreenDetectionPointingElsewhereIsNotARepeatResize(t *testing.T) {
+	// Upstream 2.0.5 testPointingAtAnotherDisplayIsNotARepeatWhenRepeatsCycleSizes.
+	cursor := [2]float64{100, 400}
+	current := func() (float64, float64, bool) { return cursor[0], cursor[1], true }
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, current, 2)
+	defer s.Close()
+	s.subsequentExecutionMode = SubsequentResize
+
+	performCursorAction(t, s, "left-half")
+	cursor = [2]float64{1500, 400}
+	performCursorAction(t, s, "left-half")
+	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
+		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
+	}
+	if len(s.states) != 1 || s.states[0].actionCount != 1 {
+		t.Fatalf("states = %+v; want one window with count 1", s.states)
+	}
+}
+
+func TestCursorScreenDetectionRepeatWithoutMovingCursorCrossesDisplays(t *testing.T) {
+	// Upstream 2.0.5 testRepeatWithoutMovingCursorStillCrossesDisplays.
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, fixedCursor(100, 400), 3)
+	defer s.Close()
+	s.subsequentExecutionMode = SubsequentAcrossMonitor
+	performCursorAction(t, s, "left-half")
+	performCursorAction(t, s, "left-half")
+	if want := (Rect{1500, 0, 500, 800}); w.frame != want {
+		t.Fatalf("second left-half = %+v; want B's right half %+v", w.frame, want)
+	}
+	// The window has left the cursor's display, but the walk continues from where it is.
+	performCursorAction(t, s, "left-half")
+	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
+		t.Fatalf("third left-half = %+v; want B's left half %+v", w.frame, want)
+	}
+}
+
+func TestCursorScreenDetectionRepeatWithoutMovingCursorCyclesSizes(t *testing.T) {
+	// Upstream 2.0.5 testRepeatWithoutMovingCursorStillCyclesSizes.
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, fixedCursor(1500, 400), 2)
+	defer s.Close()
+	s.subsequentExecutionMode = SubsequentResize
+	performCursorAction(t, s, "left-half")
+	performCursorAction(t, s, "left-half")
+	if w.frame.X != 1000 || w.frame.Width == 500 {
+		t.Fatalf("repeated left-half = %+v; want a cycled size on B", w.frame)
+	}
+	if s.states[0].actionCount != 2 {
+		t.Fatalf("count = %d; want 2", s.states[0].actionCount)
+	}
+}
+
+func TestCursorScreenDetectionAnotherCommandAfterCyclingGoesToCursorDisplay(t *testing.T) {
+	// Upstream 2.0.5 testAnotherCommandAfterCyclingDisplaysGoesToCursorDisplay.
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, fixedCursor(100, 400), 3)
+	defer s.Close()
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	performCursorAction(t, s, "top-left")
+	performCursorAction(t, s, "top-left")
+	if w.frame.X < 1000 {
+		t.Fatalf("repeated top-left = %+v; want it cycled onto B", w.frame)
+	}
+	performCursorAction(t, s, "top-right")
+	if want := (Rect{500, 0, 500, 400}); w.frame != want {
+		t.Fatalf("top-right after cycling = %+v; want A's top right %+v", w.frame, want)
+	}
+}
+
+func TestCursorScreenDetectionRepeatedMaximizeOnAnotherDisplayMaximizes(t *testing.T) {
+	// Pointing at another display makes maximize a first press there, so it does not
+	// restore the frame the window had before the first maximize.
+	cursor := [2]float64{100, 400}
+	current := func() (float64, float64, bool) { return cursor[0], cursor[1], true }
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, current, 2)
+	defer s.Close()
+	s.repeatedMaximizeRestoresPrevious = true
+	performCursorAction(t, s, "maximize")
+	cursor = [2]float64{1500, 400}
+	performCursorAction(t, s, "maximize")
+	if want := (Rect{1000, 0, 1000, 800}); w.frame != want {
+		t.Fatalf("maximize with cursor on B = %+v; want B maximized %+v", w.frame, want)
+	}
+}
+
+func TestCursorScreenDetectionWarpSkippedOntoCursorDisplay(t *testing.T) {
+	// Upstream 2.0.5 testCursorStaysPutWhenWindowMovesToItsDisplay.
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, fixedCursor(1500, 400), 1)
+	defer s.Close()
+	s.moveCursorAcrossDisplays = true
+	warps := 0
+	s.warpCursor = func(x, y float64) bool { warps++; return true }
+	performCursorAction(t, s, "left-half")
+	if w.frame != (Rect{1000, 0, 500, 800}) {
+		t.Fatalf("left-half = %+v; want B's left half", w.frame)
+	}
+	if warps != 0 {
+		t.Fatalf("warps = %d; want 0 with the cursor already on B", warps)
+	}
+}
+
+func TestCursorScreenDetectionWarpedCursorCountsAsSameDisplay(t *testing.T) {
+	// Upstream 2.0.5 testCursorMovedAlongWithWindowStillCountsAsTheSameDisplay.
+	cursor := [2]float64{100, 400}
+	current := func() (float64, float64, bool) { return cursor[0], cursor[1], true }
+	s, w := cursorTestSession(cursorThreeDisplays, Rect{100, 100, 300, 300}, true, current, 3)
+	defer s.Close()
+	s.subsequentExecutionMode = SubsequentCycleMonitor
+	s.moveCursorAcrossDisplays = true
+	warps := 0
+	s.warpCursor = func(x, y float64) bool { warps++; cursor = [2]float64{x, y}; return true }
+	performCursorAction(t, s, "top-left")
+	performCursorAction(t, s, "top-left")
+	if warps != 1 || w.frame.X < 1000 || w.frame.X >= 2000 {
+		t.Fatalf("after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
+	}
+	if !s.states[0].cursorScreenSet || s.states[0].cursorScreenFrame != cursorThreeDisplays[1].Frame {
+		t.Fatalf("recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
+	}
+	// The cursor followed the window, so the next press still cycles on to C.
+	performCursorAction(t, s, "top-left")
+	if w.frame.X < 2000 {
+		t.Fatalf("third top-left = %+v; want it cycled onto C", w.frame)
+	}
+}
+
+func TestCursorScreenDetectionOffRecordsNothing(t *testing.T) {
+	// Upstream 2.0.5 testCursorDisplayIsIgnoredWhenSettingIsOff.
+	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, false, fixedCursor(1500, 400), 1)
+	defer s.Close()
+	performCursorAction(t, s, "left-half")
+	if w.frame != (Rect{0, 0, 500, 800}) {
+		t.Fatalf("left-half = %+v; want A's left half", w.frame)
+	}
+	if s.states[0].cursorScreenSet {
+		t.Fatal("cursor display recorded with the setting off")
 	}
 }
 
