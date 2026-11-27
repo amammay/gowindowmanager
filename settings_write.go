@@ -292,11 +292,16 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 
 // WriteSettingsFile atomically replaces path with the encoded settings. The
 // encoding is validated before the filesystem is touched. An existing file keeps
-// its permission bits; a new file is created with 0o600.
+// its permission bits; a new file is created with 0o600. When path is a symbolic
+// link, the file it leads to is replaced and the link is left in place.
 func WriteSettingsFile(path string, settings SettingsSnapshot) error {
 	data, err := EncodeSettings(settings)
 	if err != nil {
 		return err
+	}
+	path, err = settingsWriteTarget(path)
+	if err != nil {
+		return fmt.Errorf("write settings: %w", err)
 	}
 	mode := fs.FileMode(0o600)
 	if info, err := os.Stat(path); err == nil {
@@ -335,6 +340,41 @@ func WriteSettingsFile(path string, settings SettingsSnapshot) error {
 	committed = true
 	syncSettingsDir(dir)
 	return nil
+}
+
+// maxSettingsLinks bounds the symbolic links followed to a settings file.
+const maxSettingsLinks = 40
+
+// settingsWriteTarget returns the file that a write to path must replace: path
+// itself, or the end of its chain of symbolic links, which need not exist yet.
+// Renaming over the link would detach a configuration kept elsewhere.
+func settingsWriteTarget(path string) (string, error) {
+	for range maxSettingsLinks {
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return path, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			return path, nil
+		}
+		next, err := os.Readlink(path)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(next) {
+			// A relative link starts at the directory that really holds it.
+			dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+			if err != nil {
+				return "", err
+			}
+			next = filepath.Join(dir, next)
+		}
+		path = next
+	}
+	return "", fmt.Errorf("%s: too many levels of symbolic links", path)
 }
 
 // editSettingsFile loads the settings file at path, applies edit to the loaded

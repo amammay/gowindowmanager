@@ -591,9 +591,11 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 		upstream := member
 		label := "shortcuts." + member
 		if field, isApp := rectangleAppShortcutFields[upstream]; isApp {
-			if chord, note := importRectangleAppShortcut(label, objects[member], allowAnyShortcut); note != nil {
+			chord, note := importRectangleAppShortcut(label, objects[member], allowAnyShortcut)
+			if note != nil {
 				notes = append(notes, *note)
-			} else if chord != nil {
+			}
+			if chord != nil {
 				chord.field = field
 				appShortcuts[upstream] = chord
 			}
@@ -628,7 +630,7 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 		}
 		mods, unknown := rectangleModifiers(flags)
 		if unknown != 0 {
-			notes = append(notes, ImportNote{importNoteWarning, label, fmt.Sprintf("ignored modifier flag bits 0x%x; this project supports only Shift, Control, Option and Command", unknown)})
+			notes = append(notes, ignoredModifierNote(label, unknown))
 		}
 		if len(mods) == 0 {
 			if !allowAnyShortcut && !isMouseButtonKey(keyName) {
@@ -950,9 +952,16 @@ var rectangleShortcutAliases = func() map[string]string {
 	return m
 }()
 
+// ignoredModifierNote warns that a shortcut carries modifier flag bits that are
+// not imported.
+func ignoredModifierNote(label string, unknown uint64) ImportNote {
+	return ImportNote{importNoteWarning, label, fmt.Sprintf("ignored modifier flag bits 0x%x; this project supports only Shift, Control, Option and Command", unknown)}
+}
+
 // importRectangleAppShortcut decodes one Todo or stack badge shortcut. It
-// returns a chord to import, or a note when it is skipped. An unbound shortcut
-// (negative keyCode) returns neither, so the default applies.
+// returns a chord to import, with a warning when modifier bits were ignored, or
+// only a note when it is skipped. An unbound shortcut (negative keyCode)
+// returns neither, so the default applies.
 func importRectangleAppShortcut(label string, raw json.RawMessage, allowAnyShortcut bool) (*rectangleChord, *ImportNote) {
 	keyCode, flags, err := decodeRectangleShortcut(raw)
 	if err != nil {
@@ -965,12 +974,17 @@ func importRectangleAppShortcut(label string, raw json.RawMessage, allowAnyShort
 	if !ok {
 		return nil, &ImportNote{importNoteSkipped, label, fmt.Sprintf("not imported: keyCode %d has no key name in this project", keyCode)}
 	}
-	mods, _ := rectangleModifiers(flags)
+	mods, unknown := rectangleModifiers(flags)
 	if len(mods) == 0 && !allowAnyShortcut && !isMouseButtonKey(keyName) {
 		return nil, &ImportNote{importNoteSkipped, label, "not imported: shortcut has no Shift, Control, Option or Command modifier"}
 	}
 	if mods == nil {
 		mods = []string{}
 	}
-	return &rectangleChord{key: strings.Join(mods, "+") + "+" + keyName, keyName: keyName, mods: mods}, nil
+	var note *ImportNote
+	if unknown != 0 {
+		warning := ignoredModifierNote(label, unknown)
+		note = &warning
+	}
+	return &rectangleChord{key: strings.Join(mods, "+") + "+" + keyName, keyName: keyName, mods: mods}, note
 }
