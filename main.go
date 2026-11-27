@@ -15,23 +15,46 @@ import (
 const usage = `rectanglego <action>
 
 Place the frontmost application's focused window using a static layout action.
-  actions    List the supported actions
+  actions    List the supported actions (restore works only inside a running listener)
   version    Print the version of this build (also --version)
   diagnostics export [--since 1h|RFC3339] [--source S] [--outcome O]  Print retained diagnostic records as JSON Lines
-  listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item
-  login-item install [--config file.json] [--menu-bar]  Write the per-user LaunchAgent that runs listen at login (the options are for install only)
-  login-item remove|status  Delete the LaunchAgent, or print whether it is installed (read-only for status)
+  listen [--config file.json] [--menu-bar]  Register global shortcuts and wait in the foreground; --menu-bar adds a menu bar status item. A second listen asks the running one to open its menu or settings
+  login-item install [--config file.json] [--menu-bar]  Start the listener at login: register the app bundle with SMAppService, or write a per-user LaunchAgent for a plain binary (the options apply to the LaunchAgent only)
+  login-item remove|status  Disable the login item, or print whether it is installed (status is read-only)
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
-  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history), or apply a rectangle://execute-task?name=ignore-app|unignore-app&app-bundle-id=<id> URL to the disabledApps list in --config (the frontmost app when app-bundle-id is omitted; send SIGHUP to a running listener to apply)
+  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history), or apply a rectangle://execute-task?name=ignore-app|unignore-app&app-bundle-id=<id> URL to the disabledApps list in --config, which it requires (the frontmost app when app-bundle-id is omitted; send SIGHUP to a running listener to apply). rectanglego:// URLs work the same way
+  help       Print this text (also -h, --help, and <command> --help)
 
 Default shortcuts (Control+Option): Left, Right, Return.
 Use kebab-case action names such as left-half, top-left-third, or next-display.
+Exit status: 0 success, 2 failure or invalid arguments, 3 action skipped, 4 Accessibility not granted, 5 window constrained.
 `
 
+// isHelpArgument reports whether arg asks for the usage text.
+func isHelpArgument(arg string) bool { return arg == "-h" || arg == "--help" }
+
+// isCommandHelp reports whether args ask for help on a known command: a final -h
+// or --help that is not the value of an option. Nothing else of the command runs.
+func isCommandHelp(args []string) bool {
+	if len(args) < 2 || !isHelpArgument(args[len(args)-1]) {
+		return false
+	}
+	switch args[len(args)-2] {
+	case "--config", "--since", "--source", "--outcome":
+		return false
+	}
+	switch args[0] {
+	case "actions", versionCommand, diagnosticsCommand, "listen", loginItemCommand,
+		importRectangleConfigCommand, exportRectangleConfigCommand, openURLCommand, "restore":
+		return true
+	}
+	return IsAction(args[0])
+}
+
 func parseCommand(args []string) (string, string, bool, error) {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) == 0 || isHelpArgument(args[0]) || args[0] == "help" || isCommandHelp(args) {
 		return "", "", true, nil
 	}
 	if len(args) == 1 && (args[0] == versionCommand || args[0] == "--version") {
