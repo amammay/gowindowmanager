@@ -312,6 +312,44 @@ One leak remains in every run and is not this repository's code: **one 48-byte `
 | 2026-11-27 | `2db029c` + soak test and fixes (uncommitted) / 27.2.1 (26B131) | 300 iterations per path and round under `leaks`: PASS, **1 leak for 48 bytes** (the Go runtime's `xpc_date_t`). 1,164,790 nodes for 138,596 KB live at exit. With `MallocStackLogging`, resident memory after rounds 1 to 4 was 459.8, 464.6, 465.8 and 467.2 MB and the footprint was 356.4, 280.5, 281.5 and 282.9 MB. Focus moved to other applications during the run (logged), and this process never became frontmost or active. |
 | 2026-11-27 | `2db029c` + soak test and fixes (uncommitted) / 27.2.1 (26B131) | 300 iterations per path and round, without `MallocStackLogging`: PASS. Resident memory after rounds 1 to 4 was 355.8, 361.2, 362.9 and 364.5 MB (growth of 5.4, 1.7 and 1.6 MB per round of 3,000 calls, slowing down; resident memory also counts shared framework pages as they are touched), and the physical footprint was 210.1, 190.0, 184.9 and 183.9 MB, so the footprint did not grow. Each round took about 62 s, most of it the settings window. |
 
+## Idle listener cost
+
+An idle `listen --menu-bar` should cost almost nothing. The listener loop waits up to 100 ms for a shortcut and then runs every source's `Poll`, so a poll that makes a native call on every pass costs 10 calls a second. The list below shows what each poll does while idle.
+- `stackBadge`, the new-window action, the title bar, the green button, the mouse buttons, drag snapping and the window animator each return at once while their feature is off. The animator shortens the wait only during a motion.
+- The menu bar sync and the relaunch and reload checks are Go-only.
+- The workspace activation observer is notification-driven, with one Accessibility read a second as its fallback.
+- The Enhanced UI activation policy reads the frontmost application only for 250 ms after the observer reports a change.
+- The trust monitor samples `AXIsProcessTrusted` once a second; upstream does not sample it at all once it runs.
+- The Todo display poll samples the layout every 250 ms, but only while Todo mode is on with a Todo application set.
+
+`enhanced_ui_test.go`, `todo_display_reflow_test.go`, `app_activation_test.go` and `accessibility_monitor_test.go` prove with fakes that these polls make no native call while their feature is off or nothing happens.
+
+The procedure below measures a listener that cannot move a window. It uses a temporary `HOME`, a config whose only shortcut is Control+Option+Shift+Command+F20 (which is never pressed), drag snapping off, and no `newWindowAction`, Todo or cooperative settings. The listener idles for 10 s, then `top` samples it over 60 s. `IDLEW` is idle wakeups and `CSW` is context switches, both over the interval, and `ps` gives the CPU time used. `powermetrics` needs root and was not used.
+
+```sh
+tmp=$(mktemp -d)
+mkdir "$tmp/home"
+cat > "$tmp/idle.json" <<'EOF'
+{"version":1,"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"center"}],"windowSnapping":false}
+EOF
+HOME="$tmp/home" ./rectanglego listen --menu-bar --config "$tmp/idle.json" & pid=$!
+sleep 10; ps -o cputime= -p $pid
+top -l 2 -s 60 -pid $pid -stats pid,cpu,idlew,power,csw | tail -1
+ps -o cputime= -p $pid
+kill -INT $pid; rm -rf "$tmp"
+```
+
+### Results
+
+All rows were measured on one display, with the user's own applications running. Each row is one 60 s interval, and the two builds were run alternately.
+
+| Date | Commit / macOS build | CPU time in 60 s | Idle wakeups | Context switches |
+| --- | --- | --- | --- | --- |
+| 2026-11-27 | `f8c485f` (before) / 27.2.1 (26B131) | 0.47 s, 0.24 s, 0.25 s (0.4 to 0.8%) | 1425, 0, 3 | 51,903, 52,869, 53,330 (about 880 a second) |
+| 2026-11-27 | `f8c485f` + idle polls gated (after) / 27.2.1 (26B131) | 0.10 s, 0.10 s (0.17%) | 1, 0 | 13,013, 15,818 (about 240 a second) |
+
+The first run of the before build was taken with other activity on the machine, and its numbers are higher than its two later runs. Ablation builds were also measured over 30 s from the same commit, on scratch builds that were not committed. The full poll had 30,691 context switches. Without the Enhanced UI poll it had 15,401, about half the idle cost: that poll made 10 Accessibility focused-application reads a second. Also without the trust and Todo display polls it had 9,072. With no poll at all it had 5,460, and so did a loop that waited 1 s instead of 100 ms. The loop's own wake costs little, and what remains is the 1 s activation fallback read, the 1 s trust sample, and the runtime's and AppKit's own threads.
+
 ## Confirmed automated coverage
 
 The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 is recorded above from the automated suite's 2026-11-20 run; AX-02 through AX-04 and HK-01 remain pending until their live outcomes are recorded above, and passing fake checks must not be copied into the native result fields.

@@ -50,6 +50,9 @@ type frontAppTracker struct {
 	current  appIdentity
 	lastRead appIdentity
 	nextRead time.Time
+	// activations counts the activations applied and the fallback reads that
+	// changed the application. Activations returns it.
+	activations uint64
 }
 
 func (t *frontAppTracker) clock() time.Time {
@@ -91,6 +94,7 @@ func (t *frontAppTracker) Poll() {
 		if got := t.readNow(); got != t.lastRead {
 			t.lastRead = got
 			t.current = got
+			t.activations++
 		}
 	}
 	if activated, ok := t.native.Take(); ok {
@@ -98,8 +102,15 @@ func (t *frontAppTracker) Poll() {
 			activated = appIdentity{}
 		}
 		t.current = activated
+		t.activations++
 	}
 }
+
+// Activations returns a count that grows with each activation Poll applied, and
+// with each fallback read that changed the application, the same application
+// activated again included. A consumer that compares it with the count it last saw
+// learns that the frontmost application may have changed, without a native call.
+func (t *frontAppTracker) Activations() uint64 { return t.activations }
 
 // Current returns the frontmost application as of the last Poll. It makes no
 // native call.

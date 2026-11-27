@@ -139,17 +139,33 @@ type enhancedUIActivationNative interface {
 
 // enhancedUIActivation turns Enhanced UI off for an application shortly after it
 // becomes frontmost, when the mode asks for that. The listener calls Poll each
-// loop, in place of upstream's activation notification. Upstream writes to the
-// activated application when it still has the same process and bundle identifier;
-// here the write also needs that application to still be frontmost.
+// loop. Upstream applies the policy from its activation notification and writes to
+// the activated application when it still has the same process and bundle
+// identifier; here the write also needs that application to still be frontmost.
+//
+// With activations set, the frontmost application is read only after the count it
+// returns changes (frontAppTracker.Activations), and for enhancedUIActivationReads
+// after that, since the Accessibility answer can trail the notification. An idle
+// listener then makes no native call here. Without it, every Poll reads.
 type enhancedUIActivation struct {
-	native  enhancedUIActivationNative
-	mode    func() enhancedUIMode
-	now     func() time.Time
-	logf    func(format string, args ...any)
-	last    int
-	pending *enhancedUIPendingWrite
+	native      enhancedUIActivationNative
+	mode        func() enhancedUIMode
+	now         func() time.Time
+	logf        func(format string, args ...any)
+	activations func() uint64
+	last        int
+	pending     *enhancedUIPendingWrite
+	// primed is set once a read was made in an active mode, seen is the activation
+	// count at the latest change, and readUntil ends the reads that follow it.
+	primed    bool
+	seen      uint64
+	readUntil time.Time
 }
+
+// enhancedUIActivationReads is how long after an activation the frontmost
+// application is still read on every pass, for an Accessibility answer that names
+// the previous application at first.
+const enhancedUIActivationReads = 250 * time.Millisecond
 
 type enhancedUIPendingWrite struct {
 	processID int
@@ -166,14 +182,22 @@ func newEnhancedUIActivation(native enhancedUIActivationNative, logf func(format
 func (c *enhancedUIActivation) Poll() {
 	m := c.mode()
 	if m != enhancedUIFrontmostDisable && m != enhancedUIAutomatic {
-		c.last, c.pending = 0, nil
+		c.last, c.pending, c.primed = 0, nil, false
 		return
+	}
+	now := c.now()
+	if c.activations != nil {
+		if count := c.activations(); !c.primed || count != c.seen {
+			c.primed, c.seen = true, count
+			c.readUntil = now.Add(enhancedUIActivationReads)
+		} else if c.pending == nil && !now.Before(c.readUntil) {
+			return
+		}
 	}
 	pid, bundleID, ok := c.native.FrontmostProcess()
 	if !ok {
 		return
 	}
-	now := c.now()
 	if p := c.pending; p != nil && !now.Before(p.due) {
 		c.pending = nil
 		if pid == p.processID && bundleID == p.bundleID {

@@ -269,3 +269,34 @@ func TestActivationPausesDragSnapping(t *testing.T) {
 		t.Fatal("still paused after an allowed application was activated")
 	}
 }
+
+// Activations grows with every applied activation, the same application again
+// included, and with a fallback read that changed the application. A read that
+// changes nothing leaves it alone.
+func TestFrontAppTrackerCountsActivations(t *testing.T) {
+	rig := newActivationRig(nil)
+	if got := rig.tracker.Activations(); got != 0 {
+		t.Fatalf("Activations after Start = %d", got)
+	}
+	rig.tracker.Poll()
+	rig.later()
+	if got := rig.tracker.Activations(); got != 0 {
+		t.Fatalf("Activations after idle passes = %d; want 0", got)
+	}
+	rig.native.activate(toggleDisabledApp)
+	rig.tracker.Poll()
+	rig.native.activate(toggleDisabledApp)
+	rig.tracker.Poll()
+	if got := rig.tracker.Activations(); got != 2 {
+		t.Fatalf("Activations after two activations = %d; want 2", got)
+	}
+	rig.front.bundleID = toggleOtherDisabled
+	rig.later()
+	if got := rig.tracker.Activations(); got != 3 {
+		t.Fatalf("Activations after a fallback read found a change = %d; want 3", got)
+	}
+	rig.later()
+	if got := rig.tracker.Activations(); got != 3 {
+		t.Fatalf("Activations after an unchanged read = %d; want 3", got)
+	}
+}

@@ -2,6 +2,13 @@ package main
 
 import "time"
 
+// accessibilityMonitorInterval is the spacing of the running listener's trust
+// samples. Upstream polls AXIsProcessTrusted every 300 ms only while it waits for
+// access at launch (accessibilityPollInterval here) and not at all once it runs, so
+// the running check is spaced out to keep an idle listener cheap. A revocation is
+// still reported within about a second.
+const accessibilityMonitorInterval = time.Second
+
 // accessibilityMonitor watches Accessibility trust while the listener runs, as the
 // onboarding wait does at startup (upstream polls AXIsProcessTrusted every 300 ms).
 // Trust can be revoked or re-granted at any time in System Settings. The monitor
@@ -32,7 +39,7 @@ func (m *accessibilityMonitor) Poll() {
 	}
 	interval := m.interval
 	if interval <= 0 {
-		interval = accessibilityPollInterval
+		interval = accessibilityMonitorInterval
 	}
 	m.next = now.Add(interval)
 	trusted := m.trusted()
