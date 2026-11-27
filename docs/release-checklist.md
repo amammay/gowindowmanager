@@ -38,6 +38,24 @@ The separate opt-in tests for the settings window recorders, the welcome window 
 - Signing: without credentials the bundle is signed ad hoc (`codesign --sign -`). Developer ID signing and notarization are implemented in `scripts/package_release.sh` and switch on by environment variable (see [Release packaging](#release-packaging)); an update channel is not implemented. Both are tracked in [issue #20](https://github.com/amammay/gowindowmanager/issues/20). Signing credentials stay outside source control; never commit them or put them in workflow files.
 - The manual [app bundle workflow](../.github/workflows/app-bundle.yml) (`workflow_dispatch`) builds, lints the plist, checks architectures and the signature and uploads a zipped bundle. The full pipeline is [release.yml](../.github/workflows/release.yml).
 
+### Inspect the built bundle
+
+The release check builds the bundle in a temporary directory and deletes it. To look at one, build it again with ad hoc signing and run these read-only commands. Do not `open` the app, run `listen` from it, and do not run its binary without arguments, which inside a bundle starts `listen --menu-bar`: a running listener registers global shortcuts and can change the login item.
+
+```sh
+scripts/build_app.sh --arch universal --adhoc-sign --out dist/inspect
+app=dist/inspect/RectangleGo.app
+plutil -lint "$app/Contents/Info.plist"
+codesign --verify --deep --strict --verbose=2 "$app"
+codesign -dv "$app"                                  # Signature=adhoc, flags include runtime
+lipo -info "$app/Contents/MacOS/rectanglego"         # x86_64 and arm64
+find "$app" -type f
+"$app/Contents/MacOS/rectanglego" version
+"$app/Contents/MacOS/rectanglego" --help
+```
+
+The bundle holds five files: `Info.plist`, `_CodeSignature/CodeResources`, the binary, `Resources/LICENSE` and `Resources/THIRD_PARTY_NOTICES.md`. It has no `.lproj` directories or loose UI assets on purpose. Translations are compiled in from `localizations_gen.go` (regenerate it with `python3 scripts/gen_localizations.py <upstream>/Rectangle/Localizable.xcstrings` and expect no diff), the menu images are embedded with `go:embed`, and the settings window is built in code. An untagged build has plist version `0.0.0` and reports the commit hash. These commands run only the host's slice; running the other one needs a matching Mac, or Rosetta for `x86_64` on Apple silicon.
+
 ## Release packaging
 
 Version: the single source of truth is the git tag `vX.Y.Z` (no VERSION file to drift from the tag). `build_app.sh` injects it into the binary (`rectanglego version`) and `CFBundleShortVersionString`/`CFBundleVersion`. Untagged builds report `git describe` (for example `1.2.0-3-gabc1234`) and use its numeric part in the plist.
