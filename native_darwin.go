@@ -2196,3 +2196,26 @@ func takeStatusMenuProbe() (statusMenuProbe, bool) {
 		ButtonBounds: rectFromNative(p.buttonBounds), MenuBounds: rectFromNative(p.menuBounds),
 	}, ok
 }
+
+// statusMenuPresentForTest applies the presentation to the started status menu, or to
+// its first submenu when root is false, with the opening state given rather than read
+// through Accessibility, and clears it as the menu's closing does. It returns the
+// number of root items applied, or -1 when there is no such menu. It is a test hook
+// for the opt-in RECTANGLEGO_NATIVE_SOAK check.
+func statusMenuPresentForTest(root bool, in menuOpenInput) int {
+	bundleID := C.CString(in.BundleID)
+	defer C.free(unsafe.Pointer(bundleID))
+	appName := C.CString(in.AppName)
+	defer C.free(unsafe.Pointer(appName))
+	return int(C.rg_status_test_present(C.bool(root), C.bool(in.Focused), C.uint32_t(in.FocusedWindowID), bundleID, C.bool(in.BundleIDAvailable), appName))
+}
+
+// processMemory reads this process's resident size and physical footprint in bytes.
+// It is a test hook for the opt-in RECTANGLEGO_NATIVE_SOAK check.
+func processMemory() (resident, footprint uint64, ok bool) {
+	var r, f C.uint64_t
+	if C.rg_test_memory(&r, &f) != 0 {
+		return 0, 0, false
+	}
+	return uint64(r), uint64(f), true
+}

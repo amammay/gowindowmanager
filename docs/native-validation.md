@@ -258,6 +258,60 @@ The status button's own window is not in the window list under the test's pid on
 | --- | --- | --- |
 | 2026-11-25 | `92d8014` + relaunch test (uncommitted) / 27.2.1 (26B131) | PASS. The menu tracked with 29 shown items, one menu window under the status button at 1888,0 36x30, and the process stayed inactive; the hidden icon was removed again after the click; the settings window opened as the one normal-level window, 492x696, in both icon states. |
 
+## Native memory soak
+
+`TestNativeSoak` repeats the native paths that need no other application's window, so that a leak in the manually reference-counted `native_darwin.m` shows up under the macOS `leaks` tool and as memory growth. It is opt-in and is not run by CI. Each of these paths runs 300 times per round, for four rounds:
+
+| Path | What one iteration does |
+| --- | --- |
+| StatusMenu | `SetMenu` with the full menu (with and without all actions and additional sizes), the unauthorized menu, or titles and key equivalents that are not valid UTF-8; then `presentMenu` applied to the root menu and to a submenu, as their opening does, and the closing's clear. A test hook (`rg_status_test_present`) passes the focused window and frontmost application in, instead of reading another process through Accessibility, and nothing is shown. |
+| StatusItemRestart | `Stop` and `Start` of this process's status item, and a new menu. |
+| SettingsWindow | `Show` ordered behind the other windows without activation (the recorder test's quiet mode), `Update` in place with changed settings, a full tab rebuild every tenth iteration (the model without a config file adds the notice), two queued changes taken with `Take` (one not valid UTF-8), and `Close` every tenth iteration. |
+| Footprint | `Show` without the fade, flat and blurred, dark and light, sometimes twice; `Hide`; `Close` and re-creation every tenth iteration. |
+| SizeWarning | `Show` with the localized title or text that is not valid UTF-8, then `Hide`. |
+| StackBadge | `Show` with one to five rows of this process (a title that is not valid UTF-8 every sixth), `Select`, drain `Take`, `Hide`. |
+| Text | `localizedStandardCompare` with valid and invalid UTF-8, and `preferredLanguages`. |
+| Displays | `displays`, `dockInfo`, `screensHaveSeparateSpaces`, `cursorLocation`, the Reduce Motion and footprint accessibility reads. |
+| WindowList | `CGWindowListCopyWindowInfo` reads: `listWindowRecords`, `visibleSpaceRecords`, `ownOnscreenWindows` and `windowServerFrame` of this process's footprint. All read-only. |
+| OwnAccessibility | Accessibility reads of this process only: its windows (each handle closed), bundle identifier, launch time and a stack badge title. |
+
+Every window that appears is this process's own: the status item, the settings window (ordered back, never key), and the non-activating panels. No other process's window is read through Accessibility, moved, raised or activated; no input is posted; no setting, configuration file or login item is written. After every path the test fails when this process is frontmost or active, or still lists an on-screen window. The soak takes about six minutes, and the user may move focus meanwhile, so a frontmost pid that changes to another application is logged rather than failed. It also fails when the physical footprint grows by more than 8 MB from the end of round 1, by which time AppKit's caches are warm, to the end of round 4.
+
+Run it with a temporary `HOME`, from the terminal that has Accessibility access (the frontmost read uses it), first under `leaks`:
+
+```sh
+go test -c -o /tmp/soak.test .
+mkdir -p /tmp/soak-home
+HOME=/tmp/soak-home RECTANGLEGO_NATIVE_SOAK=1 MallocStackLogging=1 leaks --atExit -- /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
+```
+
+and then without `MallocStackLogging`, whose stack records count toward the footprint, for the memory numbers:
+
+```sh
+HOME=/tmp/soak-home RECTANGLEGO_NATIVE_SOAK=1 /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
+```
+
+`RECTANGLEGO_NATIVE_SOAK_ITERATIONS=N` changes the iterations per path and round, `RECTANGLEGO_NATIVE_SOAK_PATHS=SettingsWindow,Footprint` runs a subset, and `RECTANGLEGO_NATIVE_SOAK_HOLD=30s` keeps the process alive at the end so `heap <pid>` or `vmmap <pid>` can inspect it. `leaks` exits 1 when it reports any leak, including the noise below.
+
+### Findings
+
+- **Fixed: Accessibility values leaked on a failed read.** The first run under `leaks` reported eight `AXUIElement` root leaks allocated in `copyFocusedApplication` under `rg_frontmost_pid`, one for each frontmost read that failed while focus was moving between applications. `AXUIElementCopyAttributeValue` can write a retained value and still return an error, and the shared `readValue` helper returned false without releasing it. It now releases the value and clears it on any failure. All 29 callers of `readValue` benefit, including the listener's focused-window and frontmost reads. After the fix, a run that again had a failed frontmost read reported no `AXUIElement` leak.
+- **Fixed: the size notice's content view was over-retained.** `sizeWarningCreate` never released the `NSVisualEffectView` it set as the panel's content view, and the fallback `NSImage` used when the symbol is missing was never released. Both are created once per process, so `leaks` does not report them (the panel still references them), but they would outlive a released panel.
+- **Bounded, not a leak: the settings window's first build.** The first `Show` adds about 170 MB of resident memory and 1.1 million live malloc nodes, most of them SwiftUI and AttributeGraph objects and `NSKeyValueDependency` records that AppKit creates for the toolbar-style `NSTabViewController` on this macOS. `heap` shows the same totals after 1 build (118 MB, 41,025 `NSKeyValueDependency`) and after 24 rebuilds and 240 in-place updates (120 MB, 41,036), and the same 146 `RGSettingsRecorder` objects, so rebuilds release their old views. Rounds 2 to 4 of the path add under 1 MB each.
+- **Transient: the size notice.** 300 shows and hides add about 5 MB of resident memory within a round (AppKit's ordering animation and the pending three-second dismissals). The next path returns to the same level, and the level is the same from round to round.
+
+### System-framework noise
+
+One leak remains in every run and is not this repository's code: **one 48-byte `xpc_date_t`** allocated by `xpc_date_create_from_current` under `runtime.osinit_hack_trampoline`, the Go runtime's start-up workaround on macOS. It happens once per process, before any test code runs.
+
+### Results
+
+| Date | Commit / macOS build | Result |
+| --- | --- | --- |
+| 2026-11-27 | `2db029c` + soak test (uncommitted, before the fixes) / 27.2.1 (26B131) | 100 iterations per path and round under `leaks`: 9 leaks for 560 bytes, the eight `AXUIElement` leaks from `rg_frontmost_pid` and the Go runtime's `xpc_date_t`. |
+| 2026-11-27 | `2db029c` + soak test and fixes (uncommitted) / 27.2.1 (26B131) | 300 iterations per path and round under `leaks`: PASS, **1 leak for 48 bytes** (the Go runtime's `xpc_date_t`). 1,164,790 nodes for 138,596 KB live at exit. With `MallocStackLogging`, resident memory after rounds 1 to 4 was 459.8, 464.6, 465.8 and 467.2 MB and the footprint was 356.4, 280.5, 281.5 and 282.9 MB. Focus moved to other applications during the run (logged), and this process never became frontmost or active. |
+| 2026-11-27 | `2db029c` + soak test and fixes (uncommitted) / 27.2.1 (26B131) | 300 iterations per path and round, without `MallocStackLogging`: PASS. Resident memory after rounds 1 to 4 was 355.8, 361.2, 362.9 and 364.5 MB (growth of 5.4, 1.7 and 1.6 MB per round of 3,000 calls, slowing down; resident memory also counts shared framework pages as they are touched), and the physical footprint was 210.1, 190.0, 184.9 and 183.9 MB, so the footprint did not grow. Each round took about 62 s, most of it the settings window. |
+
 ## Confirmed automated coverage
 
 The fake-backend suite covers constrained and failed writes, successful-history advancement, bounded identity tracking, and cleanup on failures (`history_failure_test.go`, `history_test.go`). Listener and shortcut tests use fakes and verify startup/registration error routing. CI confirms these deterministic code paths only. AX-01 is recorded above from the automated suite's 2026-11-20 run; AX-02 through AX-04 and HK-01 remain pending until their live outcomes are recorded above, and passing fake checks must not be copied into the native result fields.
