@@ -128,6 +128,9 @@ type menuBarController struct {
 	reload func() error
 	// quit ends the listener.
 	quit func()
+	// openAccessibility opens the Accessibility pane of System Settings for the
+	// unauthorized menu's Authorize item. Nil disables the item's effect.
+	openAccessibility func() error
 	// loginItem enables and disables the login item for Launch at Login (the
 	// LaunchAgent, or SMAppService in the app bundle). Nil when the home directory
 	// is unknown, which disables the item's effect.
@@ -475,6 +478,16 @@ func (c *menuBarController) handle(click menuBarClick) error {
 	case menuTagQuit:
 		if c.quit != nil {
 			c.quit()
+		}
+	case menuTagAuthorize:
+		// Access can be revoked while the listener runs; the item then opens
+		// System Settings, as it does during the startup wait. A failure is logged
+		// and does not end the listener.
+		if c.openAccessibility == nil {
+			return nil
+		}
+		if err := c.openAccessibility(); err != nil {
+			c.log("menu bar: could not open System Settings: %v", err)
 		}
 	default:
 		if action, ok := windowMenuActionForTag(click.Tag); ok {
