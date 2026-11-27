@@ -349,28 +349,33 @@ const maxSettingsLinks = 40
 // itself, or the end of its chain of symbolic links, which need not exist yet.
 // Renaming over the link would detach a configuration kept elsewhere.
 func settingsWriteTarget(path string) (string, error) {
-	for range maxSettingsLinks {
+	for followed := range maxSettingsLinks {
 		info, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
-			return path, nil
-		}
-		if err != nil {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return "", err
 		}
-		if info.Mode()&fs.ModeSymlink == 0 {
-			return path, nil
+		if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+			if followed == 0 {
+				return path, nil
+			}
+			// A link's target may step through ".." after another link, so its
+			// directory is resolved as the system does, not cleaned as text.
+			dir, base := filepath.Split(path)
+			dir, err := filepath.EvalSymlinks(dir)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(dir, base), nil
 		}
 		next, err := os.Readlink(path)
 		if err != nil {
 			return "", err
 		}
 		if !filepath.IsAbs(next) {
-			// A relative link starts at the directory that really holds it.
-			dir, err := filepath.EvalSymlinks(filepath.Dir(path))
-			if err != nil {
-				return "", err
-			}
-			next = filepath.Join(dir, next)
+			// A relative link starts at the directory that holds it. The two are
+			// not joined with filepath.Join, which would cancel ".." lexically.
+			dir, _ := filepath.Split(path)
+			next = dir + next
 		}
 		path = next
 	}
