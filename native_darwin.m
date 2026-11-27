@@ -16,6 +16,27 @@
 #include <sys/proc_info.h>
 
 static void seterr(char *e, int n, const char *s) { if (n > 0) snprintf(e, n, "%s", s); }
+
+// rgCopyUTF8Prefix writes the longest UTF-8 prefix of s, made of whole characters, that
+// fits buf with its terminator. CFStringGetCString writes nothing when the whole string
+// does not fit, so a long title would read as empty.
+static void rgCopyUTF8Prefix(CFStringRef s, char *buf, int len) {
+    if (!buf || len < 1) { return; }
+    buf[0] = 0;
+    if (!s) { return; }
+    CFIndex used = 0;
+    CFStringGetBytes(s, CFRangeMake(0, CFStringGetLength(s)), kCFStringEncodingUTF8, 0, false, (UInt8 *)buf, len - 1, &used);
+    buf[used] = 0;
+}
+
+void rg_utf8_prefix_for_test(const char *text, char *out, int outLen) {
+    if (!out || outLen < 1) { return; }
+    out[0] = 0;
+    CFStringRef s = text ? CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8) : NULL;
+    if (!s) { return; }
+    rgCopyUTF8Prefix(s, out, outLen);
+    CFRelease(s);
+}
 static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
 static RGRect convert(NSRect r, CGFloat top) { return (RGRect){r.origin.x, top - NSMaxY(r), r.size.width, r.size.height}; }
 static bool readValue(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
@@ -1180,7 +1201,7 @@ int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titl
         if (titleLen > 0) { title[0] = 0; }
         if (ownerLen > 0) { owner[0] = 0; }
         NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:(pid_t)processID];
-        if (app.localizedName && ownerLen > 0) { snprintf(owner, ownerLen, "%s", app.localizedName.UTF8String); }
+        if (app.localizedName) { rgCopyUTF8Prefix((CFStringRef)app.localizedName, owner, ownerLen); }
         AXUIElementRef appElement = AXUIElementCreateApplication((pid_t)processID);
         if (!appElement) { return -1; }
         AXUIElementSetMessagingTimeout(appElement, 0.25f);
@@ -1197,7 +1218,7 @@ int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titl
                 AXUIElementSetMessagingTimeout(candidate, 0.25f);
                 CFTypeRef rawTitle = NULL;
                 if (titleLen > 0 && AXUIElementCopyAttributeValue(candidate, kAXTitleAttribute, &rawTitle) == kAXErrorSuccess && rawTitle && CFGetTypeID(rawTitle) == CFStringGetTypeID()) {
-                    CFStringGetCString((CFStringRef)rawTitle, title, titleLen, kCFStringEncodingUTF8);
+                    rgCopyUTF8Prefix((CFStringRef)rawTitle, title, titleLen);
                 }
                 if (rawTitle) { CFRelease(rawTitle); }
                 result = 0;
@@ -5301,7 +5322,7 @@ int rg_window_list_open(uint32_t windowID, RGListedWindow **outWindows, int *out
             CFNumberRef alpha = (CFNumberRef)CFDictionaryGetValue(info, kCGWindowAlpha);
             if (alpha) { double value = 0; if (CFNumberGetValue(alpha, kCFNumberDoubleType, &value)) record->alpha = value; }
             CFStringRef owner = (CFStringRef)CFDictionaryGetValue(info, kCGWindowOwnerName);
-            if (owner && CFGetTypeID(owner) == CFStringGetTypeID()) CFStringGetCString(owner, record->ownerName, sizeof record->ownerName, kCFStringEncodingUTF8);
+            if (owner && CFGetTypeID(owner) == CFStringGetTypeID()) rgCopyUTF8Prefix(owner, record->ownerName, (int)sizeof record->ownerName);
             record->bounds = (RGRect){bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height};
             count++;
         }
