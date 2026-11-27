@@ -1,7 +1,8 @@
 package main
 
 // localizationKeys are the fixed English strings of the desktop UI that are localized
-// with localize. Each is also its upstream String Catalog key. The window-action
+// with localize. Each is also its upstream String Catalog key (see englishTexts for the
+// keys that show another English text). The window-action
 // displays and categories are not listed here: scripts/gen_localizations.py reads
 // them from menu_actions.go. The generator reads this list from its literals, so keep
 // one string per line. The last group has no upstream catalog entry, so the generator
@@ -106,6 +107,8 @@ var localizationKeys = []string{
 	"Todo Mode",
 	"Todo app width",
 	"Todo side",
+	"Todo Side Left",
+	"Todo Side Right",
 	"Todo width unit",
 	"Treat multiple displays as one",
 	"Unavailable: the home directory is unknown.",
@@ -186,6 +189,15 @@ var localizationKeys = []string{
 	"Landscape Snap Areas",
 	"Action Cycles",
 	"Action cycles are edited in the configuration file.",
+}
+
+// englishTexts are the catalog keys whose English text is not the key itself, as
+// upstream's defaultValue strings. The Todo side has its own keys because "Left" and
+// "Right" alone name the Left and Right Half actions, which some languages word
+// differently.
+var englishTexts = map[string]string{
+	"Todo Side Left":  "Left",
+	"Todo Side Right": "Right",
 }
 
 // englishOnlyKeys are the localizationKeys that upstream's catalog has no translation

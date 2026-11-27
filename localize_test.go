@@ -75,6 +75,67 @@ func TestLocalizeFallsBackToEnglish(t *testing.T) {
 	}
 }
 
+// The Todo side options have their own keys, as upstream's 8ab33d0: they read Left and
+// Right in English, while a language can word the half actions differently.
+func TestTodoSideHasItsOwnStrings(t *testing.T) {
+	cases := []struct{ language, left, right, leftHalf, rightHalf string }{
+		{"", "Left", "Right", "Left", "Right"},
+		{"zh-Hans", "左侧", "右侧", "左半屏", "右半屏"},
+		{"ja", "左", "右", "左", "右"},
+		// A language without a row for the new keys shows their English text.
+		{"xx", "Left", "Right", "Left", "Right"},
+	}
+	for _, tc := range cases {
+		got := [4]string{localizeIn(tc.language, "Todo Side Left"), localizeIn(tc.language, "Todo Side Right"), localizeIn(tc.language, "Left"), localizeIn(tc.language, "Right")}
+		if want := [4]string{tc.left, tc.right, tc.leftHalf, tc.rightHalf}; got != want {
+			t.Errorf("%q: Todo side and half names = %q; want %q", tc.language, got, want)
+		}
+	}
+	for language, want := range map[string][]string{"": {"Left", "Right"}, "zh-Hans": {"左侧", "右侧"}} {
+		withDisplayLanguage(t, language)
+		settings := menuTestSettings()
+		settings.Todo = true
+		var titles []string
+		for _, tab := range settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}).Tabs {
+			for _, control := range tab.Controls {
+				if control.ID == settingsIDTodoSidebarSide {
+					for _, option := range control.Options {
+						titles = append(titles, option.Title)
+					}
+				}
+			}
+		}
+		if !reflect.DeepEqual(titles, want) {
+			t.Errorf("%q: Todo side options = %q; want %q", language, titles, want)
+		}
+	}
+}
+
+// Strings that upstream completed or corrected up to 2.0.5.
+func TestUpstreamTranslationsUpTo205(t *testing.T) {
+	for _, language := range []string{"ja", "it", "pt-BR", "es"} {
+		for _, key := range []string{"First Vertical Sixth", "Last Vertical Sixth", "Extra", "Todo Side Left", "Todo Side Right"} {
+			if !slices.ContainsFunc(localizationTable[key], func(row localizedText) bool { return row.language == language }) {
+				t.Errorf("%q has no %s translation", key, language)
+			}
+		}
+	}
+	for _, key := range []string{"Extra", "Ninths (3x3)", "Twelfths (3x4)", "Sixteenths (4x4)"} {
+		if got := localizeIn("ja", key); got == key {
+			t.Errorf("%q has no ja translation", key)
+		}
+	}
+	cases := []struct{ language, key, want string }{
+		{"it", "Move to Center", "Sposta al centro"},
+		{"zh-Hans", "Settings…", "设置…"},
+	}
+	for _, tc := range cases {
+		if got := localizeIn(tc.language, tc.key); got != tc.want {
+			t.Errorf("localizeIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
+		}
+	}
+}
+
 func TestDroppedTranslationsShowEnglish(t *testing.T) {
 	// The Lithuanian and Russian translations of the frontmost.app title lost the
 	// placeholder, so the generator dropped them and they show the English template.
