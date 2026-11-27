@@ -317,3 +317,74 @@ func (f *plainFake) Frame() Rect                   { return Rect{} }
 func (f *plainFake) Apply(Rect) error              { return f.err }
 func (f *plainFake) Same(other historyWindow) bool { return other == historyWindow(f) }
 func (f *plainFake) Close()                        {}
+
+// TestWindowSizeConstraintExceededForTerminals ports upstream 2.0.5 (228d660):
+// a terminal may exceed the request by up to a character cell, and the bundle id
+// is read only once the window is larger than requested.
+func TestWindowSizeConstraintExceededForTerminals(t *testing.T) {
+	requested := Rect{0, 0, 600, 800}
+	lookups := 0
+	bundle := func(id string) func() (string, bool) {
+		return func() (string, bool) { lookups++; return id, true }
+	}
+	cases := []struct {
+		name   string
+		actual Rect
+		bundle func() (string, bool)
+		want   bool
+	}{
+		{"terminal within a cell", Rect{0, 0, 640, 800}, bundle("com.apple.Terminal"), false},
+		{"iterm height within a cell", Rect{0, 0, 600, 839}, bundle("com.googlecode.iterm2"), false},
+		{"terminal over a cell", Rect{0, 0, 641, 800}, bundle("com.mitchellh.ghostty"), true},
+		{"other app", Rect{0, 0, 602, 800}, bundle("com.example.app"), true},
+		{"no bundle lookup", Rect{0, 0, 602, 800}, nil, true},
+		{"unavailable bundle", Rect{0, 0, 602, 800}, func() (string, bool) { return "com.apple.Terminal", false }, true},
+	}
+	for _, tc := range cases {
+		if got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	for _, id := range []string{"com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
+		"net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm"} {
+		if !sizeWarningCharacterCellBundleIDs[id] {
+			t.Errorf("%s missing from the character-cell terminals", id)
+		}
+	}
+	lookups = 0
+	if windowSizeConstraintExceededForApp(requested, Rect{0, 0, 601, 800}, true, bundle("com.example.app")) {
+		t.Fatal("one point over warned")
+	}
+	if lookups != 0 {
+		t.Fatalf("bundle id read %d times for a window within tolerance; want 0", lookups)
+	}
+}
+
+type bundledAchievedFake struct {
+	*achievedFake
+	bundle string
+}
+
+func (w bundledAchievedFake) AppBundleID() (string, bool) { return w.bundle, true }
+
+func TestSizeWarningToleratesTerminalCellRounding(t *testing.T) {
+	for _, tc := range []struct {
+		bundle string
+		shows  int
+	}{{"com.apple.Terminal", 0}, {"com.example.app", 1}} {
+		native := &sizeWarningFake{}
+		w := bundledAchievedFake{&achievedFake{frame: Rect{0, 0, 600, 800}, reached: Rect{0, 0, 620, 775}}, tc.bundle}
+		s := &actionSession{
+			open:            func() (historyWindow, error) { return w, nil },
+			displays:        func() ([]Display, int, error) { return twoSizeWarningDisplays[:1], 0, nil },
+			sizeWarning:     native,
+			showSizeWarning: true,
+		}
+		if err := s.Perform("left-half"); err != nil {
+			t.Fatal(err)
+		}
+		if len(native.shows) != tc.shows {
+			t.Fatalf("%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
+		}
+	}
+}

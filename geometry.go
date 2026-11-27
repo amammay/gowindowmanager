@@ -266,27 +266,65 @@ func OrderedDisplays(displays []Display) []Display {
 }
 
 // OrderedDisplaysByX follows Rectangle's ScreenOrdering values: 1 sorts by
-// center X, 2 by minimum X, and 3 sorts top-to-bottom then minimum X. Stable
-// sorting keeps the native input order for equal keys.
+// center X, 2 by minimum X, and 3 sorts bands of vertically overlapping displays
+// top-to-bottom, each by minimum X. Stable sorting keeps the native input order
+// for equal keys.
 func OrderedDisplaysByX(displays []Display, ordering int) []Display {
 	out := append([]Display(nil), displays...)
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i].Frame, out[j].Frame
-		switch ordering {
-		case screenOrderingMidX:
+	switch ordering {
+	case screenOrderingMidX:
+		sort.SliceStable(out, func(i, j int) bool {
+			a, b := out[i].Frame, out[j].Frame
 			return a.X+a.Width/2 < b.X+b.Width/2
-		case screenOrderingMinX:
-			return a.X < b.X
-		default:
-			if a.maxY() <= b.Y {
-				return true
-			}
-			if b.maxY() <= a.Y {
-				return false
-			}
+		})
+	case screenOrderingMinX:
+		sort.SliceStable(out, func(i, j int) bool { return out[i].Frame.X < out[j].Frame.X })
+	default:
+		out = orderedDisplaysInBands(out)
+	}
+	return out
+}
+
+// orderedDisplaysInBands ports upstream 2.0.5 ScreenDetection.order for yThenMinX
+// (edb511e): displays are grouped into horizontal bands of vertically overlapping
+// displays, top band first, and each band is sorted left to right. The result
+// depends only on the layout, not on the order the displays are listed in, unlike
+// the old pairwise comparator, which was intransitive for staircase layouts. In
+// this top-left space a display's top edge is Y and its bottom edge is maxY.
+func orderedDisplaysInBands(ds []Display) []Display {
+	byTop := append([]Display(nil), ds...)
+	sort.SliceStable(byTop, func(i, j int) bool {
+		a, b := byTop[i].Frame, byTop[j].Frame
+		if a.Y != b.Y {
+			return a.Y < b.Y
+		}
+		if a.X != b.X {
 			return a.X < b.X
 		}
+		return a.maxY() < b.maxY()
 	})
+	var bands [][]Display
+	bandBottom := 0.0
+	for _, d := range byTop {
+		if len(bands) > 0 && d.Frame.Y < bandBottom {
+			bands[len(bands)-1] = append(bands[len(bands)-1], d)
+			bandBottom = max(bandBottom, d.Frame.maxY())
+			continue
+		}
+		bands = append(bands, []Display{d})
+		bandBottom = d.Frame.maxY()
+	}
+	out := make([]Display, 0, len(ds))
+	for _, band := range bands {
+		sort.SliceStable(band, func(i, j int) bool {
+			a, b := band[i].Frame, band[j].Frame
+			if a.X != b.X {
+				return a.X < b.X
+			}
+			return a.maxY() < b.maxY()
+		})
+		out = append(out, band...)
+	}
 	return out
 }
 

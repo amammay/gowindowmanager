@@ -3,7 +3,7 @@
 
 Usage: python3 scripts/check_preference_inventory.py /path/to/Rectangle/Config/Defaults.swift
 Run from the repository root. The source file must be from Rectangle commit
-875182d2690e4b8fdf485467b31a3233d630581f.
+adbc8a0560367a6c0a56b2e8ae6f39a24740ab14.
 
 Every `static let <name> = <Type>Default(...)` declaration in Defaults.swift is a
 preference. Declarations with an explicit `key: "..."` use that string. Declarations
@@ -24,7 +24,7 @@ STATIC_MEMBER = re.compile(r"^[ \t]*static ", re.M)
 KEY_LITERAL = re.compile(r'key:\s*"([^"]+)"')
 KEY_OCCURRENCES = re.compile(r'key:\s*"')
 # Types whose declarations omit key: and hard-code the key in their class body
-# (SubsequentExecutionMode.swift and WindowCalculation/CycleSize.swift at 875182d).
+# (SubsequentExecutionMode.swift and WindowCalculation/CycleSize.swift at adbc8a0).
 DERIVED_KEYS = {
     "SubsequentExecutionDefault": "subsequentExecutionMode",
     "CycleSizesDefault": "selectedCycleSizes",

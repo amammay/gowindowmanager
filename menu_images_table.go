@@ -1,7 +1,7 @@
 package main
 
 // windowMenuImageNames maps an upstream WindowAction case that the menu lists to its
-// template image (WindowAction.image at commit 875182d). The PNGs in menu_images
+// template image (WindowAction.image at commit adbc8a0). The PNGs in menu_images
 // are Rectangle's assets (RECTANGLE-LICENSE.txt).
 var windowMenuImageNames = map[string]string{
 	"leftHalf":                        "leftHalfTemplate",

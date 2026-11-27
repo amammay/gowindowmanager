@@ -3,7 +3,7 @@
 
 Usage: python3 scripts/check_action_parity.py /path/to/Rectangle/WindowAction/WindowAction.swift
 Run from the repository root. The source file must be from Rectangle commit
-875182d2690e4b8fdf485467b31a3233d630581f.
+adbc8a0560367a6c0a56b2e8ae6f39a24740ab14.
 """
 
 import csv

@@ -6,7 +6,7 @@
 #
 # --upstream     Rectangle source root (contains Rectangle/WindowAction/WindowAction.swift
 #                and Rectangle/Config/Defaults.swift). Required unless RECTANGLE_UPSTREAM is set.
-#                It should be a checkout of the pinned commit 875182d (see PARITY.md).
+#                It should be a checkout of the pinned commit adbc8a0 (see PARITY.md).
 # --skip-bundle  Skip the app bundle build and its checks.
 # --out DIR      Also write the whole report to DIR/release-check-<UTC timestamp>.md.
 #
@@ -14,7 +14,7 @@
 # check failed. The validation and divergence summary at the end is report-only.
 set -euo pipefail
 
-PIN="875182d2690e4b8fdf485467b31a3233d630581f"
+PIN="adbc8a0560367a6c0a56b2e8ae6f39a24740ab14"
 
 die() {
 	echo "release_check.sh: $*" >&2

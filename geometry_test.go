@@ -770,3 +770,35 @@ func TestOrderedDisplayIndexDistinguishesMatchingFrames(t *testing.T) {
 		t.Fatalf("index of second display = %d; want 1", got)
 	}
 }
+
+// TestOrderedDisplaysYThenMinXBands ports upstream 2.0.5 ScreenOrderingTests
+// (edb511e), flipped to top-left coordinates.
+func TestOrderedDisplaysYThenMinXBands(t *testing.T) {
+	d := func(x, y float64) Display { r := Rect{x, y, 1000, 1000}; return Display{Frame: r, Visible: r} }
+	frames := func(ds []Display) []Rect {
+		var out []Rect
+		for _, d := range ds {
+			out = append(out, d.Frame)
+		}
+		return out
+	}
+	// A staircase: a overlaps b vertically and b overlaps c, but a and c are
+	// disjoint. Upstream's a (bottom) is c's mirror here: a is at the top.
+	a, b, c := d(0, 1000), d(1000, 500), d(2000, 0)
+	want := frames([]Display{a, b, c})
+	for _, in := range [][]Display{{a, b, c}, {c, b, a}, {b, a, c}, {c, a, b}, {a, c, b}, {b, c, a}} {
+		if got := frames(OrderedDisplaysByX(in, screenOrderingYThenMinX)); !reflect.DeepEqual(got, want) {
+			t.Fatalf("staircase %v ordered %v; want %v", frames(in), got, want)
+		}
+	}
+	// A 2x2 grid still reads top to bottom, left to right.
+	tl, tr, bl, br := d(0, 0), d(1000, 0), d(0, 1000), d(1000, 1000)
+	if got, want := frames(OrderedDisplaysByX([]Display{br, tl, bl, tr}, screenOrderingYThenMinX)), frames([]Display{tl, tr, bl, br}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("grid ordered %v; want %v", got, want)
+	}
+	// A column reads top to bottom.
+	top, bottom := d(0, -1000), d(200, 0)
+	if got, want := frames(OrderedDisplaysByX([]Display{bottom, top}, screenOrderingYThenMinX)), frames([]Display{top, bottom}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("column ordered %v; want %v", got, want)
+	}
+}

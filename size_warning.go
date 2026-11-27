@@ -9,6 +9,22 @@ import (
 // exceed the requested size before upstream WindowSizeConstraint reports it.
 const sizeWarningTolerance = 1
 
+// sizeWarningCharacterCellTolerance is upstream WindowSizeConstraint.characterCellTolerance:
+// terminals size their windows in whole character cells, so a window can end up as much as
+// a cell larger than requested even though it could be made smaller.
+const sizeWarningCharacterCellTolerance = 40
+
+// sizeWarningCharacterCellBundleIDs is upstream WindowSizeConstraint.characterCellBundleIds:
+// the terminals that size their windows in whole character cells.
+var sizeWarningCharacterCellBundleIDs = map[string]bool{
+	"com.apple.Terminal":     true,
+	"com.googlecode.iterm2":  true,
+	"com.mitchellh.ghostty":  true,
+	"net.kovidgoyal.kitty":   true,
+	"org.alacritty":          true,
+	"com.github.wez.wezterm": true,
+}
+
 // sizeWarningNative shows the minimum window size notice and hides it. Show takes
 // the visible frame of the display the placement landed on, in the flipped,
 // top-left-origin space the placements use. The notice dismisses itself after
@@ -22,10 +38,40 @@ type sizeWarningNative interface {
 // reports whether the achieved frame is wider or taller than the requested one by
 // more than sizeWarningTolerance, for an action that resizes and two valid rects.
 func windowSizeConstraintExceeded(requested, actual Rect, actionResizes bool) bool {
+	return windowSizeConstraintExceededBy(requested, actual, actionResizes, sizeWarningTolerance)
+}
+
+// windowSizeConstraintExceededBy is windowSizeConstraintExceeded with the tolerance
+// supplied by the caller.
+func windowSizeConstraintExceededBy(requested, actual Rect, actionResizes bool, tolerance float64) bool {
 	if !actionResizes || !validSizeWarningRect(requested) || !validSizeWarningRect(actual) {
 		return false
 	}
-	return actual.Width > requested.Width+sizeWarningTolerance || actual.Height > requested.Height+sizeWarningTolerance
+	return actual.Width > requested.Width+tolerance || actual.Height > requested.Height+tolerance
+}
+
+// windowSizeConstraintExceededForApp ports upstream 2.0.5 WindowSizeConstraint.isExceeded
+// with a bundle id: a terminal that sizes its windows in character cells may exceed the
+// requested size by up to sizeWarningCharacterCellTolerance. bundleID is read only once
+// the window is larger than requested, since it is a cross-process lookup upstream.
+func windowSizeConstraintExceededForApp(requested, actual Rect, actionResizes bool, bundleID func() (string, bool)) bool {
+	if !windowSizeConstraintExceeded(requested, actual, actionResizes) {
+		return false
+	}
+	if bundleID != nil {
+		if id, ok := bundleID(); ok && sizeWarningCharacterCellBundleIDs[id] {
+			return windowSizeConstraintExceededBy(requested, actual, actionResizes, sizeWarningCharacterCellTolerance)
+		}
+	}
+	return true
+}
+
+// sizeWarningBundleID returns a lazy bundle id lookup for w, or nil when w has none.
+func sizeWarningBundleID(w any) func() (string, bool) {
+	if id, ok := w.(interface{ AppBundleID() (string, bool) }); ok {
+		return id.AppBundleID
+	}
+	return nil
 }
 
 // validSizeWarningRect ports the isValid check of upstream WindowSizeConstraint: a
@@ -98,12 +144,13 @@ func (s *actionSession) hideSizeWarning() {
 // postProcessSizeWarning shows the notice on the display the placement targets
 // when the setting is on and the achieved frame exceeds the requested one, as
 // upstream's postProcess does. requested is the target including gaps; ds and
-// primary locate the destination display. Without displays nothing is shown.
-func (s *actionSession) postProcessSizeWarning(resizes bool, requested, achieved Rect, ds []Display, primary int) {
+// primary locate the destination display; bundleID, when set, identifies a terminal
+// window. Without displays nothing is shown.
+func (s *actionSession) postProcessSizeWarning(resizes bool, requested, achieved Rect, ds []Display, primary int, bundleID func() (string, bool)) {
 	if !s.showSizeWarning || s.sizeWarning == nil || len(ds) == 0 {
 		return
 	}
-	if !windowSizeConstraintExceeded(requested, achieved, resizes) {
+	if !windowSizeConstraintExceededForApp(requested, achieved, resizes, bundleID) {
 		return
 	}
 	s.sizeWarning.Show(ds[BestDisplay(requested, ds, primary)].Visible)

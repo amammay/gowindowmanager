@@ -1,6 +1,6 @@
 package main
 
-// Pure drag-snap area resolver, ported from Rectangle at commit 875182d:
+// Pure drag-snap area resolver, ported from Rectangle at commit adbc8a0:
 //   Rectangle/Snapping/SnapEdgeDetection.swift       (direction at point)
 //   Rectangle/Snapping/SnapAreaModel.swift           (default maps, Directional,
 //                                                     SnapAreaOption, migrate)

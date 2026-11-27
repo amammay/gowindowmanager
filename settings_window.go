@@ -421,13 +421,13 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 		hiddenUnless(settingsToggle(settingsIDSkipGapTopEdge, "Remove top gap when snapping to top edge", settings.SkipGapTopEdge, editable), settings.GapSize > 0),
 
 		settingsSection("behavior.maximize", "Maximize Settings", "arrow.up.left.and.arrow.down.right"),
-		// Upstream shows cursor screen detection only while it is on.
-		hiddenUnless(settingsToggle(settingsIDUseCursorScreenDetection, "Use cursor screen detection", settings.UseCursorScreenDetection, editable), settings.UseCursorScreenDetection),
 		settingsToggle(settingsIDDoubleClickTitleBar, "Double-click window title bar to maximize/restore", settings.DoubleClickTitleBar != "", editable),
 		settingsToggle(settingsIDRepeatedMaximizeRestoresPrevious, "Repeated maximize restores the previous size and position", settings.RepeatedMaximizeRestoresPrevious, editable),
 		withNote(settingsToggle(settingsIDGreenButtonOverride, "Green stoplight button maximizes instead of Full Screen", settings.GreenButtonOverride, editable), "Hold any modifier key or use the window menu for default macOS behavior"),
 
 		settingsSection("behavior.acrossDisplays", "Across Display Settings", "display.2"),
+		// Upstream 2.0.5 (1e13c27, 5729395) shows cursor screen detection here, always.
+		withNote(settingsToggle(settingsIDUseCursorScreenDetection, "Move window to display where cursor is", settings.UseCursorScreenDetection, editable), "Commands use the display containing the cursor instead of the window."),
 		settingsToggle(settingsIDMoveCursorAcrossDisplays, "Move cursor along with window across displays", settings.MoveCursorAcrossDisplays, editable),
 		settingsToggle(settingsIDAutoMaximize, "Preserve maximize state when moving across displays", settings.AutoMaximize, editable),
 		withNote(settingsToggle(settingsIDCenterAcrossDisplays, "Center windows when moving across displays", settings.CenterAcrossDisplays, editable), "When off, window-to-screen edges are preserved where applicable."),

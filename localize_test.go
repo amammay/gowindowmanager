@@ -37,7 +37,8 @@ func TestLocalizeLooksUpTranslations(t *testing.T) {
 		language, key, want string
 	}{
 		{"de", "Enable Todo Mode", "To-do-Modus aktivieren"},
-		{"ja", "Reflow Todo", "ToDoモードを再設定"},
+		// Upstream 2.0.5 (600ad7b) changed this Japanese string.
+		{"ja", "Reflow Todo", "Todoモードを再設定"},
 		{"zh-Hans", "Recommended", "推荐"},
 		// Right-to-left: the text is returned as stored, the layout is not changed here.
 		{"ar", "Authorize…", "تفويض ..."},

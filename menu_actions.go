@@ -8,7 +8,7 @@ import (
 // Window-action menu (upstream issue #17, AppDelegate.addWindowActionMenuItems).
 // The status menu lists the window actions that upstream lists, in upstream's
 // order, grouped into submenus as upstream groups them. The tables below are the
-// menu fields of WindowAction.active at commit 875182d, and each row maps to a
+// menu fields of WindowAction.active at commit adbc8a0, and each row maps to a
 // project action through rectangleActionFor. Item images are in menu_images.go. The Mission
 // Control and drag-snapping interplay is not ported. The titles are localized with
 // localize (localize.go).
@@ -60,7 +60,7 @@ var windowMenuAdditionalCategories = map[string]bool{
 
 var windowMenuSubmenuOnlyWhenAdditional = map[string]bool{"thirds": true, "size": true}
 
-// windowMenuActionRows is WindowAction.active at commit 875182d, in upstream order,
+// windowMenuActionRows is WindowAction.active at commit adbc8a0, in upstream order,
 // with the menu fields of each case. TestWindowMenuTablesMatchUpstream checks it
 // against the pinned WindowAction.swift when that checkout is present.
 var windowMenuActionRows = []windowMenuRow{

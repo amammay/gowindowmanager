@@ -2,7 +2,7 @@ package main
 
 // rectangleWindowActionCases maps each upstream WindowAction raw value to its case
 // name, as declared in Rectangle/WindowAction/WindowAction.swift at commit
-// 875182d. Snap-area configurations store these raw values, so import needs this
+// adbc8a0. Snap-area configurations store these raw values, so import needs this
 // table; rectangleActionFor then maps a case name to this project. The table is
 // Go data and never reads the Swift source at run time; a test cross-checks it
 // against the upstream file when that checkout is present.
