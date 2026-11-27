@@ -245,6 +245,15 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 	if outcome != nil {
 		outcome.RequestedFrame = placementFrameFrom(target)
 	}
+	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
+	// mover in a single write, as in the listener: it keeps its size and is aligned
+	// inside the requested zone before the write.
+	if fixed, ok := session.fixedSizeTarget(window, action, initial, target, before, ds, primary); ok {
+		target = fixed
+		if outcome != nil {
+			outcome.Reason, outcome.constrained = reasonFixedSize, true
+		}
+	}
 	// The first write takes the order upstream's ImmediateFrameOrder picks from the
 	// window's frame before the write. A realigned retry keeps size first.
 	sizeFirst := session.immediateWriteSizeFirst(action, before, target, ds, primary)
