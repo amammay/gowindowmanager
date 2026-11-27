@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <limits.h>
 #include <stdint.h>
+#include <mach/mach.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -39,8 +40,14 @@ void rg_utf8_prefix_for_test(const char *text, char *out, int outLen) {
 }
 static const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
 static RGRect convert(NSRect r, CGFloat top) { return (RGRect){r.origin.x, top - NSMaxY(r), r.size.width, r.size.height}; }
+// readValue copies an attribute. A failed copy can still write a retained value (the
+// soak in docs/native-validation.md found the focused application leaked this way), so
+// it is released and *v is NULL whenever the read fails.
 static bool readValue(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
-    return AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v;
+    *v = NULL;
+    if (AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v) { return true; }
+    if (*v) { CFRelease(*v); *v = NULL; }
+    return false;
 }
 static bool readRect(AXUIElementRef win, NSRect *r) {
     CFTypeRef p = NULL, s = NULL;
@@ -3666,6 +3673,20 @@ static void rgStatusApplyRootItems(NSMenu *menu, const RGMenuPresentationItem *i
     }
 }
 
+// rgStatusApply asks Go what the menu shows for the given opening state and applies it.
+static int rgStatusApply(NSMenu *menu, BOOL root, BOOL focused, uint32_t focusedID, char *bundle, bool available, const char *name) {
+    RGMenuPresentationItem items[16];
+    bool actionEnabled = focused;
+    bool hideDisplayMoves = false;
+    bool showKeyEquivalents = false;
+    int count = rg_status_present(root, focused, focusedID, bundle, available, (char *)name,
+        (int)[NSScreen screens].count, items, 16, &actionEnabled, &hideDisplayMoves, &showKeyEquivalents);
+    rgStatusApplyActionItems(menu, actionEnabled, hideDisplayMoves, showKeyEquivalents);
+    if (!root) return count;
+    rgStatusApplyRootItems(menu, items, count);
+    return count;
+}
+
 // rgStatusRefresh applies the Go decision for the menu that is opening. It gathers
 // what only the moment of opening can tell: the focused window, and for the root
 // menu the frontmost application and its display name. The frontmost application is
@@ -3688,15 +3709,7 @@ static void rgStatusRefresh(NSMenu *menu) {
             name = app.localizedName;
         }
     }
-    RGMenuPresentationItem items[16];
-    bool actionEnabled = focused;
-    bool hideDisplayMoves = false;
-    bool showKeyEquivalents = false;
-    int count = rg_status_present(root, focused, focusedID, bundle, available, (char *)name.UTF8String,
-        (int)[NSScreen screens].count, items, 16, &actionEnabled, &hideDisplayMoves, &showKeyEquivalents);
-    rgStatusApplyActionItems(menu, actionEnabled, hideDisplayMoves, showKeyEquivalents);
-    if (!root) return;
-    rgStatusApplyRootItems(menu, items, count);
+    rgStatusApply(menu, root, focused, focusedID, bundle, available, name.UTF8String);
 }
 
 @interface RGStatusTarget : NSObject <NSMenuDelegate>
@@ -3950,6 +3963,25 @@ static void rgStatusTestRecord(NSMenu *menu) {
         }
     }
     CFRelease(list);
+}
+
+int rg_status_test_present(bool root, bool focused, uint32_t focusedWindowID, const char *bundleID, bool bundleIDAvailable, const char *appName) {
+    @autoreleasepool {
+        if (!statusMenu) { return -1; }
+        NSMenu *menu = statusMenu;
+        if (!root) {
+            menu = nil;
+            for (NSMenuItem *item in statusMenu.itemArray) {
+                if (item.submenu) { menu = item.submenu; break; }
+            }
+            if (!menu) { return -1; }
+        }
+        char bundle[512];
+        snprintf(bundle, sizeof bundle, "%s", bundleID ? bundleID : "");
+        int count = rgStatusApply(menu, root, focused, focusedWindowID, bundle, bundleIDAvailable, appName);
+        rgStatusClearActions(menu);
+        return count;
+    }
 }
 
 // rg_status_click performs the status button's click (listen --menu-bar), which
@@ -5512,7 +5544,7 @@ static void sizeWarningCreate(void) {
         NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:24 weight:NSFontWeightRegular];
         icon = [[NSImage imageWithSystemSymbolName:@"arrow.down.forward.and.arrow.up.backward.rectangle" accessibilityDescription:nil] imageWithSymbolConfiguration:config];
     }
-    NSImageView *imageView = [NSImageView imageViewWithImage:(icon ? icon : [[NSImage alloc] init])];
+    NSImageView *imageView = [NSImageView imageViewWithImage:(icon ? icon : [[[NSImage alloc] init] autorelease])];
     imageView.contentTintColor = [NSColor labelColor];
     [imageView setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
 
@@ -5537,6 +5569,7 @@ static void sizeWarningCreate(void) {
         [container.heightAnchor constraintEqualToConstant:sizeWarningHeight],
     ]];
     panel.contentView = container;
+    [container release];
     sizeWarningPanel = panel;
 }
 
@@ -5645,6 +5678,15 @@ int rg_own_windows(RGOwnWindow *out, int capacity) {
         CFRelease(list);
         return count;
     }
+}
+
+int rg_test_memory(uint64_t *resident, uint64_t *footprint) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) { return -1; }
+    if (resident) { *resident = info.resident_size; }
+    if (footprint) { *footprint = info.phys_footprint; }
+    return 0;
 }
 
 void rg_test_spin(double seconds) {

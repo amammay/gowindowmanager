@@ -382,6 +382,9 @@ typedef struct { uint32_t windowNumber; int layer; double alpha; bool onscreen; 
 int rg_panel_probe(int kind, RGPanelProbe *out);
 int rg_own_windows(RGOwnWindow *out, int capacity);
 void rg_test_spin(double seconds);
+// rg_test_memory reads this process's resident size and physical footprint in bytes,
+// as task_info reports them. It is a test hook for the opt-in soak check.
+int rg_test_memory(uint64_t *resident, uint64_t *footprint);
 // rg_haptic_alignment performs the alignment haptic on the default performer, as
 // upstream does when a drag enters a snap zone. It does nothing on hardware
 // without haptic feedback. Runs on the main thread.
@@ -483,6 +486,12 @@ typedef struct {
 } RGStatusMenuProbe;
 void rg_status_test_arm(double delay);
 int rg_status_test_probe(RGStatusMenuProbe *out);
+// rg_status_test_present applies Go's presentation to the started status menu (root)
+// or to its first submenu, as the menu's opening does, with the focused window and the
+// frontmost application given instead of read through Accessibility, and then clears
+// the action items as the menu's closing does. Nothing is shown. It is a test hook for
+// the opt-in RECTANGLEGO_NATIVE_SOAK check and returns the number of items applied.
+int rg_status_test_present(bool root, bool focused, uint32_t focusedWindowID, const char *bundleID, bool bundleIDAvailable, const char *appName);
 int rg_status_take_removed(void);
 
 // Settings window (listen --menu-bar, settings_window.go). The model is the JSON
