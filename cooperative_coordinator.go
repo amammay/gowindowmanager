@@ -221,11 +221,11 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	if !coopAllowsResize(req.source) || req.focusedID == 0 || req.focusedFixed || !req.destinationIsCurrent {
 		return m
 	}
-	axis, ok := coopAxisFor(req.action, r.cfg)
+	axis, ok := coopAxisFor(req.action, r.cfg, req.screen)
 	if !ok {
 		return m
 	}
-	movedEdge, ok := coopMovedEdgeFor(req.action, r.cfg)
+	movedEdge, ok := coopMovedEdgeFor(req.action, axis)
 	if !ok {
 		return m
 	}
@@ -499,11 +499,11 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 		return
 	}
 	previous := last.action
-	axis, ok := coopAxisFor(previous, r.cfg)
+	axis, ok := coopAxisFor(previous, r.cfg, req.screen)
 	if !ok {
 		return
 	}
-	edge, ok := coopMovedEdgeFor(previous, r.cfg)
+	edge, ok := coopMovedEdgeFor(previous, axis)
 	if !ok {
 		return
 	}

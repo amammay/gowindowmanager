@@ -96,8 +96,9 @@ type coopGeometryConfig struct {
 	// themselves, with cycleSizeFractions for a selection and the default bits
 	// (1/2, 2/3 and 1/3) otherwise.
 	CycleFractions []float64
-	// CornerAxis is Defaults.cornerCycleExpansionAxis: cornerCycleExpansionHorizontal
-	// or cornerCycleExpansionVertical.
+	// CornerAxis is Defaults.cornerCycleExpansionAxis, a corner expansion mode:
+	// cornerCycleExpansionHorizontal, cornerCycleExpansionVertical or
+	// cornerCycleExpansionDisplayOrientation. coopAxisFor resolves it per screen.
 	CornerAxis int
 	// GapSize is max(0, Defaults.gapSize).
 	GapSize float64
@@ -135,13 +136,14 @@ func coopFlip(r Rect, primaryTop float64) Rect {
 	return Rect{r.X, primaryTop - (r.Y + r.Height), r.Width, r.Height}
 }
 
-// coopAxisFor ports CooperativeResizeCoordinator.axis(for:). Corners use the
-// configured corner expansion axis, left and right halves are horizontal, top
-// and bottom halves are vertical. ok is false for every other action.
-func coopAxisFor(action string, cfg coopGeometryConfig) (axis int, ok bool) {
+// coopAxisFor ports CooperativeResizeCoordinator.axis(for:screenFrame:). Corners
+// use the configured corner expansion mode resolved for screen, left and right
+// halves are horizontal, top and bottom halves are vertical. ok is false for
+// every other action.
+func coopAxisFor(action string, cfg coopGeometryConfig, screen Rect) (axis int, ok bool) {
 	switch action {
 	case "top-left", "top-right", "bottom-left", "bottom-right":
-		return cfg.CornerAxis, true
+		return cornerCycleAxisFor(cfg.CornerAxis, screen), true
 	case "left-half", "right-half":
 		return cornerCycleExpansionHorizontal, true
 	case "top-half", "bottom-half":
@@ -150,11 +152,12 @@ func coopAxisFor(action string, cfg coopGeometryConfig) (axis int, ok bool) {
 	return 0, false
 }
 
-// coopSideFor ports the private CooperativeResizeCoordinator.side(for:). A corner
-// anchors to its horizontal side when the corner expansion axis is horizontal,
-// and to its vertical side otherwise. ok is false for every other action.
-func coopSideFor(action string, cfg coopGeometryConfig) (side coopSide, ok bool) {
-	horizontal := cfg.CornerAxis == cornerCycleExpansionHorizontal
+// coopSideFor ports the private CooperativeResizeCoordinator.side(for:cornerAxis:).
+// A corner anchors to its horizontal side when cornerAxis, the resolved corner
+// expansion axis, is horizontal, and to its vertical side otherwise. ok is false
+// for every other action.
+func coopSideFor(action string, cornerAxis int) (side coopSide, ok bool) {
+	horizontal := cornerAxis == cornerCycleExpansionHorizontal
 	switch action {
 	case "left-half":
 		return coopSideLeft, true
@@ -188,11 +191,12 @@ func coopSideFor(action string, cfg coopGeometryConfig) (side coopSide, ok bool)
 	return 0, false
 }
 
-// coopMovedEdgeFor ports CooperativeResizeCoordinator.movedEdge(for:): the edge
-// of the focused window that moves is the one opposite its anchored side. ok is
-// false for every action without a side.
-func coopMovedEdgeFor(action string, cfg coopGeometryConfig) (coopMovedEdge, bool) {
-	side, ok := coopSideFor(action, cfg)
+// coopMovedEdgeFor ports CooperativeResizeCoordinator.movedEdge(for:axis:): the
+// edge of the focused window that moves is the one opposite its anchored side.
+// axis is the action's axis from coopAxisFor. ok is false for every action
+// without a side.
+func coopMovedEdgeFor(action string, axis int) (coopMovedEdge, bool) {
+	side, ok := coopSideFor(action, axis)
 	if !ok {
 		return 0, false
 	}

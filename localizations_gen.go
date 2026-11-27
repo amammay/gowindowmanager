@@ -4822,6 +4822,9 @@ var localizationTable = map[string][]localizedText{
 		{"zh-Hans", "宽度步长（px）"},
 		{"zh-Hant", "寬度增量（px）"},
 	},
+	"based on display orientation": {
+		{"zh-Hans", "根据显示器方向"},
+	},
 	"cycle positions on quadrants, cycle sizes on side": {
 		{"es", "Alternar posiciones en los cuadrantes y tamaños en los lados"},
 		{"es-419", "Alternar posiciones en los cuadrantes y tamaños en los lados"},

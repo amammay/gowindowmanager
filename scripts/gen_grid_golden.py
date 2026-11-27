@@ -38,10 +38,15 @@ def evaluate(body, frame):
     x, _, w, h = frame
     st = {"R_x": x, "R_y": BOTTOM, "R_w": w, "R_h": h}
     env = {"math": math, "V_minX": x, "V_minY": BOTTOM, "V_w": w, "V_h": h}
-    for lhs, rhs in re.findall(r"rect\.(origin\.x|origin\.y|size\.width|size\.height)\s*=\s*(.+)", body):
-        key = {"origin.x": "R_x", "origin.y": "R_y", "size.width": "R_w", "size.height": "R_h"}[lhs]
+    # Statements run in order; a `let` binding is visible to later statements.
+    for let, lhs, rhs in re.findall(r"^\s*(?:let (\w+)|rect\.(origin\.x|origin\.y|size\.width|size\.height))\s*=\s*(.+)$", body, re.M):
         env.update(st)
-        st[key] = eval(translate(rhs), {"__builtins__": {}}, env)
+        value = eval(translate(rhs), {"__builtins__": {}}, env)
+        if let:
+            env[let] = value
+            continue
+        key = {"origin.x": "R_x", "origin.y": "R_y", "size.width": "R_w", "size.height": "R_h"}[lhs]
+        st[key] = value
     return st
 
 def main(upstream, out):
@@ -76,7 +81,7 @@ def main(upstream, out):
     # TopVerticalThirdCalculation.calculateTopThird and its siblings.
     vertical = {
         "top-vertical-third": "rect.size.height = floor(visibleFrameOfScreen.height / 3.0)\nrect.origin.y = visibleFrameOfScreen.minY + visibleFrameOfScreen.height - rect.height",
-        "middle-vertical-third": "rect.origin.y = visibleFrameOfScreen.minY + floor(visibleFrameOfScreen.height / 3.0)\nrect.size.height = visibleFrameOfScreen.height / 3.0",
+        "middle-vertical-third": "let thirdHeight = floor(visibleFrameOfScreen.height / 3.0)\nrect.origin.y = visibleFrameOfScreen.minY + thirdHeight\nrect.size.height = visibleFrameOfScreen.height - thirdHeight * 2",
         "bottom-vertical-third": "rect.size.height = floor(visibleFrameOfScreen.height / 3.0)\nrect.origin.y = visibleFrameOfScreen.minY",
         "top-vertical-two-thirds": "rect.size.height = floor(visibleFrameOfScreen.height * 2 / 3.0)\nrect.origin.y = visibleFrameOfScreen.origin.y + visibleFrameOfScreen.height - rect.height",
         "bottom-vertical-two-thirds": "rect.size.height = floor(visibleFrameOfScreen.height * 2 / 3.0)\nrect.origin.y = visibleFrameOfScreen.minY",

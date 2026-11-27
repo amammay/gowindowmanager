@@ -247,6 +247,7 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 	}{
 		{`{"version":1,"cornerCycleExpansionAxis":0}`, 0},
 		{`{"version":1,"cornerCycleExpansionAxis":1}`, 1},
+		{`{"version":1,"cornerCycleExpansionAxis":2}`, 2},
 		{`{"version":1}`, 0},
 	} {
 		got, err := DecodeSettings(strings.NewReader(tc.input))
@@ -264,7 +265,7 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 
 	for _, input := range []string{
 		`{"version":1,"cornerCycleExpansionAxis":null}`,
-		`{"version":1,"cornerCycleExpansionAxis":2}`,
+		`{"version":1,"cornerCycleExpansionAxis":3}`,
 		`{"version":1,"cornerCycleExpansionAxis":-1}`,
 		`{"version":1,"cornerCycleExpansionAxis":1.5}`,
 		`{"version":1,"cornerCycleExpansionAxis":"vertical"}`,
@@ -308,9 +309,86 @@ func TestCornerCycleExpansionAxisSettingEncodeDecode(t *testing.T) {
 		t.Fatalf("custom round trip axis = %d; want 1", got.CornerCycleExpansionAxis)
 	}
 
+	orientation := DefaultSettings()
+	orientation.CornerCycleExpansionAxis = cornerCycleExpansionDisplayOrientation
+	data, err = EncodeSettings(orientation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err = DecodeSettings(bytes.NewReader(data)); err != nil || got.CornerCycleExpansionAxis != 2 {
+		t.Fatalf("display orientation round trip axis = %d err=%v; want 2", got.CornerCycleExpansionAxis, err)
+	}
+
 	invalid := DefaultSettings()
-	invalid.CornerCycleExpansionAxis = 2
+	invalid.CornerCycleExpansionAxis = 3
 	if _, err := EncodeSettings(invalid); err == nil {
-		t.Fatal("EncodeSettings with axis 2 succeeded; want error")
+		t.Fatal("EncodeSettings with axis 3 succeeded; want error")
+	}
+}
+
+// TestRepeatedCornersUseDisplayOrientationForExpansionAxis ports upstream's
+// HalfSplitCornerCalculationTests.testRepeatedCornersUseDisplayOrientationForExpansionAxis
+// (#1962) at a 60% split: a repeated top-left grows its width on a landscape
+// display and its height on a portrait one. Upstream's Cocoa y of 380 and 420
+// are the top edge of the frame in top-left coordinates. The cooperative cycle
+// resolves the same axis to match the current frame.
+func TestRepeatedCornersUseDisplayOrientationForExpansionAxis(t *testing.T) {
+	for _, cooperative := range []bool{false, true} {
+		settings := splitSettings(60, 60)
+		settings.SubsequentExecutionMode = SubsequentResize
+		settings.CornerCycleExpansionAxis = cornerCycleExpansionDisplayOrientation
+		settings.CooperativeCornerResize = cooperative
+		landscape := Rect{10, 20, 1200, 900}
+		expectRects(t, "landscape top-left", splitListenerFrames(t, settings, []Display{{Frame: landscape, Visible: landscape}}, Rect{100, 100, 300, 300}, "top-left", "top-left"), []Rect{
+			{10, 20, 720, 540}, {10, 20, 800, 540},
+		})
+		portrait := Rect{10, 20, 900, 1200}
+		expectRects(t, "portrait top-left", splitListenerFrames(t, settings, []Display{{Frame: portrait, Visible: portrait}}, Rect{100, 100, 300, 300}, "top-left", "top-left"), []Rect{
+			{10, 20, 540, 720}, {10, 20, 540, 800},
+		})
+	}
+}
+
+// TestCornerCycleExpansionModeResolvesAxis ports CornerCycleExpansionModeTests:
+// the stored values 0 and 1 keep their meaning, and the display orientation
+// mode picks the horizontal axis only on a frame wider than it is tall.
+func TestCornerCycleExpansionModeResolvesAxis(t *testing.T) {
+	landscape, portrait, square := Rect{0, 0, 1200, 900}, Rect{0, 0, 900, 1200}, Rect{0, 0, 1000, 1000}
+	for _, tc := range []struct {
+		mode   int
+		screen Rect
+		want   int
+	}{
+		{cornerCycleExpansionHorizontal, portrait, cornerCycleExpansionHorizontal},
+		{cornerCycleExpansionVertical, landscape, cornerCycleExpansionVertical},
+		{cornerCycleExpansionDisplayOrientation, landscape, cornerCycleExpansionHorizontal},
+		{cornerCycleExpansionDisplayOrientation, portrait, cornerCycleExpansionVertical},
+		{cornerCycleExpansionDisplayOrientation, square, cornerCycleExpansionVertical},
+	} {
+		if got := cornerCycleAxisFor(tc.mode, tc.screen); got != tc.want {
+			t.Errorf("cornerCycleAxisFor(%d, %v) = %d; want %d", tc.mode, tc.screen, got, tc.want)
+		}
+	}
+	if cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2 {
+		t.Fatal("corner cycle expansion mode values changed")
+	}
+}
+
+// TestCornerWriteOrderFollowsDisplayOrientation checks that the immediate write
+// order (upstream StandardWindowMover.shouldAdjustSizeFirst) resolves the
+// display orientation mode on the target display: a bottom-left moves first
+// only when it expands vertically, on the portrait display.
+func TestCornerWriteOrderFollowsDisplayOrientation(t *testing.T) {
+	s := &actionSession{cornerCycleExpansionAxis: cornerCycleExpansionDisplayOrientation}
+	landscape := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
+	portrait := []Display{{Frame: Rect{0, 0, 900, 1200}, Visible: Rect{0, 0, 900, 1200}}}
+	if got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), true; got != want {
+		t.Errorf("landscape bottom-left prefers size first = %v; want %v", got, want)
+	}
+	if got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, portrait[0].Visible)), false; got != want {
+		t.Errorf("portrait bottom-left prefers size first = %v; want %v", got, want)
+	}
+	if got, want := preferSizeFirstFor("top-right", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), false; got != want {
+		t.Errorf("landscape top-right prefers size first = %v; want %v", got, want)
 	}
 }

@@ -120,6 +120,7 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 	"centeredDirectionalMove":        rectOptionalBool,
 	"traverseSingleScreen":           rectOptionalBool,
 	"thirdsAndFourthsAcrossDisplays": rectOptionalBool,
+	"verticalSixthsCycleTwelfths":    rectOptionalBool,
 	"attemptMatchOnNextPrevDisplay":  rectOptionalBool,
 	"centerAcrossDisplays":           rectOptionalBool,
 	"combinedDisplayMode":            rectOptionalBool,
@@ -225,9 +226,8 @@ var rectangleImportableKeys = map[string]rectangleValueKind{
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
 // are deliberately not imported, with the reason shown in the unsupported note.
 var rectangleNotImportedKeys = map[string]string{
-	"alternateDefaultShortcuts":   "no key of its own in this project; explicit shortcuts are imported instead, and Rectangle's preset binding list is not reproduced",
-	"cycleSizesIsChanged":         "no key of its own in this project; it only decides whether selectedCycleSizes is imported, because this project models a changed bitmask as the key being present",
-	"verticalSixthsCycleTwelfths": "upstream 2.0.5 change pending: the vertical sixths twelfths cycle (upstream 5bf3a33) is not ported yet",
+	"alternateDefaultShortcuts": "no key of its own in this project; explicit shortcuts are imported instead, and Rectangle's preset binding list is not reproduced",
+	"cycleSizesIsChanged":       "no key of its own in this project; it only decides whether selectedCycleSizes is imported, because this project models a changed bitmask as the key being present",
 }
 
 // rectangleSubsequentModes maps upstream SubsequentExecutionMode raw values to

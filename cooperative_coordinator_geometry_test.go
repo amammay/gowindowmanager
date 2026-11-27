@@ -74,31 +74,62 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 		{"bottom-left", vertical, vertical, coopSideBottom, coopEdgeTop},
 		{"bottom-right", vertical, vertical, coopSideBottom, coopEdgeTop},
 	}
+	landscape, portrait := Rect{0, 0, 1600, 900}, Rect{0, 0, 900, 1600}
 	for _, r := range rows {
 		cfg := coopGeometryConfig{CornerAxis: r.cornerAxis}
-		axis, ok := coopAxisFor(r.action, cfg)
+		axis, ok := coopAxisFor(r.action, cfg, landscape)
 		if !ok || axis != r.axis {
 			t.Errorf("coopAxisFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, axis, ok, r.axis)
 		}
-		side, ok := coopSideFor(r.action, cfg)
+		if portraitAxis, _ := coopAxisFor(r.action, cfg, portrait); portraitAxis != axis {
+			t.Errorf("coopAxisFor(%s, corner %d) on a portrait screen = %d; want %d", r.action, r.cornerAxis, portraitAxis, axis)
+		}
+		side, ok := coopSideFor(r.action, axis)
 		if !ok || side != r.side {
 			t.Errorf("coopSideFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, side, ok, r.side)
 		}
-		edge, ok := coopMovedEdgeFor(r.action, cfg)
+		edge, ok := coopMovedEdgeFor(r.action, axis)
 		if !ok || edge != r.edge {
 			t.Errorf("coopMovedEdgeFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, edge, ok, r.edge)
 		}
 	}
 
+	// The display orientation mode (#1962) resolves per screen: a corner
+	// expands horizontally on a landscape screen and vertically on a portrait
+	// or square one, and its moved edge follows that axis. Halves keep theirs.
+	orientation := coopGeometryConfig{CornerAxis: cornerCycleExpansionDisplayOrientation}
+	for _, tc := range []struct {
+		action string
+		screen Rect
+		axis   int
+		edge   coopMovedEdge
+	}{
+		{"top-left", landscape, horizontal, coopEdgeRight},
+		{"bottom-right", landscape, horizontal, coopEdgeLeft},
+		{"top-left", portrait, vertical, coopEdgeBottom},
+		{"bottom-right", portrait, vertical, coopEdgeTop},
+		{"top-right", Rect{0, 0, 1000, 1000}, vertical, coopEdgeBottom},
+		{"left-half", portrait, horizontal, coopEdgeRight},
+		{"top-half", landscape, vertical, coopEdgeBottom},
+	} {
+		axis, ok := coopAxisFor(tc.action, orientation, tc.screen)
+		if !ok || axis != tc.axis {
+			t.Errorf("coopAxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
+		}
+		if edge, ok := coopMovedEdgeFor(tc.action, axis); !ok || edge != tc.edge {
+			t.Errorf("coopMovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
+		}
+	}
+
 	cfg := coopGeometryConfig{CornerAxis: horizontal}
 	for _, action := range []string{"maximize", "center", "left-third", ""} {
-		if _, ok := coopAxisFor(action, cfg); ok {
+		if _, ok := coopAxisFor(action, cfg, landscape); ok {
 			t.Errorf("coopAxisFor(%q) reported an axis", action)
 		}
-		if _, ok := coopSideFor(action, cfg); ok {
+		if _, ok := coopSideFor(action, horizontal); ok {
 			t.Errorf("coopSideFor(%q) reported a side", action)
 		}
-		if _, ok := coopMovedEdgeFor(action, cfg); ok {
+		if _, ok := coopMovedEdgeFor(action, horizontal); ok {
 			t.Errorf("coopMovedEdgeFor(%q) reported a moved edge", action)
 		}
 		if coopIsCornerAction(action) {

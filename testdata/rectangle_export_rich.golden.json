@@ -321,6 +321,9 @@
     "useCursorScreenDetection": {
       "bool": false
     },
+    "verticalSixthsCycleTwelfths": {
+      "int": 2
+    },
     "verticalSplitRatio": {
       "float": 50
     },

@@ -183,7 +183,7 @@ func TestCycleSizeReloadPreservesUnrelatedAndUnchangedCycles(t *testing.T) {
 		if err := s.Perform("top-vertical-third"); err != nil {
 			t.Fatal(err)
 		}
-		assertRectNear(t, window.frame, Rect{X: 0, Y: 100 - 33 - 100.0/3, Width: 100, Height: 100.0 / 3})
+		assertRectNear(t, window.frame, Rect{X: 0, Y: 33, Width: 100, Height: 34})
 	})
 	t.Run("unchanged mask keeps half cycle cursor", func(t *testing.T) {
 		window := fakeState("a", Rect{Width: 20, Height: 20})

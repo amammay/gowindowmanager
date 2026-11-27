@@ -175,11 +175,14 @@ func cooperativeCycleStep(current Rect, fractions []float64, last int, half bool
 // nextCycleSize on the stored index. With it, the window's current frame
 // decides, as upstream's cooperative cycle does. gapped applies the action's
 // gaps for corner matching and may be nil for other actions.
-func (s *actionSession) repeatCycleStep(current Rect, fractions []float64, last int, half bool, action string, sizeRect cycleSizeRect, gapped func(Rect) Rect) (float64, int, bool) {
+//
+// bounds is the visible frame the action places in; with the display
+// orientation corner mode its orientation picks the axis corner frames match on.
+func (s *actionSession) repeatCycleStep(current, bounds Rect, fractions []float64, last int, half bool, action string, sizeRect cycleSizeRect, gapped func(Rect) Rect) (float64, int, bool) {
 	if !s.cooperativeCornerResize {
 		return nextCycleSize(fractions, last)
 	}
-	match := cycleFrameMatch{action: action, axis: s.cornerCycleExpansionAxis, gapSize: s.gapSize, gapped: gapped}
+	match := cycleFrameMatch{action: action, axis: cornerCycleAxisFor(s.cornerCycleExpansionAxis, bounds), gapSize: s.gapSize, gapped: gapped}
 	fraction, next := cooperativeCycleStep(current, fractions, last, half, sizeRect, match)
 	return fraction, next, true
 }

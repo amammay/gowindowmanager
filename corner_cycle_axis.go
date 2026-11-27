@@ -3,11 +3,32 @@ package main
 import "math"
 
 // Values of the cornerCycleExpansionAxis setting. They match Rectangle's
-// CornerCycleExpansionAxis enum (WindowCalculation/CycleSize.swift).
+// CornerCycleExpansionMode enum (WindowCalculation/CycleSize.swift). The
+// horizontal and vertical values are also the CornerCycleExpansionAxis an
+// expansion runs along; display orientation is a mode only, resolved to an axis
+// by cornerCycleAxisFor.
 const (
-	cornerCycleExpansionHorizontal = 0
-	cornerCycleExpansionVertical   = 1
+	cornerCycleExpansionHorizontal         = 0
+	cornerCycleExpansionVertical           = 1
+	cornerCycleExpansionDisplayOrientation = 2
 )
+
+// cornerCycleAxisFor ports CornerCycleExpansionMode.axis(for:): the display
+// orientation mode expands horizontally on a landscape screen frame (wider than
+// tall) and vertically otherwise; the other modes are their own axis.
+func cornerCycleAxisFor(mode int, screen Rect) int {
+	switch mode {
+	case cornerCycleExpansionVertical:
+		return cornerCycleExpansionVertical
+	case cornerCycleExpansionDisplayOrientation:
+		if screen.Width > screen.Height {
+			return cornerCycleExpansionHorizontal
+		}
+		return cornerCycleExpansionVertical
+	default:
+		return cornerCycleExpansionHorizontal
+	}
+}
 
 // cornerCycleAxisPlacement ports upstream
 // CornerCycleExpansionCalculation.calculateFractionalRect from Rectangle's

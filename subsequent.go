@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+	"slices"
+	"strings"
+)
 
 func subsequentModeEnabled(mode SubsequentExecutionMode) bool {
 	return mode != "" && mode != SubsequentNone
@@ -314,9 +318,97 @@ func isTrackedVerticalBandAction(action string) bool {
 		action == "first-vertical-eighth" || action == "last-vertical-eighth"
 }
 
+// isVerticalSixthAction reports whether action is one of the six vertical
+// sixths. With verticalSixthsCycleTwelfths every one of them repeats.
+func isVerticalSixthAction(action string) bool {
+	return slices.Contains(verticalSixthRepeatOrder, action)
+}
+
+// The placements inside a vertical sixth that upstream's
+// VerticalSixthPlacement names (#1968): the whole sixth, then the half nearest
+// the leading edge (the top of a column, the left of a row), then the trailing
+// half. The sub-position of a half is the sixth's name with one of these
+// suffixes; the whole sixth's is its bare name.
+const (
+	verticalSixthLeadingSuffix  = ":leading"
+	verticalSixthTrailingSuffix = ":trailing"
+)
+
+// verticalSixthSubPosition splits a vertical sixth sub-position into the
+// sixth's ordinal and its placement suffix ("" for the whole sixth). ok is
+// false for any other sub-position.
+func verticalSixthSubPosition(sub string) (ordinal int, suffix string, ok bool) {
+	name := sub
+	for _, sfx := range []string{verticalSixthLeadingSuffix, verticalSixthTrailingSuffix} {
+		if base, found := strings.CutSuffix(sub, sfx); found {
+			name, suffix = base, sfx
+			break
+		}
+	}
+	ordinal = slices.Index(verticalSixthRepeatOrder, name)
+	return ordinal, suffix, ordinal >= 0
+}
+
+// verticalSixthRect ports VerticalSixthCalculation.columnRect and rowRect in
+// top-left coordinates: the whole sixth of bounds, or one of its halves. On a
+// landscape frame the sixth is a full-height column whose top half gets the
+// floor of its height and whose bottom half the remainder; on a portrait or
+// square frame it is a full-width row whose left half gets the floor of its
+// width and whose right half the remainder, so the halves always meet.
+func verticalSixthRect(window, bounds Rect, ordinal int, suffix string) Rect {
+	d, _ := LookupAction(verticalSixthRepeatOrder[ordinal])
+	r := placeOn(window, bounds, d)
+	if suffix == "" {
+		return r
+	}
+	if bounds.Width > bounds.Height {
+		top := math.Floor(r.Height / 2)
+		if suffix == verticalSixthLeadingSuffix {
+			r.Height = top
+		} else {
+			r.Y += top
+			r.Height -= top
+		}
+		return r
+	}
+	left := math.Floor(r.Width / 2)
+	if suffix == verticalSixthLeadingSuffix {
+		r.Width = left
+	} else {
+		r.X += left
+		r.Width -= left
+	}
+	return r
+}
+
+// verticalSixthCyclePlacement ports the verticalSixthsCycleTwelfths branch of
+// VerticalSixthCalculation.calculateRect: a repeat of the same vertical sixth
+// steps the sixth it last placed through the whole sixth, its leading half and
+// its trailing half. Without a valid repeat it places the requested sixth whole.
+func verticalSixthCyclePlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	ordinal, suffix, ok := verticalSixthSubPosition(lastSub)
+	if !historyValid || !ok {
+		ordinal, suffix = slices.Index(verticalSixthRepeatOrder, action), ""
+	} else {
+		switch suffix {
+		case "":
+			suffix = verticalSixthLeadingSuffix
+		case verticalSixthLeadingSuffix:
+			suffix = verticalSixthTrailingSuffix
+		default:
+			suffix = ""
+		}
+	}
+	return verticalSixthRect(window, bounds, ordinal, suffix), verticalSixthRepeatOrder[ordinal] + suffix
+}
+
 // verticalBandRepeatPlacement follows Rectangle's special first/last band
 // actions: first moves forward through the ordinal band list, last backward.
+// A vertical sixth half left by verticalSixthsCycleTwelfths counts as its sixth.
 func verticalBandRepeatPlacement(action, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
+	if ordinal, _, ok := verticalSixthSubPosition(lastSub); ok {
+		lastSub = verticalSixthRepeatOrder[ordinal]
+	}
 	order := verticalSixthRepeatOrder
 	if action == "first-vertical-eighth" || action == "last-vertical-eighth" {
 		order = verticalEighthRepeatOrder

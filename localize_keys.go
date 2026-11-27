@@ -117,6 +117,7 @@ var localizationKeys = []string{
 	"When using multiple displays, treats them as a single display. Requires System Settings > Desktop & Dock > Displays have separate Spaces to be OFF.",
 	"horizontally",
 	"vertically",
+	"based on display orientation",
 	"¼",
 	"½",
 	"¾",

@@ -144,6 +144,7 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 		"centeredDirectionalMove":        s.CenteredDirectionalMove,
 		"traverseSingleScreen":           s.TraverseSingleScreen,
 		"thirdsAndFourthsAcrossDisplays": s.ThirdsAndFourthsAcrossDisplays,
+		"verticalSixthsCycleTwelfths":    s.VerticalSixthsCycleTwelfths,
 		"attemptMatchOnNextPrevDisplay":  s.AttemptMatchOnNextPrevDisplay,
 		"centerAcrossDisplays":           s.CenterAcrossDisplays,
 		"combinedDisplayMode":            s.CombinedDisplayMode,
