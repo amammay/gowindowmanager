@@ -52,14 +52,6 @@ type placementPlan struct {
 	animationReported bool
 }
 
-// closeIfUntracked closes the window on a failure path when the session does not
-// keep it; a tracked window's new handle is closed by performWindow's defer.
-func (p *placementPlan) closeIfUntracked() {
-	if p.idx < 0 {
-		p.state.window.Close()
-	}
-}
-
 func (p *placementPlan) isRestore() bool { return p.action == "restore" }
 
 // sameAsLastFrame reports whether the window is still where its last action left it.
@@ -119,7 +111,6 @@ func (p *placementPlan) resolveShortcutGroup(actionGroup []string) error {
 		p.d.Name = "restore"
 	}
 	if !p.ok {
-		p.closeIfUntracked()
 		return fmt.Errorf("invalid action: %s", p.action)
 	}
 	p.groupAction = p.action
@@ -155,13 +146,11 @@ func (s *actionSession) resolvePlacementDisplays(p *placementPlan) error {
 	}
 	ds, primary, err := s.displays()
 	if err != nil {
-		p.closeIfUntracked()
 		return err
 	}
 	// The Todo sidebar is reserved on its display unless w is the Todo window.
 	ds, err = s.placementDisplays(ds, primary, s.todoReservationFor(ds, primary, p.w), p.ok && centerKind(p.d.kind))
 	if err != nil {
-		p.closeIfUntracked()
 		return err
 	}
 	p.ds, p.primary = ds, primary
@@ -185,7 +174,6 @@ func (s *actionSession) resolvePlacementDisplays(p *placementPlan) error {
 func (s *actionSession) planTarget(p *placementPlan) error {
 	if p.isRestore() {
 		if p.idx < 0 {
-			p.w.Close()
 			return fmt.Errorf("restore unavailable: this window has no successful placement in the current listener session")
 		}
 		if rectIsEmpty(p.state.restoreFrame) {
@@ -240,9 +228,6 @@ func (s *actionSession) planLayoutTarget(p *placementPlan) error {
 		}
 	}
 	if handled, err := s.planRepeatTarget(p); handled || err != nil {
-		if err != nil {
-			p.closeIfUntracked()
-		}
 		return err
 	}
 	return s.planStaticTarget(p)
@@ -472,7 +457,6 @@ func (s *actionSession) planStaticTarget(p *placementPlan) error {
 	base := p.baseCycleIndex
 	target, err := s.staticPlacement(frame, ds, primary, action)
 	if err != nil {
-		p.closeIfUntracked()
 		return err
 	}
 	p.target = target
@@ -629,7 +613,7 @@ func (s *actionSession) writePlacementImmediately(p *placementPlan, initial Rect
 // recordFailedPlacement keeps what a failed write leaves behind: a window whose
 // write the application constrained is tracked with the frame it reached, so the
 // next action does not take that frame for a move the user made.
-func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) {
+func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) (retained bool) {
 	var constrained *constrainedPlacementError
 	if p.idx < 0 {
 		if errors.As(applyErr, &constrained) {
@@ -637,8 +621,7 @@ func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) 
 			// first placement the application constrained still restores.
 			s.track(&historyState{window: p.w, restoreFrame: p.state.restoreFrame, lastFrame: p.frame,
 				cycleSizes: s.selectedCycleSizes, constrainedFrame: constrained.Actual, constrainedValid: true})
-		} else {
-			p.state.window.Close()
+			retained = true
 		}
 	} else if errors.As(applyErr, &constrained) {
 		// Record only the marker on the stored state; the working copy holds speculative changes.
@@ -647,6 +630,7 @@ func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) 
 		stored.constrainedValid = true
 		s.states[p.idx] = &stored
 	}
+	return retained
 }
 
 // learnPlacementSplit records the side split a successful placement achieved, and

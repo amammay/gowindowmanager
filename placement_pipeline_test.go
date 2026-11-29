@@ -33,7 +33,7 @@ func TestResolveShortcutGroupAdvancesFromLastEntry(t *testing.T) {
 	}
 }
 
-func TestResolveShortcutGroupInvalidEntryClosesUntrackedWindow(t *testing.T) {
+func TestResolveShortcutGroupInvalidEntryDoesNotCloseWindow(t *testing.T) {
 	state := &fakeWindowState{id: "w"}
 	w := &fakeWindow{state: state}
 	p := &placementPlan{idx: -1, state: &historyState{window: w}}
@@ -41,9 +41,7 @@ func TestResolveShortcutGroupInvalidEntryClosesUntrackedWindow(t *testing.T) {
 		err := p.resolveShortcutGroup([]string{"not-an-action"})
 		require.Error(t, err, "want an invalid action error")
 	}
-	if state.closed != 1 {
-		require.FailNowf(t, "test failure", "closed=%d, want 1", state.closed)
-	}
+	require.Zero(t, state.closed, "planning must leave window cleanup to performWindow")
 }
 
 func TestForgetUserMoveKeepsConstrainedFrame(t *testing.T) {

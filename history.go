@@ -638,6 +638,12 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) (result error) {
 	p := &placementPlan{w: w, action: action, source: source, shortcutGroup: shortcutGroup}
 	animated := false
+	retainedIncoming := false
+	defer func() {
+		if !retainedIncoming {
+			w.Close()
+		}
+	}()
 	if s.reportPlacement != nil {
 		p.outcome = listenerPlacementOutcome(action, source)
 		p.outcome.setApp(w)
@@ -654,7 +660,6 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 	keyboard := source == coopSourceKeyboardShortcut
 	p.d, p.ok = LookupAction(action)
 	if err := s.checkPlacementApplication(w, source); err != nil {
-		w.Close()
 		return err
 	}
 	if s.animator != nil && source != coopSourceDragToSnap {
@@ -663,9 +668,6 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 
 	// Settle the action and the window's history.
 	s.loadPlacementState(p)
-	if p.idx >= 0 {
-		defer w.Close()
-	}
 	if err := p.resolveShortcutGroup(actionGroup); err != nil {
 		return err
 	}
@@ -731,13 +733,14 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 
 	// Keep the result.
 	if applyErr != nil {
-		s.recordFailedPlacement(p, applyErr)
+		retainedIncoming = s.recordFailedPlacement(p, applyErr)
 		return applyErr
 	}
 	s.learnPlacementSplit(p, coop, initial, requested)
 	s.recordPlacementHistory(p)
 	if p.idx < 0 {
 		s.track(p.state)
+		retainedIncoming = true
 	} else {
 		s.states[p.idx] = p.state
 	}
