@@ -204,6 +204,20 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 	return performOneShotPlacement(action, settings, open, getDisplays, cursor, warp, todo, nil)
 }
 
+// performOneShotPlacement places the focused window once, with no session
+// history. It shares the listener's stages where the two behave alike
+// (staticPlacement, finishPlacementTarget, fixedSizeTarget, realignConstrained)
+// and deliberately differs from performWindow where it does not:
+//   - it has no history, so no restore, action groups, repeat modes, display
+//     replay, cooperative move or animation, and it always takes the static
+//     placement;
+//   - it reads the displays once and applies the screen-edge gaps to them
+//     directly, rather than through placementDisplays;
+//   - the gaps take oneShotResultingAction, not the listener's resulting action;
+//   - its realigned retry is an ordered size-first write that records every write
+//     on the outcome, where writePlacementImmediately retries through Apply and
+//     records the realignment's final error;
+//   - it shows no size warning, and its cursor warp is never a keyboard one.
 func performOneShotPlacement(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative, outcome *placementOutcome) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
@@ -242,10 +256,7 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 		return err
 	}
 	initial := target
-	target = session.gapTarget(target, ds, primary, session.oneShotResultingAction(before, ds, primary, action))
-	if overlapOffsetApplies(action) {
-		target = session.overlapOffsetTarget(window, target, ds, primary)
-	}
+	target = session.finishPlacementTarget(window, action, session.oneShotResultingAction(before, ds, primary, action), target, ds, primary)
 	if outcome != nil {
 		outcome.RequestedFrame = placementFrameFrom(target)
 	}
