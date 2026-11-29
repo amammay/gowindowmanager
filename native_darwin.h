@@ -1,3 +1,5 @@
+#ifndef NATIVE_DARWIN_H
+#define NATIVE_DARWIN_H
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct { double x, y, w, h; } RGRect;
@@ -652,3 +654,5 @@ int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes,
 int rg_smappservice_status(void);
 int rg_smappservice_register(char *err, int errlen);
 int rg_smappservice_unregister(char *err, int errlen);
+
+#endif
