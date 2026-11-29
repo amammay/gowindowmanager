@@ -1,6 +1,8 @@
 package main
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestWinAnimRequestCancelRunsOnceAndCompleteSuppressesIt(t *testing.T) {
 	calls := 0
