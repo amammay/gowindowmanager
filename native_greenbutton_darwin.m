@@ -25,9 +25,9 @@ static const CGEventFlags gbModifierMask = kCGEventFlagMaskShift | kCGEventFlagM
 static void gbBind(AXUIElementRef el) { AXUIElementSetMessagingTimeout(el, 0.05f); }
 
 static bool gbCopy(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
-    *v = NULL;
     gbBind(el);
-    return AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v;
+    *v = rgCopyAttribute(el, attr, NULL);
+    return *v != NULL;
 }
 
 static bool gbRect(AXUIElementRef el, NSRect *r) {

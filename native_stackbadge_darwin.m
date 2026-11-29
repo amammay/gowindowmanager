@@ -222,8 +222,8 @@ int rg_stack_badge_title(int processID, uint32_t windowID, char *title, int titl
                 CGWindowID candidateID = 0;
                 if (_AXUIElementGetWindow(candidate, &candidateID) != kAXErrorSuccess || candidateID != windowID) { continue; }
                 AXUIElementSetMessagingTimeout(candidate, 0.25f);
-                CFTypeRef rawTitle = NULL;
-                if (titleLen > 0 && AXUIElementCopyAttributeValue(candidate, kAXTitleAttribute, &rawTitle) == kAXErrorSuccess && rawTitle && CFGetTypeID(rawTitle) == CFStringGetTypeID()) {
+                CFTypeRef rawTitle = titleLen > 0 ? rgCopyAttribute(candidate, kAXTitleAttribute, NULL) : NULL;
+                if (rawTitle && CFGetTypeID(rawTitle) == CFStringGetTypeID()) {
                     rgCopyUTF8Prefix((CFStringRef)rawTitle, title, titleLen);
                 }
                 if (rawTitle) { CFRelease(rawTitle); }

@@ -24,14 +24,33 @@ void rg_utf8_prefix_for_test(const char *text, char *out, int outLen) {
 }
 const char *accessibilityGuidance = "Accessibility access is not enabled. In System Settings > Privacy & Security, open Device Control and Data Access (called Accessibility on earlier versions), grant access, and retry.";
 RGRect convert(NSRect r, CGFloat top) { return (RGRect){r.origin.x, top - NSMaxY(r), r.size.width, r.size.height}; }
-// readValue copies an attribute. A failed copy can still write a retained value (the
-// soak in docs/native-validation.md found the focused application leaked this way), so
-// it is released and *v is NULL whenever the read fails.
+// rgCopyAttribute is the one place an Accessibility attribute is copied. It returns
+// the value retained, for the caller to release, or NULL. A failed copy can still
+// write a retained value (the soak in docs/native-validation.md found the focused
+// application and the Dock's children leaked this way), so that value is released
+// here. error, when not NULL, receives the AXError of the copy as the call returned
+// it: kAXErrorSuccess with a NULL result means the copy succeeded without a value.
+CFTypeRef rgCopyAttribute(AXUIElementRef el, CFStringRef attr, AXError *error) {
+    CFTypeRef value = NULL;
+    AXError e = AXUIElementCopyAttributeValue(el, attr, &value);
+    if (error) { *error = e; }
+    if (e == kAXErrorSuccess) { return value; }
+    if (value) { CFRelease(value); }
+    return NULL;
+}
+// readValue copies an attribute into *v through rgCopyAttribute. It returns true with
+// a retained value for the caller to release, or false with *v NULL.
 bool readValue(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
-    *v = NULL;
-    if (AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v) { return true; }
-    if (*v) { CFRelease(*v); *v = NULL; }
-    return false;
+    *v = rgCopyAttribute(el, attr, NULL);
+    return *v != NULL;
+}
+// rgAttributeIs reports whether the attribute reads as a value equal to expected,
+// such as a role or subrole string.
+static bool rgAttributeIs(AXUIElementRef el, CFStringRef attr, CFTypeRef expected) {
+    CFTypeRef value = rgCopyAttribute(el, attr, NULL);
+    bool same = value && CFEqual(value, expected);
+    if (value) { CFRelease(value); }
+    return same;
 }
 bool readRect(AXUIElementRef win, NSRect *r) {
     CFTypeRef p = NULL, s = NULL;
@@ -89,15 +108,13 @@ void rg_dock_info(RGRect *frame, bool *available, bool *autohide) {
         if (!app) { return; }
         // Bound every call so a stalled Dock cannot hold up a placement.
         AXUIElementSetMessagingTimeout(app, 0.1);
-        CFTypeRef children = NULL;
         bool found = false;
-        if (AXUIElementCopyAttributeValue(app, kAXChildrenAttribute, &children) == kAXErrorSuccess && children) {
+        CFTypeRef children = rgCopyAttribute(app, kAXChildrenAttribute, NULL);
+        if (children && CFGetTypeID(children) == CFArrayGetTypeID()) {
             CFArrayRef array = (CFArrayRef)children;
             for (CFIndex i = 0; i < CFArrayGetCount(array) && !found; i++) {
                 AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(array, i);
-                CFTypeRef role = NULL;
-                if (AXUIElementCopyAttributeValue(child, kAXRoleAttribute, &role) != kAXErrorSuccess || !role) { continue; }
-                if (CFEqual(role, kAXListRole)) {
+                if (rgAttributeIs(child, kAXRoleAttribute, kAXListRole)) {
                     AXUIElementSetMessagingTimeout(child, 0.1);
                     NSRect listFrame;
                     if (readRect(child, &listFrame)) {
@@ -108,10 +125,9 @@ void rg_dock_info(RGRect *frame, bool *available, bool *autohide) {
                         found = true;
                     }
                 }
-                CFRelease(role);
             }
-            CFRelease(children);
         }
+        if (children) CFRelease(children);
         CFRelease(app);
         *available = found;
     }
@@ -156,13 +172,9 @@ int rg_mission_control_active(void) {
             CFArrayRef list = (CFArrayRef)children;
             for (CFIndex i = 0; i < CFArrayGetCount(list) && !active; i++) {
                 AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex(list, i);
-                CFTypeRef role = NULL, identifier = NULL;
-                if (readValue(child, kAXRoleAttribute, &role) && CFGetTypeID(role) == CFStringGetTypeID() && CFEqual(role, kAXGroupRole) &&
-                    readValue(child, kAXIdentifierAttribute, &identifier) && CFGetTypeID(identifier) == CFStringGetTypeID() && CFEqual(identifier, CFSTR("mc"))) {
+                if (rgAttributeIs(child, kAXRoleAttribute, kAXGroupRole) && rgAttributeIs(child, kAXIdentifierAttribute, CFSTR("mc"))) {
                     active = 1;
                 }
-                if (identifier) CFRelease(identifier);
-                if (role) CFRelease(role);
             }
         }
         if (children) CFRelease(children);
@@ -186,13 +198,12 @@ int rg_frontmost_bundle_id(char *bundleID, int bundleIDLen, bool *available, boo
             pid_t pid = 0;
             AXUIElementRef system = AXUIElementCreateSystemWide();
             AXUIElementSetMessagingTimeout(system, 0.1f);
-            AXUIElementRef focusedApp = NULL;
-            AXError axErr = AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute, (CFTypeRef *)&focusedApp);
+            CFTypeRef focusedApp = rgCopyAttribute(system, kAXFocusedApplicationAttribute, NULL);
             CFRelease(system);
-            if (axErr == kAXErrorSuccess && focusedApp) {
-                if (AXUIElementGetPid(focusedApp, &pid) != kAXErrorSuccess) pid = 0;
+            if (focusedApp) {
+                if (AXUIElementGetPid((AXUIElementRef)focusedApp, &pid) != kAXErrorSuccess) pid = 0;
+                CFRelease(focusedApp);
             }
-            if (focusedApp) CFRelease(focusedApp);
             // Some applications (Chrome) fail this request with
             // kAXErrorCannotComplete. The owner of the frontmost on-screen
             // layer-0 window is used then; it is wrong only when the frontmost
@@ -257,14 +268,15 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
                 *bundleIDAvailable = true;
             }
         }
-        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
-        AXError focusErr = AXUIElementCopyAttributeValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win);
-        if (focusErr != kAXErrorSuccess || !win) {
-            win = NULL;
+        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier);
+        if (!appEl) { seterr(err, errlen, "could not open the frontmost application's Accessibility object"); return RG_FOCUSED_FAILED; }
+        AXError focusErr = kAXErrorFailure;
+        AXUIElementRef win = (AXUIElementRef)rgCopyAttribute(appEl, kAXFocusedWindowAttribute, &focusErr);
+        if (!win) {
             // Upstream getFrontWindowElement: the application's focused window, then its
             // first window, then the window of the system-wide focused element.
-            CFTypeRef list = NULL;
-            if (AXUIElementCopyAttributeValue(appEl, kAXWindowsAttribute, &list) == kAXErrorSuccess && list) {
+            CFTypeRef list = rgCopyAttribute(appEl, kAXWindowsAttribute, NULL);
+            if (list) {
                 if (CFGetTypeID(list) == CFArrayGetTypeID() && CFArrayGetCount((CFArrayRef)list) > 0) {
                     CFTypeRef first = CFArrayGetValueAtIndex((CFArrayRef)list, 0);
                     if (first && CFGetTypeID(first) == AXUIElementGetTypeID()) win = (AXUIElementRef)CFRetain(first);
@@ -273,12 +285,10 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
             }
             if (!win && focusErr != kAXErrorAPIDisabled && focusErr != kAXErrorCannotComplete) {
                 AXUIElementRef system = AXUIElementCreateSystemWide();
-                CFTypeRef focusedEl = NULL;
-                if (AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute, &focusedEl) == kAXErrorSuccess && focusedEl) {
-                    CFTypeRef owner = NULL;
-                    if (CFGetTypeID(focusedEl) == AXUIElementGetTypeID() &&
-                        AXUIElementCopyAttributeValue((AXUIElementRef)focusedEl, kAXWindowAttribute, &owner) == kAXErrorSuccess && owner &&
-                        CFGetTypeID(owner) == AXUIElementGetTypeID()) {
+                CFTypeRef focusedEl = rgCopyAttribute(system, kAXFocusedUIElementAttribute, NULL);
+                if (focusedEl) {
+                    CFTypeRef owner = CFGetTypeID(focusedEl) == AXUIElementGetTypeID() ? rgCopyAttribute((AXUIElementRef)focusedEl, kAXWindowAttribute, NULL) : NULL;
+                    if (owner && CFGetTypeID(owner) == AXUIElementGetTypeID()) {
                         pid_t ownerPid = 0;
                         if (AXUIElementGetPid((AXUIElementRef)owner, &ownerPid) == kAXErrorSuccess && ownerPid == app.processIdentifier) { win = (AXUIElementRef)owner; owner = NULL; }
                     }
@@ -294,7 +304,7 @@ int rg_focused_open(RGRect *out, void **handle, char *bundleID, int bundleIDLen,
         if (!readRect(win,&original)) { CFRelease(win); seterr(err,errlen,"focused window position and size are not readable"); return RG_FOCUSED_FAILED; }
         out->x=original.origin.x; out->y=original.origin.y; out->w=original.size.width; out->h=original.size.height;
         *processID = (int)app.processIdentifier;
-        *handle=(void *)win; // CopyAttributeValue returned a retained reference.
+        *handle=(void *)win; // rgCopyAttribute returned a retained reference.
         return 0;
     }
 }
@@ -400,8 +410,8 @@ int rg_enhanced_ui_set(int processID, bool enabled, char *err, int errlen) {
 // call (kAXErrorSuccess is 0). The animator owns its own retained handle, so a history
 // window can close while an animation runs.
 static AXError rgCopyAXValue(AXUIElementRef el, CFStringRef attr, AXValueType type, void *out) {
-    CFTypeRef raw = NULL;
-    AXError e = AXUIElementCopyAttributeValue(el, attr, &raw);
+    AXError e = kAXErrorFailure;
+    CFTypeRef raw = rgCopyAttribute(el, attr, &e);
     if (e != kAXErrorSuccess) return e;
     bool ok = raw && CFGetTypeID(raw) == AXValueGetTypeID() && AXValueGetValue((AXValueRef)raw, type, out);
     if (raw) CFRelease(raw);
@@ -479,8 +489,8 @@ int rg_window_fullscreen_read(void *handle, bool *fullScreen) {
     @autoreleasepool {
         if (!handle || !fullScreen) return kAXErrorIllegalArgument;
         *fullScreen = false;
-        CFTypeRef raw = NULL;
-        AXError e = AXUIElementCopyAttributeValue((__bridge AXUIElementRef)handle, CFSTR("AXFullScreen"), &raw);
+        AXError e = kAXErrorFailure;
+        CFTypeRef raw = rgCopyAttribute((__bridge AXUIElementRef)handle, CFSTR("AXFullScreen"), &e);
         if (e != kAXErrorSuccess) return e;
         if (raw && CFGetTypeID(raw) == CFBooleanGetTypeID()) *fullScreen = CFBooleanGetValue((CFBooleanRef)raw);
         if (raw) CFRelease(raw);
@@ -534,13 +544,8 @@ int rg_builtin_assistive_enabled(void) {
 // rejected because writes to it either fail or pull it out of its Space. A window
 // without a readable positive frame is rejected because it cannot be planned.
 static bool eligibleWindow(AXUIElementRef window, NSRect *frame) {
-    CFTypeRef role = NULL, subrole = NULL;
-    bool roleOK = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
-    if (role) CFRelease(role);
-    if (!roleOK) return false;
-    bool systemDialog = readValue(window, kAXSubroleAttribute, &subrole) && CFEqual(subrole, CFSTR("AXSystemDialog"));
-    if (subrole) CFRelease(subrole);
-    if (systemDialog) return false;
+    if (!rgAttributeIs(window, kAXRoleAttribute, kAXWindowRole)) return false;
+    if (rgAttributeIs(window, kAXSubroleAttribute, CFSTR("AXSystemDialog"))) return false;
     bool flag = false;
     if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) return false;
     // Deliberate difference from upstream: full-screen windows are left out.
@@ -780,9 +785,7 @@ static void readWindowTraits(AXUIElementRef win, RGWindowTraits *t) {
     t->hasMinimumSize = readCGSizeValue(win, CFSTR("AXMinSize"), &minimum) || readCGSizeValue(win, CFSTR("AXMinimumSize"), &minimum);
     t->minWidth = minimum.width;
     t->minHeight = minimum.height;
-    CFTypeRef subrole = NULL;
-    t->systemDialog = readValue(win, kAXSubroleAttribute, &subrole) && CFEqual(subrole, CFSTR("AXSystemDialog"));
-    if (subrole) CFRelease(subrole);
+    t->systemDialog = rgAttributeIs(win, kAXSubroleAttribute, CFSTR("AXSystemDialog"));
 }
 
 int rg_window_traits(void *handle, RGWindowTraits *out) {
@@ -796,10 +799,7 @@ int rg_window_traits(void *handle, RGWindowTraits *out) {
 // coopWindowRecord fills record for an eligible window: an AXWindow that is neither
 // minimized nor full screen and has a readable frame. The record's handle is not set.
 static bool coopWindowRecord(AXUIElementRef window, RGCoopWindow *record) {
-    CFTypeRef role = NULL;
-    bool isWindow = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
-    if (role) CFRelease(role);
-    if (!isWindow) return false;
+    if (!rgAttributeIs(window, kAXRoleAttribute, kAXWindowRole)) return false;
     bool flag = false;
     if (axBoolValue(window, kAXMinimizedAttribute, &flag) && flag) return false;
     if (axBoolValue(window, CFSTR("AXFullScreen"), &flag) && flag) return false;
@@ -1048,11 +1048,12 @@ int rg_focused_fullscreen(bool *fullScreen, RGRect *frame) {
         if (!AXIsProcessTrusted()) return -1;
         NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
         if (!app) return -1;
-        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier), win = NULL;
+        AXUIElementRef appEl = AXUIElementCreateApplication(app.processIdentifier);
+        if (!appEl) return -1;
         AXUIElementSetMessagingTimeout(appEl, 0.1f);
-        bool found = readValue(appEl, kAXFocusedWindowAttribute, (CFTypeRef *)&win);
+        AXUIElementRef win = (AXUIElementRef)rgCopyAttribute(appEl, kAXFocusedWindowAttribute, NULL);
         CFRelease(appEl);
-        if (!found || !win) return -1;
+        if (!win) return -1;
         bool flag = false;
         *fullScreen = axBoolValue(win, CFSTR("AXFullScreen"), &flag) && flag;
         NSRect r;
@@ -1170,10 +1171,7 @@ int rg_pid_windows_open(int processID, RGPidWindow **outWindows, int *outCount, 
         for (CFIndex i = 0; i < total; i++) {
             AXUIElementRef window = (AXUIElementRef)CFArrayGetValueAtIndex(elements, i);
             if (!window || CFGetTypeID(window) != AXUIElementGetTypeID()) continue;
-            CFTypeRef role = NULL;
-            bool isWindow = readValue(window, kAXRoleAttribute, &role) && CFEqual(role, kAXWindowRole);
-            if (role) CFRelease(role);
-            if (!isWindow) continue;
+            if (!rgAttributeIs(window, kAXRoleAttribute, kAXWindowRole)) continue;
             NSRect frame = NSZeroRect;
             readRect(window, &frame); // An unreadable frame stays empty; the identifier still matches.
             CGWindowID id = 0;
