@@ -141,9 +141,7 @@ func TestOneShotOutcomeCLISelection(t *testing.T) {
 			err := executeWithDiagnostics(tc.args, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, nil, report, outcome)
 			reportCommandResult(&stderr, report, outcome, err)
 			var got placementOutcome
-			if err := json.Unmarshal(stderr.Bytes(), &got); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, json.Unmarshal(stderr.Bytes(), &got))
 			if got.Action != tc.action || got.Status != tc.status || got.Code != tc.code ||
 				got.RequestedFrame != nil || got.ObservedFrame != nil || strings.Contains(stderr.String(), "private") {
 				t.Fatalf("unexpected diagnostic: %s", &stderr)
@@ -181,9 +179,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 			if mode == "invalid settlement" {
 				r.animator.core.missionControlActive = func() bool { return true }
 			}
-			if err := s.Perform("left-half"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "left-half")
 			if mode != "immediate" && mode != "invalid settlement" && out.Len() != 0 {
 				t.Fatalf("outcome emitted before settlement: %s", out.String())
 			}
@@ -192,9 +188,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 			case "animated":
 				r.settle(t)
 			case "retarget":
-				if err := s.Perform("right-half"); err != nil {
-					t.Fatal(err)
-				}
+				mustPerform(t, s, "right-half")
 				r.settle(t)
 				want = []string{"cancelled", "applied"}
 			case "cancel":

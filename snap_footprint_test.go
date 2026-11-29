@@ -85,12 +85,10 @@ func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 func TestSnapFootprintAnimationSettingsReachShow(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) {
 		x.FootprintAnimationDurationMultiplier = 1.5
 		x.FootprintBlur = true
-	})); err != nil {
-		t.Fatal(err)
-	}
+	})))
 	area := snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}
 	current := Rect{100, 100, 300, 300}
 	c.ShowPreview(area, nil, current)
@@ -112,13 +110,11 @@ func TestSnapFootprintAnimationSettingsReachShow(t *testing.T) {
 func TestSnapFootprintSettingsReachShow(t *testing.T) {
 	c, s, _, tap, fp := footprintEnvironment(t)
 	defer s.Close()
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) {
 		x.FootprintAlpha = footprintFloat(0.6)
 		x.FootprintBorderWidth = footprintFloat(5)
 		x.FootprintColor = &footprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 0.4}
-	})); err != nil {
-		t.Fatal(err)
-	}
+	})))
 	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	// The color's own alpha is replaced by the tint, so the fill is opaque.
@@ -131,9 +127,7 @@ func TestSnapFootprintSettingsReachShow(t *testing.T) {
 func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintColor = nil })); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintColor = nil })))
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fill := fp.style.Fill[footprintLight]; fill != (footprintRGBA{Alpha: 1}) {
 		t.Fatalf("fill %+v, want black at tint 1 when the color is unset", fill)
@@ -145,9 +139,7 @@ func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 	defer s.Close()
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	calls := len(fp.calls)
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = footprintFloat(0.9) })); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = footprintFloat(0.9) })))
 	if len(fp.calls) != calls {
 		t.Fatalf("Sync made native calls %v; a settings change must wait for the next show", fp.calls[calls:])
 	}
@@ -272,9 +264,7 @@ func TestSnapFootprintStopClosesOverlay(t *testing.T) {
 func TestSnapFootprintBlurAndAccessibilityReachShow(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintBlur = true })); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintBlur = true })))
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if !fp.style.UsesBlur || fp.style.Alpha != 1 || fp.style.Fill[footprintLight].Alpha != 0 {
 		t.Fatalf("blur style %+v, want the blurred window with a tint of the unset alpha 0", fp.style)
@@ -301,9 +291,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 		{"settles", func(t *testing.T, r *animRig, c *snapDragController) { r.settle(t) }, false},
 		{"cancelled", func(_ *testing.T, r *animRig, c *snapDragController) { r.animator.Cancel() }, false},
 		{"settings reload", func(t *testing.T, r *animRig, c *snapDragController) {
-			if err := c.Sync(c.footprintSettings); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, c.Sync(c.footprintSettings))
 			r.settle(t)
 		}, false},
 		{"stopped", func(t *testing.T, r *animRig, c *snapDragController) { c.Stop(); r.settle(t) }, false},
@@ -319,9 +307,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
-			if err := c.session.performWindow(other, "center", nil, "", coopSourceMenuItem); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, c.session.performWindow(other, "center", nil, "", coopSourceMenuItem))
 			if c.footprintHeld || !r.animator.busy() {
 				t.Fatal("new action did not dismiss the preview while the old animation continued")
 			}
@@ -356,9 +342,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.footprint = fp
 			settings := DefaultSettings()
 			settings.FootprintBlur = true
-			if err := c.Sync(settings); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, c.Sync(settings))
 			defer c.Stop()
 			id := uint32(7)
 			area := snapArea{Screen: 0, Directional: dirLeft, Action: "left-half"}

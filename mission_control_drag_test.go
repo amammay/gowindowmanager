@@ -198,16 +198,12 @@ func TestRectangleImportMissionControlDragging(t *testing.T) {
 func TestSnapControllerMissionControlChanges(t *testing.T) {
 	tap := &fakeSnapTap{}
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
-	if err := c.Sync(snapSettings(nil)); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 1 || tap.lastStart != (snapMissionControl{}) {
 		t.Fatalf("starts = %d last = %+v; the default is a passive tap", tap.starts, tap.lastStart)
 	}
 	filtering := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDragging = false })
-	if err := c.Sync(filtering); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(filtering))
 	if tap.starts != 2 || tap.stops != 1 || !tap.lastStart.Filter || !c.started {
 		t.Fatalf("starts %d stops %d last %+v; switching to the filter restarts the tap", tap.starts, tap.stops, tap.lastStart)
 	}
@@ -218,9 +214,7 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 		s.MissionControlDragging = false
 		s.MissionControlDraggingAllowedOffscreenDistance = 40
 	})
-	if err := c.Sync(wider); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(wider))
 	if tap.starts != 2 || tap.stops != 1 || tap.mcSets != 1 || tap.lastStart.AllowedOffscreen != 40 {
 		t.Fatalf("starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
 	}
@@ -229,17 +223,13 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 		s.MissionControlDraggingAllowedOffscreenDistance = 40
 		s.MissionControlDraggingDisallowedDuration = 500
 	})
-	if err := c.Sync(longer); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(longer))
 	if tap.starts != 2 || tap.mcSets != 2 || tap.lastStart.DisallowedMs != 500 || tap.lastStart.AllowedOffscreen != 40 {
 		t.Fatalf("starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
 	}
 	// Back to passive listening restarts the tap once. Then a change of the numbers
 	// alone does not, since they are not in use.
-	if err := c.Sync(snapSettings(nil)); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 3 || tap.lastStart != (snapMissionControl{}) {
 		t.Fatalf("starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
 	}

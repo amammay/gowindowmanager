@@ -11,7 +11,7 @@ import (
 // detector and enabled flag are injected; logs collects suppression notices.
 func missionControlSession(enabled bool, detector func() bool, logs *[]string) (*actionSession, *fakeWindowState, *fakeHistoryBackend) {
 	w := fakeState("w", Rect{100, 100, 300, 300})
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w", "w"}, displayList: cursorTwoDisplays}
+	b := windowBackend(w, 3, cursorTwoDisplays)
 	s := newFakeSession(b, false)
 	s.ignoreShortcutsInMissionControl = enabled
 	s.missionControlActive = detector
@@ -33,9 +33,7 @@ func TestMissionControlSuppressesKeyboardShortcut(t *testing.T) {
 	if err := s.PerformShortcut(leftHalfShortcut); err != nil {
 		t.Fatalf("suppressed shortcut returned %v; want nil", err)
 	}
-	if w.frame != original {
-		t.Fatalf("suppressed shortcut moved window to %+v", w.frame)
-	}
+	wantFrame(t, w, original, "suppressed shortcut moved window to")
 	if len(b.next) != 3 {
 		t.Fatalf("suppressed shortcut opened the focused window (%d presses left)", len(b.next))
 	}
@@ -52,9 +50,7 @@ func TestMissionControlSuppressesWholeActionGroup(t *testing.T) {
 	defer s.Close()
 	group := Shortcut{Key: "Left", Modifiers: []string{"Control", "Option"}, Actions: []string{"left-half", "right-half"}}
 	original := w.frame
-	if err := s.PerformShortcut(group); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, s, group)
 	if w.frame != original || len(b.next) != 3 {
 		t.Fatalf("suppressed action group touched the window: frame %+v, presses left %d", w.frame, len(b.next))
 	}
@@ -74,12 +70,8 @@ func TestMissionControlNotSuppressedWhenDisabledOrInactive(t *testing.T) {
 			var logs []string
 			s, w, _ := missionControlSession(tc.enabled, fixedDetector(tc.active), &logs)
 			defer s.Close()
-			if err := s.PerformShortcut(leftHalfShortcut); err != nil {
-				t.Fatal(err)
-			}
-			if want := (Rect{0, 0, 500, 800}); w.frame != want {
-				t.Fatalf("left-half frame = %+v; want %+v", w.frame, want)
-			}
+			mustShortcut(t, s, leftHalfShortcut)
+			wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
 			if len(logs) != 0 {
 				t.Fatalf("unexpected suppression log: %q", logs)
 			}
@@ -91,9 +83,7 @@ func TestMissionControlDetectorNotConsultedWhenDisabled(t *testing.T) {
 	calls := 0
 	s, _, _ := missionControlSession(false, func() bool { calls++; return true }, nil)
 	defer s.Close()
-	if err := s.PerformShortcut(leftHalfShortcut); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, s, leftHalfShortcut)
 	if calls != 0 {
 		t.Fatalf("detector consulted %d times with the setting off; want 0", calls)
 	}
@@ -105,12 +95,8 @@ func TestMissionControlNonKeyboardPathNotSuppressed(t *testing.T) {
 	var logs []string
 	s, w, _ := missionControlSession(true, fixedDetector(true), &logs)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{0, 0, 500, 800}); w.frame != want {
-		t.Fatalf("non-keyboard left-half frame = %+v; want %+v", w.frame, want)
-	}
+	mustPerform(t, s, "left-half")
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "non-keyboard left-half")
 	if len(logs) != 0 {
 		t.Fatalf("non-keyboard path logged suppression: %q", logs)
 	}
@@ -120,28 +106,22 @@ func TestMissionControlOneShotNotSuppressed(t *testing.T) {
 	// One-shot commands build their own session without a detector, so an
 	// enabled setting still places the window.
 	w := fakeState("w", Rect{100, 100, 300, 300})
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w"}, displayList: cursorTwoDisplays}
+	b := windowBackend(w, 1, cursorTwoDisplays)
 	settings := DefaultSettings()
 	settings.IgnoreShortcutsInMissionControl = true
 	if s := newActionSession(settings); s.missionControlActive != nil {
 		t.Fatal("one-shot session has a Mission Control detector")
 	}
 	getDisplays := func() ([]Display, int, error) { return cursorTwoDisplays, 0, nil }
-	if err := performOneShotActionWithWarp("left-half", settings, b.open, getDisplays, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{0, 0, 500, 800}); w.frame != want {
-		t.Fatalf("one-shot left-half frame = %+v; want %+v", w.frame, want)
-	}
+	noErr(t, performOneShotActionWithWarp("left-half", settings, b.open, getDisplays, nil, nil))
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "one-shot left-half")
 }
 
 func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	var logs []string
 	s, w, _ := missionControlSession(false, fixedDetector(true), &logs)
 	defer s.Close()
-	if err := s.PerformShortcut(leftHalfShortcut); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, s, leftHalfShortcut)
 	if len(logs) != 0 {
 		t.Fatalf("setting off suppressed: %q", logs)
 	}
@@ -153,9 +133,7 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 		t.Fatal("UpdateSettings dropped the detector or log sink")
 	}
 	before := w.frame
-	if err := s.PerformShortcut(Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, s, Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"})
 	if w.frame != before || len(logs) != 1 {
 		t.Fatalf("after enabling: frame %+v (was %+v), logs %q", w.frame, before, logs)
 	}
@@ -163,12 +141,8 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	off := DefaultSettings()
 	off.IgnoreShortcutsInMissionControl = false
 	s.UpdateSettings(off)
-	if err := s.PerformShortcut(Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"}); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{500, 0, 500, 800}); w.frame != want {
-		t.Fatalf("after disabling right-half frame = %+v; want %+v", w.frame, want)
-	}
+	mustShortcut(t, s, Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"})
+	wantFrame(t, w, Rect{500, 0, 500, 800}, "after disabling right-half")
 }
 
 func TestMissionControlSettingDecoding(t *testing.T) {

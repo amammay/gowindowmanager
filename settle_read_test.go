@@ -37,9 +37,7 @@ func TestPlacementWithoutCleanupReadsNoSettledFrame(t *testing.T) {
 		open:     func() (historyWindow, error) { return w, nil },
 		displays: func() ([]Display, int, error) { return twoSizeWarningDisplays[:1], 0, nil },
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if w.appliedCount != 1 {
 		t.Fatalf("writes = %d; want 1", w.appliedCount)
 	}

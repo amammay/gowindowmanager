@@ -209,22 +209,14 @@ func TestCombinedDisplaysHalfActionUsesUnion(t *testing.T) {
 	t.Run("combined", func(t *testing.T) {
 		withSeparateSpaces(t, false)
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: combinedSideBySide}
-		if err := performOneShotActionWithCursor("left-half", on, b.open, b.displays, nil); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{0, 0, 1000, 800}); b.states["w"].frame != want {
-			t.Fatalf("left-half = %+v; want union left half %+v", b.states["w"].frame, want)
-		}
+		noErr(t, performOneShotActionWithCursor("left-half", on, b.open, b.displays, nil))
+		wantFrame(t, b.states["w"], Rect{0, 0, 1000, 800}, "left-half")
 	})
 	t.Run("off stays on window display", func(t *testing.T) {
 		withSeparateSpaces(t, false)
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: combinedSideBySide}
-		if err := performOneShotActionWithCursor("left-half", DefaultSettings(), b.open, b.displays, nil); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{1000, 0, 500, 800}); b.states["w"].frame != want {
-			t.Fatalf("left-half = %+v; want window display left half %+v", b.states["w"].frame, want)
-		}
+		noErr(t, performOneShotActionWithCursor("left-half", DefaultSettings(), b.open, b.displays, nil))
+		wantFrame(t, b.states["w"], Rect{1000, 0, 500, 800}, "left-half")
 	})
 }
 
@@ -252,12 +244,8 @@ func TestCombinedDisplaysTileRowsTakesWindowsFromEveryDisplay(t *testing.T) {
 
 func TestCombinedDisplaysTileRowsOffKeepsFocusedDisplayOnly(t *testing.T) {
 	focus, displays, states := gridFixture(t)
-	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
-		t.Fatal(err)
-	}
-	if states[3].frame != (Rect{250, 10, 50, 50}) {
-		t.Fatalf("window on the second display moved with combined mode off: %+v", states[3].frame)
-	}
+	noErr(t, runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
+	wantFrame(t, states[3], Rect{250, 10, 50, 50}, "window on the second display moved with combined mode off")
 }
 
 func TestCombinedDisplaysTileAllKeepsFocusedDisplayOnly(t *testing.T) {
@@ -270,9 +258,7 @@ func TestCombinedDisplaysTileAllKeepsFocusedDisplayOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if states[3].frame != (Rect{250, 10, 50, 50}) {
-		t.Fatalf("tile-all moved a window on another display in combined mode: %+v", states[3].frame)
-	}
+	wantFrame(t, states[3], Rect{250, 10, 50, 50}, "tile-all moved a window on another display in combined mode")
 }
 
 func init() {

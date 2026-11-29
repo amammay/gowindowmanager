@@ -95,9 +95,7 @@ func TestWritePlacementOutcomeStatus(t *testing.T) {
 			outcome := &placementOutcome{Action: "left-half", constrained: tc.constrained}
 			writePlacementOutcome(&out, outcome, tc.err)
 			var got placementOutcome
-			if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, json.Unmarshal(out.Bytes(), &got))
 			if got.Status != tc.status || got.Reason != tc.reason || got.Type != "placement_outcome" || got.Time == "" {
 				t.Errorf("record = %+v; want status %q reason %q", got, tc.status, tc.reason)
 			}

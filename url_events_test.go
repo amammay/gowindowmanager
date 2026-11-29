@@ -120,9 +120,7 @@ func TestURLControllerActionRunsThroughSession(t *testing.T) {
 		{URL: "rectangle://execute-action?name=max"},
 		{URL: "rectanglego://execute-action?name=left-half"},
 	}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if want := []string{"maximize", "left-half"}; !reflect.DeepEqual(h.session.performed, want) {
 		t.Fatalf("performed %v; want %v", h.session.performed, want)
 	}
@@ -150,9 +148,7 @@ func TestURLControllerInvalidURLIsLoggedAndIgnored(t *testing.T) {
 		{URL: "rectangle://execute-action?name=left-half", Truncated: true},
 		{URL: ""},
 	}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if len(h.session.performed) != 0 || len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
 		t.Fatalf("invalid URLs must change nothing: performed=%v confirms=%v writes=%d reloads=%d", h.session.performed, h.source.confirms, h.writes, h.reloads)
 	}
@@ -165,9 +161,7 @@ func TestURLControllerTaskNeedsConfig(t *testing.T) {
 	h := newURLHarness(t, "")
 	h.source.confirmAnswer = true
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", false, "", false)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
 		t.Fatalf("a task without --config must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
@@ -181,9 +175,7 @@ func TestURLControllerTaskDeclinedWritesNothing(t *testing.T) {
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = false
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"ignore-app", "com.example.two"}}; !reflect.DeepEqual(h.source.confirms, want) {
 		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
 	}
@@ -200,9 +192,7 @@ func TestURLControllerTaskAcceptedWritesAndReloads(t *testing.T) {
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = true
 	h.source.queue = []urlEvent{taskEvent("rectanglego://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if h.writes != 1 || h.reloads != 1 {
 		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
 	}
@@ -216,9 +206,7 @@ func TestURLControllerTaskUnchangedDoesNotReload(t *testing.T) {
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = true
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.one", false, "", false)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if h.writes != 0 || h.reloads != 0 {
 		t.Fatalf("an unchanged list wrote=%d reloaded=%d", h.writes, h.reloads)
 	}
@@ -229,9 +217,7 @@ func TestURLControllerSelfTriggeredTaskSkipsConfirmation(t *testing.T) {
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = false
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "io.github.amammay.rectanglego", true)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 {
 		t.Fatalf("a task from this app must not be confirmed: %v", h.source.confirms)
 	}
@@ -250,9 +236,7 @@ func TestURLControllerTaskDefaultsToFrontmostAtReceipt(t *testing.T) {
 	h.source.queue = []urlEvent{
 		taskEvent("rectangle://execute-task?name=unignore-app", false, "com.example.frontmost", true),
 	}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"unignore-app", "com.example.frontmost"}}; !reflect.DeepEqual(h.source.confirms, want) {
 		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
 	}
@@ -266,9 +250,7 @@ func TestURLControllerTaskWithoutFrontmostIsLogged(t *testing.T) {
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = true
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app", false, "", false)}
-	if err := h.ctrl.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 {
 		t.Fatalf("an unidentified app must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
@@ -293,28 +275,17 @@ func TestURLControllerReloadFatalErrorPropagates(t *testing.T) {
 
 func TestURLControllerNilSourceIsInert(t *testing.T) {
 	var c *urlController
-	if err := c.Poll(); err != nil {
-		t.Fatal(err)
-	}
-	if err := (&urlController{}).Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Poll())
+	noErr(t, (&urlController{}).Poll())
 }
 
 func TestPerformURLKeepsPlacementHistory(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 20, 20})
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a"}}
-	s := newFakeSession(backend, false)
-	defer s.Close()
-	if err := s.PerformURL("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 2, nil)
+	noErr(t, s.PerformURL("left-half"))
 	if err := s.PerformURL("restore"); err != nil {
 		t.Fatalf("restore after a URL action: %v", err)
 	}
-	if a.frame != (Rect{10, 10, 20, 20}) {
-		t.Fatalf("restore frame = %+v; want the original frame", a.frame)
-	}
+	wantFrame(t, a, Rect{10, 10, 20, 20}, "restore")
 }
 
 func TestURLSourceIsNotCooperative(t *testing.T) {

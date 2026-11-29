@@ -147,9 +147,7 @@ func TestEncodeSettingsEncodedForm(t *testing.T) {
 		t.Fatalf("encoded settings do not end with newline: %q", data)
 	}
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(data, &keys); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(data, &keys))
 	for _, k := range []string{"version", "shortcuts", "allowAnyShortcut", "cooperativeCornerResize", "repeatedMaximizeRestoresPrevious", "subsequentExecutionMode", "specifiedWidth", "specifiedHeight", "almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "horizontalSplitRatio", "verticalSplitRatio", "minimumWindowWidth", "minimumWindowHeight", "curtainChangeSize", "smallerShrinksMaximizedHeight", "centeredDirectionalMove", "resizeOnDirectionalMove", "centerHalfCycles", "selectedCycleSizes", "thirdsAndFourthsAcrossDisplays", "verticalSixthsCycleTwelfths", "halvesPreserveOtherAxisSize", "cornerCycleExpansionAxis", "traverseSingleScreen", "attemptMatchOnNextPrevDisplay", "centerAcrossDisplays", "useCursorScreenDetection", "moveCursor", "moveCursorAcrossDisplays", "ignoreShortcutsInMissionControl", "autoMaximize", "combinedDisplayMode", "screensOrderedByX", "moveFixedSizeToEdge", "tileRowsMaxWindows", "tileColumnsMaxWindows", "screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapsOnMainScreenOnly", "screenEdgeGapTopNotch", "ignoreMenuBar", "gapSize", "skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight", "disabledApps", "doubleClickTitleBar", "doubleClickTitleBarRestore", "doubleClickTitleBarIgnoredApps", "doubleClickToolBarIgnoredApps", "greenButtonOverride", "mouseButtonShortcutsUseWindowUnderCursor", "newWindowAction", "cyclingOverlapOffset", "todo", "todoMode", "todoApplication", "todoSidebarWidth", "todoSidebarWidthUnit", "todoSidebarSide", "toggleTodo", "reflowTodo", "stackBadge", "toggleStackBadge", "showMinimumWindowSizeWarning", "windowSnapping", "snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight", "cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "ignoredSnapAreas", "missionControlDragging", "missionControlDraggingAllowedOffscreenDistance", "missionControlDraggingDisallowedDuration", "sixthsSnapArea", "snapModifiers", "unsnapRestore", "unsnapRestoreFromSizeChange", "ignoreDragSnapToo", "footprintFade", "footprintBlur", "blurAppearance", "fullIgnoreBundleIds", "obtainWindowOnClick", "hapticFeedbackOnSnap", "launchOnLogin", "hideMenubarIcon", "relaunchOpensMenu", "systemWideMouseDownApps", "enhancedUI", "stageSize", "alwaysAccountForStage", "dragFromStage", "experimentalWindowAnimations", "footprintAnimationDurationMultiplier", "directAnimationNativeResizeApps"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("encoded settings missing key %q: %s", k, data)
@@ -254,9 +252,7 @@ func TestWriteSettingsFileRejectsInvalidSnapshotWithoutTouchingFiles(t *testing.
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
 	original := []byte("original contents\n")
-	if err := os.WriteFile(path, original, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, original, 0o644))
 	invalid := SettingsSnapshot{Shortcuts: DefaultSettings().Shortcuts, SubsequentExecutionMode: "bogus", ScreensOrderedByX: screenOrderingYThenMinX}
 	if err := WriteSettingsFile(path, invalid); err == nil {
 		t.Fatal("WriteSettingsFile unexpectedly succeeded")
@@ -273,9 +269,7 @@ func TestWriteSettingsFileRejectsInvalidSnapshotWithoutTouchingFiles(t *testing.
 func TestWriteSettingsFileNewFileMode(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	want := customSettings()
-	if err := WriteSettingsFile(path, want); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, want))
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -300,16 +294,10 @@ func TestWriteSettingsFileNewFileMode(t *testing.T) {
 func TestWriteSettingsFileReplacesExistingPreservingMode(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
-	if err := os.WriteFile(path, []byte(`{"version":1}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(`{"version":1}`), 0o644))
+	noErr(t, os.Chmod(path, 0o644))
 	want := customSettings()
-	if err := WriteSettingsFile(path, want); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, want))
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -333,12 +321,8 @@ func TestWriteSettingsFileRenameFailureKeepsOriginal(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
 	original := []byte("{\"version\":1}\n")
-	if err := os.WriteFile(path, original, 0o640); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(path, 0o640); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, original, 0o640))
+	noErr(t, os.Chmod(path, 0o640))
 	prev := renameSettingsFile
 	renameSettingsFile = func(string, string) error { return errInjectedRename }
 	t.Cleanup(func() { renameSettingsFile = prev })

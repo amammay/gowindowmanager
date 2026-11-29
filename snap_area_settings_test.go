@@ -162,16 +162,10 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	var doc struct {
 		Landscape map[string]json.RawMessage `json:"landscapeSnapAreas"`
 	}
-	if err := json.Unmarshal(mustEncode(t, configured), &doc); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(mustEncode(t, configured), &doc))
 	var topLeft, bottomLeft map[string]any
-	if err := json.Unmarshal(doc.Landscape["top-left"], &topLeft); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(doc.Landscape["bottom-left"], &bottomLeft); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc.Landscape["top-left"], &topLeft))
+	noErr(t, json.Unmarshal(doc.Landscape["bottom-left"], &bottomLeft))
 	if !reflect.DeepEqual(topLeft, map[string]any{"action": "top-left"}) || len(bottomLeft) != 0 {
 		t.Fatalf("entries encoded as %v and %v", topLeft, bottomLeft)
 	}

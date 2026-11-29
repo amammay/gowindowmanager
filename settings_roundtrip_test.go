@@ -70,9 +70,7 @@ func TestVersionedDocumentCarriesEverySnapshotField(t *testing.T) {
 func TestDisabledAppsWriteRoundTripKeepsOtherFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	initial := richRoundTripSettings(t)
-	if err := WriteSettingsFile(path, initial); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, initial))
 	loaded, err := loadListenerConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -83,9 +81,7 @@ func TestDisabledAppsWriteRoundTripKeepsOtherFields(t *testing.T) {
 
 	changed := loaded
 	changed.DisabledApps = []string{"com.example.alpha", "com.example.new"}
-	if err := WriteSettingsFile(path, changed); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, changed))
 	reloaded, err := loadListenerConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -106,18 +102,14 @@ func TestDisabledAppsWriteMigratesLegacyDocument(t *testing.T) {
   "repeatedMaximizeRestoresPrevious": true,
   "subsequentExecutionMode": "across-monitor"
 }`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(legacy), 0o600))
 	before, err := loadListenerConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	changed := before
 	changed.DisabledApps = []string{"com.example.legacy"}
-	if err := WriteSettingsFile(path, changed); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, changed))
 	after, err := loadListenerConfig(path)
 	if err != nil {
 		t.Fatal(err)

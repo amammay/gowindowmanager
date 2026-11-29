@@ -15,11 +15,7 @@ func moveTraverseDisplays() []Display {
 func moveTraverseSession(t *testing.T, mode SubsequentExecutionMode, resize bool, displays []Display, window Rect, presses int) (*actionSession, *fakeWindowState) {
 	t.Helper()
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displays}
+	b := windowBackend(w, presses, displays)
 	s := newFakeSession(b, false)
 	s.subsequentExecutionMode = mode
 	s.screensOrderedByX = screenOrderingYThenMinX
@@ -90,9 +86,7 @@ func TestMoveTraverseResizeModeRepeatStaysOnDisplay(t *testing.T) {
 	// With resizeOnDirectionalMove, a repeat in resize mode cycles the size on the same display.
 	s, w := moveTraverseSession(t, SubsequentResize, true, moveTraverseDisplays(), Rect{100, 100, 400, 300}, 2)
 	performSequence(t, s, w, "move-right", []Rect{{500, 262, 500, 300}})
-	if err := s.Perform("move-right"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "move-right")
 	if w.frame.X < 0 || w.frame.X+w.frame.Width > 1000 {
 		t.Fatalf("resize-mode repeat moved off display 0: %+v", w.frame)
 	}

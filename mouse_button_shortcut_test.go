@@ -249,9 +249,7 @@ func TestRectangleExportsAndReimportsMouseButtons(t *testing.T) {
 	doc := map[string]json.RawMessage{}
 	importRectangleShortcuts(objects, doc, false)
 	var back []Shortcut
-	if err := json.Unmarshal(doc["shortcuts"], &back); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["shortcuts"], &back))
 	if len(back) != 2 {
 		t.Fatalf("reimported %d shortcuts; want 2: %+v", len(back), back)
 	}

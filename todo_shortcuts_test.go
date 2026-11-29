@@ -283,9 +283,7 @@ func TestTodoReloadRuleKeepsToggleUnlessFileChanges(t *testing.T) {
 	fileOff := todoBindingConfig(true, false)
 	fileOn := todoBindingConfig(true, true)
 
-	if err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
 	if !rig.r.s.todoModeOn {
 		t.Fatal("setup: toggle did not turn Todo mode on")
 	}
@@ -303,18 +301,14 @@ func TestTodoReloadRuleKeepsToggleUnlessFileChanges(t *testing.T) {
 	}
 
 	// Toggle off, then reload the unchanged file (still on): the override holds.
-	if err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
 	rig.applyReload(t, fileOn)
 	if rig.r.s.todoModeOn || hasTodoMarker(rig.fake.registered, todoReflowMarker) {
 		t.Fatal("reload with an unchanged file value restored the file's mode over the toggle")
 	}
 
 	// Toggle on again, then the file changes to off: the file's value wins.
-	if err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
 	rig.applyReload(t, fileOff)
 	if rig.r.s.todoModeOn {
 		t.Fatal("reload with a changed file value to off did not apply it")
@@ -323,9 +317,7 @@ func TestTodoReloadRuleKeepsToggleUnlessFileChanges(t *testing.T) {
 
 func TestTodoReloadFailureKeepsToggledMode(t *testing.T) {
 	rig := newTodoHotkeyRig(t, todoBindingConfig(true, false))
-	if err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
 	next := todoBindingConfig(true, false)
 	next.TodoReflowShortcut = &Shortcut{Key: "Left", Modifiers: []string{"Control", "Option"}}
 	rig.fake.startErrs = []error{errors.New("native conflict"), nil}
@@ -340,9 +332,7 @@ func TestTodoReloadFailureKeepsToggledMode(t *testing.T) {
 func TestTodoToggleNeverWritesSettingsFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	cfg := todoBindingConfig(true, false)
-	if err := WriteSettingsFile(path, cfg); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, cfg))
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -511,9 +501,7 @@ func TestTodoShortcutSettingsEncodeRoundTrip(t *testing.T) {
 	unbound.TodoReflowShortcut = &Shortcut{Key: "F", Modifiers: []string{"Shift", "Command"}}
 	data := mustEncode(t, unbound)
 	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(data, &doc))
 	if string(bytes.Join(bytes.Fields(doc["toggleTodo"]), nil)) != "{}" {
 		t.Fatalf("unbound toggleTodo encoded as %s; want {}", doc["toggleTodo"])
 	}

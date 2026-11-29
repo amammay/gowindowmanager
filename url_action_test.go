@@ -189,9 +189,7 @@ func TestOpenURLDispatchesCanonicalActionWithSettings(t *testing.T) {
 			got = append(got, settings)
 			return nil
 		}
-		if err := execute([]string{openURLCommand, url}, io.Discard, io.Discard, fake, noListenFunc(t)); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, execute([]string{openURLCommand, url}, io.Discard, io.Discard, fake, noListenFunc(t)))
 		if !reflect.DeepEqual(calls, []string{"maximize"}) {
 			t.Fatalf("dispatched %v; want [maximize]", calls)
 		}
@@ -212,9 +210,7 @@ func TestOpenURLDispatchesCanonicalActionWithSettings(t *testing.T) {
 			got = append(got, settings)
 			return nil
 		}
-		if err := execute([]string{openURLCommand, url, "--config", path}, io.Discard, io.Discard, fake, noListenFunc(t)); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, execute([]string{openURLCommand, url, "--config", path}, io.Discard, io.Discard, fake, noListenFunc(t)))
 		if !reflect.DeepEqual(calls, []string{"maximize"}) {
 			t.Fatalf("dispatched %v; want [maximize]", calls)
 		}
@@ -251,9 +247,7 @@ func TestOpenURLInvalidNeverDispatches(t *testing.T) {
 
 func TestOpenURLConfigLoadFailureNeverDispatches(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.json")
-	if err := os.WriteFile(bad, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	fake := func(action string, _ SettingsSnapshot) error {
 		t.Fatalf("config failure must not dispatch %q", action)
 		return nil
@@ -279,8 +273,6 @@ func writeOpenURLSettings(t *testing.T, disabledApps []string) string {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, data, 0o600))
 	return path
 }

@@ -90,9 +90,7 @@ func TestRectangleImportGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if *updateRectangleGolden {
-		if err := os.WriteFile(rectangleGoldenPath, encoded, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.WriteFile(rectangleGoldenPath, encoded, 0o644))
 	}
 	if want := mustReadFile(t, rectangleGoldenPath); !bytes.Equal(encoded, want) {
 		t.Fatalf("encoded settings differ from %s\n--- got ---\n%s", rectangleGoldenPath, encoded)
@@ -534,9 +532,7 @@ func TestRectangleImportDeterministic(t *testing.T) {
 
 	// Re-marshalling a map sorts every object's keys, which reorders the input.
 	var generic map[string]any
-	if err := json.Unmarshal(mustReadFile(t, rectangleBasicPath), &generic); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(mustReadFile(t, rectangleBasicPath), &generic))
 	reordered, err := json.Marshal(generic)
 	if err != nil {
 		t.Fatal(err)
@@ -745,9 +741,7 @@ func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 		t.Fatal("import must not start the listener")
 		return nil
 	}
-	if err := execute([]string{importRectangleConfigCommand, rectangleBasicPath}, &out, &errOut, noAction, noListen); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, execute([]string{importRectangleConfigCommand, rectangleBasicPath}, &out, &errOut, noAction, noListen))
 	if want := mustReadFile(t, rectangleGoldenPath); !bytes.Equal(out.Bytes(), want) {
 		t.Fatal("stdout differs from the golden document")
 	}

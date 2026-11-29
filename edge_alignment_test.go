@@ -120,9 +120,7 @@ func TestRealignRightHalfCappedWidthAlignsRightAndSucceeds(t *testing.T) {
 	if err := s.Perform("right-half"); err != nil {
 		t.Fatalf("right-half err=%v; want realigned success", err)
 	}
-	if want := (Rect{800, 0, 400, 800}); a.frame != want {
-		t.Fatalf("frame=%+v want %+v", a.frame, want)
-	}
+	wantFrame(t, a, Rect{800, 0, 400, 800})
 	if got := s.states[0].lastFrame; got != a.frame {
 		t.Fatalf("lastFrame=%+v want the realigned frame %+v", got, a.frame)
 	}
@@ -142,9 +140,7 @@ func TestRealignCenteredModeCentersCappedWidth(t *testing.T) {
 	if err := s.Perform("right-half"); err != nil {
 		t.Fatalf("right-half err=%v; want realigned success", err)
 	}
-	if want := (Rect{700, 0, 400, 800}); a.frame != want {
-		t.Fatalf("frame=%+v want %+v", a.frame, want)
-	}
+	wantFrame(t, a, Rect{700, 0, 400, 800})
 	s.Close()
 }
 
@@ -159,9 +155,7 @@ func TestRealignGappedTargetKeepsGapInsideBounds(t *testing.T) {
 	if err := s.Perform("right-half"); err != nil {
 		t.Fatalf("right-half err=%v; want realigned success", err)
 	}
-	if want := (Rect{790, 10, 400, 780}); a.frame != want {
-		t.Fatalf("frame=%+v want %+v", a.frame, want)
-	}
+	wantFrame(t, a, Rect{790, 10, 400, 780})
 	s.Close()
 }
 
@@ -175,9 +169,7 @@ func TestRealignSkipsNonResizingCenter(t *testing.T) {
 	if err := s.Perform("center"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("center err=%v; want constrained error at %+v", err, constrained)
 	}
-	if a.frame != constrained {
-		t.Fatalf("center moved the constrained window to %+v; want no realignment", a.frame)
-	}
+	wantFrame(t, a, constrained, "center moved the constrained window to")
 	if len(s.states) != 1 {
 		t.Fatalf("center tracked %d windows, want 1", len(s.states))
 	}
@@ -189,18 +181,14 @@ func TestRealignSecondConstrainedWriteIsReported(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	first, second := Rect{600, 0, 400, 800}, Rect{600, 0, 350, 800}
 	a.script = []ffApply{{kind: ffConstrain, frame: first}, {kind: ffConstrain, frame: second}}
 	if err := s.Perform("right-half"); !ffIsConstrained(err, second) {
 		t.Fatalf("err=%v; want the second constrained error at %+v", err, second)
 	}
-	if a.frame != second {
-		t.Fatalf("frame=%+v want %+v", a.frame, second)
-	}
+	wantFrame(t, a, second)
 	ffAssertStatesExceptMarker(t, s, before, second)
 	s.Close()
 }
@@ -210,18 +198,14 @@ func TestRealignRefusedSecondWriteReportsFirstConstrainedError(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	first := Rect{600, 0, 400, 800}
 	a.script = ffConstrainRefusedRealign(first)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, first) {
 		t.Fatalf("err=%v; want the constrained error at %+v", err, first)
 	}
-	if a.frame != first {
-		t.Fatalf("frame=%+v want the constrained frame %+v", a.frame, first)
-	}
+	wantFrame(t, a, first)
 	ffAssertStatesExceptMarker(t, s, before, first)
 	s.Close()
 }
@@ -234,9 +218,7 @@ func TestOneShotRealignsConstrainedRightHalf(t *testing.T) {
 	if err := performOneShotActionWithWarp("right-half", DefaultSettings(), b.open, b.displays, nil, nil); err != nil {
 		t.Fatalf("one-shot right-half err=%v; want realigned success", err)
 	}
-	if want := (Rect{800, 0, 400, 800}); a.frame != want {
-		t.Fatalf("frame=%+v want %+v", a.frame, want)
-	}
+	wantFrame(t, a, Rect{800, 0, 400, 800})
 }
 
 func TestOneShotConstrainedWriteWithoutRealignReturnsError(t *testing.T) {
@@ -250,7 +232,5 @@ func TestOneShotConstrainedWriteWithoutRealignReturnsError(t *testing.T) {
 	if !errors.As(err, &ce) || ce.Actual != constrained {
 		t.Fatalf("one-shot center err=%v; want constrained error at %+v", err, constrained)
 	}
-	if a.frame != constrained {
-		t.Fatalf("frame=%+v want %+v", a.frame, constrained)
-	}
+	wantFrame(t, a, constrained)
 }

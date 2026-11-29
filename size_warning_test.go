@@ -207,9 +207,7 @@ func TestSizeWarningShownForReadBackFrameOverRequest(t *testing.T) {
 		sizeWarning:     native,
 		showSizeWarning: true,
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(native.shows) != 1 || native.shows[0] != twoSizeWarningDisplays[0].Visible {
 		t.Fatalf("shows = %+v; want one notice on the display", native.shows)
 	}
@@ -380,9 +378,7 @@ func TestSizeWarningToleratesTerminalCellRounding(t *testing.T) {
 			sizeWarning:     native,
 			showSizeWarning: true,
 		}
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
+		mustPerform(t, s, "left-half")
 		if len(native.shows) != tc.shows {
 			t.Fatalf("%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
 		}

@@ -169,9 +169,7 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	if len(native.menus) != 0 {
 		t.Fatal("ShowUnauthorized changed the menu before the status item started")
 	}
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Start())
 	c.ShowUnauthorized()
 	if len(native.menus) != 1 {
 		t.Fatalf("menus sent = %d, want 1", len(native.menus))
@@ -225,9 +223,7 @@ func TestMenuBarAuthorizeOpensSettingsWhileListening(t *testing.T) {
 		openAccessibility: func() error { opens++; return openErr },
 		logf:              func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) },
 	}
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Start())
 	c.ShowUnauthorized()
 	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
 		t.Fatalf("Authorize = %v", err)

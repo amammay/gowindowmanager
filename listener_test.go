@@ -79,24 +79,20 @@ func TestRunListenerPassesActionGroupsIntact(t *testing.T) {
 	defer cancel()
 	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}}
 	f := &fakeHotkeys{events: []Shortcut{shortcut}}
-	if err := runListener(ctx, f, func(got Shortcut) error {
+	noErr(t, runListener(ctx, f, func(got Shortcut) error {
 		if strings.Join(got.Actions, ",") != "left-half,right-half" {
 			t.Fatalf("listener received shortcut %+v", got)
 		}
 		cancel()
 		return nil
-	}, func(error) {}); err != nil {
-		t.Fatal(err)
-	}
+	}, func(error) {}))
 }
 
 func TestRunListenerCancellationDuringPollSkipsAction(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}}, onNext: cancel}
 	actions := 0
-	if err := runListener(ctx, f, func(Shortcut) error { actions++; return nil }, func(error) {}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runListener(ctx, f, func(Shortcut) error { actions++; return nil }, func(error) {}))
 	if actions != 0 || !f.stopped {
 		t.Fatalf("actions=%d stopped=%v", actions, f.stopped)
 	}
@@ -106,9 +102,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	f := &fakeHotkeys{}
-	if err := runListener(ctx, f, func(Shortcut) error { return nil }, func(error) {}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runListener(ctx, f, func(Shortcut) error { return nil }, func(error) {}))
 	if f.started || f.stopped {
 		t.Fatalf("unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
 	}
@@ -127,12 +121,8 @@ func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 	if actions != 0 || listens != 0 {
 		t.Fatal("invalid command caused native work")
 	}
-	if err := execute([]string{"right"}, io.Discard, io.Discard, action, listen); err != nil {
-		t.Fatal(err)
-	}
-	if err := execute([]string{"listen"}, io.Discard, io.Discard, action, listen); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, execute([]string{"right"}, io.Discard, io.Discard, action, listen))
+	noErr(t, execute([]string{"listen"}, io.Discard, io.Discard, action, listen))
 	if actions != 1 || listens != 1 {
 		t.Fatalf("actions=%d listens=%d", actions, listens)
 	}
@@ -287,9 +277,7 @@ func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
 		cancel()
 		return listenerConfig{Shortcuts: []Shortcut{old}}, nil
 	}}
-	if err := runListener(ctx, f, func(Shortcut) error { t.Fatal("unexpected action"); return nil }, func(error) {}, reload); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runListener(ctx, f, func(Shortcut) error { t.Fatal("unexpected action"); return nil }, func(error) {}, reload))
 	if f.stopCalls != 1 || len(f.startCalls) != 0 {
 		t.Fatalf("stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
 	}

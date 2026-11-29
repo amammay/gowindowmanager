@@ -60,9 +60,7 @@ func TestListenLockReleaseAllowsReacquire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.Release(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, first.Release())
 	second, err := acquireListenLock(path)
 	if err != nil {
 		t.Fatalf("acquire after release: %v", err)
@@ -109,9 +107,7 @@ func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {
 	defer first.Release()
 	// Replacing the contents leaves the lock held, so the second listener cannot
 	// read a PID from the file.
-	if err := os.WriteFile(path, []byte("not a pid\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte("not a pid\n"), 0o600))
 	_, err = acquireListenLock(path)
 	if err == nil || err.Error() != "another rectanglego listener is already running" {
 		t.Fatalf("error = %v", err)
@@ -120,9 +116,7 @@ func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {
 
 func TestListenLockNilReleaseIsSafe(t *testing.T) {
 	var lock *listenLock
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, lock.Release())
 }
 
 func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
@@ -137,9 +131,7 @@ func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
 	t.Cleanup(func() { listenLockPath = saved })
 
 	configPath := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(configPath, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(configPath, DefaultSettings()))
 	listened := false
 	err = execute([]string{"listen", "--config", configPath}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		listened = true
