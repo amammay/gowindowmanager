@@ -28,12 +28,8 @@ func TestBundleLaunchArgs(t *testing.T) {
 	}
 
 	// With the settings file it runs listen with --config and the menu bar item.
-	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := WriteSettingsFile(configPath, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.MkdirAll(filepath.Dir(configPath), 0o755))
+	noErr(t, WriteSettingsFile(configPath, DefaultSettings()))
 	got, err = bundleLaunchArgs(nil, bundleExe, homeFn)
 	if err != nil || !reflect.DeepEqual(got, []string{"listen", "--config", configPath, menuBarFlag}) {
 		t.Fatalf("with config: args=%q err=%v", got, err)
@@ -66,9 +62,7 @@ func TestBundleLaunchArgsReportsFailures(t *testing.T) {
 	}
 	// A settings path that cannot be checked is an error, not a silent default.
 	blocker := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(blocker, nil, 0o644))
 	if _, err := bundleLaunchArgs(nil, bundleExe, func() (string, error) { return blocker, nil }); err == nil {
 		t.Fatal("unreadable settings location was accepted")
 	}
@@ -103,12 +97,10 @@ func TestVersionCommand(t *testing.T) {
 	t.Cleanup(func() { version = original })
 	version = "1.2.3"
 	var out bytes.Buffer
-	if err := execute([]string{"version"}, &out, io.Discard, func(string, SettingsSnapshot) error {
+	noErr(t, execute([]string{"version"}, &out, io.Discard, func(string, SettingsSnapshot) error {
 		t.Fatal("version ran an action")
 		return nil
-	}, nil); err != nil {
-		t.Fatal(err)
-	}
+	}, nil))
 	if out.String() != "1.2.3\n" {
 		t.Fatalf("version output = %q", out.String())
 	}

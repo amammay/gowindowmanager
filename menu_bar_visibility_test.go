@@ -75,9 +75,7 @@ func TestMenuBarReloadTogglesItem(t *testing.T) {
 func TestMenuBarRemovalWritesSettingAndReloads(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	r.native.removed = true
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if r.reloads != 1 {
 		t.Fatalf("reloads = %d, want 1", r.reloads)
 	}
@@ -88,9 +86,7 @@ func TestMenuBarRemovalWritesSettingAndReloads(t *testing.T) {
 		t.Fatalf("removed item still started: started=%v stops=%d", r.c.started, r.native.stops)
 	}
 	starts := r.native.starts
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if r.native.starts != starts {
 		t.Fatal("an idle poll brought the removed item back")
 	}
@@ -99,18 +95,14 @@ func TestMenuBarRemovalWritesSettingAndReloads(t *testing.T) {
 func TestMenuBarRemovalWithoutConfigStaysHiddenForSession(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	r.native.removed = true
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if r.reloads != 0 || r.c.started || r.native.stops != 1 {
 		t.Fatalf("reloads=%d started=%v stops=%d", r.reloads, r.c.started, r.native.stops)
 	}
 	if !logsContain(r.logs, "stays hidden for this session") {
 		t.Fatalf("logs = %q, want the session-only notice", r.logs)
 	}
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if r.native.starts != 1 {
 		t.Fatalf("starts = %d; the item came back without a settings change", r.native.starts)
 	}
@@ -131,9 +123,7 @@ func TestMenuBarOpenMenuAddsHiddenItemForOneClick(t *testing.T) {
 	r.native.onButtonClick = func() {
 		r.native.clicks = append(r.native.clicks, menuBarClick{Tag: menuTagLaunchAtLogin})
 	}
-	if err := r.c.OpenMenu(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.OpenMenu())
 	if r.native.starts != 1 || len(r.native.menus) != 1 {
 		t.Fatalf("opening the hidden item: starts=%d menus=%d", r.native.starts, len(r.native.menus))
 	}
@@ -150,9 +140,7 @@ func TestMenuBarOpenMenuAddsHiddenItemForOneClick(t *testing.T) {
 
 func TestMenuBarOpenMenuKeepsVisibleItem(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
-	if err := r.c.OpenMenu(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.OpenMenu())
 	if r.native.buttonClicks != 1 || r.native.stops != 0 || !r.c.started {
 		t.Fatalf("visible item: clicks=%d stops=%d started=%v", r.native.buttonClicks, r.native.stops, r.c.started)
 	}
@@ -174,9 +162,7 @@ func TestSettingsDecodeHideMenubarIconAndRelaunchOpensMenu(t *testing.T) {
 	settings := DefaultSettings()
 	settings.HideMenubarIcon = true
 	settings.RelaunchOpensMenu = true
-	if err := WriteSettingsFile(path, settings); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, settings))
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

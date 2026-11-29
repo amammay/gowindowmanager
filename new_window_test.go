@@ -147,9 +147,7 @@ func newNewWindowFixture(t *testing.T, s SettingsSnapshot) *newWindowFixture {
 		logf:    func(format string, args ...any) { f.logs = append(f.logs, fmt.Sprintf(format, args...)) },
 		now:     func() time.Time { return f.clock },
 	}
-	if err := f.ctrl.Sync(s); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(s))
 	return f
 }
 
@@ -267,9 +265,7 @@ func TestNewWindowSettingsDecodeEncode(t *testing.T) {
 func TestNewWindowOffStartsNothing(t *testing.T) {
 	native := &fakeNewWindowNative{}
 	c := &newWindowController{native: native}
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	c.Poll()
 	if native.starts != 0 || native.appsCalls != 0 || native.takes != 0 {
 		t.Fatalf("off source touched the native layer: starts %d, apps %d, takes %d", native.starts, native.appsCalls, native.takes)
@@ -304,9 +300,7 @@ func TestNewWindowPreExistingAppsObservedWithoutEnqueue(t *testing.T) {
 	f.native.apps = []newWindowApp{{PID: 100, Finished: true}, {PID: 200, Finished: false}}
 	f.ctrl.Stop()
 	f.ctrl = &newWindowController{native: f.native, session: f.session, now: func() time.Time { return f.clock }}
-	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(newWindowSettings("left-half")))
 	if f.native.observeCalls[100] != 1 || f.native.observeCalls[200] != 0 {
 		t.Errorf("observe calls 100=%d 200=%d; want 1 and 0", f.native.observeCalls[100], f.native.observeCalls[200])
 	}
@@ -320,9 +314,7 @@ func TestNewWindowNewAppObservedAndExistingWindowsQueued(t *testing.T) {
 	f.native.apps = []newWindowApp{{PID: 100, Finished: true}}
 	f.ctrl.Stop()
 	f.ctrl = &newWindowController{native: f.native, session: f.session, now: func() time.Time { return f.clock }}
-	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(newWindowSettings("left-half")))
 	f.advance(time.Second)
 	f.native.apps = []newWindowApp{{PID: 100, Finished: true}, {PID: 300, Finished: true}}
 	f.ctrl.Poll()
@@ -596,9 +588,7 @@ func TestNewWindowAppliedWindowGetsActionAndLogsBundle(t *testing.T) {
 	f.state.bundleAvailable = true
 	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
 	f.ctrl.Poll()
-	if f.state.frame != (Rect{50, 0, 50, 100}) {
-		t.Fatalf("frame = %v; want the right half", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{50, 0, 50, 100})
 	if len(f.logs) != 1 || f.logs[0] != "applying right-half to a new window of com.example.editor" {
 		t.Fatalf("logs = %q", f.logs)
 	}
@@ -641,21 +631,15 @@ func TestNewWindowRejectedVerdictDoesNothing(t *testing.T) {
 
 func TestNewWindowReloadToOffStops(t *testing.T) {
 	f := newNewWindowFixture(t, newWindowSettings("left-half"))
-	if err := f.ctrl.Sync(newWindowSettings("left-half")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(newWindowSettings("left-half")))
 	if f.native.starts != 1 {
 		t.Fatalf("starts = %d; want one start across a same-action reload", f.native.starts)
 	}
-	if err := f.ctrl.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(DefaultSettings()))
 	if f.native.stops != 1 || f.native.running {
 		t.Fatalf("stops = %d, running = %v; want the reload to stop the source", f.native.stops, f.native.running)
 	}
-	if err := f.ctrl.Sync(newWindowSettings("maximize")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(newWindowSettings("maximize")))
 	if f.native.starts != 2 || !f.native.running || f.ctrl.action != "maximize" {
 		t.Fatalf("starts = %d, running = %v, action %q; want a restart with the new action", f.native.starts, f.native.running, f.ctrl.action)
 	}

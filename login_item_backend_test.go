@@ -231,9 +231,7 @@ func TestLoginItemStatusSMAppServiceWithLeftoverAgent(t *testing.T) {
 	fake := &fakeSMAppService{status: smAppServiceEnabled}
 	backend := &smAppServiceBackend{native: fake.native()}
 	var out bytes.Buffer
-	if err := runLoginItemCommand(loginItemArgs{verb: "status"}, agent, backend, &out); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runLoginItemCommand(loginItemArgs{verb: "status"}, agent, backend, &out))
 	text := out.String()
 	if !strings.HasPrefix(text, "installed: login item (SMAppService)\n") {
 		t.Fatalf("status does not name the SMAppService login item:\n%s", text)
@@ -254,9 +252,7 @@ func TestLoginItemStatusSMAppServiceApprovalAndNoLeftover(t *testing.T) {
 	fake := &fakeSMAppService{status: smAppServiceRequiresApprove}
 	backend := &smAppServiceBackend{native: fake.native()}
 	var out bytes.Buffer
-	if err := runLoginItemCommand(loginItemArgs{verb: "status"}, agent, backend, &out); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runLoginItemCommand(loginItemArgs{verb: "status"}, agent, backend, &out))
 	want := "not installed\n" + smAppServiceApprovalNote + "\n"
 	if out.String() != want {
 		t.Fatalf("status = %q; want %q", out.String(), want)
@@ -269,16 +265,12 @@ func TestLoginItemCommandSMAppServiceInstallRemove(t *testing.T) {
 	backend := &smAppServiceBackend{native: fake.native()}
 
 	var out bytes.Buffer
-	if err := runLoginItemCommand(loginItemArgs{verb: "install"}, agent, backend, &out); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runLoginItemCommand(loginItemArgs{verb: "install"}, agent, backend, &out))
 	if out.String() != "installed: login item (SMAppService)\n" {
 		t.Fatalf("install output = %q", out.String())
 	}
 	out.Reset()
-	if err := runLoginItemCommand(loginItemArgs{verb: "remove"}, agent, backend, &out); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runLoginItemCommand(loginItemArgs{verb: "remove"}, agent, backend, &out))
 	if out.String() != "removed: login item (SMAppService)\n" {
 		t.Fatalf("remove output = %q", out.String())
 	}

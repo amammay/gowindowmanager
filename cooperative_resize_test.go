@@ -276,16 +276,14 @@ func TestCooperativeResizeLearnedSplitDrivesHalfPlacement(t *testing.T) {
 		t.Helper()
 		a := fakeState("a", Rect{100, 100, 300, 200})
 		actions := []string{"left-half", "left-half", "right-half"}
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: display}
+		backend := windowBackend(a, 3, display)
 		s := newFakeSession(backend, false)
 		s.subsequentExecutionMode = SubsequentResize
 		s.cooperativeCornerResize = coop
 		t.Cleanup(s.Close)
 		var frames []Rect
 		for _, action := range actions {
-			if err := s.Perform(action); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, action)
 			frames = append(frames, a.frame)
 		}
 		return frames, s

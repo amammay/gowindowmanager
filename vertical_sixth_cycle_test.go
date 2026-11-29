@@ -11,11 +11,7 @@ func sixthFrames(t *testing.T, bounds Rect, cycle bool, mode SubsequentExecution
 	t.Helper()
 	ds := []Display{{Frame: bounds, Visible: bounds}}
 	a := fakeState("a", Rect{bounds.X + 5, bounds.Y + 5, 50, 50})
-	ids := make([]string, len(actions))
-	for i := range ids {
-		ids[i] = "a"
-	}
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: ds}
+	backend := windowBackend(a, len(actions), ds)
 	s := newFakeSession(backend, false)
 	s.subsequentExecutionMode = mode
 	s.verticalSixthsCycleTwelfths = cycle
@@ -155,7 +151,7 @@ func TestVerticalSixthWalkResumesFromAHalf(t *testing.T) {
 	bounds := Rect{20, 40, 600, 400}
 	ds := []Display{{Frame: bounds, Visible: bounds}}
 	a := fakeState("a", Rect{30, 50, 50, 50})
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: ds}
+	backend := windowBackend(a, 3, ds)
 	s := newFakeSession(backend, false)
 	s.subsequentExecutionMode = SubsequentResize
 	s.verticalSixthsCycleTwelfths = true

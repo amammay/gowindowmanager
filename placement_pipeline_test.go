@@ -21,9 +21,7 @@ func TestResolveShortcutGroupAdvancesFromLastEntry(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &placementPlan{idx: tc.idx, frame: frame, shortcutGroup: tc.group,
 				state: &historyState{lastFrame: tc.last, lastShortcutGroup: "cmd+x", lastShortcutAction: "center"}}
-			if err := p.resolveShortcutGroup(group); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, p.resolveShortcutGroup(group))
 			if p.action != tc.want || p.groupAction != tc.want || !p.ok {
 				t.Fatalf("action=%q group=%q ok=%v, want %q", p.action, p.groupAction, p.ok, tc.want)
 			}

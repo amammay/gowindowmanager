@@ -146,11 +146,8 @@ func TestScreenEdgeGapsFromSettingsProjection(t *testing.T) {
 // single window at frame. The window's ids are all "w".
 func gapListenerSession(settings SettingsSnapshot, displayList []Display, primary int, frame Rect) (*actionSession, *fakeWindowState, *fakeHistoryBackend) {
 	w := fakeState("w", frame)
-	next := make([]string, 16)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displayList, primary: primary}
+	b := windowBackend(w, 16, displayList)
+	b.primary = primary
 	s := newActionSession(settings)
 	s.open, s.displays = b.open, b.displays
 	return s, w, b
@@ -169,9 +166,7 @@ func TestScreenEdgeGapsListenerPlacementsUseInsetFrame(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			s, w, _ := gapListenerSession(gapTestSettings(), display, 0, Rect{100, 100, 200, 200})
 			defer s.Close()
-			if err := s.Perform(tc.action); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, tc.action)
 			if w.frame != tc.want {
 				t.Fatalf("%s = %+v; want %+v", tc.action, w.frame, tc.want)
 			}
@@ -188,18 +183,10 @@ func TestScreenEdgeGapsMainScreenOnlyLeavesSecondaryPlacements(t *testing.T) {
 	settings.ScreenEdgeGapsOnMainScreenOnly = true
 	s, w, _ := gapListenerSession(settings, displays, 0, Rect{1100, 100, 200, 200})
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("secondary left-half = %+v; want unchanged %+v", w.frame, want)
-	}
-	if err := s.Perform("top-left-sixth"); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{1000, 0, 333, 400}); w.frame != want {
-		t.Fatalf("secondary top-left-sixth = %+v; want unchanged %+v", w.frame, want)
-	}
+	mustPerform(t, s, "left-half")
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "secondary left-half")
+	mustPerform(t, s, "top-left-sixth")
+	wantFrame(t, w, Rect{1000, 0, 333, 400}, "secondary top-left-sixth")
 }
 
 func TestScreenEdgeGapsNextDisplayTransfersBetweenInsetFrames(t *testing.T) {
@@ -209,15 +196,9 @@ func TestScreenEdgeGapsNextDisplayTransfersBetweenInsetFrames(t *testing.T) {
 	}
 	s, w, _ := gapListenerSession(gapTestSettings(), displays, 0, Rect{100, 100, 200, 200})
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{30, 10, 465, 770}) {
-		t.Fatalf("left-half = %+v", w.frame)
-	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
+	wantFrame(t, w, Rect{30, 10, 465, 770}, "left-half")
+	mustPerform(t, s, "next-display")
 	inside := Rect{1030, 10, 930, 770}
 	if w.frame.X < inside.X || w.frame.Y < inside.Y || w.frame.X+w.frame.Width > inside.X+inside.Width || w.frame.Y+w.frame.Height > inside.Y+inside.Height {
 		t.Fatalf("next-display = %+v; want inside destination inset %+v", w.frame, inside)
@@ -231,51 +212,31 @@ func TestScreenEdgeGapsSettingsReloadChangesSubsequentPlacements(t *testing.T) {
 	display := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	s, w, _ := gapListenerSession(DefaultSettings(), display, 0, Rect{100, 100, 200, 200})
 	defer s.Close()
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("default maximize = %+v", w.frame)
-	}
+	mustPerform(t, s, "maximize")
+	wantFrame(t, w, Rect{0, 0, 1000, 800}, "default maximize")
 	s.UpdateSettings(gapTestSettings())
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{30, 10, 465, 770}) {
-		t.Fatalf("reloaded left-half = %+v; want inset placement", w.frame)
-	}
+	mustPerform(t, s, "left-half")
+	wantFrame(t, w, Rect{30, 10, 465, 770}, "reloaded left-half")
 	s.UpdateSettings(DefaultSettings())
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("maximize after reload to defaults = %+v", w.frame)
-	}
+	mustPerform(t, s, "maximize")
+	wantFrame(t, w, Rect{0, 0, 1000, 800}, "maximize after reload to defaults")
 }
 
 func TestScreenEdgeGapsOneShotPlacesWithinInset(t *testing.T) {
 	display := singleDisplay
 	state := fakeState("w", Rect{100, 100, 200, 200})
 	window := &fakeWindow{state: state, snapshot: state.frame}
-	if err := performOneShotAction("left-half", gapTestSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
+	noErr(t, performOneShotAction("left-half", gapTestSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
 		return display, 0, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if state.frame != (Rect{30, 10, 465, 770}) {
-		t.Fatalf("configured one-shot left-half = %+v", state.frame)
-	}
+	}))
+	wantFrame(t, state, Rect{30, 10, 465, 770}, "configured one-shot left-half")
 
 	state = fakeState("w", Rect{100, 100, 200, 200})
 	window = &fakeWindow{state: state, snapshot: state.frame}
-	if err := performOneShotAction("left-half", DefaultSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
+	noErr(t, performOneShotAction("left-half", DefaultSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
 		return display, 0, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if state.frame != (Rect{0, 0, 500, 800}) {
-		t.Fatalf("default one-shot left-half = %+v; want unchanged", state.frame)
-	}
+	}))
+	wantFrame(t, state, Rect{0, 0, 500, 800}, "default one-shot left-half")
 }
 
 func TestScreenEdgeGapsMultiWindowUsesInsetBounds(t *testing.T) {
@@ -308,9 +269,7 @@ func TestScreenEdgeGapsCascadeListenerPathReceivesGaps(t *testing.T) {
 	s := newActionSession(settings)
 	var got screenEdgeGaps
 	s.activeAppArrangement = func(_ string, _ []string, _ float64, gaps screenEdgeGaps) error { got = gaps; return nil }
-	if err := s.Perform("cascade-active-app"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "cascade-active-app")
 	if got != gapTestSettingsGaps() {
 		t.Fatalf("multi-window gaps = %+v; want %+v", got, gapTestSettingsGaps())
 	}

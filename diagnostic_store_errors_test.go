@@ -56,12 +56,8 @@ func TestDiagnosticStoreRejectsUnsafeFiles(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "store")
-			if err := appendDiagnostic(dir, []byte("one\n")); err != nil {
-				t.Fatal(err)
-			}
-			if err := tc.spoil(dir); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, appendDiagnostic(dir, []byte("one\n")))
+			noErr(t, tc.spoil(dir))
 			if _, err := readDiagnosticStore(dir); err == nil {
 				t.Error("read accepted the store")
 			}
@@ -74,9 +70,7 @@ func TestDiagnosticStoreRejectsUnsafeFiles(t *testing.T) {
 
 func TestDiagnosticStoreDirectoryIsAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "store")
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, nil, 0o600))
 	if _, err := readDiagnosticStore(path); err == nil {
 		t.Error("read accepted a file as the store directory")
 	}
@@ -117,9 +111,7 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 		if err != nil || !strings.HasPrefix(dir, home) {
 			t.Fatalf("store directory %q, %v is outside the temp home", dir, err)
 		}
-		if err := os.Chmod(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.Chmod(dir, 0o755))
 		if err := exportDiagnostics(&out, exportFilter{}); err == nil {
 			t.Error("export read a shared store")
 		}

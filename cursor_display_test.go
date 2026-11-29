@@ -27,11 +27,7 @@ func fixedCursor(x, y float64) func() (float64, float64, bool) {
 // displays. The cursor query is injected directly; no native call is made.
 func cursorTestSession(displays []Display, window Rect, enabled bool, cursor func() (float64, float64, bool), presses int) (*actionSession, *fakeWindowState) {
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displays}
+	b := windowBackend(w, presses, displays)
 	s := newFakeSession(b, false)
 	s.useCursorScreenDetection = enabled
 	s.cursorLocation = cursor
@@ -137,9 +133,7 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 	settings := DefaultSettings()
 	settings.UseCursorScreenDetection = true
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorThreeDisplays}
-	if err := performOneShotActionWithCursor("next-display", settings, b.open, b.displays, fixedCursor(1500, 400)); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performOneShotActionWithCursor("next-display", settings, b.open, b.displays, fixedCursor(1500, 400)))
 	if got := b.states["w"].frame; got.X < 1000 || got.X >= 2000 {
 		t.Fatalf("one-shot next-display with cursor on B = %+v; want a frame on B", got)
 	}
@@ -154,15 +148,11 @@ func TestCursorScreenDetectionPointingElsewhereIsNotARepeatAcrossMonitor(t *test
 	s.subsequentExecutionMode = SubsequentAcrossMonitor
 
 	performCursorAction(t, s, "left-half")
-	if w.frame != (Rect{0, 0, 500, 800}) {
-		t.Fatalf("first left-half with cursor on A = %+v; want A's left half", w.frame)
-	}
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "first left-half with cursor on A")
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "left-half")
 	// Treated as a repeat, this used to bounce the window to the right half of A.
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half with cursor moved to B")
 }
 
 func TestCursorScreenDetectionPointingElsewhereIsNotARepeatCycleMonitor(t *testing.T) {
@@ -175,9 +165,7 @@ func TestCursorScreenDetectionPointingElsewhereIsNotARepeatCycleMonitor(t *testi
 	performCursorAction(t, s, "left-half")
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half with cursor moved to B")
 }
 
 func TestCursorScreenDetectionPointingElsewhereIsNotARepeatResize(t *testing.T) {
@@ -191,9 +179,7 @@ func TestCursorScreenDetectionPointingElsewhereIsNotARepeatResize(t *testing.T) 
 	performCursorAction(t, s, "left-half")
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("left-half with cursor moved to B = %+v; want B's left half %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half with cursor moved to B")
 	if len(s.states) != 1 || s.states[0].actionCount != 1 {
 		t.Fatalf("states = %+v; want one window with count 1", s.states)
 	}
@@ -206,14 +192,10 @@ func TestCursorScreenDetectionRepeatWithoutMovingCursorCrossesDisplays(t *testin
 	s.subsequentExecutionMode = SubsequentAcrossMonitor
 	performCursorAction(t, s, "left-half")
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{1500, 0, 500, 800}); w.frame != want {
-		t.Fatalf("second left-half = %+v; want B's right half %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1500, 0, 500, 800}, "second left-half")
 	// The window has left the cursor's display, but the walk continues from where it is.
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("third left-half = %+v; want B's left half %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "third left-half")
 }
 
 func TestCursorScreenDetectionRepeatWithoutMovingCursorCyclesSizes(t *testing.T) {
@@ -242,9 +224,7 @@ func TestCursorScreenDetectionAnotherCommandAfterCyclingGoesToCursorDisplay(t *t
 		t.Fatalf("repeated top-left = %+v; want it cycled onto B", w.frame)
 	}
 	performCursorAction(t, s, "top-right")
-	if want := (Rect{500, 0, 500, 400}); w.frame != want {
-		t.Fatalf("top-right after cycling = %+v; want A's top right %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{500, 0, 500, 400}, "top-right after cycling")
 }
 
 func TestCursorScreenDetectionRepeatedMaximizeOnAnotherDisplayMaximizes(t *testing.T) {
@@ -258,9 +238,7 @@ func TestCursorScreenDetectionRepeatedMaximizeOnAnotherDisplayMaximizes(t *testi
 	performCursorAction(t, s, "maximize")
 	cursor = [2]float64{1500, 400}
 	performCursorAction(t, s, "maximize")
-	if want := (Rect{1000, 0, 1000, 800}); w.frame != want {
-		t.Fatalf("maximize with cursor on B = %+v; want B maximized %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 1000, 800}, "maximize with cursor on B")
 }
 
 func TestCursorScreenDetectionWarpSkippedOntoCursorDisplay(t *testing.T) {
@@ -271,9 +249,7 @@ func TestCursorScreenDetectionWarpSkippedOntoCursorDisplay(t *testing.T) {
 	warps := 0
 	s.warpCursor = func(x, y float64) bool { warps++; return true }
 	performCursorAction(t, s, "left-half")
-	if w.frame != (Rect{1000, 0, 500, 800}) {
-		t.Fatalf("left-half = %+v; want B's left half", w.frame)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half")
 	if warps != 0 {
 		t.Fatalf("warps = %d; want 0 with the cursor already on B", warps)
 	}
@@ -309,9 +285,7 @@ func TestCursorScreenDetectionOffRecordsNothing(t *testing.T) {
 	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, false, fixedCursor(1500, 400), 1)
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
-	if w.frame != (Rect{0, 0, 500, 800}) {
-		t.Fatalf("left-half = %+v; want A's left half", w.frame)
-	}
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
 	if s.states[0].cursorScreenSet {
 		t.Fatal("cursor display recorded with the setting off")
 	}
@@ -338,12 +312,8 @@ func TestCursorScreenDetectionFallsBackToWindowDisplay(t *testing.T) {
 			defer off.Close()
 			performCursorAction(t, off, "left-half")
 
-			if onWindow.frame != offWindow.frame {
-				t.Fatalf("setting on = %+v; setting off = %+v; want identical", onWindow.frame, offWindow.frame)
-			}
-			if onWindow.frame != want {
-				t.Fatalf("fallback left-half = %+v; want %+v", onWindow.frame, want)
-			}
+			wantFrame(t, onWindow, offWindow.frame, "setting on")
+			wantFrame(t, onWindow, want, "fallback left-half")
 		})
 	}
 }
@@ -357,9 +327,7 @@ func TestCursorScreenDetectionOffKeepsWindowDisplay(t *testing.T) {
 	s, w := cursorTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, false, cursor, 1)
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{0, 0, 500, 800}); w.frame != want {
-		t.Fatalf("setting off with cursor on B = %+v; want window display %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "setting off with cursor on B")
 	if calls != 0 {
 		t.Fatalf("cursor queried %d times with the setting off; want 0", calls)
 	}
@@ -372,9 +340,7 @@ func TestCursorScreenDetectionUsesInsetCursorDisplay(t *testing.T) {
 	inset := Rect{1050, 20, 950, 780}
 	want := placeOn(Rect{}, inset, mustAction("left-half"))
 	performCursorAction(t, s, "left-half")
-	if w.frame != want {
-		t.Fatalf("left-half on inset B = %+v; want %+v", w.frame, want)
-	}
+	wantFrame(t, w, want, "left-half on inset B")
 	if w.frame.X < 1050 || w.frame.Y < 20 {
 		t.Fatalf("left-half ignored B's edge gaps: %+v", w.frame)
 	}
@@ -396,9 +362,7 @@ func TestCursorDisplayOneShot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorTwoDisplays}
-			if err := performOneShotActionWithCursor("left-half", tc.settings, b.open, b.displays, tc.cursor); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, performOneShotActionWithCursor("left-half", tc.settings, b.open, b.displays, tc.cursor))
 			if got := b.states["w"].frame; got != tc.want {
 				t.Fatalf("one-shot left-half = %+v; want %+v", got, tc.want)
 			}
@@ -419,9 +383,7 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 		t.Fatal("UpdateSettings dropped the cursor query")
 	}
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{1000, 0, 500, 800}); w.frame != want {
-		t.Fatalf("after enabling reload left-half = %+v; want %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1000, 0, 500, 800}, "after enabling reload left-half")
 
 	// The window is now on B. Moving the cursor to A and disabling the setting
 	// must leave the window on B, which shows the disabled setting ignores the cursor.
@@ -431,9 +393,7 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 		t.Fatal("UpdateSettings dropped the cursor query on disable")
 	}
 	performCursorAction(t, s, "right-half")
-	if want := (Rect{1500, 0, 500, 800}); w.frame != want {
-		t.Fatalf("after disabling reload right-half = %+v; want window display B %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{1500, 0, 500, 800}, "after disabling reload right-half")
 }
 
 func TestCursorScreenDetectionSettingDecoding(t *testing.T) {

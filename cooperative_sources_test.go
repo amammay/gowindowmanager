@@ -22,36 +22,24 @@ func coopEntries() []coopEntry {
 	return []coopEntry{
 		{"keyboard shortcut", true, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
 			d.focused = w
-			if err := d.session.PerformShortcut(Shortcut{Key: "left", Modifiers: []string{"ctrl", "option"}, Action: action}); err != nil {
-				t.Fatal(err)
-			}
+			mustShortcut(t, d.session, Shortcut{Key: "left", Modifiers: []string{"ctrl", "option"}, Action: action})
 		}},
 		{"mouse button", true, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
-			if err := d.session.performShortcutOnWindow(&coopFakeHandle{window: w}, Shortcut{Key: "left", Modifiers: []string{"ctrl", "option"}, Action: action}); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, d.session.performShortcutOnWindow(&coopFakeHandle{window: w}, Shortcut{Key: "left", Modifiers: []string{"ctrl", "option"}, Action: action}))
 		}},
 		{"drag to snap", true, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
-			if err := d.session.performWindow(&coopFakeHandle{window: w}, action, nil, "", coopSourceDragToSnap); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, d.session.performWindow(&coopFakeHandle{window: w}, action, nil, "", coopSourceDragToSnap))
 		}},
 		{"menu item", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
 			d.focused = w
-			if err := d.session.PerformMenu(action); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, d.session.PerformMenu(action))
 		}},
 		{"url", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
 			d.focused = w
-			if err := d.session.PerformURL(action); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, d.session.PerformURL(action))
 		}},
 		{"title bar", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
-			if err := d.session.performTitleBarAction(&coopFakeHandle{window: w}, action, false); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, d.session.performTitleBarAction(&coopFakeHandle{window: w}, action, false))
 		}},
 		{"new window", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
 			c := &newWindowController{session: d.session, action: action, logf: func(string, ...any) {}}
@@ -99,9 +87,7 @@ func TestCooperativeSourcesCleanupAfterSplit(t *testing.T) {
 		if action != "maximize" {
 			t.Fatalf("the green button only maximizes, not %s", action)
 		}
-		if err := d.session.performGreenButtonAction(&coopFakeHandle{window: w}); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, d.session.performGreenButtonAction(&coopFakeHandle{window: w}))
 	}})
 	for _, entry := range entries {
 		t.Run(entry.name, func(t *testing.T) {
@@ -148,9 +134,7 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 	open := func() (historyWindow, error) { return &coopFakeHandle{window: left}, nil }
 	displays := func() ([]Display, int, error) { return oneDisplay(), 0, nil }
 	for range 2 {
-		if err := performOneShotActionWithTodo("left-half", settings, open, displays, nil, nil, nil); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, performOneShotActionWithTodo("left-half", settings, open, displays, nil, nil, nil))
 	}
 	if want := (Rect{0, 0, 1280, 1600}); left.frame != want {
 		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)

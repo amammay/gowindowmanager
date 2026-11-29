@@ -23,9 +23,7 @@ func outcomeRecords(t *testing.T, out *bytes.Buffer) []placementOutcome {
 	dec := json.NewDecoder(out)
 	for dec.More() {
 		var r placementOutcome
-		if err := dec.Decode(&r); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, dec.Decode(&r))
 		records = append(records, r)
 	}
 	return records
@@ -73,9 +71,7 @@ func TestEverySourceProducesOneRecord(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) {
 			var out bytes.Buffer
 			s, _ := recordingSession(t, &out, "com.example.app")
-			if err := tc.run(s); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, tc.run(s))
 			got := outcomeRecords(t, &out)
 			if len(got) != 1 || got[0].Source != tc.source || got[0].Action != "left-half" || got[0].Status != "applied" ||
 				got[0].AppBundleID != "com.example.app" || got[0].RequestedFrame == nil || got[0].Time == "" {
@@ -181,9 +177,7 @@ func TestOutcomeRecordsTimingAndOrdering(t *testing.T) {
 		now = now.Add(40 * time.Millisecond)
 		writePlacementOutcome(&out, o, err)
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	got := outcomeRecords(t, &out)
 	if len(got) != 1 || got[0].DurationMS != 40 || got[0].Time != "2026-01-02T03:04:05.04Z" {
 		t.Fatalf("records = %+v", got)
@@ -197,11 +191,7 @@ func TestLoggingSinkDoesNotChangePlacement(t *testing.T) {
 		if !report {
 			s.reportPlacement = nil
 		}
-		for _, a := range []string{"left-half", "maximize"} {
-			if err := s.Perform(a); err != nil {
-				t.Fatal(err)
-			}
-		}
+		mustPerform(t, s, "left-half", "maximize")
 		st := ffSnapshot(s)
 		return st[0].lastFrame, st
 	}

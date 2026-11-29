@@ -93,9 +93,7 @@ func TestCycleStackedWindowsForwardWalksRingAcrossPresses(t *testing.T) {
 	s := newStackTestSession(native, state)
 	var got []stackWindowID
 	for range 4 {
-		if err := s.cycleStackedWindows(true); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, s.cycleStackedWindows(true))
 		got = append(got, native.raises[len(native.raises)-1])
 		if s.stackSession == nil {
 			t.Fatal("session dropped between presses")
@@ -125,9 +123,7 @@ func TestCycleStackedWindowsBackwardWalksRing(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
 	for range 4 {
-		if err := s.cycleStackedWindows(false); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, s.cycleStackedWindows(false))
 	}
 	if want := []stackWindowID{2, 3, 1, 2}; !slices.Equal(native.raises, want) {
 		t.Errorf("backward raises = %v, want %v", native.raises, want)
@@ -137,16 +133,12 @@ func TestCycleStackedWindowsBackwardWalksRing(t *testing.T) {
 func TestCycleStackedWindowsSkipsWindowRaisedByHand(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.cycleStackedWindows(false); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(false))
 	// The walk raised 2 with cursor 2. The user then brings 1 forward by hand, so
 	// the forward step from cursor 2 lands on 1, the focused window. Raising it
 	// again would look like the press did nothing, so the press steps on to 3.
 	native.order = []stackCycleWindow{stackTestWindow(1, 10, 800, 600), stackTestWindow(2, 20, 800, 600), stackTestWindow(3, 30, 800, 600)}
-	if err := s.cycleStackedWindows(true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(true))
 	if want := []stackWindowID{2, 3}; !slices.Equal(native.raises, want) {
 		t.Errorf("raises = %v, want %v", native.raises, want)
 	}
@@ -155,16 +147,12 @@ func TestCycleStackedWindowsSkipsWindowRaisedByHand(t *testing.T) {
 func TestCycleStackedWindowsSameSizeChangeRestartsWalk(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.cycleStackedWindows(false); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(false))
 	// The user raises 3 by hand. Without a reset, the old ring continues from its
 	// cursor 2 and raises 3; a fresh walk starts from the focused 3 and raises 2.
 	native.order = []stackCycleWindow{stackTestWindow(3, 30, 800, 600), stackTestWindow(2, 20, 800, 600), stackTestWindow(1, 10, 800, 600)}
 	s.stackSameSizeOnly = true
-	if err := s.cycleStackedWindows(false); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(false))
 	if !s.stackSessionSameSizeOnly {
 		t.Error("session not planned with same-size on after the setting changed")
 	}
@@ -181,9 +169,7 @@ func TestCycleStackedWindowsSameSizeLimitsStack(t *testing.T) {
 	}}
 	s := newStackTestSession(native, stackTestState())
 	s.stackSameSizeOnly = true
-	if err := s.cycleStackedWindows(true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(true))
 	if want := []stackWindowID{2}; !slices.Equal(native.raises, want) {
 		t.Errorf("same-size raises = %v, want %v", native.raises, want)
 	}
@@ -213,9 +199,7 @@ func TestCycleStackedWindowsRefusesDisabledApp(t *testing.T) {
 func TestCycleStackedWindowsLoneWindowClearsSession(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.cycleStackedWindows(true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(true))
 	if s.stackSession == nil {
 		t.Fatal("no session after a successful press")
 	}
@@ -247,9 +231,7 @@ func TestCycleStackedWindowsRaiseErrorClearsSession(t *testing.T) {
 func TestCycleStackedWindowsListErrorClearsSession(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.cycleStackedWindows(true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(true))
 	native.listErr = errors.New("window list unavailable")
 	if err := s.cycleStackedWindows(true); err == nil {
 		t.Fatal("list error not reported")
@@ -273,12 +255,8 @@ func TestCycleStackedWindowsWithoutNativeIsUnavailable(t *testing.T) {
 func TestPerformDispatchesStackCycleToBothDirections(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.Perform("cycle-stacked-windows"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.PerformShortcut(Shortcut{Key: "Left", Modifiers: []string{"Control"}, Action: "cycle-stacked-windows-backward"}); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "cycle-stacked-windows")
+	mustShortcut(t, s, Shortcut{Key: "Left", Modifiers: []string{"Control"}, Action: "cycle-stacked-windows-backward"})
 	if want := []stackWindowID{3, 1}; !slices.Equal(native.raises, want) {
 		t.Errorf("raises = %v, want %v", native.raises, want)
 	}
@@ -287,9 +265,7 @@ func TestPerformDispatchesStackCycleToBothDirections(t *testing.T) {
 func TestUpdateSettingsKeepsNativeAndResetsWalk(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
-	if err := s.cycleStackedWindows(true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.cycleStackedWindows(true))
 	next := DefaultSettings()
 	next.StackSameSizeOnly = true
 	s.UpdateSettings(next)
@@ -305,12 +281,8 @@ func TestPlainCycleStackedWindowsOneShotStartsFresh(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	state := stackTestState()
 	open := func() (historyWindow, error) { return &fakeWindow{state: state, snapshot: state.frame}, nil }
-	if err := performStackCycleOneShot(false, DefaultSettings(), open, native); err != nil {
-		t.Fatal(err)
-	}
-	if err := performStackCycleOneShot(false, DefaultSettings(), open, native); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performStackCycleOneShot(false, DefaultSettings(), open, native))
+	noErr(t, performStackCycleOneShot(false, DefaultSettings(), open, native))
 	// Each run starts a fresh walk from the window in front: 2, then 1 from 2's
 	// new front position.
 	if want := []stackWindowID{2, 1}; !slices.Equal(native.raises, want) {
@@ -338,9 +310,7 @@ func TestTitleBarStackCycleActionCyclesFocusedStack(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
 	state := stackTestState()
-	if err := s.performTitleBarAction(&fakeWindow{state: state, snapshot: state.frame}, "cycle-stacked-windows", true); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, s.performTitleBarAction(&fakeWindow{state: state, snapshot: state.frame}, "cycle-stacked-windows", true))
 	if want := []stackWindowID{3}; !slices.Equal(native.raises, want) {
 		t.Errorf("title bar raises = %v, want %v", native.raises, want)
 	}
@@ -483,9 +453,7 @@ func TestCycleStackedWindowFromUnfocusedWindowStartsFromFront(t *testing.T) {
 			native := &fakeStackNative{order: stackTestThree(), focusID: 3}
 			s := newStackTestSession(native, &fakeWindowState{})
 			w, _ := s.open()
-			if err := s.cycleStackedWindowFrom(w, true, tc.isFocused); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, s.cycleStackedWindowFrom(w, true, tc.isFocused))
 			if len(native.raises) != 1 || native.raises[0] != tc.want {
 				t.Fatalf("raises = %v, want [%d]", native.raises, tc.want)
 			}

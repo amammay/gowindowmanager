@@ -217,12 +217,10 @@ func TestTitleBarClickAccepted(t *testing.T) {
 
 func TestResolveTitleBarActionRestoresRepeatedAction(t *testing.T) {
 	st := fakeState("a", Rect{10, 10, 20, 20})
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": st}, next: []string{"a"}}
+	backend := windowBackend(st, 1, nil)
 	s := newFakeSession(backend, false)
 	defer s.Close()
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "maximize")
 	maximized := st.frame
 	cases := []struct {
 		name    string
@@ -278,9 +276,7 @@ func newTitleBarFixture(t *testing.T, s SettingsSnapshot) *titleBarFixture {
 	f.ctrl = &titleBarController{native: f.native, session: session, now: f.clock.Now, logf: func(format string, args ...any) {
 		f.logs = append(f.logs, format)
 	}}
-	if err := f.ctrl.Sync(s); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(s))
 	return f
 }
 
@@ -308,9 +304,7 @@ func (f *titleBarFixture) settle() {
 func TestTitleBarNativeNotStartedWhenActionOff(t *testing.T) {
 	native := &fakeTitleBarNative{}
 	c := &titleBarController{native: native}
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	if native.starts != 0 || native.running {
 		t.Errorf("tap started %d times while the action is off", native.starts)
 	}
@@ -323,24 +317,16 @@ func TestTitleBarNativeNotStartedWhenActionOff(t *testing.T) {
 func TestTitleBarSyncStartsAndStopsOnReload(t *testing.T) {
 	native := &fakeTitleBarNative{}
 	c := &titleBarController{native: native}
-	if err := c.Sync(titleBarSettingsOn("maximize")); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Sync(titleBarSettingsOn("left-half")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
+	noErr(t, c.Sync(titleBarSettingsOn("left-half")))
 	if native.starts != 1 || !native.running {
 		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
 	}
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	if native.stops != 1 || native.running {
 		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
 	}
-	if err := c.Sync(titleBarSettingsOn("maximize")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
 	if native.starts != 2 || !native.running {
 		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
 	}
@@ -410,9 +396,7 @@ func TestTitleBarDoubleClickMaximizesThenRestores(t *testing.T) {
 	f := newTitleBarFixture(t, titleBarSettingsOn("maximize"))
 	f.backend.next = []string{"a"}
 	f.click(t)
-	if f.state.frame != (Rect{0, 0, 100, 100}) {
-		t.Fatalf("first double click left frame %v; want maximized", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "first double click left")
 	history := f.session.states
 	if len(history) != 1 || history[0].lastAction != "maximize" {
 		t.Fatalf("history not recorded: %+v", history)
@@ -421,9 +405,7 @@ func TestTitleBarDoubleClickMaximizesThenRestores(t *testing.T) {
 	f.backend.next = []string{"a"}
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
 	f.click(t)
-	if f.state.frame != (Rect{10, 10, 20, 20}) {
-		t.Fatalf("second double click left frame %v; want the original restored", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{10, 10, 20, 20}, "second double click left")
 }
 
 func TestTitleBarDoubleClickWithRestoreDisabledMaximizesAgain(t *testing.T) {
@@ -435,9 +417,7 @@ func TestTitleBarDoubleClickWithRestoreDisabledMaximizesAgain(t *testing.T) {
 	f.backend.next = []string{"a"}
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
 	f.click(t)
-	if f.state.frame != (Rect{0, 0, 100, 100}) {
-		t.Fatalf("second double click with restore off left frame %v; want maximized", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "second double click with restore off left")
 }
 
 func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
@@ -496,9 +476,7 @@ func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
 		t.Errorf("round trip changed settings: %+v", again)
 	}
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(data, &keys); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(data, &keys))
 	if string(keys["doubleClickToolBarIgnoredApps"]) != "[]" {
 		t.Errorf("explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
 	}
@@ -718,9 +696,7 @@ func TestTitleBarStopClearsPendingDoubleClick(t *testing.T) {
 	f.native.pending = []Point{{50, 10}}
 	f.ctrl.Poll()
 	f.ctrl.Stop()
-	if err := f.ctrl.Sync(titleBarSettingsOn("maximize")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(titleBarSettingsOn("maximize")))
 	f.settle()
 	if len(f.state.applied) != 0 {
 		t.Errorf("double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)

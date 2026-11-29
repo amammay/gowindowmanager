@@ -146,9 +146,7 @@ func TestSnapMouseDownForwardsToTheAnimator(t *testing.T) {
 	tap := &fakeSnapTap{}
 	backend := singleScreenBackend()
 	c, _ := newSnapTestController(t, tap, backend, func() (string, bool) { return "", false })
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	downs := 0
 	c.onMouseDown = func(float64) { downs++ }
 	tap.events = []snapDragEvent{{Kind: snapDragDown, Location: snapPoint{X: 5, Y: 5}, HasLocation: true}}

@@ -464,9 +464,7 @@ func TestMenuBarSettingsShortcutRefusalShownOnRow(t *testing.T) {
 	}
 	// The row's next change clears it, and the chord reaches the file.
 	window.changes = []settingsWindowChange{{"shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand)}}
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	file := r.fileSettings(t)
 	r.c.Sync(file)
 	row := settingsControlByID(t, window.last(t), "shortcut:first-third")
@@ -484,9 +482,7 @@ func TestMenuBarSettingsSnapPickerWritesFile(t *testing.T) {
 		return []Display{{Frame: Rect{Width: 1080, Height: 1920}}}, 0, nil
 	}
 	window.changes = []settingsWindowChange{{"snapArea:portrait:top", "action:top-half"}}
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	file := r.fileSettings(t)
 	if file.PortraitSnapAreas[dirTop].action != "top-half" || len(file.PortraitSnapAreas) != 8 || file.LandscapeSnapAreas != nil {
 		t.Fatalf("file portrait=%v landscape=%v", file.PortraitSnapAreas, file.LandscapeSnapAreas)

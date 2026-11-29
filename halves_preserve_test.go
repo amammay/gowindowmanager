@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -117,20 +116,14 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 	run := func(t *testing.T, configure func(*actionSession), actions ...string) []Rect {
 		t.Helper()
 		a := fakeState("a", hpFloating)
-		ids := make([]string, len(actions))
-		for i := range ids {
-			ids[i] = "a"
-		}
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: displays}
+		backend := windowBackend(a, len(actions), displays)
 		s := newFakeSession(backend, false)
 		s.halvesPreserveOtherAxisSize = true
 		configure(s)
 		defer s.Close()
 		var frames []Rect
 		for _, action := range actions {
-			if err := s.Perform(action); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, action)
 			frames = append(frames, a.frame)
 		}
 		return frames
@@ -201,53 +194,30 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 	})
 	t.Run("external move falls back to plain half", func(t *testing.T) {
 		a := fakeState("a", hpFloating)
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a"}, displayList: displays}
+		backend := windowBackend(a, 3, displays)
 		s := newFakeSession(backend, false)
 		s.halvesPreserveOtherAxisSize = true
 		defer s.Close()
-		for _, action := range []string{"left-half", "top-half"} {
-			if err := s.Perform(action); err != nil {
-				t.Fatal(err)
-			}
-		}
+		mustPerform(t, s, "left-half", "top-half")
 		a.frame = Rect{200, 150, 640, 480}
-		if err := s.Perform("top-half"); err != nil {
-			t.Fatal(err)
-		}
-		if a.frame != hpTopHalf {
-			t.Fatalf("after external move: %+v; want %+v", a.frame, hpTopHalf)
-		}
+		mustPerform(t, s, "top-half")
+		wantFrame(t, a, hpTopHalf, "after external move")
 	})
 	t.Run("failed apply does not commit", func(t *testing.T) {
 		a := fakeState("a", hpFloating)
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a"}, displayList: displays}
+		backend := windowBackend(a, 4, displays)
 		s := newFakeSession(backend, false)
 		s.subsequentExecutionMode = SubsequentResize
 		s.halvesPreserveOtherAxisSize = true
 		defer s.Close()
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
-		a.applyErr = errors.New("apply failed")
-		if err := s.Perform("top-half"); err == nil {
-			t.Fatal("want apply error")
-		}
-		if a.frame != hpLeftHalf {
-			t.Fatalf("after failed apply: %+v; want %+v", a.frame, hpLeftHalf)
-		}
+		mustPerform(t, s, "left-half")
+		mustFail(t, s, a, "top-half")
+		wantFrame(t, a, hpLeftHalf, "after failed apply")
 		// History still says left-half, so a repeated left-half cycles to 2/3.
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{10, 20, 800, 900}); a.frame != want {
-			t.Fatalf("after repeat: %+v; want %+v", a.frame, want)
-		}
-		if err := s.Perform("top-half"); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{10, 20, 800, 450}); a.frame != want {
-			t.Fatalf("after top-half: %+v; want %+v", a.frame, want)
-		}
+		mustPerform(t, s, "left-half")
+		wantFrame(t, a, Rect{10, 20, 800, 900}, "after repeat")
+		mustPerform(t, s, "top-half")
+		wantFrame(t, a, Rect{10, 20, 800, 450}, "after top-half")
 	})
 }
 

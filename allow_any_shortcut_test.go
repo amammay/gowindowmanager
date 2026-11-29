@@ -144,16 +144,11 @@ func TestAllowAnyShortcutListenerReloadRegistersModifierless(t *testing.T) {
 }
 
 func TestAllowAnyShortcutPerformShortcutAcceptsModifierless(t *testing.T) {
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a"}, displayList: singleDisplay}
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{20, 20, 100, 100}, 1, singleDisplay)
 	if err := s.PerformShortcut(Shortcut{Key: "F13", Modifiers: []string{}, Action: "maximize"}); err != nil {
 		t.Fatalf("PerformShortcut: %v", err)
 	}
-	if a.frame != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("frame = %+v; want maximized", a.frame)
-	}
+	wantFrame(t, a, Rect{0, 0, 1000, 800})
 }
 
 func TestAllowAnyShortcutImporterSkipsWithoutFlag(t *testing.T) {

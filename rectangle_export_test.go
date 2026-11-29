@@ -42,9 +42,7 @@ func exportedRectangleShortcuts(t *testing.T, settings SettingsSnapshot) (map[st
 	t.Helper()
 	doc, notes := exportRectangleTestDoc(t, settings)
 	var shortcuts map[string]rectangleExportedShortcut
-	if err := json.Unmarshal(doc["shortcuts"], &shortcuts); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
 	// The Todo and stack badge shortcuts have their own test.
 	for _, key := range []string{"toggleTodo", "reflowTodo", "toggleStackBadge"} {
 		delete(shortcuts, key)
@@ -56,9 +54,7 @@ func exportedRectangleDefaults(t *testing.T, settings SettingsSnapshot) map[stri
 	t.Helper()
 	doc, _ := exportRectangleTestDoc(t, settings)
 	var defaults map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(doc["defaults"], &defaults); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["defaults"], &defaults))
 	return defaults
 }
 
@@ -98,9 +94,7 @@ func TestRectangleExportGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			if *updateRectangleGolden {
-				if err := os.WriteFile(tc.path, data, 0o644); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, os.WriteFile(tc.path, data, 0o644))
 			}
 			if want := mustReadFile(t, tc.path); !bytes.Equal(data, want) {
 				t.Fatalf("export differs from %s\n--- got ---\n%s", tc.path, data)
@@ -119,9 +113,7 @@ func TestRectangleExportGoldenStdout(t *testing.T) {
 		t.Fatal("export must not start the listener")
 		return nil
 	}
-	if err := execute([]string{exportRectangleConfigCommand, "--config", rectangleRichSettingsPath}, &out, &errOut, noAction, noListen); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, execute([]string{exportRectangleConfigCommand, "--config", rectangleRichSettingsPath}, &out, &errOut, noAction, noListen))
 	if want := mustReadFile(t, rectangleExportRichGoldenPath); !bytes.Equal(out.Bytes(), want) {
 		t.Fatal("stdout differs from the rich golden document")
 	}
@@ -239,9 +231,7 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 			var got struct {
 				Int int `json:"int"`
 			}
-			if err := json.Unmarshal(encodeRectangleTestMember(t, defaults[key]), &got); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, json.Unmarshal(encodeRectangleTestMember(t, defaults[key]), &got))
 			if got.Int < 0 || got.Int > 2 {
 				t.Errorf("%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
 			}
@@ -513,9 +503,7 @@ func TestRectangleExportFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(data, &doc))
 	gotKeys := make([]string, 0, len(doc))
 	for k := range doc {
 		gotKeys = append(gotKeys, k)
@@ -532,18 +520,14 @@ func TestRectangleExportFormat(t *testing.T) {
 		t.Fatalf("version=%q err=%v", version, err)
 	}
 	var defaults map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(doc["defaults"], &defaults); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["defaults"], &defaults))
 	for key, member := range defaults {
 		if len(member) > 1 {
 			t.Errorf("defaults.%s has %d members, want at most one", key, len(member))
 		}
 	}
 	var shortcuts map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(doc["shortcuts"], &shortcuts); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
 	for action, entry := range shortcuts {
 		if len(entry) != 2 || entry["keyCode"] == nil || entry["modifierFlags"] == nil {
 			t.Errorf("shortcuts.%s must have exactly keyCode and modifierFlags, got %v", action, entry)
@@ -554,9 +538,7 @@ func TestRectangleExportFormat(t *testing.T) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var generic any
-	if err := dec.Decode(&generic); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, dec.Decode(&generic))
 	reencoded, err := encodeRectangleJSON(generic)
 	if err != nil {
 		t.Fatal(err)
@@ -822,9 +804,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 		t.Fatal("export must not start the listener")
 		return nil
 	}
-	if err := execute([]string{exportRectangleConfigCommand}, &out, &errOut, noAction, noListen); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, execute([]string{exportRectangleConfigCommand}, &out, &errOut, noAction, noListen))
 	if want := mustReadFile(t, rectangleExportDefaultGoldenPath); !bytes.Equal(out.Bytes(), want) {
 		t.Fatal("stdout differs from the default golden document")
 	}
@@ -837,15 +817,11 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	duplicate := `{"version":1,"shortcuts":[` +
 		`{"key":"Left","modifiers":["Control","Option"],"action":"left-half"},` +
 		`{"key":"Right","modifiers":["Control","Option"],"action":"left-half"}]}`
-	if err := os.WriteFile(path, []byte(duplicate), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(duplicate), 0o600))
 	entriesBefore := dirEntryCount(t, dir)
 	out.Reset()
 	errOut.Reset()
-	if err := execute([]string{exportRectangleConfigCommand, "--config", path}, &out, &errOut, noAction, noListen); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, execute([]string{exportRectangleConfigCommand, "--config", path}, &out, &errOut, noAction, noListen))
 	lines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
 	if !contains(lines, `warning: shortcuts.leftHalf: action "left-half" is bound to more than one shortcut; the first binding is exported`) {
 		t.Fatalf("stderr missing duplicate warning:\n%s", errOut.String())
@@ -861,9 +837,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 		t.Fatal("missing config must fail")
 	}
 	invalid := dir + "/invalid.json"
-	if err := os.WriteFile(invalid, []byte(`{"version":1,"selectedCycleSizes":99}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(invalid, []byte(`{"version":1,"selectedCycleSizes":99}`), 0o600))
 	out.Reset()
 	if err := execute([]string{exportRectangleConfigCommand, "--config", invalid}, &out, io.Discard, noAction, noListen); err == nil {
 		t.Fatal("invalid config must fail")
@@ -1080,9 +1054,7 @@ func TestRectangleExportTodoAndStackBadgeShortcuts(t *testing.T) {
 	s.TodoReflowShortcut = nil
 	doc, _ := exportRectangleTestDoc(t, s)
 	var shortcuts map[string]rectangleExportedShortcut
-	if err := json.Unmarshal(doc["shortcuts"], &shortcuts); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
 	if got, want := shortcuts["toggleTodo"], (rectangleExportedShortcut{KeyCode: 11, ModifierFlags: 786432}); got != want {
 		t.Errorf("toggleTodo = %+v; want %+v", got, want)
 	}

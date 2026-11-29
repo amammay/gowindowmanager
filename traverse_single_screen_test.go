@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -11,11 +10,7 @@ import (
 func traverseSession(t *testing.T, mode SubsequentExecutionMode, traverse bool, visible, window Rect, presses int) (*actionSession, *fakeWindowState) {
 	t.Helper()
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: []Display{{Frame: visible, Visible: visible}}}
+	b := windowBackend(w, presses, []Display{{Frame: visible, Visible: visible}})
 	s := newFakeSession(b, false)
 	s.subsequentExecutionMode = mode
 	s.traverseSingleScreen = traverse
@@ -95,24 +90,15 @@ func TestTraverseSingleScreenAcrossMonitorFailedApplyExternalMoveAndRestore(t *t
 	defer s.Close()
 	performSequence(t, s, w, "left-half", []Rect{{0, 0, 400, 600}})
 	// A failed write must not record the opposite half as the last action.
-	w.applyErr = errors.New("boom")
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("failed apply returned nil")
-	}
-	if w.frame != (Rect{0, 0, 400, 600}) {
-		t.Fatalf("failed apply moved the window: %+v", w.frame)
-	}
+	mustFail(t, s, w, "left-half")
+	wantFrame(t, w, Rect{0, 0, 400, 600}, "failed apply moved the window")
 	performSequence(t, s, w, "left-half", []Rect{{400, 0, 400, 600}})
 	// An external move makes the next press a first execution again.
 	w.frame = Rect{50, 60, 200, 200}
 	performSequence(t, s, w, "left-half", []Rect{{0, 0, 400, 600}, {400, 0, 400, 600}})
 	// restore returns to the frame the user moved the window to.
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{50, 60, 200, 200}) {
-		t.Fatalf("restore = %+v; want the externally moved frame", w.frame)
-	}
+	mustPerform(t, s, "restore")
+	wantFrame(t, w, Rect{50, 60, 200, 200}, "restore")
 }
 
 func TestTraverseSingleScreenCycleMonitorReappliesFirstPlacement(t *testing.T) {
@@ -160,15 +146,13 @@ func TestTraverseSingleScreenDoesNotChangeMultiDisplayTraversal(t *testing.T) {
 	for _, traverse := range []bool{false, true} {
 		ds := threeHorizontalDisplays()
 		a := fakeState("a", Rect{450, 30, 100, 100})
-		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a"}, displayList: ds}
+		b := windowBackend(a, 4, ds)
 		s := newFakeSession(b, false)
 		s.subsequentExecutionMode = SubsequentAcrossMonitor
 		s.traverseSingleScreen = traverse
 		want := []Rect{{400, 0, 200, 300}, {200, 0, 200, 300}, {0, 0, 200, 300}, {1000, 0, 200, 300}}
 		for i := range want {
-			if err := s.Perform("left-half"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "left-half")
 			if a.frame != want[i] {
 				t.Fatalf("traverse=%v step %d = %+v; want %+v", traverse, i, a.frame, want[i])
 			}

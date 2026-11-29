@@ -107,9 +107,7 @@ func TestListenerWriteOrder(t *testing.T) {
 			}
 			defer s.Close()
 			w := &orderFake{frame: tc.frame}
-			if err := s.performWindow(w, tc.action, nil, "", coopSourceKeyboardShortcut); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, s.performWindow(w, tc.action, nil, "", coopSourceKeyboardShortcut))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
 				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}
@@ -127,9 +125,7 @@ func TestOneShotWriteOrder(t *testing.T) {
 			w := &orderFake{frame: tc.frame}
 			open := func() (historyWindow, error) { return w, nil }
 			getDisplays := func() ([]Display, int, error) { return orderTestDisplays, 0, nil }
-			if err := performOneShotPlacement(tc.action, DefaultSettings(), open, getDisplays, noCursor, noWarp, nil, nil); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, performOneShotPlacement(tc.action, DefaultSettings(), open, getDisplays, noCursor, noWarp, nil, nil))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
 				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}

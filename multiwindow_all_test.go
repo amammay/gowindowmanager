@@ -254,9 +254,7 @@ func TestMultiWindowRoutingSelectsEnumerationByAction(t *testing.T) {
 	focus.allWindows = []historyWindow{&fakeWindow{state: state, snapshot: state.frame}}
 	get := func() ([]Display, int, error) { return displays, 0, nil }
 	open := func() (historyWindow, error) { return focus, nil }
-	if err := performMultiWindowAction("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performMultiWindowAction("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil))
 	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
 		t.Fatalf("tile-all routed all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
 	}
@@ -345,9 +343,7 @@ func TestCascadeActiveAppBringsEachWindowToFrontInRotatedOrder(t *testing.T) {
 		state := fakeState(name, Rect{10, 10, 100, 100})
 		windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
 	}
-	if err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil))
 	// The first AX window is rotated to the end of the plan, so it is brought to
 	// the front last and ends up frontmost.
 	want := []string{"apply:second", "bring:second", "apply:third", "bring:third", "apply:first", "bring:first"}
@@ -452,9 +448,7 @@ func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
 	if todo.closed != 1 {
 		t.Errorf("excluded window closed %d times; want 1", todo.closed)
 	}
-	if err := performMultiWindowActionExcluding("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, nil); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performMultiWindowActionExcluding("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, nil))
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 1 || minimized.applyCalls != 1 {
 		t.Errorf("tile-all must use the eligible set: unfiltered=%d all=%d minimizedApplies=%d", focus.unfilteredCalls, focus.allWindowsCalls, minimized.applyCalls)
 	}

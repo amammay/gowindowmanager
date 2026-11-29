@@ -102,9 +102,7 @@ func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 	if err := json.Unmarshal(input, &given); err != nil {
 		t.Fatalf("accepted input is not a JSON object: %v\n%q", err, input)
 	}
-	if err := json.Unmarshal(encoded, &written); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, json.Unmarshal(encoded, &written))
 	canonical := map[string]string{}
 	for name := range jsonFieldNames(reflect.TypeOf(settingsDocument{})) {
 		canonical[strings.ToLower(name)] = name
