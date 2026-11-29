@@ -63,9 +63,7 @@ func newGreenButtonFixture(t *testing.T, s SettingsSnapshot) *greenButtonFixture
 	f.ctrl = &greenButtonController{native: f.native, session: session, logf: func(format string, args ...any) {
 		f.logs = append(f.logs, format)
 	}}
-	if err := f.ctrl.Sync(s); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, f.ctrl.Sync(s))
 	return f
 }
 
@@ -116,9 +114,7 @@ func TestGreenButtonSettingsDecodeEncode(t *testing.T) {
 func TestGreenButtonNotStartedWhenOverrideOff(t *testing.T) {
 	native := &fakeGreenButtonNative{}
 	c := &greenButtonController{native: native}
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	if native.starts != 0 || native.running {
 		t.Errorf("tap started %d times while the override is off", native.starts)
 	}
@@ -131,24 +127,16 @@ func TestGreenButtonNotStartedWhenOverrideOff(t *testing.T) {
 func TestGreenButtonSyncStartsAndStopsOnReload(t *testing.T) {
 	native := &fakeGreenButtonNative{}
 	c := &greenButtonController{native: native}
-	if err := c.Sync(greenButtonSettingsOn()); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Sync(greenButtonSettingsOn()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(greenButtonSettingsOn()))
+	noErr(t, c.Sync(greenButtonSettingsOn()))
 	if native.starts != 1 || !native.running {
 		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
 	}
-	if err := c.Sync(DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(DefaultSettings()))
 	if native.stops != 1 || native.running {
 		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
 	}
-	if err := c.Sync(greenButtonSettingsOn()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Sync(greenButtonSettingsOn()))
 	if native.starts != 2 || !native.running {
 		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
 	}
@@ -185,9 +173,7 @@ func TestGreenButtonPollWithNothingPendingDoesNothing(t *testing.T) {
 func TestGreenButtonClickMaximizesClickedWindow(t *testing.T) {
 	f := newGreenButtonFixture(t, greenButtonSettingsOn())
 	f.press(Rect{10, 10, 20, 20})
-	if f.state.frame != (Rect{0, 0, 100, 100}) {
-		t.Fatalf("click left frame %v; want maximized", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "click left")
 	if len(f.session.states) != 1 || f.session.states[0].lastAction != "maximize" {
 		t.Fatalf("history not recorded: %+v", f.session.states)
 	}
@@ -197,9 +183,7 @@ func TestGreenButtonSecondClickRestoresUnchangedWindow(t *testing.T) {
 	f := newGreenButtonFixture(t, greenButtonSettingsOn())
 	f.press(Rect{10, 10, 20, 20})
 	f.press(Rect{0, 0, 100, 100})
-	if f.state.frame != (Rect{10, 10, 20, 20}) {
-		t.Fatalf("second click left frame %v; want the original restored", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{10, 10, 20, 20}, "second click left")
 }
 
 func TestGreenButtonSecondClickAfterMoveMaximizesAgain(t *testing.T) {
@@ -208,9 +192,7 @@ func TestGreenButtonSecondClickAfterMoveMaximizesAgain(t *testing.T) {
 	moved := Rect{5, 5, 30, 30}
 	f.state.frame = moved
 	f.press(moved)
-	if f.state.frame != (Rect{0, 0, 100, 100}) {
-		t.Fatalf("click after a move left frame %v; want maximized", f.state.frame)
-	}
+	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "click after a move left")
 }
 
 func TestGreenButtonDisabledAppIsNotMovedAndHandleIsClosed(t *testing.T) {

@@ -85,18 +85,14 @@ func TestMenuBarAddedWhileAccessIsMissingShowsUnauthorizedMenu(t *testing.T) {
 func TestMenuBarOpenedWhileHiddenAndUnauthorized(t *testing.T) {
 	r := newTrustRig(t, true, hiddenMenuSettings())
 	r.setTrust(false)
-	if err := r.c.OpenMenu(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.OpenMenu())
 	r.wantMenu(t, true)
 }
 
 func TestRegainedTrustDoesNotAddRemovedItem(t *testing.T) {
 	r := newTrustRig(t, true, menuTestSettings())
 	r.native.removed = true
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	r.setTrust(false)
 	r.setTrust(true)
 	if r.c.started || r.native.starts != 1 {

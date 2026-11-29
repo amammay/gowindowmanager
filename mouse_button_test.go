@@ -388,9 +388,7 @@ func TestMouseButtonsFollowSuspensionAndReload(t *testing.T) {
 	rig := newMouseRegistrationRig(t, mouseMixedConfig())
 	rig.s.disabledApps = []string{"com.example.off"}
 	rig.h.frontmost = func() (string, bool) { return "com.example.off", true }
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if len(rig.mouse.bound) != 0 || rig.mouse.running {
 		t.Fatalf("suspended application: bound=%+v running=%v; want no mouse shortcut", rig.mouse.bound, rig.mouse.running)
 	}
@@ -402,9 +400,7 @@ func TestMouseButtonsFollowSuspensionAndReload(t *testing.T) {
 		t.Fatal("suspension did not stop the keyboard registration")
 	}
 	rig.h.frontmost = func() (string, bool) { return "com.example.other", true }
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if len(rig.mouse.bound) != 2 || !rig.mouse.running {
 		t.Fatalf("resumed: bound=%+v running=%v; want the mouse shortcuts back", rig.mouse.bound, rig.mouse.running)
 	}

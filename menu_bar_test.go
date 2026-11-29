@@ -86,9 +86,7 @@ func newMenuRig(t *testing.T, configured bool, settings SettingsSnapshot) *menuR
 	r := &menuRig{native: &fakeMenuBar{}}
 	if configured {
 		r.path = filepath.Join(t.TempDir(), "settings.json")
-		if err := WriteSettingsFile(r.path, settings); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, WriteSettingsFile(r.path, settings))
 	}
 	session := newActionSession(settings)
 	session.open = func() (historyWindow, error) { r.opened++; return nil, errMenuOpened }
@@ -214,9 +212,7 @@ func TestParseListenArgs(t *testing.T) {
 
 func TestExecutePassesListenOptions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(path, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, DefaultSettings()))
 	var got listenOptions
 	err := execute([]string{"listen", "--menu-bar", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, _ *listenerReload, options listenOptions, _ func(error)) error {
 		got = options
@@ -229,9 +225,7 @@ func TestExecutePassesListenOptions(t *testing.T) {
 
 func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
-	if err := r.click(menuTagIgnoreApp, "com.example.app"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	if got := r.fileSettings(t).DisabledApps; !slices.Equal(got, []string{"com.example.app"}) {
 		t.Fatalf("disabledApps after ignore = %v", got)
 	}
@@ -241,9 +235,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp); item.State != 1 || !item.Enabled {
 		t.Fatalf("Ignore item after ignoring = %+v; want it checked and enabled", item)
 	}
-	if err := r.click(menuTagIgnoreApp, "com.example.app"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	if got := r.fileSettings(t).DisabledApps; len(got) != 0 {
 		t.Fatalf("disabledApps after unignore = %v", got)
 	}
@@ -254,9 +246,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 
 func TestMenuBarIgnoreRefusedWithoutConfig(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
-	if err := r.click(menuTagIgnoreApp, "com.example.app"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	if r.reloads != 0 || len(r.logs) == 0 {
 		t.Fatalf("reloads=%d logs=%v", r.reloads, r.logs)
 	}
@@ -269,9 +259,7 @@ func TestMenuBarUseTodoAppWritesFileAndReflowsOnlyInTodoMode(t *testing.T) {
 	settings := menuTestSettings()
 	settings.TodoApplication = ""
 	r := newMenuRig(t, true, settings)
-	if err := r.click(menuTagUseTodoApp, "com.example.new"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagUseTodoApp, "com.example.new"))
 	if got := r.fileSettings(t).TodoApplication; got != "com.example.new" {
 		t.Fatalf("todoApplication = %q", got)
 	}
@@ -293,9 +281,7 @@ func TestMenuBarUseTodoAppWritesFileAndReflowsOnlyInTodoMode(t *testing.T) {
 
 func TestMenuBarUseTodoAppRefusedWithoutConfig(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
-	if err := r.click(menuTagUseTodoApp, "com.example.new"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagUseTodoApp, "com.example.new"))
 	if r.reloads != 0 || r.opened != 0 || len(r.logs) == 0 {
 		t.Fatalf("reloads=%d opened=%d logs=%v", r.reloads, r.opened, r.logs)
 	}
@@ -349,9 +335,7 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 		r.session.displays = reflow.s.displays
 		r.session.todoNative = reflow.native
 		r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
-		if err := r.c.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, r.c.Poll())
 		// A different focused window in the Todo app can be selected; the window
 		// that is already the Todo window cannot.
 		input := frontmostMenuInput(todoTestApp)
@@ -381,9 +365,7 @@ func TestMenuBarUseTodoWindowKeepsSelectionAfterWindowCloses(t *testing.T) {
 	r.session.todoNative = reflow.native
 	r.session.todoWindowID, r.session.todoWindowKnown = 7, true
 	r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if !r.session.todoWindowKnown || r.session.todoWindowID != 7 || r.opened != 0 {
 		t.Fatalf("stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindowID, r.opened)
 	}
@@ -398,9 +380,7 @@ func TestMenuBarReflowTodoRunsReflow(t *testing.T) {
 
 func TestMenuBarQuitCancelsListener(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
-	if err := r.click(menuTagQuit, ""); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagQuit, ""))
 	if r.quits != 1 || r.reloads != 0 || r.opened != 0 {
 		t.Fatalf("quits=%d reloads=%d opened=%d", r.quits, r.reloads, r.opened)
 	}
@@ -409,9 +389,7 @@ func TestMenuBarQuitCancelsListener(t *testing.T) {
 func TestMenuBarUnknownTagIgnored(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	before := r.fileSettings(t)
-	if err := r.click(99, "com.example.app"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(99, "com.example.app"))
 	if r.quits != 0 || r.reloads != 0 || r.opened != 0 || r.session.todoModeOn {
 		t.Fatalf("quits=%d reloads=%d opened=%d todoMode=%v", r.quits, r.reloads, r.opened, r.session.todoModeOn)
 	}
@@ -455,9 +433,7 @@ func TestMenuBarStartFailureLeavesControllerInert(t *testing.T) {
 		t.Fatal("expected start failure")
 	}
 	c.Sync(menuTestSettings())
-	if err := c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Poll())
 	c.Stop()
 	if native.presenters != 0 || native.takes != 0 || native.stops != 0 {
 		t.Fatalf("inert controller touched the native item: presenters=%d takes=%d stops=%d", native.presenters, native.takes, native.stops)
@@ -604,16 +580,14 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 func TestMenuBarWindowActionClickRunsMenuPathWithoutCursorMove(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	window := fakeState("w", Rect{10, 10, 20, 20})
-	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": window}, next: []string{"w", "w"}}
+	backend := windowBackend(window, 2, nil)
 	rec := &warpRecorder{ok: true}
 	r.session.open = backend.open
 	r.session.displays = backend.displays
 	r.session.moveCursor = true
 	r.session.warpCursor = rec.warp
 
-	if err := r.click(menuTagFor(t, "left-half"), ""); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagFor(t, "left-half"), ""))
 	if len(window.applied) != 1 || !sameFrame(window.applied[0], Rect{0, 0, 50, 100}) {
 		t.Fatalf("menu click applied %+v; want the left half", window.applied)
 	}
@@ -623,9 +597,7 @@ func TestMenuBarWindowActionClickRunsMenuPathWithoutCursorMove(t *testing.T) {
 
 	// The same action from a keyboard source does move the cursor, which is the
 	// difference the menu path keeps.
-	if err := r.session.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.session, "right-half")
 	if len(rec.calls) != 1 {
 		t.Fatalf("keyboard-source action warped %d times; want 1", len(rec.calls))
 	}
@@ -651,22 +623,16 @@ func TestMenuBarKeyEquivalentsFollowShortcutSuspension(t *testing.T) {
 		t.Fatal("key equivalents hidden while shortcuts are active")
 	}
 
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 
 	r.c.todo.suspended = true
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if r.present(input).ShowKeyEquivalents {
 		t.Fatal("key equivalents shown while the shortcuts are paused")
 	}
 
 	r.c.todo.suspended = false
-	if err := r.c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.c.Poll())
 	if !r.present(input).ShowKeyEquivalents {
 		t.Fatal("key equivalents not shown again after resume")
 	}
@@ -732,9 +698,7 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 		t.Fatal("Launch at Login item checked before the agent exists")
 	}
 
-	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagLaunchAtLogin, ""))
 	if !r.fileSettings(t).LaunchOnLogin {
 		t.Fatal("launchOnLogin not written by the first toggle")
 	}
@@ -746,9 +710,7 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 		t.Fatalf("after toggle on: item=%+v reloads=%d", item, r.reloads)
 	}
 
-	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagLaunchAtLogin, ""))
 	if r.fileSettings(t).LaunchOnLogin {
 		t.Fatal("launchOnLogin still set after the second toggle")
 	}
@@ -775,9 +737,7 @@ func TestMenuBarLaunchAtLoginStateFollowsInstalledAgentAtSync(t *testing.T) {
 func TestMenuBarLaunchAtLoginRefusedWithoutConfig(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	agent := attachLoginItem(t, r, menuTestSettings())
-	if err := r.click(menuTagLaunchAtLogin, ""); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, r.click(menuTagLaunchAtLogin, ""))
 	if _, err := os.Stat(agent.plistPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("refused toggle installed the agent: %v", err)
 	}

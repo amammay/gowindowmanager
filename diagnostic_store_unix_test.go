@@ -16,9 +16,7 @@ import (
 func TestDiagnosticStoreLimits(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "diagnostics")
 	for i := 0; i <= diagnosticRecordLimit; i++ {
-		if err := appendDiagnostic(dir, fmt.Appendf(nil, "{\"index\":%d}\n", i)); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, appendDiagnostic(dir, fmt.Appendf(nil, "{\"index\":%d}\n", i)))
 	}
 	data, err := readDiagnosticStore(dir)
 	if err != nil {
@@ -29,9 +27,7 @@ func TestDiagnosticStoreLimits(t *testing.T) {
 	}
 	large := []byte(fmt.Sprintf("{\"message\":\"%s\"}\n", strings.Repeat("x", diagnosticByteLimit/2)))
 	for i := 0; i < 2; i++ {
-		if err := appendDiagnostic(dir, large); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, appendDiagnostic(dir, large))
 	}
 	data, err = readDiagnosticStore(dir)
 	if err != nil || !bytes.Equal(data, large) {
@@ -106,13 +102,9 @@ func TestDiagnosticExportIsReadOnly(t *testing.T) {
 func TestDiagnosticStoreRejectsSymlink(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "unrelated")
-	if err := os.WriteFile(target, []byte("private data"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(target, []byte("private data"), 0o600))
 	path := filepath.Join(dir, diagnosticStoreName)
-	if err := os.Symlink(target, path); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.Symlink(target, path))
 	if _, err := readDiagnosticStore(dir); err == nil {
 		t.Fatal("export followed a symlink")
 	}

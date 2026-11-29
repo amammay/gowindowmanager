@@ -131,9 +131,7 @@ type welcomeFixture struct {
 func newWelcomeFixture(t *testing.T) *welcomeFixture {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(path, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(path, DefaultSettings()))
 	return &welcomeFixture{path: path, choice: welcomeRecommended}
 }
 

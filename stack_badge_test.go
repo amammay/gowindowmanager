@@ -136,29 +136,19 @@ func newBadgeFixture() (*stackBadgeManager, *fakeStackBadge) {
 // the pointer move from its origin and starts the dwell at now.
 func dwellAt(t *testing.T, m *stackBadgeManager, p Point, now float64) {
 	t.Helper()
-	if err := m.Tick(now, p); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(now+0.16, p); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(now, p))
+	noErr(t, m.Tick(now+0.16, p))
 }
 
 func TestStackBadgeDwellShowsAfterRestingAtCorner(t *testing.T) {
 	m, f := newBadgeFixture()
 	p := Point{X: 410, Y: 410}
-	if err := m.Tick(0, p); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(0.10, p); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0, p))
+	noErr(t, m.Tick(0.10, p))
 	if f.showCalls != 0 {
 		t.Fatal("list shown before the dwell interval")
 	}
-	if err := m.Tick(0.16, p); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0.16, p))
 	if f.showCalls != 1 || !f.shown {
 		t.Fatalf("list not shown after the dwell: shows = %d", f.showCalls)
 	}
@@ -172,9 +162,7 @@ func TestStackBadgeDwellShowsAfterRestingAtCorner(t *testing.T) {
 		t.Fatalf("selected row = %d; want the front window's row 0", f.selected)
 	}
 	// A list that is already shown does not open again while the pointer rests.
-	if err := m.Tick(0.5, p); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0.5, p))
 	if f.showCalls != 1 {
 		t.Fatalf("resting again showed the list %d times", f.showCalls)
 	}
@@ -183,21 +171,13 @@ func TestStackBadgeDwellShowsAfterRestingAtCorner(t *testing.T) {
 func TestStackBadgeMovingResetsDwell(t *testing.T) {
 	m, f := newBadgeFixture()
 	p := Point{X: 410, Y: 410}
-	if err := m.Tick(0, p); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(0.16, Point{X: 413, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(0.20, Point{X: 413, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0, p))
+	noErr(t, m.Tick(0.16, Point{X: 413, Y: 410}))
+	noErr(t, m.Tick(0.20, Point{X: 413, Y: 410}))
 	if f.showCalls != 0 {
 		t.Fatal("a pointer that moved more than the tolerance was shown")
 	}
-	if err := m.Tick(0.32, Point{X: 413, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0.32, Point{X: 413, Y: 410}))
 	if f.showCalls != 1 {
 		t.Fatal("list not shown once the pointer rested after moving")
 	}
@@ -206,15 +186,9 @@ func TestStackBadgeMovingResetsDwell(t *testing.T) {
 func TestStackBadgeSmallDriftKeepsDwell(t *testing.T) {
 	m, f := newBadgeFixture()
 	p := Point{X: 410, Y: 410}
-	if err := m.Tick(0, p); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(0.10, Point{X: 411.5, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Tick(0.16, Point{X: 411.5, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(0, p))
+	noErr(t, m.Tick(0.10, Point{X: 411.5, Y: 410}))
+	noErr(t, m.Tick(0.16, Point{X: 411.5, Y: 410}))
 	if f.showCalls != 1 {
 		t.Fatal("a drift within the 2-point tolerance restarted the dwell")
 	}
@@ -282,9 +256,7 @@ func TestStackBadgeSameSizeOnlyDropsOtherSizes(t *testing.T) {
 func TestStackBadgeDismissesWhenPointerLeavesList(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	if err := m.Tick(1, Point{X: 900, Y: 900}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 900, Y: 900}))
 	if f.shown || f.hideCalls != 1 {
 		t.Fatalf("list still shown after the pointer left: shown=%v hides=%d", f.shown, f.hideCalls)
 	}
@@ -294,18 +266,14 @@ func TestStackBadgeStaysWhileCursorInCorridor(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	// The list starts 50 points below the stack's top edge, at x 412.
-	if err := m.Tick(1, Point{X: 420, Y: 460}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 420, Y: 460}))
 	if !f.shown {
 		t.Fatal("list dismissed while the pointer was on it")
 	}
 	if f.makeKeys != 1 {
 		t.Fatalf("keyboard taken %d times on entering the list; want 1", f.makeKeys)
 	}
-	if err := m.Tick(1.1, Point{X: 420, Y: 460}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1.1, Point{X: 420, Y: 460}))
 	if f.makeKeys != 1 {
 		t.Fatal("the keyboard was taken again while the list already had it")
 	}
@@ -315,9 +283,7 @@ func TestStackBadgeDismissesWhenSystemHidesList(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	f.shown = false
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if len(m.visible) != 0 || m.shown {
 		t.Fatal("the manager still holds a list the system hid")
 	}
@@ -327,9 +293,7 @@ func TestStackBadgeDismissesWhenStackLeavesScreen(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	f.windows = nil
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if f.shown {
 		t.Fatal("list kept after none of its windows is on screen, as after a Space change")
 	}
@@ -356,9 +320,7 @@ func TestStackBadgeKeysNavigateCommitAndDismiss(t *testing.T) {
 		{kind: stackBadgeEventKey, keyCode: 0x7E},
 		{kind: stackBadgeEventKey, keyCode: 0x24},
 	}
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if !slices.Equal(f.selects, []int{1, 0}) {
 		t.Fatalf("selects = %v; want [1 0] (down clamped at the last row)", f.selects)
 	}
@@ -370,9 +332,7 @@ func TestStackBadgeKeysNavigateCommitAndDismiss(t *testing.T) {
 	}
 
 	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x35}}
-	if err := m.Tick(1.1, Point{X: 900, Y: 900}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1.1, Point{X: 900, Y: 900}))
 	if f.shown {
 		t.Fatal("Escape did not dismiss the list")
 	}
@@ -382,9 +342,7 @@ func TestStackBadgeOtherKeyDismisses(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x00}}
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if f.shown {
 		t.Fatal("a non-navigation key did not dismiss the list")
 	}
@@ -394,9 +352,7 @@ func TestStackBadgeModifiedNavigationKeyDismisses(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x24, modifiers: 1 << 17}}
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if f.shown || len(f.focused) != 0 {
 		t.Fatal("shift-Return reached the list; it belongs to the window underneath")
 	}
@@ -406,9 +362,7 @@ func TestStackBadgeClickFocusesRow(t *testing.T) {
 	m, f := newBadgeFixture()
 	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
 	f.events = []stackBadgeEvent{{kind: stackBadgeEventClick, index: 1}}
-	if err := m.Tick(1, Point{X: 410, Y: 410}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
 	if !slices.Equal(f.focused, []stackWindowID{2}) || f.focusedPID[0] != 11 {
 		t.Fatalf("click raised %v (pids %v); want window 2 of pid 11", f.focused, f.focusedPID)
 	}
@@ -431,9 +385,7 @@ func TestStackBadgeFocusReclaimsKeyboard(t *testing.T) {
 	// A click on row 0 raises its window. The list still has the keyboard until
 	// the activation lands, so nothing is reclaimed yet.
 	f.events = []stackBadgeEvent{{kind: stackBadgeEventClick, index: 0}}
-	if err := m.Tick(1, rest); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1, rest))
 	if len(f.focused) != 1 {
 		t.Fatalf("click raised %v; want one raise", f.focused)
 	}
@@ -443,18 +395,14 @@ func TestStackBadgeFocusReclaimsKeyboard(t *testing.T) {
 	// The activation takes the keyboard from the list. The pointer stays where it
 	// is, outside the list, so only the reclaim can give the keyboard back.
 	f.key = false
-	if err := m.Tick(1.1, rest); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1.1, rest))
 	if !f.shown {
 		t.Fatal("the list closed on a raise; it should stay open")
 	}
 	if f.makeKeys != 1 || !f.key {
 		t.Fatalf("keyboard not reclaimed after the raise: makeKeys=%d key=%v", f.makeKeys, f.key)
 	}
-	if err := m.Tick(1.2, rest); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, m.Tick(1.2, rest))
 	if f.makeKeys != 1 {
 		t.Fatal("reclaim repeated after the keyboard was returned")
 	}
@@ -591,9 +539,7 @@ func TestStackBadgeControllerOffMakesNoNativeCalls(t *testing.T) {
 	f := newFakeStackBadge()
 	c := newStackBadgeController(f, DefaultSettings(), func() float64 { return 0 })
 	for i := 0; i < 5; i++ {
-		if err := c.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, c.Poll())
 	}
 	if f.calls != 0 {
 		t.Fatalf("badge off made %d native calls", f.calls)
@@ -606,26 +552,18 @@ func TestStackBadgeToggleFlipsSessionAndStopsList(t *testing.T) {
 	f.windows = badgeStackWindows()
 	now := 0.0
 	c := newStackBadgeController(f, DefaultSettings(), func() float64 { return now })
-	if err := c.Toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Toggle())
 	if !c.enabled {
 		t.Fatal("toggle did not turn the badge on")
 	}
 	f.cursor = Point{X: 410, Y: 410}
-	if err := c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Poll())
 	now = 0.2
-	if err := c.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Poll())
 	if f.showCalls != 1 {
 		t.Fatalf("enabled badge showed the list %d times", f.showCalls)
 	}
-	if err := c.Toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Toggle())
 	if c.enabled || f.shown {
 		t.Fatalf("toggling off left enabled=%v shown=%v", c.enabled, f.shown)
 	}
@@ -634,9 +572,7 @@ func TestStackBadgeToggleFlipsSessionAndStopsList(t *testing.T) {
 func TestStackBadgeReloadKeepsSessionToggleUnlessFileChanges(t *testing.T) {
 	f := newFakeStackBadge()
 	c := newStackBadgeController(f, DefaultSettings(), nil)
-	if err := c.Toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Toggle())
 	c.Sync(DefaultSettings())
 	if !c.enabled {
 		t.Fatal("a reload with an unchanged file reset the session toggle")
@@ -647,9 +583,7 @@ func TestStackBadgeReloadKeepsSessionToggleUnlessFileChanges(t *testing.T) {
 	if !c.enabled {
 		t.Fatal("a file change to on did not apply")
 	}
-	if err := c.Toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, c.Toggle())
 	c.Sync(on)
 	if c.enabled {
 		t.Fatal("a reload with the file still on overrode the session toggle off")
@@ -706,15 +640,11 @@ func TestStackBadgeToggleShortcutFlipsBadge(t *testing.T) {
 	f := newFakeStackBadge()
 	c := newStackBadgeController(f, config, nil)
 	rig.h.stackBadge = c
-	if err := rig.h.PerformShortcut(Shortcut{Action: stackBadgeToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: stackBadgeToggleMarker})
 	if !c.enabled {
 		t.Fatal("toggle shortcut did not turn the badge on")
 	}
-	if err := rig.h.PerformShortcut(Shortcut{Action: stackBadgeToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: stackBadgeToggleMarker})
 	if c.enabled {
 		t.Fatal("second press did not turn the badge off")
 	}
@@ -729,9 +659,7 @@ func TestStackBadgeToggleSuppressedInMissionControl(t *testing.T) {
 	rig.r.s.missionControlActive = func() bool { return true }
 	c := newStackBadgeController(newFakeStackBadge(), config, nil)
 	rig.h.stackBadge = c
-	if err := rig.h.PerformShortcut(Shortcut{Action: stackBadgeToggleMarker}); err != nil {
-		t.Fatal(err)
-	}
+	mustShortcut(t, rig.h, Shortcut{Action: stackBadgeToggleMarker})
 	if c.enabled {
 		t.Fatal("the badge toggle acted while Mission Control was active")
 	}

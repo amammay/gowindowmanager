@@ -89,9 +89,7 @@ func TestSystemWideMouseDownEncodeRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			var keys map[string]json.RawMessage
-			if err := json.Unmarshal(data, &keys); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, json.Unmarshal(data, &keys))
 			_, present := keys["systemWideMouseDown"]
 			if present != (tc.value != nil) {
 				t.Fatalf("key present = %v; want %v in %s", present, tc.value != nil, data)

@@ -93,15 +93,13 @@ func TestResizeModeCyclesCornerHeightsWithVerticalAxis(t *testing.T) {
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			a := fakeState(tc.action, Rect{-400, -50, 100, 100})
-			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{tc.action: a}, next: []string{tc.action, tc.action, tc.action, tc.action}, displayList: []Display{{Visible: bounds}}}
+			b := windowBackend(a, 4, []Display{{Visible: bounds}})
 			s := newFakeSession(b, false)
 			s.subsequentExecutionMode = SubsequentResize
 			s.cornerCycleExpansionAxis = cornerCycleExpansionVertical
 			defer s.Close()
 			for i, want := range tc.want {
-				if err := s.Perform(tc.action); err != nil {
-					t.Fatal(err)
-				}
+				mustPerform(t, s, tc.action)
 				if a.frame != want {
 					t.Fatalf("press %d frame = %+v; want %+v", i+1, a.frame, want)
 				}
@@ -182,9 +180,7 @@ func TestCornerCycleExpansionAxisAcrossModes(t *testing.T) {
 			}
 			defer s.Close()
 			for i, st := range tc.steps {
-				if err := s.Perform(st.action); err != nil {
-					t.Fatal(err)
-				}
+				mustPerform(t, s, st.action)
 				if a.frame != st.want {
 					t.Fatalf("step %d frame = %+v; want %+v", i+1, a.frame, st.want)
 				}
@@ -194,33 +190,18 @@ func TestCornerCycleExpansionAxisAcrossModes(t *testing.T) {
 
 	t.Run("resize external move resets cycle", func(t *testing.T) {
 		a := fakeState("a", Rect{20, 20, 100, 100})
-		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: []string{"a", "a", "a", "a"}, displayList: []Display{{Visible: bounds}}}
+		b := windowBackend(a, 4, []Display{{Visible: bounds}})
 		s := newFakeSession(b, false)
 		s.subsequentExecutionMode = SubsequentResize
 		s.cornerCycleExpansionAxis = cornerCycleExpansionVertical
 		defer s.Close()
-		if err := s.Perform("top-left"); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Perform("top-left"); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{0, 0, 400, 400}); a.frame != want {
-			t.Fatalf("frame after two presses = %+v; want %+v", a.frame, want)
-		}
+		mustPerform(t, s, "top-left", "top-left")
+		wantFrame(t, a, Rect{0, 0, 400, 400}, "frame after two presses")
 		a.frame = Rect{50, 60, 123, 111}
-		if err := s.Perform("top-left"); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{0, 0, 400, 300}); a.frame != want {
-			t.Fatalf("frame after external move = %+v; want %+v", a.frame, want)
-		}
-		if err := s.Perform("top-left"); err != nil {
-			t.Fatal(err)
-		}
-		if want := (Rect{0, 0, 400, 400}); a.frame != want {
-			t.Fatalf("frame after retry = %+v; want %+v", a.frame, want)
-		}
+		mustPerform(t, s, "top-left")
+		wantFrame(t, a, Rect{0, 0, 400, 300}, "frame after external move")
+		mustPerform(t, s, "top-left")
+		wantFrame(t, a, Rect{0, 0, 400, 400}, "frame after retry")
 	})
 }
 

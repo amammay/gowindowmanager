@@ -63,9 +63,7 @@ func TestTodoReservedAreaConfinesSingleWindowOnTodoDisplay(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.action, func(t *testing.T) {
 			r := newReservedRig(todoTestSettings(), todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300})
-			if err := r.s.Perform(tt.action); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, r.s, tt.action)
 			if want := []Rect{tt.want}; !slices.Equal(r.focus.state.applied, want) {
 				t.Errorf("%s applied %v; want %v", tt.action, r.focus.state.applied, want)
 			}
@@ -77,9 +75,7 @@ func TestTodoReservedAreaLeftSidebarStartsAfterSidebar(t *testing.T) {
 	settings := todoTestSettings()
 	settings.TodoSidebarSide = todoSideLeft
 	r := newReservedRig(settings, todoOneDisplay, 0, Rect{100, 100, 300, 500}, Rect{600, 100, 300, 300})
-	if err := r.s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "maximize")
 	if want := []Rect{{400, 0, 600, 800}}; !slices.Equal(r.focus.state.applied, want) {
 		t.Errorf("maximize applied %v; want %v", r.focus.state.applied, want)
 	}
@@ -88,9 +84,7 @@ func TestTodoReservedAreaLeftSidebarStartsAfterSidebar(t *testing.T) {
 func TestTodoReservedAreaDoesNotConfineTodoWindowItself(t *testing.T) {
 	r := newReservedRig(todoTestSettings(), todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{600, 100, 300, 500})
 	r.s.open = func() (historyWindow, error) { return r.todo, nil }
-	if err := r.s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "maximize")
 	if want := []Rect{{0, 0, 1000, 800}}; !slices.Equal(r.todo.state.applied, want) {
 		t.Errorf("todo window maximized to %v; want %v", r.todo.state.applied, want)
 	}
@@ -102,9 +96,7 @@ func TestTodoReservedAreaLeavesOtherDisplayUnaffected(t *testing.T) {
 		reservedDisplay(Rect{1000, 0, 1000, 800}),
 	}
 	r := newReservedRig(todoTestSettings(), displays, 0, Rect{600, 100, 300, 500}, Rect{1100, 100, 300, 300})
-	if err := r.s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "maximize")
 	if want := []Rect{{1000, 0, 1000, 800}}; !slices.Equal(r.focus.state.applied, want) {
 		t.Errorf("maximize on the other display applied %v; want %v", r.focus.state.applied, want)
 	}
@@ -120,9 +112,7 @@ func TestTodoReservedAreaNeedsTodoAndTodoMode(t *testing.T) {
 			settings := todoTestSettings()
 			change(&settings)
 			r := newReservedRig(settings, todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300})
-			if err := r.s.Perform("maximize"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, r.s, "maximize")
 			if want := []Rect{{0, 0, 1000, 800}}; !slices.Equal(r.focus.state.applied, want) {
 				t.Errorf("maximize applied %v; want the whole display %v", r.focus.state.applied, want)
 			}
@@ -156,9 +146,7 @@ func TestTodoReservedAreaMultiWindowTilesReservedFrameAndSkipsTodo(t *testing.T)
 	a := reservedFakeWindow("a", Rect{0, 0, 400, 400})
 	b := reservedFakeWindow("b", Rect{500, 300, 300, 300})
 	r := newReservedRig(todoTestSettings(), todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300}, a, b)
-	if err := r.s.Perform("tile-all"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "tile-all")
 	if len(r.todo.state.applied) != 0 {
 		t.Errorf("tile-all moved the Todo window to %v", r.todo.state.applied)
 	}
@@ -176,9 +164,7 @@ func TestTodoReservedAreaMultiWindowWithoutTodoModeExcludesOnly(t *testing.T) {
 	settings.TodoMode = false
 	a := reservedFakeWindow("a", Rect{0, 0, 400, 400})
 	r := newReservedRig(settings, todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300}, a)
-	if err := r.s.Perform("tile-all"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "tile-all")
 	if len(r.todo.state.applied) != 0 {
 		t.Errorf("tile-all moved the Todo window to %v with todoMode off", r.todo.state.applied)
 	}
@@ -209,9 +195,7 @@ func TestTodoReservedAreaMultiWindowLookupFailureKeepsTodoWindow(t *testing.T) {
 func TestTodoReservedAreaReverseAllSkipsTodoWindow(t *testing.T) {
 	a := reservedFakeWindow("a", Rect{0, 0, 400, 400})
 	r := newReservedRig(todoTestSettings(), todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300}, a)
-	if err := r.s.Perform("reverse-all"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, r.s, "reverse-all")
 	if len(r.todo.state.applied) != 0 {
 		t.Errorf("reverse-all moved the Todo window to %v", r.todo.state.applied)
 	}
@@ -232,9 +216,7 @@ func TestTodoReservedAreaStackCycleSkipsTodoWindow(t *testing.T) {
 		native := &fakeStackNative{order: append([]stackCycleWindow(nil), order...)}
 		r.s.stackNative = native
 		// Backward from the focused window 1 reaches 7 first when it is in the stack.
-		if err := r.s.cycleStackedWindows(false); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, r.s.cycleStackedWindows(false))
 		return native.raises
 	}
 	if got := run(DefaultSettings()); !slices.Equal(got, []stackWindowID{7}) {
@@ -253,17 +235,13 @@ func TestTodoReservedAreaOneShotPlacementRespectsReservation(t *testing.T) {
 	displays := func() ([]Display, int, error) { return todoOneDisplay, 0, nil }
 	noCursor := func() (float64, float64, bool) { return 0, 0, false }
 	noWarp := func(x, y float64) bool { return false }
-	if err := performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, native); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, native))
 	if want := []Rect{{0, 0, 600, 800}}; !slices.Equal(focus.state.applied, want) {
 		t.Errorf("one-shot maximize applied %v; want %v", focus.state.applied, want)
 	}
 	// Without a Todo source, the one-shot path keeps the whole display.
 	focus.state.applied = nil
-	if err := performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, nil); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, nil))
 	if want := []Rect{{0, 0, 1000, 800}}; !slices.Equal(focus.state.applied, want) {
 		t.Errorf("one-shot maximize without a Todo source applied %v; want %v", focus.state.applied, want)
 	}
@@ -277,9 +255,7 @@ func TestTodoReservedAreaOneShotMultiWindowSkipsTodo(t *testing.T) {
 	native := &fakeTodoNative{windows: map[string][]historyWindow{todoTestApp: {todo}}, ids: map[historyWindow]stackWindowID{todo: 7}}
 	open := func() (historyWindow, error) { return focus, nil }
 	displays := func() ([]Display, int, error) { return todoOneDisplay, 0, nil }
-	if err := performMultiWindowOneShot("tile-all", todoTestSettings(), open, displays, native); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performMultiWindowOneShot("tile-all", todoTestSettings(), open, displays, native))
 	if len(todo.state.applied) != 0 {
 		t.Errorf("one-shot tile-all moved the Todo window to %v", todo.state.applied)
 	}

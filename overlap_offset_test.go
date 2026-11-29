@@ -211,9 +211,7 @@ func TestOverlapOffsetSessionAppliesToPlacement(t *testing.T) {
 	native := &fakeOverlapNative{id: 1, windows: []stackCycleWindow{{ID: 2, Frame: Rect{0, 0, 500, 800}}}}
 	s, state := overlapSession(Rect{600, 0, 300, 300}, native, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(state.applied) != 1 || state.applied[0] != (Rect{11, 0, 500, 800}) {
 		t.Fatalf("applied %+v, want one frame at X 11", state.applied)
 	}
@@ -226,9 +224,7 @@ func TestOverlapOffsetSessionOffWhenSettingIsOff(t *testing.T) {
 	native := &fakeOverlapNative{id: 1, windows: []stackCycleWindow{{ID: 2, Frame: Rect{0, 0, 500, 800}}}}
 	s, state := overlapSession(Rect{600, 0, 300, 300}, native, false)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(state.applied) != 1 || state.applied[0] != (Rect{0, 0, 500, 800}) {
 		t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 	}
@@ -250,9 +246,7 @@ func TestOverlapOffsetSessionSkipsWithoutWindowListOrIdentifier(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, state := overlapSession(Rect{600, 0, 300, 300}, tc.native, true)
 			defer s.Close()
-			if err := s.Perform("left-half"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "left-half")
 			if len(state.applied) != 1 || state.applied[0] != (Rect{0, 0, 500, 800}) {
 				t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 			}
@@ -265,9 +259,7 @@ func TestOverlapOffsetSessionIgnoresFocusedWindow(t *testing.T) {
 	native := &fakeOverlapNative{id: 2, windows: []stackCycleWindow{{ID: 2, Frame: Rect{0, 0, 500, 800}}}}
 	s, state := overlapSession(Rect{600, 0, 300, 300}, native, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if state.applied[0] != (Rect{0, 0, 500, 800}) {
 		t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 	}
@@ -291,9 +283,7 @@ func TestOverlapOffsetSessionRunsAfterGaps(t *testing.T) {
 			s, state := overlapSession(Rect{600, 0, 300, 300}, native, true)
 			defer s.Close()
 			s.gapSize = 10
-			if err := s.Perform("left-half"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "left-half")
 			if state.applied[0] != tc.want {
 				t.Fatalf("applied %+v, want %+v", state.applied[0], tc.want)
 			}
@@ -305,13 +295,8 @@ func TestOverlapOffsetSessionSkipsRestore(t *testing.T) {
 	native := &fakeOverlapNative{id: 1, windows: []stackCycleWindow{{ID: 2, Frame: Rect{0, 0, 500, 800}}}}
 	s, state := overlapSession(Rect{600, 0, 300, 300}, native, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
 	// The restore returns the recorded frame of the window, and no offset is applied to it.
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if got := state.applied[len(state.applied)-1]; got != (Rect{600, 0, 300, 300}) {
 		t.Fatalf("restore applied %+v, want the original frame", got)
 	}

@@ -23,9 +23,7 @@ func TestPlacementIsImmediateWhenAnimationIsOff(t *testing.T) {
 	var last *animTestWindow
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, false)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 {
 		t.Fatalf("applyCalls = %d, want one immediate write", last.applyCalls)
 	}
@@ -42,9 +40,7 @@ func TestPlacementGlidesWhenAnimationIsOn(t *testing.T) {
 	var last *animTestWindow
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 0 {
 		t.Fatalf("animated placement wrote at once: applyCalls=%d", last.applyCalls)
 	}
@@ -87,18 +83,14 @@ func TestClickSourcesRestorePendingAnimation(t *testing.T) {
 			settings := DefaultSettings()
 			settings.ExperimentalWindowAnimations = true
 			settings.WindowSnapping = false
-			if err := snap.Sync(settings); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, snap.Sync(settings))
 			defer snap.Stop()
 
 			click := func() {
 				t.Helper()
 				tap.events = []snapDragEvent{{Kind: snapDragDown, Timestamp: r.clock.now}}
 				r.clock.now += 0.01
-				if err := source.run(s, r.window(7)); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, source.run(s, r.window(7)))
 				// The shared tap is drained after the action source in the listener.
 				snap.Poll()
 			}
@@ -130,9 +122,7 @@ func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	defer s.Close()
 	warning := &sizeWarningFake{}
 	s.sizeWarning, s.showSizeWarning = warning, true
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(warning.shows) != 0 {
 		t.Fatalf("warning before settlement: %v", warning.shows)
 	}
@@ -143,9 +133,7 @@ func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	if r.ax.frame.Width != 600 || !sameFrame(s.states[0].lastFrame, r.ax.frame) {
 		t.Fatalf("settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
 	}
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "maximize")
 	if got := s.states[0].restoreFrame; !sameFrame(got, original) {
 		t.Fatalf("restore frame = %+v, want %+v", got, original)
 	}
@@ -159,9 +147,7 @@ func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
 		defer s.Close()
 		warning := &sizeWarningFake{}
 		s.sizeWarning, s.showSizeWarning = warning, true
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
+		mustPerform(t, s, "left-half")
 		r.animator.Cancel()
 		r.tick()
 		if len(warning.shows) != 0 {
@@ -176,15 +162,11 @@ func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
 		defer s.Close()
 		warning := &sizeWarningFake{}
 		s.sizeWarning, s.showSizeWarning = warning, true
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
+		mustPerform(t, s, "left-half")
 
 		other := newAnimRig(Rect{100, 100, 250, 200}, true).window(8)
 		other.fixedSize = true
-		if err := s.performWindow(other, "center", nil, "", coopSourceKeyboardShortcut); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, s.performWindow(other, "center", nil, "", coopSourceKeyboardShortcut))
 		if !r.animator.busy() {
 			t.Fatal("the earlier animation must still be running")
 		}
@@ -207,14 +189,10 @@ func TestImmediatePlacementSupersedesActiveAnimation(t *testing.T) {
 		return w
 	}, singleDisplay, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	r.tick()
 	fixed = true
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	r.tick()
 	if r.animator.busy() || !sameFrame(r.ax.frame, Rect{500, 0, 500, 800}) {
 		t.Fatalf("obsolete motion survived immediate placement: frame=%+v busy=%v", r.ax.frame, r.animator.busy())
@@ -227,9 +205,7 @@ func TestAnimatedPlacementUsesTheGappedTarget(t *testing.T) {
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, true)
 	defer s.Close()
 	s.gapSize = 10
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	gapped := s.states[0].lastFrame
 	if gapped.X != 10 || gapped.Y != 10 || gapped.Width >= 500 {
 		t.Fatalf("animated target %+v is not the gapped left half", gapped)
@@ -244,9 +220,7 @@ func TestFixedSizeWindowIsPlacedAtOnce(t *testing.T) {
 	var last *animTestWindow
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); last.fixedSize = true; return last }, singleDisplay, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
 		t.Fatalf("fixed-size window: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
@@ -258,9 +232,7 @@ func TestCooperativeResizeTurnsAnimationOff(t *testing.T) {
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, true)
 	defer s.Close()
 	s.cooperativeCornerResize = true
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
 		t.Fatalf("cooperative resize animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
@@ -272,9 +244,7 @@ func TestAccessibilityGateTurnsAnimationOff(t *testing.T) {
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, true)
 	defer s.Close()
 	s.animationAccessibility = func() bool { return true }
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
 		t.Fatalf("reduced motion animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
@@ -289,9 +259,7 @@ func TestCrossDisplayMoveIsPlacedAtOnceExceptForDragToSnap(t *testing.T) {
 	var last *animTestWindow
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, twoDisplays, true)
 	defer s.Close()
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "next-display")
 	if last.applyCalls != 1 || r.animator.busy() {
 		t.Fatalf("cross-display move animated: applyCalls=%d busy=%v frame=%+v", last.applyCalls, r.animator.busy(), r.ax.frame)
 	}
@@ -306,18 +274,14 @@ func TestSecondActionRetargetsUsingTheLogicalFrame(t *testing.T) {
 	s := animSession(t, r, func() *animTestWindow { last = r.window(7); return last }, singleDisplay, true)
 	defer s.Close()
 	original := r.ax.frame
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	element := r.animator.element
 	for i := 0; i < 3; i++ {
 		r.tick()
 	}
 	// The window is still in flight. The second action reads the destination, not the
 	// intermediate frame, so it is not taken for a move the user made.
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if r.animator.element != element {
 		t.Fatal("the second action did not retarget the running motion")
 	}
@@ -420,9 +384,7 @@ func TestListenerLoopUsesTheNextWakeWhileAnimating(t *testing.T) {
 		}
 		return 0, false
 	}
-	if err := runListenerWithWake(ctx, source, func(Shortcut) error { return nil }, func(error) {}, nil, wake); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runListenerWithWake(ctx, source, func(Shortcut) error { return nil }, func(error) {}, nil, wake))
 	if len(source.waits) != 3 || source.waits[0] != frame || source.waits[1] != frame || source.waits[2] != 100*time.Millisecond {
 		t.Fatalf("waits = %v, want a frame while animating and 100ms once idle", source.waits)
 	}
@@ -455,9 +417,7 @@ func TestReleasedSnapFallsBackToImmediatePlacement(t *testing.T) {
 			if tc.serverUnread {
 				action, target = "left-half", Rect{0, 0, 500, 800}
 			}
-			if err := s.performWindow(r.window(7), action, nil, "", coopSourceDragToSnap); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, s.performWindow(r.window(7), action, nil, "", coopSourceDragToSnap))
 			if !r.animator.busy() {
 				t.Fatal("released snap did not wait for the window frame")
 			}

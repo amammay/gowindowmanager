@@ -114,15 +114,11 @@ func TestWriteSettingsFileFollowsSymlinks(t *testing.T) {
 			root := t.TempDir()
 			configDir, dotfiles := filepath.Join(root, "config"), filepath.Join(root, "dotfiles")
 			for _, dir := range []string{configDir, dotfiles} {
-				if err := os.Mkdir(dir, 0o700); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, os.Mkdir(dir, 0o700))
 			}
 			target := filepath.Join(dotfiles, "settings.json")
 			if tc.targetExists {
-				if err := os.WriteFile(target, []byte("old"), 0o640); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, os.WriteFile(target, []byte("old"), 0o640))
 			}
 			destination := target
 			if tc.relative {
@@ -131,20 +127,14 @@ func TestWriteSettingsFileFollowsSymlinks(t *testing.T) {
 			link := filepath.Join(configDir, "settings.json")
 			if tc.chain {
 				middle := filepath.Join(configDir, "middle.json")
-				if err := os.Symlink(destination, middle); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, os.Symlink(destination, middle))
 				destination = "middle.json"
 			}
-			if err := os.Symlink(destination, link); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, os.Symlink(destination, link))
 			settings := DefaultSettings()
 			settings.GapSize = 7
 
-			if err := WriteSettingsFile(link, settings); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, WriteSettingsFile(link, settings))
 
 			if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 				t.Fatalf("the link was replaced: %v, %v", info, err)
@@ -167,13 +157,9 @@ func TestWriteSettingsFileFollowsSymlinks(t *testing.T) {
 func TestWriteSettingsFileUnusablePaths(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "file")
-	if err := os.WriteFile(file, []byte("keep"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(file, []byte("keep"), 0o600))
 	loop := filepath.Join(dir, "loop")
-	if err := os.Symlink("loop", loop); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.Symlink("loop", loop))
 	for _, path := range []string{filepath.Join(file, "settings.json"), loop, dir} {
 		if err := WriteSettingsFile(path, DefaultSettings()); err == nil || !strings.Contains(err.Error(), "write settings") {
 			t.Errorf("%s: error = %v", path, err)
@@ -195,31 +181,21 @@ func TestWriteSettingsFileDotDotThroughLink(t *testing.T) {
 		root := t.TempDir()
 		configDir, inner := filepath.Join(root, "config"), filepath.Join(root, "dotfiles", "inner")
 		for _, dir := range []string{configDir, inner} {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, os.MkdirAll(dir, 0o700))
 		}
 		target := filepath.Join(root, "dotfiles", "settings.json")
-		if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(inner, filepath.Join(configDir, "dir")); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.WriteFile(target, []byte("old"), 0o600))
+		noErr(t, os.Symlink(inner, filepath.Join(configDir, "dir")))
 		destination := "dir/../settings.json"
 		if !relative {
 			destination = configDir + "/" + destination
 		}
 		link := filepath.Join(configDir, "settings.json")
-		if err := os.Symlink(destination, link); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.Symlink(destination, link))
 		settings := DefaultSettings()
 		settings.GapSize = 7
 
-		if err := WriteSettingsFile(link, settings); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, WriteSettingsFile(link, settings))
 
 		if got, err := loadListenerConfig(link); err != nil || got.GapSize != 7 {
 			t.Errorf("relative=%v: the link reads gapSize %v, %v", relative, got.GapSize, err)

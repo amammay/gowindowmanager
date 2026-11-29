@@ -20,12 +20,8 @@ func newTestLoginItemAgent(t *testing.T) (*loginItemAgent, string) {
 	t.Helper()
 	root := t.TempDir()
 	exe := filepath.Join(root, "bin", "rectanglego")
-	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.MkdirAll(filepath.Dir(exe), 0o755))
+	noErr(t, os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755))
 	agent := &loginItemAgent{
 		plistPath:  filepath.Join(root, "LaunchAgents", loginItemLabel+".plist"),
 		logDir:     filepath.Join(root, "Logs", loginItemLogDirName),
@@ -177,9 +173,7 @@ func equalStrings(a, b []string) bool {
 func TestLoginItemInstallIsIdempotentAndAtomic(t *testing.T) {
 	agent, _ := newTestLoginItemAgent(t)
 	config := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(config, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(config, DefaultSettings()))
 	if _, err := agent.Install(config, true); err != nil {
 		t.Fatal(err)
 	}
@@ -243,16 +237,12 @@ func plistArguments(t *testing.T, data []byte) []string {
 		case xml.StartElement:
 			switch el.Name.Local {
 			case "key":
-				if err := dec.DecodeElement(&key, &el); err != nil {
-					t.Fatal(err)
-				}
+				noErr(t, dec.DecodeElement(&key, &el))
 				inArgs = key == "ProgramArguments"
 			case "string":
 				if inArgs {
 					var v string
-					if err := dec.DecodeElement(&v, &el); err != nil {
-						t.Fatal(err)
-					}
+					noErr(t, dec.DecodeElement(&v, &el))
 					values = append(values, v)
 				}
 			}
@@ -345,9 +335,7 @@ func TestLoginItemStatus(t *testing.T) {
 	if err != nil || !status.Installed || !status.Plist || status.Program != exe || status.PlistPath != agent.plistPath {
 		t.Fatalf("installed: status=%+v err=%v", status, err)
 	}
-	if err := os.Remove(exe); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.Remove(exe))
 	status, err = agent.Status()
 	if err != nil || status.Installed || !status.Plist || status.Program != exe {
 		t.Fatalf("program missing: status=%+v err=%v; want the plist without an installed agent", status, err)
@@ -356,9 +344,7 @@ func TestLoginItemStatus(t *testing.T) {
 
 func TestLoginItemStatusRejectsMalformedPlist(t *testing.T) {
 	agent, _ := newTestLoginItemAgent(t)
-	if err := os.MkdirAll(filepath.Dir(agent.plistPath), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.MkdirAll(filepath.Dir(agent.plistPath), 0o755))
 	for _, body := range []string{
 		"<plist><dict><key>Label</key><string>x</string></dict></plist>",
 		"<plist><dict><key>ProgramArguments</key><string>not-an-array</string></dict></plist>",
@@ -366,9 +352,7 @@ func TestLoginItemStatusRejectsMalformedPlist(t *testing.T) {
 		"<plist><dict><key>ProgramArguments</key><array><string></string></array></dict></plist>",
 		"<plist><dict><key>ProgramArguments</key><array><string>/a/b</string>",
 	} {
-		if err := os.WriteFile(agent.plistPath, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.WriteFile(agent.plistPath, []byte(body), 0o644))
 		if _, err := agent.Status(); err == nil {
 			t.Fatalf("Status accepted %q", body)
 		}
@@ -438,9 +422,7 @@ func TestLoginItemCommandInstallStatusRemove(t *testing.T) {
 	home := withHome(t)
 	plist := filepath.Join(home, "Library", "LaunchAgents", loginItemLabel+".plist")
 	config := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(config, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(config, DefaultSettings()))
 	noAction := func(action string, _ SettingsSnapshot) error {
 		t.Fatalf("login-item must not run action %q", action)
 		return nil
@@ -488,9 +470,7 @@ func TestLoginItemCommandInstallStatusRemove(t *testing.T) {
 func TestLoginItemCommandRefusesInvalidConfig(t *testing.T) {
 	home := withHome(t)
 	bad := filepath.Join(t.TempDir(), "bad.json")
-	if err := os.WriteFile(bad, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	var out bytes.Buffer
 	err := execute([]string{loginItemCommand, "install", "--config", bad}, &out, io.Discard, func(string, SettingsSnapshot) error { return nil }, nil)
 	if err == nil {
@@ -506,13 +486,9 @@ func TestLoginItemStatusReportsStaleProgram(t *testing.T) {
 	if _, err := agent.Install("", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(exe); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.Remove(exe))
 	var out bytes.Buffer
-	if err := runLoginItemCommand(loginItemArgs{verb: "status"}, agent, &launchAgentBackend{agent: agent}, &out); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runLoginItemCommand(loginItemArgs{verb: "status"}, agent, &launchAgentBackend{agent: agent}, &out))
 	if !strings.HasPrefix(out.String(), "not installed\n") || !strings.Contains(out.String(), exe+", which does not exist") {
 		t.Fatalf("stale status output = %q", out.String())
 	}
@@ -538,9 +514,7 @@ func TestListenInstallsLaunchAgentWhenSettingIsOn(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "settings.json")
 	settings := DefaultSettings()
 	settings.LaunchOnLogin = true
-	if err := WriteSettingsFile(config, settings); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(config, settings))
 	errText := runListenWithHome(t, "--config", config, "--menu-bar")
 	if !strings.Contains(errText, "launchOnLogin is on and the login item was missing; installed "+plist) {
 		t.Fatalf("stderr = %q; want one install line", errText)
@@ -559,9 +533,7 @@ func TestListenInstallsLaunchAgentWhenSettingIsOn(t *testing.T) {
 	}
 
 	// An installed agent is left as it is, so a second start does not rewrite it.
-	if err := os.WriteFile(plist, []byte(strings.Replace(string(data), "<string>listen</string>", "<string>listen</string>\n\t\t<string>--keep</string>", 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(plist, []byte(strings.Replace(string(data), "<string>listen</string>", "<string>listen</string>\n\t\t<string>--keep</string>", 1)), 0o644))
 	marked, _ := os.ReadFile(plist)
 	if errText := runListenWithHome(t, "--config", config); errText != "" {
 		t.Fatalf("installed agent logged %q", errText)
@@ -575,9 +547,7 @@ func TestListenWithSettingOffLeavesLaunchAgentAlone(t *testing.T) {
 	home := withHome(t)
 	plist := filepath.Join(home, "Library", "LaunchAgents", loginItemLabel+".plist")
 	config := filepath.Join(t.TempDir(), "settings.json")
-	if err := WriteSettingsFile(config, DefaultSettings()); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(config, DefaultSettings()))
 	if errText := runListenWithHome(t, "--config", config); errText != "" {
 		t.Fatalf("listener with the setting off logged %q", errText)
 	}

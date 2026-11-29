@@ -376,19 +376,11 @@ func TestGapListenerCombinesWithScreenEdgeGaps(t *testing.T) {
 func TestGapSettingsReloadAppliesToLaterPlacements(t *testing.T) {
 	s, w, _ := gapListenerSession(DefaultSettings(), singleDisplay, 0, Rect{100, 100, 200, 200})
 	defer s.Close()
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("maximize before reload = %+v", w.frame)
-	}
+	mustPerform(t, s, "maximize")
+	wantFrame(t, w, Rect{0, 0, 1000, 800}, "maximize before reload")
 	s.UpdateSettings(gapSettings(10))
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{10, 10, 980, 780}) {
-		t.Fatalf("maximize after reload to gap 10 = %+v", w.frame)
-	}
+	mustPerform(t, s, "maximize")
+	wantFrame(t, w, Rect{10, 10, 980, 780}, "maximize after reload to gap 10")
 }
 
 func TestGapNonPositiveSizeMatchesUnset(t *testing.T) {
@@ -411,32 +403,20 @@ func TestGapNonPositiveSizeMatchesUnset(t *testing.T) {
 func TestGapTransferKeepsInsetAcrossDisplays(t *testing.T) {
 	s, w, _ := gapListenerSession(gapSettings(10), twoGapDisplays, 0, Rect{100, 100, 200, 200})
 	defer s.Close()
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{10, 10, 980, 780}) {
-		t.Fatalf("maximize = %+v; want {10 10 980 780}", w.frame)
-	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "maximize")
+	wantFrame(t, w, Rect{10, 10, 980, 780}, "maximize")
+	mustPerform(t, s, "next-display")
 	// Tolerance 4+10 = 14 treats the 10-point inset as touching, so the window spans the
 	// destination with the same 10-point inset on every side of {1000,0,1500,900}.
-	if w.frame != (Rect{1010, 10, 1480, 880}) {
-		t.Fatalf("next-display with gap 10 = %+v; want {1010 10 1480 880}", w.frame)
-	}
+	wantFrame(t, w, Rect{1010, 10, 1480, 880}, "next-display with gap 10")
 }
 
 func TestGapTransferToleranceStaysFourWithoutGap(t *testing.T) {
 	// The same 10-point inset is not touching at tolerance 4, so the window is re-centred proportionally.
 	s, w, _ := gapListenerSession(gapSettings(0), twoGapDisplays, 0, Rect{10, 10, 980, 780})
 	defer s.Close()
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{1260, 60, 980, 780}) {
-		t.Fatalf("next-display without gap = %+v; want {1260 60 980 780}", w.frame)
-	}
+	mustPerform(t, s, "next-display")
+	wantFrame(t, w, Rect{1260, 60, 980, 780}, "next-display without gap")
 }
 
 // --- One-shot ------------------------------------------------------------
@@ -446,11 +426,9 @@ func TestGapOneShotAppliesGaps(t *testing.T) {
 		t.Helper()
 		state := fakeState("w", Rect{100, 100, 200, 200})
 		window := &fakeWindow{state: state, snapshot: state.frame}
-		if err := performOneShotAction(action, settings, func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
+		noErr(t, performOneShotAction(action, settings, func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
 			return singleDisplay, 0, nil
-		}); err != nil {
-			t.Fatal(err)
-		}
+		}))
 		return state.frame
 	}
 	if got := run("maximize", gapSettings(10)); got != (Rect{10, 10, 980, 780}) {

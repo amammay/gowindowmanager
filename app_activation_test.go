@@ -193,9 +193,7 @@ func TestActivationSuspendsAndResumesShortcuts(t *testing.T) {
 	pass := func() {
 		t.Helper()
 		rig.tracker.Poll()
-		if err := todo.h.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, todo.h.Poll())
 	}
 
 	rig.native.activate(toggleDisabledApp)
@@ -241,9 +239,7 @@ func TestDisabledAppsChangeAppliesToTheTrackedApplication(t *testing.T) {
 		want     bool
 	}{{nil, false}, {[]string{toggleDisabledApp}, true}, {nil, false}} {
 		todo.r.s.disabledApps = step.disabled
-		if err := todo.h.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, todo.h.Poll())
 		if todo.h.suspended != step.want {
 			t.Fatalf("disabledApps %v: suspended = %v", step.disabled, todo.h.suspended)
 		}

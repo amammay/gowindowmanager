@@ -277,9 +277,7 @@ func TestFFConstrainedFirstPlacementTracksRestoreFrame(t *testing.T) {
 		t.Fatalf("constrained first placement tracked %d windows, want 1", len(s.states))
 	}
 	ffAssertCloses(t, b, []int{0})
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if w.frame != orig {
 		t.Fatalf("restore frame=%+v want %+v", w.frame, orig)
 	}
@@ -292,9 +290,7 @@ func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testi
 	b := newFFBackend(w)
 	b.queue("a", "a", "a")
 	s := ffSession(b, false, SubsequentResize)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
 	if err := s.Perform("left-half"); !errors.Is(err, ffErrReject) {
@@ -303,9 +299,7 @@ func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testi
 	ffAssertStates(t, s, before)
 	// Handle counts: the retained handle is untouched, the per-call handle closed once.
 	ffAssertCloses(t, b, []int{0, 1})
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if w.frame != orig {
 		t.Fatalf("restore frame=%+v want original %+v", w.frame, orig)
 	}
@@ -353,22 +347,16 @@ func TestFFTrackedWindowHandlesCloseOncePerCallAndRetainedOnlyUntilClose(t *test
 	b := newFFBackend(w)
 	b.queue("a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	ffAssertCloses(t, b, []int{0})
 	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
 	if err := s.Perform("right-half"); err == nil {
 		t.Fatal("expected rejection")
 	}
 	ffAssertCloses(t, b, []int{0, 1})
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	ffAssertCloses(t, b, []int{0, 1, 1})
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	ffAssertCloses(t, b, []int{0, 1, 1, 1})
 	s.Close()
 	ffAssertCloses(t, b, []int{1, 1, 1, 1})
@@ -410,9 +398,7 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 			b := newFFBackend(w)
 			b.queue("a", "a")
 			s := ffSession(b, false, SubsequentNone)
-			if err := s.Perform("left-half"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "left-half")
 			before := ffSnapshot(s)
 			frame := w.frame
 			b.displayErr = tc.err
@@ -444,9 +430,7 @@ func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 	// A tracked window whose open fails keeps its history and closes nothing.
 	b.openErr = nil
 	b.queue("a")
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	b.openErr = ffErrOpen
 	if err := s.Perform("restore"); !errors.Is(err, ffErrOpen) {
@@ -465,9 +449,7 @@ func TestFFDisappearedWindowKeepsStateAndNewWindowGetsFreshHistory(t *testing.T)
 	b := newFFBackend(a, bw)
 	b.queue("a", "a", "b", "b")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 
 	// The window disappears: its element is stale, so the next write fails.
@@ -479,18 +461,14 @@ func TestFFDisappearedWindowKeepsStateAndNewWindowGetsFreshHistory(t *testing.T)
 	ffAssertCloses(t, b, []int{0, 1})
 
 	// A different window gets its own history, based on its own frame.
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if len(s.states) != 2 {
 		t.Fatalf("states=%d want 2 (dead window stays retained until eviction or Close)", len(s.states))
 	}
 	if s.states[1].restoreFrame != other {
 		t.Fatalf("new window restoreFrame=%+v want its own %+v", s.states[1].restoreFrame, other)
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if bw.frame != other {
 		t.Fatalf("restore on new window frame=%+v want %+v", bw.frame, other)
 	}
@@ -509,12 +487,7 @@ func TestFFSameIdentityHandlesShareHistory(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if b.handles[0] == b.handles[1] {
 		t.Fatal("test precondition: handles must be distinct objects")
 	}
@@ -534,29 +507,21 @@ func TestFFDistinctIdentityWithIdenticalFramesDoesNotShareHistory(t *testing.T) 
 	b := newFFBackend(a, bw)
 	b.queue("a", "b", "b", "b", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	// b has the same frame as a but is a different window: it must not see a's history.
 	ffRestoreUnavailable(t, s.Perform("restore"))
 	if len(s.states) != 1 {
 		t.Fatalf("states=%d want 1", len(s.states))
 	}
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if len(s.states) != 2 {
 		t.Fatalf("states=%d want 2", len(s.states))
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if bw.frame != frame {
 		t.Fatalf("b restored %+v want its own %+v", bw.frame, frame)
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if a.frame != frame {
 		t.Fatalf("a restored %+v want its own %+v", a.frame, frame)
 	}
@@ -582,23 +547,17 @@ func TestFFBoundedRetentionEvictsFirstInsertedWindowAndEvictedIsFresh(t *testing
 	s := ffSession(b, false, SubsequentNone)
 	defer s.Close()
 	for i := 0; i < n; i++ {
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
+		mustPerform(t, s, "left-half")
 		if len(s.states) > n {
 			t.Fatalf("tracked %d windows, bound is %d", len(s.states), n)
 		}
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(s.states) != n {
 		t.Fatalf("touch changed tracked count to %d", len(s.states))
 	}
 	// Eviction is by first insertion (FIFO): window 0 is evicted even though it was the most recently placed.
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if len(s.states) != n {
 		t.Fatalf("tracked %d windows after eviction, want %d", len(s.states), n)
 	}
@@ -613,14 +572,10 @@ func TestFFBoundedRetentionEvictsFirstInsertedWindowAndEvictedIsFresh(t *testing
 	// The evicted window has no history any more.
 	b.queue("0", "0", "0")
 	ffRestoreUnavailable(t, s.Perform("restore"))
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	// Its new history starts from the frame it has now, not from the evicted original.
 	evictedFrame := windows[0].frame
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if evictedFrame == orig {
 		t.Fatalf("test precondition: window 0 should have moved away from %+v", orig)
 	}
@@ -637,11 +592,7 @@ func TestFFSessionCloseReleasesRetainedHandlesOnceAndPerformAfterCloseIsFresh(t 
 	b := newFFBackend(a, b1, c)
 	b.queue("a", "b", "c", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	for range 3 {
-		if err := s.Perform("left-half"); err != nil {
-			t.Fatal(err)
-		}
-	}
+	mustPerform(t, s, "left-half", "left-half", "left-half")
 	ffAssertCloses(t, b, []int{0, 0, 0})
 	s.Close()
 	ffAssertCloses(t, b, []int{1, 1, 1})
@@ -655,9 +606,7 @@ func TestFFSessionCloseReleasesRetainedHandlesOnceAndPerformAfterCloseIsFresh(t 
 	ffRestoreUnavailable(t, s.Perform("restore"))
 	ffAssertCloses(t, b, []int{1, 1, 1, 1})
 	reopened := a.frame // the window's frame at reopen is the baseline for the fresh history
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if len(s.states) != 1 || s.states[0].restoreFrame != reopened || reopened == orig {
 		t.Fatalf("fresh session states=%d restoreFrame=%+v want reopen frame %+v (not original %+v)", len(s.states), s.states[0].restoreFrame, reopened, orig)
 	}
@@ -674,9 +623,7 @@ func TestFFRestoreFailureLeavesStateAndRetrySucceeds(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	a.script = []ffApply{{kind: ffReject, err: ffErrRestore}}
 	if err := s.Perform("restore"); !errors.Is(err, ffErrRestore) {
@@ -687,9 +634,7 @@ func TestFFRestoreFailureLeavesStateAndRetrySucceeds(t *testing.T) {
 		t.Fatalf("rejected restore moved window to %+v", a.frame)
 	}
 	ffAssertCloses(t, b, []int{0, 1})
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if a.frame != orig {
 		t.Fatalf("retried restore frame=%+v want %+v", a.frame, orig)
 	}
@@ -728,9 +673,7 @@ func TestFFUnknownActionNeverOpensWindow(t *testing.T) {
 
 	// On a tracked session it also changes nothing.
 	b.queue("a")
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	opens := b.opens
 	if err := s.Perform("bogus"); err == nil {
@@ -753,21 +696,14 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
 	}
 	ffAssertStatesExceptMarker(t, s, before, constrained)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if a.frame != orig {
 		t.Fatalf("restore after constrained failure frame=%+v want pre-session %+v", a.frame, orig)
 	}
@@ -826,20 +762,13 @@ func TestFFConstrainedFailureThenUserMoveRebasesRestore(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
 	a.frame = user // the user drags the window somewhere else entirely
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if a.frame != user {
 		t.Fatalf("restore frame=%+v want the user's frame %+v", a.frame, user)
 	}
@@ -855,16 +784,12 @@ func TestFFConstrainedFailureThenRestoreReturnsOriginalAndClearsMarker(t *testin
 	b := newFFBackend(a)
 	b.queue("a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if a.frame != orig {
 		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
 	}
@@ -884,9 +809,7 @@ func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(c1)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, c1) {
 		t.Fatalf("first constrained err=%v", err)
@@ -898,12 +821,7 @@ func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
 	if got, valid := ffMarker(t, s); !valid || got != c2 {
 		t.Fatalf("marker=%+v valid=%v want newest %+v", got, valid, c2)
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if a.frame != orig {
 		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
 	}
@@ -919,9 +837,7 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
@@ -935,12 +851,7 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 	if got, valid := ffMarker(t, s); !valid || got != constrained {
 		t.Fatalf("plain failure changed marker to %+v valid=%v", got, valid)
 	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if a.frame != orig {
 		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
 	}
@@ -956,12 +867,7 @@ func TestFFConstrainedFailureMidHalfCycleRestartsCycle(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentResize)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "left-half")
 	if a.frame != (Rect{0, 0, 800, 800}) {
 		t.Fatalf("second left-half frame=%+v want 2/3 width", a.frame)
 	}
@@ -971,15 +877,11 @@ func TestFFConstrainedFailureMidHalfCycleRestartsCycle(t *testing.T) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
 	// The next same-action call starts the cycle from the beginning: half width.
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if a.frame != (Rect{0, 0, 600, 800}) {
 		t.Fatalf("after constrained failure frame=%+v want the cycle restarted at 1/2 width {0 0 600 800}", a.frame)
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "restore")
 	if a.frame != orig {
 		t.Fatalf("restore frame=%+v want original %+v", a.frame, orig)
 	}
@@ -995,26 +897,17 @@ func TestFFMarkerClearedBySuccessMakesOldConstrainedFrameAUserMove(t *testing.T)
 	b := newFFBackend(a)
 	b.queue("a", "a", "a", "a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
 	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
 		t.Fatalf("err=%v want constrained error", err)
 	}
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if _, valid := ffMarker(t, s); valid {
 		t.Fatal("successful placement left the constrained marker set")
 	}
 	a.frame = constrained // the user moves the window onto the old constrained frame
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half", "restore")
 	if a.frame != constrained {
 		t.Fatalf("restore frame=%+v want the user's frame %+v", a.frame, constrained)
 	}
@@ -1034,9 +927,7 @@ func TestFFConstrainedFailureOnUntrackedWindowKeepsRestoreFrameThroughMarker(t *
 		t.Fatalf("err=%v want constrained error", err)
 	}
 	// A following action must not take the constrained frame for a user move.
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	if got := s.states[0].restoreFrame; got != orig {
 		t.Fatalf("restoreFrame=%+v want %+v", got, orig)
 	}

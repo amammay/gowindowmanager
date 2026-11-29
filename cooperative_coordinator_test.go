@@ -262,12 +262,8 @@ func TestCooperativeMenuSourceWritesNoNeighbour(t *testing.T) {
 	defer d.close()
 
 	d.focused = left
-	if err := d.session.PerformMenu("left-half"); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.session.PerformMenu("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, d.session.PerformMenu("left-half"))
+	noErr(t, d.session.PerformMenu("left-half"))
 
 	if want := (Rect{0, 0, 1706, 1600}); left.frame != want {
 		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
@@ -283,12 +279,8 @@ func TestCooperativeDragSnapResizesNeighbour(t *testing.T) {
 	d := newCoopFakeDesktop(t, oneDisplay(), SubsequentResize, 0, left, right)
 	defer d.close()
 
-	if err := d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap))
+	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap))
 
 	if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
 		t.Fatalf("right neighbour frame = %+v; want %+v after a drag snap", right.frame, want)

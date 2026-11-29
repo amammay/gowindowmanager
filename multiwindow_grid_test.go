@@ -66,9 +66,7 @@ func runGrid(action string, focus *fakeWindow, displays []Display, options gridT
 
 func TestTileRowsOneShotPlacesOneWindowPerRow(t *testing.T) {
 	focus, displays, states := gridFixture(t)
-	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	// Ordered by minY: a, b, c. Visible is 200x100, so rows are 34, 33, 33 high.
 	want := map[string]Rect{
 		"a": {0, 0, 200, 34},
@@ -90,9 +88,7 @@ func TestTileRowsOneShotPlacesOneWindowPerRow(t *testing.T) {
 
 func TestTileColumnsOneShotPlacesOneWindowPerColumnInSpatialOrder(t *testing.T) {
 	focus, displays, states := gridFixture(t)
-	if err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	// Ordered by minX: a (10), c (20), b (100). Visible is 200x100.
 	want := map[string]Rect{
 		"a": {0, 0, 67, 100},
@@ -133,14 +129,10 @@ func TestListenerRepeatCyclesStagesPerDisplay(t *testing.T) {
 func TestGridStageStateIsNotSharedAcrossActions(t *testing.T) {
 	focus, displays, _ := gridFixture(t)
 	options := gridTilingOptions{rowsLimit: 3, columnsLimit: 3, states: map[int]gridState{}}
-	if err := runGrid("tile-rows", focus, displays, options); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-rows", focus, displays, options))
 	syncSnapshots(t, focus)
 	// Columns after rows is a new direction, so it starts a fresh layout at stage 1.
-	if err := runGrid("tile-columns", focus, displays, options); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-columns", focus, displays, options))
 	if options.states[0].direction != gridColumns || options.states[0].subdivision != 1 {
 		t.Fatalf("state after tile-columns = %+v", options.states[0])
 	}
@@ -150,9 +142,7 @@ func TestGridLimitOfOneNeverAdvances(t *testing.T) {
 	focus, displays, _ := gridFixture(t)
 	options := gridTilingOptions{rowsLimit: 1, columnsLimit: 1, states: map[int]gridState{}}
 	for call := 0; call < 3; call++ {
-		if err := runGrid("tile-rows", focus, displays, options); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, runGrid("tile-rows", focus, displays, options))
 		syncSnapshots(t, focus)
 		if options.states[0].subdivision != 1 {
 			t.Fatalf("call %d stage %d; a limit of 1 has only stage 1", call+1, options.states[0].subdivision)
@@ -272,17 +262,11 @@ func TestGridListenerRoutingRetainsStagesAndSurvivesReload(t *testing.T) {
 	s.displays = func() ([]Display, int, error) { return displays, 0, nil }
 	s.activeAppArrangement = s.arrangeMultiWindow
 	defer s.Close()
-	if err := s.Perform("tile-rows"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "tile-rows")
 	syncSnapshots(t, focus)
 	s.UpdateSettings(DefaultSettings())
-	if err := s.Perform("tile-rows"); err != nil {
-		t.Fatal(err)
-	}
-	if states[0].frame != (Rect{0, 0, 100, 50}) {
-		t.Fatalf("second listener repeat a=%+v; want stage 2 retained across a settings reload", states[0].frame)
-	}
+	mustPerform(t, s, "tile-rows")
+	wantFrame(t, states[0], Rect{0, 0, 100, 50}, "second listener repeat a")
 	if s.gridStates[0].subdivision != 2 {
 		t.Fatalf("retained subdivision %d; want 2", s.gridStates[0].subdivision)
 	}
@@ -348,9 +332,7 @@ func TestGridSeedsMinimumWidthFromTraitsOnFirstWrite(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	// Window c is the third in column order; it may not go below 120 points.
 	withTraits(focus, 2, coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 120, Height: 0}})
-	if err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	if len(states[2].applied) == 0 {
 		t.Fatal("window c was not placed")
 	}
@@ -363,9 +345,7 @@ func TestGridSeedsFixedWindowFromTraitsOnFirstWrite(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	// Window b is the middle row and cannot be resized; its 50-point height is kept.
 	withTraits(focus, 1, coopWindowTraits{resizable: false})
-	if err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	if len(states[1].applied) == 0 {
 		t.Fatal("window b was not placed")
 	}
@@ -459,9 +439,7 @@ var spaceFocusedVisible = []spaceWindowRecord{
 
 func TestTileRowsAndColumnsSkipWindowsOnAnotherSpace(t *testing.T) {
 	focus, displays, states := spaceFixture(t, spaceFocusedVisible, true)
-	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runSpaceGrid("tile-rows", focus, displays))
 	// Ordered by minY: the focused entry, a, b. Visible is 200x100.
 	want := map[string]Rect{
 		"focus-entry": {0, 0, 200, 34},
@@ -486,9 +464,7 @@ func TestTileRowsAndColumnsSkipWindowsOnAnotherSpace(t *testing.T) {
 	}
 
 	focus, displays, states = spaceFixture(t, spaceFocusedVisible, true)
-	if err := runSpaceGrid("tile-columns", focus, displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runSpaceGrid("tile-columns", focus, displays))
 	if states["c"].applyCalls != 0 {
 		t.Fatalf("tile-columns placed the window on another Space %d times", states["c"].applyCalls)
 	}
@@ -498,9 +474,7 @@ func TestTileRowsKeepsFocusedWindowAbsentFromTheList(t *testing.T) {
 	// The focused window's own ID is not in the list, yet it is tiled.
 	visible := []spaceWindowRecord{spaceRec(101, 2, Rect{10, 10, 50, 50}), spaceRec(102, 3, Rect{100, 20, 50, 50})}
 	focus, displays, states := spaceFixture(t, visible, true)
-	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runSpaceGrid("tile-rows", focus, displays))
 	want := map[string]Rect{
 		"focus-entry": {0, 0, 200, 34},
 		"a":           {0, 34, 200, 33},
@@ -519,9 +493,7 @@ func TestTileRowsKeepsFocusedWindowAbsentFromTheList(t *testing.T) {
 func TestTileRowsWithoutAvailableListKeepsEveryWindow(t *testing.T) {
 	// A list that cannot be read filters nothing, as before the Space check.
 	focus, displays, states := spaceFixture(t, nil, false)
-	if err := runSpaceGrid("tile-rows", focus, displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runSpaceGrid("tile-rows", focus, displays))
 	if states["c"].applyCalls == 0 {
 		t.Fatal("window was not placed although no Space filter applies")
 	}
@@ -529,9 +501,7 @@ func TestTileRowsWithoutAvailableListKeepsEveryWindow(t *testing.T) {
 
 func TestTileAllIsNotFilteredToTheCurrentSpace(t *testing.T) {
 	focus, displays, states := spaceFixture(t, spaceFocusedVisible, true)
-	if err := runSpaceGrid("tile-all", focus, displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, runSpaceGrid("tile-all", focus, displays))
 	if states["c"].applyCalls == 0 {
 		t.Fatal("tile-all skipped a window; only tile-rows and tile-columns filter by Space")
 	}

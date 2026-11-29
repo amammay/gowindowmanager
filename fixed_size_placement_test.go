@@ -97,19 +97,13 @@ func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
 
 func TestFixedSizeWindowKeepsItsSizeInTheZone(t *testing.T) {
 	state := fakeState("a", Rect{300, 300, 400, 300})
-	backend := &fakeHistoryBackend{
-		states:      map[string]*fakeWindowState{"a": state},
-		next:        []string{"a"},
-		displayList: []Display{{Visible: alignBounds}},
-	}
+	backend := windowBackend(state, 1, []Display{{Visible: alignBounds}})
 	s := newFakeSession(backend, false)
 	s.open = func() (historyWindow, error) {
 		return traitsWindow{&fakeWindow{state: state, snapshot: state.frame}, windowTraits{resizable: false}}, nil
 	}
 	defer s.Close()
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "right-half")
 	// The right half shares the top, bottom and right edges, so the window keeps its
 	// size, moves to the right edge and centers vertically, in one write.
 	if want := (Rect{800, 250, 400, 300}); state.frame != want {
@@ -129,9 +123,7 @@ func TestFixedSizeWindowIsNotAnimated(t *testing.T) {
 		return last
 	}, singleDisplay, true)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 {
 		t.Fatalf("applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
 	}
@@ -166,9 +158,7 @@ func TestOneShotFixedSizeSingleWrite(t *testing.T) {
 			w := traitsWindow{&fakeWindow{state: state, snapshot: state.frame}, tc.traits}
 			outcome := &placementOutcome{Action: "left-half"}
 			open := func() (historyWindow, error) { return w, nil }
-			if err := performOneShotPlacement("left-half", DefaultSettings(), open, displays, noCursor, noWarp, nil, outcome); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, performOneShotPlacement("left-half", DefaultSettings(), open, displays, noCursor, noWarp, nil, outcome))
 			if len(state.applied) != 1 || state.applied[0] != tc.want {
 				t.Fatalf("writes = %+v; want one write of %+v", state.applied, tc.want)
 			}
@@ -214,7 +204,7 @@ func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
 	})
 	t.Run("listener", func(t *testing.T) {
 		state, w := newWindow()
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": state}, next: []string{"a"}, displayList: displays}
+		backend := windowBackend(state, 1, displays)
 		s := newFakeSession(backend, false)
 		s.open = func() (historyWindow, error) { return w, nil }
 		defer s.Close()

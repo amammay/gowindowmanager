@@ -102,9 +102,7 @@ func TestPollSuspendsToTodoBindingsAndResumesFullSet(t *testing.T) {
 	full := fullSetFor(t, rig, true)
 	front.bundleID = toggleDisabledApp
 
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if !rig.h.suspended {
 		t.Fatal("listener not suspended for a disabled frontmost application")
 	}
@@ -117,9 +115,7 @@ func TestPollSuspendsToTodoBindingsAndResumesFullSet(t *testing.T) {
 	}
 
 	front.bundleID = toggleAllowedApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if rig.h.suspended {
 		t.Fatal("listener still suspended after an allowed application became frontmost")
 	}
@@ -134,28 +130,20 @@ func TestPollSuspendsToTodoBindingsAndResumesFullSet(t *testing.T) {
 func TestPollMakesNoNativeCallWhileStateUnchanged(t *testing.T) {
 	rig, front := newToggleRig(t, true, toggleDisabledApp)
 	front.bundleID = toggleDisabledApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	starts, stops := len(rig.fake.startCalls), rig.fake.stopCalls
 	for range 5 {
-		if err := rig.h.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, rig.h.Poll())
 	}
 	if len(rig.fake.startCalls) != starts || rig.fake.stopCalls != stops {
 		t.Fatalf("unchanged state made native calls: starts %d -> %d, stops %d -> %d", starts, len(rig.fake.startCalls), stops, rig.fake.stopCalls)
 	}
 
 	front.bundleID, front.available = toggleAllowedApp, true
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	starts, stops = len(rig.fake.startCalls), rig.fake.stopCalls
 	for range 5 {
-		if err := rig.h.Poll(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, rig.h.Poll())
 	}
 	if len(rig.fake.startCalls) != starts || rig.fake.stopCalls != stops {
 		t.Fatal("resumed state made native calls on unchanged polls")
@@ -166,9 +154,7 @@ func TestPollNilFrontmostNeverSuspends(t *testing.T) {
 	rig, _ := newToggleRig(t, true, toggleDisabledApp)
 	rig.h.frontmost = nil
 	starts := len(rig.fake.startCalls)
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if rig.h.suspended || len(rig.fake.startCalls) != starts || rig.fake.stopCalls != 0 {
 		t.Fatal("nil frontmost source changed the registration")
 	}
@@ -177,9 +163,7 @@ func TestPollNilFrontmostNeverSuspends(t *testing.T) {
 func TestPollUnavailableBundleIDDoesNotSuspend(t *testing.T) {
 	rig, front := newToggleRig(t, true, toggleDisabledApp)
 	front.bundleID, front.available = toggleDisabledApp, false
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if rig.h.suspended || rig.fake.stopCalls != 0 {
 		t.Fatal("an unavailable bundle identifier suspended the shortcuts")
 	}
@@ -213,9 +197,7 @@ func TestPollRecoverableFailureIsNotRetriedUntilFrontmostChanges(t *testing.T) {
 
 	// A different disabled application is a new state, so the suspension is tried again.
 	front.bundleID = toggleOtherDisabled
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if !rig.h.suspended {
 		t.Fatal("suspension not retried after the frontmost application changed")
 	}
@@ -230,9 +212,7 @@ func TestPollRecoverableFailureRetriedAfterDisabledAppsChange(t *testing.T) {
 		t.Fatal("suspension failure was not reported")
 	}
 	rig.r.s.disabledApps = []string{toggleDisabledApp, toggleOtherDisabled}
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if !rig.h.suspended {
 		t.Fatal("suspension not retried after disabledApps changed")
 	}
@@ -256,22 +236,16 @@ func TestPollFatalErrorPropagates(t *testing.T) {
 func TestToggleWhileSuspendedRegistersOnlyTodoBindings(t *testing.T) {
 	rig, front := newToggleRig(t, false, toggleDisabledApp)
 	front.bundleID = toggleDisabledApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 
 	// Turning Todo mode on adds the reflow binding, still without the configured shortcuts.
-	if err := rig.h.toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.toggle())
 	requireOnlyTodoBindings(t, rig.fake.registered)
 	if !hasTodoMarker(rig.fake.registered, todoReflowMarker) {
 		t.Fatalf("reflow not registered while suspended after toggling on: %+v", rig.fake.registered)
 	}
 
-	if err := rig.h.toggle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.toggle())
 	requireOnlyTodoBindings(t, rig.fake.registered)
 	if hasTodoMarker(rig.fake.registered, todoReflowMarker) {
 		t.Fatalf("reflow still registered after toggling off: %+v", rig.fake.registered)
@@ -281,34 +255,24 @@ func TestToggleWhileSuspendedRegistersOnlyTodoBindings(t *testing.T) {
 func TestReplaceWhileSuspendedRegistersOnlyTodoBindings(t *testing.T) {
 	rig, front := newToggleRig(t, true, toggleDisabledApp)
 	front.bundleID = toggleDisabledApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 
 	next := todoBindingConfig(true, true)
 	next.Shortcuts = []Shortcut{{Key: "B", Modifiers: []string{"Control", "Option"}, Action: "left-half"}}
-	if err := rig.h.replace(next); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.replace(next))
 	requireOnlyTodoBindings(t, rig.fake.registered)
 }
 
 func TestReloadRemovingAppFromDisabledAppsResumesOnNextPoll(t *testing.T) {
 	rig, front := newToggleRig(t, true, toggleDisabledApp)
 	front.bundleID = toggleDisabledApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 
 	// A reload runs replace before the session takes the new disabledApps.
 	next := todoBindingConfig(true, true)
-	if err := rig.h.replace(next); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.replace(next))
 	rig.r.s.disabledApps = nil
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if rig.h.suspended {
 		t.Fatal("listener still suspended after the app left disabledApps")
 	}
@@ -324,17 +288,13 @@ func TestSuspendWithoutTodoBindingsUnregistersAndRestarts(t *testing.T) {
 	rig.r.s.disabledApps = []string{toggleDisabledApp}
 	full := fullSetFor(t, rig, false)
 
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if !rig.h.suspended || rig.fake.stopCalls != 1 || len(rig.h.registered) != 0 {
 		t.Fatalf("suspension with no Todo bindings: suspended=%v stops=%d registered=%+v", rig.h.suspended, rig.fake.stopCalls, rig.h.registered)
 	}
 
 	front.bundleID = toggleAllowedApp
-	if err := rig.h.Poll(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, rig.h.Poll())
 	if last := rig.fake.startCalls[len(rig.fake.startCalls)-1]; !reflect.DeepEqual(last, full) {
 		t.Fatalf("resume started %+v, want %+v", last, full)
 	}

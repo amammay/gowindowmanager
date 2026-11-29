@@ -77,9 +77,7 @@ func TestRelaunchRouteTable(t *testing.T) {
 
 func TestRelaunchOpensMenuWhenSettingOn(t *testing.T) {
 	h, rec := newRelaunchHandler(true, true, filepath.Join(t.TempDir(), "settings.json"))
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || len(rec.logs) != 0 {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
@@ -89,9 +87,7 @@ func TestRelaunchShowsSettingsWindowWhenSettingOff(t *testing.T) {
 	for _, configPath := range []string{"", filepath.Join(t.TempDir(), "settings.json")} {
 		h, rec := newRelaunchHandler(true, false, configPath)
 		withSettingsWindow(h, rec)
-		if err := h.Handle(); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, h.Handle())
 		if len(rec.window.shows) != 1 || rec.menus != 0 || len(rec.opened) != 0 || len(rec.logs) != 0 {
 			t.Fatalf("config %q: shows=%d menus=%d opened=%q logs=%q",
 				configPath, len(rec.window.shows), rec.menus, rec.opened, rec.logs)
@@ -102,9 +98,7 @@ func TestRelaunchShowsSettingsWindowWhenSettingOff(t *testing.T) {
 func TestRelaunchOpensMenuNotSettingsWindowWhenSettingOn(t *testing.T) {
 	h, rec := newRelaunchHandler(true, true, filepath.Join(t.TempDir(), "settings.json"))
 	withSettingsWindow(h, rec)
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.window.shows) != 0 || len(rec.opened) != 0 {
 		t.Fatalf("menus=%d shows=%d opened=%q", rec.menus, len(rec.window.shows), rec.opened)
 	}
@@ -115,9 +109,7 @@ func TestRelaunchFallsBackToConfigWhenSettingsWindowFails(t *testing.T) {
 	h, rec := newRelaunchHandler(true, false, configPath)
 	withSettingsWindow(h, rec)
 	rec.window.showErr = errors.New("no window server")
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if !slices.Equal(rec.opened, []string{configPath}) || rec.menus != 0 ||
 		!logsContain(rec.logs, "no window server") || !logsContain(rec.logs, "--config file opened") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
@@ -128,9 +120,7 @@ func TestRelaunchFallsBackToMenuWhenSettingsWindowFailsWithoutConfig(t *testing.
 	h, rec := newRelaunchHandler(true, false, "")
 	withSettingsWindow(h, rec)
 	rec.window.showErr = errors.New("no window server")
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no window server") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
@@ -139,9 +129,7 @@ func TestRelaunchFallsBackToMenuWhenSettingsWindowFailsWithoutConfig(t *testing.
 func TestRelaunchWithoutSettingsWindowOpensConfig(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "settings.json")
 	h, rec := newRelaunchHandler(true, false, configPath)
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	abs, err := filepath.Abs(configPath)
 	if err != nil {
 		t.Fatal(err)
@@ -153,9 +141,7 @@ func TestRelaunchWithoutSettingsWindowOpensConfig(t *testing.T) {
 
 func TestRelaunchWithoutConfigOpensMenuAndLogs(t *testing.T) {
 	h, rec := newRelaunchHandler(true, false, "")
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no settings window or --config file") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
@@ -163,9 +149,7 @@ func TestRelaunchWithoutConfigOpensMenuAndLogs(t *testing.T) {
 
 func TestRelaunchWithoutMenuBarOpensNothingWhenMenuRequested(t *testing.T) {
 	h, rec := newRelaunchHandler(false, true, filepath.Join(t.TempDir(), "settings.json"))
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if rec.menus != 0 || len(rec.opened) != 0 || !logsContain(rec.logs, "no menu bar item to open") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
@@ -173,9 +157,7 @@ func TestRelaunchWithoutMenuBarOpensNothingWhenMenuRequested(t *testing.T) {
 
 func TestRelaunchWithoutMenuBarOpensConfigWhenSettingOff(t *testing.T) {
 	h, rec := newRelaunchHandler(false, false, filepath.Join(t.TempDir(), "settings.json"))
-	if err := h.Handle(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, h.Handle())
 	if len(rec.opened) != 1 || rec.menus != 0 || !logsContain(rec.logs, "no settings window") {
 		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
@@ -194,9 +176,7 @@ func TestPollRelaunchRunsRouteOnSignal(t *testing.T) {
 	h, rec := newRelaunchHandler(true, true, "")
 	signals := make(chan os.Signal, 1)
 	signals <- os.Interrupt
-	if err := pollRelaunch(signals, h); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, pollRelaunch(signals, h))
 	if rec.menus != 1 {
 		t.Fatalf("menus = %d, want the route to run once", rec.menus)
 	}
@@ -232,9 +212,7 @@ func holdLock(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { lock.Release() })
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(content), 0o600))
 }
 
 func TestAskRunningListenerSignalsHeldHolder(t *testing.T) {
@@ -243,9 +221,7 @@ func TestAskRunningListenerSignalsHeldHolder(t *testing.T) {
 	sent := recordSignals(t)
 	var out bytes.Buffer
 	running := errors.New("already running")
-	if err := askRunningListener(path, true, &out, running); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, askRunningListener(path, true, &out, running))
 	if !slices.Equal(*sent, []int{424242}) {
 		t.Fatalf("signalled %v, want [424242]", *sent)
 	}
@@ -259,9 +235,7 @@ func TestAskRunningListenerNamesSettingsWhenMenuOff(t *testing.T) {
 	holdLock(t, path, "424242\n")
 	recordSignals(t)
 	var out bytes.Buffer
-	if err := askRunningListener(path, false, &out, errors.New("already running")); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, askRunningListener(path, false, &out, errors.New("already running")))
 	if want := "asked the running listener (pid 424242) to open its settings\n"; out.String() != want {
 		t.Fatalf("message = %q, want %q", out.String(), want)
 	}
@@ -344,9 +318,7 @@ func TestExecuteSecondLaunchAsksHolder(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "settings.json")
 	settings := DefaultSettings()
 	settings.RelaunchOpensMenu = true
-	if err := WriteSettingsFile(configPath, settings); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, WriteSettingsFile(configPath, settings))
 	var out bytes.Buffer
 	listened := false
 	err := execute([]string{"listen", "--config", configPath}, &out, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {

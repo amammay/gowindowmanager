@@ -17,9 +17,7 @@ func TestDisplayMatchTransferLastActionCenters(t *testing.T) {
 			cfg := moveConfig{centerAcross: centerAcross, attemptMatch: true}
 			s, w := moveSession(cfg, matchDisplays, window, 3)
 			for _, a := range actions {
-				if err := s.Perform(a); err != nil {
-					t.Fatal(err)
-				}
+				mustPerform(t, s, a)
 			}
 			first := mustPlacement(t, window, matchDisplays, "next-display")
 			if centerAcross {
@@ -33,9 +31,7 @@ func TestDisplayMatchTransferLastActionCenters(t *testing.T) {
 				t.Errorf("%v recorded last action %q; want %q", actions, last, actions[0])
 			}
 			before := w.frame
-			if err := s.Perform("previous-display"); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, "previous-display")
 			if want := centerOn(before, matchDisplays[1].Visible); w.frame != want {
 				t.Errorf("%v then previous-display = %+v; want centered %+v", actions, w.frame, want)
 			}
@@ -74,18 +70,10 @@ func TestIndexedMoveToCurrentDisplayKeepsHistory(t *testing.T) {
 func TestIndexedMoveToCurrentDisplayAdvancesShortcutCycle(t *testing.T) {
 	s, w := moveSession(moveConfig{}, matchDisplays, Rect{10, 10, 100, 100}, 3)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	shortcut := Shortcut{Key: "Left", Modifiers: []string{"Control"}, Actions: []string{"display-one", "display-two"}}
-	for range 2 {
-		if err := s.PerformShortcut(shortcut); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if want := mustPlacement(t, Rect{-400, 0, 500, 800}, matchDisplays, "display-two"); w.frame != want {
-		t.Fatalf("second press = %+v; want the cycle's display-two %+v", w.frame, want)
-	}
+	mustShortcut(t, s, shortcut, shortcut)
+	wantFrame(t, w, mustPlacement(t, Rect{-400, 0, 500, 800}, matchDisplays, "display-two"), "second press")
 }
 
 // A centered display move of a window larger than the destination on both axes
@@ -105,9 +93,7 @@ func TestDisplayMoveCenteredOversizeCountsAsMaximize(t *testing.T) {
 	} {
 		for _, action := range []string{"next-display", "display-two"} {
 			s, w := moveSession(tc.cfg, small, tc.window, 1)
-			if err := s.Perform(action); err != nil {
-				t.Fatal(err)
-			}
+			mustPerform(t, s, action)
 			if w.frame != small[1].Visible || s.states[0].lastAction != "maximize" {
 				t.Errorf("%s %s = %+v recorded %q; want %+v recorded maximize", tc.name, action, w.frame, s.states[0].lastAction, small[1].Visible)
 			}
@@ -117,9 +103,7 @@ func TestDisplayMoveCenteredOversizeCountsAsMaximize(t *testing.T) {
 	// Exceeding one axis only stays a display move.
 	s, _ := moveSession(moveConfig{centerAcross: true}, small, Rect{10, 10, 1000, 500}, 1)
 	defer s.Close()
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "next-display")
 	if last := s.states[0].lastAction; last != "next-display" {
 		t.Fatalf("one oversize axis recorded %q; want next-display", last)
 	}
@@ -134,17 +118,13 @@ func TestDisplayMoveMaximizeTakesMaximizeGaps(t *testing.T) {
 	want := Rect{610, 10, 1580, 880}
 	for _, action := range []string{"next-display", "display-two"} {
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: matchDisplays}
-		if err := performOneShotAction(action, settings, b.open, b.displays); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, performOneShotAction(action, settings, b.open, b.displays))
 		if got := b.states["w"].frame; got != want {
 			t.Errorf("one-shot %s = %+v; want gapped maximize %+v", action, got, want)
 		}
 		s, w := moveSession(moveConfig{}, matchDisplays, window, 1)
 		s.gapSize = settings.GapSize
-		if err := s.Perform(action); err != nil {
-			t.Fatal(err)
-		}
+		mustPerform(t, s, action)
 		if w.frame != want {
 			t.Errorf("listener %s = %+v; want gapped maximize %+v", action, w.frame, want)
 		}

@@ -88,9 +88,7 @@ func TestMoveCursorListenerWarpsToNewFrameCenter(t *testing.T) {
 	s, w := warpTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, false, rec, 1)
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
-	if want := (Rect{0, 0, 500, 800}); w.frame != want {
-		t.Fatalf("left-half frame = %+v; want %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
 	if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
 		t.Fatalf("warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 	}
@@ -139,9 +137,7 @@ func TestMoveCursorListenerRestoreWarpsToRestoredCenter(t *testing.T) {
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
 	performCursorAction(t, s, "restore")
-	if want := (Rect{100, 100, 300, 300}); w.frame != want {
-		t.Fatalf("restore frame = %+v; want %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{100, 100, 300, 300}, "restore")
 	if len(rec.calls) != 2 || rec.calls[1] != centerOf(Rect{100, 100, 300, 300}) {
 		t.Fatalf("warp calls = %v; want the restored frame's center as the second call", rec.calls)
 	}
@@ -154,9 +150,7 @@ func TestMoveCursorListenerRepeatedMaximizeRestoreWarps(t *testing.T) {
 	s.repeatedMaximizeRestoresPrevious = true
 	performCursorAction(t, s, "maximize")
 	performCursorAction(t, s, "maximize")
-	if want := (Rect{100, 100, 300, 300}); w.frame != want {
-		t.Fatalf("repeated maximize frame = %+v; want restored %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{100, 100, 300, 300}, "repeated maximize")
 	if len(rec.calls) != 2 || rec.calls[1] != centerOf(Rect{100, 100, 300, 300}) {
 		t.Fatalf("warp calls = %v; want the restored frame's center on the repeat", rec.calls)
 	}
@@ -167,9 +161,7 @@ func TestMoveCursorListenerMultiWindowDoesNotWarp(t *testing.T) {
 	s, _ := warpTestSession(cursorTwoDisplays, Rect{100, 100, 300, 300}, true, true, rec, 1)
 	defer s.Close()
 	s.activeAppArrangement = func(string, []string, float64, screenEdgeGaps) error { return nil }
-	if err := s.Perform("tile-active-app"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "tile-active-app")
 	if len(rec.calls) != 0 {
 		t.Fatalf("multi-window action warped the cursor: %v", rec.calls)
 	}
@@ -213,9 +205,7 @@ func TestMoveCursorAcrossDisplaysListener(t *testing.T) {
 		performCursorAction(t, s, "next-display")
 		rec.calls = nil
 		performCursorAction(t, s, "restore")
-		if want := (Rect{100, 100, 300, 300}); w.frame != want {
-			t.Fatalf("restore frame = %+v; want %+v", w.frame, want)
-		}
+		wantFrame(t, w, Rect{100, 100, 300, 300}, "restore")
 		if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
 			t.Fatalf("restore warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 		}

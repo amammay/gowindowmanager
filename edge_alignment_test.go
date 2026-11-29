@@ -189,9 +189,7 @@ func TestRealignSecondConstrainedWriteIsReported(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	first, second := Rect{600, 0, 400, 800}, Rect{600, 0, 350, 800}
 	a.script = []ffApply{{kind: ffConstrain, frame: first}, {kind: ffConstrain, frame: second}}
@@ -210,9 +208,7 @@ func TestRealignRefusedSecondWriteReportsFirstConstrainedError(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	first := Rect{600, 0, 400, 800}
 	a.script = ffConstrainRefusedRealign(first)

@@ -236,7 +236,7 @@ func TestDisplayMatchMoveReplaysOnTheDestination(t *testing.T) {
 func directionalResizeSession(t *testing.T, window Rect) (*actionSession, *fakeWindowState) {
 	t.Helper()
 	w := fakeState("w", window)
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w"}, displayList: matchDisplays}
+	b := windowBackend(w, 2, matchDisplays)
 	s := newFakeSession(b, false)
 	s.attemptMatchOnNextPrevDisplay = true
 	s.screensOrderedByX = screenOrderingYThenMinX
@@ -247,65 +247,42 @@ func directionalResizeSession(t *testing.T, window Rect) (*actionSession, *fakeW
 
 func TestDisplayMatchResizingMoveReplaysOnTheDestination(t *testing.T) {
 	s, w := directionalResizeSession(t, Rect{10, 10, 100, 100})
-	if err := s.Perform("move-left"); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{-400, 350, 500, 100}); w.frame != want {
-		t.Fatalf("move-left with resize = %+v; want %+v", w.frame, want)
-	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "move-left")
+	wantFrame(t, w, Rect{-400, 350, 500, 100}, "move-left with resize")
+	mustPerform(t, s, "next-display")
 	// The replay resizes to the first half of the destination as a fresh press would.
-	if want := (Rect{600, 400, 800, 100}); w.frame != want {
-		t.Fatalf("replayed move-left with resize = %+v; want %+v", w.frame, want)
-	}
+	wantFrame(t, w, Rect{600, 400, 800, 100}, "replayed move-left with resize")
 }
 
 func TestDisplayMatchSpecifiedReplaysWithConfiguredSize(t *testing.T) {
 	w := fakeState("w", Rect{10, 10, 100, 100})
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w"}, displayList: matchDisplays}
+	b := windowBackend(w, 2, matchDisplays)
 	s := newFakeSession(b, false)
 	s.attemptMatchOnNextPrevDisplay = true
 	s.screensOrderedByX = screenOrderingYThenMinX
 	s.specifiedWidth, s.specifiedHeight = 900, 700
 	defer s.Close()
-	if err := s.Perform("specified"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
-	if want := specifiedRect(matchDisplays[1].Visible, 900, 700); w.frame != want {
-		t.Fatalf("replayed specified = %+v; want the configured size centered on the destination %+v", w.frame, want)
-	}
+	mustPerform(t, s, "specified", "next-display")
+	wantFrame(t, w, specifiedRect(matchDisplays[1].Visible, 900, 700), "replayed specified")
 }
 
 func TestDisplayMatchFailedReplayLeavesHistoryUnchanged(t *testing.T) {
 	window := Rect{10, 10, 100, 100}
 	w := fakeState("w", window)
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: []string{"w", "w", "w"}, displayList: matchDisplays}
+	b := windowBackend(w, 3, matchDisplays)
 	s := newFakeSession(b, false)
 	s.attemptMatchOnNextPrevDisplay = true
 	s.screensOrderedByX = screenOrderingYThenMinX
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	before := w.frame
 	w.applyErr = errors.New("simulated apply failure")
 	if err := s.Perform("next-display"); err == nil {
 		t.Fatal("next-display succeeded; want apply error")
 	}
-	if w.frame != before {
-		t.Fatalf("failed replay moved window to %+v", w.frame)
-	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rect{600, 0, 800, 900}); w.frame != want {
-		t.Fatalf("after failed replay next-display = %+v; want left half of the next display %+v", w.frame, want)
-	}
+	wantFrame(t, w, before, "failed replay moved window to")
+	mustPerform(t, s, "next-display")
+	wantFrame(t, w, Rect{600, 0, 800, 900}, "after failed replay next-display")
 }
 
 func TestDisplayMatchSingleDisplayMatchesToday(t *testing.T) {
@@ -540,9 +517,7 @@ func TestDisplayMoveDefaultsUnchanged(t *testing.T) {
 	}
 	s, _ := moveSession(moveConfig{}, matchDisplays, ordinary, 1)
 	defer s.Close()
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "next-display")
 	if last := s.states[0].lastAction; last != "next-display" {
 		t.Fatalf("defaults recorded last action %q; want next-display", last)
 	}
@@ -577,23 +552,13 @@ func TestDisplayMoveCenterAcrossMaximizeChains(t *testing.T) {
 	cfg := moveConfig{centerAcross: true}
 	s, w := moveSession(cfg, matchDisplays, Rect{10, 10, 100, 100}, 3)
 	defer s.Close()
-	for _, a := range []string{"maximize", "next-display"} {
-		if err := s.Perform(a); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if w.frame != (Rect{600, 0, 1600, 900}) {
-		t.Fatalf("after maximize and next-display frame = %+v; want destination visible frame", w.frame)
-	}
+	mustPerform(t, s, "maximize", "next-display")
+	wantFrame(t, w, Rect{600, 0, 1600, 900}, "after maximize and next-display")
 	if last := s.states[0].lastAction; last != "maximize" {
 		t.Fatalf("recorded last action = %q; want maximize", last)
 	}
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{2200, 0, 1280, 720}) {
-		t.Fatalf("second next-display frame = %+v; want third display visible frame", w.frame)
-	}
+	mustPerform(t, s, "next-display")
+	wantFrame(t, w, Rect{2200, 0, 1280, 720}, "second next-display")
 	if last := s.states[0].lastAction; last != "maximize" {
 		t.Fatalf("recorded last action after second move = %q; want maximize", last)
 	}
@@ -675,27 +640,19 @@ func TestDisplayMoveCenterAcrossFailedApplyLeavesHistory(t *testing.T) {
 	cfg := moveConfig{centerAcross: true}
 	s, w := moveSession(cfg, matchDisplays, Rect{10, 10, 100, 100}, 4)
 	defer s.Close()
-	if err := s.Perform("maximize"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "maximize")
 	before := w.frame
 	w.applyErr = errors.New("simulated apply failure")
 	if err := s.Perform("next-display"); err == nil {
 		t.Fatal("next-display succeeded; want apply error")
 	}
-	if w.frame != before {
-		t.Fatalf("failed centered move changed window to %+v", w.frame)
-	}
+	wantFrame(t, w, before, "failed centered move changed window to")
 	if last := s.states[0].lastAction; last != "maximize" {
 		t.Fatalf("failed move recorded last action %q; want maximize", last)
 	}
 	w.applyErr = nil
-	if err := s.Perform("next-display"); err != nil {
-		t.Fatal(err)
-	}
-	if w.frame != (Rect{600, 0, 1600, 900}) {
-		t.Fatalf("retried next-display frame = %+v; want destination visible frame", w.frame)
-	}
+	mustPerform(t, s, "next-display")
+	wantFrame(t, w, Rect{600, 0, 1600, 900}, "retried next-display")
 }
 
 func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
@@ -704,29 +661,21 @@ func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
 	single := matchDisplays[:1]
 	s, w := moveSession(cfg, single, window, 2)
 	defer s.Close()
-	if err := s.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s, "left-half")
 	err := s.Perform("next-display")
 	if err == nil || !strings.Contains(err.Error(), "at least two displays") {
 		t.Fatalf("single-display next-display error = %v; want transfer error", err)
 	}
-	if w.frame != (Rect{-400, 0, 500, 800}) {
-		t.Fatalf("single-display frame changed to %+v", w.frame)
-	}
+	wantFrame(t, w, Rect{-400, 0, 500, 800}, "single-display frame changed to")
 
 	today, todayErrs := runMatchSteps(t, false, SubsequentNone, matchDisplays, window, []matchStep{{action: "left-half"}, {action: "display-one"}})
 	s2, w2 := moveSession(cfg, matchDisplays, window, 2)
 	defer s2.Close()
-	if err := s2.Perform("left-half"); err != nil {
-		t.Fatal(err)
-	}
+	mustPerform(t, s2, "left-half")
 	if err := s2.Perform("display-one"); err != nil || todayErrs[1] != nil {
 		t.Fatalf("same-display display-one errors: got %v, today %v", err, todayErrs[1])
 	}
-	if w2.frame != today[1] {
-		t.Fatalf("same-display display-one = %+v; want today's %+v", w2.frame, today[1])
-	}
+	wantFrame(t, w2, today[1], "same-display display-one")
 }
 
 func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
@@ -744,9 +693,7 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", tc.window)}, next: []string{"w"}, displayList: matchDisplays}
-			if err := performOneShotAction("next-display", tc.settings, b.open, b.displays); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, performOneShotAction("next-display", tc.settings, b.open, b.displays))
 			if got := b.states["w"].frame; got != tc.want {
 				t.Fatalf("one-shot next-display = %+v; want %+v", got, tc.want)
 			}
@@ -755,9 +702,7 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 	noAuto := DefaultSettings()
 	noAuto.AutoMaximize = false
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{-400, 0, 1000, 800})}, next: []string{"w"}, displayList: matchDisplays}
-	if err := performOneShotAction("next-display", noAuto, b.open, b.displays); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, performOneShotAction("next-display", noAuto, b.open, b.displays))
 	if got := b.states["w"].frame; got != (Rect{900, 50, 1000, 800}) {
 		t.Fatalf("one-shot maximized next-display with autoMaximize off = %+v; want centered", got)
 	}

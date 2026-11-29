@@ -274,9 +274,7 @@ func TestOpenURLTaskFrontmostUnavailable(t *testing.T) {
 
 func TestOpenURLTaskInvalidConfigWritesNothing(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.json")
-	if err := os.WriteFile(bad, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	var rec taskRecorder
 	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "--config", bad}, rec.deps(noFrontmost(t))); err == nil {
 		t.Fatal("invalid config must fail")

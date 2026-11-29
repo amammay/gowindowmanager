@@ -95,9 +95,7 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 
 func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
 	path := t.TempDir() + "/invalid.json"
-	if err := os.WriteFile(path, []byte(`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":["right"]}]}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":["right"]}]}`), 0600))
 	listens := 0
 	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		listens++
@@ -402,9 +400,7 @@ func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 	if _, err := file.WriteString(`{"version":9}`); err != nil {
 		t.Fatal(err)
 	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, file.Close())
 	started := false
 	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		started = true
@@ -423,9 +419,7 @@ func TestVersionedSettingsReachListenerSnapshot(t *testing.T) {
 	if _, err := file.WriteString(`{"version":1,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"subsequentExecutionMode":"resize"}`); err != nil {
 		t.Fatal(err)
 	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, file.Close())
 	started := false
 	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ *listenerReload, _ listenOptions, _ func(error)) error {
 		started = true
@@ -491,9 +485,7 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 	writeConfig := func(contents string) string {
 		t.Helper()
 		path := filepath.Join(t.TempDir(), "settings.json")
-		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.WriteFile(path, []byte(contents), 0o600))
 		return path
 	}
 
@@ -1054,9 +1046,7 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 		t.Fatalf("default listener reload=%+v err=%v", defaultReload, err)
 	}
 	path := t.TempDir() + "/config.json"
-	if err := os.WriteFile(path, []byte(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`), 0600))
 	var configReload *listenerReload
 	err = execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, _ listenerConfig, reload *listenerReload, _ listenOptions, _ func(error)) error {
 		configReload = reload
@@ -1151,9 +1141,7 @@ func TestShortcutPresetEncodeDecodeAndValidation(t *testing.T) {
 		}
 		if preset != shortcutPresetGo {
 			var encodedDoc map[string]json.RawMessage
-			if err := json.Unmarshal(encoded, &encodedDoc); err != nil {
-				t.Fatal(err)
-			}
+			noErr(t, json.Unmarshal(encoded, &encodedDoc))
 			if _, ok := encodedDoc["shortcuts"]; !ok {
 				t.Fatalf("%s encoding dropped resolved explicit shortcuts", preset)
 			}
@@ -1197,9 +1185,7 @@ func TestEncodedPresetKeepsResolvedBindingsWhenTagChanges(t *testing.T) {
 
 func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"spectacle"}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"spectacle"}`), 0600))
 	var applied SettingsSnapshot
 	var listenerErr error
 	var registered []Shortcut
@@ -1207,9 +1193,7 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 		if len(settings.Shortcuts) != 16 {
 			t.Fatalf("initial preset shortcuts=%d", len(settings.Shortcuts))
 		}
-		if err := os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"rectangle-recommended"}`), 0600); err != nil {
-			t.Fatal(err)
-		}
+		noErr(t, os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"rectangle-recommended"}`), 0600))
 		reload.apply = func(updated listenerConfig) { applied = updated }
 		signalChan := make(chan os.Signal, 1)
 		reload.signals = signalChan
@@ -1232,9 +1216,7 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 
 func TestInvalidShortcutPresetRejectedBeforeListenerStarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"unknown"}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	noErr(t, os.WriteFile(path, []byte(`{"version":1,"shortcutPreset":"unknown"}`), 0600))
 	started := false
 	err := execute([]string{"listen", "--config", path}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 		started = true
