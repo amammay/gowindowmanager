@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
 // Upstream Rectangle calculates in bottom-origin coordinates and flips the result,
 // so vertical rounding mirrors: a top offset is (leftover - round(leftover/2)).
@@ -15,8 +20,9 @@ func TestCenterOffsetYMirrorsBottomOriginRounding(t *testing.T) {
 		{800, 1049, -124}, // -249: round(-124.5) = -125, top = -249+125
 		{1055, 527.5, 263.5},
 	} {
-		if got := centerOffsetY(tc.span, tc.size); got != tc.want {
-			t.Errorf("centerOffsetY(%v, %v) = %v; want %v", tc.span, tc.size, got, tc.want)
+		{
+			got := centerOffsetY(tc.span, tc.size)
+			assert.Equalf(t, tc.want, got, "centerOffsetY(%v, %v) = %v; want %v", tc.span, tc.size, got, tc.want)
 		}
 	}
 }
@@ -37,9 +43,7 @@ func TestResizeOddStepHeightMovesTopByCeilAsUpstream(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := resizePlacementWithCurtain(w, bounds, tc.action, 25, 30, .25, .25, 0, true, false)
-			if got != tc.want {
-				t.Fatalf("%s = %+v; want %+v", tc.action, got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "%s = %+v; want %+v", tc.action, got, tc.want)
 		})
 	}
 }
@@ -48,19 +52,22 @@ func TestCenterBeyondBothAxesIsAMaximizeForGaps(t *testing.T) {
 	settings := gapSettings(10)
 	big := Rect{-50, -50, 1200, 900}
 	for _, action := range []string{"center", "center-prominently"} {
-		if got, want := runGapAction(t, settings, twoGapDisplays[:1], big, action), (Rect{10, 10, 980, 780}); got != want {
-			t.Errorf("%s of an oversized window = %+v; want the gapped maximize %+v", action, got, want)
+		{
+			got, want := runGapAction(t, settings, twoGapDisplays[:1], big, action), (Rect{10, 10, 980, 780})
+			assert.Equalf(t, want, got, "%s of an oversized window = %+v; want the gapped maximize %+v", action, got, want)
 		}
 	}
 	// One axis exceeded is not a maximize: no gaps.
 	wide := Rect{-50, 100, 1200, 300}
-	if got, want := runGapAction(t, settings, twoGapDisplays[:1], wide, "center"), (Rect{0, 250, 1000, 300}); got != want {
-		t.Errorf("center of a too-wide window = %+v; want %+v", got, want)
+	{
+		got, want := runGapAction(t, settings, twoGapDisplays[:1], wide, "center"), (Rect{0, 250, 1000, 300})
+		assert.Equalf(t, want, got, "center of a too-wide window = %+v; want %+v", got, want)
 	}
 	// With applyGapsToMaximize off the oversized window gets no gap.
 	settings.ApplyGapsToMaximize = false
-	if got, want := runGapAction(t, settings, twoGapDisplays[:1], big, "center"), (Rect{0, 0, 1000, 800}); got != want {
-		t.Errorf("center with maximize gaps off = %+v; want %+v", got, want)
+	{
+		got, want := runGapAction(t, settings, twoGapDisplays[:1], big, "center"), (Rect{0, 0, 1000, 800})
+		assert.Equalf(t, want, got, "center with maximize gaps off = %+v; want %+v", got, want)
 	}
 }
 
@@ -70,7 +77,8 @@ func TestCenterProminentlyOddLeftoverFlipsRounding(t *testing.T) {
 	// top edge sits at 801 - 376.25 - 300 = 124.75 from the top.
 	d := mustAction("center-prominently")
 	got := placeOn(Rect{0, 0, 400, 300}, Rect{0, 0, 1001, 801}, d)
-	if want := (Rect{301, 124.75, 400, 300}); got != want {
-		t.Fatalf("center-prominently = %+v; want %+v", got, want)
+	{
+		want := (Rect{301, 124.75, 400, 300})
+		require.Equalf(t, want, got, "center-prominently = %+v; want %+v", got, want)
 	}
 }

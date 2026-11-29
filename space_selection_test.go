@@ -1,8 +1,9 @@
 package main
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Helpers mirror upstream's test candidates: a window with an ID, a window with
@@ -301,9 +302,7 @@ func TestSelectCurrentSpaceWindows(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := selectCurrentSpaceWindows(tc.candidates, tc.visible, tc.tolerance)
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("selected %v; want %v", got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "selected %v; want %v", got, tc.want)
 		})
 	}
 }

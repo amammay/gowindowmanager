@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 // settleReadFake counts frame reads made after its write.
 type settleReadFake struct {
@@ -39,12 +43,12 @@ func TestPlacementWithoutCleanupReadsNoSettledFrame(t *testing.T) {
 	}
 	mustPerform(t, s, "left-half")
 	if w.appliedCount != 1 {
-		t.Fatalf("writes = %d; want 1", w.appliedCount)
+		require.FailNowf(t, "test failure", "writes = %d; want 1", w.appliedCount)
 	}
 	if w.readsAfter != 0 {
-		t.Fatalf("frame read %d times after the write; want 0", w.readsAfter)
+		require.FailNowf(t, "test failure", "frame read %d times after the write; want 0", w.readsAfter)
 	}
 	if len(s.states) != 1 || s.states[0].lastFrame != (Rect{0, 25, 600, 775}) {
-		t.Fatalf("recorded frame = %+v; want the written left half", s.states)
+		require.FailNowf(t, "test failure", "recorded frame = %+v; want the written left half", s.states)
 	}
 }

@@ -2,9 +2,10 @@ package main
 
 import (
 	"errors"
-	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // ffWindowState is the shared, scriptable model of one real window.
@@ -149,8 +150,9 @@ func ffSnapshot(s *actionSession) []historyState {
 
 func ffAssertStates(t *testing.T, s *actionSession, before []historyState) {
 	t.Helper()
-	if after := ffSnapshot(s); !reflect.DeepEqual(before, after) {
-		t.Fatalf("session state changed by failed call:\nbefore=%+v\nafter =%+v", before, after)
+	{
+		after := ffSnapshot(s)
+		require.Equalf(t, after, before, "session state changed by failed call:\nbefore=%+v\nafter =%+v", before, after)
 	}
 }
 
@@ -158,11 +160,11 @@ func ffAssertStates(t *testing.T, s *actionSession, before []historyState) {
 func ffAssertCloses(t *testing.T, b *ffBackend, want []int) {
 	t.Helper()
 	if len(b.handles) != len(want) {
-		t.Fatalf("opened %d handles, want %d", len(b.handles), len(want))
+		require.FailNowf(t, "test failure", "opened %d handles, want %d", len(b.handles), len(want))
 	}
 	for i, h := range b.handles {
 		if h.closes != want[i] {
-			t.Fatalf("handle %d (window %s) closed %d times, want %d", i, h.state.id, h.closes, want[i])
+			require.FailNowf(t, "test failure", "handle %d (window %s) closed %d times, want %d", i, h.state.id, h.closes, want[i])
 		}
 	}
 }
@@ -170,9 +172,7 @@ func ffAssertCloses(t *testing.T, b *ffBackend, want []int) {
 // ffRestoreUnavailable asserts the error a restore returns when nothing was tracked.
 func ffRestoreUnavailable(t *testing.T, err error) {
 	t.Helper()
-	if err == nil || !strings.Contains(err.Error(), "restore unavailable") {
-		t.Fatalf("restore err=%v, want restore unavailable", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "restore unavailable"), "restore err=%v, want restore unavailable", err)
 }
 
 type ffStep struct {
@@ -210,18 +210,20 @@ func ffRunScenario(t *testing.T, mode SubsequentExecutionMode, repeat bool, orig
 			frameBefore := w.frame
 			wantErrIs(t, s.Perform(st.action), errFFReject)
 			if w.frame != frameBefore {
-				t.Fatalf("%s: rejected write moved the window to %+v", st.action, w.frame)
+				require.FailNowf(t, "test failure", "%s: rejected write moved the window to %+v", st.action, w.frame)
 			}
 			ffAssertStates(t, s, before)
 			continue
 		}
-		if err := s.Perform(st.action); err != nil {
-			t.Fatalf("%s: %v", st.action, err)
+		{
+			err := s.Perform(st.action)
+			require.NoErrorf(t, err, "%s: %v", st.action, err)
 		}
 		frames = append(frames, w.frame)
 	}
-	if err := s.Perform("restore"); err != nil {
-		t.Fatalf("final restore: %v", err)
+	{
+		err := s.Perform("restore")
+		require.NoErrorf(t, err, "final restore: %v", err)
 	}
 	frames = append(frames, w.frame)
 	wantFrame(t, w, orig, "final restore")
@@ -231,7 +233,5 @@ func ffRunScenario(t *testing.T, mode SubsequentExecutionMode, repeat bool, orig
 
 func ffCompareFrames(t *testing.T, got, want []Rect) {
 	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("failed call changed later placements:\ngot =%+v\nwant=%+v", got, want)
-	}
+	require.Equalf(t, want, got, "failed call changed later placements:\ngot =%+v\nwant=%+v", got, want)
 }

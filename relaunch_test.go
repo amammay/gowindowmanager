@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // relaunchRecord is what a relaunch handler did.
@@ -68,10 +71,7 @@ func TestRelaunchRouteTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		got, note := relaunchRoute(c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig)
-		if got != c.want || (note != "") != c.note {
-			t.Errorf("route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v",
-				c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
-		}
+		assert.Falsef(t, got != c.want || (note != "") != c.note, "route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v", c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestRelaunchOpensMenuWhenSettingOn(t *testing.T) {
 	h, rec := newRelaunchHandler(true, true, filepath.Join(t.TempDir(), "settings.json"))
 	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || len(rec.logs) != 0 {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -89,8 +89,7 @@ func TestRelaunchShowsSettingsWindowWhenSettingOff(t *testing.T) {
 		withSettingsWindow(h, rec)
 		noErr(t, h.Handle())
 		if len(rec.window.shows) != 1 || rec.menus != 0 || len(rec.opened) != 0 || len(rec.logs) != 0 {
-			t.Fatalf("config %q: shows=%d menus=%d opened=%q logs=%q",
-				configPath, len(rec.window.shows), rec.menus, rec.opened, rec.logs)
+			require.FailNowf(t, "test failure", "config %q: shows=%d menus=%d opened=%q logs=%q", configPath, len(rec.window.shows), rec.menus, rec.opened, rec.logs)
 		}
 	}
 }
@@ -100,7 +99,7 @@ func TestRelaunchOpensMenuNotSettingsWindowWhenSettingOn(t *testing.T) {
 	withSettingsWindow(h, rec)
 	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.window.shows) != 0 || len(rec.opened) != 0 {
-		t.Fatalf("menus=%d shows=%d opened=%q", rec.menus, len(rec.window.shows), rec.opened)
+		require.FailNowf(t, "test failure", "menus=%d shows=%d opened=%q", rec.menus, len(rec.window.shows), rec.opened)
 	}
 }
 
@@ -112,7 +111,7 @@ func TestRelaunchFallsBackToConfigWhenSettingsWindowFails(t *testing.T) {
 	noErr(t, h.Handle())
 	if !slices.Equal(rec.opened, []string{configPath}) || rec.menus != 0 ||
 		!logsContain(rec.logs, "no window server") || !logsContain(rec.logs, "--config file opened") {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -122,7 +121,7 @@ func TestRelaunchFallsBackToMenuWhenSettingsWindowFailsWithoutConfig(t *testing.
 	rec.window.showErr = errors.New("no window server")
 	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no window server") {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -131,11 +130,9 @@ func TestRelaunchWithoutSettingsWindowOpensConfig(t *testing.T) {
 	h, rec := newRelaunchHandler(true, false, configPath)
 	noErr(t, h.Handle())
 	abs, err := filepath.Abs(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if rec.menus != 0 || !slices.Equal(rec.opened, []string{abs}) {
-		t.Fatalf("menus=%d opened=%q, want the config file %q", rec.menus, rec.opened, abs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q, want the config file %q", rec.menus, rec.opened, abs)
 	}
 }
 
@@ -143,7 +140,7 @@ func TestRelaunchWithoutConfigOpensMenuAndLogs(t *testing.T) {
 	h, rec := newRelaunchHandler(true, false, "")
 	noErr(t, h.Handle())
 	if rec.menus != 1 || len(rec.opened) != 0 || !logsContain(rec.logs, "no settings window or --config file") {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -151,7 +148,7 @@ func TestRelaunchWithoutMenuBarOpensNothingWhenMenuRequested(t *testing.T) {
 	h, rec := newRelaunchHandler(false, true, filepath.Join(t.TempDir(), "settings.json"))
 	noErr(t, h.Handle())
 	if rec.menus != 0 || len(rec.opened) != 0 || !logsContain(rec.logs, "no menu bar item to open") {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -159,7 +156,7 @@ func TestRelaunchWithoutMenuBarOpensConfigWhenSettingOff(t *testing.T) {
 	h, rec := newRelaunchHandler(false, false, filepath.Join(t.TempDir(), "settings.json"))
 	noErr(t, h.Handle())
 	if len(rec.opened) != 1 || rec.menus != 0 || !logsContain(rec.logs, "no settings window") {
-		t.Fatalf("menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
+		require.FailNowf(t, "test failure", "menus=%d opened=%q logs=%q", rec.menus, rec.opened, rec.logs)
 	}
 }
 
@@ -167,8 +164,9 @@ func TestRelaunchReturnsOpenError(t *testing.T) {
 	h, _ := newRelaunchHandler(false, false, filepath.Join(t.TempDir(), "settings.json"))
 	want := errors.New("no default application")
 	h.openFile = func(string) error { return want }
-	if err := h.Handle(); !errors.Is(err, want) {
-		t.Fatalf("err = %v, want the open error", err)
+	{
+		err := h.Handle()
+		require.ErrorIsf(t, err, want, "err = %v, want the open error", err)
 	}
 }
 
@@ -178,13 +176,13 @@ func TestPollRelaunchRunsRouteOnSignal(t *testing.T) {
 	signals <- os.Interrupt
 	noErr(t, pollRelaunch(signals, h))
 	if rec.menus != 1 {
-		t.Fatalf("menus = %d, want the route to run once", rec.menus)
+		require.FailNowf(t, "test failure", "menus = %d, want the route to run once", rec.menus)
 	}
 	if err := pollRelaunch(signals, h); err != nil || rec.menus != 1 {
-		t.Fatalf("an idle poll ran the route again: menus=%d err=%v", rec.menus, err)
+		require.FailNowf(t, "test failure", "an idle poll ran the route again: menus=%d err=%v", rec.menus, err)
 	}
 	if err := pollRelaunch(nil, h); err != nil || rec.menus != 1 {
-		t.Fatalf("a nil channel ran the route: menus=%d err=%v", rec.menus, err)
+		require.FailNowf(t, "test failure", "a nil channel ran the route: menus=%d err=%v", rec.menus, err)
 	}
 }
 
@@ -208,9 +206,7 @@ func recordSignals(t *testing.T) *[]int {
 func holdLock(t *testing.T, path, content string) {
 	t.Helper()
 	lock, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	t.Cleanup(func() { lock.Release() })
 	noErr(t, os.WriteFile(path, []byte(content), 0o600))
 }
@@ -223,10 +219,10 @@ func TestAskRunningListenerSignalsHeldHolder(t *testing.T) {
 	running := errors.New("already running")
 	noErr(t, askRunningListener(path, true, &out, running))
 	if !slices.Equal(*sent, []int{424242}) {
-		t.Fatalf("signalled %v, want [424242]", *sent)
+		require.FailNowf(t, "test failure", "signalled %v, want [424242]", *sent)
 	}
 	if want := "asked the running listener (pid 424242) to open its menu\n"; out.String() != want {
-		t.Fatalf("message = %q, want %q", out.String(), want)
+		require.FailNowf(t, "test failure", "message = %q, want %q", out.String(), want)
 	}
 }
 
@@ -237,7 +233,7 @@ func TestAskRunningListenerNamesSettingsWhenMenuOff(t *testing.T) {
 	var out bytes.Buffer
 	noErr(t, askRunningListener(path, false, &out, errors.New("already running")))
 	if want := "asked the running listener (pid 424242) to open its settings\n"; out.String() != want {
-		t.Fatalf("message = %q, want %q", out.String(), want)
+		require.FailNowf(t, "test failure", "message = %q, want %q", out.String(), want)
 	}
 }
 
@@ -245,18 +241,17 @@ func TestAskRunningListenerNeverSignalsWhenLockFree(t *testing.T) {
 	missing := lockPathIn(t)
 	released := lockPathIn(t)
 	first, err := acquireListenLock(released)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	first.Release()
 	for _, path := range []string{missing, released} {
 		sent := recordSignals(t)
 		running := errors.New("already running")
-		if err := askRunningListener(path, true, io.Discard, running); err != running {
-			t.Fatalf("%s: err = %v, want the original error", path, err)
+		{
+			err := askRunningListener(path, true, io.Discard, running)
+			require.Truef(t, (err) == (running), "%s: err = %v, want the original error", path, err)
 		}
 		if len(*sent) != 0 {
-			t.Fatalf("%s: signalled %v while the lock was free", path, *sent)
+			require.FailNowf(t, "test failure", "%s: signalled %v while the lock was free", path, *sent)
 		}
 	}
 }
@@ -266,11 +261,12 @@ func TestAskRunningListenerNeverSignalsUnreadablePID(t *testing.T) {
 	holdLock(t, path, "not a pid\n")
 	sent := recordSignals(t)
 	running := errors.New("already running")
-	if err := askRunningListener(path, true, io.Discard, running); err != running {
-		t.Fatalf("err = %v, want the original error", err)
+	{
+		err := askRunningListener(path, true, io.Discard, running)
+		require.Truef(t, (err) == (running), "err = %v, want the original error", err)
 	}
 	if len(*sent) != 0 {
-		t.Fatalf("signalled %v with an unreadable PID", *sent)
+		require.FailNowf(t, "test failure", "signalled %v with an unreadable PID", *sent)
 	}
 }
 
@@ -279,11 +275,12 @@ func TestAskRunningListenerNeverSignalsItself(t *testing.T) {
 	holdLock(t, path, strconv.Itoa(os.Getpid())+"\n")
 	sent := recordSignals(t)
 	running := errors.New("already running")
-	if err := askRunningListener(path, true, io.Discard, running); err != running {
-		t.Fatalf("err = %v, want the original error", err)
+	{
+		err := askRunningListener(path, true, io.Discard, running)
+		require.Truef(t, (err) == (running), "err = %v, want the original error", err)
 	}
 	if len(*sent) != 0 {
-		t.Fatalf("signalled its own PID: %v", *sent)
+		require.FailNowf(t, "test failure", "signalled its own PID: %v", *sent)
 	}
 }
 
@@ -295,16 +292,12 @@ func TestAskRunningListenerWrapsFailedSignal(t *testing.T) {
 	t.Cleanup(func() { signalListener = saved })
 	running := errors.New("already running")
 	err := askRunningListener(path, true, io.Discard, running)
-	if !errors.Is(err, running) {
-		t.Fatalf("err = %v, want it to wrap the original error", err)
-	}
+	require.ErrorIsf(t, err, running, "err = %v, want it to wrap the original error", err)
 }
 
 func TestListenLockHolderMissingFileIsNotHeld(t *testing.T) {
 	pid, held, err := listenLockHolder(lockPathIn(t))
-	if err != nil || held || pid != 0 {
-		t.Fatalf("pid=%d held=%v err=%v", pid, held, err)
-	}
+	require.Falsef(t, err != nil || held || pid != 0, "pid=%d held=%v err=%v", pid, held, err)
 }
 
 func TestExecuteSecondLaunchAsksHolder(t *testing.T) {
@@ -325,13 +318,9 @@ func TestExecuteSecondLaunchAsksHolder(t *testing.T) {
 		listened = true
 		return nil
 	})
-	if err != nil {
-		t.Fatalf("execute error = %v, want success", err)
-	}
-	if listened {
-		t.Fatal("second launch started a listener")
-	}
+	require.NoErrorf(t, err, "execute error = %v, want success", err)
+	require.False(t, listened, "second launch started a listener")
 	if !slices.Equal(*sent, []int{424242}) || out.String() != "asked the running listener (pid 424242) to open its menu\n" {
-		t.Fatalf("signalled %v, message %q", *sent, out.String())
+		require.FailNowf(t, "test failure", "signalled %v, message %q", *sent, out.String())
 	}
 }

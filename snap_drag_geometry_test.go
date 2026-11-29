@@ -3,6 +3,8 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestWindowDragGeometrySelectsSource(t *testing.T) {
@@ -14,51 +16,38 @@ func TestWindowDragGeometrySelectsSource(t *testing.T) {
 
 	t.Run("server frames when both valid", func(t *testing.T) {
 		g, ok := newWindowDragGeometry(&initial, &initialServer, &server, axFrame)
-		if !ok || g.currentFrame != server || *g.initialFrame != initialServer {
-			t.Fatalf("got %+v ok=%v, want server frames", g, ok)
-		}
-		if !g.isMoving() {
-			t.Fatalf("server move not seen as moving")
-		}
+		require.Falsef(t, !ok || g.currentFrame != server || *g.initialFrame != initialServer, "got %+v ok=%v, want server frames", g, ok)
+		require.Truef(t, g.isMoving(), "server move not seen as moving")
 	})
 	t.Run("AX when the server frame is missing", func(t *testing.T) {
 		g, ok := newWindowDragGeometry(&initial, &initialServer, nil, axFrame)
-		if !ok || g.currentFrame != ax || *g.initialFrame != initial {
-			t.Fatalf("got %+v ok=%v, want AX frames", g, ok)
-		}
+		require.Falsef(t, !ok || g.currentFrame != ax || *g.initialFrame != initial, "got %+v ok=%v, want AX frames", g, ok)
 	})
 	t.Run("AX when the server frame is empty", func(t *testing.T) {
 		empty := Rect{X: 200, Y: 150}
 		g, ok := newWindowDragGeometry(&initial, &initialServer, &empty, axFrame)
-		if !ok || g.currentFrame != ax {
-			t.Fatalf("got %+v ok=%v, want AX frames", g, ok)
-		}
+		require.Falsef(t, !ok || g.currentFrame != ax, "got %+v ok=%v, want AX frames", g, ok)
 	})
 	t.Run("AX empty frame is still accepted", func(t *testing.T) {
 		zero := Rect{X: 5, Y: 5}
 		g, ok := newWindowDragGeometry(&initial, nil, nil, func() (Rect, bool) { return zero, true })
-		if !ok || g.currentFrame != zero {
-			t.Fatalf("got %+v ok=%v, want the AX frame", g, ok)
-		}
+		require.Falsef(t, !ok || g.currentFrame != zero, "got %+v ok=%v, want the AX frame", g, ok)
 	})
 	t.Run("no frame at all", func(t *testing.T) {
-		if _, ok := newWindowDragGeometry(&initial, nil, nil, func() (Rect, bool) { return Rect{}, false }); ok {
-			t.Fatalf("geometry built without any frame")
+		{
+			_, ok := newWindowDragGeometry(&initial, nil, nil, func() (Rect, bool) { return Rect{}, false })
+			require.Falsef(t, ok, "geometry built without any frame")
 		}
 	})
 	t.Run("server initial frame is used even when the AX initial is nil", func(t *testing.T) {
 		g, ok := newWindowDragGeometry(nil, &initialServer, &server, axFrame)
-		if !ok || *g.initialFrame != initialServer {
-			t.Fatalf("got %+v ok=%v, want the server initial frame", g, ok)
-		}
+		require.Falsef(t, !ok || *g.initialFrame != initialServer, "got %+v ok=%v, want the server initial frame", g, ok)
 	})
 	t.Run("AX without an initial frame is never moving or restored", func(t *testing.T) {
 		g, ok := newWindowDragGeometry(nil, nil, nil, func() (Rect, bool) { return server, true })
-		if !ok {
-			t.Fatalf("no geometry")
-		}
+		require.Truef(t, ok, "no geometry")
 		if !g.isResizing() || g.isMoving() || g.movedWithoutResizing() {
-			t.Fatalf("nil initial: resizing=%v moving=%v moved=%v", g.isResizing(), g.isMoving(), g.movedWithoutResizing())
+			require.FailNowf(t, "test failure", "nil initial: resizing=%v moving=%v moved=%v", g.isResizing(), g.isMoving(), g.movedWithoutResizing())
 		}
 	})
 }
@@ -67,9 +56,7 @@ func TestWindowDragGeometryClassification(t *testing.T) {
 	initial := Rect{X: 100, Y: 100, Width: 400, Height: 300}
 	geo := func(cur Rect) windowDragGeometry {
 		g, ok := newWindowDragGeometry(&initial, nil, nil, func() (Rect, bool) { return cur, true })
-		if !ok {
-			t.Fatalf("no geometry for %v", cur)
-		}
+		require.Truef(t, ok, "no geometry for %v", cur)
 		return g
 	}
 	tests := []struct {
@@ -87,8 +74,7 @@ func TestWindowDragGeometryClassification(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			g := geo(tt.cur)
 			if g.isResizing() != tt.resizing || g.isMoving() != tt.moving || g.movedWithoutResizing() != tt.movedNoRsz {
-				t.Fatalf("resizing=%v moving=%v moved=%v, want %v %v %v",
-					g.isResizing(), g.isMoving(), g.movedWithoutResizing(), tt.resizing, tt.moving, tt.movedNoRsz)
+				require.FailNowf(t, "test failure", "resizing=%v moving=%v moved=%v, want %v %v %v", g.isResizing(), g.isMoving(), g.movedWithoutResizing(), tt.resizing, tt.moving, tt.movedNoRsz)
 			}
 		})
 	}
@@ -110,8 +96,9 @@ func TestNumSharedEdges(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := numSharedEdges(base, tt.b); got != tt.want {
-				t.Fatalf("numSharedEdges = %d, want %d", got, tt.want)
+			{
+				got := numSharedEdges(base, tt.b)
+				require.Equalf(t, tt.want, got, "numSharedEdges = %d, want %d", got, tt.want)
 			}
 		})
 	}
@@ -136,8 +123,9 @@ func TestReleasedMovement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := releasedMovement(tt.initialAX, tt.initialServer, tt.ax, tt.server); got != tt.want {
-				t.Fatalf("releasedMovement = %v, want %v", got, tt.want)
+			{
+				got := releasedMovement(tt.initialAX, tt.initialServer, tt.ax, tt.server)
+				require.Equalf(t, tt.want, got, "releasedMovement = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -148,17 +136,17 @@ func TestDragRestorePlacement(t *testing.T) {
 		initial := Rect{X: 100, Y: 100, Width: 400, Height: 300}
 		current := Rect{X: 200, Y: 150, Width: 400, Height: 300}
 		got := dragReferenceCursor(current, &initial, &snapPoint{X: 150, Y: 110}, snapPoint{X: -1, Y: -1})
-		if got != (snapPoint{X: 250, Y: 160}) {
-			t.Fatalf("reference cursor = %v, want 250,160", got)
-		}
+		require.Equalf(t, snapPoint{X: 250, Y: 160}, got, "reference cursor = %v, want 250,160", got)
 	})
 	t.Run("reference cursor falls back without both references", func(t *testing.T) {
 		fallback := snapPoint{X: 9, Y: 8}
-		if got := dragReferenceCursor(Rect{}, nil, &snapPoint{}, fallback); got != fallback {
-			t.Fatalf("reference cursor = %v, want fallback", got)
+		{
+			got := dragReferenceCursor(Rect{}, nil, &snapPoint{}, fallback)
+			require.Equalf(t, fallback, got, "reference cursor = %v, want fallback", got)
 		}
-		if got := dragReferenceCursor(Rect{}, &Rect{}, nil, fallback); got != fallback {
-			t.Fatalf("reference cursor = %v, want fallback", got)
+		{
+			got := dragReferenceCursor(Rect{}, &Rect{}, nil, fallback)
+			require.Equalf(t, fallback, got, "reference cursor = %v, want fallback", got)
 		}
 	})
 
@@ -178,9 +166,7 @@ func TestDragRestorePlacement(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := dragRestoreFrame(current, size, tt.cursor)
-			if got.X != tt.wantX || got.Y != 50 || got.Width != 600 || got.Height != 300 {
-				t.Fatalf("frame = %+v, want x=%v with size 600x300", got, tt.wantX)
-			}
+			require.Falsef(t, got.X != tt.wantX || got.Y != 50 || got.Width != 600 || got.Height != 300, "frame = %+v, want x=%v with size 600x300", got, tt.wantX)
 		})
 	}
 }

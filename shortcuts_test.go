@@ -4,55 +4,43 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDefaultShortcutsMatchExistingBindings(t *testing.T) {
 	s, err := validateShortcuts(defaultShortcuts())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	want := []string{"left-half", "right-half", "maximize"}
 	for i := range want {
 		if s[i].Action != want[i] || strings.Join(s[i].Modifiers, "+") != "Control+Option" {
-			t.Fatalf("shortcut %d = %#v", i, s[i])
+			require.FailNowf(t, "test failure", "shortcut %d = %#v", i, s[i])
 		}
 	}
 }
 
 func TestDecodeAndNormalizeShortcutConfig(t *testing.T) {
 	s, err := decodeShortcuts(strings.NewReader(`{"shortcuts":[{"key":"enter","modifiers":["cmd","Shift"],"action":"left"}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(s) != 1 || s[0].Key != "Return" || s[0].Action != "left-half" || strings.Join(s[0].Modifiers, "+") != "Shift+Command" {
-		t.Fatalf("got %#v", s)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, len(s) != 1 || s[0].Key != "Return" || s[0].Action != "left-half" || strings.Join(s[0].Modifiers, "+") != "Shift+Command", "got %#v", s)
 	keys, mods := carbonShortcutValues(s)
-	if keys[0] != 0x24 || mods[0] != (1<<8|1<<9) {
-		t.Fatalf("Carbon values: %v %v", keys, mods)
-	}
+	require.Falsef(t, keys[0] != 0x24 || mods[0] != (1<<8|1<<9), "Carbon values: %v %v", keys, mods)
 }
 
 func TestVersionedShortcutActionGroups(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":[" left ","RIGHT"]}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	shortcut := got.Shortcuts[0]
-	if shortcut.Action != "" || strings.Join(shortcut.Actions, ",") != "left-half,right-half" {
-		t.Fatalf("normalized action group = %+v", shortcut)
-	}
-	if got := shortcutActionList(shortcut); strings.Join(got, ",") != "left-half,right-half" {
-		t.Fatalf("shortcut action list = %v", got)
+	require.Falsef(t, shortcut.Action != "" || strings.Join(shortcut.Actions, ",") != "left-half,right-half", "normalized action group = %+v", shortcut)
+	{
+		got := shortcutActionList(shortcut)
+		require.Truef(t, (strings.Join(got, ",")) == ("left-half,right-half"), "shortcut action list = %v", got)
 	}
 	encoded, err := EncodeSettings(got)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
-	if err != nil || strings.Join(decoded.Shortcuts[0].Actions, ",") != "left-half,right-half" {
-		t.Fatalf("action group round trip = %+v, err=%v", decoded.Shortcuts, err)
-	}
+	require.Falsef(t, err != nil || strings.Join(decoded.Shortcuts[0].Actions, ",") != "left-half,right-half", "action group round trip = %+v, err=%v", decoded.Shortcuts, err)
 
 	for _, input := range []string{
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"]}]}`,
@@ -67,22 +55,26 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","left-half"]}]}`,
 		`{"version":1,"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","unknown"]}]}`,
 	} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
-			t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			assert.Errorf(t, err, "DecodeSettings(%s) unexpectedly succeeded", input)
 		}
 	}
 	legacy := `{"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","right"]}]}`
-	if _, err := DecodeSettings(strings.NewReader(legacy)); err == nil || !strings.Contains(err.Error(), "versioned settings") {
-		t.Fatalf("legacy action group error = %v; want versioned-settings error", err)
+	{
+		_, err := DecodeSettings(strings.NewReader(legacy))
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "versioned settings"), "legacy action group error = %v; want versioned-settings error", err)
 	}
-	if _, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`)); err == nil {
-		t.Fatal("legacy config accepted an actions field")
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left","actions":null}]}`))
+		require.Error(t, err, "legacy config accepted an actions field")
 	}
-	if _, err := validateShortcuts([]Shortcut{
-		{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}},
-		{Key: "a", Modifiers: []string{"cmd"}, Actions: []string{"center-half", "maximize"}},
-	}); err == nil {
-		t.Fatal("two action groups with the same chord were accepted")
+	{
+		_, err := validateShortcuts([]Shortcut{
+			{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}},
+			{Key: "a", Modifiers: []string{"cmd"}, Actions: []string{"center-half", "maximize"}},
+		})
+		require.Error(t, err, "two action groups with the same chord were accepted")
 	}
 }
 
@@ -95,28 +87,28 @@ func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 	} {
 		t.Run(n, func(t *testing.T) {
 			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(n), Modifiers: []string{"Command"}, Action: "left-half"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if got[0].Key != n {
-				t.Fatalf("canonical key = %q; want %q", got[0].Key, n)
+				require.FailNowf(t, "test failure", "canonical key = %q; want %q", got[0].Key, n)
 			}
 			keys, _ := carbonShortcutValues(got)
 			if keys[0] != wantCode {
-				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
+				require.FailNowf(t, "test failure", "Carbon key code = %#x; want %#x", keys[0], wantCode)
 			}
 		})
 	}
 	for _, key := range []string{"F0", "F21"} {
-		if _, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: []string{"Command"}, Action: "left-half"}}); err == nil {
-			t.Errorf("unsupported key %q was accepted", key)
+		{
+			_, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: []string{"Command"}, Action: "left-half"}})
+			assert.Errorf(t, err, "unsupported key %q was accepted", key)
 		}
 	}
-	if _, err := validateShortcuts([]Shortcut{
-		{Key: " F12 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
-		{Key: "f12", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
-	}); err == nil {
-		t.Error("duplicate function key shortcut with normalized names was accepted")
+	{
+		_, err := validateShortcuts([]Shortcut{
+			{Key: " F12 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
+			{Key: "f12", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
+		})
+		assert.Error(t, err, "duplicate function key shortcut with normalized names was accepted")
 	}
 }
 
@@ -137,15 +129,13 @@ func TestANSIAndKeypadShortcutVocabulary(t *testing.T) {
 	for name, wantCode := range wantCodes {
 		t.Run(name, func(t *testing.T) {
 			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(name), Modifiers: []string{"Command"}, Action: "left-half"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if got[0].Key != name {
-				t.Fatalf("canonical key = %q; want %q", got[0].Key, name)
+				require.FailNowf(t, "test failure", "canonical key = %q; want %q", got[0].Key, name)
 			}
 			keys, _ := carbonShortcutValues(got)
 			if keys[0] != wantCode {
-				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
+				require.FailNowf(t, "test failure", "Carbon key code = %#x; want %#x", keys[0], wantCode)
 			}
 		})
 	}
@@ -155,19 +145,18 @@ func TestANSIAndKeypadShortcutVocabulary(t *testing.T) {
 		{Key: "1", Modifiers: []string{"Command"}, Action: "left-half"},
 		{Key: "Keypad1", Modifiers: []string{"Command"}, Action: "right-half"},
 	})
-	if err != nil {
-		t.Fatalf("top-row and keypad digits should be distinct: %v", err)
-	}
+	require.NoErrorf(t, err, "top-row and keypad digits should be distinct: %v", err)
 	keys, _ := carbonShortcutValues(got)
 	if keys[0] != 0x12 || keys[1] != 0x53 {
-		t.Fatalf("top-row/keypad codes = %#x/%#x", keys[0], keys[1])
+		require.FailNowf(t, "test failure", "top-row/keypad codes = %#x/%#x", keys[0], keys[1])
 	}
 
-	if _, err := validateShortcuts([]Shortcut{
-		{Key: " keypad1 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
-		{Key: "Keypad1", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
-	}); err == nil {
-		t.Fatal("duplicate keypad shortcut with normalized names was accepted")
+	{
+		_, err := validateShortcuts([]Shortcut{
+			{Key: " keypad1 ", Modifiers: []string{"cmd", "shift"}, Action: "left-half"},
+			{Key: "Keypad1", Modifiers: []string{"Shift", "Command"}, Action: "right-half"},
+		})
+		require.Error(t, err, "duplicate keypad shortcut with normalized names was accepted")
 	}
 }
 
@@ -183,8 +172,9 @@ func TestShortcutConfigRejectsInvalidAndDuplicateBindings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := decodeShortcuts(strings.NewReader(tt.json)); err == nil {
-				t.Fatal("expected validation error")
+			{
+				_, err := decodeShortcuts(strings.NewReader(tt.json))
+				require.Error(t, err, "expected validation error")
 			}
 		})
 	}
@@ -193,11 +183,10 @@ func TestShortcutConfigRejectsInvalidAndDuplicateBindings(t *testing.T) {
 func TestMultiWindowActionCannotJoinHistoryActionCycle(t *testing.T) {
 	for _, action := range []string{"tile-active-app", "cascade-active-app"} {
 		_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}})
-		if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
-			t.Fatalf("expected %s cycle rejection, got %v", action, err)
-		}
-		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}}); err != nil {
-			t.Fatalf("single %s action rejected: %v", action, err)
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle"), "expected %s cycle rejection, got %v", action, err)
+		{
+			_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}})
+			require.NoErrorf(t, err, "single %s action rejected: %v", action, err)
 		}
 	}
 }

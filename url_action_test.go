@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseActionURLValid(t *testing.T) {
@@ -31,9 +33,7 @@ func TestParseActionURLValid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseActionURL(tc.raw)
-			if err != nil || got != tc.want {
-				t.Fatalf("ParseActionURL(%q) = %q, %v; want %q", tc.raw, got, err, tc.want)
-			}
+			require.Falsef(t, err != nil || got != tc.want, "ParseActionURL(%q) = %q, %v; want %q", tc.raw, got, err, tc.want)
 		})
 	}
 }
@@ -42,9 +42,7 @@ func TestParseActionURLEveryCatalogueAction(t *testing.T) {
 	for _, def := range ActionList() {
 		raw := "rectangle://execute-action?name=" + def.Name
 		got, err := ParseActionURL(raw)
-		if err != nil || got != def.Name {
-			t.Fatalf("ParseActionURL(%q) = %q, %v; want %q", raw, got, err, def.Name)
-		}
+		require.Falsef(t, err != nil || got != def.Name, "ParseActionURL(%q) = %q, %v; want %q", raw, got, err, def.Name)
 	}
 }
 
@@ -84,54 +82,46 @@ func TestParseActionURLInvalid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseActionURL(tc.raw)
-			if err == nil {
-				t.Fatalf("ParseActionURL(%q) = %q; expected error", tc.raw, got)
-			}
-			if got != "" {
-				t.Fatalf("ParseActionURL(%q) returned action %q with error", tc.raw, got)
-			}
-			if tc.wantSubstring != "" && !strings.Contains(err.Error(), tc.wantSubstring) {
-				t.Fatalf("ParseActionURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
-			}
+			require.Errorf(t, err, "ParseActionURL(%q) = %q; expected error", tc.raw, got)
+			require.Equalf(t, string(""), got, "ParseActionURL(%q) returned action %q with error", tc.raw, got)
+			require.Falsef(t, tc.wantSubstring != "" && !strings.Contains(err.Error(), tc.wantSubstring), "ParseActionURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
 		})
 	}
 }
 
 func TestParseActionURLRejectsOverlongInput(t *testing.T) {
 	raw := "rectangle://execute-action?name=left-half&pad=" + strings.Repeat("a", maxActionURLBytes)
-	if _, err := ParseActionURL(raw); err == nil {
-		t.Fatal("overlong URL must be rejected")
+	{
+		_, err := ParseActionURL(raw)
+		require.Error(t, err, "overlong URL must be rejected")
 	}
 	atLimit := "rectangle://execute-action?name=left-half&pad=" + strings.Repeat("a", maxActionURLBytes-len("rectangle://execute-action?name=left-half&pad="))
-	if len(atLimit) != maxActionURLBytes {
-		t.Fatalf("test setup: length %d", len(atLimit))
-	}
-	if got, err := ParseActionURL(atLimit); err != nil || got != "left-half" {
-		t.Fatalf("URL at the limit: got %q, %v", got, err)
+	require.Lenf(t, atLimit, maxActionURLBytes, "test setup: length %d", len(atLimit))
+	{
+		got, err := ParseActionURL(atLimit)
+		require.Falsef(t, err != nil || got != "left-half", "URL at the limit: got %q, %v", got, err)
 	}
 }
 
 func TestParseActionURLRestoreMatchesOneShot(t *testing.T) {
 	got, err := ParseActionURL("rectangle://execute-action?name=restore")
-	if err != nil || got != "restore" {
-		t.Fatalf("got %q, %v", got, err)
+	require.Falsef(t, err != nil || got != "restore", "got %q, %v", got, err)
+	noOpen := func() (historyWindow, error) { require.FailNow(t, "restore must not open a window"); return nil, nil }
+	noDisplays := func() ([]Display, int, error) {
+		require.FailNow(t, "restore must not read displays")
+		return nil, 0, nil
 	}
-	noOpen := func() (historyWindow, error) { t.Fatal("restore must not open a window"); return nil, nil }
-	noDisplays := func() ([]Display, int, error) { t.Fatal("restore must not read displays"); return nil, 0, nil }
-	if err := performOneShotAction(got, DefaultSettings(), noOpen, noDisplays); err == nil || !strings.Contains(err.Error(), "running listener session") {
-		t.Fatalf("restore via URL: got %v", err)
+	{
+		err := performOneShotAction(got, DefaultSettings(), noOpen, noDisplays)
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "running listener session"), "restore via URL: got %v", err)
 	}
 }
 
 func TestOpenURLCommandParsing(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{openURLCommand, "rectangle://execute-action?name=left-half"})
-	if err != nil || help || cmd != openURLCommand || path != "" {
-		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
-	}
+	require.Falsef(t, err != nil || help || cmd != openURLCommand || path != "", "got %q %q %v %v", cmd, path, help, err)
 	cmd, path, help, err = parseCommand([]string{openURLCommand, "rectangle://execute-action?name=left-half", "--config", "f.json"})
-	if err != nil || help || cmd != openURLCommand || path != "f.json" {
-		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
-	}
+	require.Falsef(t, err != nil || help || cmd != openURLCommand || path != "f.json", "got %q %q %v %v", cmd, path, help, err)
 	for _, args := range [][]string{
 		{openURLCommand},
 		{openURLCommand, ""},
@@ -141,15 +131,15 @@ func TestOpenURLCommandParsing(t *testing.T) {
 		{openURLCommand, "rectangle://execute-action?name=left-half", "--config", ""},
 		{openURLCommand, "rectangle://execute-action?name=left-half", "--stdin", "x"},
 	} {
-		if _, _, _, err := parseCommand(args); err == nil {
-			t.Fatalf("expected %v to be rejected", args)
+		{
+			_, _, _, err := parseCommand(args)
+			require.Errorf(t, err, "expected %v to be rejected", args)
 		}
 	}
-	if IsAction(openURLCommand) {
-		t.Fatal("open-url must not be an action name")
-	}
-	if _, ok := LookupAction(openURLCommand); ok {
-		t.Fatal("open-url must not resolve as an action")
+	require.False(t, IsAction(openURLCommand), "open-url must not be an action name")
+	{
+		_, ok := LookupAction(openURLCommand)
+		require.False(t, ok, "open-url must not resolve as an action")
 	}
 }
 
@@ -168,14 +158,10 @@ func TestExistingCommandsUnchangedByOpenURL(t *testing.T) {
 	for _, tc := range cases {
 		cmd, path, help, err := parseCommand(tc.args)
 		if tc.wantError {
-			if err == nil {
-				t.Fatalf("%v: expected error", tc.args)
-			}
+			require.Errorf(t, err, "%v: expected error", tc.args)
 			continue
 		}
-		if err != nil || help != tc.help || cmd != tc.cmd || path != tc.path {
-			t.Fatalf("%v: got %q %q %v %v", tc.args, cmd, path, help, err)
-		}
+		require.Falsef(t, err != nil || help != tc.help || cmd != tc.cmd || path != tc.path, "%v: got %q %q %v %v", tc.args, cmd, path, help, err)
 	}
 }
 
@@ -190,16 +176,10 @@ func TestOpenURLDispatchesCanonicalActionWithSettings(t *testing.T) {
 			return nil
 		}
 		noErr(t, execute([]string{openURLCommand, url}, io.Discard, io.Discard, fake, noListenFunc(t)))
-		if !reflect.DeepEqual(calls, []string{"maximize"}) {
-			t.Fatalf("dispatched %v; want [maximize]", calls)
-		}
+		require.Equalf(t, []string{"maximize"}, calls, "dispatched %v; want [maximize]", calls)
 		want, err := loadListenerConfig("")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(got[0], want) {
-			t.Fatal("settings differ from the default one-shot settings")
-		}
+		require.NoError(t, err)
+		require.Equal(t, want, got[0], "settings differ from the default one-shot settings")
 	})
 	t.Run("with config uses loaded settings", func(t *testing.T) {
 		path := writeOpenURLSettings(t, []string{"com.example.Skipped"})
@@ -211,15 +191,11 @@ func TestOpenURLDispatchesCanonicalActionWithSettings(t *testing.T) {
 			return nil
 		}
 		noErr(t, execute([]string{openURLCommand, url, "--config", path}, io.Discard, io.Discard, fake, noListenFunc(t)))
-		if !reflect.DeepEqual(calls, []string{"maximize"}) {
-			t.Fatalf("dispatched %v; want [maximize]", calls)
-		}
+		require.Equalf(t, []string{"maximize"}, calls, "dispatched %v; want [maximize]", calls)
 		want, err := loadListenerConfig(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if !reflect.DeepEqual(got[0], want) || !reflect.DeepEqual(got[0].DisabledApps, []string{"com.example.Skipped"}) {
-			t.Fatalf("settings %+v do not match the config file", got[0])
+			require.FailNowf(t, "test failure", "settings %+v do not match the config file", got[0])
 		}
 	})
 }
@@ -236,11 +212,12 @@ func TestOpenURLInvalidNeverDispatches(t *testing.T) {
 	}
 	for _, args := range cases {
 		fake := func(action string, _ SettingsSnapshot) error {
-			t.Fatalf("%v: must not dispatch %q", args, action)
+			require.FailNowf(t, "test failure", "%v: must not dispatch %q", args, action)
 			return nil
 		}
-		if err := execute(args, io.Discard, io.Discard, fake, noListenFunc(t)); err == nil {
-			t.Fatalf("%v: expected an error", args)
+		{
+			err := execute(args, io.Discard, io.Discard, fake, noListenFunc(t))
+			require.Errorf(t, err, "%v: expected an error", args)
 		}
 	}
 }
@@ -249,17 +226,18 @@ func TestOpenURLConfigLoadFailureNeverDispatches(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	fake := func(action string, _ SettingsSnapshot) error {
-		t.Fatalf("config failure must not dispatch %q", action)
+		require.FailNowf(t, "test failure", "config failure must not dispatch %q", action)
 		return nil
 	}
-	if err := execute([]string{openURLCommand, "rectangle://execute-action?name=left-half", "--config", bad}, io.Discard, io.Discard, fake, noListenFunc(t)); err == nil {
-		t.Fatal("invalid config must fail")
+	{
+		err := execute([]string{openURLCommand, "rectangle://execute-action?name=left-half", "--config", bad}, io.Discard, io.Discard, fake, noListenFunc(t))
+		require.Error(t, err, "invalid config must fail")
 	}
 }
 
 func noListenFunc(t *testing.T) func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
 	return func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
-		t.Fatal("open-url must not start the listener")
+		require.FailNow(t, "open-url must not start the listener")
 		return nil
 	}
 }
@@ -269,9 +247,7 @@ func writeOpenURLSettings(t *testing.T, disabledApps []string) string {
 	settings := DefaultSettings()
 	settings.DisabledApps = disabledApps
 	data, err := EncodeSettings(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "settings.json")
 	noErr(t, os.WriteFile(path, data, 0o600))
 	return path

@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
 // previewDisplays is two 1000 by 800 displays side by side, with the menu bar
 // and dock unaffected, so visible frames equal the frames.
@@ -29,14 +34,13 @@ func committedTarget(t *testing.T, displays []Display, frame Rect, area snapArea
 		configure(s)
 	}
 	w, err := backend.open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.performSnap(w, area); err != nil {
-		t.Fatalf("performSnap(%s) error: %v", area.Action, err)
+	require.NoError(t, err)
+	{
+		err := s.performSnap(w, area)
+		require.NoErrorf(t, err, "performSnap(%s) error: %v", area.Action, err)
 	}
 	if len(st.applied) != 1 {
-		t.Fatalf("performSnap(%s) applied %d times, want once", area.Action, len(st.applied))
+		require.FailNowf(t, "test failure", "performSnap(%s) applied %d times, want once", area.Action, len(st.applied))
 	}
 	return st.applied[0]
 }
@@ -80,18 +84,17 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 		for _, screen := range []int{0, 1} {
 			for _, action := range actions {
 				area := snapArea{Screen: screen, Action: action}
-				if _, ok := LookupAction(action); !ok {
-					t.Fatalf("sample action %s is not in the catalogue", action)
+				{
+					_, ok := LookupAction(action)
+					require.Truef(t, ok, "sample action %s is not in the catalogue", action)
 				}
 				want := committedTarget(t, previewDisplays(), frame, area, c.configure)
 				got, ok := previewTarget(t, previewDisplays(), frame, area, c.configure)
 				if !ok {
-					t.Errorf("%s on display %d (%s): no preview", action, screen, c.name)
+					assert.Failf(t, "test failure", "%s on display %d (%s): no preview", action, screen, c.name)
 					continue
 				}
-				if got != want {
-					t.Errorf("%s on display %d (%s): preview %+v, committed %+v", action, screen, c.name, got, want)
-				}
+				assert.Equalf(t, want, got, "%s on display %d (%s): preview %+v, committed %+v", action, screen, c.name, got, want)
 			}
 		}
 	}
@@ -100,9 +103,7 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 func TestSnapPreviewUsesZoneDisplay(t *testing.T) {
 	// The window is on display 0 and the zone is on display 1.
 	got, ok := previewTarget(t, previewDisplays(), Rect{100, 100, 300, 300}, snapArea{Screen: 1, Action: "left-half"}, nil)
-	if !ok || got != (Rect{1000, 0, 500, 800}) {
-		t.Fatalf("preview = %+v ok %v, want the left half of display 1", got, ok)
-	}
+	require.Falsef(t, !ok || got != (Rect{1000, 0, 500, 800}), "preview = %+v ok %v, want the left half of display 1", got, ok)
 }
 
 func TestSnapPreviewIgnoresCursorDisplay(t *testing.T) {
@@ -112,15 +113,9 @@ func TestSnapPreviewIgnoresCursorDisplay(t *testing.T) {
 	s.useCursorScreenDetection = true
 	s.cursorLocation = func() (float64, float64, bool) { return 1500, 100, true }
 	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snapArea{Screen: 0, Action: "right-half"}, false)
-	if !ok || got != (Rect{500, 0, 500, 800}) {
-		t.Fatalf("preview = %+v ok %v, want the right half of display 0", got, ok)
-	}
-	if s.cursorResolved {
-		t.Fatal("the preview must restore the cursor display record")
-	}
-	if s.forcedDisplaySet {
-		t.Fatal("the preview must end with the display override cleared")
-	}
+	require.Falsef(t, !ok || got != (Rect{500, 0, 500, 800}), "preview = %+v ok %v, want the right half of display 0", got, ok)
+	require.False(t, s.cursorResolved, "the preview must restore the cursor display record")
+	require.False(t, s.forcedDisplaySet, "the preview must end with the display override cleared")
 }
 
 func TestSnapPreviewTodoStripOnZoneDisplay(t *testing.T) {
@@ -132,12 +127,11 @@ func TestSnapPreviewTodoStripOnZoneDisplay(t *testing.T) {
 	s.todoWidthUnit = todoWidthPixels
 	s.todoSidebarSide = todoSideRight
 	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snapArea{Screen: 1, Action: "right-todo"}, false)
-	if !ok || got != (Rect{1800, 0, 200, 800}) {
-		t.Fatalf("preview = %+v ok %v, want the right strip of display 1", got, ok)
-	}
+	require.Falsef(t, !ok || got != (Rect{1800, 0, 200, 800}), "preview = %+v ok %v, want the right strip of display 1", got, ok)
 	s.todoApplication = ""
-	if _, ok := s.snapPreviewRect(Rect{}, snapArea{Screen: 1, Action: "right-todo"}, false); ok {
-		t.Fatal("a todo preview without a todo application must not be shown")
+	{
+		_, ok := s.snapPreviewRect(Rect{}, snapArea{Screen: 1, Action: "right-todo"}, false)
+		require.False(t, ok, "a todo preview without a todo application must not be shown")
 	}
 }
 
@@ -146,18 +140,22 @@ func TestSnapPreviewUnavailableCases(t *testing.T) {
 	s := newFakeSession(backend, false)
 	defer s.Close()
 	frame := Rect{100, 100, 300, 300}
-	if _, ok := s.snapPreviewRect(frame, snapArea{Screen: 0, Action: "no-such-action"}, false); ok {
-		t.Fatal("an unknown action must not produce a preview")
+	{
+		_, ok := s.snapPreviewRect(frame, snapArea{Screen: 0, Action: "no-such-action"}, false)
+		require.False(t, ok, "an unknown action must not produce a preview")
 	}
-	if _, ok := s.snapPreviewRect(frame, snapArea{Screen: 3, Action: "left-half"}, false); ok {
-		t.Fatal("a zone on a missing display must not produce a preview")
+	{
+		_, ok := s.snapPreviewRect(frame, snapArea{Screen: 3, Action: "left-half"}, false)
+		require.False(t, ok, "a zone on a missing display must not produce a preview")
 	}
 	empty := newFakeSession(&fakeHistoryBackend{states: map[string]*fakeWindowState{}, emptyDisplays: true}, false)
-	if _, ok := empty.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false); ok {
-		t.Fatal("no displays must not produce a preview")
+	{
+		_, ok := empty.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false)
+		require.False(t, ok, "no displays must not produce a preview")
 	}
 	noDisplays := &actionSession{}
-	if _, ok := noDisplays.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false); ok {
-		t.Fatal("a session without displays must not produce a preview")
+	{
+		_, ok := noDisplays.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false)
+		require.False(t, ok, "a session without displays must not produce a preview")
 	}
 }

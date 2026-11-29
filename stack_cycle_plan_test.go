@@ -3,6 +3,9 @@ package main
 import (
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // stackTestSizeFilter returns a size tolerance for the optional size filter,
@@ -26,8 +29,9 @@ func TestStackCascadeRangeClamps(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stackCascadeRange(tt.offsetSize, tt.maxCascade, stackCycleTolerance); got != tt.want {
-				t.Errorf("stackCascadeRange(%v, %d) = %v, want %v", tt.offsetSize, tt.maxCascade, got, tt.want)
+			{
+				got := stackCascadeRange(tt.offsetSize, tt.maxCascade, stackCycleTolerance)
+				assert.Equalf(t, tt.want, got, "stackCascadeRange(%v, %d) = %v, want %v", tt.offsetSize, tt.maxCascade, got, tt.want)
 			}
 		})
 	}
@@ -47,8 +51,9 @@ func TestStackIsSameSize(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stackIsSameSize(tt.frame, reference, float64(stackSizeTolerance)); got != tt.want {
-				t.Errorf("stackIsSameSize(%v) = %v, want %v", tt.frame, got, tt.want)
+			{
+				got := stackIsSameSize(tt.frame, reference, float64(stackSizeTolerance))
+				assert.Equalf(t, tt.want, got, "stackIsSameSize(%v) = %v, want %v", tt.frame, got, tt.want)
 			}
 		})
 	}
@@ -75,9 +80,7 @@ func TestStackClusterIndicesBoundaries(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := stackClusterIndices(anchor, []Point{tt.origin}, cascadeRange, tolerance)
-			if (len(got) == 1) != tt.want {
-				t.Errorf("stackClusterIndices(%v) = %v, want included=%v", tt.origin, got, tt.want)
-			}
+			assert.Truef(t, (len(got) == 1) == (tt.want), "stackClusterIndices(%v) = %v, want included=%v", tt.origin, got, tt.want)
 		})
 	}
 }
@@ -96,9 +99,7 @@ func TestStackAnchorPicksDensestCluster(t *testing.T) {
 	}
 	got, ok := stackAnchor(1, frames, cascadeRange, tolerance, nil)
 	want := Rect{X: 20, Y: 0, Width: 100, Height: 100}
-	if !ok || got != want {
-		t.Errorf("stackAnchor(1) = %v, %v; want %v", got, ok, want)
-	}
+	assert.Falsef(t, !ok || got != want, "stackAnchor(1) = %v, %v; want %v", got, ok, want)
 }
 
 func TestStackAnchorTieGoesToEarliest(t *testing.T) {
@@ -111,9 +112,7 @@ func TestStackAnchorTieGoesToEarliest(t *testing.T) {
 	}
 	got, ok := stackAnchor(1, frames, cascadeRange, tolerance, nil)
 	want := Rect{X: 0, Y: 0, Width: 100, Height: 100}
-	if !ok || got != want {
-		t.Errorf("stackAnchor(1) = %v, %v; want %v", got, ok, want)
-	}
+	assert.Falsef(t, !ok || got != want, "stackAnchor(1) = %v, %v; want %v", got, ok, want)
 }
 
 func TestStackAnchorSameSizeFilterExcludesDenserOtherSize(t *testing.T) {
@@ -128,21 +127,18 @@ func TestStackAnchorSameSizeFilterExcludesDenserOtherSize(t *testing.T) {
 	want := Rect{X: 20, Y: 0, Width: 100, Height: 100}
 
 	got, ok := stackAnchor(0, frames, cascadeRange, tolerance, stackTestSizeFilter())
-	if !ok || got != want {
-		t.Errorf("same-size stackAnchor(0) = %v, %v; want %v", got, ok, want)
-	}
+	assert.Falsef(t, !ok || got != want, "same-size stackAnchor(0) = %v, %v; want %v", got, ok, want)
 
 	unfiltered, ok := stackAnchor(0, frames, cascadeRange, tolerance, nil)
-	if !ok || unfiltered.X != 0 {
-		t.Errorf("unfiltered stackAnchor(0) = %v, %v; want origin (0, 0)", unfiltered, ok)
-	}
+	assert.Falsef(t, !ok || unfiltered.X != 0, "unfiltered stackAnchor(0) = %v, %v; want origin (0, 0)", unfiltered, ok)
 }
 
 func TestStackAnchorOutOfRange(t *testing.T) {
 	frames := []Rect{{Width: 100, Height: 100}}
 	for _, member := range []int{-1, 1} {
-		if _, ok := stackAnchor(member, frames, 30, 4, nil); ok {
-			t.Errorf("stackAnchor(%d) ok = true, want false", member)
+		{
+			_, ok := stackAnchor(member, frames, 30, 4, nil)
+			assert.Falsef(t, ok, "stackAnchor(%d) ok = true, want false", member)
 		}
 	}
 }
@@ -168,8 +164,9 @@ func TestStackMembersWithAndWithoutSizeTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stackMembers(anchor, frames, cascadeRange, tolerance, tt.size); !slices.Equal(got, tt.want) {
-				t.Errorf("stackMembers = %v, want %v", got, tt.want)
+			{
+				got := stackMembers(anchor, frames, cascadeRange, tolerance, tt.size)
+				assert.Truef(t, slices.Equal(got, tt.want), "stackMembers = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -203,15 +200,11 @@ func TestStackCycleTarget(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			target, ring, ok := stackCycleTarget(tt.stack, tt.from, tt.previousRing, tt.forward)
-			if ok != tt.wantOK {
-				t.Fatalf("ok = %v, want %v", ok, tt.wantOK)
-			}
+			require.Equalf(t, tt.wantOK, ok, "ok = %v, want %v", ok, tt.wantOK)
 			if !ok {
 				return
 			}
-			if target != tt.wantTarget || !slices.Equal(ring, tt.wantRing) {
-				t.Errorf("target, ring = %d, %v; want %d, %v", target, ring, tt.wantTarget, tt.wantRing)
-			}
+			assert.Falsef(t, target != tt.wantTarget || !slices.Equal(ring, tt.wantRing), "target, ring = %d, %v; want %d, %v", target, ring, tt.wantTarget, tt.wantRing)
 		})
 	}
 }
@@ -238,17 +231,13 @@ func TestStackNextSession(t *testing.T) {
 	t.Run("fresh session", func(t *testing.T) {
 		got := stackNextSession(a, freshAnchor, nil, true, false, func(Rect) []stackWindowID { return []stackWindowID{a, b, c} })
 		want := &stackCycleSession{Anchor: freshAnchor, Ring: []stackWindowID{a, b, c}, Cursor: c}
-		if got == nil || !slices.Equal(got.Ring, want.Ring) || got.Cursor != want.Cursor || got.Anchor != want.Anchor {
-			t.Errorf("fresh session = %+v, want %+v", got, want)
-		}
+		assert.Falsef(t, got == nil || !slices.Equal(got.Ring, want.Ring) || got.Cursor != want.Cursor || got.Anchor != want.Anchor, "fresh session = %+v, want %+v", got, want)
 	})
 
 	t.Run("continuing session keeps previous anchor and steps from cursor", func(t *testing.T) {
 		previous := &stackCycleSession{Anchor: prevAnchor, Ring: []stackWindowID{a, b, c}, Cursor: c}
 		got := stackNextSession(c, freshAnchor, previous, true, false, stacks([]stackWindowID{c, a, b}))
-		if got == nil || got.Anchor != prevAnchor || got.Cursor != b || !slices.Equal(got.Ring, []stackWindowID{a, b, c}) {
-			t.Errorf("continuing session = %+v, want anchor %v cursor %d", got, prevAnchor, b)
-		}
+		assert.Falsef(t, got == nil || got.Anchor != prevAnchor || got.Cursor != b || !slices.Equal(got.Ring, []stackWindowID{a, b, c}), "continuing session = %+v, want anchor %v cursor %d", got, prevAnchor, b)
 	})
 
 	t.Run("cursor gone continues from focused", func(t *testing.T) {
@@ -256,39 +245,32 @@ func TestStackNextSession(t *testing.T) {
 		// the focused c. The stack's set changed, so the ring is reset to it.
 		previous := &stackCycleSession{Anchor: prevAnchor, Ring: []stackWindowID{a, b, c}, Cursor: b}
 		got := stackNextSession(c, freshAnchor, previous, true, false, stacks([]stackWindowID{c, a}))
-		if got == nil || got.Cursor != a || !slices.Equal(got.Ring, []stackWindowID{c, a}) {
-			t.Errorf("cursor gone session = %+v, want cursor %d", got, a)
-		}
+		assert.Falsef(t, got == nil || got.Cursor != a || !slices.Equal(got.Ring, []stackWindowID{c, a}), "cursor gone session = %+v, want cursor %d", got, a)
 	})
 
 	t.Run("hand-raised window is skipped when no raise is in flight", func(t *testing.T) {
 		// The walk from cursor c reaches b, which the user just raised by hand.
 		previous := &stackCycleSession{Anchor: prevAnchor, Ring: []stackWindowID{a, b, c}, Cursor: c}
 		got := stackNextSession(b, freshAnchor, previous, true, false, stacks([]stackWindowID{b, c, a}))
-		if got == nil || got.Cursor != a {
-			t.Errorf("skipped session = %+v, want cursor %d", got, a)
-		}
+		assert.Falsef(t, got == nil || got.Cursor != a, "skipped session = %+v, want cursor %d", got, a)
 	})
 
 	t.Run("no skip while a raise is in flight", func(t *testing.T) {
 		previous := &stackCycleSession{Anchor: prevAnchor, Ring: []stackWindowID{a, b, c}, Cursor: c}
 		got := stackNextSession(b, freshAnchor, previous, true, true, stacks([]stackWindowID{b, c, a}))
-		if got == nil || got.Cursor != b {
-			t.Errorf("in-flight session = %+v, want cursor %d", got, b)
-		}
+		assert.Falsef(t, got == nil || got.Cursor != b, "in-flight session = %+v, want cursor %d", got, b)
 	})
 
 	t.Run("focused outside previous ring starts fresh", func(t *testing.T) {
 		previous := &stackCycleSession{Anchor: prevAnchor, Ring: []stackWindowID{a, b, c}, Cursor: b}
 		got := stackNextSession(d, freshAnchor, previous, true, false, stacks([]stackWindowID{a, b, c}))
-		if got == nil || got.Anchor != freshAnchor || got.Cursor != e || !slices.Equal(got.Ring, []stackWindowID{d, e}) {
-			t.Errorf("fresh-after-outside session = %+v, want anchor %v cursor %d", got, freshAnchor, e)
-		}
+		assert.Falsef(t, got == nil || got.Anchor != freshAnchor || got.Cursor != e || !slices.Equal(got.Ring, []stackWindowID{d, e}), "fresh-after-outside session = %+v, want anchor %v cursor %d", got, freshAnchor, e)
 	})
 
 	t.Run("lone window has no session", func(t *testing.T) {
-		if got := stackNextSession(a, freshAnchor, nil, true, false, func(Rect) []stackWindowID { return []stackWindowID{a} }); got != nil {
-			t.Errorf("lone window session = %+v, want nil", got)
+		{
+			got := stackNextSession(a, freshAnchor, nil, true, false, func(Rect) []stackWindowID { return []stackWindowID{a} })
+			assert.Nilf(t, got, "lone window session = %+v, want nil", got)
 		}
 	})
 }
@@ -298,19 +280,16 @@ func TestStackSessionFocus(t *testing.T) {
 	t.Run("focused window counts as itself", func(t *testing.T) {
 		called := false
 		got, ok := stackSessionFocus(a, true, func() []stackWindowID { called = true; return []stackWindowID{b} })
-		if !ok || got != a || called {
-			t.Errorf("focused = %d, %v (stack called %v); want %d, true without calling stack", got, ok, called, a)
-		}
+		assert.Falsef(t, !ok || got != a || called, "focused = %d, %v (stack called %v); want %d, true without calling stack", got, ok, called, a)
 	})
 	t.Run("unfocused window counts as its stack's front", func(t *testing.T) {
 		got, ok := stackSessionFocus(a, false, func() []stackWindowID { return []stackWindowID{b, a} })
-		if !ok || got != b {
-			t.Errorf("unfocused = %d, %v; want %d, true", got, ok, b)
-		}
+		assert.Falsef(t, !ok || got != b, "unfocused = %d, %v; want %d, true", got, ok, b)
 	})
 	t.Run("unfocused window with an empty stack has no focus", func(t *testing.T) {
-		if got, ok := stackSessionFocus(a, false, func() []stackWindowID { return nil }); ok {
-			t.Errorf("empty stack focus = %d, true; want false", got)
+		{
+			got, ok := stackSessionFocus(a, false, func() []stackWindowID { return nil })
+			assert.Falsef(t, ok, "empty stack focus = %d, true; want false", got)
 		}
 	})
 }
@@ -344,15 +323,9 @@ func TestPlanStackCycleCyclesThreeCascadedWindows(t *testing.T) {
 	wantTargets := []stackWindowID{3, 2, 1}
 	for press, want := range wantTargets {
 		next, target, pids, ok := planStackCycle(true, order, focused, true, 11, 3, false, previous, false)
-		if !ok {
-			t.Fatalf("press %d: ok = false", press+1)
-		}
-		if target.ID != want {
-			t.Errorf("press %d: target = %d, want %d", press+1, target.ID, want)
-		}
-		if !slices.Equal(pids, []int{10, 20}) {
-			t.Errorf("press %d: ringPIDs = %v, want [10 20]", press+1, pids)
-		}
+		require.Truef(t, ok, "press %d: ok = false", press+1)
+		assert.Equalf(t, want, target.ID, "press %d: target = %d, want %d", press+1, target.ID, want)
+		assert.Truef(t, slices.Equal(pids, []int{10, 20}), "press %d: ringPIDs = %v, want [10 20]", press+1, pids)
 		order = stackTestRaise(order, target.ID)
 		focused = target.ID
 		previous = next
@@ -375,9 +348,7 @@ func TestPlanStackCycleFailures(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			next, _, _, ok := planStackCycle(true, tt.windows, tt.focused, true, 11, 3, false, nil, false)
-			if ok || next != nil {
-				t.Errorf("ok = %v, next = %+v; want false, nil", ok, next)
-			}
+			assert.Falsef(t, ok || next != nil, "ok = %v, next = %+v; want false, nil", ok, next)
 		})
 	}
 }
@@ -401,9 +372,7 @@ func TestPlanStackCycleSameSizeOnlyExcludesOtherSizes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, target, _, ok := planStackCycle(true, windows, 1, true, 11, 3, tt.sameSize, nil, false)
-			if !ok || target.ID != tt.wantTarget {
-				t.Errorf("target = %d, ok = %v; want %d", target.ID, ok, tt.wantTarget)
-			}
+			assert.Falsef(t, !ok || target.ID != tt.wantTarget, "target = %d, ok = %v; want %d", target.ID, ok, tt.wantTarget)
 		})
 	}
 }

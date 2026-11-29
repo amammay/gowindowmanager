@@ -2,6 +2,9 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -60,9 +63,7 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"tolerates offset column", "top-half", Rect{18, 28, 592, 895}, true, hpTopLeft, "top-left"},
 	} {
 		got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, hpVisible, tc.action, tc.resizes)
-		if !ok || got != tc.want || gotAction != tc.wantAction {
-			t.Errorf("%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
-		}
+		assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
 	}
 	for _, tc := range []struct {
 		name    string
@@ -86,8 +87,9 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"corner action", "top-left", hpLeftHalf, hpVisible},
 		{"empty visible frame", "top-half", hpLeftHalf, Rect{}},
 	} {
-		if got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true); ok {
-			t.Errorf("%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
+		{
+			got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true)
+			assert.Falsef(t, ok, "%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
 		}
 	}
 	// Negative origin and odd dimensions: sizes floor, trailing edges stay flush.
@@ -105,9 +107,7 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"odd right cycles to 1/3", "right-half", Rect{-667, 364, 667, 400}, Rect{-333, 364, 333, 400}, "bottom-right"},
 	} {
 		got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, odd, tc.action, true)
-		if !ok || got != tc.want || gotAction != tc.wantAction {
-			t.Errorf("%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
-		}
+		assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
 	}
 }
 
@@ -130,12 +130,10 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 	}
 	expect := func(t *testing.T, got []Rect, want ...Rect) {
 		t.Helper()
-		if len(got) != len(want) {
-			t.Fatalf("got %d frames; want %d", len(got), len(want))
-		}
+		require.Lenf(t, got, len(want), "got %d frames; want %d", len(got), len(want))
 		for i := range want {
 			if got[i] != want[i] {
-				t.Fatalf("frame %d = %+v; want %+v (all: %+v)", i, got[i], want[i], got)
+				require.FailNowf(t, "test failure", "frame %d = %+v; want %+v (all: %+v)", i, got[i], want[i], got)
 			}
 		}
 	}
@@ -224,18 +222,12 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 func TestHalvesPreserveOtherAxisSizeOneShotAndSettings(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1220, 940}, Visible: hpVisible}}
 	settings := DefaultSettings()
-	if newActionSession(settings).halvesPreserveOtherAxisSize {
-		t.Fatal("default session preserves other axis; want false")
-	}
+	require.False(t, newActionSession(settings).halvesPreserveOtherAxisSize, "default session preserves other axis; want false")
 	got, err := newActionSession(settings).staticPlacement(hpLeftHalf, displays, 0, "top-half")
-	if err != nil || got != hpTopHalf {
-		t.Fatalf("default one-shot top-half = %+v, %v; want %+v", got, err, hpTopHalf)
-	}
+	require.Falsef(t, err != nil || got != hpTopHalf, "default one-shot top-half = %+v, %v; want %+v", got, err, hpTopHalf)
 	settings.HalvesPreserveOtherAxisSize = true
 	session := newActionSession(settings)
-	if !session.halvesPreserveOtherAxisSize {
-		t.Fatal("configured session does not preserve other axis")
-	}
+	require.True(t, session.halvesPreserveOtherAxisSize, "configured session does not preserve other axis")
 	for _, tc := range []struct {
 		action string
 		window Rect
@@ -249,14 +241,13 @@ func TestHalvesPreserveOtherAxisSizeOneShotAndSettings(t *testing.T) {
 		{"maximize", hpLeftHalf, hpVisible},
 	} {
 		got, err := session.staticPlacement(tc.window, displays, 0, tc.action)
-		if err != nil || got != tc.want {
-			t.Errorf("one-shot %s from %+v = %+v, %v; want %+v", tc.action, tc.window, got, err, tc.want)
-		}
+		assert.Falsef(t, err != nil || got != tc.want, "one-shot %s from %+v = %+v, %v; want %+v", tc.action, tc.window, got, err, tc.want)
 	}
 	settings.SubsequentExecutionMode = SubsequentResize
 	got, err = newActionSession(settings).staticPlacement(hpTopLeft, displays, 0, "left-half")
-	if want := (Rect{10, 20, 800, 450}); err != nil || got != want {
-		t.Fatalf("resize one-shot left-half = %+v, %v; want %+v", got, err, want)
+	{
+		want := (Rect{10, 20, 800, 450})
+		require.Falsef(t, err != nil || got != want, "resize one-shot left-half = %+v, %v; want %+v", got, err, want)
 	}
 }
 
@@ -305,8 +296,6 @@ func TestHalvesPreserveGapAwareRecognitionAndCycleSizes(t *testing.T) {
 		{"non-resizing repeat stays", "left-half", hpTopLeft, hpVisible, cycled(false, defaultCycleSizeBits, defaultSideSplit), hpTopLeft, "top-left", true},
 	} {
 		got, gotAction, ok := halvesPreserveOtherAxisRectSplit(tc.window, tc.visible, tc.action, tc.opts)
-		if ok != tc.wantOK || got != tc.want || gotAction != tc.wantAction {
-			t.Errorf("%s: got %+v %q ok=%v; want %+v %q ok=%v", tc.name, got, gotAction, ok, tc.want, tc.wantAction, tc.wantOK)
-		}
+		assert.Falsef(t, ok != tc.wantOK || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q ok=%v", tc.name, got, gotAction, ok, tc.want, tc.wantAction, tc.wantOK)
 	}
 }

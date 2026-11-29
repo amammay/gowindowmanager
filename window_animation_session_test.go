@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // animSession builds a session over one window and displays, with an animator on the rig's
@@ -25,14 +27,12 @@ func TestPlacementIsImmediateWhenAnimationIsOff(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 {
-		t.Fatalf("applyCalls = %d, want one immediate write", last.applyCalls)
+		require.FailNowf(t, "test failure", "applyCalls = %d, want one immediate write", last.applyCalls)
 	}
 	if want := (Rect{0, 0, 500, 800}); !sameFrame(r.ax.frame, want) {
-		t.Fatalf("window at %+v, want %+v", r.ax.frame, want)
+		require.FailNowf(t, "test failure", "window at %+v, want %+v", r.ax.frame, want)
 	}
-	if r.animator.busy() {
-		t.Fatal("a placement with animation off started a motion")
-	}
+	require.False(t, r.animator.busy(), "a placement with animation off started a motion")
 }
 
 func TestPlacementGlidesWhenAnimationIsOn(t *testing.T) {
@@ -42,21 +42,20 @@ func TestPlacementGlidesWhenAnimationIsOn(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 0 {
-		t.Fatalf("animated placement wrote at once: applyCalls=%d", last.applyCalls)
+		require.FailNowf(t, "test failure", "animated placement wrote at once: applyCalls=%d", last.applyCalls)
 	}
-	if !r.animator.busy() {
-		t.Fatal("animated placement did not start a motion")
-	}
-	if got, ok := r.animator.LogicalFrame(last); !ok || !sameFrame(got, Rect{0, 0, 500, 800}) {
-		t.Fatalf("logical frame = %+v (%v), want the left half", got, ok)
+	require.True(t, r.animator.busy(), "animated placement did not start a motion")
+	{
+		got, ok := r.animator.LogicalFrame(last)
+		require.Falsef(t, !ok || !sameFrame(got, Rect{0, 0, 500, 800}), "logical frame = %+v (%v), want the left half", got, ok)
 	}
 	// History records the destination, not the origin, as the window's frame.
 	if len(s.states) != 1 || !sameFrame(s.states[0].lastFrame, Rect{0, 0, 500, 800}) {
-		t.Fatalf("history lastFrame not the destination: %+v", s.states)
+		require.FailNowf(t, "test failure", "history lastFrame not the destination: %+v", s.states)
 	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, Rect{0, 0, 500, 800}) {
-		t.Fatalf("window ended at %+v", r.ax.frame)
+		require.FailNowf(t, "test failure", "window ended at %+v", r.ax.frame)
 	}
 }
 
@@ -100,15 +99,16 @@ func TestClickSourcesRestorePendingAnimation(t *testing.T) {
 			window := r.window(7)
 			maximized, ok := r.animator.LogicalFrame(window)
 			if !ok || sameFrame(window.Frame(), maximized) {
-				t.Fatalf("expected a window still moving to maximize: actual %+v, destination %+v (%t)", window.Frame(), maximized, ok)
+				require.FailNowf(t, "test failure", "expected a window still moving to maximize: actual %+v, destination %+v (%t)", window.Frame(), maximized, ok)
 			}
 			click()
-			if got, ok := r.animator.LogicalFrame(r.window(7)); !ok || !sameFrame(got, original) {
-				t.Fatalf("repeat destination = %+v (%t), want original %+v", got, ok, original)
+			{
+				got, ok := r.animator.LogicalFrame(r.window(7))
+				require.Falsef(t, !ok || !sameFrame(got, original), "repeat destination = %+v (%t), want original %+v", got, ok, original)
 			}
 			r.settle(t)
 			if !sameFrame(r.ax.frame, original) {
-				t.Fatalf("restored frame = %+v, want %+v", r.ax.frame, original)
+				require.FailNowf(t, "test failure", "restored frame = %+v, want %+v", r.ax.frame, original)
 			}
 		})
 	}
@@ -124,18 +124,19 @@ func TestAnimatedConstrainedPlacementPreservesRestoreFrame(t *testing.T) {
 	s.sizeWarning, s.showSizeWarning = warning, true
 	mustPerform(t, s, "left-half")
 	if len(warning.shows) != 0 {
-		t.Fatalf("warning before settlement: %v", warning.shows)
+		require.FailNowf(t, "test failure", "warning before settlement: %v", warning.shows)
 	}
 	r.settle(t)
 	if len(warning.shows) != 1 || warning.shows[0] != singleDisplay[0].Visible {
-		t.Fatalf("warning after settlement = %v, want one notice on the destination display", warning.shows)
+		require.FailNowf(t, "test failure", "warning after settlement = %v, want one notice on the destination display", warning.shows)
 	}
 	if r.ax.frame.Width != 600 || !sameFrame(s.states[0].lastFrame, r.ax.frame) {
-		t.Fatalf("settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
+		require.FailNowf(t, "test failure", "settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
 	}
 	mustPerform(t, s, "maximize")
-	if got := s.states[0].restoreFrame; !sameFrame(got, original) {
-		t.Fatalf("restore frame = %+v, want %+v", got, original)
+	{
+		got := s.states[0].restoreFrame
+		require.Truef(t, sameFrame(got, original), "restore frame = %+v, want %+v", got, original)
 	}
 }
 
@@ -151,7 +152,7 @@ func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
 		r.animator.Cancel()
 		r.tick()
 		if len(warning.shows) != 0 {
-			t.Fatalf("warning after cancellation: %v", warning.shows)
+			require.FailNowf(t, "test failure", "warning after cancellation: %v", warning.shows)
 		}
 	})
 
@@ -167,15 +168,13 @@ func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
 		other := newAnimRig(Rect{100, 100, 250, 200}, true).window(8)
 		other.fixedSize = true
 		noErr(t, s.performWindow(other, "center", nil, "", coopSourceKeyboardShortcut))
-		if !r.animator.busy() {
-			t.Fatal("the earlier animation must still be running")
-		}
+		require.True(t, r.animator.busy(), "the earlier animation must still be running")
 		r.settle(t)
 		if len(warning.shows) != 0 {
-			t.Fatalf("warning from an earlier action: %v", warning.shows)
+			require.FailNowf(t, "test failure", "warning from an earlier action: %v", warning.shows)
 		}
 		if r.ax.frame.Width != 600 || !sameFrame(s.states[0].lastFrame, r.ax.frame) {
-			t.Fatalf("settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
+			require.FailNowf(t, "test failure", "settled frame = %+v, recorded frame = %+v", r.ax.frame, s.states[0].lastFrame)
 		}
 	})
 }
@@ -195,7 +194,7 @@ func TestImmediatePlacementSupersedesActiveAnimation(t *testing.T) {
 	mustPerform(t, s, "right-half")
 	r.tick()
 	if r.animator.busy() || !sameFrame(r.ax.frame, Rect{500, 0, 500, 800}) {
-		t.Fatalf("obsolete motion survived immediate placement: frame=%+v busy=%v", r.ax.frame, r.animator.busy())
+		require.FailNowf(t, "test failure", "obsolete motion survived immediate placement: frame=%+v busy=%v", r.ax.frame, r.animator.busy())
 	}
 }
 
@@ -207,11 +206,10 @@ func TestAnimatedPlacementUsesTheGappedTarget(t *testing.T) {
 	s.gapSize = 10
 	mustPerform(t, s, "left-half")
 	gapped := s.states[0].lastFrame
-	if gapped.X != 10 || gapped.Y != 10 || gapped.Width >= 500 {
-		t.Fatalf("animated target %+v is not the gapped left half", gapped)
-	}
-	if got, _ := r.animator.LogicalFrame(last); !sameFrame(got, gapped) {
-		t.Fatalf("animated to %+v, history recorded %+v", got, gapped)
+	require.Falsef(t, gapped.X != 10 || gapped.Y != 10 || gapped.Width >= 500, "animated target %+v is not the gapped left half", gapped)
+	{
+		got, _ := r.animator.LogicalFrame(last)
+		require.Truef(t, sameFrame(got, gapped), "animated to %+v, history recorded %+v", got, gapped)
 	}
 }
 
@@ -222,7 +220,7 @@ func TestFixedSizeWindowIsPlacedAtOnce(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
-		t.Fatalf("fixed-size window: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
+		require.FailNowf(t, "test failure", "fixed-size window: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
 }
 
@@ -234,7 +232,7 @@ func TestCooperativeResizeTurnsAnimationOff(t *testing.T) {
 	s.cooperativeCornerResize = true
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
-		t.Fatalf("cooperative resize animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
+		require.FailNowf(t, "test failure", "cooperative resize animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
 }
 
@@ -246,7 +244,7 @@ func TestAccessibilityGateTurnsAnimationOff(t *testing.T) {
 	s.animationAccessibility = func() bool { return true }
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 || r.animator.busy() {
-		t.Fatalf("reduced motion animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
+		require.FailNowf(t, "test failure", "reduced motion animated: applyCalls=%d busy=%v", last.applyCalls, r.animator.busy())
 	}
 }
 
@@ -261,10 +259,10 @@ func TestCrossDisplayMoveIsPlacedAtOnceExceptForDragToSnap(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "next-display")
 	if last.applyCalls != 1 || r.animator.busy() {
-		t.Fatalf("cross-display move animated: applyCalls=%d busy=%v frame=%+v", last.applyCalls, r.animator.busy(), r.ax.frame)
+		require.FailNowf(t, "test failure", "cross-display move animated: applyCalls=%d busy=%v frame=%+v", last.applyCalls, r.animator.busy(), r.ax.frame)
 	}
 	if r.ax.frame.X < 1000 {
-		t.Fatalf("window did not move to the next display: %+v", r.ax.frame)
+		require.FailNowf(t, "test failure", "window did not move to the next display: %+v", r.ax.frame)
 	}
 }
 
@@ -282,21 +280,20 @@ func TestSecondActionRetargetsUsingTheLogicalFrame(t *testing.T) {
 	// The window is still in flight. The second action reads the destination, not the
 	// intermediate frame, so it is not taken for a move the user made.
 	mustPerform(t, s, "right-half")
-	if r.animator.element != element {
-		t.Fatal("the second action did not retarget the running motion")
-	}
-	if got, ok := r.animator.LogicalFrame(last); !ok || !sameFrame(got, Rect{500, 0, 500, 800}) {
-		t.Fatalf("retargeted destination = %+v (%v), want the right half", got, ok)
+	require.True(t, (r.animator.element) == (element), "the second action did not retarget the running motion")
+	{
+		got, ok := r.animator.LogicalFrame(last)
+		require.Falsef(t, !ok || !sameFrame(got, Rect{500, 0, 500, 800}), "retargeted destination = %+v (%v), want the right half", got, ok)
 	}
 	if len(s.states) != 1 {
-		t.Fatalf("states = %d, want one tracked window", len(s.states))
+		require.FailNowf(t, "test failure", "states = %d, want one tracked window", len(s.states))
 	}
 	if !sameFrame(s.states[0].restoreFrame, original) {
-		t.Fatalf("restore frame = %+v, want the frame before the first action %+v", s.states[0].restoreFrame, original)
+		require.FailNowf(t, "test failure", "restore frame = %+v, want the frame before the first action %+v", s.states[0].restoreFrame, original)
 	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, Rect{500, 0, 500, 800}) {
-		t.Fatalf("window ended at %+v, want the right half", r.ax.frame)
+		require.FailNowf(t, "test failure", "window ended at %+v, want the right half", r.ax.frame)
 	}
 }
 
@@ -305,13 +302,15 @@ func TestFrameOfReadsTheDestinationWhileMoving(t *testing.T) {
 	s := animSession(t, r, func() *animTestWindow { return r.window(7) }, singleDisplay, true)
 	defer s.Close()
 	w := r.window(7)
-	if got := s.frameOf(w); !sameFrame(got, Rect{100, 100, 200, 200}) {
-		t.Fatalf("idle frameOf = %+v", got)
+	{
+		got := s.frameOf(w)
+		require.Truef(t, sameFrame(got, Rect{100, 100, 200, 200}), "idle frameOf = %+v", got)
 	}
 	r.animator.Animate(w, winAnimAnimateRequest{To: Rect{300, 300, 100, 100}})
 	r.tick()
-	if got := s.frameOf(r.window(7)); !sameFrame(got, Rect{300, 300, 100, 100}) {
-		t.Fatalf("frameOf while moving = %+v, want the destination", got)
+	{
+		got := s.frameOf(r.window(7))
+		require.Truef(t, sameFrame(got, Rect{300, 300, 100, 100}), "frameOf while moving = %+v, want the destination", got)
 	}
 }
 
@@ -324,33 +323,34 @@ func TestUpdateSettingsKeepsTheAnimatorAndItsSources(t *testing.T) {
 	settings.ExperimentalWindowAnimations = false
 	settings.DirectAnimationNativeResizeApps = []string{"com.example.resizer"}
 	s.UpdateSettings(settings)
-	if s.animator != r.animator || s.animationAccessibility == nil {
-		t.Fatal("UpdateSettings dropped the animator or its accessibility gate")
-	}
-	if s.experimentalWindowAnimations || s.animationEnabled() {
-		t.Fatal("UpdateSettings did not apply the disabled setting")
-	}
+	require.False(t, s.animator != r.animator || s.animationAccessibility == nil, "UpdateSettings dropped the animator or its accessibility gate")
+	require.False(t, s.experimentalWindowAnimations || s.animationEnabled(), "UpdateSettings did not apply the disabled setting")
 	if len(s.directAnimationNativeResizeApps) != 1 || s.directAnimationNativeResizeApps[0] != "com.example.resizer" {
-		t.Fatalf("native resize apps = %v", s.directAnimationNativeResizeApps)
+		require.FailNowf(t, "test failure", "native resize apps = %v", s.directAnimationNativeResizeApps)
 	}
 }
 
 func TestListenerWaitShortensOnlyWhileAnimating(t *testing.T) {
-	if got := listenerWait(nil); got != 100*time.Millisecond {
-		t.Fatalf("no wake: wait %v, want 100ms", got)
+	{
+		got := listenerWait(nil)
+		require.Equalf(t, time.Duration(100*time.Millisecond), got, "no wake: wait %v, want 100ms", got)
 	}
-	if got := listenerWait(func() (time.Duration, bool) { return 0, false }); got != 100*time.Millisecond {
-		t.Fatalf("idle wake: wait %v, want 100ms", got)
+	{
+		got := listenerWait(func() (time.Duration, bool) { return 0, false })
+		require.Equalf(t, time.Duration(100*time.Millisecond), got, "idle wake: wait %v, want 100ms", got)
 	}
 	frame := time.Second / 60
-	if got := listenerWait(func() (time.Duration, bool) { return frame, true }); got != frame {
-		t.Fatalf("animating wake: wait %v, want one frame %v", got, frame)
+	{
+		got := listenerWait(func() (time.Duration, bool) { return frame, true })
+		require.Equalf(t, frame, got, "animating wake: wait %v, want one frame %v", got, frame)
 	}
-	if got := listenerWait(func() (time.Duration, bool) { return 500 * time.Millisecond, true }); got != 100*time.Millisecond {
-		t.Fatalf("long wake: wait %v, want the 100ms cap", got)
+	{
+		got := listenerWait(func() (time.Duration, bool) { return 500 * time.Millisecond, true })
+		require.Equalf(t, time.Duration(100*time.Millisecond), got, "long wake: wait %v, want the 100ms cap", got)
 	}
-	if got := listenerWait(func() (time.Duration, bool) { return 0, true }); got != time.Millisecond {
-		t.Fatalf("due wake: wait %v, want 1ms", got)
+	{
+		got := listenerWait(func() (time.Duration, bool) { return 0, true })
+		require.Equalf(t, time.Duration(time.Millisecond), got, "due wake: wait %v, want 1ms", got)
 	}
 }
 
@@ -386,7 +386,7 @@ func TestListenerLoopUsesTheNextWakeWhileAnimating(t *testing.T) {
 	}
 	noErr(t, runListenerWithWake(ctx, source, func(Shortcut) error { return nil }, func(error) {}, nil, wake))
 	if len(source.waits) != 3 || source.waits[0] != frame || source.waits[1] != frame || source.waits[2] != 100*time.Millisecond {
-		t.Fatalf("waits = %v, want a frame while animating and 100ms once idle", source.waits)
+		require.FailNowf(t, "test failure", "waits = %v, want a frame while animating and 100ms once idle", source.waits)
 	}
 }
 
@@ -418,16 +418,14 @@ func TestReleasedSnapFallsBackToImmediatePlacement(t *testing.T) {
 				action, target = "left-half", Rect{0, 0, 500, 800}
 			}
 			noErr(t, s.performWindow(r.window(7), action, nil, "", coopSourceDragToSnap))
-			if !r.animator.busy() {
-				t.Fatal("released snap did not wait for the window frame")
-			}
+			require.True(t, r.animator.busy(), "released snap did not wait for the window frame")
 			if tc.cancel {
 				r.animator.MouseDown(r.clock.now)
 				target = original
 			}
 			r.settle(t)
 			if !sameFrame(r.ax.frame, target) {
-				t.Fatalf("window settled at %+v, want %+v", r.ax.frame, target)
+				require.FailNowf(t, "test failure", "window settled at %+v, want %+v", r.ax.frame, target)
 			}
 		})
 	}

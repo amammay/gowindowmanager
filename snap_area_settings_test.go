@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const rectangleUpstreamWindowActionPath = "/tmp/rectangle-upstream/Rectangle/WindowAction/WindowAction.swift"
@@ -19,12 +22,8 @@ func snapAreaDocument(key, value string) string {
 
 func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if defaults.LandscapeSnapAreas != nil || defaults.PortraitSnapAreas != nil {
-		t.Fatalf("absent maps must stay unconfigured: %+v %+v", defaults.LandscapeSnapAreas, defaults.PortraitSnapAreas)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, defaults.LandscapeSnapAreas != nil || defaults.PortraitSnapAreas != nil, "absent maps must stay unconfigured: %+v %+v", defaults.LandscapeSnapAreas, defaults.PortraitSnapAreas)
 
 	ok := []struct {
 		name string
@@ -63,12 +62,8 @@ func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 	for _, tc := range ok {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := DecodeSettings(strings.NewReader(tc.json))
-			if err != nil {
-				t.Fatalf("DecodeSettings(%s): %v", tc.json, err)
-			}
-			if !tc.want(got) {
-				t.Fatalf("DecodeSettings(%s) = %+v / %+v", tc.json, got.LandscapeSnapAreas, got.PortraitSnapAreas)
-			}
+			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
+			require.Truef(t, tc.want(got), "DecodeSettings(%s) = %+v / %+v", tc.json, got.LandscapeSnapAreas, got.PortraitSnapAreas)
 		})
 	}
 
@@ -103,8 +98,9 @@ func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := DecodeSettings(strings.NewReader(tc.json)); err == nil || !strings.Contains(err.Error(), tc.key) {
-				t.Fatalf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.json))
+				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 			}
 		})
 	}
@@ -112,11 +108,13 @@ func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 
 func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	// Unconfigured maps are absent from the document, so a default save writes no key.
-	if data := string(mustEncode(t, DefaultSettings())); strings.Contains(data, `"landscapeSnapAreas"`) || strings.Contains(data, `"portraitSnapAreas"`) {
-		t.Fatalf("unconfigured maps were written:\n%s", data)
+	{
+		data := string(mustEncode(t, DefaultSettings()))
+		require.Falsef(t, strings.Contains(data, `"landscapeSnapAreas"`) || strings.Contains(data, `"portraitSnapAreas"`), "unconfigured maps were written:\n%s", data)
 	}
-	if got := decodeBytes(t, mustEncode(t, DefaultSettings())); got.LandscapeSnapAreas != nil || got.PortraitSnapAreas != nil {
-		t.Fatalf("absent maps must load as unconfigured: %+v %+v", got.LandscapeSnapAreas, got.PortraitSnapAreas)
+	{
+		got := decodeBytes(t, mustEncode(t, DefaultSettings()))
+		require.Falsef(t, got.LandscapeSnapAreas != nil || got.PortraitSnapAreas != nil, "absent maps must load as unconfigured: %+v %+v", got.LandscapeSnapAreas, got.PortraitSnapAreas)
 	}
 
 	// A configured empty map is written as {} and loads back as configured, which
@@ -126,12 +124,11 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	empty.PortraitSnapAreas = map[directional]snapAreaConfig{}
 	data := mustEncode(t, empty)
 	for _, want := range []string{`"landscapeSnapAreas": {}`, `"portraitSnapAreas": {}`} {
-		if !bytes.Contains(data, []byte(want)) {
-			t.Fatalf("encoded document lacks %s:\n%s", want, data)
-		}
+		require.Truef(t, bytes.Contains(data, []byte(want)), "encoded document lacks %s:\n%s", want, data)
 	}
-	if got := decodeBytes(t, data); got.LandscapeSnapAreas == nil || len(got.LandscapeSnapAreas) != 0 || got.PortraitSnapAreas == nil {
-		t.Fatalf("configured empty maps must stay configured: %+v %+v", got.LandscapeSnapAreas, got.PortraitSnapAreas)
+	{
+		got := decodeBytes(t, data)
+		require.Falsef(t, got.LandscapeSnapAreas == nil || len(got.LandscapeSnapAreas) != 0 || got.PortraitSnapAreas == nil, "configured empty maps must stay configured: %+v %+v", got.LandscapeSnapAreas, got.PortraitSnapAreas)
 	}
 
 	configured := DefaultSettings()
@@ -149,15 +146,17 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 		dirTop:    {action: actLeftTodo},
 	}
 	data = mustEncode(t, configured)
-	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, configured)) {
-		t.Fatalf("round trip = %+v; want %+v", got, configured)
+	{
+		got := decodeBytes(t, data)
+		require.Equalf(t, mustValidated(t, configured), got, "round trip = %+v; want %+v", got, configured)
 	}
 
 	// Aliases are stored under their canonical names, and the file keeps sorted keys.
 	aliased := DefaultSettings()
 	aliased.LandscapeSnapAreas = map[directional]snapAreaConfig{dirTop: {action: "max"}}
-	if got := decodeBytes(t, mustEncode(t, aliased)); got.LandscapeSnapAreas[dirTop].action != "maximize" {
-		t.Fatalf("alias not canonicalized: %+v", got.LandscapeSnapAreas)
+	{
+		got := decodeBytes(t, mustEncode(t, aliased))
+		require.Equalf(t, string("maximize"), got.LandscapeSnapAreas[dirTop].action, "alias not canonicalized: %+v", got.LandscapeSnapAreas)
 	}
 	var doc struct {
 		Landscape map[string]json.RawMessage `json:"landscapeSnapAreas"`
@@ -166,9 +165,7 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	var topLeft, bottomLeft map[string]any
 	noErr(t, json.Unmarshal(doc.Landscape["top-left"], &topLeft))
 	noErr(t, json.Unmarshal(doc.Landscape["bottom-left"], &bottomLeft))
-	if !reflect.DeepEqual(topLeft, map[string]any{"action": "top-left"}) || len(bottomLeft) != 0 {
-		t.Fatalf("entries encoded as %v and %v", topLeft, bottomLeft)
-	}
+	require.Falsef(t, !reflect.DeepEqual(topLeft, map[string]any{"action": "top-left"}) || len(bottomLeft) != 0, "entries encoded as %v and %v", topLeft, bottomLeft)
 }
 
 func TestSnapAreaMapValidateRejectsInvalidSnapshots(t *testing.T) {
@@ -196,8 +193,9 @@ func TestSnapAreaMapValidateRejectsInvalidSnapshots(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			bad := DefaultSettings()
 			tc.mutate(&bad)
-			if _, err := EncodeSettings(bad); err == nil || !strings.Contains(err.Error(), tc.key) {
-				t.Fatalf("EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+			{
+				_, err := EncodeSettings(bad)
+				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "EncodeSettings err=%v; want rejection naming %s", err, tc.key)
 			}
 		})
 	}
@@ -205,12 +203,8 @@ func TestSnapAreaMapValidateRejectsInvalidSnapshots(t *testing.T) {
 	// Validation returns a copy, so the caller's map keeps its alias.
 	in := map[directional]snapAreaConfig{dirTop: {action: "max"}}
 	out, err := validateSnapAreaMap("landscapeSnapAreas", in, orientationLandscape)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if in[dirTop].action != "max" || out[dirTop].action != "maximize" {
-		t.Fatalf("validation mutated its input: in=%+v out=%+v", in, out)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, in[dirTop].action != "max" || out[dirTop].action != "maximize", "validation mutated its input: in=%+v out=%+v", in, out)
 }
 
 // Every catalogue action that upstream's isDragSnappable rejects must be excluded
@@ -228,21 +222,20 @@ func TestSnapDragExcludedActionsMatchUpstream(t *testing.T) {
 	for _, name := range regexp.MustCompile(`\.(\w+)`).FindAllStringSubmatch(dragSwitch, -1) {
 		notSnappable[kebabCase(name[1])] = true
 	}
-	if len(notSnappable) < 50 {
-		t.Fatalf("parsed only %d non-snappable upstream cases", len(notSnappable))
-	}
+	require.Falsef(t, len(notSnappable) < 50, "parsed only %d non-snappable upstream cases", len(notSnappable))
 	for _, name := range regexp.MustCompile(`\b([A-Za-z][A-Za-z0-9]*)\b`).FindAllStringSubmatch(active, -1) {
 		project := kebabCase(name[1])
 		if _, ok := LookupAction(project); !ok {
 			continue
 		}
 		if snapDragExcludedActions[project] != notSnappable[project] {
-			t.Errorf("%s: excluded=%v but upstream isDragSnappable=%v", project, snapDragExcludedActions[project], !notSnappable[project])
+			assert.Failf(t, "test failure", "%s: excluded=%v but upstream isDragSnappable=%v", project, snapDragExcludedActions[project], !notSnappable[project])
 		}
 	}
 	for name := range snapDragExcludedActions {
-		if _, ok := LookupAction(name); !ok {
-			t.Errorf("excluded action %s is not in the catalogue; the entry is stale", name)
+		{
+			_, ok := LookupAction(name)
+			assert.Truef(t, ok, "excluded action %s is not in the catalogue; the entry is stale", name)
 		}
 	}
 }
@@ -251,14 +244,10 @@ func TestSnapDragExcludedActionsMatchUpstream(t *testing.T) {
 func between(t *testing.T, src, start, end string) string {
 	t.Helper()
 	i := strings.Index(src, start)
-	if i < 0 {
-		t.Fatalf("marker %q not found", start)
-	}
+	require.Falsef(t, i < 0, "marker %q not found", start)
 	rest := src[i+len(start):]
 	j := strings.Index(rest, end)
-	if j < 0 {
-		t.Fatalf("marker %q not found after %q", end, start)
-	}
+	require.Falsef(t, j < 0, "marker %q not found after %q", end, start)
 	return rest[:j]
 }
 

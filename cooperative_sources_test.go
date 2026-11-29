@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 // The tests in this file pin which entry points reach the cooperative
 // coordinator. Upstream's CooperativeResizeCoordinator.allowsResize(from:) allows
@@ -62,18 +66,16 @@ func TestCooperativeSourcesRepeatedHalf(t *testing.T) {
 
 			if entry.cooperates {
 				if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
-					t.Fatalf("right neighbour frame = %+v; want %+v", right.frame, want)
+					require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v", right.frame, want)
 				}
-				if d.source.calls == 0 {
-					t.Fatal("the coordinator never enumerated windows")
-				}
+				require.NotEqual(t, 0, d.source.calls, "the coordinator never enumerated windows")
 				return
 			}
 			if len(right.writes) != 0 {
-				t.Fatalf("right neighbour was written %v; this source must not cooperate", right.writes)
+				require.FailNowf(t, "test failure", "right neighbour was written %v; this source must not cooperate", right.writes)
 			}
 			if d.source.calls != 0 {
-				t.Fatalf("the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
+				require.FailNowf(t, "test failure", "the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
 			}
 		})
 	}
@@ -84,9 +86,7 @@ func TestCooperativeSourcesRepeatedHalf(t *testing.T) {
 // source does reach the cleanup pass.
 func TestCooperativeSourcesCleanupAfterSplit(t *testing.T) {
 	entries := append(coopEntries(), coopEntry{"green button", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
-		if action != "maximize" {
-			t.Fatalf("the green button only maximizes, not %s", action)
-		}
+		require.Equalf(t, string("maximize"), action, "the green button only maximizes, not %s", action)
 		noErr(t, d.session.performGreenButtonAction(&coopFakeHandle{window: w}))
 	}})
 	for _, entry := range entries {
@@ -103,19 +103,17 @@ func TestCooperativeSourcesCleanupAfterSplit(t *testing.T) {
 			entry.run(t, d, left, "maximize")
 
 			if want := (Rect{0, 0, 2560, 1600}); left.frame != want {
-				t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
+				require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
 			}
 			if entry.cooperates {
-				if d.source.calls == 0 {
-					t.Fatal("the cleanup pass never enumerated windows")
-				}
+				require.NotEqual(t, 0, d.source.calls, "the cleanup pass never enumerated windows")
 				return
 			}
 			if len(right.writes) != 0 {
-				t.Fatalf("right neighbour was written %v; this source must not run cleanup", right.writes)
+				require.FailNowf(t, "test failure", "right neighbour was written %v; this source must not run cleanup", right.writes)
 			}
 			if d.source.calls != 0 {
-				t.Fatalf("the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
+				require.FailNowf(t, "test failure", "the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
 			}
 		})
 	}
@@ -128,8 +126,9 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 	left, right := sideBySide(true, true)
 	settings := DefaultSettings()
 	settings.CooperativeCornerResize = true
-	if s := newActionSession(settings); s.cooperativeWindows != nil {
-		t.Fatal("a one-shot session has a cooperative window source")
+	{
+		s := newActionSession(settings)
+		require.True(t, (s.cooperativeWindows) == (nil), "a one-shot session has a cooperative window source")
 	}
 	open := func() (historyWindow, error) { return &coopFakeHandle{window: left}, nil }
 	displays := func() ([]Display, int, error) { return oneDisplay(), 0, nil }
@@ -137,9 +136,9 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 		noErr(t, performOneShotActionWithTodo("left-half", settings, open, displays, nil, nil, nil))
 	}
 	if want := (Rect{0, 0, 1280, 1600}); left.frame != want {
-		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
+		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
 	}
 	if len(right.writes) != 0 {
-		t.Fatalf("one-shot wrote the neighbour %v", right.writes)
+		require.FailNowf(t, "test failure", "one-shot wrote the neighbour %v", right.writes)
 	}
 }

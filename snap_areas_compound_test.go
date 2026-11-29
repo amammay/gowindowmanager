@@ -1,8 +1,9 @@
 package main
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // resolveCompound runs one calculation for a single screen and returns the
@@ -30,8 +31,9 @@ func runCompoundCases(t *testing.T, c compoundSnapArea, frame snapFrame, opts sn
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := resolveCompound(c, frame, tt.loc, tt.prior, opts); got != tt.want {
-				t.Errorf("loc %v prior %q = %q, want %q", tt.loc, tt.prior, got, tt.want)
+			{
+				got := resolveCompound(c, frame, tt.loc, tt.prior, opts)
+				assert.Equalf(t, tt.want, got, "loc %v prior %q = %q, want %q", tt.loc, tt.prior, got, tt.want)
 			}
 		})
 	}
@@ -316,12 +318,14 @@ func TestCompoundCalculationsAllRun(t *testing.T) {
 	frame := snapFrame{0, 0, 1000, 800}
 	opts := snapTestOpts()
 	for _, c := range allCompounds {
-		if got := resolveCompound(c, frame, snapPoint{500, 400}, "", opts); got == "" {
-			t.Errorf("compound %d returned nil at the center", c)
+		{
+			got := resolveCompound(c, frame, snapPoint{500, 400}, "", opts)
+			assert.NotEqualf(t, string(""), got, "compound %d returned nil at the center", c)
 		}
 	}
-	if got := compoundSnapArea(0).snapArea(snapCalc{frame: frame, opts: opts}); got != nil {
-		t.Errorf("zero compound returned %v, want nil", got)
+	{
+		got := compoundSnapArea(0).snapArea(snapCalc{frame: frame, opts: opts})
+		assert.Nilf(t, got, "zero compound returned %v, want nil", got)
 	}
 }
 
@@ -329,19 +333,23 @@ func TestCompoundRawValuesAndCompatibility(t *testing.T) {
 	wantRaw := []int{-2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12}
 	for i, c := range allCompounds {
 		if int(c) != wantRaw[i] {
-			t.Errorf("compound %d raw value = %d, want %d", i, int(c), wantRaw[i])
+			assert.Failf(t, "test failure", "compound %d raw value = %d, want %d", i, int(c), wantRaw[i])
 		}
 	}
-	if got := compoundThirds.compatibleDirectionals(); !reflect.DeepEqual(got, []directional{dirTop, dirBottom}) {
-		t.Errorf("thirds directionals = %v", got)
+	{
+		got := compoundThirds.compatibleDirectionals()
+		assert.Equalf(t, []directional{dirTop, dirBottom}, got, "thirds directionals = %v", got)
 	}
-	if got := compoundPortraitTopBottomHalves.compatibleDirectionals(); !reflect.DeepEqual(got, []directional{dirLeft, dirRight}) {
-		t.Errorf("portrait halves directionals = %v", got)
+	{
+		got := compoundPortraitTopBottomHalves.compatibleDirectionals()
+		assert.Equalf(t, []directional{dirLeft, dirRight}, got, "portrait halves directionals = %v", got)
 	}
-	if got := compoundTopEighths.compatibleOrientations(); !reflect.DeepEqual(got, []displayOrientation{orientationLandscape}) {
-		t.Errorf("top eighths orientation = %v", got)
+	{
+		got := compoundTopEighths.compatibleOrientations()
+		assert.Equalf(t, []displayOrientation{orientationLandscape}, got, "top eighths orientation = %v", got)
 	}
-	if got := compoundHalves.compatibleOrientations(); !reflect.DeepEqual(got, []displayOrientation{orientationPortrait, orientationLandscape}) {
-		t.Errorf("halves orientation = %v", got)
+	{
+		got := compoundHalves.compatibleOrientations()
+		assert.Equalf(t, []displayOrientation{orientationPortrait, orientationLandscape}, got, "halves orientation = %v", got)
 	}
 }

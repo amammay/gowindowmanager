@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestHistoryIsPerWindowAndRestoreReturnsOriginal(t *testing.T) {
@@ -14,10 +16,10 @@ func TestHistoryIsPerWindowAndRestoreReturnsOriginal(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left", "right", "restore", "restore")
 	if !sameFrame(a.frame, Rect{10, 10, 20, 20}) || !sameFrame(b.frame, Rect{30, 30, 10, 10}) {
-		t.Fatalf("restore frames: a=%+v b=%+v", a.frame, b.frame)
+		require.FailNowf(t, "test failure", "restore frames: a=%+v b=%+v", a.frame, b.frame)
 	}
 	if len(s.states) != 2 {
-		t.Fatalf("states=%d", len(s.states))
+		require.FailNowf(t, "test failure", "states=%d", len(s.states))
 	}
 }
 
@@ -33,7 +35,7 @@ func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
 			mustShortcut(t, s, shortcut)
 		}
 		if a.frame != (Rect{0, 0, 500, 800}) || b.frame != (Rect{0, 0, 500, 800}) {
-			t.Fatalf("window frames after independent group cycles: a=%+v b=%+v", a.frame, b.frame)
+			require.FailNowf(t, "test failure", "window frames after independent group cycles: a=%+v b=%+v", a.frame, b.frame)
 		}
 	})
 	t.Run("switching overlapping chords and standalone actions restarts", func(t *testing.T) {
@@ -57,7 +59,7 @@ func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
 		for _, step := range steps {
 			mustShortcut(t, s, step.shortcut)
 			if a.frame != step.want {
-				t.Fatalf("shortcut %+v produced %+v; want %+v", step.shortcut, a.frame, step.want)
+				require.FailNowf(t, "test failure", "shortcut %+v produced %+v; want %+v", step.shortcut, a.frame, step.want)
 			}
 		}
 	})
@@ -78,8 +80,9 @@ func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
 		defer s.Close()
 		mustShortcut(t, s, group)
 		a.applyErr = errors.New("fake apply failure")
-		if err := s.PerformShortcut(group); err == nil {
-			t.Fatal("expected fake apply failure")
+		{
+			err := s.PerformShortcut(group)
+			require.Error(t, err, "expected fake apply failure")
 		}
 		mustShortcut(t, s, group)
 		wantFrame(t, a, Rect{500, 0, 500, 800}, "frame after retry")
@@ -102,7 +105,7 @@ func TestExternalMoveInvalidatesThenRebasesRestore(t *testing.T) {
 	a.frame = Rect{15, 17, 22, 24}
 	mustPerform(t, s, "right-half", "restore")
 	if !sameFrame(a.frame, Rect{15, 17, 22, 24}) {
-		t.Fatalf("restore frame=%+v", a.frame)
+		require.FailNowf(t, "test failure", "restore frame=%+v", a.frame)
 	}
 }
 
@@ -113,7 +116,7 @@ func TestExplicitRestoreAfterExternalMoveUsesSavedUserFrame(t *testing.T) {
 	a.frame = Rect{35, 25, 45, 35}
 	mustPerform(t, s, "restore")
 	if !sameFrame(a.frame, original) {
-		t.Fatalf("frame=%+v want %+v", a.frame, original)
+		require.FailNowf(t, "test failure", "frame=%+v want %+v", a.frame, original)
 	}
 }
 
@@ -125,7 +128,7 @@ func TestFailedApplyAfterExternalMoveDoesNotCommitHistory(t *testing.T) {
 	mustFail(t, s, a, "right-half")
 	mustPerform(t, s, "restore")
 	if !sameFrame(a.frame, original) {
-		t.Fatalf("failed action changed restore history to %+v", a.frame)
+		require.FailNowf(t, "test failure", "failed action changed restore history to %+v", a.frame)
 	}
 }
 
@@ -135,14 +138,16 @@ func TestFailedApplyDoesNotCreateHistory(t *testing.T) {
 	backend := windowBackend(a, 2, nil)
 	s := newFakeSession(backend, false)
 	defer s.Close()
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("expected apply error")
+	{
+		err := s.Perform("left-half")
+		require.Error(t, err, "expected apply error")
 	}
 	if len(s.states) != 0 {
-		t.Fatalf("failed apply stored %d states", len(s.states))
+		require.FailNowf(t, "test failure", "failed apply stored %d states", len(s.states))
 	}
-	if err := s.Perform("restore"); err == nil {
-		t.Fatal("restore should have no successful history")
+	{
+		err := s.Perform("restore")
+		require.Error(t, err, "restore should have no successful history")
 	}
 }
 
@@ -159,7 +164,7 @@ func TestRepeatedMaximizeRestoresOnlyWhenEnabled(t *testing.T) {
 				want = Rect{10, 10, 20, 20}
 			}
 			if !sameFrame(a.frame, want) {
-				t.Fatalf("frame=%+v want=%+v", a.frame, want)
+				require.FailNowf(t, "test failure", "frame=%+v want=%+v", a.frame, want)
 			}
 		})
 	}
@@ -174,16 +179,14 @@ func TestRepeatedMaximizeResetsAfterOtherActionAndOnToggle(t *testing.T) {
 	mustPerform(t, s, "maximize", "maximize", "maximize", "maximize", "almost-maximize", "almost-maximize")
 	// The last almost-maximize pair restores the frame captured before it.
 	if !sameFrame(a.frame, Rect{10, 10, 20, 20}) {
-		t.Fatalf("final maximize pair frame=%+v", a.frame)
+		require.FailNowf(t, "test failure", "final maximize pair frame=%+v", a.frame)
 	}
 	b := fakeState("b", start)
 	backend2 := windowBackend(b, 3, nil)
 	s2 := newFakeSession(backend2, true)
 	defer s2.Close()
 	mustPerform(t, s2, "maximize", "left-half", "maximize")
-	if sameFrame(b.frame, start) {
-		t.Fatal("maximize incorrectly toggled through intervening action")
-	}
+	require.False(t, sameFrame(b.frame, start), "maximize incorrectly toggled through intervening action")
 }
 
 func TestHistoryCloseAndEvictionReleaseRetainedWindows(t *testing.T) {
@@ -199,10 +202,10 @@ func TestHistoryCloseAndEvictionReleaseRetainedWindows(t *testing.T) {
 		mustPerform(t, s, "left-half")
 	}
 	if len(s.states) != maxTrackedWindows || states[ids[0]].closed != 1 {
-		t.Fatalf("retained=%d first-close=%d", len(s.states), states[ids[0]].closed)
+		require.FailNowf(t, "test failure", "retained=%d first-close=%d", len(s.states), states[ids[0]].closed)
 	}
 	s.Close()
 	if len(s.states) != 0 || states[ids[1]].closed != 1 {
-		t.Fatalf("cleanup retained=%d second-close=%d", len(s.states), states[ids[1]].closed)
+		require.FailNowf(t, "test failure", "cleanup retained=%d second-close=%d", len(s.states), states[ids[1]].closed)
 	}
 }

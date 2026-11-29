@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 // dockTestScreen and dockTestVisible are a 1920x1080 screen with a 25-point menu
 // bar and a Dock-inset visible frame, in this project's top-left space.
@@ -90,9 +94,7 @@ func TestCorrectedDisplayVisibleFollowsTheDock(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := correctedDisplayVisible(dockTestScreen, tc.visible, screens, tc.dock, tc.autoHide)
-			if got != tc.want {
-				t.Fatalf("corrected = %+v; want %+v", got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "corrected = %+v; want %+v", got, tc.want)
 		})
 	}
 }
@@ -105,13 +107,15 @@ func TestCorrectedDisplayVisibleOnlyAdjustsTheDocksScreen(t *testing.T) {
 	// which only the reclaim drops.
 	stale := Rect{0, 25, 1920, 1010}
 	got := correctedDisplayVisible(dockTestScreen, stale, screens, &otherDock, false)
-	if want := (Rect{0, 25, 1920, 1055}); got != want {
-		t.Fatalf("screen without the dock = %+v; want the stale inset dropped %+v", got, want)
+	{
+		want := (Rect{0, 25, 1920, 1055})
+		require.Equalf(t, want, got, "screen without the dock = %+v; want the stale inset dropped %+v", got, want)
 	}
 	// The Dock's own screen recovers a missing inset from the Dock.
 	otherVisible := Rect{1920, 25, 1440, 875} // no bottom inset reported
-	if got, want := correctedDisplayVisible(other, otherVisible, screens, &otherDock, false), (Rect{1920, 25, 1440, 830}); got != want {
-		t.Fatalf("dock screen = %+v; want the dock inset added %+v", got, want)
+	{
+		got, want := correctedDisplayVisible(other, otherVisible, screens, &otherDock, false), (Rect{1920, 25, 1440, 830})
+		require.Equalf(t, want, got, "dock screen = %+v; want the dock inset added %+v", got, want)
 	}
 }
 
@@ -119,16 +123,19 @@ func TestDockScreenFrameRejectsTiesAndSmallOverlaps(t *testing.T) {
 	left := Rect{0, 0, 1000, 800}
 	right := Rect{1000, 0, 1000, 800}
 	tied := Rect{900, 755, 200, 45}
-	if _, ok := dockScreenFrame(tied, []Rect{left, right}); ok {
-		t.Fatal("a dock split evenly between two screens named one of them")
+	{
+		_, ok := dockScreenFrame(tied, []Rect{left, right})
+		require.False(t, ok, "a dock split evenly between two screens named one of them")
 	}
 	mostlyOff := Rect{1700, 1035, 700, 45}
-	if _, ok := dockScreenFrame(mostlyOff, []Rect{dockTestScreen, Rect{1920, 0, 1440, 900}}); ok {
-		t.Fatal("a dock with less than half its area on a screen named one")
+	{
+		_, ok := dockScreenFrame(mostlyOff, []Rect{dockTestScreen, Rect{1920, 0, 1440, 900}})
+		require.False(t, ok, "a dock with less than half its area on a screen named one")
 	}
 	centered := Rect{800, 755, 200, 45}
-	if screen, ok := dockScreenFrame(centered, []Rect{left, right}); !ok || screen != left {
-		t.Fatalf("dockScreenFrame = %+v (%v); want the left screen", screen, ok)
+	{
+		screen, ok := dockScreenFrame(centered, []Rect{left, right})
+		require.Falsef(t, !ok || screen != left, "dockScreenFrame = %+v (%v); want the left screen", screen, ok)
 	}
 }
 
@@ -139,12 +146,14 @@ func TestCorrectedDisplayVisibleKeepsDegenerateInputs(t *testing.T) {
 		{dockTestScreen, Rect{}},
 		{dockTestScreen, Rect{0, 25, 0, 1010}},
 	} {
-		if got := correctedDisplayVisible(tc.screen, tc.visible, []Rect{dockTestScreen}, &dock, false); got != tc.visible {
-			t.Fatalf("degenerate input corrected to %+v; want %+v", got, tc.visible)
+		{
+			got := correctedDisplayVisible(tc.screen, tc.visible, []Rect{dockTestScreen}, &dock, false)
+			require.Equalf(t, tc.visible, got, "degenerate input corrected to %+v; want %+v", got, tc.visible)
 		}
 	}
 	// A hidden Dock cannot grow a frame past the screen's top edge.
-	if got := correctedDisplayVisible(dockTestScreen, Rect{0, -20, 1920, 1080}, []Rect{dockTestScreen}, nil, true); got.Y != 0 {
-		t.Fatalf("corrected frame starts at %v; want the screen's top edge 0", got.Y)
+	{
+		got := correctedDisplayVisible(dockTestScreen, Rect{0, -20, 1920, 1080}, []Rect{dockTestScreen}, nil, true)
+		require.Equalf(t, float64(0), got.Y, "corrected frame starts at %v; want the screen's top edge 0", got.Y)
 	}
 }

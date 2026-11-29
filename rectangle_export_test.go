@@ -11,6 +11,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -28,12 +31,11 @@ type rectangleExportedShortcut struct {
 func exportRectangleTestDoc(t *testing.T, settings SettingsSnapshot) (map[string]json.RawMessage, []ImportNote) {
 	t.Helper()
 	data, notes, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatalf("export is not JSON: %v\n%s", err, data)
+	{
+		err := json.Unmarshal(data, &doc)
+		require.NoErrorf(t, err, "export is not JSON: %v\n%s", err, data)
 	}
 	return doc, notes
 }
@@ -68,14 +70,10 @@ func snapshotWithShortcuts(shortcuts ...Shortcut) SettingsSnapshot {
 func decodeRectangleTestSettings(t *testing.T, path string) SettingsSnapshot {
 	t.Helper()
 	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer f.Close()
 	settings, err := DecodeSettings(f)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return settings
 }
 
@@ -90,14 +88,13 @@ func TestRectangleExportGolden(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			data, _, err := ExportRectangleConfig(tc.settings)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if *updateRectangleGolden {
 				noErr(t, os.WriteFile(tc.path, data, 0o644))
 			}
-			if want := mustReadFile(t, tc.path); !bytes.Equal(data, want) {
-				t.Fatalf("export differs from %s\n--- got ---\n%s", tc.path, data)
+			{
+				want := mustReadFile(t, tc.path)
+				require.Truef(t, bytes.Equal(data, want), "export differs from %s\n--- got ---\n%s", tc.path, data)
 			}
 		})
 	}
@@ -106,19 +103,20 @@ func TestRectangleExportGolden(t *testing.T) {
 func TestRectangleExportGoldenStdout(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		t.Fatalf("export must not run action %q", action)
+		require.FailNowf(t, "test failure", "export must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
-		t.Fatal("export must not start the listener")
+		require.FailNow(t, "export must not start the listener")
 		return nil
 	}
 	noErr(t, execute([]string{exportRectangleConfigCommand, "--config", rectangleRichSettingsPath}, &out, &errOut, noAction, noListen))
-	if want := mustReadFile(t, rectangleExportRichGoldenPath); !bytes.Equal(out.Bytes(), want) {
-		t.Fatal("stdout differs from the rich golden document")
+	{
+		want := mustReadFile(t, rectangleExportRichGoldenPath)
+		require.True(t, bytes.Equal(out.Bytes(), want), "stdout differs from the rich golden document")
 	}
 	if errOut.Len() != 0 {
-		t.Fatalf("rich settings have no notes, stderr=%q", errOut.String())
+		require.FailNowf(t, "test failure", "rich settings have no notes, stderr=%q", errOut.String())
 	}
 }
 
@@ -160,16 +158,12 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 	for key, wantJSON := range want {
 		member, ok := defaults[key]
 		if !ok {
-			t.Errorf("%s missing from export", key)
+			assert.Failf(t, "test failure", "%s missing from export", key)
 			continue
 		}
 		got, err := json.Marshal(member)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != wantJSON {
-			t.Errorf("%s = %s, want %s", key, got, wantJSON)
-		}
+		require.NoError(t, err)
+		assert.Equalf(t, wantJSON, string(got), "%s = %s, want %s", key, got, wantJSON)
 	}
 	// An unconfigured JSON-string value has no Rectangle value, which upstream
 	// exports as the empty object {}. An unset optional bool exports as 0.
@@ -177,13 +171,14 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 	for key := range rectangleImportableKeys {
 		member, ok := defaults[key]
 		if !ok {
-			t.Errorf("importable key %s not exported", key)
-		} else if unconfigured[key] && len(member) != 0 {
-			t.Errorf("unconfigured %s = %v; want {}", key, member)
+			assert.Failf(t, "test failure", "importable key %s not exported", key)
+		} else {
+			assert.Falsef(t, unconfigured[key] && len(member) != 0, "unconfigured %s = %v; want {}", key, member)
 		}
 	}
-	if want := len(rectangleImportableKeys) + 1; len(defaults) != want {
-		t.Errorf("exported %d defaults, want %d importable keys plus cycleSizesIsChanged", len(defaults), want)
+	{
+		want := len(rectangleImportableKeys) + 1
+		assert.Lenf(t, defaults, want, "exported %d defaults, want %d importable keys plus cycleSizesIsChanged", len(defaults), want)
 	}
 }
 
@@ -207,16 +202,10 @@ func TestRectangleExportSystemWideMouseDownTriState(t *testing.T) {
 			s.SystemWideMouseDown = tc.value
 			defaults := exportedRectangleDefaults(t, s)
 			member, ok := defaults["systemWideMouseDown"]
-			if !ok {
-				t.Fatal("systemWideMouseDown is absent; Rectangle always exports it")
-			}
+			require.True(t, ok, "systemWideMouseDown is absent; Rectangle always exports it")
 			got, err := json.Marshal(member)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != tc.want {
-				t.Fatalf("systemWideMouseDown = %s; want %s", got, tc.want)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tc.want, string(got), "systemWideMouseDown = %s; want %s", got, tc.want)
 		})
 	}
 }
@@ -232,9 +221,7 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 				Int int `json:"int"`
 			}
 			noErr(t, json.Unmarshal(encodeRectangleTestMember(t, defaults[key]), &got))
-			if got.Int < 0 || got.Int > 2 {
-				t.Errorf("%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
-			}
+			assert.Falsef(t, got.Int < 0 || got.Int > 2, "%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
 		}
 	}
 }
@@ -242,9 +229,7 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 func encodeRectangleTestMember(t *testing.T, member map[string]json.RawMessage) []byte {
 	t.Helper()
 	data, err := json.Marshal(member)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return data
 }
 
@@ -273,40 +258,30 @@ func TestRectangleExportValueEncoding(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			member, err := encodeRectangleDefault(tc.kind, tc.field)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			got, err := json.Marshal(member)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != tc.want {
-				t.Fatalf("got %s, want %s", got, tc.want)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tc.want, string(got), "got %s, want %s", got, tc.want)
 		})
 	}
 
 	for mode, n := range rectangleSubsequentNumbers {
 		member, err := encodeRectangleDefault(rectSubsequentMode, mode)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if member["int"] != n {
-			t.Fatalf("%s encoded as %v, want %d", mode, member["int"], n)
+			require.FailNowf(t, "test failure", "%s encoded as %v, want %d", mode, member["int"], n)
 		}
-		if rectangleSubsequentModes[n] != mode {
-			t.Fatalf("%s does not invert through rectangleSubsequentModes", mode)
-		}
+		require.Equalf(t, mode, rectangleSubsequentModes[n], "%s does not invert through rectangleSubsequentModes", mode)
 	}
-	if len(rectangleSubsequentNumbers) != len(rectangleSubsequentModes) {
-		t.Fatalf("subsequent mode inverse has %d entries, want %d", len(rectangleSubsequentNumbers), len(rectangleSubsequentModes))
-	}
+	require.Lenf(t, rectangleSubsequentNumbers, len(rectangleSubsequentModes), "subsequent mode inverse has %d entries, want %d", len(rectangleSubsequentNumbers), len(rectangleSubsequentModes))
 
-	if _, err := encodeRectangleDefault(rectBool, 1); err == nil {
-		t.Fatal("a value of the wrong Go type must be rejected")
+	{
+		_, err := encodeRectangleDefault(rectBool, 1)
+		require.Error(t, err, "a value of the wrong Go type must be rejected")
 	}
-	if _, err := encodeRectangleDefault(rectSubsequentMode, SubsequentExecutionMode("bogus")); err == nil {
-		t.Fatal("an unknown subsequent mode must be rejected")
+	{
+		_, err := encodeRectangleDefault(rectSubsequentMode, SubsequentExecutionMode("bogus"))
+		require.Error(t, err, "an unknown subsequent mode must be rejected")
 	}
 }
 
@@ -329,15 +304,12 @@ func TestRectangleExportFloatFormatting(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, err := json.Marshal(rectangleFloat(tc.value))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != tc.want {
-			t.Errorf("%v formatted as %s, want %s", tc.value, got, tc.want)
-		}
+		require.NoError(t, err)
+		assert.Equalf(t, tc.want, string(got), "%v formatted as %s, want %s", tc.value, got, tc.want)
 	}
-	if _, err := json.Marshal(rectangleFloat(math.NaN())); err == nil {
-		t.Fatal("NaN must not be exported")
+	{
+		_, err := json.Marshal(rectangleFloat(math.NaN()))
+		require.Error(t, err, "NaN must not be exported")
 	}
 }
 
@@ -355,23 +327,15 @@ func TestRectangleExportDisabledAppsCompact(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := compactRectangleStrings(tc.apps)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tc.want {
-				t.Fatalf("got %s, want %s", got, tc.want)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tc.want, got, "got %s, want %s", got, tc.want)
 		})
 	}
 	settings := DefaultSettings()
 	settings.DisabledApps = []string{"com.z", "com.a"}
 	data, _, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `"string": "[\"com.a\",\"com.z\"]"`) {
-		t.Fatalf("disabledApps not sorted in export:\n%s", data)
-	}
+	require.NoError(t, err)
+	require.Containsf(t, string(data), `"string": "[\"com.a\",\"com.z\"]"`, "disabledApps not sorted in export:\n%s", data)
 }
 
 func TestRectangleExportModifierFlags(t *testing.T) {
@@ -393,9 +357,7 @@ func TestRectangleExportModifierFlags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			shortcuts, _ := exportedRectangleShortcuts(t, snapshotWithShortcuts(Shortcut{Key: "Left", Modifiers: tc.modifiers, Action: "left-half"}))
 			got := shortcuts["leftHalf"]
-			if got.ModifierFlags != tc.want || got.KeyCode != 123 {
-				t.Fatalf("leftHalf=%+v, want flags %d and keyCode 123", got, tc.want)
-			}
+			require.Falsef(t, got.ModifierFlags != tc.want || got.KeyCode != 123, "leftHalf=%+v, want flags %d and keyCode 123", got, tc.want)
 		})
 	}
 }
@@ -403,8 +365,9 @@ func TestRectangleExportModifierFlags(t *testing.T) {
 func TestRectangleExportKeyCodesMatchCarbonKeys(t *testing.T) {
 	for key, code := range carbonKeys {
 		shortcuts, _ := exportedRectangleShortcuts(t, snapshotWithShortcuts(Shortcut{Key: key, Modifiers: []string{"Control"}, Action: "left-half"}))
-		if got := shortcuts["leftHalf"].KeyCode; got != int(code) {
-			t.Fatalf("%s exported as keyCode %d, want %d", key, got, code)
+		{
+			got := shortcuts["leftHalf"].KeyCode
+			require.Equalf(t, int(code), got, "%s exported as keyCode %d, want %d", key, got, code)
 		}
 	}
 }
@@ -417,12 +380,8 @@ func TestRectangleExportActionGroupEmitsOneEntryPerAction(t *testing.T) {
 		"centerTwoThirds": {KeyCode: 14, ModifierFlags: 786432},
 		"firstTwoThirds":  {KeyCode: 14, ModifierFlags: 786432},
 	}
-	if !reflect.DeepEqual(shortcuts, want) {
-		t.Fatalf("shortcuts=%+v, want %+v", shortcuts, want)
-	}
-	if len(notes) != 0 {
-		t.Fatalf("group export must add no notes, got %+v", notes)
-	}
+	require.Equalf(t, want, shortcuts, "shortcuts=%+v, want %+v", shortcuts, want)
+	require.Lenf(t, notes, 0, "group export must add no notes, got %+v", notes)
 }
 
 func TestRectangleExportDuplicateActionFirstWins(t *testing.T) {
@@ -430,8 +389,9 @@ func TestRectangleExportDuplicateActionFirstWins(t *testing.T) {
 		Shortcut{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
 		Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
 	))
-	if got := shortcuts["leftHalf"]; got.KeyCode != 123 {
-		t.Fatalf("leftHalf=%+v, want the first binding (Left, keyCode 123)", got)
+	{
+		got := shortcuts["leftHalf"]
+		require.Equalf(t, 123, got.KeyCode, "leftHalf=%+v, want the first binding (Left, keyCode 123)", got)
 	}
 	found := false
 	for _, note := range notes {
@@ -439,9 +399,7 @@ func TestRectangleExportDuplicateActionFirstWins(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
-		t.Fatalf("expected a warning for the duplicate action, got %+v", notes)
-	}
+	require.Truef(t, found, "expected a warning for the duplicate action, got %+v", notes)
 }
 
 func TestRectangleExportOmitsUnboundActions(t *testing.T) {
@@ -451,19 +409,16 @@ func TestRectangleExportOmitsUnboundActions(t *testing.T) {
 		"rightHalf": {KeyCode: 124, ModifierFlags: 786432},
 		"maximize":  {KeyCode: 36, ModifierFlags: 786432},
 	}
-	if !reflect.DeepEqual(shortcuts, want) {
-		t.Fatalf("default shortcuts=%+v, want %+v", shortcuts, want)
-	}
+	require.Equalf(t, want, shortcuts, "default shortcuts=%+v, want %+v", shortcuts, want)
 }
 
 func TestRectangleExportPresetNoteAndResolvedShortcuts(t *testing.T) {
 	settings, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"spectacle"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	shortcuts, notes := exportedRectangleShortcuts(t, settings)
-	if got := shortcuts["maximizeHeight"]; got.KeyCode != 0x7E {
-		t.Fatalf("spectacle resolved list not exported: %+v", shortcuts)
+	{
+		got := shortcuts["maximizeHeight"]
+		require.Equalf(t, 0x7E, got.KeyCode, "spectacle resolved list not exported: %+v", shortcuts)
 	}
 	found := false
 	for _, note := range notes {
@@ -471,9 +426,7 @@ func TestRectangleExportPresetNoteAndResolvedShortcuts(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
-		t.Fatalf("expected a shortcutPreset warning: %+v", notes)
-	}
+	require.Truef(t, found, "expected a shortcutPreset warning: %+v", notes)
 }
 
 func TestRectangleUpstreamNameRoundTripsEveryAction(t *testing.T) {
@@ -483,25 +436,23 @@ func TestRectangleUpstreamNameRoundTripsEveryAction(t *testing.T) {
 	}
 	for _, name := range names {
 		upstream := rectangleUpstreamName(name)
-		if back := rectangleActionName(upstream); back != name {
-			t.Errorf("%s -> %s -> %s", name, upstream, back)
+		{
+			back := rectangleActionName(upstream)
+			assert.Equalf(t, name, back, "%s -> %s -> %s", name, upstream, back)
 		}
 		resolved, _, _, ok := rectangleActionFor(upstream)
-		if !ok || resolved != name {
-			t.Errorf("importer does not accept %s (upstream %s): resolved %q ok=%v", name, upstream, resolved, ok)
-		}
+		assert.Falsef(t, !ok || resolved != name, "importer does not accept %s (upstream %s): resolved %q ok=%v", name, upstream, resolved, ok)
 	}
-	if got := rectangleUpstreamName("left-half"); got != "leftHalf" {
-		t.Fatalf("left-half -> %s", got)
+	{
+		got := rectangleUpstreamName("left-half")
+		require.Equalf(t, string("leftHalf"), got, "left-half -> %s", got)
 	}
 }
 
 func TestRectangleExportFormat(t *testing.T) {
 	settings := decodeRectangleTestSettings(t, rectangleRichSettingsPath)
 	data, _, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var doc map[string]json.RawMessage
 	noErr(t, json.Unmarshal(data, &doc))
 	gotKeys := make([]string, 0, len(doc))
@@ -509,29 +460,28 @@ func TestRectangleExportFormat(t *testing.T) {
 		gotKeys = append(gotKeys, k)
 	}
 	sort.Strings(gotKeys)
-	if want := []string{"bundleId", "defaults", "shortcuts", "version"}; !reflect.DeepEqual(gotKeys, want) {
-		t.Fatalf("top-level keys %v, want %v", gotKeys, want)
+	{
+		want := []string{"bundleId", "defaults", "shortcuts", "version"}
+		require.Equalf(t, want, gotKeys, "top-level keys %v, want %v", gotKeys, want)
 	}
 	var bundle, version string
-	if err := json.Unmarshal(doc["bundleId"], &bundle); err != nil || bundle != rectangleBundleID {
-		t.Fatalf("bundleId=%q err=%v", bundle, err)
+	{
+		err := json.Unmarshal(doc["bundleId"], &bundle)
+		require.Falsef(t, err != nil || bundle != rectangleBundleID, "bundleId=%q err=%v", bundle, err)
 	}
-	if err := json.Unmarshal(doc["version"], &version); err != nil || version != "0" || rectangleExportVersion != "0" {
-		t.Fatalf("version=%q err=%v", version, err)
+	{
+		err := json.Unmarshal(doc["version"], &version)
+		require.Falsef(t, err != nil || version != "0" || rectangleExportVersion != "0", "version=%q err=%v", version, err)
 	}
 	var defaults map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["defaults"], &defaults))
 	for key, member := range defaults {
-		if len(member) > 1 {
-			t.Errorf("defaults.%s has %d members, want at most one", key, len(member))
-		}
+		assert.Falsef(t, len(member) > 1, "defaults.%s has %d members, want at most one", key, len(member))
 	}
 	var shortcuts map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
 	for action, entry := range shortcuts {
-		if len(entry) != 2 || entry["keyCode"] == nil || entry["modifierFlags"] == nil {
-			t.Errorf("shortcuts.%s must have exactly keyCode and modifierFlags, got %v", action, entry)
-		}
+		assert.Falsef(t, len(entry) != 2 || entry["keyCode"] == nil || entry["modifierFlags"] == nil, "shortcuts.%s must have exactly keyCode and modifierFlags, got %v", action, entry)
 	}
 
 	// Re-encoding the decoded document with sorted keys must reproduce the bytes.
@@ -540,34 +490,20 @@ func TestRectangleExportFormat(t *testing.T) {
 	var generic any
 	noErr(t, dec.Decode(&generic))
 	reencoded, err := encodeRectangleJSON(generic)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(reencoded, data) {
-		t.Fatalf("keys are not sorted or indentation differs:\n%s", data)
-	}
-	if !bytes.HasSuffix(data, []byte("}\n")) {
-		t.Fatal("document must end with a single newline")
-	}
-	if !strings.Contains(string(data), `"string": "[\"com.example.alpha\",\"com.example.beta\"]"`) {
-		t.Fatalf("disabledApps missing or unformatted:\n%s", data)
-	}
+	require.NoError(t, err)
+	require.Truef(t, bytes.Equal(reencoded, data), "keys are not sorted or indentation differs:\n%s", data)
+	require.True(t, bytes.HasSuffix(data, []byte("}\n")), "document must end with a single newline")
+	require.Containsf(t, string(data), `"string": "[\"com.example.alpha\",\"com.example.beta\"]"`, "disabledApps missing or unformatted:\n%s", data)
 }
 
 func TestRectangleExportIsDeterministic(t *testing.T) {
 	settings := decodeRectangleTestSettings(t, rectangleRichSettingsPath)
 	first, firstNotes, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for i := 0; i < 5; i++ {
 		again, notes, err := ExportRectangleConfig(settings)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(first, again) || !reflect.DeepEqual(firstNotes, notes) {
-			t.Fatal("repeated export differs")
-		}
+		require.NoError(t, err)
+		require.False(t, !bytes.Equal(first, again) || !reflect.DeepEqual(firstNotes, notes), "repeated export differs")
 	}
 }
 
@@ -586,12 +522,8 @@ func TestRectangleExportInvalidSnapshotReturnsNothing(t *testing.T) {
 	for name, settings := range cases {
 		t.Run(name, func(t *testing.T) {
 			data, notes, err := ExportRectangleConfig(settings)
-			if err == nil {
-				t.Fatal("expected error")
-			}
-			if data != nil || notes != nil {
-				t.Fatalf("error must return nil bytes and notes, got %q %v", data, notes)
-			}
+			require.Error(t, err, "expected error")
+			require.Falsef(t, data != nil || notes != nil, "error must return nil bytes and notes, got %q %v", data, notes)
 		})
 	}
 }
@@ -644,9 +576,7 @@ type rectangleRoundTripCase struct {
 func TestRectangleExportRoundTrip(t *testing.T) {
 	basic, _ := importRectangleBasic(t)
 	spectacle, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"spectacle"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	cases := []rectangleRoundTripCase{
 		{
 			name:     "default",
@@ -681,19 +611,14 @@ func TestRectangleExportRoundTrip(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			data, _, err := ExportRectangleConfig(tc.settings)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			got, notes, err := ImportRectangleConfig(bytes.NewReader(data))
-			if err != nil {
-				t.Fatal(err)
+			require.NoError(t, err)
+			{
+				diff := rectangleSettingsDiff(tc.settings, got)
+				require.Equalf(t, tc.fields, diff, "differing fields %v, want %v", diff, tc.fields)
 			}
-			if diff := rectangleSettingsDiff(tc.settings, got); !reflect.DeepEqual(diff, tc.fields) {
-				t.Fatalf("differing fields %v, want %v", diff, tc.fields)
-			}
-			if containsString(tc.fields, "Shortcuts") && !reflect.DeepEqual(importerShortcutOrder(tc.settings.Shortcuts), importerShortcutOrder(got.Shortcuts)) {
-				t.Fatalf("shortcuts differ beyond order:\n%+v\n%+v", tc.settings.Shortcuts, got.Shortcuts)
-			}
+			require.Falsef(t, containsString(tc.fields, "Shortcuts") && !reflect.DeepEqual(importerShortcutOrder(tc.settings.Shortcuts), importerShortcutOrder(got.Shortcuts)), "shortcuts differ beyond order:\n%+v\n%+v", tc.settings.Shortcuts, got.Shortcuts)
 
 			var problems []string
 			for _, note := range notes {
@@ -704,17 +629,11 @@ func TestRectangleExportRoundTrip(t *testing.T) {
 			sort.Strings(problems)
 			want := append([]string(nil), tc.notes...)
 			sort.Strings(want)
-			if !reflect.DeepEqual(problems, want) {
-				t.Fatalf("skipped or unsupported notes %v, want %v", problems, want)
-			}
+			require.Equalf(t, want, problems, "skipped or unsupported notes %v, want %v", problems, want)
 
 			again, _, err := ExportRectangleConfig(got)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(data, again) {
-				t.Fatal("export, import, export is not byte-identical")
-			}
+			require.NoError(t, err)
+			require.True(t, bytes.Equal(data, again), "export, import, export is not byte-identical")
 		})
 	}
 }
@@ -731,33 +650,19 @@ func containsString(values []string, want string) bool {
 func TestRectangleExportRoundTripRichValues(t *testing.T) {
 	settings := decodeRectangleTestSettings(t, rectangleRichSettingsPath)
 	data, _, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.SelectedCycleSizes != 5 || got.SubsequentExecutionMode != SubsequentAcrossAndResize {
-		t.Fatalf("cycle sizes or mode lost: %d %q", got.SelectedCycleSizes, got.SubsequentExecutionMode)
-	}
-	if !reflect.DeepEqual(got.DisabledApps, []string{"com.example.alpha", "com.example.beta"}) {
-		t.Fatalf("disabledApps=%v", got.DisabledApps)
-	}
-	if got.ScreenEdgeGapBottom != -2 || got.ScreenEdgeGapRight != 6.5 {
-		t.Fatalf("negative or fractional gaps lost: %v %v", got.ScreenEdgeGapBottom, got.ScreenEdgeGapRight)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, got.SelectedCycleSizes != 5 || got.SubsequentExecutionMode != SubsequentAcrossAndResize, "cycle sizes or mode lost: %d %q", got.SelectedCycleSizes, got.SubsequentExecutionMode)
+	require.Equalf(t, []string{"com.example.alpha", "com.example.beta"}, got.DisabledApps, "disabledApps=%v", got.DisabledApps)
+	require.Falsef(t, got.ScreenEdgeGapBottom != -2 || got.ScreenEdgeGapRight != 6.5, "negative or fractional gaps lost: %v %v", got.ScreenEdgeGapBottom, got.ScreenEdgeGapRight)
 }
 
 func TestRectangleExportCommandParsing(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{exportRectangleConfigCommand})
-	if err != nil || help || cmd != exportRectangleConfigCommand || path != "" {
-		t.Fatalf("no config: got %q %q %v %v", cmd, path, help, err)
-	}
+	require.Falsef(t, err != nil || help || cmd != exportRectangleConfigCommand || path != "", "no config: got %q %q %v %v", cmd, path, help, err)
 	cmd, path, help, err = parseCommand([]string{exportRectangleConfigCommand, "--config", "settings.json"})
-	if err != nil || help || cmd != exportRectangleConfigCommand || path != "settings.json" {
-		t.Fatalf("with config: got %q %q %v %v", cmd, path, help, err)
-	}
+	require.Falsef(t, err != nil || help || cmd != exportRectangleConfigCommand || path != "settings.json", "with config: got %q %q %v %v", cmd, path, help, err)
 	for _, args := range [][]string{
 		{exportRectangleConfigCommand, "--config"},
 		{exportRectangleConfigCommand, "--config", ""},
@@ -766,50 +671,45 @@ func TestRectangleExportCommandParsing(t *testing.T) {
 		{exportRectangleConfigCommand, "--config", "a.json", "b.json"},
 		{exportRectangleConfigCommand, "--config", "a.json", "--config", "b.json"},
 	} {
-		if _, _, _, err := parseCommand(args); err == nil {
-			t.Fatalf("expected %v to be rejected", args)
+		{
+			_, _, _, err := parseCommand(args)
+			require.Errorf(t, err, "expected %v to be rejected", args)
 		}
 	}
-	if IsAction(exportRectangleConfigCommand) {
-		t.Fatal("export command must not be an action name")
+	require.False(t, IsAction(exportRectangleConfigCommand), "export command must not be an action name")
+	{
+		_, ok := LookupAction(exportRectangleConfigCommand)
+		require.False(t, ok, "export command must not resolve as an action")
 	}
-	if _, ok := LookupAction(exportRectangleConfigCommand); ok {
-		t.Fatal("export command must not resolve as an action")
-	}
-	if !strings.Contains(usage, "export-rectangle-config [--config file.json]") {
-		t.Fatal("usage must list the export command")
-	}
+	require.Contains(t, usage, "export-rectangle-config [--config file.json]", "usage must list the export command")
 }
 
 func TestRectangleExportLeavesExistingCommandsUnchanged(t *testing.T) {
 	for _, def := range ActionList() {
 		cmd, path, help, err := parseCommand([]string{def.Name, "--config", "s.json"})
-		if err != nil || help || cmd != def.Name || path != "s.json" {
-			t.Fatalf("%s: got %q %q %v %v", def.Name, cmd, path, help, err)
-		}
+		require.Falsef(t, err != nil || help || cmd != def.Name || path != "s.json", "%s: got %q %q %v %v", def.Name, cmd, path, help, err)
 	}
 	cmd, _, _, err := parseCommand([]string{"actions"})
-	if err != nil || cmd != "actions" {
-		t.Fatalf("actions: %q %v", cmd, err)
-	}
+	require.Falsef(t, err != nil || cmd != "actions", "actions: %q %v", cmd, err)
 }
 
 func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		t.Fatalf("export must not run action %q", action)
+		require.FailNowf(t, "test failure", "export must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
-		t.Fatal("export must not start the listener")
+		require.FailNow(t, "export must not start the listener")
 		return nil
 	}
 	noErr(t, execute([]string{exportRectangleConfigCommand}, &out, &errOut, noAction, noListen))
-	if want := mustReadFile(t, rectangleExportDefaultGoldenPath); !bytes.Equal(out.Bytes(), want) {
-		t.Fatal("stdout differs from the default golden document")
+	{
+		want := mustReadFile(t, rectangleExportDefaultGoldenPath)
+		require.True(t, bytes.Equal(out.Bytes(), want), "stdout differs from the default golden document")
 	}
 	if errOut.Len() != 0 {
-		t.Fatalf("default settings have no notes, stderr=%q", errOut.String())
+		require.FailNowf(t, "test failure", "default settings have no notes, stderr=%q", errOut.String())
 	}
 
 	dir := t.TempDir()
@@ -824,35 +724,31 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	noErr(t, execute([]string{exportRectangleConfigCommand, "--config", path}, &out, &errOut, noAction, noListen))
 	lines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
 	if !contains(lines, `warning: shortcuts.leftHalf: action "left-half" is bound to more than one shortcut; the first binding is exported`) {
-		t.Fatalf("stderr missing duplicate warning:\n%s", errOut.String())
+		require.FailNowf(t, "test failure", "stderr missing duplicate warning:\n%s", errOut.String())
 	}
 	if !strings.Contains(out.String(), `"keyCode": 123`) {
-		t.Fatalf("stdout must hold the document:\n%s", out.String())
+		require.FailNowf(t, "test failure", "stdout must hold the document:\n%s", out.String())
 	}
-	if dirEntryCount(t, dir) != entriesBefore {
-		t.Fatal("export must not create files")
-	}
+	require.True(t, (dirEntryCount(t, dir)) == (entriesBefore), "export must not create files")
 
-	if err := execute([]string{exportRectangleConfigCommand, dir + "/missing.json"}, io.Discard, io.Discard, noAction, noListen); err == nil {
-		t.Fatal("missing config must fail")
+	{
+		err := execute([]string{exportRectangleConfigCommand, dir + "/missing.json"}, io.Discard, io.Discard, noAction, noListen)
+		require.Error(t, err, "missing config must fail")
 	}
 	invalid := dir + "/invalid.json"
 	noErr(t, os.WriteFile(invalid, []byte(`{"version":1,"selectedCycleSizes":99}`), 0o600))
 	out.Reset()
-	if err := execute([]string{exportRectangleConfigCommand, "--config", invalid}, &out, io.Discard, noAction, noListen); err == nil {
-		t.Fatal("invalid config must fail")
+	{
+		err := execute([]string{exportRectangleConfigCommand, "--config", invalid}, &out, io.Discard, noAction, noListen)
+		require.Error(t, err, "invalid config must fail")
 	}
-	if out.Len() != 0 {
-		t.Fatal("a failed export must print nothing to stdout")
-	}
+	require.True(t, (out.Len()) == (0), "a failed export must print nothing to stdout")
 }
 
 func dirEntryCount(t *testing.T, dir string) int {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return len(entries)
 }
 
@@ -881,8 +777,9 @@ func TestRectangleExportSnapping(t *testing.T) {
 		"ignoreDragSnapToo":           `{"int":2}`,
 	}
 	for key, wantJSON := range want {
-		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
-			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		{
+			got := string(encodeRectangleTestMember(t, defaults[key]))
+			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 }
@@ -904,15 +801,11 @@ func TestRectangleExportSnappingRoundTrip(t *testing.T) {
 	settings.UnsnapRestoreFromSizeChange = false
 	settings.IgnoreDragSnapToo = false
 	data, _, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if !reflect.DeepEqual(snapFieldsOf(got), snapFieldsOf(mustValidated(t, settings))) {
-		t.Fatalf("snapping round trip = %+v; want %+v", snapFieldsOf(got), snapFieldsOf(settings))
+		require.FailNowf(t, "test failure", "snapping round trip = %+v; want %+v", snapFieldsOf(got), snapFieldsOf(settings))
 	}
 }
 
@@ -954,14 +847,16 @@ func TestRectangleExportFootprint(t *testing.T) {
 		"blurAppearance":       `{"int":2}`,
 	}
 	for key, wantJSON := range want {
-		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
-			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		{
+			got := string(encodeRectangleTestMember(t, defaults[key]))
+			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 
 	// An unset color is the empty object, as upstream encodes an unset string.
-	if got, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]; !ok || string(got["string"]) != "" || len(got) != 0 {
-		t.Fatalf("unset footprintColor = %v; want {}", got)
+	{
+		got, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]
+		require.Falsef(t, !ok || string(got["string"]) != "" || len(got) != 0, "unset footprintColor = %v; want {}", got)
 	}
 }
 
@@ -982,11 +877,13 @@ func TestRectangleExportFootprintUnsetUsesEffectiveValues(t *testing.T) {
 		s := DefaultSettings()
 		s.FootprintBlur = c.blur
 		defaults := exportedRectangleDefaults(t, s)
-		if got := string(encodeRectangleTestMember(t, defaults["footprintAlpha"])); got != c.alpha {
-			t.Errorf("%s: footprintAlpha = %s, want %s", c.name, got, c.alpha)
+		{
+			got := string(encodeRectangleTestMember(t, defaults["footprintAlpha"]))
+			assert.Equalf(t, c.alpha, got, "%s: footprintAlpha = %s, want %s", c.name, got, c.alpha)
 		}
-		if got := string(encodeRectangleTestMember(t, defaults["footprintBorderWidth"])); got != c.border {
-			t.Errorf("%s: footprintBorderWidth = %s, want %s", c.name, got, c.border)
+		{
+			got := string(encodeRectangleTestMember(t, defaults["footprintBorderWidth"]))
+			assert.Equalf(t, c.border, got, "%s: footprintBorderWidth = %s, want %s", c.name, got, c.border)
 		}
 	}
 }
@@ -1001,21 +898,12 @@ func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 		settings.FootprintBlur = true
 		settings.BlurAppearance = blurAppearanceLight
 		data, _, err := ExportRectangleConfig(settings)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		got, _, err := ImportRectangleConfig(bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.FootprintAlpha == nil || *got.FootprintAlpha != 0.6 || got.FootprintBorderWidth == nil || *got.FootprintBorderWidth != 0 ||
-			!reflect.DeepEqual(got.FootprintColor, color) {
-			t.Fatalf("footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v",
-				got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
-		}
-		if got.FootprintFade || !got.FootprintBlur || got.BlurAppearance != blurAppearanceLight {
-			t.Fatalf("blur round trip = fade %v blur %v appearance %v", got.FootprintFade, got.FootprintBlur, got.BlurAppearance)
-		}
+		require.NoError(t, err)
+		require.Falsef(t, got.FootprintAlpha == nil || *got.FootprintAlpha != 0.6 || got.FootprintBorderWidth == nil || *got.FootprintBorderWidth != 0 ||
+			!reflect.DeepEqual(got.FootprintColor, color), "footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v", got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
+		require.Falsef(t, got.FootprintFade || !got.FootprintBlur || got.BlurAppearance != blurAppearanceLight, "blur round trip = fade %v blur %v appearance %v", got.FootprintFade, got.FootprintBlur, got.BlurAppearance)
 	}
 }
 
@@ -1032,15 +920,17 @@ func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 		"hapticFeedbackOnSnap": `{"int":1}`,
 	}
 	for key, wantJSON := range want {
-		if got := string(encodeRectangleTestMember(t, defaults[key])); got != wantJSON {
-			t.Errorf("%s = %s, want %s", key, got, wantJSON)
+		{
+			got := string(encodeRectangleTestMember(t, defaults[key]))
+			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 
 	s.FullIgnoreBundleIds = []string{}
 	defaults = exportedRectangleDefaults(t, s)
-	if got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"])); got != `{"string":"[]"}` {
-		t.Errorf("empty fullIgnoreBundleIds = %s, want an empty array string", got)
+	{
+		got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"]))
+		assert.Equalf(t, string(`{"string":"[]"}`), got, "empty fullIgnoreBundleIds = %s, want an empty array string", got)
 	}
 }
 
@@ -1055,29 +945,24 @@ func TestRectangleExportTodoAndStackBadgeShortcuts(t *testing.T) {
 	doc, _ := exportRectangleTestDoc(t, s)
 	var shortcuts map[string]rectangleExportedShortcut
 	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
-	if got, want := shortcuts["toggleTodo"], (rectangleExportedShortcut{KeyCode: 11, ModifierFlags: 786432}); got != want {
-		t.Errorf("toggleTodo = %+v; want %+v", got, want)
+	{
+		got, want := shortcuts["toggleTodo"], (rectangleExportedShortcut{KeyCode: 11, ModifierFlags: 786432})
+		assert.Equalf(t, want, got, "toggleTodo = %+v; want %+v", got, want)
 	}
-	if got, want := shortcuts["toggleStackBadge"], (rectangleExportedShortcut{KeyCode: 1, ModifierFlags: 786432 | 131072}); got != want {
-		t.Errorf("toggleStackBadge = %+v; want %+v", got, want)
+	{
+		got, want := shortcuts["toggleStackBadge"], (rectangleExportedShortcut{KeyCode: 1, ModifierFlags: 786432 | 131072})
+		assert.Equalf(t, want, got, "toggleStackBadge = %+v; want %+v", got, want)
 	}
-	if _, ok := shortcuts["reflowTodo"]; ok {
-		t.Error("unbound reflowTodo was exported")
+	{
+		_, ok := shortcuts["reflowTodo"]
+		assert.False(t, ok, "unbound reflowTodo was exported")
 	}
 	data, _, err := ExportRectangleConfig(s)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got.TodoToggleShortcut, s.TodoToggleShortcut) || !reflect.DeepEqual(got.StackBadgeToggleShortcut, s.StackBadgeToggleShortcut) {
-		t.Errorf("round trip: toggleTodo %+v, toggleStackBadge %+v", got.TodoToggleShortcut, got.StackBadgeToggleShortcut)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, !reflect.DeepEqual(got.TodoToggleShortcut, s.TodoToggleShortcut) || !reflect.DeepEqual(got.StackBadgeToggleShortcut, s.StackBadgeToggleShortcut), "round trip: toggleTodo %+v, toggleStackBadge %+v", got.TodoToggleShortcut, got.StackBadgeToggleShortcut)
 	// An absent reflowTodo imports as the default, as in Rectangle where an unbound
 	// key is registered again at its default.
-	if !reflect.DeepEqual(got.TodoReflowShortcut, DefaultSettings().TodoReflowShortcut) {
-		t.Errorf("reflowTodo = %+v; want the default", got.TodoReflowShortcut)
-	}
+	assert.Equalf(t, DefaultSettings().TodoReflowShortcut, got.TodoReflowShortcut, "reflowTodo = %+v; want the default", got.TodoReflowShortcut)
 }

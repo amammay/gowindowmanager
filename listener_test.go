@@ -9,6 +9,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type fakeHotkeys struct {
@@ -40,7 +43,7 @@ func TestRunListenerStartFailureDoesNotAct(t *testing.T) {
 	actions := 0
 	err := runListener(context.Background(), f, func(Shortcut) error { actions++; return nil }, func(error) {})
 	if err == nil || actions != 0 || f.stopped {
-		t.Fatalf("err=%v actions=%d stopped=%v", err, actions, f.stopped)
+		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
 }
 
@@ -49,7 +52,7 @@ func TestRunListenerPollFailureStops(t *testing.T) {
 	actions := 0
 	err := runListener(context.Background(), f, func(Shortcut) error { actions++; return nil }, func(error) {})
 	if err == nil || actions != 0 || !f.stopped {
-		t.Fatalf("err=%v actions=%d stopped=%v", err, actions, f.stopped)
+		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
 }
 func (f *fakeHotkeys) Stop() error { f.stopped = true; return f.stopErr }
@@ -66,11 +69,9 @@ func TestRunListenerRunsActionsContinuesAndStops(t *testing.T) {
 		cancel()
 		return nil
 	}, func(e error) { reported = append(reported, e.Error()) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if !f.started || !f.stopped || strings.Join(called, ",") != "left,right" || strings.Join(reported, ",") != "one action failed" {
-		t.Fatalf("state: started=%v stopped=%v called=%v reported=%v", f.started, f.stopped, called, reported)
+		require.FailNowf(t, "test failure", "state: started=%v stopped=%v called=%v reported=%v", f.started, f.stopped, called, reported)
 	}
 }
 
@@ -80,9 +81,7 @@ func TestRunListenerPassesActionGroupsIntact(t *testing.T) {
 	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}}
 	f := &fakeHotkeys{events: []Shortcut{shortcut}}
 	noErr(t, runListener(ctx, f, func(got Shortcut) error {
-		if strings.Join(got.Actions, ",") != "left-half,right-half" {
-			t.Fatalf("listener received shortcut %+v", got)
-		}
+		require.Truef(t, (strings.Join(got.Actions, ",")) == ("left-half,right-half"), "listener received shortcut %+v", got)
 		cancel()
 		return nil
 	}, func(error) {}))
@@ -94,7 +93,7 @@ func TestRunListenerCancellationDuringPollSkipsAction(t *testing.T) {
 	actions := 0
 	noErr(t, runListener(ctx, f, func(Shortcut) error { actions++; return nil }, func(error) {}))
 	if actions != 0 || !f.stopped {
-		t.Fatalf("actions=%d stopped=%v", actions, f.stopped)
+		require.FailNowf(t, "test failure", "actions=%d stopped=%v", actions, f.stopped)
 	}
 }
 
@@ -104,7 +103,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 	f := &fakeHotkeys{}
 	noErr(t, runListener(ctx, f, func(Shortcut) error { return nil }, func(error) {}))
 	if f.started || f.stopped {
-		t.Fatalf("unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
+		require.FailNowf(t, "test failure", "unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
 	}
 }
 
@@ -115,17 +114,14 @@ func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 		listens++
 		return nil
 	}
-	if err := execute([]string{"typo"}, io.Discard, io.Discard, action, listen); err == nil {
-		t.Fatal("expected invalid argument error")
+	{
+		err := execute([]string{"typo"}, io.Discard, io.Discard, action, listen)
+		require.Error(t, err, "expected invalid argument error")
 	}
-	if actions != 0 || listens != 0 {
-		t.Fatal("invalid command caused native work")
-	}
+	require.False(t, actions != 0 || listens != 0, "invalid command caused native work")
 	noErr(t, execute([]string{"right"}, io.Discard, io.Discard, action, listen))
 	noErr(t, execute([]string{"listen"}, io.Discard, io.Discard, action, listen))
-	if actions != 1 || listens != 1 {
-		t.Fatalf("actions=%d listens=%d", actions, listens)
-	}
+	require.Falsef(t, actions != 1 || listens != 1, "actions=%d listens=%d", actions, listens)
 }
 
 type fakeReconfigurableHotkeys struct {
@@ -170,24 +166,20 @@ func TestListenerReloadSuccessAppliesNewSettingsAndDispatch(t *testing.T) {
 		return listenerConfig{Shortcuts: []Shortcut{newShortcut}}, nil
 	}, apply: func(config listenerConfig) {
 		applied++
-		if config.Shortcuts[0].Action != "right-half" {
-			t.Errorf("applied config = %+v", config)
-		}
+		assert.Equalf(t, string("right-half"), config.Shortcuts[0].Action, "applied config = %+v", config)
 	}}
 	var actions []string
 	err := runListener(ctx, f, func(shortcut Shortcut) error {
 		if f.registered[0].Key != shortcut.Key {
-			t.Fatalf("stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
+			require.FailNowf(t, "test failure", "stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
 		}
 		actions = append(actions, shortcut.Action)
 		cancel()
 		return nil
 	}, func(error) {}, reload)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if applied != 1 || strings.Join(actions, ",") != "right-half" || reload.config.Shortcuts[0].Key != "B" || f.stopCalls != 2 {
-		t.Fatalf("applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
+		require.FailNowf(t, "test failure", "applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
 	}
 }
 
@@ -203,11 +195,9 @@ func TestListenerReloadInvalidConfigKeepsExistingRegistration(t *testing.T) {
 	applied, reports := 0, 0
 	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{invalid}}, nil }, apply: func(listenerConfig) { applied++ }}
 	err := runListener(ctx, f, func(shortcut Shortcut) error { cancel(); return nil }, func(error) { reports++ }, reload)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if f.stopCalls != 1 || len(f.startCalls) != 0 || applied != 0 || reports != 1 || reload.config.Shortcuts[0].Key != "A" {
-		t.Fatalf("stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
+		require.FailNowf(t, "test failure", "stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
 	}
 }
 
@@ -217,11 +207,9 @@ func TestReplaceShortcutBindingsRestoresOldAfterConflict(t *testing.T) {
 	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), nil}}
 	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
 	var fatal *fatalShortcutReloadError
-	if err == nil || errors.As(err, &fatal) {
-		t.Fatalf("expected recoverable conflict, got %v", err)
-	}
+	require.Falsef(t, err == nil || errors.As(err, &fatal), "expected recoverable conflict, got %v", err)
 	if len(f.registered) != 1 || f.registered[0].Key != "A" || f.stopCalls != 2 || len(f.startCalls) != 2 {
-		t.Fatalf("registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
+		require.FailNowf(t, "test failure", "registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
 	}
 }
 
@@ -231,9 +219,7 @@ func TestReplaceShortcutBindingsFatalWhenRollbackFails(t *testing.T) {
 	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), errors.New("restore conflict")}}
 	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
 	var fatal *fatalShortcutReloadError
-	if !errors.As(err, &fatal) {
-		t.Fatalf("expected fatal rollback error, got %v", err)
-	}
+	require.Truef(t, errors.As(err, &fatal), "expected fatal rollback error, got %v", err)
 }
 
 func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {
@@ -245,10 +231,10 @@ func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {
 	signals := make(chan os.Signal, 1)
 	signals <- syscall.SIGHUP
 	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil }}
-	err := runListener(ctx, f, func(Shortcut) error { t.Fatal("action ran after fatal reload failure"); return nil }, func(error) {}, reload)
+	err := runListener(ctx, f, func(Shortcut) error { require.FailNow(t, "action ran after fatal reload failure"); return nil }, func(error) {}, reload)
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || !f.stopped {
-		t.Fatalf("err=%v cleanup=%v", err, f.stopped)
+		require.FailNowf(t, "test failure", "err=%v cleanup=%v", err, f.stopped)
 	}
 }
 
@@ -263,7 +249,7 @@ func TestListenerReloadUnregisterFailureIsFatal(t *testing.T) {
 	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {}, reload)
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || f.stopCalls != 2 {
-		t.Fatalf("err=%v stop calls=%d", err, f.stopCalls)
+		require.FailNowf(t, "test failure", "err=%v stop calls=%d", err, f.stopCalls)
 	}
 }
 
@@ -277,9 +263,9 @@ func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
 		cancel()
 		return listenerConfig{Shortcuts: []Shortcut{old}}, nil
 	}}
-	noErr(t, runListener(ctx, f, func(Shortcut) error { t.Fatal("unexpected action"); return nil }, func(error) {}, reload))
+	noErr(t, runListener(ctx, f, func(Shortcut) error { require.FailNow(t, "unexpected action"); return nil }, func(error) {}, reload))
 	if f.stopCalls != 1 || len(f.startCalls) != 0 {
-		t.Fatalf("stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
+		require.FailNowf(t, "test failure", "stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
 	}
 }
 
@@ -288,7 +274,5 @@ func TestListenerReportsPollAndCleanupErrors(t *testing.T) {
 	stopErr := errors.New("cleanup failed")
 	f := &fakeHotkeys{nextErr: pollErr, stopErr: stopErr}
 	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {})
-	if !errors.Is(err, pollErr) || !errors.Is(err, stopErr) {
-		t.Fatalf("error %v must include both poll and cleanup failures", err)
-	}
+	require.Falsef(t, !errors.Is(err, pollErr) || !errors.Is(err, stopErr), "error %v must include both poll and cleanup failures", err)
 }

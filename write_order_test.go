@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestImmediateSizeFirst(t *testing.T) {
 	bounds := Rect{0, 0, 2560, 1600}
@@ -26,8 +30,9 @@ func TestImmediateSizeFirst(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := immediateSizeFirst(tc.current, tc.target, bounds, tc.across, tc.prefer); got != tc.want {
-				t.Fatalf("immediateSizeFirst(%+v, %+v, across=%v, prefer=%v) = %v; want %v", tc.current, tc.target, tc.across, tc.prefer, got, tc.want)
+			{
+				got := immediateSizeFirst(tc.current, tc.target, bounds, tc.across, tc.prefer)
+				require.Equalf(t, tc.want, got, "immediateSizeFirst(%+v, %+v, across=%v, prefer=%v) = %v; want %v", tc.current, tc.target, tc.across, tc.prefer, got, tc.want)
 			}
 		})
 	}
@@ -51,8 +56,9 @@ func TestPreferSizeFirstFor(t *testing.T) {
 		{"maximize", cornerCycleExpansionVertical, true},
 	}
 	for _, tc := range cases {
-		if got := preferSizeFirstFor(tc.action, tc.axis); got != tc.want {
-			t.Fatalf("preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
+		{
+			got := preferSizeFirstFor(tc.action, tc.axis)
+			require.Equalf(t, tc.want, got, "preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
 		}
 	}
 }
@@ -109,7 +115,7 @@ func TestListenerWriteOrder(t *testing.T) {
 			w := &orderFake{frame: tc.frame}
 			noErr(t, s.performWindow(w, tc.action, nil, "", coopSourceKeyboardShortcut))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
-				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
+				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}
 		})
 	}
@@ -127,7 +133,7 @@ func TestOneShotWriteOrder(t *testing.T) {
 			getDisplays := func() ([]Display, int, error) { return orderTestDisplays, 0, nil }
 			noErr(t, performOneShotPlacement(tc.action, DefaultSettings(), open, getDisplays, noCursor, noWarp, nil, nil))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
-				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
+				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}
 		})
 	}

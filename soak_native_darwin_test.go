@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestNativeSoak repeats the native paths that need no other application's window,
@@ -33,16 +36,14 @@ func TestNativeSoak(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_SOAK=1 to repeat the native paths")
 	}
-	if len(soakResults) == 0 {
-		t.Fatal("the soak did not run on the main thread")
-	}
+	require.True(t, (len(soakResults)) != (0), "the soak did not run on the main thread")
 	for _, c := range soakResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {
 				t.Log(line)
 			}
 			for _, failure := range c.rec.fails {
-				t.Error(failure)
+				assert.Fail(t, failure)
 			}
 		})
 	}

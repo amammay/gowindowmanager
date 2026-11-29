@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // missionControlSession builds a fake listener session with one window "w" at
@@ -30,18 +32,20 @@ func TestMissionControlSuppressesKeyboardShortcut(t *testing.T) {
 	s, w, b := missionControlSession(true, fixedDetector(true), &logs)
 	defer s.Close()
 	original := w.frame
-	if err := s.PerformShortcut(leftHalfShortcut); err != nil {
-		t.Fatalf("suppressed shortcut returned %v; want nil", err)
+	{
+		err := s.PerformShortcut(leftHalfShortcut)
+		require.NoErrorf(t, err, "suppressed shortcut returned %v; want nil", err)
 	}
 	wantFrame(t, w, original, "suppressed shortcut moved window to")
 	if len(b.next) != 3 {
-		t.Fatalf("suppressed shortcut opened the focused window (%d presses left)", len(b.next))
+		require.FailNowf(t, "test failure", "suppressed shortcut opened the focused window (%d presses left)", len(b.next))
 	}
 	if len(s.states) != 0 {
-		t.Fatalf("suppressed shortcut recorded history: %d states", len(s.states))
+		require.FailNowf(t, "test failure", "suppressed shortcut recorded history: %d states", len(s.states))
 	}
-	if want := []string{"ignoring left-half while Mission Control is active"}; strings.Join(logs, "|") != strings.Join(want, "|") {
-		t.Fatalf("logs = %q; want %q", logs, want)
+	{
+		want := []string{"ignoring left-half while Mission Control is active"}
+		require.Truef(t, (strings.Join(logs, "|")) == (strings.Join(want, "|")), "logs = %q; want %q", logs, want)
 	}
 }
 
@@ -52,7 +56,7 @@ func TestMissionControlSuppressesWholeActionGroup(t *testing.T) {
 	original := w.frame
 	mustShortcut(t, s, group)
 	if w.frame != original || len(b.next) != 3 {
-		t.Fatalf("suppressed action group touched the window: frame %+v, presses left %d", w.frame, len(b.next))
+		require.FailNowf(t, "test failure", "suppressed action group touched the window: frame %+v, presses left %d", w.frame, len(b.next))
 	}
 }
 
@@ -72,9 +76,7 @@ func TestMissionControlNotSuppressedWhenDisabledOrInactive(t *testing.T) {
 			defer s.Close()
 			mustShortcut(t, s, leftHalfShortcut)
 			wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
-			if len(logs) != 0 {
-				t.Fatalf("unexpected suppression log: %q", logs)
-			}
+			require.Lenf(t, logs, 0, "unexpected suppression log: %q", logs)
 		})
 	}
 }
@@ -84,9 +86,7 @@ func TestMissionControlDetectorNotConsultedWhenDisabled(t *testing.T) {
 	s, _, _ := missionControlSession(false, func() bool { calls++; return true }, nil)
 	defer s.Close()
 	mustShortcut(t, s, leftHalfShortcut)
-	if calls != 0 {
-		t.Fatalf("detector consulted %d times with the setting off; want 0", calls)
-	}
+	require.Equalf(t, 0, calls, "detector consulted %d times with the setting off; want 0", calls)
 }
 
 func TestMissionControlNonKeyboardPathNotSuppressed(t *testing.T) {
@@ -97,9 +97,7 @@ func TestMissionControlNonKeyboardPathNotSuppressed(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "non-keyboard left-half")
-	if len(logs) != 0 {
-		t.Fatalf("non-keyboard path logged suppression: %q", logs)
-	}
+	require.Lenf(t, logs, 0, "non-keyboard path logged suppression: %q", logs)
 }
 
 func TestMissionControlOneShotNotSuppressed(t *testing.T) {
@@ -109,8 +107,9 @@ func TestMissionControlOneShotNotSuppressed(t *testing.T) {
 	b := windowBackend(w, 1, cursorTwoDisplays)
 	settings := DefaultSettings()
 	settings.IgnoreShortcutsInMissionControl = true
-	if s := newActionSession(settings); s.missionControlActive != nil {
-		t.Fatal("one-shot session has a Mission Control detector")
+	{
+		s := newActionSession(settings)
+		require.Nil(t, s.missionControlActive, "one-shot session has a Mission Control detector")
 	}
 	getDisplays := func() ([]Display, int, error) { return cursorTwoDisplays, 0, nil }
 	noErr(t, performOneShotActionWithWarp("left-half", settings, b.open, getDisplays, nil, nil))
@@ -122,20 +121,16 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	s, w, _ := missionControlSession(false, fixedDetector(true), &logs)
 	defer s.Close()
 	mustShortcut(t, s, leftHalfShortcut)
-	if len(logs) != 0 {
-		t.Fatalf("setting off suppressed: %q", logs)
-	}
+	require.Lenf(t, logs, 0, "setting off suppressed: %q", logs)
 
 	on := DefaultSettings()
 	on.IgnoreShortcutsInMissionControl = true
 	s.UpdateSettings(on)
-	if s.missionControlActive == nil || s.logf == nil {
-		t.Fatal("UpdateSettings dropped the detector or log sink")
-	}
+	require.False(t, s.missionControlActive == nil || s.logf == nil, "UpdateSettings dropped the detector or log sink")
 	before := w.frame
 	mustShortcut(t, s, Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"})
 	if w.frame != before || len(logs) != 1 {
-		t.Fatalf("after enabling: frame %+v (was %+v), logs %q", w.frame, before, logs)
+		require.FailNowf(t, "test failure", "after enabling: frame %+v (was %+v), logs %q", w.frame, before, logs)
 	}
 
 	off := DefaultSettings()
@@ -147,12 +142,11 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 
 func TestMissionControlSettingDecoding(t *testing.T) {
 	const key = "ignoreShortcutsInMissionControl"
-	if got, err := DecodeSettings(strings.NewReader(`{"version":1}`)); err != nil || !got.IgnoreShortcutsInMissionControl {
-		t.Fatalf("omitted %s = %v, err %v; want true", key, got.IgnoreShortcutsInMissionControl, err)
+	{
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		require.Falsef(t, err != nil || !got.IgnoreShortcutsInMissionControl, "omitted %s = %v, err %v; want true", key, got.IgnoreShortcutsInMissionControl, err)
 	}
-	if !DefaultSettings().IgnoreShortcutsInMissionControl {
-		t.Fatalf("DefaultSettings %s = false; want true", key)
-	}
+	require.Truef(t, DefaultSettings().IgnoreShortcutsInMissionControl, "DefaultSettings %s = false; want true", key)
 	for _, tc := range []struct {
 		input string
 		want  bool
@@ -161,9 +155,7 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 		{`{"version":1,"` + key + `":false}`, false},
 	} {
 		got, err := DecodeSettings(strings.NewReader(tc.input))
-		if err != nil || got.IgnoreShortcutsInMissionControl != tc.want {
-			t.Fatalf("DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
-		}
+		require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
 	}
 	for _, input := range []string{
 		`{"version":1,"` + key + `":null}`,
@@ -171,26 +163,24 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 		`{"version":1,"` + key + `":1}`,
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		if err == nil || !strings.Contains(err.Error(), key) {
-			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
-		}
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
 	}
-	if _, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`)); err == nil {
-		t.Fatal("legacy document with " + key + " succeeded; want legacy rejection")
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`))
+		require.Error(t, err, "legacy document with "+key+" succeeded; want legacy rejection")
 	}
 }
 
 func TestMissionControlSettingEncodeRoundTrip(t *testing.T) {
 	const key = "ignoreShortcutsInMissionControl"
-	if data := string(mustEncode(t, DefaultSettings())); !strings.Contains(data, `"`+key+`": true`) {
-		t.Fatalf("default encoding lacks %s = true: %s", key, data)
+	{
+		data := string(mustEncode(t, DefaultSettings()))
+		require.Containsf(t, data, `"`+key+`": true`, "default encoding lacks %s = true: %s", key, data)
 	}
 	for _, want := range []bool{false, true} {
 		s := DefaultSettings()
 		s.IgnoreShortcutsInMissionControl = want
 		got, err := DecodeSettings(strings.NewReader(string(mustEncode(t, s))))
-		if err != nil || got.IgnoreShortcutsInMissionControl != want {
-			t.Fatalf("round trip of %v = %v, err %v", want, got.IgnoreShortcutsInMissionControl, err)
-		}
+		require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != want, "round trip of %v = %v, err %v", want, got.IgnoreShortcutsInMissionControl, err)
 	}
 }

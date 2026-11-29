@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // localizeKeysKnown returns the keys the catalog generator reads: the localizationKeys
@@ -38,9 +41,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 
 	// Literal keys: every localize("...") call in the sources.
 	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	fset := token.NewFileSet()
 	literals := 0
 	for _, file := range files {
@@ -48,9 +49,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 			continue
 		}
 		parsed, err := parser.ParseFile(fset, file, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		ast.Inspect(parsed, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok || len(call.Args) != 1 {
@@ -67,9 +66,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 			return true
 		})
 	}
-	if literals < 20 {
-		t.Fatalf("found only %d literal localize calls; the scan is broken", literals)
-	}
+	require.Falsef(t, literals < 20, "found only %d literal localize calls; the scan is broken", literals)
 
 	// Keys passed through variables (settings rows, option titles, notes): build the
 	// settings window model in every shape and watch the keys it asks for.
@@ -90,7 +87,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 	slices.Sort(missing)
 	missing = slices.Compact(missing)
 	for _, m := range missing {
-		t.Errorf("localize key %s is not in localizationKeys (localize_keys.go); add it and run scripts/gen_localizations.py", m)
+		assert.Failf(t, "test failure", "localize key %s is not in localizationKeys (localize_keys.go); add it and run scripts/gen_localizations.py", m)
 	}
 }
 
@@ -101,16 +98,10 @@ func TestEnglishOnlyKeysHaveNoTranslation(t *testing.T) {
 	listed := map[string]bool{}
 	for _, key := range englishOnlyKeys {
 		listed[key] = true
-		if !slices.Contains(localizationKeys, key) {
-			t.Errorf("englishOnlyKeys has %q, which is not in localizationKeys", key)
-		}
-		if len(localizationTable[key]) > 0 {
-			t.Errorf("%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
-		}
+		assert.Truef(t, slices.Contains(localizationKeys, key), "englishOnlyKeys has %q, which is not in localizationKeys", key)
+		assert.Falsef(t, len(localizationTable[key]) > 0, "%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
 	}
 	for _, key := range localizationKeys {
-		if !listed[key] && len(localizationTable[key]) == 0 {
-			t.Errorf("localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)
-		}
+		assert.Falsef(t, !listed[key] && len(localizationTable[key]) == 0, "localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)
 	}
 }

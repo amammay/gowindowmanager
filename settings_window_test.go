@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // fakeSettingsWindow records what the controller shows and queues the changes a
@@ -45,11 +48,12 @@ func (f *fakeSettingsWindow) last(t *testing.T) settingsWindowModel {
 	case len(f.shows) > 0:
 		data = f.shows[len(f.shows)-1]
 	default:
-		t.Fatal("the window was never shown")
+		require.FailNow(t, "the window was never shown")
 	}
 	var model settingsWindowModel
-	if err := json.Unmarshal(data, &model); err != nil {
-		t.Fatal(err)
+	{
+		err := json.Unmarshal(data, &model)
+		require.NoError(t, err)
 	}
 	return model
 }
@@ -63,7 +67,7 @@ func settingsControlByID(t *testing.T, model settingsWindowModel, id string) set
 			}
 		}
 	}
-	t.Fatalf("no control %q in the model", id)
+	require.FailNowf(t, "test failure", "no control %q in the model", id)
 	return settingsControl{}
 }
 
@@ -90,19 +94,17 @@ func TestSettingsWindowModelTabsFollowUpstream(t *testing.T) {
 	for _, tab := range model.Tabs {
 		tabs = append(tabs, tab.Title)
 	}
-	if want := []string{"Shortcuts", "Snap Areas", "Behavior", "App Settings"}; !slices.Equal(tabs, want) {
-		t.Fatalf("tabs = %q; want %q", tabs, want)
+	{
+		want := []string{"Shortcuts", "Snap Areas", "Behavior", "App Settings"}
+		require.Truef(t, slices.Equal(tabs, want), "tabs = %q; want %q", tabs, want)
 	}
-	if model.Notice != "" {
-		t.Fatalf("notice with a config file = %q", model.Notice)
-	}
+	require.Equalf(t, string(""), model.Notice, "notice with a config file = %q", model.Notice)
 	for _, c := range allSettingsControls(model) {
-		if !c.Enabled {
-			t.Errorf("control %s disabled with a config file and a login item", c.ID)
-		}
+		assert.Truef(t, c.Enabled, "control %s disabled with a config file and a login item", c.ID)
 	}
-	if got := settingsControlByID(t, model, settingsIDShowAdditionalSizesInMenu).Title; got != "Show Extra shortcuts in menu" {
-		t.Errorf("extra shortcuts title = %q", got)
+	{
+		got := settingsControlByID(t, model, settingsIDShowAdditionalSizesInMenu).Title
+		assert.Equalf(t, string("Show Extra shortcuts in menu"), got, "extra shortcuts title = %q", got)
 	}
 }
 
@@ -115,87 +117,73 @@ func TestSettingsWindowModelMapsValues(t *testing.T) {
 	settings.HideMenubarIcon = true
 	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true, LoginItemAvailable: true, LaunchAtLogin: true})
 
-	if c := settingsControlByID(t, model, settingsIDWindowSnapping); c.Kind != settingsControlToggle || c.On {
-		t.Errorf("windowSnapping = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDWindowSnapping)
+		assert.Falsef(t, c.Kind != settingsControlToggle || c.On, "windowSnapping = %+v", c)
 	}
 	mode := settingsControlByID(t, model, settingsIDSubsequentExecutionMode)
-	if mode.Kind != settingsControlPopup || mode.Selected != string(SubsequentAcrossAndResize) || len(mode.Options) != 7 {
-		t.Errorf("subsequentExecutionMode = %+v", mode)
-	}
+	assert.Falsef(t, mode.Kind != settingsControlPopup || mode.Selected != string(SubsequentAcrossAndResize) || len(mode.Options) != 7, "subsequentExecutionMode = %+v", mode)
 	// Upstream's ordered list.
 	var values []string
 	for _, o := range mode.Options {
 		values = append(values, o.Value)
 	}
-	if want := []string{"none", "cycle-monitor", "resize", "across-monitor", "across-and-resize", "resize-and-cycle-quadrants", "switch-sides"}; !slices.Equal(values, want) {
-		t.Errorf("mode order = %q; want %q", values, want)
+	{
+		want := []string{"none", "cycle-monitor", "resize", "across-monitor", "across-and-resize", "resize-and-cycle-quadrants", "switch-sides"}
+		assert.Truef(t, slices.Equal(values, want), "mode order = %q; want %q", values, want)
 	}
-	if c := settingsControlByID(t, model, settingsIDGapSize); c.Kind != settingsControlSlider || c.Number != 12 || c.Min != 0 || c.Max != 100 {
-		t.Errorf("gapSize = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDGapSize)
+		assert.Falsef(t, c.Kind != settingsControlSlider || c.Number != 12 || c.Min != 0 || c.Max != 100, "gapSize = %+v", c)
 	}
-	if c := settingsControlByID(t, model, settingsIDShowAdditionalSizesInMenu); !c.On {
-		t.Errorf("showAdditionalSizesInMenu = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDShowAdditionalSizesInMenu)
+		assert.Truef(t, c.On, "showAdditionalSizesInMenu = %+v", c)
 	}
-	if c := settingsControlByID(t, model, settingsIDLaunchOnLogin); !c.On {
-		t.Errorf("launchOnLogin = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDLaunchOnLogin)
+		assert.Truef(t, c.On, "launchOnLogin = %+v", c)
 	}
 	hide := settingsControlByID(t, model, settingsIDHideMenubarIcon)
-	if !hide.On || !strings.Contains(hide.Note, "gowindowmanager") {
-		t.Errorf("hideMenubarIcon = %+v", hide)
-	}
+	assert.Falsef(t, !hide.On || !strings.Contains(hide.Note, "gowindowmanager"), "hideMenubarIcon = %+v", hide)
 	preset := settingsControlByID(t, model, settingsIDShortcutPreset)
-	if preset.Selected != shortcutPresetGo || preset.Confirm != nil || slices.ContainsFunc(preset.Options, func(o settingsOption) bool { return o.Value == settingsPresetCustom }) {
-		t.Errorf("default preset = %+v", preset)
-	}
+	assert.Falsef(t, preset.Selected != shortcutPresetGo || preset.Confirm != nil || slices.ContainsFunc(preset.Options, func(o settingsOption) bool { return o.Value == settingsPresetCustom }), "default preset = %+v", preset)
 }
 
 func TestSettingsWindowModelWithoutConfigDisablesEverything(t *testing.T) {
 	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: false, LoginItemAvailable: true})
-	if !strings.Contains(model.Notice, "--config") {
-		t.Fatalf("notice = %q", model.Notice)
-	}
+	require.Containsf(t, model.Notice, "--config", "notice = %q", model.Notice)
 	for _, c := range allSettingsControls(model) {
 		// Sections and labels send nothing, and export needs no config file.
 		if c.Kind == settingsControlSection || c.Kind == settingsControlLabel || c.ID == settingsIDExportRectangleConfig {
 			continue
 		}
-		if c.Enabled {
-			t.Errorf("control %s enabled without a config file", c.ID)
-		}
+		assert.Falsef(t, c.Enabled, "control %s enabled without a config file", c.ID)
 	}
-	if !settingsControlByID(t, model, settingsIDExportRectangleConfig).Enabled {
-		t.Error("export disabled without a config file")
-	}
+	assert.True(t, settingsControlByID(t, model, settingsIDExportRectangleConfig).Enabled, "export disabled without a config file")
 }
 
 func TestSettingsWindowModelWithoutLoginItemDisablesLaunchOnly(t *testing.T) {
 	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true})
 	launch := settingsControlByID(t, model, settingsIDLaunchOnLogin)
-	if launch.Enabled || launch.Note == "" {
-		t.Fatalf("launchOnLogin without a login item = %+v", launch)
-	}
-	if !settingsControlByID(t, model, settingsIDHideMenubarIcon).Enabled {
-		t.Fatal("hideMenubarIcon disabled without a login item")
-	}
+	require.Falsef(t, launch.Enabled || launch.Note == "", "launchOnLogin without a login item = %+v", launch)
+	require.True(t, settingsControlByID(t, model, settingsIDHideMenubarIcon).Enabled, "hideMenubarIcon disabled without a login item")
 }
 
 func TestSettingsWindowModelCustomShortcutsAskBeforeReplacing(t *testing.T) {
 	settings := DefaultSettings()
 	settings.Shortcuts = []Shortcut{{Key: "F20", Modifiers: []string{"Control", "Option", "Shift", "Command"}, Action: "left-half"}}
 	preset := settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDShortcutPreset)
-	if preset.Selected != settingsPresetCustom || preset.Confirm == nil {
-		t.Fatalf("custom preset = %+v", preset)
-	}
+	require.Falsef(t, preset.Selected != settingsPresetCustom || preset.Confirm == nil, "custom preset = %+v", preset)
 	i := slices.IndexFunc(preset.Options, func(o settingsOption) bool { return o.Value == settingsPresetCustom })
-	if i < 0 || !preset.Options[i].Disabled {
-		t.Fatalf("custom option missing or choosable: %+v", preset.Options)
-	}
+	require.Falsef(t, i < 0 || !preset.Options[i].Disabled, "custom option missing or choosable: %+v", preset.Options)
 
 	spectacle := DefaultSettings()
 	spectacle.ShortcutPreset = shortcutPresetSpectacle
 	spectacle.Shortcuts, _ = shortcutPresetShortcuts(shortcutPresetSpectacle)
-	if got := settingsControlByID(t, settingsWindowModelFor(spectacle, settingsWindowEnv{HasConfig: true}), settingsIDShortcutPreset); got.Selected != shortcutPresetSpectacle || got.Confirm != nil {
-		t.Fatalf("spectacle preset = %+v", got)
+	{
+		got := settingsControlByID(t, settingsWindowModelFor(spectacle, settingsWindowEnv{HasConfig: true}), settingsIDShortcutPreset)
+		require.Falsef(t, got.Selected != shortcutPresetSpectacle || got.Confirm != nil, "spectacle preset = %+v", got)
 	}
 }
 
@@ -204,19 +192,19 @@ func TestSettingsWindowModelKeepsUnknownModeVisible(t *testing.T) {
 	settings.SubsequentExecutionMode = "future-mode"
 	mode := settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDSubsequentExecutionMode)
 	last := mode.Options[len(mode.Options)-1]
-	if mode.Selected != "future-mode" || last.Value != "future-mode" || !last.Disabled {
-		t.Fatalf("unknown mode = %+v", mode)
-	}
+	require.Falsef(t, mode.Selected != "future-mode" || last.Value != "future-mode" || !last.Disabled, "unknown mode = %+v", mode)
 }
 
 func TestSettingsWindowModelLocalized(t *testing.T) {
 	withDisplayLanguage(t, "de")
 	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true})
-	if got := settingsControlByID(t, model, settingsIDLaunchOnLogin).Title; got == "Launch on login" {
-		t.Fatalf("launch on login is not translated in German: %q", got)
+	{
+		got := settingsControlByID(t, model, settingsIDLaunchOnLogin).Title
+		require.NotEqualf(t, string("Launch on login"), got, "launch on login is not translated in German: %q", got)
 	}
-	if got := settingsWindowTitle(); got == "Settings…" {
-		t.Fatalf("Settings… is not translated in German: %q", got)
+	{
+		got := settingsWindowTitle()
+		require.NotEqualf(t, string("Settings…"), got, "Settings… is not translated in German: %q", got)
 	}
 }
 
@@ -231,21 +219,17 @@ func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
 		}
 	}
 	want := []string{settingsIDWindowSnapping, settingsIDUnsnapRestore, settingsIDUnsnapRestoreFromSizeChange, settingsIDHapticFeedbackOnSnap, settingsIDAnimateFootprint, settingsIDFootprintBlur, settingsIDBlurAppearance, settingsIDSnapBeforeReachingEdges, settingsIDPreventMissionControlDragging}
-	if !slices.Equal(ids, want) {
-		t.Fatalf("snap area controls = %q; want %q", ids, want)
-	}
+	require.Truef(t, slices.Equal(ids, want), "snap area controls = %q; want %q", ids, want)
 	// Defaults: the blur appearance is hidden until blur is on, the animation and
 	// the early snap are off, and Mission Control dragging is allowed.
 	if !settingsControlByID(t, model, settingsIDBlurAppearance).Hidden ||
 		settingsControlByID(t, model, settingsIDAnimateFootprint).On ||
 		settingsControlByID(t, model, settingsIDSnapBeforeReachingEdges).On ||
 		settingsControlByID(t, model, settingsIDPreventMissionControlDragging).On {
-		t.Fatalf("snap area defaults = %+v", model.Tabs[1].Controls)
+		require.FailNowf(t, "test failure", "snap area defaults = %+v", model.Tabs[1].Controls)
 	}
 	settings.UnsnapRestore = false
-	if settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDUnsnapRestoreFromSizeChange).Enabled {
-		t.Fatal("the size change restore is enabled with unsnap restore off")
-	}
+	require.False(t, settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDUnsnapRestoreFromSizeChange).Enabled, "the size change restore is enabled with unsnap restore off")
 }
 
 func TestSettingsWindowModelBehaviorHidesRowsAsUpstream(t *testing.T) {
@@ -256,15 +240,14 @@ func TestSettingsWindowModelBehaviorHidesRowsAsUpstream(t *testing.T) {
 	settings.UseCursorScreenDetection = false
 	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true, SeparateSpaces: true})
 	// Upstream 2.0.5 (1e13c27) shows cursor screen detection even while it is off.
-	if cursor := settingsControlByID(t, model, settingsIDUseCursorScreenDetection); cursor.Hidden || cursor.On ||
-		cursor.Title != "Move window to display where cursor is" ||
-		cursor.Note != "Commands use the display containing the cursor instead of the window." {
-		t.Errorf("cursor screen detection row = %+v", cursor)
+	{
+		cursor := settingsControlByID(t, model, settingsIDUseCursorScreenDetection)
+		assert.Falsef(t, cursor.Hidden || cursor.On ||
+			cursor.Title != "Move window to display where cursor is" ||
+			cursor.Note != "Commands use the display containing the cursor instead of the window.", "cursor screen detection row = %+v", cursor)
 	}
 	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
-		if !settingsControlByID(t, model, id).Hidden {
-			t.Errorf("%s shown", id)
-		}
+		assert.Truef(t, settingsControlByID(t, model, id).Hidden, "%s shown", id)
 	}
 	settings.SubsequentExecutionMode = SubsequentResize
 	settings.CooperativeCornerResize = true
@@ -273,36 +256,30 @@ func TestSettingsWindowModelBehaviorHidesRowsAsUpstream(t *testing.T) {
 	settings.UseCursorScreenDetection = true
 	model = settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true})
 	for _, id := range []string{settingsIDSelectedCycleSizes, settingsIDCornerCycleExpansionAxis, settingsIDCooperativeCornerResize, settingsIDSkipGapTopEdge, settingsIDUseCursorScreenDetection, settingsIDTodoSidebarWidth, settingsIDTodoSidebarWidthUnit, settingsIDTodoSidebarSide, settingsIDCombinedDisplayMode} {
-		if settingsControlByID(t, model, id).Hidden {
-			t.Errorf("%s hidden", id)
-		}
+		assert.Falsef(t, settingsControlByID(t, model, id).Hidden, "%s hidden", id)
 	}
 	sizes := settingsControlByID(t, model, settingsIDSelectedCycleSizes)
 	var titles []string
 	for _, o := range sizes.Options {
 		titles = append(titles, o.Title)
 	}
-	if !slices.Equal(titles, []string{"½", "⅔", "¾", "¼", "⅓"}) || !slices.Equal(sizes.Values, []string{"2", "1", "4"}) {
-		t.Fatalf("cycle sizes = %+v", sizes)
-	}
+	require.Falsef(t, !slices.Equal(titles, []string{"½", "⅔", "¾", "¼", "⅓"}) || !slices.Equal(sizes.Values, []string{"2", "1", "4"}), "cycle sizes = %+v", sizes)
 }
 
 func TestSettingsWindowModelAppSettings(t *testing.T) {
 	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, ConfigDir: "/cfg", Version: "1.2.3"})
-	if c := settingsControlByID(t, model, settingsIDVersion); c.Kind != settingsControlLabel || c.Text != "v1.2.3" {
-		t.Errorf("version = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDVersion)
+		assert.Falsef(t, c.Kind != settingsControlLabel || c.Text != "v1.2.3", "version = %+v", c)
 	}
-	if c := settingsControlByID(t, settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, Version: "v0.4.0"}), settingsIDVersion); c.Text != "v0.4.0" {
-		t.Errorf("a v-prefixed version = %q", c.Text)
+	{
+		c := settingsControlByID(t, settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, Version: "v0.4.0"}), settingsIDVersion)
+		assert.Equalf(t, string("v0.4.0"), c.Text, "a v-prefixed version = %q", c.Text)
 	}
 	imp := settingsControlByID(t, model, settingsIDImportRectangleConfig)
-	if imp.Kind != settingsControlButton || imp.Panel != settingsPanelOpen || imp.Dir != "/cfg" || imp.Confirm == nil {
-		t.Errorf("import = %+v", imp)
-	}
+	assert.Falsef(t, imp.Kind != settingsControlButton || imp.Panel != settingsPanelOpen || imp.Dir != "/cfg" || imp.Confirm == nil, "import = %+v", imp)
 	exp := settingsControlByID(t, model, settingsIDExportRectangleConfig)
-	if exp.Kind != settingsControlButton || exp.Panel != settingsPanelSave || exp.FileName != "RectangleConfig.json" || exp.Dir != "/cfg" || exp.Confirm != nil {
-		t.Errorf("export = %+v", exp)
-	}
+	assert.Falsef(t, exp.Kind != settingsControlButton || exp.Panel != settingsPanelSave || exp.FileName != "RectangleConfig.json" || exp.Dir != "/cfg" || exp.Confirm != nil, "export = %+v", exp)
 }
 
 // TestSettingsWindowCursorScreenDetectionUnderAcrossDisplays checks upstream 2.0.5's
@@ -315,10 +292,10 @@ func TestSettingsWindowCursorScreenDetectionUnderAcrossDisplays(t *testing.T) {
 				continue
 			}
 			if i+1 >= len(tab.Controls) || tab.Controls[i+1].ID != settingsIDUseCursorScreenDetection {
-				t.Fatalf("control after Across Display Settings = %+v", tab.Controls[i+1])
+				require.FailNowf(t, "test failure", "control after Across Display Settings = %+v", tab.Controls[i+1])
 			}
 			return
 		}
 	}
-	t.Fatal("no Across Display Settings section")
+	require.FailNow(t, "no Across Display Settings section")
 }

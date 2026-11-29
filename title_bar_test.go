@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type fakeTitleBarNative struct {
@@ -105,21 +108,21 @@ func titleBarWindowHit(w historyWindow) titleBarHit {
 }
 
 func TestUpstreamWindowActionTableCoversEnum(t *testing.T) {
-	if got := len(upstreamWindowActions); got != 143 {
-		t.Fatalf("table has %d upstream cases; want 143", got)
+	{
+		got := len(upstreamWindowActions)
+		require.Equalf(t, 143, got, "table has %d upstream cases; want 143", got)
 	}
 	seenRaw := map[int]bool{}
 	cli := map[string]bool{}
 	for _, a := range upstreamWindowActions {
-		if seenRaw[a.Raw] {
-			t.Errorf("raw value %d appears twice", a.Raw)
-		}
+		assert.Falsef(t, seenRaw[a.Raw], "raw value %d appears twice", a.Raw)
 		seenRaw[a.Raw] = true
 		if a.CLI == "" {
 			continue
 		}
-		if got := rectangleActionName(a.Upstream); got != a.CLI {
-			t.Errorf("%s maps to %q, want %q", a.Upstream, a.CLI, got)
+		{
+			got := rectangleActionName(a.Upstream)
+			assert.Equalf(t, a.CLI, got, "%s maps to %q, want %q", a.Upstream, a.CLI, got)
 		}
 		cli[a.CLI] = true
 	}
@@ -127,13 +130,9 @@ func TestUpstreamWindowActionTableCoversEnum(t *testing.T) {
 	for _, d := range ActionList() {
 		want[d.Name] = true
 	}
-	if len(cli) != len(want) {
-		t.Errorf("table has %d CLI names; catalogue plus restore has %d", len(cli), len(want))
-	}
+	assert.Lenf(t, cli, len(want), "table has %d CLI names; catalogue plus restore has %d", len(cli), len(want))
 	for name := range want {
-		if !cli[name] {
-			t.Errorf("CLI action %q has no upstream case", name)
-		}
+		assert.Truef(t, cli[name], "CLI action %q has no upstream case", name)
 	}
 }
 
@@ -147,20 +146,24 @@ func TestUpstreamWindowActionSpotChecks(t *testing.T) {
 		{19, "restore"},
 	}
 	for _, c := range cases {
-		if got, ok := titleBarActionName(c.raw); !ok || got != c.name {
-			t.Errorf("raw %d = %q, %v; want %q", c.raw, got, ok, c.name)
+		{
+			got, ok := titleBarActionName(c.raw)
+			assert.Falsef(t, !ok || got != c.name, "raw %d = %q, %v; want %q", c.raw, got, ok, c.name)
 		}
-		if raw, ok := titleBarRawForAction(c.name); !ok || raw != c.raw {
-			t.Errorf("action %q = %d, %v; want %d", c.name, raw, ok, c.raw)
+		{
+			raw, ok := titleBarRawForAction(c.name)
+			assert.Falsef(t, !ok || raw != c.raw, "action %q = %d, %v; want %d", c.name, raw, ok, c.raw)
 		}
 	}
 	for raw, name := range map[int]string{68: "left-todo", 69: "right-todo"} {
-		if got, ok := titleBarActionName(raw); !ok || got != name {
-			t.Errorf("raw %d = %q, %v; want %q", raw, got, ok, name)
+		{
+			got, ok := titleBarActionName(raw)
+			assert.Falsef(t, !ok || got != name, "raw %d = %q, %v; want %q", raw, got, ok, name)
 		}
 	}
-	if _, ok := titleBarActionName(7); ok {
-		t.Error("raw 7 is not an upstream case but was mapped")
+	{
+		_, ok := titleBarActionName(7)
+		assert.False(t, ok, "raw 7 is not an upstream case but was mapped")
 	}
 }
 
@@ -209,8 +212,9 @@ func TestTitleBarClickAccepted(t *testing.T) {
 		{"no lists accept without bundle id", func() titleBarHit { h := titleBarWindowHit(nil); h.BundleIDAvailable = false; return h }(), inside, base, true},
 	}
 	for _, c := range cases {
-		if got := titleBarClickAccepted(c.hit, c.at, c.settings); got != c.want {
-			t.Errorf("%s: accepted = %v, want %v", c.name, got, c.want)
+		{
+			got := titleBarClickAccepted(c.hit, c.at, c.settings)
+			assert.Equalf(t, c.want, got, "%s: accepted = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
@@ -237,13 +241,15 @@ func TestResolveTitleBarActionRestoresRepeatedAction(t *testing.T) {
 	}
 	for _, c := range cases {
 		w := &fakeWindow{state: st, snapshot: c.frame}
-		if got := s.resolveTitleBarAction(w, c.action, c.enabled); got != c.want {
-			t.Errorf("%s: resolved %q, want %q", c.name, got, c.want)
+		{
+			got := s.resolveTitleBarAction(w, c.action, c.enabled)
+			assert.Equalf(t, c.want, got, "%s: resolved %q, want %q", c.name, got, c.want)
 		}
 	}
 	other := fakeState("b", maximized)
-	if got := s.resolveTitleBarAction(&fakeWindow{state: other, snapshot: maximized}, "maximize", true); got != "maximize" {
-		t.Errorf("untracked window resolved %q, want maximize", got)
+	{
+		got := s.resolveTitleBarAction(&fakeWindow{state: other, snapshot: maximized}, "maximize", true)
+		assert.Equalf(t, string("maximize"), got, "untracked window resolved %q, want maximize", got)
 	}
 }
 
@@ -306,12 +312,10 @@ func TestTitleBarNativeNotStartedWhenActionOff(t *testing.T) {
 	c := &titleBarController{native: native}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.starts != 0 || native.running {
-		t.Errorf("tap started %d times while the action is off", native.starts)
+		assert.Failf(t, "test failure", "tap started %d times while the action is off", native.starts)
 	}
 	c.Poll()
-	if native.takes != 0 {
-		t.Error("Poll consulted the tap while it was not installed")
-	}
+	assert.Equal(t, 0, native.takes, "Poll consulted the tap while it was not installed")
 }
 
 func TestTitleBarSyncStartsAndStopsOnReload(t *testing.T) {
@@ -320,33 +324,32 @@ func TestTitleBarSyncStartsAndStopsOnReload(t *testing.T) {
 	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
 	noErr(t, c.Sync(titleBarSettingsOn("left-half")))
 	if native.starts != 1 || !native.running {
-		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
+		require.FailNowf(t, "test failure", "starts = %d, running = %v; want one start that stays running", native.starts, native.running)
 	}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.stops != 1 || native.running {
-		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
+		require.FailNowf(t, "test failure", "stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
 	}
 	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
 	if native.starts != 2 || !native.running {
-		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
+		require.FailNowf(t, "test failure", "starts = %d; want a second start after re-enabling", native.starts)
 	}
 	c.Stop()
 	c.Stop()
 	if native.stops != 2 {
-		t.Errorf("stops = %d after Stop twice; want 2", native.stops)
+		assert.Failf(t, "test failure", "stops = %d after Stop twice; want 2", native.stops)
 	}
 }
 
 func TestTitleBarSyncReportsStartFailure(t *testing.T) {
 	native := &fakeTitleBarNative{startErr: errors.New("no event tap")}
 	c := &titleBarController{native: native}
-	if err := c.Sync(titleBarSettingsOn("maximize")); err == nil {
-		t.Fatal("start failure was not reported")
+	{
+		err := c.Sync(titleBarSettingsOn("maximize"))
+		require.Error(t, err, "start failure was not reported")
 	}
 	c.Poll()
-	if native.takes != 0 {
-		t.Error("Poll ran after a failed start")
-	}
+	assert.Equal(t, 0, native.takes, "Poll ran after a failed start")
 }
 
 func TestTitleBarClickIgnoredWhenSystemSettingIsNotNone(t *testing.T) {
@@ -354,7 +357,7 @@ func TestTitleBarClickIgnoredWhenSystemSettingIsNotNone(t *testing.T) {
 	f.native.none = false
 	f.click(t)
 	if f.native.hits != 0 || f.backend.displayCalls != 0 || len(f.state.applied) != 0 {
-		t.Errorf("click acted with the system setting not None: hits=%d applied=%v", f.native.hits, f.state.applied)
+		assert.Failf(t, "test failure", "click acted with the system setting not None: hits=%d applied=%v", f.native.hits, f.state.applied)
 	}
 }
 
@@ -364,11 +367,9 @@ func TestTitleBarClickSkippedWhenWindowNotFocused(t *testing.T) {
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: other, snapshot: other.frame})
 	f.backend.next = []string{"a"}
 	f.click(t)
-	if len(f.state.applied) != 0 || len(other.applied) != 0 {
-		t.Errorf("a window was moved although the clicked window was not focused")
-	}
+	assert.Falsef(t, len(f.state.applied) != 0 || len(other.applied) != 0, "a window was moved although the clicked window was not focused")
 	if f.state.closed == 0 || len(f.logs) == 0 {
-		t.Errorf("focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
+		assert.Failf(t, "test failure", "focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
 	}
 }
 
@@ -379,7 +380,7 @@ func TestTitleBarClickIgnoredForIgnoredApp(t *testing.T) {
 	f.backend.next = []string{"a"}
 	f.click(t)
 	if len(f.state.applied) != 0 {
-		t.Errorf("ignored application was moved: %v", f.state.applied)
+		assert.Failf(t, "test failure", "ignored application was moved: %v", f.state.applied)
 	}
 }
 
@@ -388,7 +389,7 @@ func TestTitleBarClickNoHitIsSilent(t *testing.T) {
 	f.native.hitErr = errors.New("no window under the click")
 	f.click(t)
 	if len(f.state.applied) != 0 || len(f.logs) != 0 {
-		t.Errorf("unresolved click acted or logged: applied=%v logs=%v", f.state.applied, f.logs)
+		assert.Failf(t, "test failure", "unresolved click acted or logged: applied=%v logs=%v", f.state.applied, f.logs)
 	}
 }
 
@@ -398,9 +399,7 @@ func TestTitleBarDoubleClickMaximizesThenRestores(t *testing.T) {
 	f.click(t)
 	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "first double click left")
 	history := f.session.states
-	if len(history) != 1 || history[0].lastAction != "maximize" {
-		t.Fatalf("history not recorded: %+v", history)
-	}
+	require.Falsef(t, len(history) != 1 || history[0].lastAction != "maximize", "history not recorded: %+v", history)
 
 	f.backend.next = []string{"a"}
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
@@ -427,12 +426,8 @@ func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
 	polls := 0
 	actions := 0
 	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() error { polls++; return nil })
-	if err == nil || err.Error() != "test end" {
-		t.Fatalf("runListenerWithPoll error = %v; want the source's end", err)
-	}
-	if polls != 2 || actions != 2 {
-		t.Errorf("polls = %d, actions = %d; want 2 each", polls, actions)
-	}
+	require.Falsef(t, err == nil || err.Error() != "test end", "runListenerWithPoll error = %v; want the source's end", err)
+	assert.Falsef(t, polls != 2 || actions != 2, "polls = %d, actions = %d; want 2 each", polls, actions)
 }
 
 func decodeTitleBarSettings(t *testing.T, doc string) (SettingsSnapshot, error) {
@@ -442,43 +437,25 @@ func decodeTitleBarSettings(t *testing.T, doc string) (SettingsSnapshot, error) 
 
 func TestDoubleClickTitleBarDefaults(t *testing.T) {
 	s, err := decodeTitleBarSettings(t, `{"version":1}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.DoubleClickTitleBar != "" || !s.DoubleClickTitleBarRestore {
-		t.Errorf("defaults: action %q, restore %v", s.DoubleClickTitleBar, s.DoubleClickTitleBarRestore)
-	}
-	if len(s.DoubleClickTitleBarIgnoredApps) != 0 {
-		t.Errorf("title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
-	}
-	if len(s.DoubleClickToolBarIgnoredApps) != 1 || s.DoubleClickToolBarIgnoredApps[0] != "epp.package.java" {
-		t.Errorf("toolbar ignored apps default = %v", s.DoubleClickToolBarIgnoredApps)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, s.DoubleClickTitleBar != "" || !s.DoubleClickTitleBarRestore, "defaults: action %q, restore %v", s.DoubleClickTitleBar, s.DoubleClickTitleBarRestore)
+	assert.Lenf(t, s.DoubleClickTitleBarIgnoredApps, 0, "title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
+	assert.Falsef(t, len(s.DoubleClickToolBarIgnoredApps) != 1 || s.DoubleClickToolBarIgnoredApps[0] != "epp.package.java", "toolbar ignored apps default = %v", s.DoubleClickToolBarIgnoredApps)
 }
 
 func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
 	s, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore","doubleClickTitleBarRestore":false,"doubleClickTitleBarIgnoredApps":["com.example.a"],"doubleClickToolBarIgnoredApps":[]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.DoubleClickTitleBar != "restore" || s.DoubleClickTitleBarRestore || len(s.DoubleClickTitleBarIgnoredApps) != 1 || len(s.DoubleClickToolBarIgnoredApps) != 0 {
-		t.Fatalf("decoded %+v", s)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, s.DoubleClickTitleBar != "restore" || s.DoubleClickTitleBarRestore || len(s.DoubleClickTitleBarIgnoredApps) != 1 || len(s.DoubleClickToolBarIgnoredApps) != 0, "decoded %+v", s)
 	data, err := EncodeSettings(s)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	again, err := DecodeSettings(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again.DoubleClickTitleBar != "restore" || again.DoubleClickTitleBarRestore || again.DoubleClickTitleBarIgnoredApps[0] != "com.example.a" || len(again.DoubleClickToolBarIgnoredApps) != 0 {
-		t.Errorf("round trip changed settings: %+v", again)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, again.DoubleClickTitleBar != "restore" || again.DoubleClickTitleBarRestore || again.DoubleClickTitleBarIgnoredApps[0] != "com.example.a" || len(again.DoubleClickToolBarIgnoredApps) != 0, "round trip changed settings: %+v", again)
 	var keys map[string]json.RawMessage
 	noErr(t, json.Unmarshal(data, &keys))
 	if string(keys["doubleClickToolBarIgnoredApps"]) != "[]" {
-		t.Errorf("explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
+		assert.Failf(t, "test failure", "explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
 	}
 }
 
@@ -495,21 +472,22 @@ func TestDoubleClickTitleBarRejections(t *testing.T) {
 		"legacy document":      `{"shortcuts":[],"doubleClickTitleBar":"maximize"}`,
 	}
 	for name, doc := range cases {
-		if _, err := DecodeSettings(strings.NewReader(doc)); err == nil {
-			t.Errorf("%s: decode succeeded", name)
+		{
+			_, err := DecodeSettings(strings.NewReader(doc))
+			assert.Errorf(t, err, "%s: decode succeeded", name)
 		}
 	}
-	if _, err := DecodeSettings(strings.NewReader(`{"version":1,"doubleClickTitleBar":"no-such-action"}`)); err == nil || !strings.Contains(err.Error(), "doubleClickTitleBar") {
-		t.Errorf("unknown action error does not name the key: %v", err)
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"version":1,"doubleClickTitleBar":"no-such-action"}`))
+		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "doubleClickTitleBar"), "unknown action error does not name the key: %v", err)
 	}
 	ok, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore"}`)
-	if err != nil || ok.DoubleClickTitleBar != "restore" {
-		t.Errorf("restore not accepted: %v", err)
-	}
+	assert.Falsef(t, err != nil || ok.DoubleClickTitleBar != "restore", "restore not accepted: %v", err)
 	s := DefaultSettings()
 	s.DoubleClickTitleBar = "no-such-action"
-	if _, err := EncodeSettings(s); err == nil {
-		t.Error("EncodeSettings accepted an unknown action")
+	{
+		_, err := EncodeSettings(s)
+		assert.Error(t, err, "EncodeSettings accepted an unknown action")
 	}
 }
 
@@ -520,52 +498,30 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 		"doubleClickTitleBarIgnoredApps":{"string":"[\"com.example.app\"]"},
 		"doubleClickToolBarIgnoredApps":{"string":"[]"}}}`
 	settings, notes, err := ImportRectangleConfig(strings.NewReader(doc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if settings.DoubleClickTitleBar != "maximize" || settings.DoubleClickTitleBarRestore || len(settings.DoubleClickToolBarIgnoredApps) != 0 {
-		t.Errorf("imported %+v", settings)
-	}
-	if len(settings.DoubleClickTitleBarIgnoredApps) != 1 || settings.DoubleClickTitleBarIgnoredApps[0] != "com.example.app" {
-		t.Errorf("imported ignored apps %v", settings.DoubleClickTitleBarIgnoredApps)
-	}
-	if !hasImportNote(notes, importNoteImported, "defaults.doubleClickTitleBar") {
-		t.Errorf("no imported note for the title bar action: %+v", notes)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, settings.DoubleClickTitleBar != "maximize" || settings.DoubleClickTitleBarRestore || len(settings.DoubleClickToolBarIgnoredApps) != 0, "imported %+v", settings)
+	assert.Falsef(t, len(settings.DoubleClickTitleBarIgnoredApps) != 1 || settings.DoubleClickTitleBarIgnoredApps[0] != "com.example.app", "imported ignored apps %v", settings.DoubleClickTitleBarIgnoredApps)
+	assert.Truef(t, hasImportNote(notes, importNoteImported, "defaults.doubleClickTitleBar"), "no imported note for the title bar action: %+v", notes)
 
 	unmappable := strings.Replace(doc, `"int":3`, `"int":7`, 1)
 	settings, notes, err = ImportRectangleConfig(strings.NewReader(unmappable))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if settings.DoubleClickTitleBar != "" || !hasImportNote(notes, importNoteSkipped, "defaults.doubleClickTitleBar") {
-		t.Errorf("unmappable value not reported: action %q, notes %+v", settings.DoubleClickTitleBar, notes)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, settings.DoubleClickTitleBar != "" || !hasImportNote(notes, importNoteSkipped, "defaults.doubleClickTitleBar"), "unmappable value not reported: action %q, notes %+v", settings.DoubleClickTitleBar, notes)
 
 	restoreDoc := strings.Replace(doc, `"int":3`, `"int":20`, 1)
 	settings, _, err = ImportRectangleConfig(strings.NewReader(restoreDoc))
-	if err != nil || settings.DoubleClickTitleBar != "restore" {
-		t.Errorf("restore value imported as %q (%v)", settings.DoubleClickTitleBar, err)
-	}
+	assert.Falsef(t, err != nil || settings.DoubleClickTitleBar != "restore", "restore value imported as %q (%v)", settings.DoubleClickTitleBar, err)
 
 	source := DefaultSettings()
 	source.DoubleClickTitleBar = "left-half"
 	source.DoubleClickTitleBarRestore = false
 	source.DoubleClickTitleBarIgnoredApps = []string{"com.example.b"}
 	data, _, err := ExportRectangleConfig(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)) {
-		t.Errorf("left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)), "left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
 	back, _, err := ImportRectangleConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if back.DoubleClickTitleBar != "left-half" || back.DoubleClickTitleBarRestore || len(back.DoubleClickTitleBarIgnoredApps) != 1 {
-		t.Errorf("export round trip changed settings: %+v", back)
-	}
+	require.NoError(t, err)
+	assert.Falsef(t, back.DoubleClickTitleBar != "left-half" || back.DoubleClickTitleBarRestore || len(back.DoubleClickTitleBarIgnoredApps) != 1, "export round trip changed settings: %+v", back)
 }
 
 func hasImportNote(notes []ImportNote, kind, key string) bool {
@@ -594,7 +550,7 @@ func TestTitleBarTabButtonPressSequenceVetoesDoubleClick(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 0 {
-		t.Errorf("double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
+		assert.Failf(t, "test failure", "double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
 	}
 }
 
@@ -611,7 +567,7 @@ func TestTitleBarNormalPressDoesNotVetoDoubleClick(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		t.Errorf("double-click action applied %d times; want 1", len(f.state.applied))
+		assert.Failf(t, "test failure", "double-click action applied %d times; want 1", len(f.state.applied))
 	}
 }
 
@@ -624,7 +580,7 @@ func TestTitleBarTabChangeBeforeDoubleClickVetoes(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 0 {
-		t.Errorf("double-click action ran (%v); want a veto from the tab-button change", f.state.applied)
+		assert.Failf(t, "test failure", "double-click action ran (%v); want a veto from the tab-button change", f.state.applied)
 	}
 }
 
@@ -637,12 +593,12 @@ func TestTitleBarTabChangeAfterDoubleClickWithinSettleVetoes(t *testing.T) {
 	f.native.tabChanges = []time.Time{f.clock.now}
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		t.Fatalf("double click decided before its settle time: %v", f.state.applied)
+		require.FailNowf(t, "test failure", "double click decided before its settle time: %v", f.state.applied)
 	}
 	f.clock.now = f.clock.now.Add(20 * time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		t.Errorf("double-click action ran (%v); want a veto from a change within the settle time", f.state.applied)
+		assert.Failf(t, "test failure", "double-click action ran (%v); want a veto from a change within the settle time", f.state.applied)
 	}
 }
 
@@ -654,15 +610,15 @@ func TestTitleBarDoubleClickWaitsForSettleWithoutTabChange(t *testing.T) {
 	f.clock.now = f.clock.now.Add(titleBarSettle - time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		t.Fatalf("double click ran %v before the settle time", f.state.applied)
+		require.FailNowf(t, "test failure", "double click ran %v before the settle time", f.state.applied)
 	}
 	f.clock.now = f.clock.now.Add(time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 1 {
-		t.Errorf("double-click action applied %d times after the settle time; want 1", len(f.state.applied))
+		assert.Failf(t, "test failure", "double-click action applied %d times after the settle time; want 1", len(f.state.applied))
 	}
 	if f.native.settles != 1 {
-		t.Errorf("click sequence settled %d times; want 1", f.native.settles)
+		assert.Failf(t, "test failure", "click sequence settled %d times; want 1", f.native.settles)
 	}
 }
 
@@ -674,7 +630,7 @@ func TestTitleBarStaleTabChangeDoesNotVeto(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		t.Errorf("double-click action applied %d times after a stale change; want 1", len(f.state.applied))
+		assert.Failf(t, "test failure", "double-click action applied %d times after a stale change; want 1", len(f.state.applied))
 	}
 }
 
@@ -686,7 +642,7 @@ func TestTitleBarTabChangeAgingPastWindowDuringSettleDoesNotVeto(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		t.Errorf("double-click action applied %d times; want 1 once the change is older than the window", len(f.state.applied))
+		assert.Failf(t, "test failure", "double-click action applied %d times; want 1 once the change is older than the window", len(f.state.applied))
 	}
 }
 
@@ -699,10 +655,11 @@ func TestTitleBarStopClearsPendingDoubleClick(t *testing.T) {
 	noErr(t, f.ctrl.Sync(titleBarSettingsOn("maximize")))
 	f.settle()
 	if len(f.state.applied) != 0 {
-		t.Errorf("double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)
+		assert.Failf(t, "test failure", "double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)
 	}
-	if _, ok := f.ctrl.NextDeadline(); ok {
-		t.Error("NextDeadline reports a pending click after Stop")
+	{
+		_, ok := f.ctrl.NextDeadline()
+		assert.False(t, ok, "NextDeadline reports a pending click after Stop")
 	}
 }
 
@@ -716,15 +673,13 @@ func TestTitleBarSequenceResetForgetsTabButtonPress(t *testing.T) {
 		return hit, nil
 	}
 	f.ctrl.Poll() // the press lands on a tab button
-	if !f.ctrl.tabButtonHit {
-		t.Fatal("tab-button press was not recorded")
-	}
+	require.True(t, f.ctrl.tabButtonHit, "tab-button press was not recorded")
 	// A key press between the clicks ends the sequence, as upstream's does.
 	f.native.resets = 1
 	f.native.pending = []Point{{50, 10}}
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		t.Errorf("double-click action applied %d times; want 1 after the sequence reset", len(f.state.applied))
+		assert.Failf(t, "test failure", "double-click action applied %d times; want 1 after the sequence reset", len(f.state.applied))
 	}
 }

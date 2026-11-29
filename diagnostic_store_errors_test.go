@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDiagnosticStoreRejectsBadRecords(t *testing.T) {
@@ -24,11 +27,10 @@ func TestDiagnosticStoreRejectsBadRecords(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "store")
 			err := appendDiagnostic(dir, tc.record)
-			if (err == nil) != tc.ok {
-				t.Fatalf("append error = %v; want success %v", err, tc.ok)
-			}
-			if _, statErr := os.Stat(dir); !tc.ok && !os.IsNotExist(statErr) {
-				t.Errorf("a rejected record created the store: %v", statErr)
+			require.Equalf(t, tc.ok, err == nil, "append error = %v; want success %v", err, tc.ok)
+			{
+				_, statErr := os.Stat(dir)
+				assert.Falsef(t, !tc.ok && !os.IsNotExist(statErr), "a rejected record created the store: %v", statErr)
 			}
 		})
 	}
@@ -58,11 +60,13 @@ func TestDiagnosticStoreRejectsUnsafeFiles(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "store")
 			noErr(t, appendDiagnostic(dir, []byte("one\n")))
 			noErr(t, tc.spoil(dir))
-			if _, err := readDiagnosticStore(dir); err == nil {
-				t.Error("read accepted the store")
+			{
+				_, err := readDiagnosticStore(dir)
+				assert.Error(t, err, "read accepted the store")
 			}
-			if err := appendDiagnostic(dir, []byte("two\n")); err == nil {
-				t.Error("append accepted the store")
+			{
+				err := appendDiagnostic(dir, []byte("two\n"))
+				assert.Error(t, err, "append accepted the store")
 			}
 		})
 	}
@@ -71,11 +75,13 @@ func TestDiagnosticStoreRejectsUnsafeFiles(t *testing.T) {
 func TestDiagnosticStoreDirectoryIsAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "store")
 	noErr(t, os.WriteFile(path, nil, 0o600))
-	if _, err := readDiagnosticStore(path); err == nil {
-		t.Error("read accepted a file as the store directory")
+	{
+		_, err := readDiagnosticStore(path)
+		assert.Error(t, err, "read accepted a file as the store directory")
 	}
-	if err := appendDiagnostic(path, []byte("one\n")); err == nil {
-		t.Error("append accepted a file as the store directory")
+	{
+		err := appendDiagnostic(path, []byte("one\n"))
+		assert.Error(t, err, "append accepted a file as the store directory")
 	}
 }
 
@@ -87,10 +93,11 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 		t.Setenv("XDG_CACHE_HOME", "")
 		var out bytes.Buffer
 		if _, err := (diagnosticCapture{&out}).Write([]byte("record\n")); err != nil || out.String() != "record\n" {
-			t.Errorf("capture wrote %q, %v", out.String(), err)
+			assert.Failf(t, "test failure", "capture wrote %q, %v", out.String(), err)
 		}
-		if err := exportDiagnostics(&out, exportFilter{}); err == nil {
-			t.Error("export without a cache directory succeeded")
+		{
+			err := exportDiagnostics(&out, exportFilter{})
+			assert.Error(t, err, "export without a cache directory succeeded")
 		}
 	})
 	t.Run("temp home", func(t *testing.T) {
@@ -99,21 +106,21 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 		t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
 		var out bytes.Buffer
 		if err := exportDiagnostics(&out, exportFilter{}); err != nil || out.Len() != 0 {
-			t.Fatalf("export of an absent store = %q, %v", out.String(), err)
+			require.FailNowf(t, "test failure", "export of an absent store = %q, %v", out.String(), err)
 		}
-		if _, err := (diagnosticCapture{&bytes.Buffer{}}).Write([]byte(`{"status":"failed"}` + "\n")); err != nil {
-			t.Fatal(err)
+		{
+			_, err := (diagnosticCapture{&bytes.Buffer{}}).Write([]byte(`{"status":"failed"}` + "\n"))
+			require.NoError(t, err)
 		}
 		if err := exportDiagnostics(&out, exportFilter{outcome: "failed"}); err != nil || !strings.Contains(out.String(), "failed") {
-			t.Fatalf("export = %q, %v", out.String(), err)
+			require.FailNowf(t, "test failure", "export = %q, %v", out.String(), err)
 		}
 		dir, err := diagnosticStoreDir()
-		if err != nil || !strings.HasPrefix(dir, home) {
-			t.Fatalf("store directory %q, %v is outside the temp home", dir, err)
-		}
+		require.Falsef(t, err != nil || !strings.HasPrefix(dir, home), "store directory %q, %v is outside the temp home", dir, err)
 		noErr(t, os.Chmod(dir, 0o755))
-		if err := exportDiagnostics(&out, exportFilter{}); err == nil {
-			t.Error("export read a shared store")
+		{
+			err := exportDiagnostics(&out, exportFilter{})
+			assert.Error(t, err, "export read a shared store")
 		}
 	})
 }

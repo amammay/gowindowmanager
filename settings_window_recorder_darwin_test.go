@@ -4,9 +4,12 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // TestSettingsWindowRecorder types chords into the shortcut recorders of the real
@@ -24,7 +27,7 @@ func TestSettingsWindowRecorder(t *testing.T) {
 		t.Log(line)
 	}
 	for _, failure := range settingsRecorderReport.fails {
-		t.Error(failure)
+		assert.Fail(t, failure)
 	}
 }
 
@@ -68,7 +71,7 @@ const (
 func checkSettingsRecorders(t *recorder) {
 	dir, err := os.MkdirTemp("", "gowindowmanager-recorder")
 	if err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 	defer os.RemoveAll(dir)
@@ -89,12 +92,12 @@ func checkSettingsRecorders(t *recorder) {
 	settings.Todo = true // shows the Todo recorders on the Behavior tab
 	path := filepath.Join(dir, "settings.json")
 	if err := WriteSettingsFile(path, settings); err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 	loaded, err := loadListenerConfig(path)
 	if err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 
@@ -116,7 +119,7 @@ func checkSettingsRecorders(t *recorder) {
 	settingsWindowSetQuiet(true)
 	defer settingsWindowSetQuiet(false)
 	if err := window.Show(c.settingsModel()); err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 	defer window.Close()
@@ -133,21 +136,19 @@ func checkSettingsRecorders(t *recorder) {
 
 	expectRow := func(step, id, title, note string, recording bool) {
 		gotTitle, gotNote, gotRecording, ok := settingsWindowRow(id)
-		if !ok || gotTitle != title || gotNote != note || gotRecording != recording {
-			t.Errorf("%s: %s title %q note %q recording %v (found %v); want %q, %q, %v", step, id, gotTitle, gotNote, gotRecording, ok, title, note, recording)
-		}
+		assert.Falsef(t, !ok || gotTitle != title || gotNote != note || gotRecording != recording, "%s: %s title %q note %q recording %v (found %v); want %q, %q, %v", step, id, gotTitle, gotNote, gotRecording, ok, title, note, recording)
 	}
 	idle := func(step, id string) {
-		if _, _, recording, ok := settingsWindowRow(id); !ok || recording {
-			t.Errorf("%s: %s still records (found %v)", step, id, ok)
+		{
+			_, _, recording, ok := settingsWindowRow(id)
+			assert.Falsef(t, !ok || recording, "%s: %s still records (found %v)", step, id, ok)
 		}
 	}
 	start := func(step, id string) {
-		if !settingsWindowClick(id) {
-			t.Errorf("%s: could not click %s", step, id)
-		}
-		if title, _, recording, _ := settingsWindowRow(id); !recording || title != prompt {
-			t.Errorf("%s: after a click %s title %q recording %v; want recording with %q", step, id, title, recording, prompt)
+		assert.Truef(t, settingsWindowClick(id), "%s: could not click %s", step, id)
+		{
+			title, _, recording, _ := settingsWindowRow(id)
+			assert.Falsef(t, !recording || title != prompt, "%s: after a click %s title %q recording %v; want recording with %q", step, id, title, recording, prompt)
 		}
 	}
 	key := func(code int, flags uint, chars string) int {
@@ -159,26 +160,27 @@ func checkSettingsRecorders(t *recorder) {
 		window.taken = nil
 		err := c.pollSettings()
 		if len(window.taken) != len(want) {
-			t.Errorf("%s: took %+v; want %+v", step, window.taken, want)
+			assert.Failf(t, "test failure", "%s: took %+v; want %+v", step, window.taken, want)
 			return err
 		}
 		for i := range want {
 			if window.taken[i] != want[i] {
-				t.Errorf("%s: took %+v; want %+v", step, window.taken[i], want[i])
+				assert.Failf(t, "test failure", "%s: took %+v; want %+v", step, window.taken[i], want[i])
 			}
 		}
 		return err
 	}
 	nothing := func(step string) {
 		before := reloads
-		if err := poll(step); err != nil || reloads != before {
-			t.Errorf("%s: err %v, reloads %d to %d", step, err, before, reloads)
+		{
+			err := poll(step)
+			assert.Falsef(t, err != nil || reloads != before, "%s: err %v, reloads %d to %d", step, err, before, reloads)
 		}
 	}
 	chordOf := func(id string) *Shortcut {
 		file, err := loadListenerConfig(path)
 		if err != nil {
-			t.Error(err)
+			assert.Fail(t, fmt.Sprint(err))
 			return nil
 		}
 		switch id {
@@ -198,14 +200,17 @@ func checkSettingsRecorders(t *recorder) {
 		idle(step, id)
 		value := recorded(code, int(flags&(testFlagShift|testCtrlOpt|testFlagCommand)))
 		before := reloads
-		if err := poll(step, settingsWindowChange{id, value}); err != nil || reloads != before+1 {
-			t.Errorf("%s: err %v, reloads %d to %d", step, err, before, reloads)
+		{
+			err := poll(step, settingsWindowChange{id, value})
+			assert.Falsef(t, err != nil || reloads != before+1, "%s: err %v, reloads %d to %d", step, err, before, reloads)
 		}
-		if gotKey, gotMods, err := parseRecordedChord(value); err != nil || shortcutChord(gotKey, gotMods) != shortcutChord(keyName, mods) {
-			t.Errorf("%s: %q parses to %s %v %v; want %s %v", step, value, gotKey, gotMods, err, keyName, mods)
+		{
+			gotKey, gotMods, err := parseRecordedChord(value)
+			assert.Falsef(t, err != nil || shortcutChord(gotKey, gotMods) != shortcutChord(keyName, mods), "%s: %q parses to %s %v %v; want %s %v", step, value, gotKey, gotMods, err, keyName, mods)
 		}
-		if got := chordOf(id); got == nil || shortcutChord(got.Key, got.Modifiers) != shortcutChord(keyName, mods) {
-			t.Errorf("%s: file binds %s to %+v; want %s %v", step, id, got, keyName, mods)
+		{
+			got := chordOf(id)
+			assert.Falsef(t, got == nil || shortcutChord(got.Key, got.Modifiers) != shortcutChord(keyName, mods), "%s: file binds %s to %+v; want %s %v", step, id, got, keyName, mods)
 		}
 		display := shortcutDisplay(keyName, mods)
 		expectRow(step, id, display, "", false)
@@ -221,11 +226,10 @@ func checkSettingsRecorders(t *recorder) {
 		idle(step, id)
 		err := poll(step, settingsWindowChange{id, recorded(code, int(flags))})
 		var refused *settingsShortcutError
-		if !errors.As(err, &refused) || refused.message != note {
-			t.Errorf("%s: err %v; want %q", step, err, note)
-		}
-		if after, _ := os.ReadFile(path); string(after) != string(before) || reloads != count {
-			t.Errorf("%s: a refused chord changed the file or reloaded", step)
+		assert.Falsef(t, !errors.As(err, &refused) || refused.message != note, "%s: err %v; want %q", step, err, note)
+		{
+			after, _ := os.ReadFile(path)
+			assert.Falsef(t, string(after) != string(before) || reloads != count, "%s: a refused chord changed the file or reloaded", step)
 		}
 		expectRow(step, id, title, note, false)
 		t.Logf("%s: %s refused with %q", step, id, note)
@@ -234,9 +238,7 @@ func checkSettingsRecorders(t *recorder) {
 		return formatObjectArguments(localize("This shortcut is already used by %@."), localize(title))
 	}
 
-	if settingsWindowAppActive() {
-		t.Error("showing the window activated the test process")
-	}
+	assert.False(t, settingsWindowAppActive(), "showing the window activated the test process")
 	expectRow("initial", row, placeholds, "", false)
 	nothing("initial")
 
@@ -270,8 +272,9 @@ func checkSettingsRecorders(t *recorder) {
 	start("same chord", row)
 	key(testKeyF, ctrlOpt, "f")
 	before := reloads
-	if err := poll("same chord", settingsWindowChange{row, recorded(testKeyF, testCtrlOpt)}); err != nil || reloads != before {
-		t.Errorf("same chord: err %v, reloads %d to %d", err, before, reloads)
+	{
+		err := poll("same chord", settingsWindowChange{row, recorded(testKeyF, testCtrlOpt)})
+		assert.Falsef(t, err != nil || reloads != before, "same chord: err %v, reloads %d to %d", err, before, reloads)
 	}
 	expectRow("same chord", row, "⌃⌥F", "", false)
 
@@ -279,14 +282,13 @@ func checkSettingsRecorders(t *recorder) {
 	// including the window's own Command-W. Flags outside the four are dropped.
 	record("Option chord", row, testKeyF, testFlagOption, "ƒ", "F", "Option")
 	record("Command-W", row, recKeyW, testFlagCommand, "w", "W", "Command")
-	if !settingsWindowVisible() {
-		t.Error("Command-W while recording closed the window")
-	}
+	assert.True(t, settingsWindowVisible(), "Command-W while recording closed the window")
 	record("arrow with function flags", row, testKeyLeft, testCtrlOpt|testFlagCommand|recFlagNumericPad|recFlagFunction|recFlagCapsLock, "", "Left", "Control", "Option", "Command")
 	record("function key", row, testKeyF20, testFlagShift|recFlagFunction, "", "F20", "Shift")
 	record("Control-Tab", row, 0x30, testFlagControl, "\t", "Tab", "Control")
-	if got := settingsWindowCurrentTitle(); got != "Shortcuts" {
-		t.Errorf("Control-Tab while recording switched to %q", got)
+	{
+		got := settingsWindowCurrentTitle()
+		assert.Equalf(t, string("Shortcuts"), got, "Control-Tab while recording switched to %q", got)
 	}
 	record("Control-Option-Delete", row, recKeyDelete, ctrlOpt, "\x7f", "Delete", "Control", "Option")
 	record("Control-Escape", row, recKeyEscape, testFlagControl, "\x1b", "Escape", "Control")
@@ -305,11 +307,13 @@ func checkSettingsRecorders(t *recorder) {
 		key(del.code, del.flags, del.chars)
 		idle(del.name, row)
 		count := reloads
-		if err := poll(del.name, settingsWindowChange{row, ""}); err != nil || reloads != count+1 {
-			t.Errorf("%s: err %v, reloads %d to %d", del.name, err, count, reloads)
+		{
+			err := poll(del.name, settingsWindowChange{row, ""})
+			assert.Falsef(t, err != nil || reloads != count+1, "%s: err %v, reloads %d to %d", del.name, err, count, reloads)
 		}
-		if got := chordOf(row); got != nil {
-			t.Errorf("%s: file still binds %+v", del.name, got)
+		{
+			got := chordOf(row)
+			assert.Nilf(t, got, "%s: file still binds %+v", del.name, got)
 		}
 		expectRow(del.name, row, placeholds, "", false)
 	}
@@ -323,15 +327,16 @@ func checkSettingsRecorders(t *recorder) {
 
 	// The Behavior tab's recorders.
 	refuse("Todo recorder, action's chord", todoRow, testKeyLeft, ctrlOpt, "", usedBy("Left"))
-	if got := settingsWindowCurrentTitle(); got != "Behavior" {
-		t.Errorf("title = %q; want Behavior", got)
+	{
+		got := settingsWindowCurrentTitle()
+		assert.Equalf(t, string("Behavior"), got, "title = %q; want Behavior", got)
 	}
 	record("Todo recorder", todoRow, testKeyF20, ctrlOpt|testFlagShift|testFlagCommand, "", "F20", "Control", "Option", "Shift", "Command")
 	refuse("cycle recorder, Todo's chord", cycleRow, testKeyF20, ctrlOpt|testFlagShift|testFlagCommand, "", usedBy("Toggle Todo"))
 	start("clear Todo", todoRow)
 	key(recKeyDelete, 0, "\x7f")
 	if err := poll("clear Todo", settingsWindowChange{todoRow, ""}); err != nil || chordOf(todoRow) != nil {
-		t.Errorf("clear Todo: err %v, file %+v", err, chordOf(todoRow))
+		assert.Failf(t, "test failure", "clear Todo: err %v, file %+v", err, chordOf(todoRow))
 	}
 	expectRow("clear Todo", todoRow, placeholds, "", false)
 
@@ -346,8 +351,9 @@ func checkSettingsRecorders(t *recorder) {
 		key(recKeyEscape, 0, "\x1b")
 		key(starter.code, 0, starter.chars)
 		recording := func(step string) {
-			if title, _, recording, _ := settingsWindowRow(otherRow); !recording || title != prompt {
-				t.Errorf("%s: title %q recording %v; want recording with %q", step, title, recording, prompt)
+			{
+				title, _, recording, _ := settingsWindowRow(otherRow)
+				assert.Falsef(t, !recording || title != prompt, "%s: title %q recording %v; want recording with %q", step, title, recording, prompt)
 			}
 		}
 		recording(step)
@@ -363,16 +369,12 @@ func checkSettingsRecorders(t *recorder) {
 	// Recording stops without a change on a second click, a click on another
 	// recorder or on the background, and when the window stops being key or closes.
 	start("second click", row)
-	if !settingsWindowClick(row) {
-		t.Error("second click missed")
-	}
+	assert.True(t, settingsWindowClick(row), "second click missed")
 	idle("second click", row)
 	start("first recorder", row)
 	start("other recorder", otherRow)
 	idle("other recorder", row)
-	if !settingsWindowClick("") {
-		t.Error("the background click hit a control")
-	}
+	assert.True(t, settingsWindowClick(""), "the background click hit a control")
 	idle("background click", otherRow)
 	key(testKeyF20, ctrlOpt, "")
 	nothing("after a background click")
@@ -386,7 +388,5 @@ func checkSettingsRecorders(t *recorder) {
 	idle("close", row)
 	nothing("close")
 
-	if settingsWindowAppActive() {
-		t.Error("the test process became active")
-	}
+	assert.False(t, settingsWindowAppActive(), "the test process became active")
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // traverseSession builds a fake listener session with one window on one
@@ -20,11 +22,12 @@ func traverseSession(t *testing.T, mode SubsequentExecutionMode, traverse bool, 
 func performSequence(t *testing.T, s *actionSession, w *fakeWindowState, action string, want []Rect) {
 	t.Helper()
 	for i := range want {
-		if err := s.Perform(action); err != nil {
-			t.Fatalf("%s press %d: %v", action, i+1, err)
+		{
+			err := s.Perform(action)
+			require.NoErrorf(t, err, "%s press %d: %v", action, i+1, err)
 		}
 		if w.frame != want[i] {
-			t.Fatalf("%s press %d = %+v; want %+v", action, i+1, w.frame, want[i])
+			require.FailNowf(t, "test failure", "%s press %d = %+v; want %+v", action, i+1, w.frame, want[i])
 		}
 	}
 }
@@ -154,7 +157,7 @@ func TestTraverseSingleScreenDoesNotChangeMultiDisplayTraversal(t *testing.T) {
 		for i := range want {
 			mustPerform(t, s, "left-half")
 			if a.frame != want[i] {
-				t.Fatalf("traverse=%v step %d = %+v; want %+v", traverse, i, a.frame, want[i])
+				require.FailNowf(t, "test failure", "traverse=%v step %d = %+v; want %+v", traverse, i, a.frame, want[i])
 			}
 		}
 		s.Close()
@@ -164,45 +167,30 @@ func TestTraverseSingleScreenDoesNotChangeMultiDisplayTraversal(t *testing.T) {
 func TestTraverseSingleScreenSettingDecoding(t *testing.T) {
 	t.Run("versioned true and false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"traverseSingleScreen":true}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.TraverseSingleScreen {
-			t.Fatal("traverseSingleScreen = false; want true")
-		}
+		require.NoError(t, err)
+		require.True(t, got.TraverseSingleScreen, "traverseSingleScreen = false; want true")
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"traverseSingleScreen":false}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.TraverseSingleScreen {
-			t.Fatal("traverseSingleScreen = true; want false")
-		}
+		require.NoError(t, err)
+		require.False(t, got.TraverseSingleScreen, "traverseSingleScreen = true; want false")
 	})
 	t.Run("omitted uses default false", func(t *testing.T) {
 		for _, input := range []string{`{"version":1}`, `{"shortcuts":[{"key":"Left","modifiers":["Control","Option"],"action":"left-half"}]}`} {
 			got, err := DecodeSettings(strings.NewReader(input))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got.TraverseSingleScreen {
-				t.Fatalf("DecodeSettings(%s) traverseSingleScreen = true; want false", input)
-			}
+			require.NoError(t, err)
+			require.Falsef(t, got.TraverseSingleScreen, "DecodeSettings(%s) traverseSingleScreen = true; want false", input)
 		}
-		if DefaultSettings().TraverseSingleScreen {
-			t.Fatal("DefaultSettings traverseSingleScreen = true; want false")
-		}
+		require.False(t, DefaultSettings().TraverseSingleScreen, "DefaultSettings traverseSingleScreen = true; want false")
 	})
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"traverseSingleScreen":null}`, `{"version":1,"traverseSingleScreen":"yes"}`, `{"version":1,"traverseSingleScreen":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			if err == nil || !strings.Contains(err.Error(), "traverseSingleScreen") {
-				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning traverseSingleScreen", input, err)
-			}
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "traverseSingleScreen"), "DecodeSettings(%s) error = %v; want error mentioning traverseSingleScreen", input, err)
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
-		if _, err := DecodeSettings(strings.NewReader(`{"traverseSingleScreen":true}`)); err == nil {
-			t.Fatal("legacy traverseSingleScreen succeeded; want legacy rejection")
+		{
+			_, err := DecodeSettings(strings.NewReader(`{"traverseSingleScreen":true}`))
+			require.Error(t, err, "legacy traverseSingleScreen succeeded; want legacy rejection")
 		}
 	})
 }
@@ -210,15 +198,9 @@ func TestTraverseSingleScreenSettingDecoding(t *testing.T) {
 func TestTraverseSingleScreenReachesSessionAndReload(t *testing.T) {
 	settings := DefaultSettings()
 	session := newActionSession(settings)
-	if session.traverseSingleScreen {
-		t.Fatal("default session traverseSingleScreen = true; want false")
-	}
+	require.False(t, session.traverseSingleScreen, "default session traverseSingleScreen = true; want false")
 	settings.TraverseSingleScreen = true
 	session.UpdateSettings(settings)
-	if !session.traverseSingleScreen {
-		t.Fatal("UpdateSettings did not apply traverseSingleScreen")
-	}
-	if !newActionSession(settings).traverseSingleScreen {
-		t.Fatal("newActionSession did not apply traverseSingleScreen")
-	}
+	require.True(t, session.traverseSingleScreen, "UpdateSettings did not apply traverseSingleScreen")
+	require.True(t, newActionSession(settings).traverseSingleScreen, "newActionSession did not apply traverseSingleScreen")
 }

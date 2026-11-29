@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // trustRig is a menu rig whose menu follows a faked trust state, wired as listen
@@ -39,15 +41,14 @@ func (r *trustRig) setTrust(trusted bool) {
 // wantMenu checks the menu last sent to the item.
 func (r *trustRig) wantMenu(t *testing.T, unauthorized bool) {
 	t.Helper()
-	if len(r.native.menus) == 0 {
-		t.Fatal("no menu was sent")
-	}
+	require.True(t, (len(r.native.menus)) != (0), "no menu was sent")
 	want := menuBarEntries(r.c.settings)
 	if unauthorized {
 		want = unauthorizedMenuEntries()
 	}
-	if got := r.native.menus[len(r.native.menus)-1]; !slices.Equal(got, want) {
-		t.Fatalf("unauthorized=%v: last menu is %+v", unauthorized, got)
+	{
+		got := r.native.menus[len(r.native.menus)-1]
+		require.Truef(t, slices.Equal(got, want), "unauthorized=%v: last menu is %+v", unauthorized, got)
 	}
 }
 
@@ -68,9 +69,7 @@ func TestMenuBarAddedWhileAccessIsMissingShowsUnauthorizedMenu(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := newTrustRig(t, startTrusted, hiddenMenuSettings())
 			r.setTrust(false)
-			if r.native.starts != 0 {
-				t.Fatal("a trust change added the hidden item")
-			}
+			require.Equal(t, 0, r.native.starts, "a trust change added the hidden item")
 			r.c.Sync(menuTestSettings())
 			r.wantMenu(t, true)
 			// A later reload keeps it.
@@ -96,6 +95,6 @@ func TestRegainedTrustDoesNotAddRemovedItem(t *testing.T) {
 	r.setTrust(false)
 	r.setTrust(true)
 	if r.c.started || r.native.starts != 1 {
-		t.Fatalf("the removed item came back: started=%v starts=%d", r.c.started, r.native.starts)
+		require.FailNowf(t, "test failure", "the removed item came back: started=%v starts=%d", r.c.started, r.native.starts)
 	}
 }

@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // These tests fail when a documented subcommand, flag or example configuration
@@ -15,9 +18,7 @@ import (
 func readDoc(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
@@ -54,8 +55,9 @@ var documentedCommands = []string{
 func TestDocumentedCommandsParse(t *testing.T) {
 	for _, line := range documentedCommands {
 		args := strings.Fields(line)
-		if _, _, help, err := parseCommand(args); err != nil || help {
-			t.Errorf("%q: help=%v err=%v", line, help, err)
+		{
+			_, _, help, err := parseCommand(args)
+			assert.Falsef(t, err != nil || help, "%q: help=%v err=%v", line, help, err)
 		}
 	}
 }
@@ -67,9 +69,7 @@ func TestUsageListsCommandsAndFlags(t *testing.T) {
 		"<action>", "restore", "import-rectangle-config", "export-rectangle-config", "open-url",
 		"execute-action", "execute-task", "help", "-h", "--help",
 	} {
-		if !strings.Contains(usage, want) {
-			t.Errorf("usage does not mention %q", want)
-		}
+		assert.Containsf(t, usage, want, "usage does not mention %q", want)
 	}
 }
 
@@ -80,14 +80,16 @@ func TestCommandHelpRunsNothing(t *testing.T) {
 			continue
 		}
 		for _, args := range [][]string{{command, "--help"}, append(strings.Fields(line), "-h")} {
-			if _, _, help, err := parseCommand(args); err != nil || !help {
-				t.Errorf("%q: help=%v err=%v", args, help, err)
+			{
+				_, _, help, err := parseCommand(args)
+				assert.Falsef(t, err != nil || !help, "%q: help=%v err=%v", args, help, err)
 			}
 		}
 	}
 	for _, args := range [][]string{{"nonsense", "--help"}, {"left-half", "--config", "--help"}} {
-		if _, _, help, _ := parseCommand(args); help {
-			t.Errorf("%q must not be a help request", args)
+		{
+			_, _, help, _ := parseCommand(args)
+			assert.Falsef(t, help, "%q must not be a help request", args)
 		}
 	}
 }
@@ -160,13 +162,11 @@ func TestReadmeCommandsParse(t *testing.T) {
 			}
 			checked++
 			if _, _, _, err := parseCommand(args); err != nil {
-				t.Errorf("%s: %q does not parse: %v", path, line, strings.SplitN(err.Error(), "\n", 2)[0])
+				assert.Failf(t, "test failure", "%s: %q does not parse: %v", path, line, strings.SplitN(err.Error(), "\n", 2)[0])
 			}
 		}
 	}
-	if checked < 15 {
-		t.Fatalf("found only %d documented commands; the extraction is broken", checked)
-	}
+	require.Falsef(t, checked < 15, "found only %d documented commands; the extraction is broken", checked)
 }
 
 func TestDocumentedScriptFlagsExist(t *testing.T) {
@@ -183,14 +183,12 @@ func TestDocumentedScriptFlagsExist(t *testing.T) {
 			for _, f := range flag.FindAllString(m[2], -1) {
 				checked++
 				if !regexp.MustCompile(`(?m)(^|\| )\s*` + f + `\)`).MatchString(source) {
-					t.Errorf("%s: scripts/%s has no %s option", path, m[1], f)
+					assert.Failf(t, "test failure", "%s: scripts/%s has no %s option", path, m[1], f)
 				}
 			}
 		}
 	}
-	if checked < 5 {
-		t.Fatalf("found only %d documented script flags; the extraction is broken", checked)
-	}
+	require.Falsef(t, checked < 5, "found only %d documented script flags; the extraction is broken", checked)
 }
 
 func TestReadmeExampleConfigsDecode(t *testing.T) {
@@ -201,12 +199,10 @@ func TestReadmeExampleConfigsDecode(t *testing.T) {
 		}
 		checked++
 		if _, err := DecodeSettings(strings.NewReader(block[2])); err != nil {
-			t.Errorf("README example does not decode: %v\n%s", err, block[2])
+			assert.Failf(t, "test failure", "README example does not decode: %v\n%s", err, block[2])
 		}
 	}
-	if checked == 0 {
-		t.Fatal("README has no json examples")
-	}
+	require.NotEqual(t, 0, checked, "README has no json examples")
 }
 
 func TestReadmeDocumentsEverySettingsKey(t *testing.T) {
@@ -214,8 +210,6 @@ func TestReadmeDocumentsEverySettingsKey(t *testing.T) {
 	document := reflect.TypeOf(settingsDocument{})
 	for i := range document.NumField() {
 		key, _, _ := strings.Cut(document.Field(i).Tag.Get("json"), ",")
-		if key != "" && !strings.Contains(readme, "`"+key+"`") && !strings.Contains(readme, `"`+key+`"`) {
-			t.Errorf("README does not document the settings key %q", key)
-		}
+		assert.Falsef(t, key != "" && !strings.Contains(readme, "`"+key+"`") && !strings.Contains(readme, `"`+key+`"`), "README does not document the settings key %q", key)
 	}
 }

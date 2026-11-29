@@ -4,6 +4,9 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Expected values below are worked out by hand from the brief's formulas. The
@@ -30,8 +33,9 @@ func splitListenerFrames(t *testing.T, settings SettingsSnapshot, ds []Display, 
 	defer s.Close()
 	frames := make([]Rect, 0, len(actions))
 	for i, action := range actions {
-		if err := s.Perform(action); err != nil {
-			t.Fatalf("%s step %d: %v", action, i+1, err)
+		{
+			err := s.Perform(action)
+			require.NoErrorf(t, err, "%s step %d: %v", action, i+1, err)
 		}
 		frames = append(frames, w.frame)
 	}
@@ -40,12 +44,10 @@ func splitListenerFrames(t *testing.T, settings SettingsSnapshot, ds []Display, 
 
 func expectRects(t *testing.T, label string, got, want []Rect) {
 	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("%s: got %d frames, want %d", label, len(got), len(want))
-	}
+	require.Lenf(t, got, len(want), "%s: got %d frames, want %d", label, len(got), len(want))
 	for i := range want {
 		if got[i] != want[i] {
-			t.Errorf("%s step %d: got %+v, want %+v", label, i+1, got[i], want[i])
+			assert.Failf(t, "test failure", "%s step %d: got %+v, want %+v", label, i+1, got[i], want[i])
 		}
 	}
 }
@@ -95,11 +97,13 @@ func TestSplitDefaultsMatchTodaysEvenSplit(t *testing.T) {
 	for _, f := range sizes {
 		for _, h := range halves {
 			want := legacyHalf(f, h.side, h.vertical)
-			if got := placeOn(Rect{}, f, mustAction(h.name)); got != want {
-				t.Errorf("%s on %+v = %+v, want %+v", h.name, f, got, want)
+			{
+				got := placeOn(Rect{}, f, mustAction(h.name))
+				assert.Equalf(t, want, got, "%s on %+v = %+v, want %+v", h.name, f, got, want)
 			}
-			if got := placeOnSplit(Rect{}, f, mustAction(h.name), sideSplit{.5, .5}); got != want {
-				t.Errorf("%s at 50/50 split on %+v = %+v, want %+v", h.name, f, got, want)
+			{
+				got := placeOnSplit(Rect{}, f, mustAction(h.name), sideSplit{.5, .5})
+				assert.Equalf(t, want, got, "%s at 50/50 split on %+v = %+v, want %+v", h.name, f, got, want)
 			}
 		}
 		for _, c := range []struct {
@@ -107,8 +111,9 @@ func TestSplitDefaultsMatchTodaysEvenSplit(t *testing.T) {
 			xside, yside int
 		}{{"top-left", 0, 0}, {"top-right", 1, 0}, {"bottom-left", 0, 1}, {"bottom-right", 1, 1}} {
 			want := legacyCorner(f, c.xside, c.yside)
-			if got := placeOn(Rect{}, f, mustAction(c.name)); got != want {
-				t.Errorf("%s on %+v = %+v, want %+v", c.name, f, got, want)
+			{
+				got := placeOn(Rect{}, f, mustAction(c.name))
+				assert.Equalf(t, want, got, "%s on %+v = %+v, want %+v", c.name, f, got, want)
 			}
 		}
 	}
@@ -128,8 +133,9 @@ func TestSplitHalvesAtSixtyForty(t *testing.T) {
 		{"top-half", Rect{10, 20, 1001, 300}},
 		{"bottom-half", Rect{10, 321, 1001, 700}},
 	} {
-		if got := placeOnSplit(Rect{}, f, mustAction(tc.action), r); got != tc.want {
-			t.Errorf("%s = %+v, want %+v", tc.action, got, tc.want)
+		{
+			got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
+			assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
 		}
 	}
 }
@@ -137,21 +143,25 @@ func TestSplitHalvesAtSixtyForty(t *testing.T) {
 func TestSplitFloorToleranceKeepsExactSplits(t *testing.T) {
 	// 100 * 0.29 is 28.999999999999996 in float64; the tolerance keeps the intended 29.
 	f := Rect{0, 0, 100, 100}
-	if got := placeOnSplit(Rect{}, f, mustAction("left-half"), sideSplit{horizontal: .29, vertical: .5}); got.Width != 29 {
-		t.Errorf("left-half width at 29%% of 100 = %v, want 29", got.Width)
+	{
+		got := placeOnSplit(Rect{}, f, mustAction("left-half"), sideSplit{horizontal: .29, vertical: .5})
+		assert.Equalf(t, float64(29), got.Width, "left-half width at 29%% of 100 = %v, want 29", got.Width)
 	}
 	// The right half takes 71 and is right-aligned, so it starts at 29.
-	if got := placeOnSplit(Rect{}, f, mustAction("right-half"), sideSplit{horizontal: .29, vertical: .5}); got != (Rect{29, 0, 71, 100}) {
-		t.Errorf("right-half at 29%% of 100 = %+v, want {29 0 71 100}", got)
+	{
+		got := placeOnSplit(Rect{}, f, mustAction("right-half"), sideSplit{horizontal: .29, vertical: .5})
+		assert.Equalf(t, Rect{29, 0, 71, 100}, got, "right-half at 29%% of 100 = %+v, want {29 0 71 100}", got)
 	}
 	// 100 * 0.57 is 56.99999999999999 in float64.
-	if got := placeOnSplit(Rect{}, f, mustAction("top-half"), sideSplit{horizontal: .5, vertical: .57}); got.Height != 57 {
-		t.Errorf("top-half height at 57%% of 100 = %v, want 57", got.Height)
+	{
+		got := placeOnSplit(Rect{}, f, mustAction("top-half"), sideSplit{horizontal: .5, vertical: .57})
+		assert.Equalf(t, float64(57), got.Height, "top-half height at 57%% of 100 = %v, want 57", got.Height)
 	}
 	// 1000 * 0.29 is exactly 290 in float64, so the brief's example holds with or without the tolerance.
 	wide := Rect{0, 0, 1000, 100}
-	if got := placeOnSplit(Rect{}, wide, mustAction("left-half"), sideSplit{horizontal: .29, vertical: .5}); got.Width != 290 {
-		t.Errorf("left-half width at 29%% of 1000 = %v, want 290", got.Width)
+	{
+		got := placeOnSplit(Rect{}, wide, mustAction("left-half"), sideSplit{horizontal: .29, vertical: .5})
+		assert.Equalf(t, float64(290), got.Width, "left-half width at 29%% of 1000 = %v, want 290", got.Width)
 	}
 }
 
@@ -168,8 +178,9 @@ func TestSplitCornersCombineBothRatios(t *testing.T) {
 		{"bottom-left", Rect{10, 321, 600, 700}},
 		{"bottom-right", Rect{611, 321, 400, 700}},
 	} {
-		if got := placeOnSplit(Rect{}, f, mustAction(tc.action), r); got != tc.want {
-			t.Errorf("%s = %+v, want %+v", tc.action, got, tc.want)
+		{
+			got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
+			assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
 		}
 	}
 }
@@ -178,8 +189,9 @@ func TestSplitPlacementIgnoresRatiosForOtherActions(t *testing.T) {
 	f := Rect{0, 0, 1001, 1001}
 	r := sideSplit{horizontal: .6, vertical: .3}
 	for _, name := range []string{"maximize", "center-half", "first-third", "top-left-third", "middle-vertical-third", "first-fourth", "top-left-sixth"} {
-		if got, want := placeOnSplit(Rect{5, 5, 100, 100}, f, mustAction(name), r), placeOn(Rect{5, 5, 100, 100}, f, mustAction(name)); got != want {
-			t.Errorf("%s changed with split ratios: %+v, want %+v", name, got, want)
+		{
+			got, want := placeOnSplit(Rect{5, 5, 100, 100}, f, mustAction(name), r), placeOn(Rect{5, 5, 100, 100}, f, mustAction(name))
+			assert.Equalf(t, want, got, "%s changed with split ratios: %+v, want %+v", name, got, want)
 		}
 	}
 }
@@ -309,8 +321,9 @@ func TestSplitOneShotUsesConfiguredRatios(t *testing.T) {
 	run := func(settings SettingsSnapshot, action string) Rect {
 		t.Helper()
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{100, 100, 300, 300})}, next: []string{"w"}, displayList: ds}
-		if err := performOneShotAction(action, settings, b.open, b.displays); err != nil {
-			t.Fatalf("%s: %v", action, err)
+		{
+			err := performOneShotAction(action, settings, b.open, b.displays)
+			require.NoErrorf(t, err, "%s: %v", action, err)
 		}
 		return b.states["w"].frame
 	}
@@ -324,12 +337,14 @@ func TestSplitOneShotUsesConfiguredRatios(t *testing.T) {
 		{"top-half", Rect{0, 0, 1001, 300}},
 		{"bottom-right", Rect{601, 301, 400, 700}},
 	} {
-		if got := run(configured, tc.action); got != tc.want {
-			t.Errorf("configured one-shot %s = %+v, want %+v", tc.action, got, tc.want)
+		{
+			got := run(configured, tc.action)
+			assert.Equalf(t, tc.want, got, "configured one-shot %s = %+v, want %+v", tc.action, got, tc.want)
 		}
 	}
-	if got := run(DefaultSettings(), "left-half"); got != (Rect{0, 0, 500, 1001}) {
-		t.Errorf("default one-shot left-half = %+v, want {0 0 500 1001}", got)
+	{
+		got := run(DefaultSettings(), "left-half")
+		assert.Equalf(t, Rect{0, 0, 500, 1001}, got, "default one-shot left-half = %+v, want {0 0 500 1001}", got)
 	}
 }
 
@@ -337,16 +352,19 @@ func TestSplitHalvesPreserveDockedPlacementUsesRatio(t *testing.T) {
 	visible := Rect{0, 0, 1001, 1001}
 	r := sideSplit{horizontal: .6, vertical: .3}
 	// A window docked left at 600 wide (the configured split) takes the top 300 when top-half runs.
-	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 600, 1001}, visible, "top-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left" {
-		t.Errorf("top-half preserving left docked = %+v, %q, %v; want {0 0 600 300} top-left", got, action, ok)
+	{
+		got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 600, 1001}, visible, "top-half", halvesPreserveOptions{split: r})
+		assert.Falsef(t, !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left", "top-half preserving left docked = %+v, %q, %v; want {0 0 600 300} top-left", got, action, ok)
 	}
 	// A window docked right at 400 wide takes the bottom 700 when bottom-half runs.
-	if got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{601, 0, 400, 1001}, visible, "bottom-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right" {
-		t.Errorf("bottom-half preserving right docked = %+v, %q, %v; want {601 301 400 700} bottom-right", got, action, ok)
+	{
+		got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{601, 0, 400, 1001}, visible, "bottom-half", halvesPreserveOptions{split: r})
+		assert.Falsef(t, !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right", "bottom-half preserving right docked = %+v, %q, %v; want {601 301 400 700} bottom-right", got, action, ok)
 	}
 	// Under the default split, a 600-wide window is not a recognized tiled half, so the action does not preserve.
-	if _, _, ok := halvesPreserveOtherAxisRect(Rect{0, 0, 600, 1001}, visible, "top-half", false); ok {
-		t.Errorf("default split recognized a 600-wide window as a docked half")
+	{
+		_, _, ok := halvesPreserveOtherAxisRect(Rect{0, 0, 600, 1001}, visible, "top-half", false)
+		assert.Falsef(t, ok, "default split recognized a 600-wide window as a docked half")
 	}
 }
 
@@ -359,9 +377,7 @@ func TestSplitHalvesPreserveCycleRestartsAtHalfFromUnselectedSplit(t *testing.T)
 	want := []float64{500, 667, 333, 500}
 	for i, height := range want {
 		got, _, ok := halvesPreserveOtherAxisRectSplit(window, visible, "top-half", halvesPreserveOptions{resizes: true, split: r, cycleSizes: cycleSizeFractions(defaultCycleSizeBits)})
-		if !ok || got.Height != height || got.Width != 600 {
-			t.Fatalf("cycle step %d = %+v, %v; want height %v and width 600", i+1, got, ok, height)
-		}
+		require.Falsef(t, !ok || got.Height != height || got.Width != 600, "cycle step %d = %+v, %v; want height %v and width 600", i+1, got, ok, height)
 		window = got
 	}
 }
@@ -370,53 +386,55 @@ func TestSplitHalvesPreserveRecognizesConfiguredSplitOnly(t *testing.T) {
 	visible := Rect{0, 0, 1001, 1001}
 	// Window docked left at 40% (the complement of the 60% split) is recognized by the complement.
 	r := sideSplit{horizontal: .6, vertical: .5}
-	if got, _, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 400, 1001}, visible, "top-half", halvesPreserveOptions{split: r}); !ok || got != (Rect{0, 0, 400, 500}) {
-		t.Errorf("complement-docked window = %+v, %v; want {0 0 400 500}", got, ok)
+	{
+		got, _, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 400, 1001}, visible, "top-half", halvesPreserveOptions{split: r})
+		assert.Falsef(t, !ok || got != (Rect{0, 0, 400, 500}), "complement-docked window = %+v, %v; want {0 0 400 500}", got, ok)
 	}
 }
 
 func TestSplitSessionMapsSettingsToFractions(t *testing.T) {
-	if got := newActionSession(splitSettings(60, 30)).sideSplit(); got != (sideSplit{horizontal: .6, vertical: .3}) {
-		t.Errorf("sideSplit at 60/30 = %+v", got)
+	{
+		got := newActionSession(splitSettings(60, 30)).sideSplit()
+		assert.Equalf(t, sideSplit{horizontal: .6, vertical: .3}, got, "sideSplit at 60/30 = %+v", got)
 	}
-	if got := newActionSession(DefaultSettings()).sideSplit(); got != defaultSideSplit {
-		t.Errorf("default sideSplit = %+v", got)
+	{
+		got := newActionSession(DefaultSettings()).sideSplit()
+		assert.Equalf(t, defaultSideSplit, got, "default sideSplit = %+v", got)
 	}
 	// A zero value, as in a session built without settings, selects one half.
-	if got := (&actionSession{}).sideSplit(); got != defaultSideSplit {
-		t.Errorf("zero-value sideSplit = %+v", got)
+	{
+		got := (&actionSession{}).sideSplit()
+		assert.Equalf(t, defaultSideSplit, got, "zero-value sideSplit = %+v", got)
 	}
 	// Zero in settings also selects one half, as with cascadeAllDeltaSize.
-	if got := newActionSession(splitSettings(0, 0)).sideSplit(); got != defaultSideSplit {
-		t.Errorf("0 settings sideSplit = %+v", got)
+	{
+		got := newActionSession(splitSettings(0, 0)).sideSplit()
+		assert.Equalf(t, defaultSideSplit, got, "0 settings sideSplit = %+v", got)
 	}
 	s := newActionSession(DefaultSettings())
 	s.UpdateSettings(splitSettings(70, 40))
-	if got := s.sideSplit(); got != (sideSplit{horizontal: .7, vertical: .4}) {
-		t.Errorf("sideSplit after UpdateSettings = %+v", got)
+	{
+		got := s.sideSplit()
+		assert.Equalf(t, sideSplit{horizontal: .7, vertical: .4}, got, "sideSplit after UpdateSettings = %+v", got)
 	}
 }
 
 func TestSplitSettingsDecoding(t *testing.T) {
 	t.Run("omitted uses 50", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.HorizontalSplitRatio != 50 || got.VerticalSplitRatio != 50 {
-			t.Fatalf("split ratios = %v, %v; want 50, 50", got.HorizontalSplitRatio, got.VerticalSplitRatio)
-		}
-		if sp := newActionSession(got).sideSplit(); sp != defaultSideSplit {
-			t.Fatalf("effective split = %+v; want one half", sp)
+		require.NoError(t, err)
+		require.Falsef(t, got.HorizontalSplitRatio != 50 || got.VerticalSplitRatio != 50, "split ratios = %v, %v; want 50, 50", got.HorizontalSplitRatio, got.VerticalSplitRatio)
+		{
+			sp := newActionSession(got).sideSplit()
+			require.Equalf(t, defaultSideSplit, sp, "effective split = %+v; want one half", sp)
 		}
 	})
 	t.Run("zero selects 50 in the session", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"horizontalSplitRatio":0,"verticalSplitRatio":0}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if sp := newActionSession(got).sideSplit(); sp != defaultSideSplit {
-			t.Fatalf("effective split = %+v; want one half", sp)
+		require.NoError(t, err)
+		{
+			sp := newActionSession(got).sideSplit()
+			require.Equalf(t, defaultSideSplit, sp, "effective split = %+v; want one half", sp)
 		}
 	})
 	t.Run("in-range values are accepted", func(t *testing.T) {
@@ -428,12 +446,8 @@ func TestSplitSettingsDecoding(t *testing.T) {
 			{`{"version":1,"horizontalSplitRatio":33.5,"verticalSplitRatio":60}`, 33.5, 60},
 		} {
 			got, err := DecodeSettings(strings.NewReader(tc.input))
-			if err != nil {
-				t.Fatalf("DecodeSettings(%s): %v", tc.input, err)
-			}
-			if got.HorizontalSplitRatio != tc.h || got.VerticalSplitRatio != tc.v {
-				t.Errorf("DecodeSettings(%s) = %v, %v; want %v, %v", tc.input, got.HorizontalSplitRatio, got.VerticalSplitRatio, tc.h, tc.v)
-			}
+			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.input, err)
+			assert.Falsef(t, got.HorizontalSplitRatio != tc.h || got.VerticalSplitRatio != tc.v, "DecodeSettings(%s) = %v, %v; want %v, %v", tc.input, got.HorizontalSplitRatio, got.VerticalSplitRatio, tc.h, tc.v)
 		}
 	})
 	t.Run("invalid values are rejected naming the key", func(t *testing.T) {
@@ -442,17 +456,18 @@ func TestSplitSettingsDecoding(t *testing.T) {
 				input := `{"version":1,"` + key + `":` + value + `}`
 				_, err := DecodeSettings(strings.NewReader(input))
 				if err == nil {
-					t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
-				} else if !strings.Contains(err.Error(), key) {
-					t.Errorf("DecodeSettings(%s) error %q does not name %s", input, err, key)
+					assert.Failf(t, "test failure", "DecodeSettings(%s) unexpectedly succeeded", input)
+				} else {
+					assert.Containsf(t, err.Error(), key, "DecodeSettings(%s) error %q does not name %s", input, err, key)
 				}
 			}
 		}
 	})
 	t.Run("legacy rejects keys", func(t *testing.T) {
 		for _, input := range []string{`{"horizontalSplitRatio":60}`, `{"verticalSplitRatio":30}`} {
-			if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
-				t.Errorf("legacy DecodeSettings(%s) unexpectedly succeeded", input)
+			{
+				_, err := DecodeSettings(strings.NewReader(input))
+				assert.Errorf(t, err, "legacy DecodeSettings(%s) unexpectedly succeeded", input)
 			}
 		}
 	})
@@ -460,19 +475,14 @@ func TestSplitSettingsDecoding(t *testing.T) {
 
 func TestSplitSettingsEncodeRoundTrip(t *testing.T) {
 	data := mustEncode(t, splitSettings(60, 33.5))
-	if !strings.Contains(string(data), `"horizontalSplitRatio": 60`) || !strings.Contains(string(data), `"verticalSplitRatio": 33.5`) {
-		t.Fatalf("encoded settings missing split ratios: %s", data)
-	}
+	require.Falsef(t, !strings.Contains(string(data), `"horizontalSplitRatio": 60`) || !strings.Contains(string(data), `"verticalSplitRatio": 33.5`), "encoded settings missing split ratios: %s", data)
 	got, err := DecodeSettings(strings.NewReader(string(data)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.HorizontalSplitRatio != 60 || got.VerticalSplitRatio != 33.5 {
-		t.Fatalf("round trip = %v, %v; want 60, 33.5", got.HorizontalSplitRatio, got.VerticalSplitRatio)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, got.HorizontalSplitRatio != 60 || got.VerticalSplitRatio != 33.5, "round trip = %v, %v; want 60, 33.5", got.HorizontalSplitRatio, got.VerticalSplitRatio)
 	for _, bad := range []float64{0.5, 99.5, 100, -1} {
-		if _, err := EncodeSettings(splitSettings(bad, 50)); err == nil || !strings.Contains(err.Error(), "horizontalSplitRatio") {
-			t.Errorf("EncodeSettings(%v) error = %v; want one naming horizontalSplitRatio", bad, err)
+		{
+			_, err := EncodeSettings(splitSettings(bad, 50))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "horizontalSplitRatio"), "EncodeSettings(%v) error = %v; want one naming horizontalSplitRatio", bad, err)
 		}
 	}
 }

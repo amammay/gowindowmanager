@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCornerCycleAxisPlacementVertical(t *testing.T) {
@@ -42,7 +45,7 @@ func TestCornerCycleAxisPlacementVertical(t *testing.T) {
 				for i, f := range []float64{.5, 2.0 / 3, 1.0 / 3} {
 					got := cornerCycleAxisPlacement(tc.bounds, w.action, f, cornerCycleExpansionVertical)
 					if got != w.rects[i] {
-						t.Fatalf("%s fraction %d = %+v; want %+v", w.action, i, got, w.rects[i])
+						require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", w.action, i, got, w.rects[i])
 					}
 				}
 			}
@@ -62,7 +65,7 @@ func TestCornerCycleAxisPlacementHorizontal(t *testing.T) {
 	} {
 		for i, f := range fractions {
 			if got := cornerCycleAxisPlacement(bounds, tc.action, f, cornerCycleExpansionHorizontal); got != tc.want[i] {
-				t.Fatalf("%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
+				require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
 			}
 		}
 	}
@@ -89,7 +92,7 @@ func TestResizeModeCyclesCornerHeightsWithVerticalAxis(t *testing.T) {
 			for i, want := range tc.want {
 				mustPerform(t, s, tc.action)
 				if a.frame != want {
-					t.Fatalf("press %d frame = %+v; want %+v", i+1, a.frame, want)
+					require.FailNowf(t, "test failure", "press %d frame = %+v; want %+v", i+1, a.frame, want)
 				}
 			}
 		})
@@ -170,7 +173,7 @@ func TestCornerCycleExpansionAxisAcrossModes(t *testing.T) {
 			for i, st := range tc.steps {
 				mustPerform(t, s, st.action)
 				if a.frame != st.want {
-					t.Fatalf("step %d frame = %+v; want %+v", i+1, a.frame, st.want)
+					require.FailNowf(t, "test failure", "step %d frame = %+v; want %+v", i+1, a.frame, st.want)
 				}
 			}
 		})
@@ -194,18 +197,21 @@ func TestCornerCycleExpansionAxisAcrossModes(t *testing.T) {
 }
 
 func TestCornerCycleExpansionAxisSessionSettings(t *testing.T) {
-	if got := newActionSession(DefaultSettings()).cornerCycleExpansionAxis; got != cornerCycleExpansionHorizontal {
-		t.Fatalf("default session axis = %d; want %d", got, cornerCycleExpansionHorizontal)
+	{
+		got := newActionSession(DefaultSettings()).cornerCycleExpansionAxis
+		require.Equalf(t, int(cornerCycleExpansionHorizontal), got, "default session axis = %d; want %d", got, cornerCycleExpansionHorizontal)
 	}
 	settings := DefaultSettings()
 	settings.CornerCycleExpansionAxis = cornerCycleExpansionVertical
-	if got := newActionSession(settings).cornerCycleExpansionAxis; got != cornerCycleExpansionVertical {
-		t.Fatalf("vertical session axis = %d; want %d", got, cornerCycleExpansionVertical)
+	{
+		got := newActionSession(settings).cornerCycleExpansionAxis
+		require.Equalf(t, int(cornerCycleExpansionVertical), got, "vertical session axis = %d; want %d", got, cornerCycleExpansionVertical)
 	}
 	s := newActionSession(DefaultSettings())
 	s.UpdateSettings(settings)
-	if got := s.cornerCycleExpansionAxis; got != cornerCycleExpansionVertical {
-		t.Fatalf("UpdateSettings axis = %d; want %d", got, cornerCycleExpansionVertical)
+	{
+		got := s.cornerCycleExpansionAxis
+		require.Equalf(t, int(cornerCycleExpansionVertical), got, "UpdateSettings axis = %d; want %d", got, cornerCycleExpansionVertical)
 	}
 }
 
@@ -220,17 +226,11 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 		{`{"version":1}`, 0},
 	} {
 		got, err := DecodeSettings(strings.NewReader(tc.input))
-		if err != nil {
-			t.Fatalf("DecodeSettings(%s) error = %v", tc.input, err)
-		}
-		if got.CornerCycleExpansionAxis != tc.want {
-			t.Fatalf("DecodeSettings(%s) axis = %d; want %d", tc.input, got.CornerCycleExpansionAxis, tc.want)
-		}
+		require.NoErrorf(t, err, "DecodeSettings(%s) error = %v", tc.input, err)
+		require.Equalf(t, tc.want, got.CornerCycleExpansionAxis, "DecodeSettings(%s) axis = %d; want %d", tc.input, got.CornerCycleExpansionAxis, tc.want)
 	}
 
-	if DefaultSettings().CornerCycleExpansionAxis != 0 {
-		t.Fatal("DefaultSettings cornerCycleExpansionAxis is not 0")
-	}
+	require.True(t, (DefaultSettings().CornerCycleExpansionAxis) == (0), "DefaultSettings cornerCycleExpansionAxis is not 0")
 
 	for _, input := range []string{
 		`{"version":1,"cornerCycleExpansionAxis":null}`,
@@ -241,57 +241,44 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 		`{"version":1,"cornerCycleExpansionAxis":true}`,
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		if err == nil || !strings.Contains(err.Error(), "cornerCycleExpansionAxis") {
-			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning cornerCycleExpansionAxis", input, err)
-		}
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cornerCycleExpansionAxis"), "DecodeSettings(%s) error = %v; want error mentioning cornerCycleExpansionAxis", input, err)
 	}
 
-	if _, err := DecodeSettings(strings.NewReader(`{"cornerCycleExpansionAxis":1}`)); err == nil {
-		t.Fatal("legacy cornerCycleExpansionAxis succeeded; want legacy rejection")
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"cornerCycleExpansionAxis":1}`))
+		require.Error(t, err, "legacy cornerCycleExpansionAxis succeeded; want legacy rejection")
 	}
 }
 
 func TestCornerCycleExpansionAxisSettingEncodeDecode(t *testing.T) {
 	data, err := EncodeSettings(DefaultSettings())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	got, err := DecodeSettings(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.CornerCycleExpansionAxis != 0 {
-		t.Fatalf("default round trip axis = %d; want 0", got.CornerCycleExpansionAxis)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 0, got.CornerCycleExpansionAxis, "default round trip axis = %d; want 0", got.CornerCycleExpansionAxis)
 
 	custom := DefaultSettings()
 	custom.CornerCycleExpansionAxis = cornerCycleExpansionVertical
 	data, err = EncodeSettings(custom)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	got, err = DecodeSettings(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.CornerCycleExpansionAxis != 1 {
-		t.Fatalf("custom round trip axis = %d; want 1", got.CornerCycleExpansionAxis)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 1, got.CornerCycleExpansionAxis, "custom round trip axis = %d; want 1", got.CornerCycleExpansionAxis)
 
 	orientation := DefaultSettings()
 	orientation.CornerCycleExpansionAxis = cornerCycleExpansionDisplayOrientation
 	data, err = EncodeSettings(orientation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err = DecodeSettings(bytes.NewReader(data)); err != nil || got.CornerCycleExpansionAxis != 2 {
-		t.Fatalf("display orientation round trip axis = %d err=%v; want 2", got.CornerCycleExpansionAxis, err)
+	require.NoError(t, err)
+	{
+		got, err = DecodeSettings(bytes.NewReader(data))
+		require.Falsef(t, err != nil || got.CornerCycleExpansionAxis != 2, "display orientation round trip axis = %d err=%v; want 2", got.CornerCycleExpansionAxis, err)
 	}
 
 	invalid := DefaultSettings()
 	invalid.CornerCycleExpansionAxis = 3
-	if _, err := EncodeSettings(invalid); err == nil {
-		t.Fatal("EncodeSettings with axis 3 succeeded; want error")
+	{
+		_, err := EncodeSettings(invalid)
+		require.Error(t, err, "EncodeSettings with axis 3 succeeded; want error")
 	}
 }
 
@@ -334,13 +321,12 @@ func TestCornerCycleExpansionModeResolvesAxis(t *testing.T) {
 		{cornerCycleExpansionDisplayOrientation, portrait, cornerCycleExpansionVertical},
 		{cornerCycleExpansionDisplayOrientation, square, cornerCycleExpansionVertical},
 	} {
-		if got := cornerCycleAxisFor(tc.mode, tc.screen); got != tc.want {
-			t.Errorf("cornerCycleAxisFor(%d, %v) = %d; want %d", tc.mode, tc.screen, got, tc.want)
+		{
+			got := cornerCycleAxisFor(tc.mode, tc.screen)
+			assert.Equalf(t, tc.want, got, "cornerCycleAxisFor(%d, %v) = %d; want %d", tc.mode, tc.screen, got, tc.want)
 		}
 	}
-	if cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2 {
-		t.Fatal("corner cycle expansion mode values changed")
-	}
+	require.False(t, cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2, "corner cycle expansion mode values changed")
 }
 
 // TestCornerWriteOrderFollowsDisplayOrientation checks that the immediate write
@@ -351,14 +337,17 @@ func TestCornerWriteOrderFollowsDisplayOrientation(t *testing.T) {
 	s := &actionSession{cornerCycleExpansionAxis: cornerCycleExpansionDisplayOrientation}
 	landscape := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
 	portrait := []Display{{Frame: Rect{0, 0, 900, 1200}, Visible: Rect{0, 0, 900, 1200}}}
-	if got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), true; got != want {
-		t.Errorf("landscape bottom-left prefers size first = %v; want %v", got, want)
+	{
+		got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), true
+		assert.Equalf(t, want, got, "landscape bottom-left prefers size first = %v; want %v", got, want)
 	}
-	if got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, portrait[0].Visible)), false; got != want {
-		t.Errorf("portrait bottom-left prefers size first = %v; want %v", got, want)
+	{
+		got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, portrait[0].Visible)), false
+		assert.Equalf(t, want, got, "portrait bottom-left prefers size first = %v; want %v", got, want)
 	}
-	if got, want := preferSizeFirstFor("top-right", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), false; got != want {
-		t.Errorf("landscape top-right prefers size first = %v; want %v", got, want)
+	{
+		got, want := preferSizeFirstFor("top-right", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), false
+		assert.Equalf(t, want, got, "landscape top-right prefers size first = %v; want %v", got, want)
 	}
 }
 

@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestNativeRelaunch runs the relaunch handler that a second launch signals, against
@@ -23,16 +26,14 @@ func TestNativeRelaunch(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_RELAUNCH") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_RELAUNCH=1 to open this process's status menu and settings window")
 	}
-	if len(relaunchCaseResults) == 0 {
-		t.Fatal("the relaunch cases did not run on the main thread")
-	}
+	require.True(t, (len(relaunchCaseResults)) != (0), "the relaunch cases did not run on the main thread")
 	for _, c := range relaunchCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {
 				t.Log(line)
 			}
 			for _, failure := range c.rec.fails {
-				t.Error(failure)
+				assert.Fail(t, failure)
 			}
 		})
 	}

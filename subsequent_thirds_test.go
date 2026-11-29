@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestThirdActionsCycleForwardReverseInEveryNonNoneMode(t *testing.T) {
@@ -149,7 +151,7 @@ func TestThirdFourthManualMoveResetsTransition(t *testing.T) {
 	mustPerform(t, s, "first-third")
 	want := mustPlacement(t, Rect{25, 35, 200, 150}, ds, "first-third")
 	if w.frame != want || s.states[0].lastSubPosition != "third-start" {
-		t.Fatalf("manual move did not restart at first-third: frame=%+v want=%+v sub=%q", w.frame, want, s.states[0].lastSubPosition)
+		require.FailNowf(t, "test failure", "manual move did not restart at first-third: frame=%+v want=%+v sub=%q", w.frame, want, s.states[0].lastSubPosition)
 	}
 }
 
@@ -161,7 +163,7 @@ func TestThirdFourthPortraitGeometryAndCycleMonitorPrecedence(t *testing.T) {
 	center := mustPlacement(t, a.frame, ds, "center-third")
 	mustPerform(t, s, "first-third", "first-third")
 	if a.frame != center {
-		t.Fatalf("portrait cycle got %+v want existing center-third geometry %+v (first %+v)", a.frame, center, first)
+		require.FailNowf(t, "test failure", "portrait cycle got %+v want existing center-third geometry %+v (first %+v)", a.frame, center, first)
 	}
 
 	d0 := Display{Frame: Rect{0, 0, 400, 300}, Visible: Rect{0, 0, 400, 300}}
@@ -171,7 +173,7 @@ func TestThirdFourthPortraitGeometryAndCycleMonitorPrecedence(t *testing.T) {
 	mustPerform(t, cs, "first-third", "first-third")
 	expected := placeOn(Rect{10, 10, 100, 100}, d1.Visible, mustAction("first-third"))
 	if w.frame.X != 400 || w.frame.Width != expected.Width || cs.states[0].lastSubPosition != "third-start" {
-		t.Fatalf("cycle-monitor did not reset to destination start layout: frame=%+v sub=%q", w.frame, cs.states[0].lastSubPosition)
+		require.FailNowf(t, "test failure", "cycle-monitor did not reset to destination start layout: frame=%+v sub=%q", w.frame, cs.states[0].lastSubPosition)
 	}
 }
 

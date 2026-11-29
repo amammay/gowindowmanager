@@ -4,6 +4,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type fakeGreenButtonNative struct {
@@ -75,40 +78,27 @@ func (f *greenButtonFixture) press(frame Rect) {
 }
 
 func TestGreenButtonSettingsDecodeEncode(t *testing.T) {
-	if DefaultSettings().GreenButtonOverride {
-		t.Fatal("DefaultSettings greenButtonOverride = true; want false")
-	}
+	require.False(t, DefaultSettings().GreenButtonOverride, "DefaultSettings greenButtonOverride = true; want false")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	if err != nil || got.GreenButtonOverride {
-		t.Fatalf("omitted greenButtonOverride = %v, err %v; want false", got.GreenButtonOverride, err)
-	}
+	require.Falsef(t, err != nil || got.GreenButtonOverride, "omitted greenButtonOverride = %v, err %v; want false", got.GreenButtonOverride, err)
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"greenButtonOverride":true}`))
-	if err != nil || !got.GreenButtonOverride {
-		t.Fatalf("true decoded as %v, err %v", got.GreenButtonOverride, err)
-	}
+	require.Falsef(t, err != nil || !got.GreenButtonOverride, "true decoded as %v, err %v", got.GreenButtonOverride, err)
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"greenButtonOverride":false}`))
-	if err != nil || got.GreenButtonOverride {
-		t.Fatalf("false decoded as %v, err %v", got.GreenButtonOverride, err)
-	}
+	require.Falsef(t, err != nil || got.GreenButtonOverride, "false decoded as %v, err %v", got.GreenButtonOverride, err)
 	for _, input := range []string{`{"version":1,"greenButtonOverride":null}`, `{"version":1,"greenButtonOverride":"yes"}`, `{"version":1,"greenButtonOverride":1}`} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		if err == nil || !strings.Contains(err.Error(), "greenButtonOverride") {
-			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning greenButtonOverride", input, err)
-		}
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "greenButtonOverride"), "DecodeSettings(%s) error = %v; want error mentioning greenButtonOverride", input, err)
 	}
-	if _, err := DecodeSettings(strings.NewReader(`{"greenButtonOverride":true}`)); err == nil {
-		t.Fatal("legacy greenButtonOverride succeeded; want legacy rejection")
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"greenButtonOverride":true}`))
+		require.Error(t, err, "legacy greenButtonOverride succeeded; want legacy rejection")
 	}
 	on := DefaultSettings()
 	on.GreenButtonOverride = true
 	data := mustEncode(t, on)
-	if !strings.Contains(string(data), `"greenButtonOverride": true`) {
-		t.Fatalf("encoded settings lack greenButtonOverride: %s", data)
-	}
+	require.Containsf(t, string(data), `"greenButtonOverride": true`, "encoded settings lack greenButtonOverride: %s", data)
 	back, err := DecodeSettings(strings.NewReader(string(data)))
-	if err != nil || !back.GreenButtonOverride {
-		t.Fatalf("round trip = %v, err %v; want true", back.GreenButtonOverride, err)
-	}
+	require.Falsef(t, err != nil || !back.GreenButtonOverride, "round trip = %v, err %v; want true", back.GreenButtonOverride, err)
 }
 
 func TestGreenButtonNotStartedWhenOverrideOff(t *testing.T) {
@@ -116,12 +106,10 @@ func TestGreenButtonNotStartedWhenOverrideOff(t *testing.T) {
 	c := &greenButtonController{native: native}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.starts != 0 || native.running {
-		t.Errorf("tap started %d times while the override is off", native.starts)
+		assert.Failf(t, "test failure", "tap started %d times while the override is off", native.starts)
 	}
 	c.Poll()
-	if native.takes != 0 {
-		t.Error("Poll consulted the tap while it was not installed")
-	}
+	assert.Equal(t, 0, native.takes, "Poll consulted the tap while it was not installed")
 }
 
 func TestGreenButtonSyncStartsAndStopsOnReload(t *testing.T) {
@@ -130,43 +118,42 @@ func TestGreenButtonSyncStartsAndStopsOnReload(t *testing.T) {
 	noErr(t, c.Sync(greenButtonSettingsOn()))
 	noErr(t, c.Sync(greenButtonSettingsOn()))
 	if native.starts != 1 || !native.running {
-		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
+		require.FailNowf(t, "test failure", "starts = %d, running = %v; want one start that stays running", native.starts, native.running)
 	}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.stops != 1 || native.running {
-		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
+		require.FailNowf(t, "test failure", "stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
 	}
 	noErr(t, c.Sync(greenButtonSettingsOn()))
 	if native.starts != 2 || !native.running {
-		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
+		require.FailNowf(t, "test failure", "starts = %d; want a second start after re-enabling", native.starts)
 	}
 	c.Stop()
 	c.Stop()
 	if native.stops != 2 {
-		t.Errorf("stops = %d after Stop twice; want 2", native.stops)
+		assert.Failf(t, "test failure", "stops = %d after Stop twice; want 2", native.stops)
 	}
 }
 
 func TestGreenButtonSyncReportsStartFailure(t *testing.T) {
 	native := &fakeGreenButtonNative{startErr: errors.New("no event tap")}
 	c := &greenButtonController{native: native}
-	if err := c.Sync(greenButtonSettingsOn()); err == nil {
-		t.Fatal("start failure was not reported")
+	{
+		err := c.Sync(greenButtonSettingsOn())
+		require.Error(t, err, "start failure was not reported")
 	}
 	c.Poll()
-	if native.takes != 0 {
-		t.Error("Poll ran after a failed start")
-	}
+	assert.Equal(t, 0, native.takes, "Poll ran after a failed start")
 }
 
 func TestGreenButtonPollWithNothingPendingDoesNothing(t *testing.T) {
 	f := newGreenButtonFixture(t, greenButtonSettingsOn())
 	f.ctrl.Poll()
 	if f.native.takes != 1 {
-		t.Fatalf("takes = %d; want 1", f.native.takes)
+		require.FailNowf(t, "test failure", "takes = %d; want 1", f.native.takes)
 	}
 	if len(f.state.applied) != 0 || len(f.session.states) != 0 || len(f.logs) != 0 {
-		t.Errorf("idle poll acted: applied=%v states=%d logs=%v", f.state.applied, len(f.session.states), f.logs)
+		assert.Failf(t, "test failure", "idle poll acted: applied=%v states=%d logs=%v", f.state.applied, len(f.session.states), f.logs)
 	}
 }
 
@@ -175,7 +162,7 @@ func TestGreenButtonClickMaximizesClickedWindow(t *testing.T) {
 	f.press(Rect{10, 10, 20, 20})
 	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "click left")
 	if len(f.session.states) != 1 || f.session.states[0].lastAction != "maximize" {
-		t.Fatalf("history not recorded: %+v", f.session.states)
+		require.FailNowf(t, "test failure", "history not recorded: %+v", f.session.states)
 	}
 }
 
@@ -202,13 +189,13 @@ func TestGreenButtonDisabledAppIsNotMovedAndHandleIsClosed(t *testing.T) {
 	f.state.bundleAvailable = true
 	f.press(Rect{10, 10, 20, 20})
 	if len(f.state.applied) != 0 {
-		t.Errorf("disabled application was moved: %v", f.state.applied)
+		assert.Failf(t, "test failure", "disabled application was moved: %v", f.state.applied)
 	}
 	if f.state.closed != 1 {
-		t.Errorf("handle closed %d times; want 1", f.state.closed)
+		assert.Failf(t, "test failure", "handle closed %d times; want 1", f.state.closed)
 	}
 	if len(f.logs) != 1 {
-		t.Errorf("refusal not logged: %v", f.logs)
+		assert.Failf(t, "test failure", "refusal not logged: %v", f.logs)
 	}
 }
 
@@ -219,9 +206,9 @@ func TestGreenButtonEveryTakenHandleClosedOnce(t *testing.T) {
 	f.press(Rect{10, 10, 20, 20})
 	f.session.Close()
 	if f.native.takes != 3 {
-		t.Fatalf("takes = %d; want 3", f.native.takes)
+		require.FailNowf(t, "test failure", "takes = %d; want 3", f.native.takes)
 	}
 	if f.state.closed != 3 {
-		t.Errorf("handles closed %d times for 3 takes; want exactly one close each", f.state.closed)
+		assert.Failf(t, "test failure", "handles closed %d times for 3 takes; want exactly one close each", f.state.closed)
 	}
 }

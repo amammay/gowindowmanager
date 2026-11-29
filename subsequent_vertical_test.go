@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestVerticalThirdRepeatAndCrossRequestTransitions(t *testing.T) {
@@ -42,8 +44,9 @@ func TestVerticalThirdFailureAndExternalMove(t *testing.T) {
 		s, w := modeSession(t, SubsequentResize, Rect{10, 10, 100, 100}, 3, displays)
 		mustPerform(t, s, "top-vertical-third")
 		mustFail(t, s, w, "top-vertical-third")
-		if got := s.states[0].lastSubPosition; got != "top-vertical-third" {
-			t.Fatalf("failed apply advanced sub-action to %q", got)
+		{
+			got := s.states[0].lastSubPosition
+			require.Equalf(t, string("top-vertical-third"), got, "failed apply advanced sub-action to %q", got)
 		}
 		mustPerform(t, s, "top-vertical-third")
 		wantFrame(t, w, mustPlacement(t, w.frame, displays, "middle-vertical-third"), "retry did not choose middle third")
@@ -65,9 +68,7 @@ func TestMiddleVerticalThirdFillsTheRemainderOnUnevenBounds(t *testing.T) {
 	displays := []Display{{Frame: Rect{-100, -200, 1001, 701}, Visible: Rect{-100, -200, 1001, 701}}}
 	got, err := Placement(Rect{0, 0, 100, 100}, displays, 0, "middle-vertical-third")
 	want := Rect{X: -100, Y: -200 + 233, Width: 1001, Height: 701 - 2*233}
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	assertRectNear(t, got, want)
 }
 
@@ -169,7 +170,7 @@ func TestVerticalBandRepeatUnevenAxisCoordinates(t *testing.T) {
 			for i, want := range tc.want {
 				mustPerform(t, s, tc.action)
 				if a.frame != want {
-					t.Fatalf("press %d: got %+v; want %+v", i+1, a.frame, want)
+					require.FailNowf(t, "test failure", "press %d: got %+v; want %+v", i+1, a.frame, want)
 				}
 			}
 		})

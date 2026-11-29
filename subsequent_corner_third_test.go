@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestCornerThirdRepeatOrderFromEveryStart(t *testing.T) {
@@ -47,12 +49,11 @@ func TestCornerThirdRepeatedLayoutsStayWithinVisibleBounds(t *testing.T) {
 			lastAction, lastSub := action, action
 			for i := 0; i < 4; i++ {
 				got, sub := cornerThirdPlacement(action, lastAction, lastSub, true, window, bounds)
-				if want := order[(start+i+1)%len(order)]; sub != want {
-					t.Fatalf("bounds=%+v action=%s cycle=%d sub-action=%s; want %s", bounds, action, i, sub, want)
+				{
+					want := order[(start+i+1)%len(order)]
+					require.Equalf(t, want, sub, "bounds=%+v action=%s cycle=%d sub-action=%s; want %s", bounds, action, i, sub, want)
 				}
-				if got.X < bounds.X || got.Y < bounds.Y || got.maxX() > bounds.maxX() || got.maxY() > bounds.maxY() {
-					t.Fatalf("bounds=%+v action=%s cycle=%d escaped: %+v", bounds, action, i, got)
-				}
+				require.Falsef(t, got.X < bounds.X || got.Y < bounds.Y || got.maxX() > bounds.maxX() || got.maxY() > bounds.maxY(), "bounds=%+v action=%s cycle=%d escaped: %+v", bounds, action, i, got)
 				lastSub = sub
 			}
 		}
@@ -68,7 +69,7 @@ func TestCornerThirdRepeatUsesConfiguredVisibleFrame(t *testing.T) {
 		mustPlacement(t, window.frame, displays, "top-left-third"),
 	})
 	if window.frame.X < display.Visible.X || window.frame.Y < display.Visible.Y || window.frame.maxX() > display.Visible.maxX() || window.frame.maxY() > display.Visible.maxY() {
-		t.Fatalf("repeat escaped configured visible frame: %+v", window.frame)
+		require.FailNowf(t, "test failure", "repeat escaped configured visible frame: %+v", window.frame)
 	}
 }
 
@@ -84,7 +85,7 @@ func TestCornerThirdActionGroupUsesSelectedRequest(t *testing.T) {
 	for _, action := range []string{"top-left-third", "bottom-right-third", "top-left-third"} {
 		mustShortcut(t, s, group)
 		if want := mustPlacement(t, window.frame, displays, action); window.frame != want {
-			t.Fatalf("group action %s = %+v; want %+v", action, window.frame, want)
+			require.FailNowf(t, "test failure", "group action %s = %+v; want %+v", action, window.frame, want)
 		}
 	}
 }

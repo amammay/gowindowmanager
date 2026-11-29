@@ -2,12 +2,12 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseURLTaskValid(t *testing.T) {
@@ -27,18 +27,14 @@ func TestParseURLTaskValid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseURL(tc.raw)
-			if err != nil || !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("ParseURL(%q) = %+v, %v; want %+v", tc.raw, got, err, tc.want)
-			}
+			require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.want), "ParseURL(%q) = %+v, %v; want %+v", tc.raw, got, err, tc.want)
 		})
 	}
 }
 
 func TestParseURLExecuteActionUnchanged(t *testing.T) {
 	got, err := ParseURL("rectangle://execute-action?name=max&app-bundle-id=com.example.App")
-	if err != nil || !reflect.DeepEqual(got, urlRequest{Action: "maximize"}) {
-		t.Fatalf("got %+v, %v", got, err)
-	}
+	require.Falsef(t, err != nil || !reflect.DeepEqual(got, urlRequest{Action: "maximize"}), "got %+v, %v", got, err)
 }
 
 func TestParseURLTaskInvalid(t *testing.T) {
@@ -64,15 +60,9 @@ func TestParseURLTaskInvalid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseURL(tc.raw)
-			if err == nil {
-				t.Fatalf("ParseURL(%q) = %+v; expected error", tc.raw, got)
-			}
-			if got != (urlRequest{}) {
-				t.Fatalf("ParseURL(%q) returned %+v with error", tc.raw, got)
-			}
-			if !strings.Contains(err.Error(), tc.wantSubstring) {
-				t.Fatalf("ParseURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
-			}
+			require.Errorf(t, err, "ParseURL(%q) = %+v; expected error", tc.raw, got)
+			require.Equalf(t, urlRequest{}, got, "ParseURL(%q) returned %+v with error", tc.raw, got)
+			require.Containsf(t, err.Error(), tc.wantSubstring, "ParseURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
 		})
 	}
 }
@@ -95,7 +85,7 @@ func (r *taskRecorder) deps(frontmost func() (string, bool)) openURLDeps {
 
 func noFrontmost(t *testing.T) func() (string, bool) {
 	return func() (string, bool) {
-		t.Fatal("frontmost application must not be consulted")
+		require.FailNow(t, "frontmost application must not be consulted")
 		return "", false
 	}
 }
@@ -108,7 +98,7 @@ func runTaskForTest(t *testing.T, args []string, deps openURLDeps) (string, erro
 	t.Helper()
 	var out bytes.Buffer
 	action := func(name string, _ SettingsSnapshot) error {
-		t.Fatalf("task URL must not dispatch action %q", name)
+		require.FailNowf(t, "test failure", "task URL must not dispatch action %q", name)
 		return nil
 	}
 	err := runOpenURL(args, &out, action, deps)
@@ -118,187 +108,145 @@ func runTaskForTest(t *testing.T, args []string, deps openURLDeps) (string, erro
 func disabledAppsOf(t *testing.T, path string) []string {
 	t.Helper()
 	s, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatalf("reload %s: %v", path, err)
-	}
+	require.NoErrorf(t, err, "reload %s: %v", path, err)
 	return s.DisabledApps
 }
 
 func TestOpenURLTaskRequiresConfig(t *testing.T) {
 	var rec taskRecorder
 	_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App"}, rec.deps(noFrontmost(t)))
-	if err == nil || err.Error() != "ignore-app requires --config so the change can be saved" {
-		t.Fatalf("got %v", err)
-	}
-	if rec.writes != 0 {
-		t.Fatal("nothing may be written without --config")
-	}
+	require.Falsef(t, err == nil || err.Error() != "ignore-app requires --config so the change can be saved", "got %v", err)
+	require.Equal(t, 0, rec.writes, "nothing may be written without --config")
 }
 
 func TestOpenURLTaskIgnoreAddsAndWrites(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.one"})
 	var rec taskRecorder
 	out, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.two", "--config", path}, rec.deps(noFrontmost(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rec.writes != 1 {
-		t.Fatalf("writes = %d; want 1", rec.writes)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 1, rec.writes, "writes = %d; want 1", rec.writes)
 	if want := []string{"com.example.one", "com.example.two"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
-	if !strings.Contains(out, "disabledApps now includes com.example.two; send SIGHUP") {
-		t.Fatalf("output %q", out)
-	}
+	require.Containsf(t, out, "disabledApps now includes com.example.two; send SIGHUP", "output %q", out)
 }
 
 func TestOpenURLTaskIgnoreWhenPresentWritesNothing(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.one"})
 	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var rec taskRecorder
 	out, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.one", "--config", path}, rec.deps(noFrontmost(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rec.writes != 0 {
-		t.Fatalf("writes = %d; want 0", rec.writes)
-	}
-	if !strings.Contains(out, "com.example.one is already in disabledApps") {
-		t.Fatalf("output %q", out)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 0, rec.writes, "writes = %d; want 0", rec.writes)
+	require.Containsf(t, out, "com.example.one is already in disabledApps", "output %q", out)
 	after, _ := os.ReadFile(path)
-	if !bytes.Equal(before, after) {
-		t.Fatal("file changed although nothing was modified")
-	}
+	require.True(t, bytes.Equal(before, after), "file changed although nothing was modified")
 }
 
 func TestOpenURLTaskUnignoreRemoves(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.one", "com.example.two", "com.example.three"})
 	var rec taskRecorder
 	out, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=unignore-app&app-bundle-id=com.example.two", "--config", path}, rec.deps(noFrontmost(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rec.writes != 1 {
-		t.Fatalf("writes = %d; want 1", rec.writes)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 1, rec.writes, "writes = %d; want 1", rec.writes)
 	if want := []string{"com.example.one", "com.example.three"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
-	if !strings.Contains(out, "disabledApps no longer includes com.example.two; send SIGHUP") {
-		t.Fatalf("output %q", out)
-	}
+	require.Containsf(t, out, "disabledApps no longer includes com.example.two; send SIGHUP", "output %q", out)
 }
 
 func TestOpenURLTaskUnignoreLastLeavesEmptyList(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.only"})
 	var rec taskRecorder
-	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=unignore-app&app-bundle-id=com.example.only", "--config", path}, rec.deps(noFrontmost(t))); err != nil {
-		t.Fatal(err)
+	{
+		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=unignore-app&app-bundle-id=com.example.only", "--config", path}, rec.deps(noFrontmost(t)))
+		require.NoError(t, err)
 	}
-	if got := disabledAppsOf(t, path); len(got) != 0 {
-		t.Fatalf("disabledApps = %v; want empty", got)
+	{
+		got := disabledAppsOf(t, path)
+		require.Lenf(t, got, 0, "disabledApps = %v; want empty", got)
 	}
 }
 
 func TestOpenURLTaskUnignoreWhenAbsentWritesNothing(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.one"})
 	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var rec taskRecorder
 	out, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=unignore-app&app-bundle-id=com.example.two", "--config", path}, rec.deps(noFrontmost(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rec.writes != 0 {
-		t.Fatalf("writes = %d; want 0", rec.writes)
-	}
-	if !strings.Contains(out, "com.example.two is not in disabledApps") {
-		t.Fatalf("output %q", out)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, 0, rec.writes, "writes = %d; want 0", rec.writes)
+	require.Containsf(t, out, "com.example.two is not in disabledApps", "output %q", out)
 	after, _ := os.ReadFile(path)
-	if !bytes.Equal(before, after) {
-		t.Fatal("file changed although nothing was modified")
-	}
+	require.True(t, bytes.Equal(before, after), "file changed although nothing was modified")
 }
 
 func TestOpenURLTaskUsesFrontmostWhenBundleIDOmitted(t *testing.T) {
 	path := writeOpenURLSettings(t, nil)
 	var rec taskRecorder
-	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app", "--config", path}, rec.deps(fixedFrontmost("com.example.front", true))); err != nil {
-		t.Fatal(err)
+	{
+		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app", "--config", path}, rec.deps(fixedFrontmost("com.example.front", true)))
+		require.NoError(t, err)
 	}
 	if want := []string{"com.example.front"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
 func TestOpenURLTaskExplicitBundleIDIgnoresFrontmost(t *testing.T) {
 	path := writeOpenURLSettings(t, nil)
 	var rec taskRecorder
-	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.explicit", "--config", path}, rec.deps(noFrontmost(t))); err != nil {
-		t.Fatal(err)
+	{
+		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.explicit", "--config", path}, rec.deps(noFrontmost(t)))
+		require.NoError(t, err)
 	}
 	if want := []string{"com.example.explicit"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
 func TestOpenURLTaskFrontmostUnavailable(t *testing.T) {
 	path := writeOpenURLSettings(t, nil)
 	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var rec taskRecorder
 	for _, front := range []func() (string, bool){fixedFrontmost("", false), fixedFrontmost("com.example.x", false), fixedFrontmost("", true)} {
 		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app", "--config", path}, rec.deps(front))
-		if err == nil || err.Error() != "could not identify the frontmost application; pass app-bundle-id" {
-			t.Fatalf("got %v", err)
-		}
+		require.Falsef(t, err == nil || err.Error() != "could not identify the frontmost application; pass app-bundle-id", "got %v", err)
 	}
-	if rec.writes != 0 {
-		t.Fatalf("writes = %d; want 0", rec.writes)
-	}
+	require.Equalf(t, 0, rec.writes, "writes = %d; want 0", rec.writes)
 	after, _ := os.ReadFile(path)
-	if !bytes.Equal(before, after) {
-		t.Fatal("file changed without an identified application")
-	}
+	require.True(t, bytes.Equal(before, after), "file changed without an identified application")
 }
 
 func TestOpenURLTaskInvalidConfigWritesNothing(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	var rec taskRecorder
-	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "--config", bad}, rec.deps(noFrontmost(t))); err == nil {
-		t.Fatal("invalid config must fail")
+	{
+		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "--config", bad}, rec.deps(noFrontmost(t)))
+		require.Error(t, err, "invalid config must fail")
 	}
-	if rec.writes != 0 {
-		t.Fatal("invalid config must not be rewritten")
-	}
-	if data, _ := os.ReadFile(bad); string(data) != "{not json" {
-		t.Fatalf("invalid config was modified: %q", data)
+	require.Equal(t, 0, rec.writes, "invalid config must not be rewritten")
+	{
+		data, _ := os.ReadFile(bad)
+		require.Equalf(t, string("{not json"), string(data), "invalid config was modified: %q", data)
 	}
 }
 
 func TestOpenURLTaskMissingConfigFileWritesNothing(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.json")
 	var rec taskRecorder
-	if _, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "--config", missing}, rec.deps(noFrontmost(t))); err == nil {
-		t.Fatal("missing config must fail")
+	{
+		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "--config", missing}, rec.deps(noFrontmost(t)))
+		require.Error(t, err, "missing config must fail")
 	}
-	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("missing config was created: %v", err)
+	{
+		_, err := os.Stat(missing)
+		require.ErrorIsf(t, err, os.ErrNotExist, "missing config was created: %v", err)
 	}
-	if rec.writes != 0 {
-		t.Fatal("missing config must not be written")
-	}
+	require.Equal(t, 0, rec.writes, "missing config must not be written")
 }
 
 func TestOpenURLTaskInvalidURLWritesNothing(t *testing.T) {
@@ -309,23 +257,18 @@ func TestOpenURLTaskInvalidURLWritesNothing(t *testing.T) {
 		"rectangle://execute-task?name=ignore-app&app-bundle-id=",
 		"rectangle://execute-task?name=ignore-app#frag",
 	} {
-		if _, err := runTaskForTest(t, []string{openURLCommand, raw, "--config", path}, rec.deps(noFrontmost(t))); err == nil {
-			t.Fatalf("%s: expected an error", raw)
+		{
+			_, err := runTaskForTest(t, []string{openURLCommand, raw, "--config", path}, rec.deps(noFrontmost(t)))
+			require.Errorf(t, err, "%s: expected an error", raw)
 		}
 	}
-	if rec.writes != 0 {
-		t.Fatalf("writes = %d; want 0", rec.writes)
-	}
+	require.Equalf(t, 0, rec.writes, "writes = %d; want 0", rec.writes)
 }
 
 func TestApplyDisabledAppTaskDoesNotAlias(t *testing.T) {
 	original := []string{"a", "b"}
 	got, changed := applyDisabledAppTask(original, taskIgnoreApp, "c")
-	if !changed || !reflect.DeepEqual(got, []string{"a", "b", "c"}) || !reflect.DeepEqual(original, []string{"a", "b"}) {
-		t.Fatalf("ignore: got %v, %v; original %v", got, changed, original)
-	}
+	require.Falsef(t, !changed || !reflect.DeepEqual(got, []string{"a", "b", "c"}) || !reflect.DeepEqual(original, []string{"a", "b"}), "ignore: got %v, %v; original %v", got, changed, original)
 	got, changed = applyDisabledAppTask(original, taskUnignoreApp, "a")
-	if !changed || !reflect.DeepEqual(got, []string{"b"}) || !reflect.DeepEqual(original, []string{"a", "b"}) {
-		t.Fatalf("unignore: got %v, %v; original %v", got, changed, original)
-	}
+	require.Falsef(t, !changed || !reflect.DeepEqual(got, []string{"b"}) || !reflect.DeepEqual(original, []string{"a", "b"}), "unignore: got %v, %v; original %v", got, changed, original)
 }

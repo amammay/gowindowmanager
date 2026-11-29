@@ -3,14 +3,15 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func mustPlacement(t *testing.T, w Rect, ds []Display, action string) Rect {
 	t.Helper()
 	got, err := Placement(w, ds, 0, action)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return got
 }
 
@@ -18,9 +19,7 @@ func TestPlacementNegativeOriginAndOddWidth(t *testing.T) {
 	ds := []Display{{Frame: Rect{-1441, -20, 1441, 900}, Visible: Rect{-1441, -20, 1441, 900}}}
 	left, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "left")
 	right, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "right")
-	if left.X != -1441 || left.Width != 720 || right.X != -720 || right.Width != 720 {
-		t.Fatalf("unexpected split: %#v %#v", left, right)
-	}
+	require.Falsef(t, left.X != -1441 || left.Width != 720 || right.X != -720 || right.Width != 720, "unexpected split: %#v %#v", left, right)
 }
 
 func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
@@ -32,8 +31,9 @@ func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
 		{Frame: Rect{X: -100, Y: -700, Width: 1000, Height: 700}, Visible: Rect{X: -80, Y: -680, Width: 950, Height: 650}},
 	}
 	window := Rect{X: 10, Y: -650, Width: 300, Height: 200}
-	if got := BestDisplay(window, displays, 0); got != 1 {
-		t.Fatalf("selected display %d, want upper display 1", got)
+	{
+		got := BestDisplay(window, displays, 0)
+		require.Equalf(t, 1, got, "selected display %d, want upper display 1", got)
 	}
 	want := map[string]Rect{
 		"left":     {X: -80, Y: -680, Width: 475, Height: 650},
@@ -42,63 +42,62 @@ func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
 	}
 	for action, expected := range want {
 		got, err := Placement(window, displays, 0, action)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != expected {
-			t.Errorf("%s got %#v, want %#v", action, got, expected)
-		}
+		require.NoError(t, err)
+		assert.Equalf(t, expected, got, "%s got %#v, want %#v", action, got, expected)
 	}
 }
 
 func TestActionCatalogAndOrientationGeometry(t *testing.T) {
-	if !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways") {
-		t.Fatal("action aliases or validation are incorrect")
-	}
+	require.False(t, !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways"), "action aliases or validation are incorrect")
 	if len(ActionList()) < 100 {
-		t.Fatalf("catalog unexpectedly small: %d", len(ActionList()))
+		require.FailNowf(t, "test failure", "catalog unexpectedly small: %d", len(ActionList()))
 	}
 	landscape := Rect{X: -11, Y: 4, Width: 1001, Height: 701}
 	portrait := Rect{X: -11, Y: 4, Width: 701, Height: 1001}
 	grid := func(frame Rect, name string) Rect {
 		r, err := Placement(frame, []Display{{Frame: frame, Visible: frame}}, 0, name)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return r
 	}
-	if got := grid(landscape, "top-left-third"); got != (Rect{X: -11, Y: 4.5, Width: 667, Height: 350}) {
-		t.Fatalf("landscape top-left-third: %#v", got)
+	{
+		got := grid(landscape, "top-left-third")
+		require.Equalf(t, Rect{X: -11, Y: 4.5, Width: 667, Height: 350}, got, "landscape top-left-third: %#v", got)
 	}
-	if got := grid(portrait, "top-left-third"); got != (Rect{X: -11, Y: 4, Width: 350, Height: 667}) {
-		t.Fatalf("portrait top-left-third: %#v", got)
+	{
+		got := grid(portrait, "top-left-third")
+		require.Equalf(t, Rect{X: -11, Y: 4, Width: 350, Height: 667}, got, "portrait top-left-third: %#v", got)
 	}
-	if got := grid(portrait, "top-right-third"); got != (Rect{X: 339.5, Y: 4, Width: 350, Height: 667}) {
-		t.Fatalf("portrait top-right-third: %#v", got)
+	{
+		got := grid(portrait, "top-right-third")
+		require.Equalf(t, Rect{X: 339.5, Y: 4, Width: 350, Height: 667}, got, "portrait top-right-third: %#v", got)
 	}
 	for _, action := range []string{"top-left-third", "top-right-third"} {
 		r := grid(portrait, action)
-		if r.X < portrait.X || r.Y < portrait.Y || r.maxX() > portrait.maxX() || r.maxY() > portrait.maxY() {
-			t.Fatalf("%s escaped its visible frame: %#v", action, r)
-		}
+		require.Falsef(t, r.X < portrait.X || r.Y < portrait.Y || r.maxX() > portrait.maxX() || r.maxY() > portrait.maxY(), "%s escaped its visible frame: %#v", action, r)
 	}
-	if got := grid(portrait, "top-center-sixth"); got != (Rect{X: -11, Y: 339, Width: 350, Height: 333}) {
-		t.Fatalf("portrait sixth transpose: %#v", got)
+	{
+		got := grid(portrait, "top-center-sixth")
+		require.Equalf(t, Rect{X: -11, Y: 339, Width: 350, Height: 333}, got, "portrait sixth transpose: %#v", got)
 	}
-	if got := grid(portrait, "top-center-left-eighth"); got != (Rect{X: 339, Y: 4, Width: 350, Height: 250}) {
-		t.Fatalf("portrait eighth ordinal: %#v", got)
+	{
+		got := grid(portrait, "top-center-left-eighth")
+		require.Equalf(t, Rect{X: 339, Y: 4, Width: 350, Height: 250}, got, "portrait eighth ordinal: %#v", got)
 	}
-	if got := grid(landscape, "center-half"); got != (Rect{X: 239, Y: 4, Width: 501, Height: 701}) {
-		t.Fatalf("landscape center-half: %#v", got)
+	{
+		got := grid(landscape, "center-half")
+		require.Equalf(t, Rect{X: 239, Y: 4, Width: 501, Height: 701}, got, "landscape center-half: %#v", got)
 	}
-	if got := grid(portrait, "center-half"); got != (Rect{X: -11, Y: 254, Width: 701, Height: 501}) {
-		t.Fatalf("portrait center-half: %#v", got)
+	{
+		got := grid(portrait, "center-half")
+		require.Equalf(t, Rect{X: -11, Y: 254, Width: 701, Height: 501}, got, "portrait center-half: %#v", got)
 	}
-	if got := grid(landscape, "sixth-vertical-eighth"); got != (Rect{X: 614, Y: 4, Width: 125, Height: 701}) {
-		t.Fatalf("vertical eighth: %#v", got)
+	{
+		got := grid(landscape, "sixth-vertical-eighth")
+		require.Equalf(t, Rect{X: 614, Y: 4, Width: 125, Height: 701}, got, "vertical eighth: %#v", got)
 	}
-	if got := grid(portrait, "last-vertical-sixth"); got != (Rect{X: -11, Y: 838, Width: 701, Height: 167}) {
-		t.Fatalf("portrait vertical sixth: %#v", got)
+	{
+		got := grid(portrait, "last-vertical-sixth")
+		require.Equalf(t, Rect{X: -11, Y: 838, Width: 701, Height: 167}, got, "portrait vertical sixth: %#v", got)
 	}
 }
 
@@ -119,23 +118,24 @@ func TestSpecifiedRectMatchesUpstreamCalculation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := specifiedRect(tt.frame, tt.width, tt.height); got != tt.want {
-				t.Fatalf("specifiedRect = %+v; want %+v", got, tt.want)
+			{
+				got := specifiedRect(tt.frame, tt.width, tt.height)
+				require.Equalf(t, tt.want, got, "specifiedRect = %+v; want %+v", got, tt.want)
 			}
 		})
 	}
 }
 
 func TestSpecifiedPlacementUsesDefaultSizeAndIsListed(t *testing.T) {
-	if !IsAction("specified") {
-		t.Fatal("specified is not in the action catalogue")
-	}
-	if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "specified"}}); err != nil {
-		t.Fatalf("specified not accepted as configured action: %v", err)
+	require.True(t, IsAction("specified"), "specified is not in the action catalogue")
+	{
+		_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "specified"}})
+		require.NoErrorf(t, err, "specified not accepted as configured action: %v", err)
 	}
 	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
-	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified"); got != (Rect{120, 27, 1680, 1050}) {
-		t.Fatalf("one-shot specified = %+v", got)
+	{
+		got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "specified")
+		require.Equalf(t, Rect{120, 27, 1680, 1050}, got, "one-shot specified = %+v", got)
 	}
 }
 
@@ -155,8 +155,9 @@ func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := almostMaximizeRect(tt.frame, tt.widthFrac, tt.heightFrac); got != tt.want {
-				t.Fatalf("almostMaximizeRect = %+v; want %+v", got, tt.want)
+			{
+				got := almostMaximizeRect(tt.frame, tt.widthFrac, tt.heightFrac)
+				require.Equalf(t, tt.want, got, "almostMaximizeRect = %+v; want %+v", got, tt.want)
 			}
 		})
 	}
@@ -164,8 +165,9 @@ func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
 
 func TestAlmostMaximizeOneShotUsesDefaultFractions(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}}
-	if got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "almost-maximize"); got != (Rect{96, 77, 1728, 950}) {
-		t.Fatalf("one-shot almost-maximize = %+v", got)
+	{
+		got := mustPlacement(t, Rect{10, 10, 20, 20}, ds, "almost-maximize")
+		require.Equalf(t, Rect{96, 77, 1728, 950}, got, "one-shot almost-maximize = %+v", got)
 	}
 }
 
@@ -189,8 +191,9 @@ func TestCenterHalfCycleRect(t *testing.T) {
 		{"offset origin two thirds", Rect{100, 50, 1440, 875}, 2.0 / 3, Rect{340, 50, 960, 875}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := centerHalfCycleRect(tc.f, tc.fraction); got != tc.want {
-				t.Fatalf("centerHalfCycleRect(%+v, %v) = %+v; want %+v", tc.f, tc.fraction, got, tc.want)
+			{
+				got := centerHalfCycleRect(tc.f, tc.fraction)
+				require.Equalf(t, tc.want, got, "centerHalfCycleRect(%+v, %v) = %+v; want %+v", tc.f, tc.fraction, got, tc.want)
 			}
 		})
 	}
@@ -223,8 +226,9 @@ func TestMoveWindowResized(t *testing.T) {
 		{"odd bounds", Rect{10, 10, 300, 200}, Rect{0, 0, 1001, 801}, "left", 0.5, true, Rect{0, 300, 500, 200}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered); got != tc.want {
-				t.Fatalf("moveWindowResized(%+v, %+v, %q, %v, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.fraction, tc.centered, got, tc.want)
+			{
+				got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered)
+				require.Equalf(t, tc.want, got, "moveWindowResized(%+v, %+v, %q, %v, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.fraction, tc.centered, got, tc.want)
 			}
 		})
 	}
@@ -256,15 +260,17 @@ func TestMoveWindowWithCentering(t *testing.T) {
 		{"odd uncentered left", Rect{10, 10, 301, 201}, bounds, "left", false, Rect{0, 10, 301, 201}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := moveWindowWithCentering(tc.w, tc.f, tc.dir, tc.centered); got != tc.want {
-				t.Fatalf("moveWindowWithCentering(%+v, %+v, %q, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.centered, got, tc.want)
+			{
+				got := moveWindowWithCentering(tc.w, tc.f, tc.dir, tc.centered)
+				require.Equalf(t, tc.want, got, "moveWindowWithCentering(%+v, %+v, %q, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.centered, got, tc.want)
 			}
 		})
 	}
 	for _, w := range []Rect{{120, 100, 400, 300}, {10, 10, 301, 201}, {-20, 100, 1200, 300}} {
 		for _, dir := range []string{"left", "right", "up", "down"} {
-			if got, want := moveWindow(w, bounds, dir), moveWindowWithCentering(w, bounds, dir, true); got != want {
-				t.Fatalf("moveWindow(%+v, %q) = %+v; want centered %+v", w, dir, got, want)
+			{
+				got, want := moveWindow(w, bounds, dir), moveWindowWithCentering(w, bounds, dir, true)
+				require.Equalf(t, want, got, "moveWindow(%+v, %q) = %+v; want centered %+v", w, dir, got, want)
 			}
 		}
 	}
@@ -281,14 +287,12 @@ func TestDefaultSettingsPreserveOneShotPlacementCatalogue(t *testing.T) {
 		got, err := session.staticPlacement(window, displays, 0, definition.Name)
 		legacy, legacyErr := Placement(window, displays, 0, definition.Name)
 		if (err != nil) != (legacyErr != nil) || (err != nil && err.Error() != legacyErr.Error()) {
-			t.Errorf("default configured placement for %q error = %v, legacy error = %v", definition.Name, err, legacyErr)
+			assert.Failf(t, "test failure", "default configured placement for %q error = %v, legacy error = %v", definition.Name, err, legacyErr)
 			continue
 		}
 		if err != nil {
 			continue
 		}
-		if got != legacy {
-			t.Errorf("default configured placement for %q = %+v, want legacy %+v", definition.Name, got, legacy)
-		}
+		assert.Equalf(t, legacy, got, "default configured placement for %q = %+v, want legacy %+v", definition.Name, got, legacy)
 	}
 }

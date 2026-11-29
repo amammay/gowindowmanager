@@ -5,6 +5,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // A legacy (unversioned) document that sets nothing this file tests.
@@ -13,9 +16,7 @@ const legacyShortcutsDoc = `{"shortcuts":[{"key":"A","modifiers":["Control"],"ac
 func mustDecode(t *testing.T, document string) SettingsSnapshot {
 	t.Helper()
 	got, err := DecodeSettings(strings.NewReader(document))
-	if err != nil {
-		t.Fatalf("DecodeSettings(%s): %v", document, err)
-	}
+	require.NoErrorf(t, err, "DecodeSettings(%s): %v", document, err)
 	return got
 }
 
@@ -25,9 +26,9 @@ func wantRejected(t *testing.T, naming string, documents ...string) {
 	t.Helper()
 	for _, document := range documents {
 		if _, err := DecodeSettings(strings.NewReader(document)); err == nil {
-			t.Errorf("DecodeSettings(%s) unexpectedly succeeded", document)
-		} else if !strings.Contains(err.Error(), naming) {
-			t.Errorf("DecodeSettings(%s) error %q does not name %q", document, err, naming)
+			assert.Failf(t, "test failure", "DecodeSettings(%s) unexpectedly succeeded", document)
+		} else {
+			assert.Containsf(t, err.Error(), naming, "DecodeSettings(%s) error %q does not name %q", document, err, naming)
 		}
 	}
 }
@@ -49,9 +50,7 @@ func TestBooleanSettingsDecoding(t *testing.T) {
 		t.Run(tc.key, func(t *testing.T) {
 			want := func(t *testing.T, got SettingsSnapshot, value bool) {
 				t.Helper()
-				if *tc.field(&got) != value {
-					t.Fatalf("%s = %v; want %v", tc.key, !value, value)
-				}
+				require.Truef(t, (*tc.field(&got)) == (value), "%s = %v; want %v", tc.key, !value, value)
 			}
 			doc := func(value string) string { return `{"version":1,"` + tc.key + `":` + value + `}` }
 			t.Run("versioned non-default", func(t *testing.T) {
@@ -76,9 +75,7 @@ func TestBooleanSettingsDecoding(t *testing.T) {
 				settings := DefaultSettings()
 				*tc.field(&settings) = !tc.fallback
 				encoded, err := EncodeSettings(settings)
-				if err != nil {
-					t.Fatal(err)
-				}
+				require.NoError(t, err)
 				want(t, mustDecode(t, string(encoded)), !tc.fallback)
 			})
 		})
@@ -152,8 +149,9 @@ func TestNumericPairSettingsDecoding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			want := func(t *testing.T, document string, values [2]float64) {
 				t.Helper()
-				if got := tc.get(mustDecode(t, document)); got != values {
-					t.Fatalf("%v from %s = %v; want %v", tc.fields, document, got, values)
+				{
+					got := tc.get(mustDecode(t, document))
+					require.Equalf(t, values, got, "%v from %s = %v; want %v", tc.fields, document, got, values)
 				}
 			}
 			t.Run("versioned values", func(t *testing.T) {
@@ -199,7 +197,7 @@ func TestCascadeAllDeltaSizeDecoding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := mustDecode(t, tc.document)
 			if got.CascadeAllDeltaSize != tc.stored || cascadeDelta(got.CascadeAllDeltaSize) != tc.delta {
-				t.Fatalf("cascadeAllDeltaSize = %v, delta = %v; want %v, %v", got.CascadeAllDeltaSize, cascadeDelta(got.CascadeAllDeltaSize), tc.stored, tc.delta)
+				require.FailNowf(t, "test failure", "cascadeAllDeltaSize = %v, delta = %v; want %v, %v", got.CascadeAllDeltaSize, cascadeDelta(got.CascadeAllDeltaSize), tc.stored, tc.delta)
 			}
 		})
 	}
@@ -217,14 +215,10 @@ func TestCascadeAllDeltaSizeDecoding(t *testing.T) {
 func TestScreensOrderedByXSettingsDecoding(t *testing.T) {
 	for _, value := range []int{1, 2, 3} {
 		got, err := DecodeSettings(strings.NewReader(fmt.Sprintf(`{"version":1,"screensOrderedByX":%d}`, value)))
-		if err != nil || got.ScreensOrderedByX != value {
-			t.Errorf("screensOrderedByX %d decoded as %d, err=%v", value, got.ScreensOrderedByX, err)
-		}
+		assert.Falsef(t, err != nil || got.ScreensOrderedByX != value, "screensOrderedByX %d decoded as %d, err=%v", value, got.ScreensOrderedByX, err)
 	}
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	if err != nil || defaults.ScreensOrderedByX != screenOrderingYThenMinX {
-		t.Fatalf("default screensOrderedByX = %d, err=%v", defaults.ScreensOrderedByX, err)
-	}
+	require.Falsef(t, err != nil || defaults.ScreensOrderedByX != screenOrderingYThenMinX, "default screensOrderedByX = %d, err=%v", defaults.ScreensOrderedByX, err)
 	for _, input := range []string{
 		`{"version":1,"screensOrderedByX":null}`,
 		`{"version":1,"screensOrderedByX":0}`,
@@ -233,8 +227,9 @@ func TestScreensOrderedByXSettingsDecoding(t *testing.T) {
 		`{"version":1,"screensOrderedByX":"midX"}`,
 		`{"screensOrderedByX":1}`,
 	} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
-			t.Errorf("DecodeSettings(%s) unexpectedly accepted", input)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			assert.Errorf(t, err, "DecodeSettings(%s) unexpectedly accepted", input)
 		}
 	}
 }
@@ -243,16 +238,10 @@ func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
 	settings := DefaultSettings()
 	settings.DisabledApps = []string{"com.example.editor", "org.example.viewer"}
 	encoded, err := EncodeSettings(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(decoded.DisabledApps, ",") != "com.example.editor,org.example.viewer" {
-		t.Fatalf("round trip disabledApps = %v", decoded.DisabledApps)
-	}
+	require.NoError(t, err)
+	require.Truef(t, (strings.Join(decoded.DisabledApps, ",")) == ("com.example.editor,org.example.viewer"), "round trip disabledApps = %v", decoded.DisabledApps)
 	for _, input := range []string{
 		`{"version":1,"disabledApps":null}`,
 		`{"version":1,"disabledApps":"com.example.editor"}`,
@@ -262,8 +251,9 @@ func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
 		`{"version":1,"disabledApps":["com.example.editor","com.example.editor"]}`,
 		`{"disabledApps":["com.example.editor"]}`,
 	} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
-			t.Errorf("expected rejection for %s", input)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			assert.Errorf(t, err, "expected rejection for %s", input)
 		}
 	}
 }

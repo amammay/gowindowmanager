@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWindowSizeConstraintExceeded(t *testing.T) {
@@ -32,8 +35,9 @@ func TestWindowSizeConstraintExceeded(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := windowSizeConstraintExceeded(tc.requested, tc.actual, tc.resizes); got != tc.want {
-				t.Fatalf("windowSizeConstraintExceeded(%+v, %+v, %v) = %v; want %v", tc.requested, tc.actual, tc.resizes, got, tc.want)
+			{
+				got := windowSizeConstraintExceeded(tc.requested, tc.actual, tc.resizes)
+				require.Equalf(t, tc.want, got, "windowSizeConstraintExceeded(%+v, %+v, %v) = %v; want %v", tc.requested, tc.actual, tc.resizes, got, tc.want)
 			}
 		})
 	}
@@ -80,9 +84,7 @@ func upstreamResizesCases(t *testing.T) (alwaysFalse, moveOnly map[string]bool) 
 		}
 		pending, inCase = nil, false
 	}
-	if len(alwaysFalse) == 0 || len(moveOnly) == 0 {
-		t.Fatalf("parsed %d always-false and %d move cases from upstream resizes", len(alwaysFalse), len(moveOnly))
-	}
+	require.Falsef(t, len(alwaysFalse) == 0 || len(moveOnly) == 0, "parsed %d always-false and %d move cases from upstream resizes", len(alwaysFalse), len(moveOnly))
 	return alwaysFalse, moveOnly
 }
 
@@ -97,27 +99,23 @@ func TestSizeWarningResizesMatchesUpstream(t *testing.T) {
 	}
 	for _, set := range []map[string]bool{alwaysFalse, moveOnly} {
 		for name := range set {
-			if !catalogue[name] {
-				t.Errorf("upstream resizes case %q is not in the catalogue", name)
-			}
+			assert.Truef(t, catalogue[name], "upstream resizes case %q is not in the catalogue", name)
 		}
 	}
 	for _, d := range ActionList() {
 		name := d.Name
 		if moveOnly[name] {
-			if actionResizes(name, false) || !actionResizes(name, true) {
-				t.Errorf("%s: resizes should follow resizeOnDirectionalMove", name)
-			}
-		} else if got, want := actionResizes(name, false), !alwaysFalse[name]; got != want {
-			t.Errorf("actionResizes(%q, false) = %v; upstream says %v", name, got, want)
+			assert.Falsef(t, actionResizes(name, false) || !actionResizes(name, true), "%s: resizes should follow resizeOnDirectionalMove", name)
+		} else {
+			got, want := actionResizes(name, false), !alwaysFalse[name]
+			assert.Equalf(t, want, got, "actionResizes(%q, false) = %v; upstream says %v", name, got, want)
 		}
-		if got, want := sizeWarningActionResizes(name, false), actionResizes(name, false); got != want {
-			t.Errorf("sizeWarningActionResizes(%q, false) = %v; want %v", name, got, want)
+		{
+			got, want := sizeWarningActionResizes(name, false), actionResizes(name, false)
+			assert.Equalf(t, want, got, "sizeWarningActionResizes(%q, false) = %v; want %v", name, got, want)
 		}
 	}
-	if !sizeWarningActionResizes("restore", false) {
-		t.Errorf("restore resizes = false; upstream's default is true")
-	}
+	assert.Truef(t, sizeWarningActionResizes("restore", false), "restore resizes = false; upstream's default is true")
 }
 
 // sizeWarningFake records the notices a session asks for.
@@ -158,11 +156,9 @@ func TestSizeWarningShownOnRightDisplayWhenConstrainedWriteExceedsRequest(t *tes
 	// the notice is due, so the error is not checked.
 	_ = s.Perform("left-half")
 	if !reflect.DeepEqual(native.shows, []Rect{twoSizeWarningDisplays[1].Visible}) {
-		t.Fatalf("shows = %+v; want the right display's visible frame", native.shows)
+		require.FailNowf(t, "test failure", "shows = %+v; want the right display's visible frame", native.shows)
 	}
-	if native.hides < 1 {
-		t.Fatalf("no hide at the start of the action")
-	}
+	require.Falsef(t, native.hides < 1, "no hide at the start of the action")
 }
 
 func TestSizeWarningNotShownWhenSettingOff(t *testing.T) {
@@ -175,7 +171,7 @@ func TestSizeWarningNotShownWhenSettingOff(t *testing.T) {
 	defer s.Close()
 	_ = s.Perform("left-half")
 	if len(native.shows) != 0 {
-		t.Fatalf("shows = %+v with the setting off", native.shows)
+		require.FailNowf(t, "test failure", "shows = %+v with the setting off", native.shows)
 	}
 }
 
@@ -194,7 +190,7 @@ func TestSizeWarningNotShownForNonResizingOrWithinTolerance(t *testing.T) {
 	_ = s.Perform("center")
 	_ = s.Perform("left-half")
 	if len(native.shows) != 0 {
-		t.Fatalf("shows = %+v; want none", native.shows)
+		require.FailNowf(t, "test failure", "shows = %+v; want none", native.shows)
 	}
 }
 
@@ -209,7 +205,7 @@ func TestSizeWarningShownForReadBackFrameOverRequest(t *testing.T) {
 	}
 	mustPerform(t, s, "left-half")
 	if len(native.shows) != 1 || native.shows[0] != twoSizeWarningDisplays[0].Visible {
-		t.Fatalf("shows = %+v; want one notice on the display", native.shows)
+		require.FailNowf(t, "test failure", "shows = %+v; want one notice on the display", native.shows)
 	}
 }
 
@@ -224,7 +220,7 @@ func TestSizeWarningHidesAtStartOfEveryAction(t *testing.T) {
 	_ = s.Perform("right-half")
 	_ = s.Perform("restore")
 	if native.hides < 3 {
-		t.Fatalf("hides = %d; want one per action", native.hides)
+		require.FailNowf(t, "test failure", "hides = %d; want one per action", native.hides)
 	}
 }
 
@@ -241,12 +237,11 @@ func TestSizeWarningNilNativeIsSafe(t *testing.T) {
 
 func TestSizeWarningSettingDecoding(t *testing.T) {
 	const key = "showMinimumWindowSizeWarning"
-	if got, err := DecodeSettings(strings.NewReader(`{"version":1}`)); err != nil || got.ShowMinimumWindowSizeWarning {
-		t.Fatalf("omitted %s = %v, err %v; want false", key, got.ShowMinimumWindowSizeWarning, err)
+	{
+		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
+		require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning, "omitted %s = %v, err %v; want false", key, got.ShowMinimumWindowSizeWarning, err)
 	}
-	if DefaultSettings().ShowMinimumWindowSizeWarning {
-		t.Fatalf("DefaultSettings %s = true; want false", key)
-	}
+	require.Falsef(t, DefaultSettings().ShowMinimumWindowSizeWarning, "DefaultSettings %s = true; want false", key)
 	for _, tc := range []struct {
 		input string
 		want  bool
@@ -255,35 +250,39 @@ func TestSizeWarningSettingDecoding(t *testing.T) {
 		{`{"version":1,"` + key + `":false}`, false},
 	} {
 		got, err := DecodeSettings(strings.NewReader(tc.input))
-		if err != nil || got.ShowMinimumWindowSizeWarning != tc.want {
-			t.Fatalf("DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
-		}
+		require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
 	}
-	if _, err := DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":null}`)); err == nil {
-		t.Fatalf("null %s was accepted", key)
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":null}`))
+		require.Errorf(t, err, "null %s was accepted", key)
 	}
 }
 
 func TestWriteAchievedFrameReportsReachedFrame(t *testing.T) {
 	target := Rect{0, 0, 600, 800}
 	ok := &achievedFake{reached: target}
-	if got, err := writeAchievedFrame(ok, target); err != nil || got != target {
-		t.Fatalf("read-back success = %+v, %v; want %+v", got, err, target)
+	{
+		got, err := writeAchievedFrame(ok, target)
+		require.Falsef(t, err != nil || got != target, "read-back success = %+v, %v; want %+v", got, err, target)
 	}
 	reached := Rect{0, 0, 800, 800}
 	constrained := &achievedFake{reached: reached, err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
-	if got, err := writeAchievedFrame(constrained, target); err == nil || got != reached {
-		t.Fatalf("constrained = %+v, %v; want the reached frame and the error", got, err)
+	{
+		got, err := writeAchievedFrame(constrained, target)
+		require.Falsef(t, err == nil || got != reached, "constrained = %+v, %v; want the reached frame and the error", got, err)
 	}
-	if got, err := writeAchievedFrame(&plainFake{}, target); err != nil || got != target {
-		t.Fatalf("plain success = %+v, %v; want the target", got, err)
+	{
+		got, err := writeAchievedFrame(&plainFake{}, target)
+		require.Falsef(t, err != nil || got != target, "plain success = %+v, %v; want the target", got, err)
 	}
-	if _, err := writeAchievedFrame(&plainFake{err: errors.New("rejected")}, target); err == nil {
-		t.Fatalf("rejected write returned no error")
+	{
+		_, err := writeAchievedFrame(&plainFake{err: errors.New("rejected")}, target)
+		require.Errorf(t, err, "rejected write returned no error")
 	}
 	plainConstrained := &plainFake{err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
-	if got, err := writeAchievedFrame(plainConstrained, target); err == nil || got != reached {
-		t.Fatalf("plain constrained = %+v, %v; want the constrained frame", got, err)
+	{
+		got, err := writeAchievedFrame(plainConstrained, target)
+		require.Falsef(t, err == nil || got != reached, "plain constrained = %+v, %v; want the constrained frame", got, err)
 	}
 }
 
@@ -339,23 +338,18 @@ func TestWindowSizeConstraintExceededForTerminals(t *testing.T) {
 		{"unavailable bundle", Rect{0, 0, 602, 800}, func() (string, bool) { return "com.apple.Terminal", false }, true},
 	}
 	for _, tc := range cases {
-		if got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle); got != tc.want {
-			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		{
+			got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle)
+			assert.Equalf(t, tc.want, got, "%s: got %v, want %v", tc.name, got, tc.want)
 		}
 	}
 	for _, id := range []string{"com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
 		"net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm"} {
-		if !sizeWarningCharacterCellBundleIDs[id] {
-			t.Errorf("%s missing from the character-cell terminals", id)
-		}
+		assert.Truef(t, sizeWarningCharacterCellBundleIDs[id], "%s missing from the character-cell terminals", id)
 	}
 	lookups = 0
-	if windowSizeConstraintExceededForApp(requested, Rect{0, 0, 601, 800}, true, bundle("com.example.app")) {
-		t.Fatal("one point over warned")
-	}
-	if lookups != 0 {
-		t.Fatalf("bundle id read %d times for a window within tolerance; want 0", lookups)
-	}
+	require.False(t, windowSizeConstraintExceededForApp(requested, Rect{0, 0, 601, 800}, true, bundle("com.example.app")), "one point over warned")
+	require.Equalf(t, 0, lookups, "bundle id read %d times for a window within tolerance; want 0", lookups)
 }
 
 type bundledAchievedFake struct {
@@ -380,7 +374,7 @@ func TestSizeWarningToleratesTerminalCellRounding(t *testing.T) {
 		}
 		mustPerform(t, s, "left-half")
 		if len(native.shows) != tc.shows {
-			t.Fatalf("%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
+			require.FailNowf(t, "test failure", "%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
 		}
 	}
 }

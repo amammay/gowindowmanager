@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // mainThreadChecks are run by TestMain before the tests, on the main thread. A test
@@ -39,79 +41,59 @@ func lockPathIn(t *testing.T) string {
 func TestListenLockSecondAcquireNamesHolderPID(t *testing.T) {
 	path := lockPathIn(t)
 	first, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer first.Release()
 	second, err := acquireListenLock(path)
 	if err == nil {
 		second.Release()
-		t.Fatal("second acquire succeeded while the first holds the lock")
+		require.FailNow(t, "second acquire succeeded while the first holds the lock")
 	}
 	want := "another gowindowmanager listener is already running (pid " + strconv.Itoa(os.Getpid()) + ")"
-	if err.Error() != want {
-		t.Fatalf("error = %q, want %q", err, want)
-	}
+	require.Truef(t, (err.Error()) == (want), "error = %q, want %q", err, want)
 }
 
 func TestListenLockReleaseAllowsReacquire(t *testing.T) {
 	path := lockPathIn(t)
 	first, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	noErr(t, first.Release())
 	second, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatalf("acquire after release: %v", err)
-	}
+	require.NoErrorf(t, err, "acquire after release: %v", err)
 	second.Release()
 }
 
 func TestListenLockCreatesPrivateDirectoryAndFile(t *testing.T) {
 	path := lockPathIn(t)
 	lock, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer lock.Release()
 	dirInfo, err := os.Stat(filepath.Dir(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := dirInfo.Mode().Perm(); got != 0o700 {
-		t.Fatalf("directory mode = %o, want 700", got)
+	require.NoError(t, err)
+	{
+		got := dirInfo.Mode().Perm()
+		require.Truef(t, (got) == (0o700), "directory mode = %o, want 700", got)
 	}
 	fileInfo, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := fileInfo.Mode().Perm(); got != 0o600 {
-		t.Fatalf("file mode = %o, want 600", got)
+	require.NoError(t, err)
+	{
+		got := fileInfo.Mode().Perm()
+		require.Truef(t, (got) == (0o600), "file mode = %o, want 600", got)
 	}
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(string(data)) != strconv.Itoa(os.Getpid()) {
-		t.Fatalf("lock file = %q, want this process's PID", data)
-	}
+	require.NoError(t, err)
+	require.Truef(t, (strings.TrimSpace(string(data))) == (strconv.Itoa(os.Getpid())), "lock file = %q, want this process's PID", data)
 }
 
 func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {
 	path := lockPathIn(t)
 	first, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer first.Release()
 	// Replacing the contents leaves the lock held, so the second listener cannot
 	// read a PID from the file.
 	noErr(t, os.WriteFile(path, []byte("not a pid\n"), 0o600))
 	_, err = acquireListenLock(path)
-	if err == nil || err.Error() != "another gowindowmanager listener is already running" {
-		t.Fatalf("error = %v", err)
-	}
+	require.Falsef(t, err == nil || err.Error() != "another gowindowmanager listener is already running", "error = %v", err)
 }
 
 func TestListenLockNilReleaseIsSafe(t *testing.T) {
@@ -122,9 +104,7 @@ func TestListenLockNilReleaseIsSafe(t *testing.T) {
 func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
 	path := lockPathIn(t)
 	holder, err := acquireListenLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer holder.Release()
 	saved := listenLockPath
 	listenLockPath = func() (string, error) { return path, nil }
@@ -137,10 +117,6 @@ func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
 		listened = true
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "another gowindowmanager listener is already running") {
-		t.Fatalf("execute error = %v", err)
-	}
-	if listened {
-		t.Fatal("listener started while another holds the lock")
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "another gowindowmanager listener is already running"), "execute error = %v", err)
+	require.False(t, listened, "listener started while another holds the lock")
 }

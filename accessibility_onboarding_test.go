@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // onboardingRig records the native calls of an accessibility wait. trustAfter is
@@ -62,17 +64,15 @@ func (r *onboardingRig) wait(ctx context.Context) (bool, error) {
 func TestAccessibilityWaitProceedsWhenTrustedAfterPolls(t *testing.T) {
 	r := &onboardingRig{trustAfter: 3}
 	trusted, err := r.wait(context.Background())
-	if err != nil || !trusted {
-		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
-	}
+	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if r.trustPolls != 4 || r.pumps != 3 {
-		t.Fatalf("trust polls=%d pumps=%d, want 4 and 3", r.trustPolls, r.pumps)
+		require.FailNowf(t, "test failure", "trust polls=%d pumps=%d, want 4 and 3", r.trustPolls, r.pumps)
 	}
 	if r.prompts != 1 {
-		t.Fatalf("prompt called %d times, want 1", r.prompts)
+		require.FailNowf(t, "test failure", "prompt called %d times, want 1", r.prompts)
 	}
 	if len(r.logs) != 1 || r.logs[0] != accessibilityWaitingLine {
-		t.Fatalf("logs = %q, want the waiting line once", r.logs)
+		require.FailNowf(t, "test failure", "logs = %q, want the waiting line once", r.logs)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestAccessibilityWaitTrustedAtOnceDoesNotPump(t *testing.T) {
 	r := &onboardingRig{trustAfter: 0}
 	trusted, err := r.wait(context.Background())
 	if err != nil || !trusted || r.pumps != 0 {
-		t.Fatalf("trusted=%v err=%v pumps=%d", trusted, err, r.pumps)
+		require.FailNowf(t, "test failure", "trusted=%v err=%v pumps=%d", trusted, err, r.pumps)
 	}
 }
 
@@ -93,11 +93,9 @@ func TestAccessibilityWaitQuitStopsCleanly(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	if err != nil || trusted {
-		t.Fatalf("wait = %v, %v; want a clean stop", trusted, err)
-	}
+	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop", trusted, err)
 	if r.pumps != 2 {
-		t.Fatalf("pumps = %d, want the wait to end on the Quit click", r.pumps)
+		require.FailNowf(t, "test failure", "pumps = %d, want the wait to end on the Quit click", r.pumps)
 	}
 }
 
@@ -111,11 +109,9 @@ func TestAccessibilityWaitContextCancelReturns(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(ctx)
-	if err != nil || trusted {
-		t.Fatalf("wait = %v, %v; want a clean stop on cancel", trusted, err)
-	}
+	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop on cancel", trusted, err)
 	if r.pumps != 1 {
-		t.Fatalf("pumps = %d, want no pump after cancel", r.pumps)
+		require.FailNowf(t, "test failure", "pumps = %d, want no pump after cancel", r.pumps)
 	}
 }
 
@@ -127,11 +123,9 @@ func TestAccessibilityWaitAuthorizeOpensSettingsAndKeepsWaiting(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	if err != nil || !trusted {
-		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
-	}
+	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if r.opened != 1 {
-		t.Fatalf("opener called %d times, want 1", r.opened)
+		require.FailNowf(t, "test failure", "opener called %d times, want 1", r.opened)
 	}
 }
 
@@ -143,21 +137,20 @@ func TestAccessibilityWaitOpenFailureIsLoggedAndWaitContinues(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	if err != nil || !trusted {
-		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
-	}
+	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if len(r.logs) != 2 {
-		t.Fatalf("logs = %q, want the waiting line and the open failure", r.logs)
+		require.FailNowf(t, "test failure", "logs = %q, want the waiting line and the open failure", r.logs)
 	}
 }
 
 func TestAccessibilityWaitPromptsOnlyOnce(t *testing.T) {
 	r := &onboardingRig{trustAfter: 5}
-	if trusted, err := r.wait(context.Background()); err != nil || !trusted {
-		t.Fatalf("wait = %v, %v", trusted, err)
+	{
+		trusted, err := r.wait(context.Background())
+		require.Falsef(t, err != nil || !trusted, "wait = %v, %v", trusted, err)
 	}
 	if r.prompts != 1 || r.pumps != 5 {
-		t.Fatalf("prompts=%d pumps=%d", r.prompts, r.pumps)
+		require.FailNowf(t, "test failure", "prompts=%d pumps=%d", r.prompts, r.pumps)
 	}
 }
 
@@ -166,38 +159,34 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	session := newActionSession(menuTestSettings())
 	c := &menuBarController{native: native, session: session}
 	c.ShowUnauthorized()
-	if len(native.menus) != 0 {
-		t.Fatal("ShowUnauthorized changed the menu before the status item started")
-	}
+	require.Len(t, native.menus, 0, "ShowUnauthorized changed the menu before the status item started")
 	noErr(t, c.Start())
 	c.ShowUnauthorized()
 	if len(native.menus) != 1 {
-		t.Fatalf("menus sent = %d, want 1", len(native.menus))
+		require.FailNowf(t, "test failure", "menus sent = %d, want 1", len(native.menus))
 	}
 	got := native.menus[0]
 	want := []struct {
 		tag      int
 		disabled bool
 	}{{menuTagUnauthorizedTitle, true}, {menuTagAuthorize, false}, {menuTagSeparatorUnauthorized, false}, {menuTagQuit, false}}
-	if len(got) != len(want) {
-		t.Fatalf("unauthorized menu has %d entries, want %d", len(got), len(want))
-	}
+	require.Lenf(t, got, len(want), "unauthorized menu has %d entries, want %d", len(got), len(want))
 	for i, w := range want {
 		if got[i].Tag != w.tag || got[i].Disabled != w.disabled {
-			t.Fatalf("entry %d = tag %d disabled %v, want tag %d disabled %v", i, got[i].Tag, got[i].Disabled, w.tag, w.disabled)
+			require.FailNowf(t, "test failure", "entry %d = tag %d disabled %v, want tag %d disabled %v", i, got[i].Tag, got[i].Disabled, w.tag, w.disabled)
 		}
 	}
 	if got[2].Kind != menuEntrySeparator {
-		t.Fatalf("entry 2 kind = %v, want a separator", got[2].Kind)
+		require.FailNowf(t, "test failure", "entry 2 kind = %v, want a separator", got[2].Kind)
 	}
 	// A reload while access is missing keeps the unauthorized menu.
 	c.Sync(menuTestSettings())
 	if len(native.menus) != 1 {
-		t.Fatalf("Sync replaced the unauthorized menu: %d menus", len(native.menus))
+		require.FailNowf(t, "test failure", "Sync replaced the unauthorized menu: %d menus", len(native.menus))
 	}
 	c.ShowAuthorized()
 	if !hasMenuTag(native.menus[len(native.menus)-1], menuTagIgnoreApp) || len(native.menus) != 2 {
-		t.Fatalf("ShowAuthorized did not send the main menu: %d menus", len(native.menus))
+		require.FailNowf(t, "test failure", "ShowAuthorized did not send the main menu: %d menus", len(native.menus))
 	}
 }
 
@@ -225,22 +214,21 @@ func TestMenuBarAuthorizeOpensSettingsWhileListening(t *testing.T) {
 	}
 	noErr(t, c.Start())
 	c.ShowUnauthorized()
-	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
-		t.Fatalf("Authorize = %v", err)
+	{
+		err := c.handle(menuBarClick{Tag: menuTagAuthorize})
+		require.NoErrorf(t, err, "Authorize = %v", err)
 	}
-	if opens != 1 {
-		t.Fatalf("opens = %d, want 1", opens)
-	}
+	require.Equalf(t, 1, opens, "opens = %d, want 1", opens)
 	openErr = errors.New("no System Settings")
-	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
-		t.Fatalf("Authorize with a failing open = %v, want nil", err)
+	{
+		err := c.handle(menuBarClick{Tag: menuTagAuthorize})
+		require.NoErrorf(t, err, "Authorize with a failing open = %v, want nil", err)
 	}
-	if opens != 2 || len(logged) != 1 || !strings.Contains(logged[0], "no System Settings") {
-		t.Fatalf("opens=%d logged=%q", opens, logged)
-	}
+	require.Falsef(t, opens != 2 || len(logged) != 1 || !strings.Contains(logged[0], "no System Settings"), "opens=%d logged=%q", opens, logged)
 	// Without a backend the item does nothing.
 	c.openAccessibility = nil
-	if err := c.handle(menuBarClick{Tag: menuTagAuthorize}); err != nil {
-		t.Fatalf("Authorize without a backend = %v", err)
+	{
+		err := c.handle(menuBarClick{Tag: menuTagAuthorize})
+		require.NoErrorf(t, err, "Authorize without a backend = %v", err)
 	}
 }

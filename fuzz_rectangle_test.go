@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Fuzz targets for the Rectangle import and the export that mirrors it. Rectangle
@@ -24,14 +26,10 @@ func rectangleSeeds(f *testing.F) []string {
 		`{"defaults":{"landscapeSnapAreas":{"string":"[1,{\"action\":15},4,{\"compound\":-2}]"},"footprintColor":{"string":"{\"red\":1,\"green\":0,\"blue\":0}"},"newWindowAction":{"string":"leftHalf"},"doubleClickTitleBar":{"int":3}}}`,
 	}
 	paths, err := filepath.Glob("testdata/rectangle_*.json")
-	if err != nil {
-		f.Fatal(err)
-	}
+	require.NoError(f, err)
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
-		if err != nil {
-			f.Fatal(err)
-		}
+		require.NoError(f, err)
 		seeds = append(seeds, string(data))
 	}
 	return seeds
@@ -58,16 +56,12 @@ func rectangleSameSet(field string, a, b any) bool {
 func checkRectangleExport(t *testing.T, settings SettingsSnapshot) {
 	t.Helper()
 	data, exportNotes, err := ExportRectangleConfig(settings)
-	if err != nil {
-		t.Fatalf("valid settings do not export: %v", err)
-	}
+	require.NoErrorf(t, err, "valid settings do not export: %v", err)
 	if len(data) > rectangleImportMaxBytes {
 		return
 	}
 	first, importNotes, err := ImportRectangleConfig(bytes.NewReader(data))
-	if err != nil {
-		t.Fatalf("export does not import: %v\n%s", err, data)
-	}
+	require.NoErrorf(t, err, "export does not import: %v\n%s", err, data)
 	// Fields a note reports as not carried over.
 	reported := map[string]bool{}
 	for _, note := range append(append([]ImportNote{}, exportNotes...), importNotes...) {
@@ -95,29 +89,20 @@ func checkRectangleExport(t *testing.T, settings SettingsSnapshot) {
 		if (field == "TodoToggleShortcut" || field == "TodoReflowShortcut") && value.IsNil() {
 			continue
 		}
-		t.Fatalf("export and import changed %s without a note: %#v became %#v\n%s",
-			field, value.Interface(), reflect.ValueOf(first).FieldByName(field).Interface(), data)
+		require.FailNowf(t, "test failure", "export and import changed %s without a note: %#v became %#v\n%s", field, value.Interface(), reflect.ValueOf(first).FieldByName(field).Interface(), data)
 	}
 	checkSettingsRoundTrip(t, first)
 
 	again, _, err := ExportRectangleConfig(first)
-	if err != nil {
-		t.Fatalf("imported settings do not export: %v", err)
-	}
+	require.NoErrorf(t, err, "imported settings do not export: %v", err)
 	second, _, err := ImportRectangleConfig(bytes.NewReader(again))
-	if err != nil {
-		t.Fatalf("second export does not import: %v\n%s", err, again)
-	}
+	require.NoErrorf(t, err, "second export does not import: %v\n%s", err, again)
 	third, _, err := ExportRectangleConfig(second)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	fourth, _, err := ImportRectangleConfig(bytes.NewReader(third))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if !reflect.DeepEqual(second, fourth) {
-		t.Fatalf("import is not stable: fields %v changed\n%s\n%s", rectangleSettingsDiff(second, fourth), again, third)
+		require.FailNowf(t, "test failure", "import is not stable: fields %v changed\n%s\n%s", rectangleSettingsDiff(second, fourth), again, third)
 	}
 }
 
@@ -125,9 +110,7 @@ func checkRectangleImport(t *testing.T, input []byte) {
 	t.Helper()
 	settings, notes, err := ImportRectangleConfig(bytes.NewReader(input))
 	if err != nil {
-		if !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil {
-			t.Fatalf("a rejected import returned settings or notes: %v", err)
-		}
+		require.Falsef(t, !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil, "a rejected import returned settings or notes: %v", err)
 		return
 	}
 	checkSettingsRoundTrip(t, settings)
@@ -163,12 +146,11 @@ func FuzzRectangleDefault(f *testing.F) {
 			return
 		}
 		quoted, err := json.Marshal(key)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		input := []byte(`{"bundleId":"com.knollsoft.Rectangle","defaults":{` + string(quoted) + ":" + value + `}}`)
-		if _, _, err := ImportRectangleConfig(bytes.NewReader(input)); err != nil {
-			t.Fatalf("one preference failed the whole import: %v\n%s", err, input)
+		{
+			_, _, err := ImportRectangleConfig(bytes.NewReader(input))
+			require.NoErrorf(t, err, "one preference failed the whole import: %v\n%s", err, input)
 		}
 		checkRectangleImport(t, input)
 	})
@@ -196,11 +178,10 @@ func FuzzRectangleShortcuts(f *testing.F) {
 			"defaults":  map[string]any{"allowAnyShortcut": map[string]bool{"bool": allowAny}},
 			"shortcuts": map[string]any{a: entry(aCode, aFlags), b: entry(bCode, bFlags), c: entry(cCode, cFlags)},
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, _, err := ImportRectangleConfig(bytes.NewReader(input)); err != nil {
-			t.Fatalf("shortcuts failed the whole import: %v\n%s", err, input)
+		require.NoError(t, err)
+		{
+			_, _, err := ImportRectangleConfig(bytes.NewReader(input))
+			require.NoErrorf(t, err, "shortcuts failed the whole import: %v\n%s", err, input)
 		}
 		checkRectangleImport(t, input)
 	})

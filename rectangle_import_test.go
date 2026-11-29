@@ -12,6 +12,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // updateRectangleGolden rewrites testdata/rectangle_config_basic.golden.json from
@@ -25,23 +28,17 @@ const rectangleBasicPath = "testdata/rectangle_config_basic.json"
 func mustReadFile(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return data
 }
 
 func importRectangleBasic(t *testing.T) (SettingsSnapshot, []ImportNote) {
 	t.Helper()
 	f, err := os.Open(rectangleBasicPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer f.Close()
 	settings, notes, err := ImportRectangleConfig(f)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return settings, notes
 }
 
@@ -53,9 +50,7 @@ func rectangleExport(shortcuts, defaults string) string {
 func importRectangleString(t *testing.T, input string) (SettingsSnapshot, []ImportNote) {
 	t.Helper()
 	settings, notes, err := ImportRectangleConfig(strings.NewReader(input))
-	if err != nil {
-		t.Fatalf("import failed: %v", err)
-	}
+	require.NoErrorf(t, err, "import failed: %v", err)
 	return settings, notes
 }
 
@@ -86,14 +81,13 @@ func sortRectangleNotes(notes []ImportNote) []ImportNote {
 func TestRectangleImportGolden(t *testing.T) {
 	settings, notes := importRectangleBasic(t)
 	encoded, err := EncodeSettings(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if *updateRectangleGolden {
 		noErr(t, os.WriteFile(rectangleGoldenPath, encoded, 0o644))
 	}
-	if want := mustReadFile(t, rectangleGoldenPath); !bytes.Equal(encoded, want) {
-		t.Fatalf("encoded settings differ from %s\n--- got ---\n%s", rectangleGoldenPath, encoded)
+	{
+		want := mustReadFile(t, rectangleGoldenPath)
+		require.Truef(t, bytes.Equal(encoded, want), "encoded settings differ from %s\n--- got ---\n%s", rectangleGoldenPath, encoded)
 	}
 
 	wantNotes := []ImportNote{
@@ -154,49 +148,30 @@ func TestRectangleImportGolden(t *testing.T) {
 		{importNoteWarning, "shortcuts.Control+Option+E", "shares one key combination with several actions; they are imported as one action cycle in this project's catalogue order"},
 		{importNoteWarning, "shortcuts.lastThird", "ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command"},
 	}
-	if got, want := sortRectangleNotes(notes), sortRectangleNotes(wantNotes); !reflect.DeepEqual(got, want) {
-		t.Fatalf("notes differ\ngot:  %#v\nwant: %#v", got, want)
+	{
+		got, want := sortRectangleNotes(notes), sortRectangleNotes(wantNotes)
+		require.Equalf(t, want, got, "notes differ\ngot:  %#v\nwant: %#v", got, want)
 	}
-	if !reflect.DeepEqual(notes, sortRectangleNotes(notes)) {
-		t.Fatal("notes are not in Kind, Key order")
-	}
+	require.Equal(t, sortRectangleNotes(notes), notes, "notes are not in Kind, Key order")
 }
 
 func TestRectangleImportGoldenValues(t *testing.T) {
 	settings, _ := importRectangleBasic(t)
-	if settings.SubsequentExecutionMode != SubsequentAcrossMonitor {
-		t.Fatalf("subsequentExecutionMode=%q", settings.SubsequentExecutionMode)
-	}
-	if !reflect.DeepEqual(settings.DisabledApps, []string{"com.example.app"}) {
-		t.Fatalf("disabledApps=%v", settings.DisabledApps)
-	}
-	if settings.SelectedCycleSizes != 3 {
-		t.Fatalf("selectedCycleSizes=%d", settings.SelectedCycleSizes)
-	}
-	if settings.CenteredDirectionalMove {
-		t.Fatal("centeredDirectionalMove int 2 must import as false")
-	}
-	if !settings.ApplyGapsToMaximize {
-		t.Fatal("applyGapsToMaximize int 0 must keep this project's default (true)")
-	}
-	if settings.ApplyGapsToMaximizeHeight {
-		t.Fatal("applyGapsToMaximizeHeight int 2 must import as false")
-	}
-	if settings.MinimumWindowWidth != 0.3 || settings.MinimumWindowHeight != 0.2 {
-		t.Fatalf("minimum window fractions %v %v", settings.MinimumWindowWidth, settings.MinimumWindowHeight)
-	}
-	if len(settings.Shortcuts) != 17 {
-		t.Fatalf("got %d shortcuts, want 17", len(settings.Shortcuts))
-	}
+	require.Equalf(t, SubsequentExecutionMode(SubsequentAcrossMonitor), settings.SubsequentExecutionMode, "subsequentExecutionMode=%q", settings.SubsequentExecutionMode)
+	require.Equalf(t, []string{"com.example.app"}, settings.DisabledApps, "disabledApps=%v", settings.DisabledApps)
+	require.Equalf(t, 3, settings.SelectedCycleSizes, "selectedCycleSizes=%d", settings.SelectedCycleSizes)
+	require.False(t, settings.CenteredDirectionalMove, "centeredDirectionalMove int 2 must import as false")
+	require.True(t, settings.ApplyGapsToMaximize, "applyGapsToMaximize int 0 must keep this project's default (true)")
+	require.False(t, settings.ApplyGapsToMaximizeHeight, "applyGapsToMaximizeHeight int 2 must import as false")
+	require.Falsef(t, settings.MinimumWindowWidth != 0.3 || settings.MinimumWindowHeight != 0.2, "minimum window fractions %v %v", settings.MinimumWindowWidth, settings.MinimumWindowHeight)
+	require.Lenf(t, settings.Shortcuts, 17, "got %d shortcuts, want 17", len(settings.Shortcuts))
 	var cycle Shortcut
 	for _, s := range settings.Shortcuts {
 		if s.Key == "E" {
 			cycle = s
 		}
 	}
-	if !reflect.DeepEqual(cycle.Actions, []string{"center-two-thirds", "first-two-thirds"}) || cycle.Action != "" {
-		t.Fatalf("shared chord = %+v", cycle)
-	}
+	require.Falsef(t, !reflect.DeepEqual(cycle.Actions, []string{"center-two-thirds", "first-two-thirds"}) || cycle.Action != "", "shared chord = %+v", cycle)
 }
 
 func TestRectangleImportErrorsReturnZeroResult(t *testing.T) {
@@ -216,12 +191,8 @@ func TestRectangleImportErrorsReturnZeroResult(t *testing.T) {
 	for name, input := range cases {
 		t.Run(name, func(t *testing.T) {
 			settings, notes, err := ImportRectangleConfig(strings.NewReader(input))
-			if err == nil {
-				t.Fatal("expected error")
-			}
-			if !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil {
-				t.Fatalf("error must return zero snapshot and nil notes, got %+v %v", settings, notes)
-			}
+			require.Error(t, err, "expected error")
+			require.Falsef(t, !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil, "error must return zero snapshot and nil notes, got %+v %v", settings, notes)
 		})
 	}
 }
@@ -229,28 +200,25 @@ func TestRectangleImportErrorsReturnZeroResult(t *testing.T) {
 func TestRectangleImportAcceptsExactlyOneMiB(t *testing.T) {
 	base := `{"bundleId":"com.knollsoft.Rectangle","shortcuts":{},"defaults":{}}`
 	padded := base + strings.Repeat(" ", rectangleImportMaxBytes-len(base))
-	if len(padded) != rectangleImportMaxBytes {
-		t.Fatalf("fixture is %d bytes", len(padded))
-	}
-	if _, _, err := ImportRectangleConfig(strings.NewReader(padded)); err != nil {
-		t.Fatalf("1 MiB input rejected: %v", err)
+	require.Lenf(t, padded, rectangleImportMaxBytes, "fixture is %d bytes", len(padded))
+	{
+		_, _, err := ImportRectangleConfig(strings.NewReader(padded))
+		require.NoErrorf(t, err, "1 MiB input rejected: %v", err)
 	}
 }
 
 func TestRectangleImportWarnsOnOtherBundleAndMissingShortcuts(t *testing.T) {
 	settings, notes, err := ImportRectangleConfig(strings.NewReader(`{"bundleId":"com.example.Other","shortcuts":{},"defaults":{}}`))
-	if err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	{
+		_, ok := findRectangleNote(notes, importNoteWarning, "bundleId")
+		require.Truef(t, ok, "missing bundleId warning: %+v", notes)
 	}
-	if _, ok := findRectangleNote(notes, importNoteWarning, "bundleId"); !ok {
-		t.Fatalf("missing bundleId warning: %+v", notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteWarning, "shortcuts")
+		require.Truef(t, ok, "missing no-shortcuts warning: %+v", notes)
 	}
-	if _, ok := findRectangleNote(notes, importNoteWarning, "shortcuts"); !ok {
-		t.Fatalf("missing no-shortcuts warning: %+v", notes)
-	}
-	if !reflect.DeepEqual(settings.Shortcuts, DefaultSettings().Shortcuts) {
-		t.Fatalf("project default shortcuts must apply, got %+v", settings.Shortcuts)
-	}
+	require.Equalf(t, DefaultSettings().Shortcuts, settings.Shortcuts, "project default shortcuts must apply, got %+v", settings.Shortcuts)
 }
 
 func TestRectangleImportModifierFlags(t *testing.T) {
@@ -273,16 +241,12 @@ func TestRectangleImportModifierFlags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			input := rectangleExport(fmt.Sprintf(`"leftHalf":{"keyCode":123,"modifierFlags":%d}`, tc.flags), "")
 			settings, notes := importRectangleString(t, input)
-			if len(settings.Shortcuts) != 1 || !reflect.DeepEqual(settings.Shortcuts[0].Modifiers, tc.want) {
-				t.Fatalf("shortcuts=%+v", settings.Shortcuts)
-			}
+			require.Falsef(t, len(settings.Shortcuts) != 1 || !reflect.DeepEqual(settings.Shortcuts[0].Modifiers, tc.want), "shortcuts=%+v", settings.Shortcuts)
 			if settings.Shortcuts[0].Key != "Left" || settings.Shortcuts[0].Action != "left-half" {
-				t.Fatalf("shortcut=%+v", settings.Shortcuts[0])
+				require.FailNowf(t, "test failure", "shortcut=%+v", settings.Shortcuts[0])
 			}
 			_, warned := findRectangleNote(notes, importNoteWarning, "shortcuts.leftHalf")
-			if warned != tc.warn {
-				t.Fatalf("warning=%v notes=%+v", warned, notes)
-			}
+			require.Equalf(t, tc.warn, warned, "warning=%v notes=%+v", warned, notes)
 		})
 	}
 }
@@ -303,12 +267,11 @@ func TestRectangleImportSkipsUnusableShortcuts(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport(tc.shortcut, ""))
-			if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.leftHalf"); !ok {
-				t.Fatalf("expected skipped note, got %+v", notes)
+			{
+				_, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.leftHalf")
+				require.Truef(t, ok, "expected skipped note, got %+v", notes)
 			}
-			if !reflect.DeepEqual(settings.Shortcuts, DefaultSettings().Shortcuts) {
-				t.Fatalf("skipped shortcut must not appear: %+v", settings.Shortcuts)
-			}
+			require.Equalf(t, DefaultSettings().Shortcuts, settings.Shortcuts, "skipped shortcut must not appear: %+v", settings.Shortcuts)
 		})
 	}
 }
@@ -316,37 +279,32 @@ func TestRectangleImportSkipsUnusableShortcuts(t *testing.T) {
 func TestRectangleImportUnboundAndUnsupportedShortcuts(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport(
 		`"almostMaximize":{"keyCode":-1,"modifierFlags":0},"noSuchUpstreamAction":{"keyCode":-1,"modifierFlags":786432}`, ""))
-	if _, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.noSuchUpstreamAction"); !ok {
-		t.Fatalf("unmatched action must be unsupported: %+v", notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts.noSuchUpstreamAction")
+		require.Truef(t, ok, "unmatched action must be unsupported: %+v", notes)
 	}
 	for _, note := range notes {
-		if strings.HasPrefix(note.Key, "shortcuts.almostMaximize") {
-			t.Fatalf("unbound action must add no note, got %+v", notes)
-		}
+		require.Falsef(t, strings.HasPrefix(note.Key, "shortcuts.almostMaximize"), "unbound action must add no note, got %+v", notes)
 	}
-	if _, ok := findRectangleNote(notes, importNoteWarning, "shortcuts"); !ok {
-		t.Fatalf("expected no-shortcuts warning: %+v", notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteWarning, "shortcuts")
+		require.Truef(t, ok, "expected no-shortcuts warning: %+v", notes)
 	}
-	if !reflect.DeepEqual(settings.Shortcuts, DefaultSettings().Shortcuts) {
-		t.Fatal("no surviving shortcut must keep project defaults")
-	}
+	require.Equal(t, DefaultSettings().Shortcuts, settings.Shortcuts, "no surviving shortcut must keep project defaults")
 }
 
 func TestRectangleImportRestoreIsAccepted(t *testing.T) {
 	settings, _ := importRectangleString(t, rectangleExport(`"restore":{"keyCode":51,"modifierFlags":786432}`, ""))
-	if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "restore" {
-		t.Fatalf("restore not imported: %+v", settings.Shortcuts)
-	}
+	require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "restore", "restore not imported: %+v", settings.Shortcuts)
 }
 
 func TestRectangleImportSharedChordDropsMultiWindowAction(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport(
 		`"leftHalf":{"keyCode":123,"modifierFlags":786432},"tileActiveApp":{"keyCode":123,"modifierFlags":786432}`, ""))
-	if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half" || len(settings.Shortcuts[0].Actions) != 0 {
-		t.Fatalf("shortcuts=%+v", settings.Shortcuts)
-	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.tileActiveApp"); !ok {
-		t.Fatalf("expected skipped multi-window note: %+v", notes)
+	require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half" || len(settings.Shortcuts[0].Actions) != 0, "shortcuts=%+v", settings.Shortcuts)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.tileActiveApp")
+		require.Truef(t, ok, "expected skipped multi-window note: %+v", notes)
 	}
 }
 
@@ -367,18 +325,14 @@ func TestRectangleImportCapsShortcutsAtValidatorLimit(t *testing.T) {
 		entries = append(entries, fmt.Sprintf(`%q:{"keyCode":%d,"modifierFlags":786432}`, rectangleUpstreamName(def.Name), codes[len(entries)]))
 	}
 	settings, notes := importRectangleString(t, rectangleExport(strings.Join(entries, ","), ""))
-	if len(settings.Shortcuts) != rectangleMaxShortcuts {
-		t.Fatalf("got %d shortcuts", len(settings.Shortcuts))
-	}
+	require.Lenf(t, settings.Shortcuts, rectangleMaxShortcuts, "got %d shortcuts", len(settings.Shortcuts))
 	skipped := 0
 	for _, note := range notes {
 		if note.Kind == importNoteSkipped && strings.Contains(note.Message, "at most 32") {
 			skipped++
 		}
 	}
-	if skipped != 1 {
-		t.Fatalf("expected one overflow note, got %+v", notes)
-	}
+	require.Equalf(t, 1, skipped, "expected one overflow note, got %+v", notes)
 }
 
 func TestRectangleImportSubsequentExecutionModes(t *testing.T) {
@@ -393,32 +347,26 @@ func TestRectangleImportSubsequentExecutionModes(t *testing.T) {
 	}
 	for n, mode := range want {
 		settings, notes := importRectangleString(t, rectangleExport("", fmt.Sprintf(`"subsequentExecutionMode":{"int":%d}`, n)))
-		if settings.SubsequentExecutionMode != mode {
-			t.Fatalf("int %d imported as %q, want %q", n, settings.SubsequentExecutionMode, mode)
-		}
-		if _, ok := findRectangleNote(notes, importNoteImported, "defaults.subsequentExecutionMode"); !ok {
-			t.Fatalf("int %d: missing imported note: %+v", n, notes)
+		require.Equalf(t, mode, settings.SubsequentExecutionMode, "int %d imported as %q, want %q", n, settings.SubsequentExecutionMode, mode)
+		{
+			_, ok := findRectangleNote(notes, importNoteImported, "defaults.subsequentExecutionMode")
+			require.Truef(t, ok, "int %d: missing imported note: %+v", n, notes)
 		}
 	}
 
 	settings, notes := importRectangleString(t, rectangleExport("", `"subsequentExecutionMode":{"int":7}`))
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.subsequentExecutionMode"); !ok {
-		t.Fatalf("unknown mode must be skipped: %+v", notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.subsequentExecutionMode")
+		require.Truef(t, ok, "unknown mode must be skipped: %+v", notes)
 	}
-	if settings.SubsequentExecutionMode != SubsequentNone {
-		t.Fatalf("skipped mode must keep project default, got %q", settings.SubsequentExecutionMode)
-	}
+	require.Equalf(t, SubsequentExecutionMode(SubsequentNone), settings.SubsequentExecutionMode, "skipped mode must keep project default, got %q", settings.SubsequentExecutionMode)
 }
 
 func TestRectangleImportAbsentSubsequentModeUsesUpstreamDefault(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport("", ""))
-	if settings.SubsequentExecutionMode != SubsequentResize {
-		t.Fatalf("absent mode imported as %q, want resize", settings.SubsequentExecutionMode)
-	}
+	require.Equalf(t, SubsequentExecutionMode(SubsequentResize), settings.SubsequentExecutionMode, "absent mode imported as %q, want resize", settings.SubsequentExecutionMode)
 	note, ok := findRectangleNote(notes, importNoteWarning, "defaults.subsequentExecutionMode")
-	if !ok || !strings.Contains(note.Message, "resize") {
-		t.Fatalf("expected resize warning, got %+v", notes)
-	}
+	require.Falsef(t, !ok || !strings.Contains(note.Message, "resize"), "expected resize warning, got %+v", notes)
 }
 
 func TestRectangleImportSelectedCycleSizesRequiresChangedFlag(t *testing.T) {
@@ -439,12 +387,11 @@ func TestRectangleImportSelectedCycleSizesRequiresChangedFlag(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport("", tc.defaults))
-			if settings.SelectedCycleSizes != tc.want {
-				t.Fatalf("selectedCycleSizes=%d, want %d", settings.SelectedCycleSizes, tc.want)
-			}
+			require.Equalf(t, tc.want, settings.SelectedCycleSizes, "selectedCycleSizes=%d, want %d", settings.SelectedCycleSizes, tc.want)
 			if tc.note != "" {
-				if _, ok := findRectangleNote(notes, tc.kind, tc.note); !ok {
-					t.Fatalf("expected %s note for %s: %+v", tc.kind, tc.note, notes)
+				{
+					_, ok := findRectangleNote(notes, tc.kind, tc.note)
+					require.Truef(t, ok, "expected %s note for %s: %+v", tc.kind, tc.note, notes)
 				}
 			}
 		})
@@ -471,17 +418,14 @@ func TestRectangleImportDisabledApps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport("", tc.value))
 			if tc.skipped {
-				if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.disabledApps"); !ok {
-					t.Fatalf("expected skipped note: %+v", notes)
+				{
+					_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.disabledApps")
+					require.Truef(t, ok, "expected skipped note: %+v", notes)
 				}
-				if len(settings.DisabledApps) != 0 {
-					t.Fatalf("skipped disabledApps must keep default, got %v", settings.DisabledApps)
-				}
+				require.Lenf(t, settings.DisabledApps, 0, "skipped disabledApps must keep default, got %v", settings.DisabledApps)
 				return
 			}
-			if !reflect.DeepEqual(settings.DisabledApps, tc.want) {
-				t.Fatalf("disabledApps=%#v, want %#v", settings.DisabledApps, tc.want)
-			}
+			require.Equalf(t, tc.want, settings.DisabledApps, "disabledApps=%#v, want %#v", settings.DisabledApps, tc.want)
 		})
 	}
 }
@@ -498,72 +442,50 @@ func TestRectangleImportSkipsInvalidValuesAndKeepsTheRest(t *testing.T) {
 		"minimumWindowWidth":{"float":0.4},
 		"minimumWindowHeight":{"double":"x"}`))
 	for _, key := range []string{"screensOrderedByX", "cornerCycleExpansionAxis", "skipGapTopEdge", "centerHalfCycles", "sizeOffset", "specifiedWidth", "minimumWindowHeight"} {
-		if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key); !ok {
-			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
+		{
+			_, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key)
+			require.Truef(t, ok, "%s: expected skipped note, got %+v", key, notes)
 		}
 	}
-	if settings.GapSize != 10 {
-		t.Fatalf("valid gapSize must still import, got %v", settings.GapSize)
-	}
-	if settings.ScreensOrderedByX != DefaultSettings().ScreensOrderedByX {
-		t.Fatal("rejected screensOrderedByX must keep default")
-	}
-	if settings.MinimumWindowWidth != 0.4 {
-		t.Fatalf("double with float fallback must import, got %v", settings.MinimumWindowWidth)
-	}
-	if settings.MinimumWindowHeight != DefaultSettings().MinimumWindowHeight {
-		t.Fatal("malformed double must keep default")
-	}
+	require.Equalf(t, float64(10), settings.GapSize, "valid gapSize must still import, got %v", settings.GapSize)
+	require.True(t, (settings.ScreensOrderedByX) == (DefaultSettings().ScreensOrderedByX), "rejected screensOrderedByX must keep default")
+	require.Equalf(t, float64(0.4), settings.MinimumWindowWidth, "double with float fallback must import, got %v", settings.MinimumWindowWidth)
+	require.True(t, (settings.MinimumWindowHeight) == (DefaultSettings().MinimumWindowHeight), "malformed double must keep default")
 }
 
 func TestRectangleImportAlternateDefaultShortcutsIsUnsupported(t *testing.T) {
 	_, notes := importRectangleString(t, rectangleExport("", `"alternateDefaultShortcuts":{"bool":true}`))
-	if _, ok := findRectangleNote(notes, importNoteUnsupported, "defaults.alternateDefaultShortcuts"); !ok {
-		t.Fatalf("alternateDefaultShortcuts must be unsupported: %+v", notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteUnsupported, "defaults.alternateDefaultShortcuts")
+		require.Truef(t, ok, "alternateDefaultShortcuts must be unsupported: %+v", notes)
 	}
 }
 
 func TestRectangleImportDeterministic(t *testing.T) {
 	first, firstNotes := importRectangleBasic(t)
 	second, secondNotes := importRectangleBasic(t)
-	if !reflect.DeepEqual(first, second) || !reflect.DeepEqual(firstNotes, secondNotes) {
-		t.Fatal("repeated import differs")
-	}
+	require.False(t, !reflect.DeepEqual(first, second) || !reflect.DeepEqual(firstNotes, secondNotes), "repeated import differs")
 
 	// Re-marshalling a map sorts every object's keys, which reorders the input.
 	var generic map[string]any
 	noErr(t, json.Unmarshal(mustReadFile(t, rectangleBasicPath), &generic))
 	reordered, err := json.Marshal(generic)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Equal(reordered, mustReadFile(t, rectangleBasicPath)) {
-		t.Fatal("reordered input must differ from the fixture bytes")
-	}
+	require.NoError(t, err)
+	require.False(t, bytes.Equal(reordered, mustReadFile(t, rectangleBasicPath)), "reordered input must differ from the fixture bytes")
 	third, thirdNotes, err := ImportRectangleConfig(bytes.NewReader(reordered))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	encodedFirst, _ := EncodeSettings(first)
 	encodedThird, _ := EncodeSettings(third)
-	if !bytes.Equal(encodedFirst, encodedThird) || !reflect.DeepEqual(firstNotes, thirdNotes) {
-		t.Fatal("key order changed the output")
-	}
+	require.False(t, !bytes.Equal(encodedFirst, encodedThird) || !reflect.DeepEqual(firstNotes, thirdNotes), "key order changed the output")
 }
 
 func TestRectangleImportRoundTrip(t *testing.T) {
 	settings, _ := importRectangleBasic(t)
 	encoded, err := EncodeSettings(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	decoded, err := DecodeSettings(bytes.NewReader(encoded))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(settings, decoded) {
-		t.Fatalf("round trip changed settings\n%+v\n%+v", settings, decoded)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, decoded, settings, "round trip changed settings\n%+v\n%+v", settings, decoded)
 }
 
 func TestRectangleKeyNamesAreUnique(t *testing.T) {
@@ -571,12 +493,8 @@ func TestRectangleKeyNamesAreUnique(t *testing.T) {
 	for _, code := range carbonKeys {
 		codes[code] = true
 	}
-	if len(codes) != len(carbonKeys) {
-		t.Fatal("carbonKeys has two names for one keycode; the reverse lookup would be ambiguous")
-	}
-	if len(carbonKeyNames) != len(carbonKeys) {
-		t.Fatalf("reverse map has %d entries, want %d", len(carbonKeyNames), len(carbonKeys))
-	}
+	require.Len(t, codes, len(carbonKeys), "carbonKeys has two names for one keycode; the reverse lookup would be ambiguous")
+	require.Lenf(t, carbonKeyNames, len(carbonKeys), "reverse map has %d entries, want %d", len(carbonKeyNames), len(carbonKeys))
 }
 
 func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
@@ -638,9 +556,7 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 	rows := map[string][3]string{}
 	for _, line := range lines[1:] {
 		fields := strings.Split(line, "\t")
-		if len(fields) < 4 {
-			t.Fatalf("short inventory row: %q", line)
-		}
+		require.Falsef(t, len(fields) < 4, "short inventory row: %q", line)
 		rows[fields[0]] = [3]string{fields[1], fields[2], fields[3]}
 	}
 
@@ -650,35 +566,31 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		_, notImported := rectangleNotImportedKeys[key]
 		switch status {
 		case "supported", "partial":
-			if importable == notImported {
-				t.Errorf("%s (%s) must be in exactly one static table", key, status)
-			}
+			assert.NotEqualf(t, notImported, importable, "%s (%s) must be in exactly one static table", key, status)
 			if importable && rectangleImportableKeys[key] != expectedKindFor(key, typ) {
-				t.Errorf("%s has type %s but the importer converts it as kind %d", key, typ, rectangleImportableKeys[key])
+				assert.Failf(t, "test failure", "%s has type %s but the importer converts it as kind %d", key, typ, rectangleImportableKeys[key])
 			}
 		default:
-			if importable || notImported {
-				t.Errorf("%s is %s and must not be imported", key, status)
-			}
+			assert.Falsef(t, importable || notImported, "%s is %s and must not be imported", key, status)
 		}
 	}
 	for key := range rectangleImportableKeys {
-		if _, ok := rows[key]; !ok {
-			t.Errorf("importable key %s is not in the inventory", key)
+		{
+			_, ok := rows[key]
+			assert.Truef(t, ok, "importable key %s is not in the inventory", key)
 		}
 	}
 	for key := range rectangleNotImportedKeys {
-		if _, ok := rows[key]; !ok {
-			t.Errorf("not-imported key %s is not in the inventory", key)
+		{
+			_, ok := rows[key]
+			assert.Truef(t, ok, "not-imported key %s is not in the inventory", key)
 		}
 	}
 }
 
 func TestImportRectangleConfigCommandParsing(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{importRectangleConfigCommand, "/tmp/RectangleConfig.json"})
-	if err != nil || help || cmd != importRectangleConfigCommand || path != "/tmp/RectangleConfig.json" {
-		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
-	}
+	require.Falsef(t, err != nil || help || cmd != importRectangleConfigCommand || path != "/tmp/RectangleConfig.json", "got %q %q %v %v", cmd, path, help, err)
 	for _, args := range [][]string{
 		{importRectangleConfigCommand},
 		{importRectangleConfigCommand, ""},
@@ -686,15 +598,15 @@ func TestImportRectangleConfigCommandParsing(t *testing.T) {
 		{importRectangleConfigCommand, "a.json", "b.json"},
 		{importRectangleConfigCommand, "--stdin"},
 	} {
-		if _, _, _, err := parseCommand(args); err == nil {
-			t.Fatalf("expected %v to be rejected", args)
+		{
+			_, _, _, err := parseCommand(args)
+			require.Errorf(t, err, "expected %v to be rejected", args)
 		}
 	}
-	if IsAction(importRectangleConfigCommand) {
-		t.Fatal("import command must not be an action name")
-	}
-	if _, ok := LookupAction(importRectangleConfigCommand); ok {
-		t.Fatal("import command must not resolve as an action")
+	require.False(t, IsAction(importRectangleConfigCommand), "import command must not be an action name")
+	{
+		_, ok := LookupAction(importRectangleConfigCommand)
+		require.False(t, ok, "import command must not resolve as an action")
 	}
 }
 
@@ -720,30 +632,27 @@ func TestExistingCommandsParseUnchanged(t *testing.T) {
 	for _, tc := range cases {
 		cmd, path, help, err := parseCommand(tc.args)
 		if tc.wantError {
-			if err == nil {
-				t.Fatalf("%v: expected error", tc.args)
-			}
+			require.Errorf(t, err, "%v: expected error", tc.args)
 			continue
 		}
-		if err != nil || help != tc.help || cmd != tc.cmd || path != tc.path {
-			t.Fatalf("%v: got %q %q %v %v", tc.args, cmd, path, help, err)
-		}
+		require.Falsef(t, err != nil || help != tc.help || cmd != tc.cmd || path != tc.path, "%v: got %q %q %v %v", tc.args, cmd, path, help, err)
 	}
 }
 
 func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		t.Fatalf("import must not run action %q", action)
+		require.FailNowf(t, "test failure", "import must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
-		t.Fatal("import must not start the listener")
+		require.FailNow(t, "import must not start the listener")
 		return nil
 	}
 	noErr(t, execute([]string{importRectangleConfigCommand, rectangleBasicPath}, &out, &errOut, noAction, noListen))
-	if want := mustReadFile(t, rectangleGoldenPath); !bytes.Equal(out.Bytes(), want) {
-		t.Fatal("stdout differs from the golden document")
+	{
+		want := mustReadFile(t, rectangleGoldenPath)
+		require.True(t, bytes.Equal(out.Bytes(), want), "stdout differs from the golden document")
 	}
 	lines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
 	for _, want := range []string{
@@ -752,12 +661,13 @@ func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 		"warning: shortcuts.lastThird: ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command",
 	} {
 		if !contains(lines, want) {
-			t.Fatalf("stderr missing %q in:\n%s", want, errOut.String())
+			require.FailNowf(t, "test failure", "stderr missing %q in:\n%s", want, errOut.String())
 		}
 	}
 
-	if err := execute([]string{importRectangleConfigCommand, t.TempDir() + "/missing.json"}, io.Discard, io.Discard, noAction, noListen); err == nil {
-		t.Fatal("missing file must fail")
+	{
+		err := execute([]string{importRectangleConfigCommand, t.TempDir() + "/missing.json"}, io.Discard, io.Discard, noAction, noListen)
+		require.Error(t, err, "missing file must fail")
 	}
 }
 
@@ -788,18 +698,14 @@ func TestRectangleImportNewWindowAction(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport("", `"newWindowAction":`+tc.value))
-			if settings.NewWindowAction != tc.want {
-				t.Fatalf("NewWindowAction = %q; want %q", settings.NewWindowAction, tc.want)
-			}
+			require.Equalf(t, tc.want, settings.NewWindowAction, "NewWindowAction = %q; want %q", settings.NewWindowAction, tc.want)
 			skipped := false
 			for _, note := range notes {
 				if note.Key == "defaults.newWindowAction" && note.Kind == importNoteSkipped {
 					skipped = true
 				}
 			}
-			if skipped != tc.skipped {
-				t.Fatalf("skipped note = %v; want %v (notes %+v)", skipped, tc.skipped, notes)
-			}
+			require.Equalf(t, tc.skipped, skipped, "skipped note = %v; want %v (notes %+v)", skipped, tc.skipped, notes)
 		})
 	}
 }
@@ -808,16 +714,10 @@ func TestRectangleExportNewWindowActionRoundTrip(t *testing.T) {
 	s := DefaultSettings()
 	s.NewWindowAction = "right-half"
 	data, _, err := ExportRectangleConfig(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `"newWindowAction": {`) || !strings.Contains(string(data), `"string": "right-half"`) {
-		t.Fatalf("export lacks the CLI name: %s", data)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, !strings.Contains(string(data), `"newWindowAction": {`) || !strings.Contains(string(data), `"string": "right-half"`), "export lacks the CLI name: %s", data)
 	back, _, err := ImportRectangleConfig(strings.NewReader(string(data)))
-	if err != nil || back.NewWindowAction != "right-half" {
-		t.Fatalf("round trip = %q, err %v; want right-half", back.NewWindowAction, err)
-	}
+	require.Falsef(t, err != nil || back.NewWindowAction != "right-half", "round trip = %q, err %v; want right-half", back.NewWindowAction, err)
 }
 
 func TestRectangleImportSnapping(t *testing.T) {
@@ -831,22 +731,17 @@ func TestRectangleImportSnapping(t *testing.T) {
 		"snapModifiers":{"int":393216},
 		"unsnapRestore":{"int":2},
 		"ignoreDragSnapToo":{"int":2}`))
-	if settings.WindowSnapping || settings.SnapEdgeMarginTop != 10 || settings.SnapBeforeReachingEdges != 2 ||
+	require.Falsef(t, settings.WindowSnapping || settings.SnapEdgeMarginTop != 10 || settings.SnapBeforeReachingEdges != 2 ||
 		settings.IgnoredSnapAreas != 5 || !settings.SixthsSnapArea || settings.SnapModifiers != 393216 ||
-		settings.UnsnapRestore || settings.IgnoreDragSnapToo {
-		t.Fatalf("snapping values not imported: %+v", settings)
-	}
-	if settings.UnsnapRestoreFromSizeChange != defaults.UnsnapRestoreFromSizeChange || settings.SnapEdgeMarginLeft != defaults.SnapEdgeMarginLeft {
-		t.Fatal("keys absent from the export must keep this project's defaults")
-	}
+		settings.UnsnapRestore || settings.IgnoreDragSnapToo, "snapping values not imported: %+v", settings)
+	require.False(t, settings.UnsnapRestoreFromSizeChange != defaults.UnsnapRestoreFromSizeChange || settings.SnapEdgeMarginLeft != defaults.SnapEdgeMarginLeft, "keys absent from the export must keep this project's defaults")
 
 	// An unset optional bool keeps this project's effective default without a note.
 	settings, notes := importRectangleString(t, rectangleExport("", `"windowSnapping":{"int":0},"unsnapRestore":{"int":0}`))
-	if !settings.WindowSnapping || !settings.UnsnapRestore {
-		t.Fatalf("unset optional bools must keep the default on: %+v", settings)
-	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.windowSnapping"); ok {
-		t.Fatalf("unset optional bool should not be skipped: %+v", notes)
+	require.Falsef(t, !settings.WindowSnapping || !settings.UnsnapRestore, "unset optional bools must keep the default on: %+v", settings)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.windowSnapping")
+		require.Falsef(t, ok, "unset optional bool should not be skipped: %+v", notes)
 	}
 
 	// Values outside the settings rules are skipped and keep the default.
@@ -856,13 +751,12 @@ func TestRectangleImportSnapping(t *testing.T) {
 		"cornerSnapAreaSize":{"float":-1},
 		"shortEdgeSnapAreaSize":{"int":145}`))
 	for _, key := range []string{"ignoredSnapAreas", "snapModifiers", "cornerSnapAreaSize", "shortEdgeSnapAreaSize"} {
-		if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key); !ok {
-			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
+		{
+			_, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key)
+			require.Truef(t, ok, "%s: expected skipped note, got %+v", key, notes)
 		}
 	}
-	if settings.IgnoredSnapAreas != 0 || settings.SnapModifiers != 0 || settings.CornerSnapAreaSize != defaults.CornerSnapAreaSize || settings.ShortEdgeSnapAreaSize != defaults.ShortEdgeSnapAreaSize {
-		t.Fatalf("rejected snapping values must keep defaults: %+v", settings)
-	}
+	require.Falsef(t, settings.IgnoredSnapAreas != 0 || settings.SnapModifiers != 0 || settings.CornerSnapAreaSize != defaults.CornerSnapAreaSize || settings.ShortEdgeSnapAreaSize != defaults.ShortEdgeSnapAreaSize, "rejected snapping values must keep defaults: %+v", settings)
 }
 
 func TestRectangleImportFootprint(t *testing.T) {
@@ -870,23 +764,21 @@ func TestRectangleImportFootprint(t *testing.T) {
 		"footprintAlpha":{"double":0.5},
 		"footprintBorderWidth":{"float":0},
 		"footprintColor":{"string":"{\"red\":1,\"green\":0.5,\"blue\":0}"}`))
-	if settings.FootprintAlpha == nil || *settings.FootprintAlpha != 0.5 || settings.FootprintBorderWidth == nil || *settings.FootprintBorderWidth != 0 ||
-		settings.FootprintColor == nil || *settings.FootprintColor != (footprintColor{Red: 1, Green: 0.5, Blue: 0, Alpha: 1}) {
-		t.Fatalf("footprint values not imported: %+v", settings)
-	}
+	require.Falsef(t, settings.FootprintAlpha == nil || *settings.FootprintAlpha != 0.5 || settings.FootprintBorderWidth == nil || *settings.FootprintBorderWidth != 0 ||
+		settings.FootprintColor == nil || *settings.FootprintColor != (footprintColor{Red: 1, Green: 0.5, Blue: 0, Alpha: 1}), "footprint values not imported: %+v", settings)
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor"} {
-		if _, ok := findRectangleNote(notes, importNoteImported, "defaults."+key); !ok {
-			t.Fatalf("%s: expected an imported note, got %+v", key, notes)
+		{
+			_, ok := findRectangleNote(notes, importNoteImported, "defaults."+key)
+			require.Truef(t, ok, "%s: expected an imported note, got %+v", key, notes)
 		}
 	}
 
 	// An unset color keeps black, without a note, and absent keys keep their defaults.
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":null}`))
-	if settings.FootprintColor != nil || settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil {
-		t.Fatalf("unset footprint color must keep black and the defaults: %+v", settings)
-	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); ok {
-		t.Fatalf("unset footprint color should not be skipped: %+v", notes)
+	require.Falsef(t, settings.FootprintColor != nil || settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil, "unset footprint color must keep black and the defaults: %+v", settings)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor")
+		require.Falsef(t, ok, "unset footprint color should not be skipped: %+v", notes)
 	}
 
 	// Values outside the settings rules are skipped and keep the default.
@@ -895,27 +787,26 @@ func TestRectangleImportFootprint(t *testing.T) {
 		"footprintBorderWidth":{"float":-1},
 		"footprintColor":{"string":"{\"red\":2,\"green\":0,\"blue\":0}"}`))
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor"} {
-		if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key); !ok {
-			t.Fatalf("%s: expected skipped note, got %+v", key, notes)
+		{
+			_, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+key)
+			require.Truef(t, ok, "%s: expected skipped note, got %+v", key, notes)
 		}
 	}
-	if settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil || settings.FootprintColor != nil {
-		t.Fatalf("rejected footprint values must keep defaults: %+v", settings)
-	}
+	require.Falsef(t, settings.FootprintAlpha != nil || settings.FootprintBorderWidth != nil || settings.FootprintColor != nil, "rejected footprint values must keep defaults: %+v", settings)
 
 	// CodableColor's alpha is optional and is 1 when absent. A color without
 	// red, green or blue, or one that is not JSON, is skipped.
 	settings, _ = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"{\"red\":0.3,\"green\":0.3,\"blue\":0.3}"}`))
-	if settings.FootprintColor == nil || settings.FootprintColor.Alpha != 1 {
-		t.Fatalf("absent alpha must import as 1: %+v", settings.FootprintColor)
-	}
+	require.Falsef(t, settings.FootprintColor == nil || settings.FootprintColor.Alpha != 1, "absent alpha must import as 1: %+v", settings.FootprintColor)
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"{\"red\":0.3,\"green\":0.3}"}`))
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
-		t.Fatalf("a color without blue must be skipped: %+v %+v", settings.FootprintColor, notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor")
+		require.Falsef(t, !ok || settings.FootprintColor != nil, "a color without blue must be skipped: %+v %+v", settings.FootprintColor, notes)
 	}
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintColor":{"string":"not json"}`))
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor"); !ok || settings.FootprintColor != nil {
-		t.Fatalf("a color that is not JSON must be skipped: %+v %+v", settings.FootprintColor, notes)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintColor")
+		require.Falsef(t, !ok || settings.FootprintColor != nil, "a color that is not JSON must be skipped: %+v %+v", settings.FootprintColor, notes)
 	}
 }
 
@@ -928,31 +819,28 @@ func TestRectangleImportBlurKeys(t *testing.T) {
 		"footprintFade":{"int":2},
 		"footprintBlur":{"bool":true},
 		"blurAppearance":{"int":2}`))
-	if settings.FootprintFade || !settings.FootprintBlur || settings.BlurAppearance != blurAppearanceDark {
-		t.Fatalf("blur keys not imported: fade %v blur %v appearance %v", settings.FootprintFade, settings.FootprintBlur, settings.BlurAppearance)
-	}
+	require.Falsef(t, settings.FootprintFade || !settings.FootprintBlur || settings.BlurAppearance != blurAppearanceDark, "blur keys not imported: fade %v blur %v appearance %v", settings.FootprintFade, settings.FootprintBlur, settings.BlurAppearance)
 	for _, key := range []string{"footprintFade", "footprintBlur", "blurAppearance"} {
-		if _, ok := findRectangleNote(notes, importNoteImported, "defaults."+key); !ok {
-			t.Fatalf("%s: expected an imported note, got %+v", key, notes)
+		{
+			_, ok := findRectangleNote(notes, importNoteImported, "defaults."+key)
+			require.Truef(t, ok, "%s: expected an imported note, got %+v", key, notes)
 		}
 	}
 
 	// Unset footprintFade keeps the default, on, without a note.
 	settings, notes = importRectangleString(t, rectangleExport("", `"footprintFade":{"int":0}`))
-	if !settings.FootprintFade || settings.FootprintFade != defaults.FootprintFade {
-		t.Fatalf("unset footprintFade must keep on: %+v", settings)
-	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintFade"); ok {
-		t.Fatalf("unset footprintFade should not be skipped: %+v", notes)
+	require.Falsef(t, !settings.FootprintFade || settings.FootprintFade != defaults.FootprintFade, "unset footprintFade must keep on: %+v", settings)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.footprintFade")
+		require.Falsef(t, ok, "unset footprintFade should not be skipped: %+v", notes)
 	}
 
 	// An unknown blurAppearance is skipped and the default, system, applies.
 	settings, notes = importRectangleString(t, rectangleExport("", `"blurAppearance":{"int":7}`))
-	if settings.BlurAppearance != blurAppearanceSystem {
-		t.Fatalf("out-of-range blurAppearance must keep the default: %+v", settings)
-	}
-	if _, ok := findRectangleNote(notes, importNoteSkipped, "defaults.blurAppearance"); !ok {
-		t.Fatalf("out-of-range blurAppearance: expected skipped note, got %+v", notes)
+	require.Equalf(t, int(blurAppearanceSystem), settings.BlurAppearance, "out-of-range blurAppearance must keep the default: %+v", settings)
+	{
+		_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.blurAppearance")
+		require.Truef(t, ok, "out-of-range blurAppearance: expected skipped note, got %+v", notes)
 	}
 }
 
@@ -961,29 +849,20 @@ func TestRectangleImportFullIgnoreAndHapticKeys(t *testing.T) {
 		"fullIgnoreBundleIds":{"string":"[\"com.zeta\",\"com.alpha\"]"},
 		"obtainWindowOnClick":{"int":2},
 		"hapticFeedbackOnSnap":{"int":1}`))
-	if !reflect.DeepEqual(settings.FullIgnoreBundleIds, []string{"com.zeta", "com.alpha"}) ||
-		settings.ObtainWindowOnClick || !settings.HapticFeedbackOnSnap {
-		t.Fatalf("values not imported: list %v obtain %v haptic %v",
-			settings.FullIgnoreBundleIds, settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
-	}
+	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIds, []string{"com.zeta", "com.alpha"}) ||
+		settings.ObtainWindowOnClick || !settings.HapticFeedbackOnSnap, "values not imported: list %v obtain %v haptic %v", settings.FullIgnoreBundleIds, settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
 
 	// An explicit empty array is kept as empty, not replaced by the default list.
 	settings, _ = importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[]"}`))
-	if settings.FullIgnoreBundleIds == nil || len(settings.FullIgnoreBundleIds) != 0 {
-		t.Fatalf("empty list imported as %v; want an empty list", settings.FullIgnoreBundleIds)
-	}
+	require.Falsef(t, settings.FullIgnoreBundleIds == nil || len(settings.FullIgnoreBundleIds) != 0, "empty list imported as %v; want an empty list", settings.FullIgnoreBundleIds)
 
 	// Unset optional bools keep this project's effective defaults.
 	settings, _ = importRectangleString(t, rectangleExport("", `"obtainWindowOnClick":{"int":0},"hapticFeedbackOnSnap":{"int":0}`))
-	if !settings.ObtainWindowOnClick || settings.HapticFeedbackOnSnap {
-		t.Fatalf("unset optional bools: obtain %v haptic %v; want on and off", settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
-	}
+	require.Falsef(t, !settings.ObtainWindowOnClick || settings.HapticFeedbackOnSnap, "unset optional bools: obtain %v haptic %v; want on and off", settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
 
 	// A list that fails validation keeps the default list and is reported as a note.
 	settings, notes := importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[\" com.zeta\"]"}`))
-	if !reflect.DeepEqual(settings.FullIgnoreBundleIds, defaultFullIgnoreBundleIds()) || len(notes) == 0 {
-		t.Fatalf("invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIds, notes)
-	}
+	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIds, defaultFullIgnoreBundleIds()) || len(notes) == 0, "invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIds, notes)
 }
 
 // TestRectangleImportAliasAndAppShortcuts checks the shortcut keys that
@@ -997,38 +876,34 @@ func TestRectangleImportAliasAndAppShortcuts(t *testing.T) {
 		for _, s := range settings.Shortcuts {
 			got[s.Action] = s.Key
 		}
-		if got["left-half"] != "Left" || got["center-half"] != "C" || len(got) != 2 {
-			t.Fatalf("shortcuts = %+v", settings.Shortcuts)
-		}
+		require.Falsef(t, got["left-half"] != "Left" || got["center-half"] != "C" || len(got) != 2, "shortcuts = %+v", settings.Shortcuts)
 	})
 	t.Run("own name wins over alias", func(t *testing.T) {
 		settings, notes := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"leftHalf":{"keyCode":123,"modifierFlags":%d},"leftSide":{"keyCode":124,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
-		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "Left" {
-			t.Fatalf("shortcuts = %+v", settings.Shortcuts)
-		}
-		if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.leftSide"); !ok {
-			t.Fatalf("notes = %+v", notes)
+		require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "Left", "shortcuts = %+v", settings.Shortcuts)
+		{
+			_, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.leftSide")
+			require.Truef(t, ok, "notes = %+v", notes)
 		}
 	})
 	t.Run("todo and stack badge", func(t *testing.T) {
 		settings, _ := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"toggleTodo":{"keyCode":1,"modifierFlags":%d},"reflowTodo":{"keyCode":-1,"modifierFlags":0},"toggleStackBadge":{"keyCode":2,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
-		if s := settings.TodoToggleShortcut; s == nil || s.Key != "S" || !reflect.DeepEqual(s.Modifiers, []string{"Control", "Option"}) {
-			t.Fatalf("toggleTodo = %+v", s)
+		{
+			s := settings.TodoToggleShortcut
+			require.Falsef(t, s == nil || s.Key != "S" || !reflect.DeepEqual(s.Modifiers, []string{"Control", "Option"}), "toggleTodo = %+v", s)
 		}
-		if !reflect.DeepEqual(settings.TodoReflowShortcut, DefaultSettings().TodoReflowShortcut) {
-			t.Fatalf("unbound reflowTodo = %+v; want the default", settings.TodoReflowShortcut)
-		}
-		if s := settings.StackBadgeToggleShortcut; s == nil || s.Key != "D" {
-			t.Fatalf("toggleStackBadge = %+v", s)
+		require.Equalf(t, DefaultSettings().TodoReflowShortcut, settings.TodoReflowShortcut, "unbound reflowTodo = %+v; want the default", settings.TodoReflowShortcut)
+		{
+			s := settings.StackBadgeToggleShortcut
+			require.Falsef(t, s == nil || s.Key != "D", "toggleStackBadge = %+v", s)
 		}
 	})
 	t.Run("conflicts are skipped", func(t *testing.T) {
 		settings, notes := importRectangleString(t, fmt.Sprintf(`{"bundleId":"com.knollsoft.Rectangle","version":"1","defaults":{},"shortcuts":{"leftHalf":{"keyCode":1,"modifierFlags":%d},"toggleTodo":{"keyCode":1,"modifierFlags":%d}}}`, ctrlOpt, ctrlOpt))
-		if !reflect.DeepEqual(settings.TodoToggleShortcut, DefaultSettings().TodoToggleShortcut) {
-			t.Fatalf("toggleTodo = %+v; want the default", settings.TodoToggleShortcut)
-		}
-		if _, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.toggleTodo"); !ok {
-			t.Fatalf("notes = %+v", notes)
+		require.Equalf(t, DefaultSettings().TodoToggleShortcut, settings.TodoToggleShortcut, "toggleTodo = %+v; want the default", settings.TodoToggleShortcut)
+		{
+			_, ok := findRectangleNote(notes, importNoteSkipped, "shortcuts.toggleTodo")
+			require.Truef(t, ok, "notes = %+v", notes)
 		}
 	})
 }
@@ -1066,16 +941,11 @@ func TestRectangleImportSwiftFormatting(t *testing.T) {
   "version" : "99"
 }`
 	settings, notes := importRectangleString(t, doc)
-	if settings.GapSize != 12.5 || settings.WindowSnapping {
-		t.Fatalf("gapSize %v windowSnapping %v", settings.GapSize, settings.WindowSnapping)
+	require.Falsef(t, settings.GapSize != 12.5 || settings.WindowSnapping, "gapSize %v windowSnapping %v", settings.GapSize, settings.WindowSnapping)
+	require.Equalf(t, []string{"com.apple.Safari", "com.example/app"}, settings.DisabledApps, "disabledApps = %q", settings.DisabledApps)
+	{
+		_, ok := findRectangleNote(notes, importNoteUnsupported, "defaults.futureSetting")
+		require.Truef(t, ok, "unknown key must be reported, notes = %+v", notes)
 	}
-	if !reflect.DeepEqual(settings.DisabledApps, []string{"com.apple.Safari", "com.example/app"}) {
-		t.Fatalf("disabledApps = %q", settings.DisabledApps)
-	}
-	if _, ok := findRectangleNote(notes, importNoteUnsupported, "defaults.futureSetting"); !ok {
-		t.Fatalf("unknown key must be reported, notes = %+v", notes)
-	}
-	if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "maximize" {
-		t.Fatalf("shortcuts = %+v", settings.Shortcuts)
-	}
+	require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "maximize", "shortcuts = %+v", settings.Shortcuts)
 }

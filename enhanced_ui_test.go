@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -16,9 +18,7 @@ const (
 
 func TestEnhancedUIModeValuesMatchUpstream(t *testing.T) {
 	for want, got := range map[int]enhancedUIMode{1: enhancedUIDisableEnable, 2: enhancedUIDisableOnly, 3: enhancedUIFrontmostDisable, 4: enhancedUIAutomatic} {
-		if int(got) != want {
-			t.Fatalf("mode %d has value %d", want, got)
-		}
+		require.Equalf(t, want, int(got), "mode %d has value %d", want, got)
 	}
 }
 
@@ -42,8 +42,9 @@ func TestIsKnownChromiumBrowserMatchesFamilyPrefix(t *testing.T) {
 		"":                                 false,
 	}
 	for bundleID, want := range cases {
-		if got := isKnownChromiumBrowser(bundleID); got != want {
-			t.Fatalf("isKnownChromiumBrowser(%q) = %v; want %v", bundleID, got, want)
+		{
+			got := isKnownChromiumBrowser(bundleID)
+			require.Equalf(t, want, got, "isKnownChromiumBrowser(%q) = %v; want %v", bundleID, got, want)
 		}
 	}
 }
@@ -60,8 +61,9 @@ func TestRestoresEnhancedUIAcrossModes(t *testing.T) {
 				enhancedUIAutomatic:        assistive || !isKnownChromiumBrowser(bundle),
 			}
 			for mode, expect := range want {
-				if got := mode.restoresEnhancedUI(bundle, assistive); got != expect {
-					t.Fatalf("mode %d bundle %q assistive %v: restores = %v; want %v", mode, bundle, assistive, got, expect)
+				{
+					got := mode.restoresEnhancedUI(bundle, assistive)
+					require.Equalf(t, expect, got, "mode %d bundle %q assistive %v: restores = %v; want %v", mode, bundle, assistive, got, expect)
 				}
 			}
 		}
@@ -79,8 +81,9 @@ func TestDisablesEnhancedUIOnActivationAcrossModes(t *testing.T) {
 				enhancedUIAutomatic:        !assistive && isKnownChromiumBrowser(bundle),
 			}
 			for mode, expect := range want {
-				if got := mode.disablesEnhancedUIOnActivation(bundle, assistive); got != expect {
-					t.Fatalf("mode %d bundle %q assistive %v: disables = %v; want %v", mode, bundle, assistive, got, expect)
+				{
+					got := mode.disablesEnhancedUIOnActivation(bundle, assistive)
+					require.Equalf(t, expect, got, "mode %d bundle %q assistive %v: disables = %v; want %v", mode, bundle, assistive, got, expect)
 				}
 			}
 		}
@@ -89,9 +92,7 @@ func TestDisablesEnhancedUIOnActivationAcrossModes(t *testing.T) {
 
 func TestUnknownEnhancedUIModeDoesNothing(t *testing.T) {
 	m := enhancedUIMode(9)
-	if m.restoresEnhancedUI(testChrome, false) || m.disablesEnhancedUIOnActivation(testChrome, false) {
-		t.Fatal("unknown mode must neither restore nor disable")
-	}
+	require.False(t, m.restoresEnhancedUI(testChrome, false) || m.disablesEnhancedUIOnActivation(testChrome, false), "unknown mode must neither restore nor disable")
 }
 
 // fakeEnhancedUI is one AXEnhancedUserInterface attribute with a log of writes.
@@ -133,7 +134,7 @@ func TestBeginEnhancedUIAdjustmentSequence(t *testing.T) {
 			restore := beginEnhancedUIAdjustment(tc.mode, tc.bundle, tc.assistive, f.read, f.write)
 			restore()
 			if !reflect.DeepEqual(f.writes, tc.wantWrites) {
-				t.Fatalf("writes = %v; want %v", f.writes, tc.wantWrites)
+				require.FailNowf(t, "test failure", "writes = %v; want %v", f.writes, tc.wantWrites)
 			}
 		})
 	}
@@ -143,11 +144,11 @@ func TestBeginEnhancedUIAdjustmentDisablesBeforeAdjustment(t *testing.T) {
 	f := &fakeEnhancedUI{value: true, readable: true}
 	restore := beginEnhancedUIAdjustment(enhancedUIDisableEnable, testSafari, false, f.read, f.write)
 	if !reflect.DeepEqual(f.writes, []bool{false}) {
-		t.Fatalf("writes before adjustment = %v; want [false]", f.writes)
+		require.FailNowf(t, "test failure", "writes before adjustment = %v; want [false]", f.writes)
 	}
 	restore()
 	if !reflect.DeepEqual(f.writes, []bool{false, true}) {
-		t.Fatalf("writes after restore = %v; want [false true]", f.writes)
+		require.FailNowf(t, "test failure", "writes after restore = %v; want [false true]", f.writes)
 	}
 }
 
@@ -185,21 +186,21 @@ func TestEnhancedUIActivationWritesAfterDelayForSameProcess(t *testing.T) {
 
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("write before the delay: %v", native.writes)
+		require.FailNowf(t, "test failure", "write before the delay: %v", native.writes)
 	}
 	clock = clock.Add(49 * time.Millisecond)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("write at 49 ms: %v", native.writes)
+		require.FailNowf(t, "test failure", "write at 49 ms: %v", native.writes)
 	}
 	clock = clock.Add(time.Millisecond)
 	c.Poll()
 	if !reflect.DeepEqual(native.writes, []int{42}) || !reflect.DeepEqual(native.enabled, []bool{false}) {
-		t.Fatalf("writes = %v enabled = %v; want one write of false to 42", native.writes, native.enabled)
+		require.FailNowf(t, "test failure", "writes = %v enabled = %v; want one write of false to 42", native.writes, native.enabled)
 	}
 	c.Poll()
 	if len(native.writes) != 1 {
-		t.Fatalf("repeated poll wrote again: %v", native.writes)
+		require.FailNowf(t, "test failure", "repeated poll wrote again: %v", native.writes)
 	}
 }
 
@@ -212,7 +213,7 @@ func TestEnhancedUIActivationSkipsWhenFrontmostChanged(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("write for a process that is no longer frontmost: %v", native.writes)
+		require.FailNowf(t, "test failure", "write for a process that is no longer frontmost: %v", native.writes)
 	}
 }
 
@@ -225,7 +226,7 @@ func TestEnhancedUIActivationRequiresSameBundleForPID(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("write when the bundle of the pid changed: %v", native.writes)
+		require.FailNowf(t, "test failure", "write when the bundle of the pid changed: %v", native.writes)
 	}
 }
 
@@ -237,7 +238,7 @@ func TestEnhancedUIActivationAutomaticSkipsNonChromiumAndAssistive(t *testing.T)
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("automatic wrote for a non-Chromium application: %v", native.writes)
+		require.FailNowf(t, "test failure", "automatic wrote for a non-Chromium application: %v", native.writes)
 	}
 
 	native = &fakeActivationNative{processID: 43, bundleID: testChrome, ok: true, assistive: true}
@@ -246,7 +247,7 @@ func TestEnhancedUIActivationAutomaticSkipsNonChromiumAndAssistive(t *testing.T)
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("automatic wrote with assistive technology on: %v", native.writes)
+		require.FailNowf(t, "test failure", "automatic wrote with assistive technology on: %v", native.writes)
 	}
 }
 
@@ -259,7 +260,7 @@ func TestEnhancedUIActivationOffForOtherModes(t *testing.T) {
 		clock = clock.Add(time.Second)
 		c.Poll()
 		if len(native.writes) != 0 {
-			t.Fatalf("mode %d wrote on activation: %v", mode, native.writes)
+			require.FailNowf(t, "test failure", "mode %d wrote on activation: %v", mode, native.writes)
 		}
 	}
 }
@@ -272,7 +273,7 @@ func TestEnhancedUIActivationFrontmostDisableWritesAnyApplication(t *testing.T) 
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if !reflect.DeepEqual(native.writes, []int{42}) {
-		t.Fatalf("frontmostDisable writes = %v; want [42]", native.writes)
+		require.FailNowf(t, "test failure", "frontmostDisable writes = %v; want [42]", native.writes)
 	}
 }
 
@@ -284,7 +285,7 @@ func TestEnhancedUIActivationNoFrontmostDoesNothing(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		t.Fatalf("writes without a frontmost application: %v", native.writes)
+		require.FailNowf(t, "test failure", "writes without a frontmost application: %v", native.writes)
 	}
 }
 
@@ -293,8 +294,9 @@ func TestEnhancedUIModeSettingFromSession(t *testing.T) {
 	settings := DefaultSettings()
 	settings.EnhancedUI = int(enhancedUIFrontmostDisable)
 	newActionSession(settings)
-	if got := currentEnhancedUIMode(); got != enhancedUIFrontmostDisable {
-		t.Fatalf("session mode = %d; want %d", got, enhancedUIFrontmostDisable)
+	{
+		got := currentEnhancedUIMode()
+		require.Equalf(t, enhancedUIMode(enhancedUIFrontmostDisable), got, "session mode = %d; want %d", got, enhancedUIFrontmostDisable)
 	}
 }
 
@@ -302,32 +304,30 @@ func TestEnhancedUISettingDecodeAndRoundTrip(t *testing.T) {
 	for want := 1; want <= 4; want++ {
 		doc := fmt.Sprintf(`{"version":1,"enhancedUI":%d}`, want)
 		got, err := DecodeSettings(strings.NewReader(doc))
-		if err != nil {
-			t.Fatalf("DecodeSettings(%s): %v", doc, err)
-		}
-		if got.EnhancedUI != want {
-			t.Fatalf("DecodeSettings(%s) enhancedUI = %d; want %d", doc, got.EnhancedUI, want)
-		}
+		require.NoErrorf(t, err, "DecodeSettings(%s): %v", doc, err)
+		require.Equalf(t, want, got.EnhancedUI, "DecodeSettings(%s) enhancedUI = %d; want %d", doc, got.EnhancedUI, want)
 		s := DefaultSettings()
 		s.EnhancedUI = want
 		data := mustEncode(t, s)
-		if !strings.Contains(string(data), fmt.Sprintf(`"enhancedUI": %d`, want)) {
-			t.Fatalf("encoded settings omit enhancedUI %d:\n%s", want, data)
-		}
-		if got := decodeBytes(t, data).EnhancedUI; got != want {
-			t.Fatalf("round trip enhancedUI = %d; want %d", got, want)
+		require.Containsf(t, string(data), fmt.Sprintf(`"enhancedUI": %d`, want), "encoded settings omit enhancedUI %d:\n%s", want, data)
+		{
+			got := decodeBytes(t, data).EnhancedUI
+			require.Equalf(t, want, got, "round trip enhancedUI = %d; want %d", got, want)
 		}
 	}
-	if got := DefaultSettings().EnhancedUI; got != int(enhancedUIAutomatic) {
-		t.Fatalf("default enhancedUI = %d; want 4", got)
+	{
+		got := DefaultSettings().EnhancedUI
+		require.Equalf(t, int(int(enhancedUIAutomatic)), got, "default enhancedUI = %d; want 4", got)
 	}
-	if got := decodeBytes(t, mustEncode(t, DefaultSettings())).EnhancedUI; got != 4 {
-		t.Fatalf("default round trip enhancedUI = %d; want 4", got)
+	{
+		got := decodeBytes(t, mustEncode(t, DefaultSettings())).EnhancedUI
+		require.Equalf(t, 4, got, "default round trip enhancedUI = %d; want 4", got)
 	}
 	zero := DefaultSettings()
 	zero.EnhancedUI = 0
-	if got := decodeBytes(t, mustEncode(t, zero)).EnhancedUI; got != 4 {
-		t.Fatalf("zero snapshot round trip enhancedUI = %d; want 4", got)
+	{
+		got := decodeBytes(t, mustEncode(t, zero)).EnhancedUI
+		require.Equalf(t, 4, got, "zero snapshot round trip enhancedUI = %d; want 4", got)
 	}
 	rejected := []string{
 		`{"version":1,"enhancedUI":5}`,
@@ -338,33 +338,30 @@ func TestEnhancedUISettingDecodeAndRoundTrip(t *testing.T) {
 	}
 	for _, doc := range rejected {
 		_, err := DecodeSettings(strings.NewReader(doc))
-		if err == nil || !strings.Contains(err.Error(), "enhancedUI") {
-			t.Fatalf("DecodeSettings(%s) err=%v; want rejection naming enhancedUI", doc, err)
-		}
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "enhancedUI"), "DecodeSettings(%s) err=%v; want rejection naming enhancedUI", doc, err)
 	}
 	bad := DefaultSettings()
 	bad.EnhancedUI = 5
-	if _, err := EncodeSettings(bad); err == nil || !strings.Contains(err.Error(), "enhancedUI") {
-		t.Fatalf("EncodeSettings(enhancedUI 5) err=%v; want rejection", err)
+	{
+		_, err := EncodeSettings(bad)
+		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "enhancedUI"), "EncodeSettings(enhancedUI 5) err=%v; want rejection", err)
 	}
 }
 
 func TestEnhancedUIRectangleImport(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport("", `"enhancedUI":{"int":2}`))
-	if settings.EnhancedUI != 2 {
-		t.Fatalf("imported enhancedUI = %d; want 2", settings.EnhancedUI)
-	}
-	if _, ok := findRectangleNote(notes, importNoteImported, "defaults.enhancedUI"); !ok {
-		t.Fatalf("expected imported note for enhancedUI, got %+v", notes)
+	require.Equalf(t, 2, settings.EnhancedUI, "imported enhancedUI = %d; want 2", settings.EnhancedUI)
+	{
+		_, ok := findRectangleNote(notes, importNoteImported, "defaults.enhancedUI")
+		require.Truef(t, ok, "expected imported note for enhancedUI, got %+v", notes)
 	}
 	settings, notes = importRectangleString(t, rectangleExport("", `"enhancedUI":{"int":9}`))
 	// Upstream's IntEnumDefault loads an unknown raw value as its
 	// invalidValueFallback, which is disableEnable for enhancedUI.
-	if settings.EnhancedUI != int(enhancedUIDisableEnable) {
-		t.Fatalf("unknown enhancedUI must fall back to disableEnable, got %d", settings.EnhancedUI)
-	}
-	if _, ok := findRectangleNote(notes, importNoteImported, "defaults.enhancedUI"); !ok {
-		t.Fatalf("expected imported note for enhancedUI 9, got %+v", notes)
+	require.Equalf(t, int(int(enhancedUIDisableEnable)), settings.EnhancedUI, "unknown enhancedUI must fall back to disableEnable, got %d", settings.EnhancedUI)
+	{
+		_, ok := findRectangleNote(notes, importNoteImported, "defaults.enhancedUI")
+		require.Truef(t, ok, "expected imported note for enhancedUI 9, got %+v", notes)
 	}
 }
 
@@ -399,12 +396,12 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	c.Poll() // the first active pass reads
 	tick(100)
 	if native.reads > 4 {
-		t.Fatalf("frontmost read %d times in 10 idle seconds; want only the reads right after the start", native.reads)
+		require.FailNowf(t, "test failure", "frontmost read %d times in 10 idle seconds; want only the reads right after the start", native.reads)
 	}
 	reads := native.reads
 	tick(100)
 	if native.reads != reads {
-		t.Fatalf("frontmost read %d times in 10 more idle seconds; want 0", native.reads-reads)
+		require.FailNowf(t, "test failure", "frontmost read %d times in 10 more idle seconds; want 0", native.reads-reads)
 	}
 
 	// An activation of Chrome is read and written after the delay.
@@ -412,12 +409,12 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	activations++
 	tick(2)
 	if !reflect.DeepEqual(native.writes, []int{43}) {
-		t.Fatalf("writes after an activation = %v; want [43]", native.writes)
+		require.FailNowf(t, "test failure", "writes after an activation = %v; want [43]", native.writes)
 	}
 	reads = native.reads
 	tick(100)
 	if native.reads-reads > 3 {
-		t.Fatalf("frontmost read %d times after the activation settled", native.reads-reads)
+		require.FailNowf(t, "test failure", "frontmost read %d times after the activation settled", native.reads-reads)
 	}
 
 	// The Accessibility answer can trail the notification: the activation is
@@ -427,11 +424,11 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	native.processID = 44
 	tick(1)
 	if !reflect.DeepEqual(native.writes, []int{43}) {
-		t.Fatalf("writes before the delay = %v", native.writes)
+		require.FailNowf(t, "test failure", "writes before the delay = %v", native.writes)
 	}
 	tick(1)
 	if !reflect.DeepEqual(native.writes, []int{43, 44}) {
-		t.Fatalf("writes after a trailing answer = %v; want [43 44]", native.writes)
+		require.FailNowf(t, "test failure", "writes after a trailing answer = %v; want [43 44]", native.writes)
 	}
 }
 
@@ -450,13 +447,13 @@ func TestEnhancedUIActivationOffModeMakesNoNativeCall(t *testing.T) {
 		c.Poll()
 	}
 	if native.reads != 0 {
-		t.Fatalf("frontmost read %d times in a mode that never writes on activation", native.reads)
+		require.FailNowf(t, "test failure", "frontmost read %d times in a mode that never writes on activation", native.reads)
 	}
 	mode = enhancedUIFrontmostDisable
 	c.Poll()
 	clock = clock.Add(enhancedUIActivationDelay)
 	c.Poll()
 	if native.reads == 0 || !reflect.DeepEqual(native.writes, []int{42}) {
-		t.Fatalf("reads = %d writes = %v after switching mode; want a read and [42]", native.reads, native.writes)
+		require.FailNowf(t, "test failure", "reads = %d writes = %v after switching mode; want a read and [42]", native.reads, native.writes)
 	}
 }

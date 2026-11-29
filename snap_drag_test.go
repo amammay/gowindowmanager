@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapDragPreviewShowsOncePerZone(t *testing.T) {
@@ -33,7 +35,7 @@ func TestSnapDragPreviewShowsOncePerZone(t *testing.T) {
 	f.send(dragUp(520, 180, 1.16))
 	f.expect(t, "resolve 520,180 prior=rightHalf", "hide", "commit rightHalf id=7")
 	if f.m.currentSnapArea != nil {
-		t.Fatalf("currentSnapArea after commit = %+v, want nil", *f.m.currentSnapArea)
+		require.FailNowf(t, "test failure", "currentSnapArea after commit = %+v, want nil", *f.m.currentSnapArea)
 	}
 }
 
@@ -99,7 +101,7 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	f.send(dragKey(snapDragEscapeKeyCode, 1.06))
 	f.expect(t, "hide")
 	if f.m.currentSnapArea != nil || !f.m.nativeGesture.cancelled {
-		t.Fatalf("after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.cancelled)
+		require.FailNowf(t, "test failure", "after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.cancelled)
 	}
 
 	// Later drags and the release do nothing.
@@ -111,7 +113,7 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	f.send(dragDown(150, 110, 2.00))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.nativeGesture.cancelled || !f.m.nativeGesture.held {
-		t.Fatalf("new gesture: cancelled=%v held=%v", f.m.nativeGesture.cancelled, f.m.nativeGesture.held)
+		require.FailNowf(t, "test failure", "new gesture: cancelled=%v held=%v", f.m.nativeGesture.cancelled, f.m.nativeGesture.held)
 	}
 }
 
@@ -166,7 +168,5 @@ func TestSnapDragBeginNativeDragCountsGenerations(t *testing.T) {
 	f := newDragFixture(previewOnly)
 	first := f.m.beginNativeDrag()
 	second := f.m.beginNativeDrag()
-	if second != first+1 {
-		t.Fatalf("generations = %d then %d, want consecutive", first, second)
-	}
+	require.Equalf(t, first+1, second, "generations = %d then %d, want consecutive", first, second)
 }

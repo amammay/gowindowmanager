@@ -5,6 +5,8 @@ package main
 import (
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // A window that cannot be found because there is none is a skip (exit 3). A read
@@ -26,12 +28,14 @@ func TestFocusedFailureExitCodes(t *testing.T) {
 		{"API disabled", -25211, exitNotAuthorized},
 	} {
 		err := focusedFailure(tc.axError)
-		if got := exitCodeFor(err); got != tc.want {
-			t.Errorf("%s: exit %d, want %d (%v)", tc.name, got, tc.want, err)
+		{
+			got := exitCodeFor(err)
+			assert.Equalf(t, tc.want, got, "%s: exit %d, want %d (%v)", tc.name, got, tc.want, err)
 		}
 		var skip *skippedActionError
-		if got := errors.As(err, &skip); got != (tc.want == exitSkipped) {
-			t.Errorf("%s: skipped = %v (%v)", tc.name, got, err)
+		{
+			got := errors.As(err, &skip)
+			assert.Equalf(t, tc.want == exitSkipped, got, "%s: skipped = %v (%v)", tc.name, got, err)
 		}
 	}
 }

@@ -3,6 +3,9 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestCenterThirdsRect ports upstream's CenterThirdsRectTests (#1961): on a
@@ -14,25 +17,21 @@ func TestCenterThirdsRect(t *testing.T) {
 	rect := func(name string) Rect {
 		t.Helper()
 		d, ok := LookupAction(name)
-		if !ok {
-			t.Fatalf("%s: not an action", name)
-		}
+		require.Truef(t, ok, "%s: not an action", name)
 		return placeOn(screen, screen, d)
 	}
 	wholePixels := func(name string, r Rect) {
 		t.Helper()
 		for _, v := range []float64{r.X, r.Y, r.Width, r.Height} {
 			if v != math.Round(v) {
-				t.Errorf("%s = %+v has fractional geometry", name, r)
+				assert.Failf(t, "test failure", "%s = %+v has fractional geometry", name, r)
 				return
 			}
 		}
 	}
 	near := func(what string, got, want float64) {
 		t.Helper()
-		if math.Abs(got-want) > 1e-4 {
-			t.Errorf("%s = %v, want %v", what, got, want)
-		}
+		assert.Falsef(t, math.Abs(got-want) > 1e-4, "%s = %v, want %v", what, got, want)
 	}
 
 	center := rect("center-third")

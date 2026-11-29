@@ -1,11 +1,13 @@
 package main
 
 import (
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // withDisplayLanguage sets the desktop UI language for one test, and restores the
@@ -50,28 +52,33 @@ func TestLocalizeLooksUpTranslations(t *testing.T) {
 		{"es", "Behavior", "Comportamiento"},
 	}
 	for _, tc := range cases {
-		if got := localizeIn(tc.language, tc.key); got != tc.want {
-			t.Errorf("localizeIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
+		{
+			got := localizeIn(tc.language, tc.key)
+			assert.Equalf(t, tc.want, got, "localizeIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
 		}
 	}
 }
 
 func TestLocalizeFallsBackToEnglish(t *testing.T) {
 	// English is the key itself, and a key with no translation shows it.
-	if got := localizeIn("", "Enable Todo Mode"); got != "Enable Todo Mode" {
-		t.Fatalf("English text = %q", got)
+	{
+		got := localizeIn("", "Enable Todo Mode")
+		require.Equalf(t, string("Enable Todo Mode"), got, "English text = %q", got)
 	}
 	// Upstream has no German for these two, so the German window shows English.
 	for _, key := range []string{"Behavior", "App Settings"} {
-		if got := localizeIn("de", key); got != key {
-			t.Errorf("localizeIn(de, %q) = %q; upstream has no German, want English", key, got)
+		{
+			got := localizeIn("de", key)
+			assert.Equalf(t, key, got, "localizeIn(de, %q) = %q; upstream has no German, want English", key, got)
 		}
 	}
-	if got := localizeIn("de", "Launch at Login"); got != "Launch at Login" {
-		t.Fatalf("key without a catalog entry = %q", got)
+	{
+		got := localizeIn("de", "Launch at Login")
+		require.Equalf(t, string("Launch at Login"), got, "key without a catalog entry = %q", got)
 	}
-	if got := localizeIn("xx", "Enable Todo Mode"); got != "Enable Todo Mode" {
-		t.Fatalf("language without a row = %q", got)
+	{
+		got := localizeIn("xx", "Enable Todo Mode")
+		require.Equalf(t, string("Enable Todo Mode"), got, "language without a row = %q", got)
 	}
 }
 
@@ -87,8 +94,9 @@ func TestTodoSideHasItsOwnStrings(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := [4]string{localizeIn(tc.language, "Todo Side Left"), localizeIn(tc.language, "Todo Side Right"), localizeIn(tc.language, "Left"), localizeIn(tc.language, "Right")}
-		if want := [4]string{tc.left, tc.right, tc.leftHalf, tc.rightHalf}; got != want {
-			t.Errorf("%q: Todo side and half names = %q; want %q", tc.language, got, want)
+		{
+			want := [4]string{tc.left, tc.right, tc.leftHalf, tc.rightHalf}
+			assert.Equalf(t, want, got, "%q: Todo side and half names = %q; want %q", tc.language, got, want)
 		}
 	}
 	for language, want := range map[string][]string{"": {"Left", "Right"}, "zh-Hans": {"左侧", "右侧"}} {
@@ -105,9 +113,7 @@ func TestTodoSideHasItsOwnStrings(t *testing.T) {
 				}
 			}
 		}
-		if !reflect.DeepEqual(titles, want) {
-			t.Errorf("%q: Todo side options = %q; want %q", language, titles, want)
-		}
+		assert.Equalf(t, want, titles, "%q: Todo side options = %q; want %q", language, titles, want)
 	}
 }
 
@@ -115,14 +121,13 @@ func TestTodoSideHasItsOwnStrings(t *testing.T) {
 func TestUpstreamTranslationsUpTo205(t *testing.T) {
 	for _, language := range []string{"ja", "it", "pt-BR", "es"} {
 		for _, key := range []string{"First Vertical Sixth", "Last Vertical Sixth", "Extra", "Todo Side Left", "Todo Side Right"} {
-			if !slices.ContainsFunc(localizationTable[key], func(row localizedText) bool { return row.language == language }) {
-				t.Errorf("%q has no %s translation", key, language)
-			}
+			assert.Truef(t, slices.ContainsFunc(localizationTable[key], func(row localizedText) bool { return row.language == language }), "%q has no %s translation", key, language)
 		}
 	}
 	for _, key := range []string{"Extra", "Ninths (3x3)", "Twelfths (3x4)", "Sixteenths (4x4)"} {
-		if got := localizeIn("ja", key); got == key {
-			t.Errorf("%q has no ja translation", key)
+		{
+			got := localizeIn("ja", key)
+			assert.NotEqualf(t, key, got, "%q has no ja translation", key)
 		}
 	}
 	cases := []struct{ language, key, want string }{
@@ -130,8 +135,9 @@ func TestUpstreamTranslationsUpTo205(t *testing.T) {
 		{"zh-Hans", "Settings…", "设置…"},
 	}
 	for _, tc := range cases {
-		if got := localizeIn(tc.language, tc.key); got != tc.want {
-			t.Errorf("localizeIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
+		{
+			got := localizeIn(tc.language, tc.key)
+			assert.Equalf(t, tc.want, got, "localizeIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
 		}
 	}
 }
@@ -140,8 +146,9 @@ func TestDroppedTranslationsShowEnglish(t *testing.T) {
 	// The Lithuanian and Russian translations of the frontmost.app title lost the
 	// placeholder, so the generator dropped them and they show the English template.
 	for _, language := range []string{"lt", "ru"} {
-		if got := localizeIn(language, "Use frontmost.app as Todo App"); got != "Use frontmost.app as Todo App" {
-			t.Errorf("localizeIn(%q) = %q; want the English template", language, got)
+		{
+			got := localizeIn(language, "Use frontmost.app as Todo App")
+			assert.Equalf(t, string("Use frontmost.app as Todo App"), got, "localizeIn(%q) = %q; want the English template", language, got)
 		}
 	}
 }
@@ -185,32 +192,23 @@ func TestResolveLanguage(t *testing.T) {
 		{[]string{"xx", "ja-JP", "de"}, "ja"},
 	}
 	for _, tc := range cases {
-		if got := resolveLanguage(tc.preferred); got != tc.want {
-			t.Errorf("resolveLanguage(%q) = %q; want %q", tc.preferred, got, tc.want)
+		{
+			got := resolveLanguage(tc.preferred)
+			assert.Equalf(t, tc.want, got, "resolveLanguage(%q) = %q; want %q", tc.preferred, got, tc.want)
 		}
 	}
 }
 
 func TestLocalizationTableUsesCatalogLanguages(t *testing.T) {
 	for key, rows := range localizationTable {
-		if len(rows) == 0 {
-			t.Errorf("%q has no rows", key)
-		}
+		assert.Truef(t, (len(rows)) != (0), "%q has no rows", key)
 		seen := map[string]bool{}
 		for _, row := range rows {
-			if !slices.Contains(localizationLanguages, row.language) {
-				t.Errorf("%q has a row for %q, which is not a catalog language", key, row.language)
-			}
-			if seen[row.language] {
-				t.Errorf("%q has two rows for %q", key, row.language)
-			}
+			assert.Truef(t, slices.Contains(localizationLanguages, row.language), "%q has a row for %q, which is not a catalog language", key, row.language)
+			assert.Falsef(t, seen[row.language], "%q has two rows for %q", key, row.language)
 			seen[row.language] = true
-			if row.text == "" {
-				t.Errorf("%q [%s] is empty", key, row.language)
-			}
-			if row.language == "en" {
-				t.Errorf("%q has an English row; English is the key itself", key)
-			}
+			assert.NotEqualf(t, string(""), row.text, "%q [%s] is empty", key, row.language)
+			assert.NotEqualf(t, string("en"), row.language, "%q has an English row; English is the key itself", key)
 		}
 	}
 }
@@ -219,8 +217,9 @@ func TestLocalizationPlaceholdersMatchSource(t *testing.T) {
 	for key, rows := range localizationTable {
 		want := sortedPlaceholders(key)
 		for _, row := range rows {
-			if got := sortedPlaceholders(row.text); !reflect.DeepEqual(got, want) {
-				t.Errorf("%q [%s] has placeholders %q; the key has %q", key, row.language, got, want)
+			{
+				got := sortedPlaceholders(row.text)
+				assert.Equalf(t, want, got, "%q [%s] has placeholders %q; the key has %q", key, row.language, got, want)
 			}
 		}
 	}
@@ -228,9 +227,7 @@ func TestLocalizationPlaceholdersMatchSource(t *testing.T) {
 	// that has one, or the application name would not be filled in.
 	for _, key := range []string{"Ignore frontmost.app", "Use frontmost.app as Todo App"} {
 		for _, row := range localizationTable[key] {
-			if !strings.Contains(row.text, "frontmost.app") {
-				t.Errorf("%q [%s] lost the frontmost.app placeholder: %q", key, row.language, row.text)
-			}
+			assert.Containsf(t, row.text, "frontmost.app", "%q [%s] lost the frontmost.app placeholder: %q", key, row.language, row.text)
 		}
 	}
 }
@@ -255,11 +252,12 @@ func TestStatusMenuEntriesInEnglishAreUnchanged(t *testing.T) {
 	}
 	for tag, title := range want {
 		if titles[tag] != title {
-			t.Errorf("tag %d title = %q; want %q", tag, titles[tag], title)
+			assert.Failf(t, "test failure", "tag %d title = %q; want %q", tag, titles[tag], title)
 		}
 	}
-	if got := unauthorizedMenuEntries()[0].Title; got != "Not Authorized to Control Your Computer" {
-		t.Errorf("unauthorized notice = %q", got)
+	{
+		got := unauthorizedMenuEntries()[0].Title
+		assert.Equalf(t, string("Not Authorized to Control Your Computer"), got, "unauthorized notice = %q", got)
 	}
 }
 
@@ -287,80 +285,74 @@ func TestStatusMenuEntriesInGerman(t *testing.T) {
 	}
 	for tag, title := range want {
 		if titles[tag] != title {
-			t.Errorf("tag %d title = %q; want %q", tag, titles[tag], title)
+			assert.Failf(t, "test failure", "tag %d title = %q; want %q", tag, titles[tag], title)
 		}
 	}
 	// The brand word in Quit is this CLI's name, and Launch at Login stays English
 	// because the catalog has no entry for it.
 	if titles[menuTagLaunchAtLogin] != "Launch at Login" {
-		t.Errorf("Launch at Login = %q", titles[menuTagLaunchAtLogin])
+		assert.Failf(t, "test failure", "Launch at Login = %q", titles[menuTagLaunchAtLogin])
 	}
-	if !slices.Contains(windowTitles, "Zentrieren") {
-		t.Errorf("window actions in German do not include Zentrieren: %q", windowTitles)
-	}
+	assert.Truef(t, slices.Contains(windowTitles, "Zentrieren"), "window actions in German do not include Zentrieren: %q", windowTitles)
 }
 
 func TestUnauthorizedMenuInJapanese(t *testing.T) {
 	withDisplayLanguage(t, "ja")
 	entries := unauthorizedMenuEntries()
 	if entries[0].Title != "コンピューターを制御する権限がありません" || entries[1].Title != "許可…" {
-		t.Fatalf("unauthorized menu = %q, %q", entries[0].Title, entries[1].Title)
+		require.FailNowf(t, "test failure", "unauthorized menu = %q, %q", entries[0].Title, entries[1].Title)
 	}
-	if !entries[0].Disabled {
-		t.Fatal("the notice is not disabled")
-	}
+	require.True(t, entries[0].Disabled, "the notice is not disabled")
 }
 
 func TestWelcomeTextsInLanguage(t *testing.T) {
 	withDisplayLanguage(t, "de")
 	texts := localizedWelcomeTexts()
-	if texts.heading != "Willkommen bei Rectangle!" {
-		t.Fatalf("heading = %q", texts.heading)
-	}
-	if texts.spectacle != "Spectacle" {
-		t.Fatalf("Spectacle button = %q", texts.spectacle)
-	}
+	require.Equalf(t, string("Willkommen bei Rectangle!"), texts.heading, "heading = %q", texts.heading)
+	require.Equalf(t, string("Spectacle"), texts.spectacle, "Spectacle button = %q", texts.spectacle)
 
 	withDisplayLanguage(t, "")
-	if english := localizedWelcomeTexts(); english.recommended != "Recommended" || english.subtitle != "Please select your default shortcuts and behavior" {
-		t.Fatalf("English welcome texts = %+v", english)
+	{
+		english := localizedWelcomeTexts()
+		require.Falsef(t, english.recommended != "Recommended" || english.subtitle != "Please select your default shortcuts and behavior", "English welcome texts = %+v", english)
 	}
 }
 
 func TestSizeWarningTitleInLanguage(t *testing.T) {
 	withDisplayLanguage(t, "pt-BR")
-	if got := localize("Minimum window size reached"); got != "Tamanho mínimo da janela atingido" {
-		t.Fatalf("size warning title = %q", got)
+	{
+		got := localize("Minimum window size reached")
+		require.Equalf(t, string("Tamanho mínimo da janela atingido"), got, "size warning title = %q", got)
 	}
 }
 
 func TestURLTaskAlertText(t *testing.T) {
 	title, message, allow, cancel := urlTaskAlertText("tile", "com.example.App")
-	if title != "Allow Rectangle URL action?" || allow != "Allow" || cancel != "Cancel" ||
-		message != `An external source asked Rectangle to perform "tile" on app bundle id "com.example.App". Allow?` {
-		t.Fatalf("English alert = %q %q %q %q", title, message, allow, cancel)
-	}
+	require.Falsef(t, title != "Allow Rectangle URL action?" || allow != "Allow" || cancel != "Cancel" ||
+		message != `An external source asked Rectangle to perform "tile" on app bundle id "com.example.App". Allow?`, "English alert = %q %q %q %q", title, message, allow, cancel)
 	withDisplayLanguage(t, "es")
 	title, message, _, _ = urlTaskAlertText("tile", "com.example.App")
-	if title == "Allow Rectangle URL action?" || !strings.Contains(message, "tile") || !strings.Contains(message, "com.example.App") || strings.Contains(message, "%") {
-		t.Fatalf("Spanish alert = %q %q", title, message)
-	}
+	require.Falsef(t, title == "Allow Rectangle URL action?" || !strings.Contains(message, "tile") || !strings.Contains(message, "com.example.App") || strings.Contains(message, "%"), "Spanish alert = %q %q", title, message)
 }
 
 func TestFormatObjectArgumentsPositions(t *testing.T) {
-	if got := formatObjectArguments("%2$@ then %1$@", "a", "b"); got != "b then a" {
-		t.Fatalf("positional = %q", got)
+	{
+		got := formatObjectArguments("%2$@ then %1$@", "a", "b")
+		require.Equalf(t, string("b then a"), got, "positional = %q", got)
 	}
-	if got := formatObjectArguments("%@ %@ %@", "a", "b"); got != "a b " {
-		t.Fatalf("missing = %q", got)
+	{
+		got := formatObjectArguments("%@ %@ %@", "a", "b")
+		require.Equalf(t, string("a b "), got, "missing = %q", got)
 	}
 }
 
 func TestDesktopLanguagesOverride(t *testing.T) {
-	if got := desktopLanguages(" de-AT, en ,"); !reflect.DeepEqual(got, []string{"de-AT", "en"}) {
-		t.Fatalf("override = %q", got)
+	{
+		got := desktopLanguages(" de-AT, en ,")
+		require.Equalf(t, []string{"de-AT", "en"}, got, "override = %q", got)
 	}
-	if got := resolveLanguage(desktopLanguages("de-AT,en")); got != "de" {
-		t.Fatalf("de-AT resolves to %q", got)
+	{
+		got := resolveLanguage(desktopLanguages("de-AT,en"))
+		require.Equalf(t, string("de"), got, "de-AT resolves to %q", got)
 	}
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // twoScreens is a 1000 by 800 display at the origin, and a second one to its right.
@@ -106,7 +108,7 @@ func TestRetryNativeSizeRestoreRules(t *testing.T) {
 			f.m.retryNativeSizeRestore(tc.cursor)
 			f.expect(t, tc.want...)
 			if (f.m.nativeSizeRestore != nil) != tc.pending {
-				t.Fatalf("pending = %v, want %v", f.m.nativeSizeRestore != nil, tc.pending)
+				require.FailNowf(t, "test failure", "pending = %v, want %v", f.m.nativeSizeRestore != nil, tc.pending)
 			}
 		})
 	}
@@ -119,9 +121,7 @@ func TestRetryNativeSizeRestoreGuards(t *testing.T) {
 		setPendingRestore(f, snapPoint{X: 100, Y: 100})
 		f.m.retryNativeSizeRestore(nil)
 		f.expect(t)
-		if f.m.nativeSizeRestore == nil {
-			t.Fatal("the record must stay pending when unsnap restore is off")
-		}
+		require.NotNil(t, f.m.nativeSizeRestore, "the record must stay pending when unsnap restore is off")
 	})
 	t.Run("another window", func(t *testing.T) {
 		f := restoreFixture(t, restoreOn, oneScreen())
@@ -148,7 +148,7 @@ func releasedFixture(t *testing.T, screens []snapDragScreen) *dragFixture {
 	f.send(dragUp(150, 110, 1.10))
 	f.expect(t)
 	if f.m.nativeSizeRestore != nil || f.m.releasedRestore == nil {
-		t.Fatalf("mouse-up: nativeSizeRestore=%+v releasedRestore=%+v", f.m.nativeSizeRestore, f.m.releasedRestore)
+		require.FailNowf(t, "test failure", "mouse-up: nativeSizeRestore=%+v releasedRestore=%+v", f.m.nativeSizeRestore, f.m.releasedRestore)
 	}
 	return f
 }
@@ -156,17 +156,13 @@ func releasedFixture(t *testing.T, screens []snapDragScreen) *dragFixture {
 func TestRunDeferredAppliesSizeConstrainedToDisplay(t *testing.T) {
 	f := releasedFixture(t, oneScreen())
 	rr := f.m.releasedRestore
-	if rr.windowID != 7 || rr.size != restoreTarget || rr.element == nil {
-		t.Fatalf("releasedRestore = %+v", rr)
-	}
+	require.Falsef(t, rr.windowID != 7 || rr.size != restoreTarget || rr.element == nil, "releasedRestore = %+v", rr)
 	// The window sits at x 600, so the 800 wide target is pulled back to the
 	// right edge of the display at x 200.
 	f.moveTo(Rect{X: 600, Y: 100, Width: 400, Height: 300})
 	f.m.RunDeferred()
 	f.expect(t, "setframe 200,100,800,600 pos=true")
-	if f.m.releasedRestore != nil {
-		t.Fatal("the released restore must be consumed")
-	}
+	require.Nil(t, f.m.releasedRestore, "the released restore must be consumed")
 	f.m.RunDeferred()
 	f.expect(t)
 }
@@ -204,13 +200,11 @@ func TestRunDeferredSkipsWhenGuardsFail(t *testing.T) {
 			f.m.RunDeferred()
 			for _, call := range f.rec.calls {
 				if len(call) >= 8 && call[:8] == "setframe" {
-					t.Fatalf("released restore ran: %v", f.rec.calls)
+					require.FailNowf(t, "test failure", "released restore ran: %v", f.rec.calls)
 				}
 			}
 			f.rec.calls = nil
-			if f.m.releasedRestore != nil {
-				t.Fatal("a skipped restore must still be consumed")
-			}
+			require.Nil(t, f.m.releasedRestore, "a skipped restore must still be consumed")
 		})
 	}
 }
@@ -237,13 +231,15 @@ func TestConstrainFrameToBounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := constrainFrameToBounds(tc.frame, bounds, tc.gap); got != tc.want {
-				t.Fatalf("constrained = %+v, want %+v", got, tc.want)
+			{
+				got := constrainFrameToBounds(tc.frame, bounds, tc.gap)
+				require.Equalf(t, tc.want, got, "constrained = %+v, want %+v", got, tc.want)
 			}
 		})
 	}
 	nonFinite := Rect{X: math.Inf(1), Y: 1, Width: 100, Height: 100}
-	if got := constrainFrameToBounds(nonFinite, bounds, 0); got != nonFinite {
-		t.Fatalf("a non-finite frame must be returned unchanged, got %+v", got)
+	{
+		got := constrainFrameToBounds(nonFinite, bounds, 0)
+		require.Equalf(t, nonFinite, got, "a non-finite frame must be returned unchanged, got %+v", got)
 	}
 }

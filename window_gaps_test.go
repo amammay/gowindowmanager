@@ -5,6 +5,9 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // gapSettings returns the default settings with gapSize set.
@@ -31,8 +34,9 @@ func runGapAction(t *testing.T, settings SettingsSnapshot, displays []Display, f
 	t.Helper()
 	s, w, _ := gapListenerSession(settings, displays, 0, frame)
 	defer s.Close()
-	if err := s.Perform(action); err != nil {
-		t.Fatalf("%s: %v", action, err)
+	{
+		err := s.Perform(action)
+		require.NoErrorf(t, err, "%s: %v", action, err)
 	}
 	return w.frame
 }
@@ -54,8 +58,9 @@ func TestSharedGapEdgesDerivedFromBounds(t *testing.T) {
 		{"20 points short of the right edge is shared", Rect{0, 0, 980, 800}, gapEdges{right: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := sharedGapEdges(tc.target, bounds); got != tc.want {
-				t.Fatalf("sharedGapEdges(%+v) = %+v; want %+v", tc.target, got, tc.want)
+			{
+				got := sharedGapEdges(tc.target, bounds)
+				require.Equalf(t, tc.want, got, "sharedGapEdges(%+v) = %+v; want %+v", tc.target, got, tc.want)
 			}
 		})
 	}
@@ -92,8 +97,9 @@ func TestApplyWindowGapsPureGeometry(t *testing.T) {
 		{"guard allows exactly 1 point", Rect{0, 0, 21, 500}, both, gapEdges{}, 10, false, Rect{10, 10, 1, 480}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := applyWindowGaps(tc.target, tc.axes, tc.shared, tc.gap, tc.skipTop); got != tc.want {
-				t.Fatalf("applyWindowGaps = %+v; want %+v", got, tc.want)
+			{
+				got := applyWindowGaps(tc.target, tc.axes, tc.shared, tc.gap, tc.skipTop)
+				require.Equalf(t, tc.want, got, "applyWindowGaps = %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -102,8 +108,9 @@ func TestApplyWindowGapsPureGeometry(t *testing.T) {
 func TestApplyWindowGapsNonPositiveGapIsIdentity(t *testing.T) {
 	target := Rect{0, 0, 500, 800}
 	for _, gap := range []float64{0, -10} {
-		if got := applyWindowGaps(target, gapAxes{true, true}, gapEdges{right: true}, gap, true); got != target {
-			t.Fatalf("gap %v changed target to %+v", gap, got)
+		{
+			got := applyWindowGaps(target, gapAxes{true, true}, gapEdges{right: true}, gap, true)
+			require.Equalf(t, target, got, "gap %v changed target to %+v", gap, got)
 		}
 	}
 }
@@ -183,12 +190,11 @@ func gapClassByName() map[string]gapClassName {
 func TestGapCatalogueApplicability(t *testing.T) {
 	classes := gapClassByName()
 	catalogue := ActionList()
-	if len(classes) != len(catalogue) {
-		t.Errorf("classified %d actions; catalogue has %d", len(classes), len(catalogue))
-	}
+	assert.Lenf(t, classes, len(catalogue), "classified %d actions; catalogue has %d", len(classes), len(catalogue))
 	for _, d := range catalogue {
-		if _, ok := classes[d.Name]; !ok {
-			t.Errorf("catalogue action %q has no expected gap class", d.Name)
+		{
+			_, ok := classes[d.Name]
+			assert.Truef(t, ok, "catalogue action %q has no expected gap class", d.Name)
 		}
 	}
 	for _, p := range []struct {
@@ -216,9 +222,7 @@ func TestGapCatalogueApplicability(t *testing.T) {
 					gapClassVerticalMov: {vertical: p.resize},
 				}[class]
 				got := gapAxesFor(d, p.resize, p.applyMaximize, p.applyMaximizeHigh)
-				if got != want {
-					t.Errorf("%s (%s): gap axes = %+v; want %+v", d.Name, class, got, want)
-				}
+				assert.Equalf(t, want, got, "%s (%s): gap axes = %+v; want %+v", d.Name, class, got, want)
 			}
 		})
 	}
@@ -229,51 +233,54 @@ func TestGapCatalogueApplicability(t *testing.T) {
 func TestGapListenerHalvesLeaveOneGapBetween(t *testing.T) {
 	left := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "left-half")
 	right := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "right-half")
-	if left != (Rect{10, 10, 485, 780}) {
-		t.Fatalf("left-half = %+v; want {10 10 485 780}", left)
+	require.Equalf(t, Rect{10, 10, 485, 780}, left, "left-half = %+v; want {10 10 485 780}", left)
+	require.Equalf(t, Rect{505, 10, 485, 780}, right, "right-half = %+v; want {505 10 485 780}", right)
+	{
+		gutter := right.X - (left.X + left.Width)
+		assert.Equalf(t, float64(10), gutter, "gap between halves = %v; want 10", gutter)
 	}
-	if right != (Rect{505, 10, 485, 780}) {
-		t.Fatalf("right-half = %+v; want {505 10 485 780}", right)
-	}
-	if gutter := right.X - (left.X + left.Width); gutter != 10 {
-		t.Errorf("gap between halves = %v; want 10", gutter)
-	}
-	if edge := 1000 - (right.X + right.Width); edge != 10 {
-		t.Errorf("right margin = %v; want 10", edge)
+	{
+		edge := 1000 - (right.X + right.Width)
+		assert.Equalf(t, float64(10), edge, "right margin = %v; want 10", edge)
 	}
 }
 
 func TestGapListenerMaximizeInsetAllRound(t *testing.T) {
-	if got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "maximize"); got != (Rect{10, 10, 980, 780}) {
-		t.Fatalf("maximize with gap 10 = %+v; want {10 10 980 780}", got)
+	{
+		got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "maximize")
+		require.Equalf(t, Rect{10, 10, 980, 780}, got, "maximize with gap 10 = %+v; want {10 10 980 780}", got)
 	}
 }
 
 func TestGapListenerMaximizeFullFrameWhenDisabled(t *testing.T) {
 	s := gapSettings(10)
 	s.ApplyGapsToMaximize = false
-	if got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize"); got != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("maximize with applyGapsToMaximize=false = %+v; want full frame", got)
+	{
+		got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize")
+		require.Equalf(t, Rect{0, 0, 1000, 800}, got, "maximize with applyGapsToMaximize=false = %+v; want full frame", got)
 	}
 }
 
 func TestGapListenerMaximizeHeightIsVerticalOnly(t *testing.T) {
 	// maximize-height keeps X and width (100, 200) and fills the height; only the vertical gap applies.
-	if got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "maximize-height"); got != (Rect{100, 10, 200, 780}) {
-		t.Fatalf("maximize-height with gap 10 = %+v; want {100 10 200 780}", got)
+	{
+		got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 200, 200}, "maximize-height")
+		require.Equalf(t, Rect{100, 10, 200, 780}, got, "maximize-height with gap 10 = %+v; want {100 10 200 780}", got)
 	}
 	s := gapSettings(10)
 	s.ApplyGapsToMaximizeHeight = false
-	if got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize-height"); got != (Rect{100, 0, 200, 800}) {
-		t.Fatalf("maximize-height with applyGapsToMaximizeHeight=false = %+v; want {100 0 200 800}", got)
+	{
+		got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize-height")
+		require.Equalf(t, Rect{100, 0, 200, 800}, got, "maximize-height with applyGapsToMaximizeHeight=false = %+v; want {100 0 200 800}", got)
 	}
 }
 
 func TestGapListenerSkipGapTopEdgeOnMaximizeHeight(t *testing.T) {
 	s := gapSettings(10)
 	s.SkipGapTopEdge = true
-	if got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize-height"); got != (Rect{100, 0, 200, 790}) {
-		t.Fatalf("maximize-height with skipGapTopEdge = %+v; want {100 0 200 790}", got)
+	{
+		got := runGapAction(t, s, singleDisplay, Rect{100, 100, 200, 200}, "maximize-height")
+		require.Equalf(t, Rect{100, 0, 200, 790}, got, "maximize-height with skipGapTopEdge = %+v; want {100 0 200 790}", got)
 	}
 }
 
@@ -283,17 +290,16 @@ func TestGapListenerUngappedActionsUnchanged(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			off := runGapAction(t, gapSettings(0), twoGapDisplays, frame, action)
 			on := runGapAction(t, gapSettings(10), twoGapDisplays, frame, action)
-			if on != off {
-				t.Fatalf("%s with gap 10 = %+v; gap off = %+v; want identical", action, on, off)
-			}
+			require.Equalf(t, off, on, "%s with gap 10 = %+v; gap off = %+v; want identical", action, on, off)
 		})
 	}
 }
 
 func TestGapListenerHalveWidthGetsFullGapsOnBothSides(t *testing.T) {
 	// halve-width-left on {100,100,600,400} gives {100,100,300,400}; halve-* shares no edges, so gaps are full on every side.
-	if got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 600, 400}, "halve-width-left"); got != (Rect{110, 110, 280, 380}) {
-		t.Fatalf("halve-width-left with gap 10 = %+v; want {110 110 280 380}", got)
+	{
+		got := runGapAction(t, gapSettings(10), singleDisplay, Rect{100, 100, 600, 400}, "halve-width-left")
+		require.Equalf(t, Rect{110, 110, 280, 380}, got, "halve-width-left with gap 10 = %+v; want {110 110 280 380}", got)
 	}
 }
 
@@ -304,8 +310,9 @@ func gapCycleFrames(t *testing.T, settings SettingsSnapshot, action string, pres
 	defer s.Close()
 	var frames []Rect
 	for i := 0; i < presses; i++ {
-		if err := s.Perform(action); err != nil {
-			t.Fatalf("%s press %d: %v", action, i+1, err)
+		{
+			err := s.Perform(action)
+			require.NoErrorf(t, err, "%s press %d: %v", action, i+1, err)
 		}
 		frames = append(frames, w.frame)
 	}
@@ -327,7 +334,7 @@ func TestGapLeftHalfCycleAdvancesWithGaps(t *testing.T) {
 	}
 	for i := range want {
 		if got[i] != want[i] {
-			t.Fatalf("left-half press %d = %+v; want %+v", i+1, got[i], want[i])
+			require.FailNowf(t, "test failure", "left-half press %d = %+v; want %+v", i+1, got[i], want[i])
 		}
 	}
 }
@@ -349,14 +356,11 @@ func TestGapRepeatsAdvanceLikeUngapped(t *testing.T) {
 					distinct++
 				}
 			}
-			if distinct < 2 {
-				t.Fatalf("ungapped presses did not cycle: %+v", plain)
-			}
+			require.Falsef(t, distinct < 2, "ungapped presses did not cycle: %+v", plain)
 			for i := range plain {
 				for j := range plain {
 					if rectNear(plain[i], plain[j]) != rectNear(gapped[i], gapped[j]) {
-						t.Fatalf("press %d and %d: ungapped repeat=%v, gapped repeat=%v\nungapped %+v\ngapped %+v",
-							i+1, j+1, rectNear(plain[i], plain[j]), rectNear(gapped[i], gapped[j]), plain, gapped)
+						require.FailNowf(t, "test failure", "press %d and %d: ungapped repeat=%v, gapped repeat=%v\nungapped %+v\ngapped %+v", i+1, j+1, rectNear(plain[i], plain[j]), rectNear(gapped[i], gapped[j]), plain, gapped)
 					}
 				}
 			}
@@ -368,8 +372,9 @@ func TestGapListenerCombinesWithScreenEdgeGaps(t *testing.T) {
 	settings := gapTestSettings()
 	settings.GapSize = 10
 	// The usable frame is {30,10,930,770}; left-half is {30,10,465,770} before gaps.
-	if got := runGapAction(t, settings, singleDisplay, Rect{100, 100, 200, 200}, "left-half"); got != (Rect{40, 20, 450, 750}) {
-		t.Fatalf("left-half with screen edge gaps and gap 10 = %+v; want {40 20 450 750}", got)
+	{
+		got := runGapAction(t, settings, singleDisplay, Rect{100, 100, 200, 200}, "left-half")
+		require.Equalf(t, Rect{40, 20, 450, 750}, got, "left-half with screen edge gaps and gap 10 = %+v; want {40 20 450 750}", got)
 	}
 }
 
@@ -390,8 +395,9 @@ func TestGapNonPositiveSizeMatchesUnset(t *testing.T) {
 			frame := Rect{100, 100, 600, 400}
 			want := runGapAction(t, DefaultSettings(), twoGapDisplays, frame, action)
 			for _, gap := range []float64{0, -5} {
-				if got := runGapAction(t, gapSettings(gap), twoGapDisplays, frame, action); got != want {
-					t.Fatalf("gapSize %v: %s = %+v; unset = %+v", gap, action, got, want)
+				{
+					got := runGapAction(t, gapSettings(gap), twoGapDisplays, frame, action)
+					require.Equalf(t, want, got, "gapSize %v: %s = %+v; unset = %+v", gap, action, got, want)
 				}
 			}
 		})
@@ -431,14 +437,17 @@ func TestGapOneShotAppliesGaps(t *testing.T) {
 		}))
 		return state.frame
 	}
-	if got := run("maximize", gapSettings(10)); got != (Rect{10, 10, 980, 780}) {
-		t.Fatalf("one-shot maximize with gap 10 = %+v", got)
+	{
+		got := run("maximize", gapSettings(10))
+		require.Equalf(t, Rect{10, 10, 980, 780}, got, "one-shot maximize with gap 10 = %+v", got)
 	}
-	if got := run("left-half", gapSettings(10)); got != (Rect{10, 10, 485, 780}) {
-		t.Fatalf("one-shot left-half with gap 10 = %+v", got)
+	{
+		got := run("left-half", gapSettings(10))
+		require.Equalf(t, Rect{10, 10, 485, 780}, got, "one-shot left-half with gap 10 = %+v", got)
 	}
-	if got := run("maximize", DefaultSettings()); got != (Rect{0, 0, 1000, 800}) {
-		t.Fatalf("one-shot maximize with defaults = %+v", got)
+	{
+		got := run("maximize", DefaultSettings())
+		require.Equalf(t, Rect{0, 0, 1000, 800}, got, "one-shot maximize with defaults = %+v", got)
 	}
 }
 
@@ -447,47 +456,36 @@ func TestGapOneShotAppliesGaps(t *testing.T) {
 func TestGapSettingsDefaults(t *testing.T) {
 	for _, input := range []string{`{"version":1}`, `{}`} {
 		s, err := DecodeSettings(strings.NewReader(input))
-		if err != nil {
-			t.Fatalf("DecodeSettings(%s): %v", input, err)
-		}
-		if s.GapSize != 0 || s.SkipGapTopEdge || !s.ApplyGapsToMaximize || !s.ApplyGapsToMaximizeHeight {
-			t.Fatalf("DecodeSettings(%s) gaps = size %v skip %v max %v maxH %v; want 0 false true true",
-				input, s.GapSize, s.SkipGapTopEdge, s.ApplyGapsToMaximize, s.ApplyGapsToMaximizeHeight)
-		}
+		require.NoErrorf(t, err, "DecodeSettings(%s): %v", input, err)
+		require.Falsef(t, s.GapSize != 0 || s.SkipGapTopEdge || !s.ApplyGapsToMaximize || !s.ApplyGapsToMaximizeHeight, "DecodeSettings(%s) gaps = size %v skip %v max %v maxH %v; want 0 false true true", input, s.GapSize, s.SkipGapTopEdge, s.ApplyGapsToMaximize, s.ApplyGapsToMaximizeHeight)
 	}
 }
 
 func TestGapSettingsExplicitValues(t *testing.T) {
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"gapSize":12.5,"skipGapTopEdge":true,"applyGapsToMaximize":false,"applyGapsToMaximizeHeight":false}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.GapSize != 12.5 || !s.SkipGapTopEdge || s.ApplyGapsToMaximize || s.ApplyGapsToMaximizeHeight {
-		t.Fatalf("explicit gap settings decoded as %+v", s)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, s.GapSize != 12.5 || !s.SkipGapTopEdge || s.ApplyGapsToMaximize || s.ApplyGapsToMaximizeHeight, "explicit gap settings decoded as %+v", s)
 }
 
 func TestGapSettingsNegativeGapSizeAccepted(t *testing.T) {
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"gapSize":-4}`))
-	if err != nil {
-		t.Fatalf("negative gapSize rejected: %v", err)
-	}
-	if s.GapSize != -4 {
-		t.Fatalf("gapSize = %v; want -4", s.GapSize)
-	}
+	require.NoErrorf(t, err, "negative gapSize rejected: %v", err)
+	require.Equalf(t, float64(-4), s.GapSize, "gapSize = %v; want -4", s.GapSize)
 }
 
 func TestGapSettingsRejectsInvalidValues(t *testing.T) {
 	for _, input := range []string{`{"version":1,"gapSize":1e400}`, `{"version":1,"gapSize":null}`, `{"version":1,"gapSize":"10"}`, `{"version":1,"gapSize":true}`} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "gapSize") {
-			t.Errorf("DecodeSettings(%s) error = %v; want error naming gapSize", input, err)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "gapSize"), "DecodeSettings(%s) error = %v; want error naming gapSize", input, err)
 		}
 	}
 	for _, key := range []string{"skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight"} {
 		for _, value := range []string{"null", `"yes"`, "1"} {
 			input := fmt.Sprintf(`{"version":1,"%s":%s}`, key, value)
-			if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), key) {
-				t.Errorf("DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			{
+				_, err := DecodeSettings(strings.NewReader(input))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
 			}
 		}
 	}
@@ -497,16 +495,18 @@ func TestGapSettingsNonFiniteRejectedNamingKey(t *testing.T) {
 	for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		s := DefaultSettings()
 		s.GapSize = v
-		if _, err := validateSettings(s); err == nil || !strings.Contains(err.Error(), "gapSize") {
-			t.Errorf("validateSettings(gapSize=%v) error = %v; want error naming gapSize", v, err)
+		{
+			_, err := validateSettings(s)
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "gapSize"), "validateSettings(gapSize=%v) error = %v; want error naming gapSize", v, err)
 		}
 	}
 }
 
 func TestGapSettingsLegacyDocumentRejected(t *testing.T) {
 	for _, input := range []string{`{"gapSize":10}`, `{"skipGapTopEdge":true}`, `{"applyGapsToMaximize":false}`} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil {
-			t.Errorf("legacy document %s succeeded; want rejection", input)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			assert.Errorf(t, err, "legacy document %s succeeded; want rejection", input)
 		}
 	}
 }
@@ -519,11 +519,7 @@ func TestGapSettingsEncodeRoundTrip(t *testing.T) {
 	want.ApplyGapsToMaximizeHeight = false
 	data := mustEncode(t, want)
 	got, err := DecodeSettings(strings.NewReader(string(data)))
-	if err != nil {
-		t.Fatalf("decode encoded settings: %v\n%s", err, data)
-	}
-	if got.GapSize != want.GapSize || got.SkipGapTopEdge != want.SkipGapTopEdge ||
-		got.ApplyGapsToMaximize != want.ApplyGapsToMaximize || got.ApplyGapsToMaximizeHeight != want.ApplyGapsToMaximizeHeight {
-		t.Fatalf("round trip = %+v; want gap fields from %+v\n%s", got, want, data)
-	}
+	require.NoErrorf(t, err, "decode encoded settings: %v\n%s", err, data)
+	require.Falsef(t, got.GapSize != want.GapSize || got.SkipGapTopEdge != want.SkipGapTopEdge ||
+		got.ApplyGapsToMaximize != want.ApplyGapsToMaximize || got.ApplyGapsToMaximizeHeight != want.ApplyGapsToMaximizeHeight, "round trip = %+v; want gap fields from %+v\n%s", got, want, data)
 }

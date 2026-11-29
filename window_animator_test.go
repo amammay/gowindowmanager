@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // animAXState is the Accessibility state of a fake window, shared by the window handles the
@@ -161,7 +163,7 @@ func (r *animRig) settle(t *testing.T) {
 		}
 		r.tick()
 	}
-	t.Fatalf("animation did not finish; frame=%+v", r.ax.frame)
+	require.FailNowf(t, "test failure", "animation did not finish; frame=%+v", r.ax.frame)
 }
 
 func animSameRect(a, b Rect) bool {
@@ -172,24 +174,22 @@ func TestWindowAnimatorMovesWindowToDestination(t *testing.T) {
 	r := newAnimRig(Rect{100, 100, 200, 200}, true)
 	w := r.window(7)
 	dest := Rect{300, 150, 400, 300}
-	if !r.animator.Animate(w, winAnimAnimateRequest{To: dest, Profile: winAnimProfileStandard}) {
-		t.Fatal("Animate refused a window with an identity")
-	}
-	if !r.animator.busy() {
-		t.Fatal("animator is idle after Animate")
-	}
-	if got, ok := r.animator.LogicalFrame(w); !ok || got != dest {
-		t.Fatalf("logical frame = %+v (%v), want destination %+v", got, ok, dest)
+	require.True(t, r.animator.Animate(w, winAnimAnimateRequest{To: dest, Profile: winAnimProfileStandard}), "Animate refused a window with an identity")
+	require.True(t, r.animator.busy(), "animator is idle after Animate")
+	{
+		got, ok := r.animator.LogicalFrame(w)
+		require.Falsef(t, !ok || got != dest, "logical frame = %+v (%v), want destination %+v", got, ok, dest)
 	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
-		t.Fatalf("window ended at %+v, want %+v", r.ax.frame, dest)
+		require.FailNowf(t, "test failure", "window ended at %+v, want %+v", r.ax.frame, dest)
 	}
-	if _, ok := r.animator.LogicalFrame(w); ok {
-		t.Fatal("logical frame still reported after the motion finished")
+	{
+		_, ok := r.animator.LogicalFrame(w)
+		require.False(t, ok, "logical frame still reported after the motion finished")
 	}
 	if w.applyCalls != 0 {
-		t.Fatalf("animated move wrote through Apply %d times", w.applyCalls)
+		require.FailNowf(t, "test failure", "animated move wrote through Apply %d times", w.applyCalls)
 	}
 }
 
@@ -207,18 +207,15 @@ func TestWindowAnimatorRetargetsTheSameWindow(t *testing.T) {
 	second.snapshot = mid
 	dest := Rect{0, 0, 500, 800}
 	r.animator.Animate(second, winAnimAnimateRequest{To: dest})
-	if r.animator.element != element {
-		t.Fatal("retargeting the same window made a new element")
+	require.True(t, (r.animator.element) == (element), "retargeting the same window made a new element")
+	{
+		got, ok := r.animator.LogicalFrame(second)
+		require.Falsef(t, !ok || got != dest, "after retarget logical frame = %+v (%v), want %+v", got, ok, dest)
 	}
-	if got, ok := r.animator.LogicalFrame(second); !ok || got != dest {
-		t.Fatalf("after retarget logical frame = %+v (%v), want %+v", got, ok, dest)
-	}
-	if element.raw == nil || element.raw.(*animFakeRaw).released {
-		t.Fatal("the live element's handle was released by the retarget")
-	}
+	require.False(t, element.raw == nil || element.raw.(*animFakeRaw).released, "the live element's handle was released by the retarget")
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
-		t.Fatalf("window ended at %+v, want retargeted %+v", r.ax.frame, dest)
+		require.FailNowf(t, "test failure", "window ended at %+v, want retargeted %+v", r.ax.frame, dest)
 	}
 }
 
@@ -231,15 +228,11 @@ func TestWindowAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) 
 	other := &animAXState{frame: Rect{10, 10, 100, 100}}
 	second := &animTestWindow{id: 8, pid: 4343, bundle: "com.example.other", ax: other, snapshot: other.frame}
 	r.animator.Animate(second, winAnimAnimateRequest{To: Rect{0, 0, 50, 50}})
-	if !oldRaw.released {
-		t.Fatal("the previous window's handle was not released")
-	}
-	if r.animator.element == old {
-		t.Fatal("the animator kept the previous window's element")
-	}
+	require.True(t, oldRaw.released, "the previous window's handle was not released")
+	require.True(t, (r.animator.element) != (old), "the animator kept the previous window's element")
 	r.settle(t)
 	if !animSameRect(other.frame, Rect{0, 0, 50, 50}) {
-		t.Fatalf("second window ended at %+v", other.frame)
+		require.FailNowf(t, "test failure", "second window ended at %+v", other.frame)
 	}
 }
 
@@ -252,14 +245,13 @@ func TestWindowAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
 		r.tick()
 	}
 	r.animator.MouseDown(r.clock.now)
-	if r.animator.busy() {
-		t.Fatal("a left mouse-down left the motion running")
-	}
+	require.False(t, r.animator.busy(), "a left mouse-down left the motion running")
 	if animSameRect(r.ax.frame, dest) {
-		t.Fatalf("window jumped to the destination on mouse-down: %+v", r.ax.frame)
+		require.FailNowf(t, "test failure", "window jumped to the destination on mouse-down: %+v", r.ax.frame)
 	}
-	if _, ok := r.animator.LogicalFrame(w); ok {
-		t.Fatal("logical frame reported after the cancel")
+	{
+		_, ok := r.animator.LogicalFrame(w)
+		require.False(t, ok, "logical frame reported after the cancel")
 	}
 }
 
@@ -282,29 +274,23 @@ func TestWindowAnimatorScreenChangeCancelsAndDisableFinishes(t *testing.T) {
 	// Upstream's WindowAnimator cancels on didChangeScreenParameters: the motion
 	// stops where it is, short of the destination.
 	if r.animator.busy() || animSameRect(r.ax.frame, dest) {
-		t.Fatalf("screen change did not cancel the motion: busy=%v frame=%+v", r.animator.busy(), r.ax.frame)
+		require.FailNowf(t, "test failure", "screen change did not cancel the motion: busy=%v frame=%+v", r.animator.busy(), r.ax.frame)
 	}
 
 	r.animator.Animate(w, winAnimAnimateRequest{To: Rect{0, 0, 100, 100}})
 	r.enabled = false
 	r.animator.Poll()
 	if r.animator.busy() || !animSameRect(r.ax.frame, Rect{0, 0, 100, 100}) {
-		t.Fatalf("disabling animation did not finish the motion: busy=%v frame=%+v", r.animator.busy(), r.ax.frame)
+		require.FailNowf(t, "test failure", "disabling animation did not finish the motion: busy=%v frame=%+v", r.animator.busy(), r.ax.frame)
 	}
 }
 
 func TestWindowAnimatorRefusesWhenOffOrWithoutIdentity(t *testing.T) {
 	r := newAnimRig(Rect{100, 100, 200, 200}, false)
-	if r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{0, 0, 10, 10}}) {
-		t.Fatal("Animate ran while animation is off")
-	}
+	require.False(t, r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{0, 0, 10, 10}}), "Animate ran while animation is off")
 	r.enabled = true
-	if r.animator.Animate(r.window(0), winAnimAnimateRequest{To: Rect{0, 0, 10, 10}}) {
-		t.Fatal("Animate accepted a window with no CGWindowID")
-	}
-	if r.animator.busy() {
-		t.Fatal("a refused Animate left a motion running")
-	}
+	require.False(t, r.animator.Animate(r.window(0), winAnimAnimateRequest{To: Rect{0, 0, 10, 10}}), "Animate accepted a window with no CGWindowID")
+	require.False(t, r.animator.busy(), "a refused Animate left a motion running")
 }
 
 func TestWindowAnimatorCancelsOnActivationOutsideBackgroundTarget(t *testing.T) {
@@ -315,47 +301,39 @@ func TestWindowAnimatorCancelsOnActivationOutsideBackgroundTarget(t *testing.T) 
 
 	r.clock.now = 0.11
 	r.animator.Poll()
-	if !r.animator.busy() {
-		t.Fatal("the existing foreground application cancelled the background motion")
-	}
+	require.True(t, r.animator.busy(), "the existing foreground application cancelled the background motion")
 
 	frontmost = 4242
 	r.clock.now = 0.22
 	r.animator.Poll()
-	if !r.animator.busy() {
-		t.Fatal("activating the target application cancelled its motion")
-	}
+	require.True(t, r.animator.busy(), "activating the target application cancelled its motion")
 
 	frontmost = 8888
 	r.clock.now = 0.33
 	r.animator.Poll()
-	if r.animator.busy() {
-		t.Fatal("the motion kept running after a different application activated")
-	}
+	require.False(t, r.animator.busy(), "the motion kept running after a different application activated")
 }
 
 func TestWindowAnimatorNextDeadlineFollowsTheFrameLoop(t *testing.T) {
 	r := newAnimRig(Rect{100, 100, 200, 200}, true)
-	if _, ok := r.animator.NextDeadline(); ok {
-		t.Fatal("NextDeadline reported a deadline while idle")
+	{
+		_, ok := r.animator.NextDeadline()
+		require.False(t, ok, "NextDeadline reported a deadline while idle")
 	}
 	r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{300, 150, 400, 300}})
 	wait, ok := r.animator.NextDeadline()
-	if !ok || wait < 0 || wait > time.Second/60 {
-		t.Fatalf("NextDeadline = %v, %v; want a wait within one frame", wait, ok)
-	}
+	require.Falsef(t, !ok || wait < 0 || wait > time.Second/60, "NextDeadline = %v, %v; want a wait within one frame", wait, ok)
 	r.tick()
 	wait, ok = r.animator.NextDeadline()
-	if !ok || wait <= 0 || wait > time.Second/60 {
-		t.Fatalf("after a frame NextDeadline = %v, %v; want a wait within one frame", wait, ok)
-	}
+	require.Falsef(t, !ok || wait <= 0 || wait > time.Second/60, "after a frame NextDeadline = %v, %v; want a wait within one frame", wait, ok)
 }
 
 func TestWindowAnimatorLogicalFrameIsNotReadForAnotherWindow(t *testing.T) {
 	r := newAnimRig(Rect{100, 100, 200, 200}, true)
 	r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{300, 150, 400, 300}})
-	if _, ok := r.animator.LogicalFrame(r.window(8)); ok {
-		t.Fatal("LogicalFrame answered for a different window")
+	{
+		_, ok := r.animator.LogicalFrame(r.window(8))
+		require.False(t, ok, "LogicalFrame answered for a different window")
 	}
 }
 
@@ -377,12 +355,9 @@ func launchRig(t *testing.T, launch *float64, readable *bool) *animRig {
 func TestWindowAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 	launch, readable := 500.0, false
 	r := launchRig(t, &launch, &readable)
-	if r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}) {
-		t.Fatal("Animate ran with an unreadable launch time")
-	}
+	require.False(t, r.animator.Animate(r.window(7), winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}), "Animate ran with an unreadable launch time")
 	if r.animator.busy() || r.ax.positionWrites != 0 || r.ax.sizeWrites != 0 {
-		t.Fatalf("a refused Animate touched the window: busy=%v position=%d size=%d",
-			r.animator.busy(), r.ax.positionWrites, r.ax.sizeWrites)
+		require.FailNowf(t, "test failure", "a refused Animate touched the window: busy=%v position=%d size=%d", r.animator.busy(), r.ax.positionWrites, r.ax.sizeWrites)
 	}
 }
 
@@ -390,13 +365,9 @@ func TestWindowAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
 	launch, readable := 500.0, true
 	r := launchRig(t, &launch, &readable)
 	w := r.window(7)
-	if !r.animator.Animate(w, winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}) {
-		t.Fatal("Animate refused a window whose launch time is readable")
-	}
+	require.True(t, r.animator.Animate(w, winAnimAnimateRequest{To: Rect{300, 300, 200, 200}}), "Animate refused a window whose launch time is readable")
 	r.tick()
-	if r.ax.positionWrites+r.ax.sizeWrites == 0 {
-		t.Fatal("the motion made no writes while the launch time matched")
-	}
+	require.NotEqual(t, 0, r.ax.positionWrites+r.ax.sizeWrites, "the motion made no writes while the launch time matched")
 	launch = 900 // the process ID now belongs to another process
 	positions, sizes := r.ax.positionWrites, r.ax.sizeWrites
 	frame := r.ax.frame
@@ -404,8 +375,7 @@ func TestWindowAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
 		r.tick()
 	}
 	if r.ax.positionWrites != positions || r.ax.sizeWrites != sizes || r.ax.frame != frame {
-		t.Fatalf("writes continued after PID reuse: position %d->%d size %d->%d frame %+v->%+v",
-			positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
+		require.FailNowf(t, "test failure", "writes continued after PID reuse: position %d->%d size %d->%d frame %+v->%+v", positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
 	}
 	r.animator.Cancel()
 }
@@ -416,12 +386,14 @@ func TestAnimatableWindowSkipsOwnProcess(t *testing.T) {
 	r := newAnimRig(Rect{100, 100, 200, 200}, true)
 	s := &actionSession{animator: r.animator, experimentalWindowAnimations: true}
 	other := r.window(7)
-	if _, ok := s.animatableWindow(other); !ok {
-		t.Fatal("another process's window is not animatable")
+	{
+		_, ok := s.animatableWindow(other)
+		require.True(t, ok, "another process's window is not animatable")
 	}
 	own := r.window(8)
 	own.pid = os.Getpid()
-	if _, ok := s.animatableWindow(own); ok {
-		t.Fatal("this process's window is animatable")
+	{
+		_, ok := s.animatableWindow(own)
+		require.False(t, ok, "this process's window is animatable")
 	}
 }

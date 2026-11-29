@@ -2,18 +2,19 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapScreenFramesSinglePrimary(t *testing.T) {
 	frames, top := snapScreenFrames([]Display{{Frame: Rect{0, 0, 1000, 800}}}, 0)
-	if top != 800 {
-		t.Fatalf("top = %g, want 800", top)
-	}
+	require.Equalf(t, float64(800), top, "top = %g, want 800", top)
 	if frames[0] != (snapFrame{X: 0, Y: 0, W: 1000, H: 800}) {
-		t.Fatalf("frame = %+v", frames[0])
+		require.FailNowf(t, "test failure", "frame = %+v", frames[0])
 	}
-	if p := snapFlippedToCocoa(snapPoint{X: 10, Y: 20}, top); p != (snapPoint{X: 10, Y: 780}) {
-		t.Fatalf("point = %+v, want (10, 780)", p)
+	{
+		p := snapFlippedToCocoa(snapPoint{X: 10, Y: 20}, top)
+		require.Equalf(t, snapPoint{X: 10, Y: 780}, p, "point = %+v, want (10, 780)", p)
 	}
 }
 
@@ -27,20 +28,16 @@ func TestSnapScreenFramesAbovePrimaryAndLeftOfIt(t *testing.T) {
 	}
 	frames, top := snapScreenFrames(ds, 0)
 	if frames[1] != (snapFrame{X: 0, Y: 800, W: 1200, H: 600}) {
-		t.Fatalf("display above = %+v, want Y 800", frames[1])
+		require.FailNowf(t, "test failure", "display above = %+v, want Y 800", frames[1])
 	}
 	if frames[2] != (snapFrame{X: -1280, Y: 0, W: 1280, H: 800}) {
-		t.Fatalf("display left = %+v", frames[2])
+		require.FailNowf(t, "test failure", "display left = %+v", frames[2])
 	}
 	// A point on the display above, at flipped (100, -100), is Cocoa (100, 900),
 	// inside its Cocoa frame and outside the primary's.
 	p := snapFlippedToCocoa(snapPoint{X: 100, Y: -100}, top)
-	if p != (snapPoint{X: 100, Y: 900}) {
-		t.Fatalf("point = %+v, want (100, 900)", p)
-	}
-	if !(p.Y >= frames[1].minY() && p.Y < frames[1].maxY()) {
-		t.Fatal("the point does not lie on the display above")
-	}
+	require.Equalf(t, snapPoint{X: 100, Y: 900}, p, "point = %+v, want (100, 900)", p)
+	require.True(t, p.Y >= frames[1].minY() && p.Y < frames[1].maxY(), "the point does not lie on the display above")
 }
 
 func TestSnapScreenFramesBelowAndNonZeroPrimary(t *testing.T) {
@@ -51,14 +48,12 @@ func TestSnapScreenFramesBelowAndNonZeroPrimary(t *testing.T) {
 		{Frame: Rect{0, 800, 1000, 600}},  // below the primary
 	}
 	frames, top := snapScreenFrames(ds, 1)
-	if top != 800 {
-		t.Fatalf("top = %g, want the primary's flipped maxY 800", top)
-	}
+	require.Equalf(t, float64(800), top, "top = %g, want the primary's flipped maxY 800", top)
 	if frames[0].Y != 800 || frames[2].Y != -600 {
-		t.Fatalf("above Y = %g, below Y = %g; want 800 and -600", frames[0].Y, frames[2].Y)
+		require.FailNowf(t, "test failure", "above Y = %g, below Y = %g; want 800 and -600", frames[0].Y, frames[2].Y)
 	}
 	if frames[1] != (snapFrame{X: 0, Y: 0, W: 1000, H: 800}) {
-		t.Fatalf("primary = %+v", frames[1])
+		require.FailNowf(t, "test failure", "primary = %+v", frames[1])
 	}
 }
 
@@ -72,7 +67,5 @@ func TestSnapCocoaZoneIsResolvedOnDisplayOfEvent(t *testing.T) {
 	c := &snapDragController{opts: snapAreaOptionsFor(DefaultSettings())}
 	c.session = &actionSession{displays: func() ([]Display, int, error) { return ds, 0, nil }}
 	area := c.resolve(snapPoint{X: 1995, Y: 1}, nil)
-	if area == nil || area.Screen != 1 || area.Action != "top-right" {
-		t.Fatalf("area = %+v, want top-right on display 1", area)
-	}
+	require.Falsef(t, area == nil || area.Screen != 1 || area.Action != "top-right", "area = %+v, want top-right on display 1", area)
 }

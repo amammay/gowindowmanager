@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestDiagnosticReporterRedactsUnderlyingDetails(t *testing.T) {
@@ -21,16 +23,17 @@ func TestDiagnosticReporterRedactsUnderlyingDetails(t *testing.T) {
 		diagnosticReporter(&out, structured)(err)
 		if !structured {
 			if want := "gowindowmanager: " + err.Error() + "\n"; out.String() != want {
-				t.Fatalf("human diagnostics = %q, want %q", out.String(), want)
+				require.FailNowf(t, "test failure", "human diagnostics = %q, want %q", out.String(), want)
 			}
 			continue
 		}
 		if strings.Contains(out.String(), "private") || strings.Contains(out.String(), "confidential") {
-			t.Fatalf("JSON exposed underlying details: %s", out.String())
+			require.FailNowf(t, "test failure", "JSON exposed underlying details: %s", out.String())
 		}
 		var entry cliDiagnostic
-		if err := json.Unmarshal(out.Bytes(), &entry); err != nil || entry.Code != diagnosticConfigRead || entry.Message == "" {
-			t.Fatalf("JSON diagnostic = %+v, decode error %v", entry, err)
+		{
+			err := json.Unmarshal(out.Bytes(), &entry)
+			require.Falsef(t, err != nil || entry.Code != diagnosticConfigRead || entry.Message == "", "JSON diagnostic = %+v, decode error %v", entry, err)
 		}
 	}
 }
@@ -41,9 +44,7 @@ func TestExecuteAndListenerDiagnostics(t *testing.T) {
 	report := diagnosticReporter(&out, true)
 	missing := filepath.Join(t.TempDir(), "private-config.json")
 	err := executeWithDiagnostics([]string{"left-half", "--config", missing}, io.Discard, io.Discard, nil, nil, report, nil)
-	if err == nil {
-		t.Fatal("missing config unexpectedly succeeded")
-	}
+	require.Error(t, err, "missing config unexpectedly succeeded")
 	report(err)
 	err = executeWithDiagnostics([]string{"listen"}, io.Discard, io.Discard, nil,
 		func(_ context.Context, _ listenerConfig, _ *listenerReload, _ listenOptions, report func(error)) error {
@@ -51,19 +52,19 @@ func TestExecuteAndListenerDiagnostics(t *testing.T) {
 			report(&constrainedPlacementError{msg: "another private window title"})
 			return nil
 		}, report, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	decoder := json.NewDecoder(&out)
 	for _, want := range []diagnosticCode{diagnosticConfigRead, diagnosticUnknown, diagnosticConstrained} {
 		var entry cliDiagnostic
-		if err := decoder.Decode(&entry); err != nil || entry.Code != want || strings.Contains(entry.Message, "private") {
-			t.Fatalf("JSON diagnostic = %+v, want code %q, decode error %v", entry, want, err)
+		{
+			err := decoder.Decode(&entry)
+			require.Falsef(t, err != nil || entry.Code != want || strings.Contains(entry.Message, "private"), "JSON diagnostic = %+v, want code %q, decode error %v", entry, want, err)
 		}
 	}
 	var extra cliDiagnostic
-	if err := decoder.Decode(&extra); err != io.EOF {
-		t.Fatalf("unexpected extra diagnostic: %+v, error %v", extra, err)
+	{
+		err := decoder.Decode(&extra)
+		require.Truef(t, (err) == (io.EOF), "unexpected extra diagnostic: %+v, error %v", extra, err)
 	}
 }
 
@@ -104,21 +105,16 @@ func TestOneShotPlacementOutcomes(t *testing.T) {
 					return window, nil
 				}, newFFBackend(state).displays, nil, nil, nil, outcome)
 			}, nil, report, outcome)
-			if (err != nil) != tc.wantError {
-				t.Fatalf("execute error = %v, wanted error = %t", err, tc.wantError)
-			}
+			require.Equalf(t, tc.wantError, err != nil, "execute error = %v, wanted error = %t", err, tc.wantError)
 			reportCommandResult(&stderr, report, outcome, err)
-			if stdout.Len() != 0 || strings.Contains(stderr.String(), "private") {
-				t.Fatalf("unexpected output: stdout=%q stderr=%q", &stdout, &stderr)
-			}
+			require.Falsef(t, stdout.Len() != 0 || strings.Contains(stderr.String(), "private"), "unexpected output: stdout=%q stderr=%q", &stdout, &stderr)
 			var got placementOutcome
-			if err := json.Unmarshal(stderr.Bytes(), &got); err != nil {
-				t.Fatalf("expected one outcome: %v", err)
+			{
+				err := json.Unmarshal(stderr.Bytes(), &got)
+				require.NoErrorf(t, err, "expected one outcome: %v", err)
 			}
-			if got.Type != "placement_outcome" || got.Action != tc.canonical || got.Status != tc.status ||
-				!reflect.DeepEqual(got.RequestedFrame, placementFrameFrom(tc.requested)) || !reflect.DeepEqual(got.ObservedFrame, placementFrameFrom(tc.observed)) {
-				t.Fatalf("unexpected outcome: %s", &stderr)
-			}
+			require.Falsef(t, got.Type != "placement_outcome" || got.Action != tc.canonical || got.Status != tc.status ||
+				!reflect.DeepEqual(got.RequestedFrame, placementFrameFrom(tc.requested)) || !reflect.DeepEqual(got.ObservedFrame, placementFrameFrom(tc.observed)), "unexpected outcome: %s", &stderr)
 		})
 	}
 }
@@ -142,10 +138,8 @@ func TestOneShotOutcomeCLISelection(t *testing.T) {
 			reportCommandResult(&stderr, report, outcome, err)
 			var got placementOutcome
 			noErr(t, json.Unmarshal(stderr.Bytes(), &got))
-			if got.Action != tc.action || got.Status != tc.status || got.Code != tc.code ||
-				got.RequestedFrame != nil || got.ObservedFrame != nil || strings.Contains(stderr.String(), "private") {
-				t.Fatalf("unexpected diagnostic: %s", &stderr)
-			}
+			require.Falsef(t, got.Action != tc.action || got.Status != tc.status || got.Code != tc.code ||
+				got.RequestedFrame != nil || got.ObservedFrame != nil || strings.Contains(stderr.String(), "private"), "unexpected diagnostic: %s", &stderr)
 		})
 	}
 }
@@ -156,12 +150,12 @@ func TestListenerPlacementOutcomePreservesUnreportedErrors(t *testing.T) {
 	var placement error = &reportedPlacementError{&constrainedPlacementError{msg: "window title"}}
 	report(fmt.Errorf("placement: %w", placement))
 	if out.Len() != 0 {
-		t.Fatalf("placement error was reported twice: %s", out.String())
+		require.FailNowf(t, "test failure", "placement error was reported twice: %s", out.String())
 	}
 	report(errors.Join(placement, &classifiedDiagnosticError{diagnosticConfigRead, errors.New("private path")}))
 	var entry cliDiagnostic
 	if err := json.Unmarshal(out.Bytes(), &entry); err != nil || entry.Code != diagnosticConfigRead || strings.Contains(out.String(), "private") {
-		t.Fatalf("joined diagnostics = %s, error %v", out.String(), err)
+		require.FailNowf(t, "test failure", "joined diagnostics = %s, error %v", out.String(), err)
 	}
 }
 
@@ -181,7 +175,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 			}
 			mustPerform(t, s, "left-half")
 			if mode != "immediate" && mode != "invalid settlement" && out.Len() != 0 {
-				t.Fatalf("outcome emitted before settlement: %s", out.String())
+				require.FailNowf(t, "test failure", "outcome emitted before settlement: %s", out.String())
 			}
 			want := []string{"applied"}
 			switch mode {
@@ -211,17 +205,17 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 					action = "right-half"
 				}
 				var got placementOutcome
-				if err := dec.Decode(&got); err != nil || got.Action != action || got.Status != status || got.Source != "shortcut" || got.RequestedFrame == nil {
-					t.Fatalf("outcome = %+v, want %s %s shortcut, error %v", got, action, status, err)
+				{
+					err := dec.Decode(&got)
+					require.Falsef(t, err != nil || got.Action != action || got.Status != status || got.Source != "shortcut" || got.RequestedFrame == nil, "outcome = %+v, want %s %s shortcut, error %v", got, action, status, err)
 				}
 				verified := status == "applied" && mode != "immediate"
-				if (got.ObservedFrame != nil) != verified {
-					t.Fatalf("unexpected frame verification %+v", got)
-				}
+				require.Equalf(t, verified, got.ObservedFrame != nil, "unexpected frame verification %+v", got)
 			}
 			var extra placementOutcome
-			if err := dec.Decode(&extra); err != io.EOF {
-				t.Fatalf("unexpected extra result %+v, error %v", extra, err)
+			{
+				err := dec.Decode(&extra)
+				require.Truef(t, (err) == (io.EOF), "unexpected extra result %+v, error %v", extra, err)
 			}
 		})
 	}

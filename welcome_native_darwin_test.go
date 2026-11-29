@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestNativeWelcome opens the real first-launch welcome window four times and ends it
@@ -23,16 +26,14 @@ func TestNativeWelcome(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_WELCOME") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_WELCOME=1 to open the welcome window")
 	}
-	if len(welcomeCaseResults) == 0 {
-		t.Fatal("the welcome cases did not run on the main thread")
-	}
+	require.True(t, (len(welcomeCaseResults)) != (0), "the welcome cases did not run on the main thread")
 	for _, c := range welcomeCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {
 				t.Log(line)
 			}
 			for _, failure := range c.rec.fails {
-				t.Error(failure)
+				assert.Fail(t, failure)
 			}
 		})
 	}

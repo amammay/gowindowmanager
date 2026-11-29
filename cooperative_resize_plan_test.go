@@ -3,6 +3,9 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Frames in these tests use the planner's space (y grows upward): the top edge
@@ -33,22 +36,18 @@ func coopRectOK(got, want Rect) bool {
 
 func coopExpectRect(t *testing.T, label string, got, want Rect) {
 	t.Helper()
-	if !coopRectOK(got, want) {
-		t.Errorf("%s = %+v, want %+v", label, got, want)
-	}
+	assert.Truef(t, coopRectOK(got, want), "%s = %+v, want %+v", label, got, want)
 }
 
 // coopExpectAdjustments checks that exactly the wanted windows were adjusted,
 // each to its wanted frame.
 func coopExpectAdjustments(t *testing.T, got []coopAdjustment, want map[uint32]Rect) {
 	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("got %d adjustments %+v, want %d %+v", len(got), got, len(want), want)
-	}
+	require.Lenf(t, got, len(want), "got %d adjustments %+v, want %d %+v", len(got), got, len(want), want)
 	for _, adj := range got {
 		wantFrame, ok := want[adj.ID]
 		if !ok {
-			t.Errorf("window %d adjusted unexpectedly to %+v", adj.ID, adj.NewFrame)
+			assert.Failf(t, "test failure", "window %d adjusted unexpectedly to %+v", adj.ID, adj.NewFrame)
 			continue
 		}
 		coopExpectRect(t, "adjustment for window", adj.NewFrame, wantFrame)
@@ -72,8 +71,9 @@ func TestCoopDetectionTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopDetectionTolerance(tt.screen, tt.gap); math.Abs(got-tt.want) > 1e-9 {
-				t.Errorf("coopDetectionTolerance = %v, want %v", got, tt.want)
+			{
+				got := coopDetectionTolerance(tt.screen, tt.gap)
+				assert.Falsef(t, math.Abs(got-tt.want) > 1e-9, "coopDetectionTolerance = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -94,8 +94,9 @@ func TestCoopCaptureTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopCaptureTolerance(tt.screen, tt.axis); math.Abs(got-tt.want) > 1e-9 {
-				t.Errorf("coopCaptureTolerance = %v, want %v", got, tt.want)
+			{
+				got := coopCaptureTolerance(tt.screen, tt.axis)
+				assert.Falsef(t, math.Abs(got-tt.want) > 1e-9, "coopCaptureTolerance = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -121,8 +122,9 @@ func TestCoopFramesDiffer(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopFramesDiffer(tt.lhs, tt.rhs, 10); got != tt.want {
-				t.Errorf("coopFramesDiffer = %v, want %v", got, tt.want)
+			{
+				got := coopFramesDiffer(tt.lhs, tt.rhs, 10)
+				assert.Equalf(t, tt.want, got, "coopFramesDiffer = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -146,9 +148,7 @@ func TestCoopFrameNeedsApplication(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := coopFrameNeedsApplication(tt.current, solved, coopTestScreen, coopDetectionTolerance(coopTestScreen, 0))
-			if got != tt.want {
-				t.Errorf("coopFrameNeedsApplication = %v, want %v", got, tt.want)
-			}
+			assert.Equalf(t, tt.want, got, "coopFrameNeedsApplication = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -179,9 +179,7 @@ func TestCoopMovedEdgeFrom(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := coopMovedEdgeFrom(tt.old, tt.new, tt.axis, tol)
-			if ok != tt.ok || (ok && got != tt.want) {
-				t.Errorf("coopMovedEdgeFrom = (%v, %v), want (%v, %v)", got, ok, tt.want, tt.ok)
-			}
+			assert.Falsef(t, ok != tt.ok || (ok && got != tt.want), "coopMovedEdgeFrom = (%v, %v), want (%v, %v)", got, ok, tt.want, tt.ok)
 		})
 	}
 }
@@ -203,8 +201,9 @@ func TestCoopIsSideSwitch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopIsSideSwitch(tt.old, tt.new, tt.axis, tol); got != tt.want {
-				t.Errorf("coopIsSideSwitch = %v, want %v", got, tt.want)
+			{
+				got := coopIsSideSwitch(tt.old, tt.new, tt.axis, tol)
+				assert.Equalf(t, tt.want, got, "coopIsSideSwitch = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -227,8 +226,9 @@ func TestCoopFocusedWindowIsExpanding(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopFocusedWindowIsExpanding(tt.old, tt.new, tt.axis); got != tt.want {
-				t.Errorf("coopFocusedWindowIsExpanding = %v, want %v", got, tt.want)
+			{
+				got := coopFocusedWindowIsExpanding(tt.old, tt.new, tt.axis)
+				assert.Equalf(t, tt.want, got, "coopFocusedWindowIsExpanding = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -240,40 +240,31 @@ func TestCoopRectHelpers(t *testing.T) {
 	a := Rect{0, 0, 10, 10}
 	t.Run("intersection of overlapping rects", func(t *testing.T) {
 		coopExpectRect(t, "intersection", a.intersection(Rect{5, 5, 10, 10}), Rect{5, 5, 5, 5})
-		if !a.intersects(Rect{5, 5, 10, 10}) {
-			t.Error("overlapping rects should intersect")
-		}
+		assert.True(t, a.intersects(Rect{5, 5, 10, 10}), "overlapping rects should intersect")
 	})
 	t.Run("edge-touching rects share no area", func(t *testing.T) {
 		// CoreGraphics returns the zero-width shared edge, not null.
 		coopExpectRect(t, "edge-touching intersection", a.intersection(Rect{10, 0, 10, 10}), Rect{10, 0, 0, 10})
 		coopExpectRect(t, "corner-touching intersection", a.intersection(Rect{10, 10, 10, 10}), Rect{10, 10, 0, 0})
-		if !a.intersects(Rect{5, 2, 0, 5}) {
-			t.Error("a zero-width rect inside should intersect, as CGRect.intersects does")
-		}
-		if a.intersects(Rect{10, 0, 10, 10}) {
-			t.Error("edge-touching rects should not intersect")
-		}
+		assert.True(t, a.intersects(Rect{5, 2, 0, 5}), "a zero-width rect inside should intersect, as CGRect.intersects does")
+		assert.False(t, a.intersects(Rect{10, 0, 10, 10}), "edge-touching rects should not intersect")
 	})
 	t.Run("corner-touching rects share no area", func(t *testing.T) {
-		if a.intersects(Rect{10, 10, 10, 10}) {
-			t.Error("corner-touching rects should not intersect")
-		}
+		assert.False(t, a.intersects(Rect{10, 10, 10, 10}), "corner-touching rects should not intersect")
 	})
 	t.Run("disjoint rects give null", func(t *testing.T) {
-		if got := a.intersection(Rect{20, 20, 5, 5}); !got.isNull() {
-			t.Errorf("disjoint intersection = %+v, want null", got)
+		{
+			got := a.intersection(Rect{20, 20, 5, 5})
+			assert.Truef(t, got.isNull(), "disjoint intersection = %+v, want null", got)
 		}
 	})
 	t.Run("null rect intersects nothing", func(t *testing.T) {
-		if !coopNullRect().intersection(a).isNull() || coopNullRect().intersects(a) || a.intersects(coopNullRect()) {
-			t.Error("null rect should intersect nothing")
-		}
+		assert.False(t, !coopNullRect().intersection(a).isNull() || coopNullRect().intersects(a) || a.intersects(coopNullRect()), "null rect should intersect nothing")
 	})
 	t.Run("negative width standardizes", func(t *testing.T) {
 		neg := Rect{10, 0, -5, 10}
 		if neg.stdMinX() != 5 || neg.stdMaxX() != 10 {
-			t.Errorf("stdMinX/stdMaxX = %v/%v, want 5/10", neg.stdMinX(), neg.stdMaxX())
+			assert.Failf(t, "test failure", "stdMinX/stdMaxX = %v/%v, want 5/10", neg.stdMinX(), neg.stdMaxX())
 		}
 		coopExpectRect(t, "standardized", neg.standardized(), Rect{5, 0, 5, 10})
 		coopExpectRect(t, "intersection uses standardized rect", neg.intersection(Rect{0, 0, 7, 10}), Rect{5, 0, 2, 10})
@@ -282,26 +273,21 @@ func TestCoopRectHelpers(t *testing.T) {
 		r := Rect{0, 0, 100, 50}
 		coopExpectRect(t, "inset 10", r.insetBy(10, 10), Rect{10, 10, 80, 30})
 		coopExpectRect(t, "grow 10", r.insetBy(-10, -10), Rect{-10, -10, 120, 70})
-		if got := coopNullRect().insetBy(-10, -10); !got.isNull() {
-			t.Errorf("insetBy of null = %+v, want null", got)
+		{
+			got := coopNullRect().insetBy(-10, -10)
+			assert.Truef(t, got.isNull(), "insetBy of null = %+v, want null", got)
 		}
 	})
 	t.Run("contains includes edges", func(t *testing.T) {
 		outer := Rect{0, 0, 100, 100}
-		if !outer.contains(Rect{10, 10, 20, 20}) || !outer.contains(outer) {
-			t.Error("rect inside and rect equal to the container should be contained")
-		}
-		if outer.contains(Rect{90, 0, 20, 10}) {
-			t.Error("rect crossing the right edge should not be contained")
-		}
-		if outer.contains(coopNullRect()) || coopNullRect().contains(outer) {
-			t.Error("null rects should not contain or be contained")
-		}
+		assert.False(t, !outer.contains(Rect{10, 10, 20, 20}) || !outer.contains(outer), "rect inside and rect equal to the container should be contained")
+		assert.False(t, outer.contains(Rect{90, 0, 20, 10}), "rect crossing the right edge should not be contained")
+		assert.False(t, outer.contains(coopNullRect()) || coopNullRect().contains(outer), "null rects should not contain or be contained")
 	})
 	t.Run("stdMin and stdMax are the same for positive sizes", func(t *testing.T) {
 		r := Rect{3, 4, 5, 6}
 		if r.stdMinX() != 3 || r.stdMaxX() != 8 || r.stdMinY() != 4 || r.stdMaxY() != 10 {
-			t.Errorf("std edges of %+v = %v %v %v %v", r, r.stdMinX(), r.stdMaxX(), r.stdMinY(), r.stdMaxY())
+			assert.Failf(t, "test failure", "std edges of %+v = %v %v %v %v", r, r.stdMinX(), r.stdMaxX(), r.stdMinY(), r.stdMaxY())
 		}
 	})
 }
@@ -323,8 +309,9 @@ func TestCoopClampFollowsUpstreamForInvertedRange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopClamp(tt.value, tt.lo, tt.hi); got != tt.want {
-				t.Errorf("coopClamp(%v, %v, %v) = %v, want %v", tt.value, tt.lo, tt.hi, got, tt.want)
+			{
+				got := coopClamp(tt.value, tt.lo, tt.hi)
+				assert.Equalf(t, tt.want, got, "coopClamp(%v, %v, %v) = %v, want %v", tt.value, tt.lo, tt.hi, got, tt.want)
 			}
 		})
 	}
@@ -346,8 +333,9 @@ func TestCoopRoundedEdgeUsesWholePoints(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopRoundedEdge(tt.edge, tt.legalMin, tt.legalMax); got != tt.want {
-				t.Errorf("coopRoundedEdge = %v, want %v", got, tt.want)
+			{
+				got := coopRoundedEdge(tt.edge, tt.legalMin, tt.legalMax)
+				assert.Equalf(t, tt.want, got, "coopRoundedEdge = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -385,8 +373,9 @@ func TestCoopOuterEdgesRespectGap(t *testing.T) {
 	}
 	for _, tt := range minTests {
 		t.Run("outerMin "+tt.name, func(t *testing.T) {
-			if got := coopOuterMin(tt.candidate, 0, 1200, tt.gap); got != tt.want {
-				t.Errorf("coopOuterMin(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
+			{
+				got := coopOuterMin(tt.candidate, 0, 1200, tt.gap)
+				assert.Equalf(t, tt.want, got, "coopOuterMin(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
 			}
 		})
 	}
@@ -403,18 +392,21 @@ func TestCoopOuterEdgesRespectGap(t *testing.T) {
 	}
 	for _, tt := range maxTests {
 		t.Run("outerMax "+tt.name, func(t *testing.T) {
-			if got := coopOuterMax(tt.candidate, 0, 1200, tt.gap); got != tt.want {
-				t.Errorf("coopOuterMax(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
+			{
+				got := coopOuterMax(tt.candidate, 0, 1200, tt.gap)
+				assert.Equalf(t, tt.want, got, "coopOuterMax(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
 			}
 		})
 	}
 
 	// The gap clamps to half the visible span: 500 becomes 50 on a 100-point screen.
-	if got := coopOuterMin(10, 0, 100, 500); got != 0 {
-		t.Errorf("coopOuterMin with oversized gap, near the visible edge = %v, want 0", got)
+	{
+		got := coopOuterMin(10, 0, 100, 500)
+		assert.Equalf(t, float64(0), got, "coopOuterMin with oversized gap, near the visible edge = %v, want 0", got)
 	}
-	if got := coopOuterMin(40, 0, 100, 500); got != 50 {
-		t.Errorf("coopOuterMin with oversized gap, near the clamped gap line = %v, want 50", got)
+	{
+		got := coopOuterMin(40, 0, 100, 500)
+		assert.Equalf(t, float64(50), got, "coopOuterMin with oversized gap, near the clamped gap line = %v, want 50", got)
 	}
 }
 
@@ -436,8 +428,9 @@ func TestCoopEffectiveMinimumSize(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := coopEffectiveMinimumSize(tt.base, planned, tt.actual, coopTestLayoutTolerance); got != tt.want {
-				t.Errorf("coopEffectiveMinimumSize = %+v, want %+v", got, tt.want)
+			{
+				got := coopEffectiveMinimumSize(tt.base, planned, tt.actual, coopTestLayoutTolerance)
+				assert.Equalf(t, tt.want, got, "coopEffectiveMinimumSize = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -477,13 +470,11 @@ func TestCoopPlanSideBySideNeighborGivesWayAndTakesRoom(t *testing.T) {
 			plan := coopPlan(tt.old, tt.new, coopTestScreen,
 				[]coopCandidate{coopCandidateOf(1, tt.neighbor)}, cornerCycleExpansionHorizontal, tol,
 				coopTestMinimum, coopPlanOptions{})
-			if plan == nil {
-				t.Fatal("plan = nil, want a plan")
-			}
+			require.NotNil(t, plan, "plan = nil, want a plan")
 			coopExpectRect(t, "focused", plan.FocusedFrame, tt.wantFocused)
 			coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: tt.wantNeighbor})
 			if plan.Adjustments[0].Kind != coopKindAdjacent {
-				t.Errorf("neighbor kind = %v, want adjacent", plan.Adjustments[0].Kind)
+				assert.Failf(t, "test failure", "neighbor kind = %v, want adjacent", plan.Adjustments[0].Kind)
 			}
 		})
 	}
@@ -496,9 +487,7 @@ func TestCoopPlanBottomLeftCornerGrowsUpIntoNeighbor(t *testing.T) {
 	plan := coopPlan(Rect{0, 0, 600, 450}, Rect{0, 0, 600, 600}, coopTestScreen,
 		[]coopCandidate{coopCandidateOf(1, Rect{0, 450, 600, 450})}, cornerCycleExpansionVertical,
 		coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 600, 600})
 	coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {0, 600, 600, 300}})
 }
@@ -512,18 +501,16 @@ func TestCoopPlanMatchingWindowAndAdjacentNeighborOrder(t *testing.T) {
 	plan := coopPlan(old, Rect{0, 0, 800, 900}, coopTestScreen,
 		[]coopCandidate{coopCandidateOf(2, neighbor), coopCandidateOf(3, stacked)}, cornerCycleExpansionHorizontal,
 		coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 800, 900})
 	if len(plan.Adjustments) != 2 {
-		t.Fatalf("got %d adjustments, want 2", len(plan.Adjustments))
+		require.FailNowf(t, "test failure", "got %d adjustments, want 2", len(plan.Adjustments))
 	}
 	if plan.Adjustments[0].ID != 3 || plan.Adjustments[0].Kind != coopKindMatchingFocusedFrame {
-		t.Errorf("first adjustment = %+v, want matching window 3", plan.Adjustments[0])
+		assert.Failf(t, "test failure", "first adjustment = %+v, want matching window 3", plan.Adjustments[0])
 	}
 	if plan.Adjustments[1].ID != 2 || plan.Adjustments[1].Kind != coopKindAdjacent {
-		t.Errorf("second adjustment = %+v, want adjacent window 2", plan.Adjustments[1])
+		assert.Failf(t, "test failure", "second adjustment = %+v, want adjacent window 2", plan.Adjustments[1])
 	}
 	coopExpectRect(t, "matching window", plan.Adjustments[0].NewFrame, Rect{0, 0, 800, 900})
 	coopExpectRect(t, "adjacent window", plan.Adjustments[1].NewFrame, Rect{800, 0, 400, 900})
@@ -535,9 +522,7 @@ func TestCoopPlanNeighborMinimumClampsGrowth(t *testing.T) {
 	plan := coopPlan(Rect{0, 0, 600, 900}, Rect{0, 0, 1000, 900}, coopTestScreen,
 		[]coopCandidate{{ID: 1, Frame: Rect{600, 0, 600, 900}, MinimumSize: coopMinSize(300, 100)}},
 		cornerCycleExpansionHorizontal, coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 900, 900})
 	coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {900, 0, 300, 900}})
 }
@@ -548,9 +533,7 @@ func TestCoopPlanNeighborMinimumBlocksMoveAtLeftEdge(t *testing.T) {
 	plan := coopPlan(Rect{600, 0, 600, 900}, Rect{0, 0, 1200, 900}, coopTestScreen,
 		[]coopCandidate{{ID: 1, Frame: Rect{0, 0, 600, 900}, MinimumSize: coopMinSize(300, 100)}},
 		cornerCycleExpansionHorizontal, coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{300, 0, 900, 900})
 	coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {0, 0, 300, 900}})
 }
@@ -563,9 +546,7 @@ func TestCoopPlanFocusedMinimumClampsRequestedTarget(t *testing.T) {
 		[]coopCandidate{coopCandidateOf(1, Rect{800, 0, 400, 900})}, cornerCycleExpansionHorizontal,
 		coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum,
 		coopPlanOptions{FocusedMinimumSize: coopMinSize(700, 100)})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 700, 900})
 	coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {700, 0, 500, 900}})
 }
@@ -582,9 +563,7 @@ func TestCoopPlanGapDecidesWhetherNeighborTouchesTheEdge(t *testing.T) {
 		// its maximum stays at the screen edge.
 		plan := coopPlan(old, grown, coopTestScreen, []coopCandidate{coopCandidateOf(1, neighbor)},
 			cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{GapSize: 30})
-		if plan == nil {
-			t.Fatal("plan = nil, want a plan")
-		}
+		require.NotNil(t, plan, "plan = nil, want a plan")
 		coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 790, 900})
 		coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {820, 0, 380, 900}})
 	})
@@ -595,9 +574,7 @@ func TestCoopPlanGapDecidesWhetherNeighborTouchesTheEdge(t *testing.T) {
 		// That shows the gap changes which path captures the neighbor and where it lands.
 		plan := coopPlan(old, grown, coopTestScreen, []coopCandidate{coopCandidateOf(1, neighbor)},
 			cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{GapSize: 0})
-		if plan == nil {
-			t.Fatal("plan = nil, want a plan")
-		}
+		require.NotNil(t, plan, "plan = nil, want a plan")
 		coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 790, 900})
 		coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: {790, 0, 410, 900}})
 	})
@@ -625,9 +602,10 @@ func TestCoopPlanNilWhenNothingIsAffected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if plan := coopPlan(tt.old, tt.new, coopTestScreen, tt.candidates, horizontal, tol,
-				coopTestMinimum, coopPlanOptions{}); plan != nil {
-				t.Errorf("plan = %+v, want nil", plan)
+			{
+				plan := coopPlan(tt.old, tt.new, coopTestScreen, tt.candidates, horizontal, tol,
+					coopTestMinimum, coopPlanOptions{})
+				assert.Nilf(t, plan, "plan = %+v, want nil", plan)
 			}
 		})
 	}
@@ -648,9 +626,7 @@ func TestCoopPlanQuadrantsAffectHorizontalAndVerticalNeighbors(t *testing.T) {
 		// Bottom edge moves 450 to 250. The bottom-left window shrinks to (0,0,600,250).
 		plan := coopPlan(topLeftOld, Rect{0, 250, 600, 650}, coopTestScreen, candidates,
 			cornerCycleExpansionVertical, tol, coopTestMinimum, coopPlanOptions{})
-		if plan == nil {
-			t.Fatal("plan = nil, want a plan")
-		}
+		require.NotNil(t, plan, "plan = nil, want a plan")
 		coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 250, 600, 650})
 		coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{2: {0, 0, 600, 250}})
 	})
@@ -659,9 +635,7 @@ func TestCoopPlanQuadrantsAffectHorizontalAndVerticalNeighbors(t *testing.T) {
 		// Right edge moves 600 to 800. The top-right window takes (800,450,400,450).
 		plan := coopPlan(topLeftOld, Rect{0, 450, 800, 450}, coopTestScreen, candidates,
 			cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{})
-		if plan == nil {
-			t.Fatal("plan = nil, want a plan")
-		}
+		require.NotNil(t, plan, "plan = nil, want a plan")
 		coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 450, 800, 450})
 		coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{3: {800, 450, 400, 450}})
 	})
@@ -672,9 +646,7 @@ func TestCoopPlanShrinkMovesMatchingWindowAndNeighbor(t *testing.T) {
 	plan := coopPlan(Rect{0, 0, 800, 900}, Rect{0, 0, 400, 900}, coopTestScreen,
 		[]coopCandidate{coopCandidateOf(2, Rect{800, 0, 400, 900}), coopCandidateOf(3, Rect{0, 0, 800, 900})},
 		cornerCycleExpansionHorizontal, coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	if plan == nil {
-		t.Fatal("plan = nil, want a plan")
-	}
+	require.NotNil(t, plan, "plan = nil, want a plan")
 	coopExpectAdjustments(t, plan.Adjustments, map[uint32]Rect{2: {400, 0, 800, 900}, 3: {0, 0, 400, 900}})
 	coopExpectRect(t, "focused", plan.FocusedFrame, Rect{0, 0, 400, 900})
 }
@@ -686,15 +658,11 @@ func TestCoopCorrectionPlanNilWhenFramesMatchPlan(t *testing.T) {
 	candidates := []coopCandidate{coopCandidateOf(1, Rect{600, 0, 600, 900})}
 	planned := coopPlan(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, coopTestScreen, candidates,
 		cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{})
-	if planned == nil {
-		t.Fatal("planned = nil")
-	}
+	require.NotNil(t, planned, "planned = nil")
 	got := coopCorrectionPlan(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, planned, coopTestScreen, candidates,
 		planned.FocusedFrame, map[uint32]Rect{1: {800, 0, 400, 900}}, cornerCycleExpansionHorizontal, tol,
 		coopTestLayoutTolerance, coopTestMinimum, coopPlanOptions{})
-	if got != nil {
-		t.Errorf("correction plan = %+v, want nil", got)
-	}
+	assert.Nilf(t, got, "correction plan = %+v, want nil", got)
 }
 
 func TestCoopCorrectionPlanNeighborRefusesWidth(t *testing.T) {
@@ -705,15 +673,11 @@ func TestCoopCorrectionPlanNeighborRefusesWidth(t *testing.T) {
 	candidates := []coopCandidate{coopCandidateOf(1, Rect{600, 0, 600, 900})}
 	planned := coopPlan(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, coopTestScreen, candidates,
 		cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{})
-	if planned == nil {
-		t.Fatal("planned = nil")
-	}
+	require.NotNil(t, planned, "planned = nil")
 	got := coopCorrectionPlan(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, planned, coopTestScreen, candidates,
 		Rect{0, 0, 800, 900}, map[uint32]Rect{1: {800, 0, 500, 900}}, cornerCycleExpansionHorizontal, tol,
 		coopTestLayoutTolerance, coopTestMinimum, coopPlanOptions{})
-	if got == nil {
-		t.Fatal("correction plan = nil, want a plan")
-	}
+	require.NotNil(t, got, "correction plan = nil, want a plan")
 	coopExpectRect(t, "focused", got.FocusedFrame, Rect{0, 0, 700, 900})
 	coopExpectAdjustments(t, got.Adjustments, map[uint32]Rect{1: {700, 0, 500, 900}})
 }
@@ -726,16 +690,12 @@ func TestCoopCorrectionPlanFocusedRefusesWidth(t *testing.T) {
 	candidates := []coopCandidate{coopCandidateOf(1, Rect{800, 0, 400, 900})}
 	planned := coopPlan(Rect{0, 0, 800, 900}, Rect{0, 0, 400, 900}, coopTestScreen, candidates,
 		cornerCycleExpansionHorizontal, tol, coopTestMinimum, coopPlanOptions{})
-	if planned == nil {
-		t.Fatal("planned = nil")
-	}
+	require.NotNil(t, planned, "planned = nil")
 	actualCandidates := map[uint32]Rect{1: {400, 0, 800, 900}}
 	got := coopCorrectionPlan(Rect{0, 0, 800, 900}, Rect{0, 0, 400, 900}, planned, coopTestScreen, candidates,
 		Rect{0, 0, 500, 900}, actualCandidates, cornerCycleExpansionHorizontal, tol,
 		coopTestLayoutTolerance, coopTestMinimum, coopPlanOptions{})
-	if got == nil {
-		t.Fatal("correction plan = nil, want a plan")
-	}
+	require.NotNil(t, got, "correction plan = nil, want a plan")
 	coopExpectRect(t, "focused", got.FocusedFrame, Rect{0, 0, 500, 900})
 	coopExpectAdjustments(t, got.Adjustments, map[uint32]Rect{1: {500, 0, 700, 900}})
 }
@@ -789,9 +749,10 @@ func TestCoopFocusedFrameResolvingRealizedCornerBoundaryUsesGap(t *testing.T) {
 		coopFocusedFrameResolvingRealizedCornerBoundary(requested, coopTestScreen, neighbor,
 			cornerCycleExpansionHorizontal, coopEdgeRight, tol, 0), Rect{0, 0, 630, 900})
 	// A null request is returned as is.
-	if got := coopFocusedFrameResolvingRealizedCornerBoundary(coopNullRect(), coopTestScreen, neighbor,
-		cornerCycleExpansionHorizontal, coopEdgeRight, tol, 0); !got.isNull() {
-		t.Errorf("null request resolved to %+v, want null", got)
+	{
+		got := coopFocusedFrameResolvingRealizedCornerBoundary(coopNullRect(), coopTestScreen, neighbor,
+			cornerCycleExpansionHorizontal, coopEdgeRight, tol, 0)
+		assert.Truef(t, got.isNull(), "null request resolved to %+v, want null", got)
 	}
 }
 
@@ -805,8 +766,6 @@ func TestCoopObservedCornerBoundaryTieBreaksByLowestID(t *testing.T) {
 	} {
 		got, ok := coopObservedCornerBoundary(Rect{0, 0, 800, 900}, coopTestScreen, order,
 			cornerCycleExpansionHorizontal, coopEdgeRight, 800, 13.5, 0)
-		if !ok || got.edge != 600 || got.id != 4 {
-			t.Errorf("observed boundary = %+v, ok %v; want edge 600 from window 4", got, ok)
-		}
+		assert.Falsef(t, !ok || got.edge != 600 || got.id != 4, "observed boundary = %+v, ok %v; want edge 600 from window 4", got, ok)
 	}
 }

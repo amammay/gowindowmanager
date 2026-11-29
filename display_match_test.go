@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // matchDisplays are three fake displays of different sizes with non-zero
@@ -52,7 +54,7 @@ func performMatch(t *testing.T, attempt bool, mode SubsequentExecutionMode, ds [
 	frames, errs := runMatchSteps(t, attempt, mode, ds, window, steps)
 	for i, err := range errs {
 		if err != nil {
-			t.Fatalf("%s step %d: %v", actions[i], i+1, err)
+			require.FailNowf(t, "test failure", "%s step %d: %v", actions[i], i+1, err)
 		}
 	}
 	return frames
@@ -61,12 +63,10 @@ func performMatch(t *testing.T, attempt bool, mode SubsequentExecutionMode, ds [
 // expectMatchFrames checks each step's frame against want.
 func expectMatchFrames(t *testing.T, got, want []Rect) {
 	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("got %d frames; want %d", len(got), len(want))
-	}
+	require.Lenf(t, got, len(want), "got %d frames; want %d", len(got), len(want))
 	for i := range want {
 		if got[i] != want[i] {
-			t.Fatalf("step %d frame = %+v; want %+v", i+1, got[i], want[i])
+			require.FailNowf(t, "test failure", "step %d frame = %+v; want %+v", i+1, got[i], want[i])
 		}
 	}
 }
@@ -78,10 +78,10 @@ func expectSameAsOff(t *testing.T, mode SubsequentExecutionMode, ds []Display, w
 	onFrames, onErrs := runMatchSteps(t, true, mode, ds, window, steps)
 	for i := range steps {
 		if (offErrs[i] == nil) != (onErrs[i] == nil) || (offErrs[i] != nil && offErrs[i].Error() != onErrs[i].Error()) {
-			t.Fatalf("step %d (%s) error on=%v off=%v", i+1, steps[i].action, onErrs[i], offErrs[i])
+			require.FailNowf(t, "test failure", "step %d (%s) error on=%v off=%v", i+1, steps[i].action, onErrs[i], offErrs[i])
 		}
 		if onFrames[i] != offFrames[i] {
-			t.Fatalf("step %d (%s) frame on=%+v off=%+v", i+1, steps[i].action, onFrames[i], offFrames[i])
+			require.FailNowf(t, "test failure", "step %d (%s) frame on=%+v off=%+v", i+1, steps[i].action, onFrames[i], offFrames[i])
 		}
 	}
 }
@@ -102,10 +102,10 @@ func TestDisplayMatchMatchesOrdinaryTransferWhenOff(t *testing.T) {
 	off := performMatch(t, false, SubsequentNone, matchDisplays, window, "left-half", "next-display", "next-display")
 	left := Rect{-400, 0, 500, 800}
 	if want := mustPlacement(t, left, matchDisplays, "next-display"); off[1] != want {
-		t.Fatalf("setting off next-display = %+v; want ordinary transfer %+v", off[1], want)
+		require.FailNowf(t, "test failure", "setting off next-display = %+v; want ordinary transfer %+v", off[1], want)
 	}
 	if want := mustPlacement(t, off[1], matchDisplays, "next-display"); off[2] != want {
-		t.Fatalf("setting off second next-display = %+v; want ordinary transfer %+v", off[2], want)
+		require.FailNowf(t, "test failure", "setting off second next-display = %+v; want ordinary transfer %+v", off[2], want)
 	}
 }
 
@@ -145,9 +145,7 @@ func TestDisplayMatchReplayRecordsGridSubPosition(t *testing.T) {
 	base := placeOn(Rect{}, onB, mustAction("top-left-sixth"))
 	fresh, errs := runMatchSteps(t, false, SubsequentResize, matchDisplays, base, []matchStep{{action: "top-left-sixth"}, {action: "top-left-sixth"}})
 	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("fresh step %d: %v", i+1, err)
-		}
+		require.NoErrorf(t, err, "fresh step %d: %v", i+1, err)
 	}
 	// On display A the same action is placed, then replayed on B, then repeated: the repeat must match the fresh first repeat.
 	got := performMatch(t, true, SubsequentResize, matchDisplays, window, "top-left-sixth", "next-display", "top-left-sixth")
@@ -156,9 +154,7 @@ func TestDisplayMatchReplayRecordsGridSubPosition(t *testing.T) {
 		base,
 		fresh[1],
 	})
-	if fresh[1] == base {
-		t.Fatal("fresh repeat did not advance from the base cell; test would not prove sub-position recording")
-	}
+	require.NotEqual(t, base, fresh[1], "fresh repeat did not advance from the base cell; test would not prove sub-position recording")
 }
 
 func TestDisplayMatchMaximizeReplaysOntoVisibleFrame(t *testing.T) {
@@ -283,81 +279,56 @@ func TestDisplayMatchSingleDisplayMatchesToday(t *testing.T) {
 	expectSameAsOff(t, SubsequentNone, single, window, []matchStep{{action: "left-half"}, {action: "next-display"}})
 	frames, errs := runMatchSteps(t, true, SubsequentNone, single, window, []matchStep{{action: "left-half"}, {action: "next-display"}})
 	if errs[1] == nil || !strings.Contains(errs[1].Error(), "at least two displays") {
-		t.Fatalf("next-display error = %v; want the single-display transfer error", errs[1])
+		require.FailNowf(t, "test failure", "next-display error = %v; want the single-display transfer error", errs[1])
 	}
 	if frames[1] != (Rect{-400, 0, 500, 800}) {
-		t.Fatalf("single-display frame changed to %+v", frames[1])
+		require.FailNowf(t, "test failure", "single-display frame changed to %+v", frames[1])
 	}
 }
 
 func TestDisplayMatchSettingDecoding(t *testing.T) {
 	t.Run("versioned true and false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"attemptMatchOnNextPrevDisplay":true}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.AttemptMatchOnNextPrevDisplay {
-			t.Fatal("attemptMatchOnNextPrevDisplay = false; want true")
-		}
+		require.NoError(t, err)
+		require.True(t, got.AttemptMatchOnNextPrevDisplay, "attemptMatchOnNextPrevDisplay = false; want true")
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"attemptMatchOnNextPrevDisplay":false}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.AttemptMatchOnNextPrevDisplay {
-			t.Fatal("attemptMatchOnNextPrevDisplay = true; want false")
-		}
+		require.NoError(t, err)
+		require.False(t, got.AttemptMatchOnNextPrevDisplay, "attemptMatchOnNextPrevDisplay = true; want false")
 	})
 	t.Run("omitted uses default false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.AttemptMatchOnNextPrevDisplay || DefaultSettings().AttemptMatchOnNextPrevDisplay {
-			t.Fatal("attemptMatchOnNextPrevDisplay defaulted to true; want false")
-		}
+		require.NoError(t, err)
+		require.False(t, got.AttemptMatchOnNextPrevDisplay || DefaultSettings().AttemptMatchOnNextPrevDisplay, "attemptMatchOnNextPrevDisplay defaulted to true; want false")
 	})
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"attemptMatchOnNextPrevDisplay":null}`, `{"version":1,"attemptMatchOnNextPrevDisplay":"yes"}`, `{"version":1,"attemptMatchOnNextPrevDisplay":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			if err == nil || !strings.Contains(err.Error(), "attemptMatchOnNextPrevDisplay") {
-				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning attemptMatchOnNextPrevDisplay", input, err)
-			}
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "attemptMatchOnNextPrevDisplay"), "DecodeSettings(%s) error = %v; want error mentioning attemptMatchOnNextPrevDisplay", input, err)
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
-		if _, err := DecodeSettings(strings.NewReader(`{"attemptMatchOnNextPrevDisplay":true}`)); err == nil {
-			t.Fatal("legacy attemptMatchOnNextPrevDisplay succeeded; want legacy rejection")
+		{
+			_, err := DecodeSettings(strings.NewReader(`{"attemptMatchOnNextPrevDisplay":true}`))
+			require.Error(t, err, "legacy attemptMatchOnNextPrevDisplay succeeded; want legacy rejection")
 		}
 	})
 	t.Run("encode round-trip preserves true", func(t *testing.T) {
 		settings := DefaultSettings()
 		settings.AttemptMatchOnNextPrevDisplay = true
 		data, err := EncodeSettings(settings)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		got, err := DecodeSettings(strings.NewReader(string(data)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.AttemptMatchOnNextPrevDisplay {
-			t.Fatalf("round-trip lost attemptMatchOnNextPrevDisplay: %s", data)
-		}
+		require.NoError(t, err)
+		require.Truef(t, got.AttemptMatchOnNextPrevDisplay, "round-trip lost attemptMatchOnNextPrevDisplay: %s", data)
 	})
 	t.Run("session reload applies the setting", func(t *testing.T) {
 		settings := DefaultSettings()
 		session := newActionSession(settings)
-		if session.attemptMatchOnNextPrevDisplay {
-			t.Fatal("default session attemptMatchOnNextPrevDisplay = true; want false")
-		}
+		require.False(t, session.attemptMatchOnNextPrevDisplay, "default session attemptMatchOnNextPrevDisplay = true; want false")
 		settings.AttemptMatchOnNextPrevDisplay = true
 		session.UpdateSettings(settings)
-		if !session.attemptMatchOnNextPrevDisplay {
-			t.Fatal("UpdateSettings did not apply attemptMatchOnNextPrevDisplay")
-		}
-		if !newActionSession(settings).attemptMatchOnNextPrevDisplay {
-			t.Fatal("newActionSession did not apply attemptMatchOnNextPrevDisplay")
-		}
+		require.True(t, session.attemptMatchOnNextPrevDisplay, "UpdateSettings did not apply attemptMatchOnNextPrevDisplay")
+		require.True(t, newActionSession(settings).attemptMatchOnNextPrevDisplay, "newActionSession did not apply attemptMatchOnNextPrevDisplay")
 	})
 }
 
@@ -386,8 +357,9 @@ func movePress(t *testing.T, cfg moveConfig, ds []Display, window Rect, actions 
 	defer s.Close()
 	frames := make([]Rect, 0, len(actions))
 	for i, a := range actions {
-		if err := s.Perform(a); err != nil {
-			t.Fatalf("%s step %d: %v", a, i+1, err)
+		{
+			err := s.Perform(a)
+			require.NoErrorf(t, err, "%s step %d: %v", a, i+1, err)
 		}
 		frames = append(frames, w.frame)
 	}
@@ -411,8 +383,9 @@ func TestCenterOnFitsExceedsAndRounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := centerOn(tc.window, tc.dest); got != tc.want {
-				t.Fatalf("centerOn(%+v, %+v) = %+v; want %+v", tc.window, tc.dest, got, tc.want)
+			{
+				got := centerOn(tc.window, tc.dest)
+				require.Equalf(t, tc.want, got, "centerOn(%+v, %+v) = %+v; want %+v", tc.window, tc.dest, got, tc.want)
 			}
 		})
 	}
@@ -421,8 +394,9 @@ func TestCenterOnFitsExceedsAndRounds(t *testing.T) {
 func TestRelativeOnMapsProportionallyAcrossSizes(t *testing.T) {
 	source, dest := matchDisplays[0].Visible, matchDisplays[2].Visible
 	got := relativeOn(Rect{-150, 100, 250, 200}, source, dest)
-	if want := (Rect{2520, 90, 320, 180}); got != want {
-		t.Fatalf("relativeOn = %+v; want %+v", got, want)
+	{
+		want := (Rect{2520, 90, 320, 180})
+		require.Equalf(t, want, got, "relativeOn = %+v; want %+v", got, want)
 	}
 }
 
@@ -440,8 +414,9 @@ func TestRelativeOnClampsEachEdge(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := relativeOn(tc.window, source, dest); got != tc.want {
-				t.Fatalf("relativeOn(%+v) = %+v; want %+v", tc.window, got, tc.want)
+			{
+				got := relativeOn(tc.window, source, dest)
+				require.Equalf(t, tc.want, got, "relativeOn(%+v) = %+v; want %+v", tc.window, got, tc.want)
 			}
 		})
 	}
@@ -450,8 +425,9 @@ func TestRelativeOnClampsEachEdge(t *testing.T) {
 func TestRelativeOnZeroSourceReturnsWindow(t *testing.T) {
 	window := Rect{10, 10, 100, 100}
 	for _, source := range []Rect{{0, 0, 0, 800}, {0, 0, 1000, 0}} {
-		if got := relativeOn(window, source, matchDisplays[1].Visible); got != window {
-			t.Fatalf("relativeOn with source %+v = %+v; want window unchanged", source, got)
+		{
+			got := relativeOn(window, source, matchDisplays[1].Visible)
+			require.Equalf(t, window, got, "relativeOn with source %+v = %+v; want window unchanged", source, got)
 		}
 	}
 }
@@ -479,12 +455,8 @@ func TestDisplayMoveRectDecisions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			target, maxed, changed := displayMoveRect(tc.window, source, dest, tc.centerAcross, tc.attempt, tc.autoMax, tc.lastMax)
-			if changed != tc.wantChanged || maxed != tc.wantMaximized {
-				t.Fatalf("changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
-			}
-			if changed && target != tc.wantTarget {
-				t.Fatalf("target = %+v; want %+v", target, tc.wantTarget)
-			}
+			require.Falsef(t, changed != tc.wantChanged || maxed != tc.wantMaximized, "changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
+			require.Falsef(t, changed && target != tc.wantTarget, "target = %+v; want %+v", target, tc.wantTarget)
 		})
 	}
 }
@@ -495,19 +467,20 @@ func TestDisplayMoveDefaultsUnchanged(t *testing.T) {
 	for _, window := range []Rect{ordinary, edgeDocked} {
 		got := movePress(t, moveConfig{}, matchDisplays, window, "next-display")
 		if want := mustPlacement(t, window, matchDisplays, "next-display"); got[0] != want {
-			t.Fatalf("defaults next-display from %+v = %+v; want %+v", window, got[0], want)
+			require.FailNowf(t, "test failure", "defaults next-display from %+v = %+v; want %+v", window, got[0], want)
 		}
 	}
 	maxed := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize")
 	got := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize", "next-display")
 	if want := mustPlacement(t, maxed[0], matchDisplays, "next-display"); got[1] != want {
-		t.Fatalf("defaults maximized next-display = %+v; want %+v", got[1], want)
+		require.FailNowf(t, "test failure", "defaults maximized next-display = %+v; want %+v", got[1], want)
 	}
 	s, _ := moveSession(moveConfig{}, matchDisplays, ordinary, 1)
 	defer s.Close()
 	mustPerform(t, s, "next-display")
-	if last := s.states[0].lastAction; last != "next-display" {
-		t.Fatalf("defaults recorded last action %q; want next-display", last)
+	{
+		last := s.states[0].lastAction
+		require.Equalf(t, string("next-display"), last, "defaults recorded last action %q; want next-display", last)
 	}
 }
 
@@ -524,7 +497,7 @@ func TestDisplayMoveNoAutoMaximizeCentersMaximizedWindow(t *testing.T) {
 	// An ordinary window keeps the edge-preserving transfer.
 	want := mustPlacement(t, ordinary, matchDisplays, "next-display")
 	if got := movePress(t, cfg, matchDisplays, ordinary, "next-display"); got[0] != want {
-		t.Fatalf("no auto-maximize ordinary next-display = %+v; want %+v", got[0], want)
+		require.FailNowf(t, "test failure", "no auto-maximize ordinary next-display = %+v; want %+v", got[0], want)
 	}
 }
 
@@ -542,13 +515,15 @@ func TestDisplayMoveCenterAcrossMaximizeChains(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "maximize", "next-display")
 	wantFrame(t, w, Rect{600, 0, 1600, 900}, "after maximize and next-display")
-	if last := s.states[0].lastAction; last != "maximize" {
-		t.Fatalf("recorded last action = %q; want maximize", last)
+	{
+		last := s.states[0].lastAction
+		require.Equalf(t, string("maximize"), last, "recorded last action = %q; want maximize", last)
 	}
 	mustPerform(t, s, "next-display")
 	wantFrame(t, w, Rect{2200, 0, 1280, 720}, "second next-display")
-	if last := s.states[0].lastAction; last != "maximize" {
-		t.Fatalf("recorded last action after second move = %q; want maximize", last)
+	{
+		last := s.states[0].lastAction
+		require.Equalf(t, string("maximize"), last, "recorded last action after second move = %q; want maximize", last)
 	}
 	expectMatchFrames(t, movePress(t, cfg, matchDisplays, Rect{10, 10, 100, 100}, "maximize", "display-three"), []Rect{
 		{-400, 0, 1000, 800},
@@ -616,8 +591,9 @@ func performMatchWithConfig(t *testing.T, cfg moveConfig, ds []Display, window R
 		if step.external != nil {
 			w.frame = *step.external
 		}
-		if err := s.Perform(step.action); err != nil {
-			t.Fatalf("%s step %d: %v", step.action, i+1, err)
+		{
+			err := s.Perform(step.action)
+			require.NoErrorf(t, err, "%s step %d: %v", step.action, i+1, err)
 		}
 		frames = append(frames, w.frame)
 	}
@@ -632,8 +608,9 @@ func TestDisplayMoveCenterAcrossFailedApplyLeavesHistory(t *testing.T) {
 	before := w.frame
 	mustFail(t, s, w, "next-display")
 	wantFrame(t, w, before, "failed centered move changed window to")
-	if last := s.states[0].lastAction; last != "maximize" {
-		t.Fatalf("failed move recorded last action %q; want maximize", last)
+	{
+		last := s.states[0].lastAction
+		require.Equalf(t, string("maximize"), last, "failed move recorded last action %q; want maximize", last)
 	}
 	w.applyErr = nil
 	mustPerform(t, s, "next-display")
@@ -648,9 +625,7 @@ func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	err := s.Perform("next-display")
-	if err == nil || !strings.Contains(err.Error(), "at least two displays") {
-		t.Fatalf("single-display next-display error = %v; want transfer error", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "at least two displays"), "single-display next-display error = %v; want transfer error", err)
 	wantFrame(t, w, Rect{-400, 0, 500, 800}, "single-display frame changed to")
 
 	today, todayErrs := runMatchSteps(t, false, SubsequentNone, matchDisplays, window, []matchStep{{action: "left-half"}, {action: "display-one"}})
@@ -658,7 +633,7 @@ func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
 	defer s2.Close()
 	mustPerform(t, s2, "left-half")
 	if err := s2.Perform("display-one"); err != nil || todayErrs[1] != nil {
-		t.Fatalf("same-display display-one errors: got %v, today %v", err, todayErrs[1])
+		require.FailNowf(t, "test failure", "same-display display-one errors: got %v, today %v", err, todayErrs[1])
 	}
 	wantFrame(t, w2, today[1], "same-display display-one")
 }
@@ -679,8 +654,9 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", tc.window)}, next: []string{"w"}, displayList: matchDisplays}
 			noErr(t, performOneShotAction("next-display", tc.settings, b.open, b.displays))
-			if got := b.states["w"].frame; got != tc.want {
-				t.Fatalf("one-shot next-display = %+v; want %+v", got, tc.want)
+			{
+				got := b.states["w"].frame
+				require.Equalf(t, tc.want, got, "one-shot next-display = %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -688,61 +664,45 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 	noAuto.AutoMaximize = false
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{-400, 0, 1000, 800})}, next: []string{"w"}, displayList: matchDisplays}
 	noErr(t, performOneShotAction("next-display", noAuto, b.open, b.displays))
-	if got := b.states["w"].frame; got != (Rect{900, 50, 1000, 800}) {
-		t.Fatalf("one-shot maximized next-display with autoMaximize off = %+v; want centered", got)
+	{
+		got := b.states["w"].frame
+		require.Equalf(t, Rect{900, 50, 1000, 800}, got, "one-shot maximized next-display with autoMaximize off = %+v; want centered", got)
 	}
 }
 
 func TestDisplayMoveSettingDecoding(t *testing.T) {
 	t.Run("centerAcrossDisplays omitted defaults to false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.CenterAcrossDisplays || DefaultSettings().CenterAcrossDisplays {
-			t.Fatal("centerAcrossDisplays defaulted to true; want false")
-		}
+		require.NoError(t, err)
+		require.False(t, got.CenterAcrossDisplays || DefaultSettings().CenterAcrossDisplays, "centerAcrossDisplays defaulted to true; want false")
 	})
 	t.Run("autoMaximize omitted defaults to true", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.AutoMaximize || !DefaultSettings().AutoMaximize {
-			t.Fatal("autoMaximize defaulted to false; want true")
-		}
+		require.NoError(t, err)
+		require.False(t, !got.AutoMaximize || !DefaultSettings().AutoMaximize, "autoMaximize defaulted to false; want true")
 	})
 	t.Run("explicit values accepted", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":true,"autoMaximize":false}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.CenterAcrossDisplays || got.AutoMaximize {
-			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want true and false", got.CenterAcrossDisplays, got.AutoMaximize)
-		}
+		require.NoError(t, err)
+		require.Falsef(t, !got.CenterAcrossDisplays || got.AutoMaximize, "decoded centerAcrossDisplays=%v autoMaximize=%v; want true and false", got.CenterAcrossDisplays, got.AutoMaximize)
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":false,"autoMaximize":true}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.CenterAcrossDisplays || !got.AutoMaximize {
-			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want false and true", got.CenterAcrossDisplays, got.AutoMaximize)
-		}
+		require.NoError(t, err)
+		require.Falsef(t, got.CenterAcrossDisplays || !got.AutoMaximize, "decoded centerAcrossDisplays=%v autoMaximize=%v; want false and true", got.CenterAcrossDisplays, got.AutoMaximize)
 	})
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, key := range []string{"centerAcrossDisplays", "autoMaximize"} {
 			for _, value := range []string{`null`, `"yes"`, `1`} {
 				input := `{"version":1,"` + key + `":` + value + `}`
 				_, err := DecodeSettings(strings.NewReader(input))
-				if err == nil || !strings.Contains(err.Error(), key) {
-					t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
-				}
+				require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
 			}
 		}
 	})
 	t.Run("legacy documents containing the keys are rejected", func(t *testing.T) {
 		for _, key := range []string{"centerAcrossDisplays", "autoMaximize"} {
-			if _, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`)); err == nil {
-				t.Fatalf("legacy %s succeeded; want legacy rejection", key)
+			{
+				_, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`))
+				require.Errorf(t, err, "legacy %s succeeded; want legacy rejection", key)
 			}
 		}
 	})
@@ -751,31 +711,22 @@ func TestDisplayMoveSettingDecoding(t *testing.T) {
 		settings.CenterAcrossDisplays = true
 		settings.AutoMaximize = false
 		data, err := EncodeSettings(settings)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		got, err := DecodeSettings(strings.NewReader(string(data)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.CenterAcrossDisplays || got.AutoMaximize {
-			t.Fatalf("round-trip centerAcrossDisplays=%v autoMaximize=%v; want true and false: %s", got.CenterAcrossDisplays, got.AutoMaximize, data)
-		}
+		require.NoError(t, err)
+		require.Falsef(t, !got.CenterAcrossDisplays || got.AutoMaximize, "round-trip centerAcrossDisplays=%v autoMaximize=%v; want true and false: %s", got.CenterAcrossDisplays, got.AutoMaximize, data)
 	})
 	t.Run("session reload applies both settings", func(t *testing.T) {
 		settings := DefaultSettings()
 		session := newActionSession(settings)
-		if session.centerAcrossDisplays || session.disableAutoMaximize {
-			t.Fatal("default session has centerAcrossDisplays or disabled autoMaximize")
-		}
+		require.False(t, session.centerAcrossDisplays || session.disableAutoMaximize, "default session has centerAcrossDisplays or disabled autoMaximize")
 		settings.CenterAcrossDisplays = true
 		settings.AutoMaximize = false
 		session.UpdateSettings(settings)
-		if !session.centerAcrossDisplays || !session.disableAutoMaximize {
-			t.Fatal("UpdateSettings did not apply both settings")
-		}
-		if zero := (&actionSession{}); zero.centerAcrossDisplays || zero.disableAutoMaximize {
-			t.Fatal("zero-value session should keep centering off and auto-maximize on")
+		require.False(t, !session.centerAcrossDisplays || !session.disableAutoMaximize, "UpdateSettings did not apply both settings")
+		{
+			zero := (&actionSession{})
+			require.False(t, zero.centerAcrossDisplays || zero.disableAutoMaximize, "zero-value session should keep centering off and auto-maximize on")
 		}
 	})
 }
