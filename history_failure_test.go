@@ -26,6 +26,36 @@ func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
 	ffAssertCloses(t, b, []int{1, 1})
 }
 
+func TestFFInvalidActionGroupClosesNewHandleWithoutTracking(t *testing.T) {
+	w := ffWin("a", Rect{10, 10, 300, 200})
+	b := newFFBackend(w)
+	b.queue("a")
+	s := ffSession(b, false, SubsequentNone)
+	h, err := b.open()
+	require.NoError(t, err)
+	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coopSourceKeyboardShortcut)
+	require.Error(t, err)
+	require.Empty(t, s.states)
+	ffAssertCloses(t, b, []int{1})
+}
+
+func TestFFInvalidActionGroupClosesEquivalentIncomingHandle(t *testing.T) {
+	w := ffWin("a", Rect{100, 100, 300, 200})
+	b := newFFBackend(w)
+	b.queue("a", "a")
+	s := ffSession(b, false, SubsequentNone)
+	mustPerform(t, s, "left-half")
+	before := ffSnapshot(s)
+	h, err := b.open()
+	require.NoError(t, err)
+	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coopSourceKeyboardShortcut)
+	require.Error(t, err)
+	ffAssertStates(t, s, before)
+	ffAssertCloses(t, b, []int{0, 1})
+	s.Close()
+	ffAssertCloses(t, b, []int{1, 1})
+}
+
 func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testing.T) {
 	orig := Rect{100, 100, 300, 200}
 	w := ffWin("a", orig)

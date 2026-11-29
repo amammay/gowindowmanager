@@ -612,7 +612,8 @@ func (s *actionSession) writePlacementImmediately(p *placementPlan, initial Rect
 
 // recordFailedPlacement keeps what a failed write leaves behind: a window whose
 // write the application constrained is tracked with the frame it reached, so the
-// next action does not take that frame for a move the user made.
+// next action does not take that frame for a move the user made. Its return value
+// reports whether it transferred ownership of the incoming p.w into history.
 func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) (retained bool) {
 	var constrained *constrainedPlacementError
 	if p.idx < 0 {
