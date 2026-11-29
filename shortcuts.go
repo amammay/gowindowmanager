@@ -97,15 +97,6 @@ func shortcutPresetShortcuts(name string) ([]Shortcut, error) {
 	return validateShortcuts(shortcuts)
 }
 
-func defaultShortcuts() []Shortcut {
-	return DefaultSettings().Shortcuts
-}
-
-func loadShortcuts(path string) ([]Shortcut, error) {
-	c, err := loadListenerConfig(path)
-	return c.Shortcuts, err
-}
-
 func loadListenerConfig(path string) (listenerConfig, error) {
 	if path == "" {
 		return validateSettings(DefaultSettings())
@@ -120,11 +111,6 @@ func loadListenerConfig(path string) (listenerConfig, error) {
 		return listenerConfig{}, &classifiedDiagnosticError{diagnosticInvalidConfig, err}
 	}
 	return settings, nil
-}
-
-func decodeShortcuts(r io.Reader) ([]Shortcut, error) {
-	c, err := decodeListenerConfig(r)
-	return c.Shortcuts, err
 }
 
 func decodeListenerConfig(r io.Reader) (listenerConfig, error) {

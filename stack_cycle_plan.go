@@ -269,7 +269,7 @@ func stackNextSession(focused stackWindowID, freshAnchor Rect, previous *stackCy
 }
 
 // planStackCycle composes the stack pieces the way StackCycleManager.cycle does
-// once it has the window list, so a later slice only has to supply native data.
+// once it has the window list; the caller supplies the native data.
 // windows is front to back and already filtered to the windows a cycle may
 // raise. The focused window picks the stack, unless windowIsFocused is false,
 // as for the window under the pointer.

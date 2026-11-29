@@ -37,7 +37,7 @@ import (
 // skips Mission Control suppression and the keyboard-only cursor move, as upstream's
 // menu source does, and it still checks disabledApps.
 
-// Menu item tags shared with native_darwin.m. Window-action item tags come from
+// Menu item tags shared with native_statusmenu_darwin.m. Window-action item tags come from
 // menu_actions.go.
 const (
 	menuTagIgnoreApp       = 1
@@ -53,7 +53,7 @@ const (
 	menuTagSeparatorLogin  = 12
 )
 
-// Unauthorized menu tags, shared with native_darwin.m. The menu is shown while
+// Unauthorized menu tags, shared with native_statusmenu_darwin.m. The menu is shown while
 // Accessibility access is missing, before the listener starts.
 const (
 	menuTagUnauthorizedTitle     = 20

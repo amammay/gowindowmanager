@@ -16,7 +16,7 @@ import (
 // to that code only for Rectangle import and export.
 //
 // The router is the decision rule of upstream's MouseButtonShortcutRouter. The
-// native active tap in native_darwin.m runs a C copy of it inside the event
+// native active tap in native_mouse_darwin.m runs a C copy of it inside the event
 // callback, where a decision must be made synchronously. A parity test checks
 // the two against the same cases.
 

@@ -165,7 +165,7 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 	return start <= tol && end <= tol
 }
 
-// displayMoveRect decides the placement of a display-transfer action whose
+// displayMoveRectWithTolerance decides the placement of a display-transfer action whose
 // replay does not apply. changed=false means the ordinary edge-preserving
 // transfer applies unchanged. maximized reports that the result is a
 // maximize on dest, which the caller gaps and records as the window's last action.
@@ -175,12 +175,8 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 // maximize-aware calculation with a plain centering one, so its indexed moves
 // center a maximized window whatever autoMaximize says, although its own comments
 // there ask for parity with next and previous and for autoMaximize to be followed.
-func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
-	return displayMoveRectWithTolerance(window, source, dest, centerAcross, attemptMatch, autoMaximize, lastWasMaximize, displayMoveTolerance)
-}
-
-// displayMoveRectWithTolerance is displayMoveRect with the deemed-maximized
-// edge tolerance supplied by the caller.
+//
+// tolerance is the edge tolerance of a deemed-maximized window.
 func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool, tolerance float64) (target Rect, maximized bool, changed bool) {
 	if source.Width <= 0 || source.Height <= 0 || dest.Width <= 0 || dest.Height <= 0 {
 		return window, false, false
@@ -227,7 +223,7 @@ func (s *actionSession) oneShotResultingAction(frame Rect, ds []Display, primary
 }
 
 // displayMoveTarget resolves the destination of a display-transfer action and
-// applies displayMoveRect to it. ok is false unless a valid destination on a
+// applies displayMoveRectWithTolerance to it. ok is false unless a valid destination on a
 // different display exists and the rules change the placement; the caller then
 // uses the ordinary transfer or its error. It does not change state.
 func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []Display, primary int, lastWasMaximize bool) (target Rect, maximized, ok bool) {

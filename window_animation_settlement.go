@@ -68,7 +68,7 @@ type winAnimSettlement struct {
 }
 
 // winAnimSettlementOptions holds the optional initializer arguments of upstream
-// WindowAnimationSettlement.init. Use winAnimSettlementDefaults for the defaults.
+// WindowAnimationSettlement.init. Upstream's default AlignmentTolerance is 1.
 type winAnimSettlementOptions struct {
 	// VerifiedFrame is a frame already confirmed for this placement, or nil.
 	VerifiedFrame *Rect
@@ -80,11 +80,6 @@ type winAnimSettlementOptions struct {
 	ProbeConstrainedPosition bool
 	// InitialSizeRetry counts one size retry as already spent.
 	InitialSizeRetry bool
-}
-
-// winAnimSettlementDefaults returns upstream's default initializer arguments.
-func winAnimSettlementDefaults() winAnimSettlementOptions {
-	return winAnimSettlementOptions{AlignmentTolerance: 1}
 }
 
 // newWinAnimSettlement ports WindowAnimationSettlement.init.
