@@ -5,6 +5,9 @@ import (
 	"testing"
 )
 
+// framedWindow is a fake window whose current frame can be read.
+type framedWindow interface{ at() Rect }
+
 type performer interface{ Perform(action string) error }
 
 type shortcutPerformer interface{ PerformShortcut(Shortcut) error }
@@ -48,10 +51,18 @@ func mustFail(t testing.TB, s performer, w *fakeWindowState, action string) {
 }
 
 // wantFrame stops the test unless the fake window sits exactly at want.
-func wantFrame(t testing.TB, w *fakeWindowState, want Rect, context ...string) {
+func wantFrame(t testing.TB, w framedWindow, want Rect, context ...string) {
 	t.Helper()
-	if w.frame != want {
-		t.Fatalf("%v frame = %+v; want %+v", context, w.frame, want)
+	if got := w.at(); got != want {
+		t.Fatalf("%v frame = %+v; want %+v", context, got, want)
+	}
+}
+
+// wantErrIs stops the test unless err wraps want.
+func wantErrIs(t testing.TB, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Fatalf("err = %v; want %v", err, want)
 	}
 }
 

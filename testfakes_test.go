@@ -16,6 +16,8 @@ type fakeWindowState struct {
 	applied         []Rect
 }
 
+func (s *fakeWindowState) at() Rect { return s.frame }
+
 type fakeWindow struct {
 	state              *fakeWindowState
 	snapshot           Rect

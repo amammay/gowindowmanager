@@ -106,9 +106,7 @@ func TestFixedSizeWindowKeepsItsSizeInTheZone(t *testing.T) {
 	mustPerform(t, s, "right-half")
 	// The right half shares the top, bottom and right edges, so the window keeps its
 	// size, moves to the right edge and centers vertically, in one write.
-	if want := (Rect{800, 250, 400, 300}); state.frame != want {
-		t.Fatalf("frame = %+v; want %+v", state.frame, want)
-	}
+	wantFrame(t, state, Rect{800, 250, 400, 300})
 	if state.applyCalls != 1 || len(state.applied) != 1 || state.applied[0] != (Rect{800, 250, 400, 300}) {
 		t.Fatalf("applied = %v; want one write of the aligned frame", state.applied)
 	}
