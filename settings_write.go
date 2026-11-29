@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 )
 
 // renameSettingsFile is the rename used to publish a settings temp file. It is
@@ -155,141 +156,38 @@ func EncodeSettings(settings SettingsSnapshot) ([]byte, error) {
 	if encodedPreset == shortcutPresetGo {
 		encodedPreset = "" // Preserve the pre-preset versioned document for standard Go defaults.
 	}
-	landscapeSnapAreas, err := snapAreaMapJSON(valid.LandscapeSnapAreas)
-	if err != nil {
+	valid.ShortcutPreset = encodedPreset
+	doc := versionedSettingsDocument{Version: CurrentSettingsVersion}
+	if err := fillSettingsDocument(&doc, valid); err != nil {
 		return nil, err
-	}
-	portraitSnapAreas, err := snapAreaMapJSON(valid.PortraitSnapAreas)
-	if err != nil {
-		return nil, err
-	}
-	doc := versionedSettingsDocument{
-		Version:                          CurrentSettingsVersion,
-		Shortcuts:                        valid.Shortcuts,
-		ShortcutPreset:                   encodedPreset,
-		AllowAnyShortcut:                 valid.AllowAnyShortcut,
-		RepeatedMaximizeRestoresPrevious: valid.RepeatedMaximizeRestoresPrevious,
-		SubsequentExecutionMode:          valid.SubsequentExecutionMode,
-		SpecifiedWidth:                   valid.SpecifiedWidth,
-		SpecifiedHeight:                  valid.SpecifiedHeight,
-		AlmostMaximizeWidth:              valid.AlmostMaximizeWidth,
-		AlmostMaximizeHeight:             valid.AlmostMaximizeHeight,
-		SizeOffset:                       valid.SizeOffset,
-		WidthStepSize:                    valid.WidthStepSize,
-		CascadeAllDeltaSize:              valid.CascadeAllDeltaSize,
-		HorizontalSplitRatio:             valid.HorizontalSplitRatio,
-		VerticalSplitRatio:               valid.VerticalSplitRatio,
-		MinimumWindowWidth:               valid.MinimumWindowWidth,
-		MinimumWindowHeight:              valid.MinimumWindowHeight,
-		CurtainChangeSize:                valid.CurtainChangeSize,
-		SmallerShrinksMaximizedHeight:    valid.SmallerShrinksMaximizedHeight,
-		CenteredDirectionalMove:          valid.CenteredDirectionalMove,
-		ResizeOnDirectionalMove:          valid.ResizeOnDirectionalMove,
-		CenterHalfCycles:                 valid.CenterHalfCycles,
-		SelectedCycleSizes:               valid.SelectedCycleSizes,
-		ThirdsAndFourthsAcrossDisplays:   valid.ThirdsAndFourthsAcrossDisplays,
-		VerticalSixthsCycleTwelfths:      valid.VerticalSixthsCycleTwelfths,
-		HalvesPreserveOtherAxisSize:      valid.HalvesPreserveOtherAxisSize,
-		CornerCycleExpansionAxis:         valid.CornerCycleExpansionAxis,
-		CooperativeCornerResize:          valid.CooperativeCornerResize,
-		TraverseSingleScreen:             valid.TraverseSingleScreen,
-		AttemptMatchOnNextPrevDisplay:    valid.AttemptMatchOnNextPrevDisplay,
-		CenterAcrossDisplays:             valid.CenterAcrossDisplays,
-		UseCursorScreenDetection:         valid.UseCursorScreenDetection,
-		MoveCursor:                       valid.MoveCursor,
-		MoveCursorAcrossDisplays:         valid.MoveCursorAcrossDisplays,
-		IgnoreShortcutsInMissionControl:  valid.IgnoreShortcutsInMissionControl,
-		AutoMaximize:                     valid.AutoMaximize,
-		CombinedDisplayMode:              valid.CombinedDisplayMode,
-		ScreensOrderedByX:                valid.ScreensOrderedByX,
-		MoveFixedSizeToEdge:              valid.MoveFixedSizeToEdge,
-		EnhancedUI:                       valid.EnhancedUI,
-		TileRowsMaxWindows:               valid.TileRowsMaxWindows,
-		TileColumnsMaxWindows:            valid.TileColumnsMaxWindows,
-		ScreenEdgeGapTop:                 valid.ScreenEdgeGapTop,
-		ScreenEdgeGapBottom:              valid.ScreenEdgeGapBottom,
-		ScreenEdgeGapLeft:                valid.ScreenEdgeGapLeft,
-		ScreenEdgeGapRight:               valid.ScreenEdgeGapRight,
-		ScreenEdgeGapsOnMainScreenOnly:   valid.ScreenEdgeGapsOnMainScreenOnly,
-		ScreenEdgeGapTopNotch:            valid.ScreenEdgeGapTopNotch,
-		IgnoreMenuBar:                    valid.IgnoreMenuBar,
-		StageSize:                        valid.StageSize,
-		AlwaysAccountForStage:            valid.AlwaysAccountForStage,
-		DragFromStage:                    valid.DragFromStage,
-		GapSize:                          valid.GapSize,
-		SkipGapTopEdge:                   valid.SkipGapTopEdge,
-		ApplyGapsToMaximize:              valid.ApplyGapsToMaximize,
-		ApplyGapsToMaximizeHeight:        valid.ApplyGapsToMaximizeHeight,
-		DisabledApps:                     valid.DisabledApps,
-		DoubleClickTitleBar:              valid.DoubleClickTitleBar,
-		DoubleClickTitleBarRestore:       valid.DoubleClickTitleBarRestore,
-		DoubleClickTitleBarIgnoredApps:   valid.DoubleClickTitleBarIgnoredApps,
-		DoubleClickToolBarIgnoredApps:    valid.DoubleClickToolBarIgnoredApps,
-		GreenButtonOverride:              valid.GreenButtonOverride,
-
-		MouseButtonShortcutsUseWindowUnderCursor: valid.MouseButtonShortcutsUseWindowUnderCursor,
-
-		NewWindowAction:              valid.NewWindowAction,
-		CyclingOverlapOffsetSize:     valid.CyclingOverlapOffsetSize,
-		CyclingOverlapMaxCascade:     valid.CyclingOverlapMaxCascade,
-		StackSameSizeOnly:            valid.StackSameSizeOnly,
-		StackBadge:                   valid.StackBadge,
-		StackBadgeToggleShortcut:     todoShortcutJSON(valid.StackBadgeToggleShortcut),
-		ShowMinimumWindowSizeWarning: valid.ShowMinimumWindowSizeWarning,
-		CyclingOverlapOffset:         valid.CyclingOverlapOffset,
-		Todo:                         valid.Todo,
-		TodoMode:                     valid.TodoMode,
-		TodoApplication:              valid.TodoApplication,
-		TodoSidebarWidth:             valid.TodoSidebarWidth,
-		TodoSidebarWidthUnit:         valid.TodoSidebarWidthUnit,
-		TodoSidebarSide:              valid.TodoSidebarSide,
-		TodoToggleShortcut:           todoShortcutJSON(valid.TodoToggleShortcut),
-		TodoReflowShortcut:           todoShortcutJSON(valid.TodoReflowShortcut),
-		WindowSnapping:               valid.WindowSnapping,
-		SnapEdgeMarginTop:            valid.SnapEdgeMarginTop,
-		SnapEdgeMarginBottom:         valid.SnapEdgeMarginBottom,
-		SnapEdgeMarginLeft:           valid.SnapEdgeMarginLeft,
-		SnapEdgeMarginRight:          valid.SnapEdgeMarginRight,
-		CornerSnapAreaSize:           valid.CornerSnapAreaSize,
-		ShortEdgeSnapAreaSize:        valid.ShortEdgeSnapAreaSize,
-		SnapBeforeReachingEdges:      valid.SnapBeforeReachingEdges,
-		IgnoredSnapAreas:             valid.IgnoredSnapAreas,
-		MissionControlDragging:       valid.MissionControlDragging,
-		MissionControlDraggingAllowedOffscreenDistance: valid.MissionControlDraggingAllowedOffscreenDistance,
-		MissionControlDraggingDisallowedDuration:       valid.MissionControlDraggingDisallowedDuration,
-		SixthsSnapArea:                                 valid.SixthsSnapArea,
-		SnapModifiers:                                  valid.SnapModifiers,
-		UnsnapRestore:                                  valid.UnsnapRestore,
-		UnsnapRestoreFromSizeChange:                    valid.UnsnapRestoreFromSizeChange,
-		IgnoreDragSnapToo:                              valid.IgnoreDragSnapToo,
-		FullIgnoreBundleIds:                            valid.FullIgnoreBundleIds,
-		ObtainWindowOnClick:                            valid.ObtainWindowOnClick,
-		HapticFeedbackOnSnap:                           valid.HapticFeedbackOnSnap,
-		ShowAllActionsInMenu:                           valid.ShowAllActionsInMenu,
-		ShowAdditionalSizesInMenu:                      valid.ShowAdditionalSizesInMenu,
-		LaunchOnLogin:                                  valid.LaunchOnLogin,
-		HideMenubarIcon:                                valid.HideMenubarIcon,
-		RelaunchOpensMenu:                              valid.RelaunchOpensMenu,
-		WasWelcomeDisplayed:                            valid.WasWelcomeDisplayed,
-		LandscapeSnapAreas:                             landscapeSnapAreas,
-		PortraitSnapAreas:                              portraitSnapAreas,
-		FootprintAlpha:                                 valid.FootprintAlpha,
-		FootprintBorderWidth:                           valid.FootprintBorderWidth,
-		FootprintColor:                                 valid.FootprintColor,
-		FootprintFade:                                  valid.FootprintFade,
-		FootprintBlur:                                  valid.FootprintBlur,
-		BlurAppearance:                                 valid.BlurAppearance,
-		SystemWideMouseDown:                            valid.SystemWideMouseDown,
-		SystemWideMouseDownApps:                        valid.SystemWideMouseDownApps,
-		ExperimentalWindowAnimations:                   valid.ExperimentalWindowAnimations,
-		FootprintAnimationDurationMultiplier:           valid.FootprintAnimationDurationMultiplier,
-		DirectAnimationNativeResizeApps:                valid.DirectAnimationNativeResizeApps,
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
 	return append(data, '\n'), nil
+}
+
+// fillSettingsDocument copies every settings field into the document field of
+// the same name, converting the shortcuts and snap-area maps to their written
+// forms. It panics if the document lacks a field or declares another type.
+func fillSettingsDocument(doc *versionedSettingsDocument, settings SettingsSnapshot) error {
+	from, to := reflect.ValueOf(settings), reflect.ValueOf(doc).Elem()
+	for i := range from.NumField() {
+		value := from.Field(i)
+		switch v := value.Interface().(type) {
+		case *Shortcut:
+			value = reflect.ValueOf(todoShortcutJSON(v))
+		case map[directional]snapAreaConfig:
+			raw, err := snapAreaMapJSON(v)
+			if err != nil {
+				return err
+			}
+			value = reflect.ValueOf(raw)
+		}
+		to.FieldByName(from.Type().Field(i).Name).Set(value)
+	}
+	return nil
 }
 
 // WriteSettingsFile atomically replaces path with the encoded settings. The

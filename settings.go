@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 )
@@ -780,687 +781,25 @@ func decodeVersionedSettings(doc settingsDocument) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, fmt.Errorf("unsupported settings version %d", version)
 	}
 	settings := DefaultSettings()
-	if len(doc.ShortcutPreset) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.ShortcutPreset), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("shortcutPreset must be a string")
-		}
-		if err := json.Unmarshal(doc.ShortcutPreset, &settings.ShortcutPreset); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid shortcutPreset: %w", err)
-		}
-		if settings.ShortcutPreset == "" {
-			return SettingsSnapshot{}, fmt.Errorf("shortcutPreset must not be empty")
-		}
+	if err := decodeSettingsShortcuts(doc, &settings); err != nil {
+		return SettingsSnapshot{}, err
 	}
-	if len(doc.Shortcuts) > 0 {
-		shortcuts, err := decodeShortcutList(doc.Shortcuts, true)
+	values := reflect.ValueOf(doc)
+	index := jsonFieldIndex(values.Type())
+	for _, k := range settingsKeys {
+		raw := values.Field(index[k.key]).Interface().(json.RawMessage)
+		if k.manual || len(raw) == 0 {
+			continue
+		}
+		var err error
+		if k.decode != nil {
+			err = k.decode(&settings, raw)
+		} else {
+			err = decodeSettingsField(k.key, raw, settingsField(&settings, k.key))
+		}
 		if err != nil {
 			return SettingsSnapshot{}, err
 		}
-		settings.Shortcuts = shortcuts
-	} else if settings.ShortcutPreset != shortcutPresetGo {
-		shortcuts, err := shortcutPresetShortcuts(settings.ShortcutPreset)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.Shortcuts = shortcuts
-	}
-	if len(doc.AllowAnyShortcut) > 0 {
-		value, err := decodeBool("allowAnyShortcut", doc.AllowAnyShortcut)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.AllowAnyShortcut = value
-	}
-	if len(doc.RepeatedMaximizeRestoresPrevious) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.RepeatedMaximizeRestoresPrevious), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("repeatedMaximizeRestoresPrevious must be a boolean")
-		}
-		if err := json.Unmarshal(doc.RepeatedMaximizeRestoresPrevious, &settings.RepeatedMaximizeRestoresPrevious); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid repeatedMaximizeRestoresPrevious: %w", err)
-		}
-	}
-	if len(doc.SubsequentExecutionMode) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.SubsequentExecutionMode), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("subsequentExecutionMode must be a string")
-		}
-		var mode string
-		if err := json.Unmarshal(doc.SubsequentExecutionMode, &mode); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid subsequentExecutionMode: %w", err)
-		}
-		if mode == "" {
-			return SettingsSnapshot{}, fmt.Errorf("subsequentExecutionMode must not be empty")
-		}
-		settings.SubsequentExecutionMode = SubsequentExecutionMode(mode)
-	}
-	if len(doc.SpecifiedWidth) > 0 {
-		value, err := decodeNumber("specifiedWidth", doc.SpecifiedWidth)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SpecifiedWidth = value
-	}
-	if len(doc.SpecifiedHeight) > 0 {
-		value, err := decodeNumber("specifiedHeight", doc.SpecifiedHeight)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SpecifiedHeight = value
-	}
-	if len(doc.AlmostMaximizeWidth) > 0 {
-		value, err := decodeNumber("almostMaximizeWidth", doc.AlmostMaximizeWidth)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.AlmostMaximizeWidth = value
-	}
-	if len(doc.AlmostMaximizeHeight) > 0 {
-		value, err := decodeNumber("almostMaximizeHeight", doc.AlmostMaximizeHeight)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.AlmostMaximizeHeight = value
-	}
-	if len(doc.SizeOffset) > 0 {
-		value, err := decodeNumber("sizeOffset", doc.SizeOffset)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SizeOffset = value
-	}
-	if len(doc.WidthStepSize) > 0 {
-		value, err := decodeNumber("widthStepSize", doc.WidthStepSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.WidthStepSize = value
-	}
-	if len(doc.CascadeAllDeltaSize) > 0 {
-		value, err := decodeNumber("cascadeAllDeltaSize", doc.CascadeAllDeltaSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CascadeAllDeltaSize = value
-	}
-	if len(doc.HorizontalSplitRatio) > 0 {
-		value, err := decodeNumber("horizontalSplitRatio", doc.HorizontalSplitRatio)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.HorizontalSplitRatio = value
-	}
-	if len(doc.VerticalSplitRatio) > 0 {
-		value, err := decodeNumber("verticalSplitRatio", doc.VerticalSplitRatio)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.VerticalSplitRatio = value
-	}
-	if len(doc.MinimumWindowWidth) > 0 {
-		value, err := decodeNumber("minimumWindowWidth", doc.MinimumWindowWidth)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.MinimumWindowWidth = value
-	}
-	if len(doc.MinimumWindowHeight) > 0 {
-		value, err := decodeNumber("minimumWindowHeight", doc.MinimumWindowHeight)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.MinimumWindowHeight = value
-	}
-	if len(doc.CurtainChangeSize) > 0 {
-		value, err := decodeBool("curtainChangeSize", doc.CurtainChangeSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CurtainChangeSize = value
-	}
-	if len(doc.SmallerShrinksMaximizedHeight) > 0 {
-		value, err := decodeBool("smallerShrinksMaximizedHeight", doc.SmallerShrinksMaximizedHeight)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SmallerShrinksMaximizedHeight = value
-	}
-	if len(doc.CenteredDirectionalMove) > 0 {
-		value, err := decodeBool("centeredDirectionalMove", doc.CenteredDirectionalMove)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CenteredDirectionalMove = value
-	}
-	if len(doc.ResizeOnDirectionalMove) > 0 {
-		value, err := decodeBool("resizeOnDirectionalMove", doc.ResizeOnDirectionalMove)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.ResizeOnDirectionalMove = value
-	}
-	if len(doc.CenterHalfCycles) > 0 {
-		value, err := decodeBool("centerHalfCycles", doc.CenterHalfCycles)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CenterHalfCycles = value
-	}
-	if len(doc.SelectedCycleSizes) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.SelectedCycleSizes), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("selectedCycleSizes must be a non-negative integer bitmask")
-		}
-		if err := json.Unmarshal(doc.SelectedCycleSizes, &settings.SelectedCycleSizes); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid selectedCycleSizes: %w", err)
-		}
-	}
-	if len(doc.ThirdsAndFourthsAcrossDisplays) > 0 {
-		value, err := decodeBool("thirdsAndFourthsAcrossDisplays", doc.ThirdsAndFourthsAcrossDisplays)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.ThirdsAndFourthsAcrossDisplays = value
-	}
-	if len(doc.VerticalSixthsCycleTwelfths) > 0 {
-		value, err := decodeBool("verticalSixthsCycleTwelfths", doc.VerticalSixthsCycleTwelfths)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.VerticalSixthsCycleTwelfths = value
-	}
-	if len(doc.HalvesPreserveOtherAxisSize) > 0 {
-		value, err := decodeBool("halvesPreserveOtherAxisSize", doc.HalvesPreserveOtherAxisSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.HalvesPreserveOtherAxisSize = value
-	}
-	if len(doc.CooperativeCornerResize) > 0 {
-		value, err := decodeBool("cooperativeCornerResize", doc.CooperativeCornerResize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CooperativeCornerResize = value
-	}
-	if len(doc.CornerCycleExpansionAxis) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.CornerCycleExpansionAxis), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("cornerCycleExpansionAxis must be an integer")
-		}
-		if err := json.Unmarshal(doc.CornerCycleExpansionAxis, &settings.CornerCycleExpansionAxis); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid cornerCycleExpansionAxis: %w", err)
-		}
-	}
-	if len(doc.TraverseSingleScreen) > 0 {
-		value, err := decodeBool("traverseSingleScreen", doc.TraverseSingleScreen)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TraverseSingleScreen = value
-	}
-	if len(doc.AttemptMatchOnNextPrevDisplay) > 0 {
-		value, err := decodeBool("attemptMatchOnNextPrevDisplay", doc.AttemptMatchOnNextPrevDisplay)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.AttemptMatchOnNextPrevDisplay = value
-	}
-	if len(doc.CenterAcrossDisplays) > 0 {
-		value, err := decodeBool("centerAcrossDisplays", doc.CenterAcrossDisplays)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CenterAcrossDisplays = value
-	}
-	if len(doc.UseCursorScreenDetection) > 0 {
-		value, err := decodeBool("useCursorScreenDetection", doc.UseCursorScreenDetection)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.UseCursorScreenDetection = value
-	}
-	if len(doc.MoveCursor) > 0 {
-		value, err := decodeBool("moveCursor", doc.MoveCursor)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.MoveCursor = value
-	}
-	if len(doc.MoveCursorAcrossDisplays) > 0 {
-		value, err := decodeBool("moveCursorAcrossDisplays", doc.MoveCursorAcrossDisplays)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.MoveCursorAcrossDisplays = value
-	}
-	if len(doc.IgnoreShortcutsInMissionControl) > 0 {
-		value, err := decodeBool("ignoreShortcutsInMissionControl", doc.IgnoreShortcutsInMissionControl)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.IgnoreShortcutsInMissionControl = value
-	}
-	if len(doc.AutoMaximize) > 0 {
-		value, err := decodeBool("autoMaximize", doc.AutoMaximize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.AutoMaximize = value
-	}
-	if len(doc.CombinedDisplayMode) > 0 {
-		value, err := decodeBool("combinedDisplayMode", doc.CombinedDisplayMode)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CombinedDisplayMode = value
-	}
-	if len(doc.ScreensOrderedByX) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.ScreensOrderedByX), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("screensOrderedByX must be an integer")
-		}
-		if err := json.Unmarshal(doc.ScreensOrderedByX, &settings.ScreensOrderedByX); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid screensOrderedByX: %w", err)
-		}
-	}
-	if len(doc.MoveFixedSizeToEdge) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.MoveFixedSizeToEdge), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("moveFixedSizeToEdge must be an integer")
-		}
-		if err := json.Unmarshal(doc.MoveFixedSizeToEdge, &settings.MoveFixedSizeToEdge); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid moveFixedSizeToEdge: %w", err)
-		}
-	}
-	if len(doc.EnhancedUI) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.EnhancedUI), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("enhancedUI must be an integer")
-		}
-		if err := json.Unmarshal(doc.EnhancedUI, &settings.EnhancedUI); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid enhancedUI: %w", err)
-		}
-	}
-	if len(doc.CyclingOverlapOffsetSize) > 0 {
-		value, err := decodeNumber("cyclingOverlapOffsetSize", doc.CyclingOverlapOffsetSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CyclingOverlapOffsetSize = value
-	}
-	if len(doc.CyclingOverlapMaxCascade) > 0 {
-		// Any integer is accepted; the planner clamps it, as upstream's IntDefault does.
-		value, err := decodePositiveInt("cyclingOverlapMaxCascade", doc.CyclingOverlapMaxCascade)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CyclingOverlapMaxCascade = value
-	}
-	if len(doc.StackSameSizeOnly) > 0 {
-		value, err := decodeBool("stackSameSizeOnly", doc.StackSameSizeOnly)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.StackSameSizeOnly = value
-	}
-	if len(doc.CyclingOverlapOffset) > 0 {
-		value, err := decodeBool("cyclingOverlapOffset", doc.CyclingOverlapOffset)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.CyclingOverlapOffset = value
-	}
-	if len(doc.TileRowsMaxWindows) > 0 {
-		value, err := decodePositiveInt("tileRowsMaxWindows", doc.TileRowsMaxWindows)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TileRowsMaxWindows = value
-	}
-	if len(doc.TileColumnsMaxWindows) > 0 {
-		value, err := decodePositiveInt("tileColumnsMaxWindows", doc.TileColumnsMaxWindows)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TileColumnsMaxWindows = value
-	}
-	for _, gap := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *float64
-	}{
-		{"screenEdgeGapTop", doc.ScreenEdgeGapTop, &settings.ScreenEdgeGapTop},
-		{"screenEdgeGapBottom", doc.ScreenEdgeGapBottom, &settings.ScreenEdgeGapBottom},
-		{"screenEdgeGapLeft", doc.ScreenEdgeGapLeft, &settings.ScreenEdgeGapLeft},
-		{"screenEdgeGapRight", doc.ScreenEdgeGapRight, &settings.ScreenEdgeGapRight},
-		{"screenEdgeGapTopNotch", doc.ScreenEdgeGapTopNotch, &settings.ScreenEdgeGapTopNotch},
-	} {
-		if len(gap.raw) > 0 {
-			value, err := decodeNumber(gap.name, gap.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*gap.field = value
-		}
-	}
-	if len(doc.ScreenEdgeGapsOnMainScreenOnly) > 0 {
-		value, err := decodeBool("screenEdgeGapsOnMainScreenOnly", doc.ScreenEdgeGapsOnMainScreenOnly)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.ScreenEdgeGapsOnMainScreenOnly = value
-	}
-	if len(doc.StageSize) > 0 {
-		value, err := decodeNumber("stageSize", doc.StageSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.StageSize = value
-	}
-	if len(doc.GapSize) > 0 {
-		value, err := decodeNumber("gapSize", doc.GapSize)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.GapSize = value
-	}
-	if len(doc.FootprintAnimationDurationMultiplier) > 0 {
-		value, err := decodeNumber("footprintAnimationDurationMultiplier", doc.FootprintAnimationDurationMultiplier)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.FootprintAnimationDurationMultiplier = value
-	}
-	for _, flag := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *bool
-	}{
-		{"skipGapTopEdge", doc.SkipGapTopEdge, &settings.SkipGapTopEdge},
-		{"applyGapsToMaximize", doc.ApplyGapsToMaximize, &settings.ApplyGapsToMaximize},
-		{"applyGapsToMaximizeHeight", doc.ApplyGapsToMaximizeHeight, &settings.ApplyGapsToMaximizeHeight},
-		{"ignoreMenuBar", doc.IgnoreMenuBar, &settings.IgnoreMenuBar},
-		{"alwaysAccountForStage", doc.AlwaysAccountForStage, &settings.AlwaysAccountForStage},
-		{"dragFromStage", doc.DragFromStage, &settings.DragFromStage},
-	} {
-		if len(flag.raw) > 0 {
-			value, err := decodeBool(flag.name, flag.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*flag.field = value
-		}
-	}
-	if len(doc.DisabledApps) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.DisabledApps), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("disabledApps must be an array of bundle identifiers")
-		}
-		if err := json.Unmarshal(doc.DisabledApps, &settings.DisabledApps); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid disabledApps: %w", err)
-		}
-	}
-	if len(doc.DoubleClickTitleBar) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.DoubleClickTitleBar), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("doubleClickTitleBar must be a string")
-		}
-		if err := json.Unmarshal(doc.DoubleClickTitleBar, &settings.DoubleClickTitleBar); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid doubleClickTitleBar: %w", err)
-		}
-	}
-	if len(doc.DoubleClickTitleBarRestore) > 0 {
-		value, err := decodeBool("doubleClickTitleBarRestore", doc.DoubleClickTitleBarRestore)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.DoubleClickTitleBarRestore = value
-	}
-	if len(doc.DoubleClickTitleBarIgnoredApps) > 0 {
-		value, err := decodeBundleIDList("doubleClickTitleBarIgnoredApps", doc.DoubleClickTitleBarIgnoredApps)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.DoubleClickTitleBarIgnoredApps = value
-	}
-	if len(doc.FullIgnoreBundleIds) > 0 {
-		value, err := decodeBundleIDList("fullIgnoreBundleIds", doc.FullIgnoreBundleIds)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.FullIgnoreBundleIds = value
-	}
-	if len(doc.DoubleClickToolBarIgnoredApps) > 0 {
-		value, err := decodeBundleIDList("doubleClickToolBarIgnoredApps", doc.DoubleClickToolBarIgnoredApps)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.DoubleClickToolBarIgnoredApps = value
-	}
-	if len(doc.GreenButtonOverride) > 0 {
-		value, err := decodeBool("greenButtonOverride", doc.GreenButtonOverride)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.GreenButtonOverride = value
-	}
-	if len(doc.MouseButtonShortcutsUseWindowUnderCursor) > 0 {
-		value, err := decodeBool("mouseButtonShortcutsUseWindowUnderCursor", doc.MouseButtonShortcutsUseWindowUnderCursor)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.MouseButtonShortcutsUseWindowUnderCursor = value
-	}
-	if len(doc.NewWindowAction) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.NewWindowAction), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("newWindowAction must be a string")
-		}
-		if err := json.Unmarshal(doc.NewWindowAction, &settings.NewWindowAction); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid newWindowAction: %w", err)
-		}
-	}
-	for _, flag := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *bool
-	}{
-		{"todo", doc.Todo, &settings.Todo},
-		{"todoMode", doc.TodoMode, &settings.TodoMode},
-		{"stackBadge", doc.StackBadge, &settings.StackBadge},
-		{"showMinimumWindowSizeWarning", doc.ShowMinimumWindowSizeWarning, &settings.ShowMinimumWindowSizeWarning},
-	} {
-		if len(flag.raw) > 0 {
-			value, err := decodeBool(flag.name, flag.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*flag.field = value
-		}
-	}
-	if len(doc.TodoApplication) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.TodoApplication), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("todoApplication must be a string")
-		}
-		if err := json.Unmarshal(doc.TodoApplication, &settings.TodoApplication); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid todoApplication: %w", err)
-		}
-	}
-	if len(doc.TodoSidebarWidth) > 0 {
-		value, err := decodeNumber("todoSidebarWidth", doc.TodoSidebarWidth)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TodoSidebarWidth = value
-	}
-	if len(doc.TodoSidebarWidthUnit) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.TodoSidebarWidthUnit), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidthUnit must be an integer")
-		}
-		if err := json.Unmarshal(doc.TodoSidebarWidthUnit, &settings.TodoSidebarWidthUnit); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid todoSidebarWidthUnit: %w", err)
-		}
-	}
-	if len(doc.TodoSidebarSide) > 0 {
-		if bytes.Equal(bytes.TrimSpace(doc.TodoSidebarSide), []byte("null")) {
-			return SettingsSnapshot{}, fmt.Errorf("todoSidebarSide must be an integer")
-		}
-		if err := json.Unmarshal(doc.TodoSidebarSide, &settings.TodoSidebarSide); err != nil {
-			return SettingsSnapshot{}, fmt.Errorf("invalid todoSidebarSide: %w", err)
-		}
-	}
-	if len(doc.ToggleTodo) > 0 {
-		shortcut, err := decodeTodoShortcut("toggleTodo", doc.ToggleTodo)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TodoToggleShortcut = shortcut
-	}
-	if len(doc.ReflowTodo) > 0 {
-		shortcut, err := decodeTodoShortcut("reflowTodo", doc.ReflowTodo)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.TodoReflowShortcut = shortcut
-	}
-	if len(doc.ToggleStackBadge) > 0 {
-		shortcut, err := decodeTodoShortcut("toggleStackBadge", doc.ToggleStackBadge)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.StackBadgeToggleShortcut = shortcut
-	}
-	for _, flag := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *bool
-	}{
-		{"windowSnapping", doc.WindowSnapping, &settings.WindowSnapping},
-		{"missionControlDragging", doc.MissionControlDragging, &settings.MissionControlDragging},
-		{"sixthsSnapArea", doc.SixthsSnapArea, &settings.SixthsSnapArea},
-		{"unsnapRestore", doc.UnsnapRestore, &settings.UnsnapRestore},
-		{"unsnapRestoreFromSizeChange", doc.UnsnapRestoreFromSizeChange, &settings.UnsnapRestoreFromSizeChange},
-		{"ignoreDragSnapToo", doc.IgnoreDragSnapToo, &settings.IgnoreDragSnapToo},
-		{"obtainWindowOnClick", doc.ObtainWindowOnClick, &settings.ObtainWindowOnClick},
-		{"footprintFade", doc.FootprintFade, &settings.FootprintFade},
-		{"footprintBlur", doc.FootprintBlur, &settings.FootprintBlur},
-		{"hapticFeedbackOnSnap", doc.HapticFeedbackOnSnap, &settings.HapticFeedbackOnSnap},
-		{"showAllActionsInMenu", doc.ShowAllActionsInMenu, &settings.ShowAllActionsInMenu},
-		{"showAdditionalSizesInMenu", doc.ShowAdditionalSizesInMenu, &settings.ShowAdditionalSizesInMenu},
-		{"launchOnLogin", doc.LaunchOnLogin, &settings.LaunchOnLogin},
-		{"hideMenubarIcon", doc.HideMenubarIcon, &settings.HideMenubarIcon},
-		{"relaunchOpensMenu", doc.RelaunchOpensMenu, &settings.RelaunchOpensMenu},
-		{"wasWelcomeDisplayed", doc.WasWelcomeDisplayed, &settings.WasWelcomeDisplayed},
-		{"experimentalWindowAnimations", doc.ExperimentalWindowAnimations, &settings.ExperimentalWindowAnimations},
-	} {
-		if len(flag.raw) > 0 {
-			value, err := decodeBool(flag.name, flag.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*flag.field = value
-		}
-	}
-	for _, number := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *float64
-	}{
-		{"snapEdgeMarginTop", doc.SnapEdgeMarginTop, &settings.SnapEdgeMarginTop},
-		{"snapEdgeMarginBottom", doc.SnapEdgeMarginBottom, &settings.SnapEdgeMarginBottom},
-		{"snapEdgeMarginLeft", doc.SnapEdgeMarginLeft, &settings.SnapEdgeMarginLeft},
-		{"snapEdgeMarginRight", doc.SnapEdgeMarginRight, &settings.SnapEdgeMarginRight},
-		{"cornerSnapAreaSize", doc.CornerSnapAreaSize, &settings.CornerSnapAreaSize},
-		{"shortEdgeSnapAreaSize", doc.ShortEdgeSnapAreaSize, &settings.ShortEdgeSnapAreaSize},
-		{"snapBeforeReachingEdges", doc.SnapBeforeReachingEdges, &settings.SnapBeforeReachingEdges},
-		{"missionControlDraggingAllowedOffscreenDistance", doc.MissionControlDraggingAllowedOffscreenDistance, &settings.MissionControlDraggingAllowedOffscreenDistance},
-	} {
-		if len(number.raw) > 0 {
-			value, err := decodeNumber(number.name, number.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*number.field = value
-		}
-	}
-	for _, integer := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *int
-	}{
-		{"ignoredSnapAreas", doc.IgnoredSnapAreas, &settings.IgnoredSnapAreas},
-		{"snapModifiers", doc.SnapModifiers, &settings.SnapModifiers},
-		{"missionControlDraggingDisallowedDuration", doc.MissionControlDraggingDisallowedDuration, &settings.MissionControlDraggingDisallowedDuration},
-	} {
-		if len(integer.raw) > 0 {
-			// Sign and mask rules are checked by validateSettings, so any integer decodes here.
-			value, err := decodePositiveInt(integer.name, integer.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*integer.field = value
-		}
-	}
-	for _, area := range []struct {
-		name  string
-		raw   json.RawMessage
-		field *map[directional]snapAreaConfig
-	}{
-		{"landscapeSnapAreas", doc.LandscapeSnapAreas, &settings.LandscapeSnapAreas},
-		{"portraitSnapAreas", doc.PortraitSnapAreas, &settings.PortraitSnapAreas},
-	} {
-		if len(area.raw) > 0 {
-			value, err := decodeSnapAreaMap(area.name, area.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*area.field = value
-		}
-	}
-	// Each footprint number is optional: an absent key stays unset (nil), and a
-	// present one is a number, checked by validateSettings.
-	for _, number := range []struct {
-		name  string
-		raw   json.RawMessage
-		field **float64
-	}{
-		{"footprintAlpha", doc.FootprintAlpha, &settings.FootprintAlpha},
-		{"footprintBorderWidth", doc.FootprintBorderWidth, &settings.FootprintBorderWidth},
-	} {
-		if len(number.raw) > 0 {
-			value, err := decodeNumber(number.name, number.raw)
-			if err != nil {
-				return SettingsSnapshot{}, err
-			}
-			*number.field = &value
-		}
-	}
-	if len(doc.BlurAppearance) > 0 {
-		// The range is checked by validateSettings, so any integer decodes here.
-		value, err := decodePositiveInt("blurAppearance", doc.BlurAppearance)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.BlurAppearance = value
-	}
-	if len(doc.FootprintColor) > 0 {
-		color, err := decodeFootprintColor("footprintColor", doc.FootprintColor)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.FootprintColor = color
-	}
-	if len(doc.SystemWideMouseDown) > 0 {
-		value, err := decodeBool("systemWideMouseDown", doc.SystemWideMouseDown)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SystemWideMouseDown = &value
-	}
-	if len(doc.SystemWideMouseDownApps) > 0 {
-		value, err := decodeBundleIDList("systemWideMouseDownApps", doc.SystemWideMouseDownApps)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.SystemWideMouseDownApps = value
-	}
-	if len(doc.DirectAnimationNativeResizeApps) > 0 {
-		value, err := decodeBundleIDList("directAnimationNativeResizeApps", doc.DirectAnimationNativeResizeApps)
-		if err != nil {
-			return SettingsSnapshot{}, err
-		}
-		settings.DirectAnimationNativeResizeApps = value
 	}
 	return validateSettings(settings)
 }
@@ -1520,6 +859,39 @@ func decodeBundleIDList(name string, raw json.RawMessage) ([]string, error) {
 		ids = []string{}
 	}
 	return ids, nil
+}
+
+// validateFinite rejects NaN and infinite values, naming the key.
+func validateFinite(name string, value float64) error {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return fmt.Errorf("%s must be a finite number", name)
+	}
+	return nil
+}
+
+// validateLength rejects non-finite and negative values, naming the key.
+func validateLength(name string, value float64) error {
+	if err := validateFinite(name, value); err != nil {
+		return err
+	}
+	if value < 0 {
+		return fmt.Errorf("%s must not be negative", name)
+	}
+	return nil
+}
+
+// validateBundleIDKeys checks the bundle identifier lists held by keys, in
+// order, and replaces each with its copy.
+func validateBundleIDKeys(settings *SettingsSnapshot, keys ...string) error {
+	for _, key := range keys {
+		ids := settingsField(settings, key).(*[]string)
+		valid, err := validateBundleIDList(key, *ids)
+		if err != nil {
+			return err
+		}
+		*ids = valid
+	}
+	return nil
 }
 
 // validateBundleIDList rejects empty entries, entries with surrounding white
@@ -1722,11 +1094,8 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	if settings.TodoApplication != "" && !validBundleID(settings.TodoApplication) {
 		return SettingsSnapshot{}, fmt.Errorf("todoApplication must be empty or a bundle identifier without surrounding whitespace")
 	}
-	if math.IsNaN(settings.TodoSidebarWidth) || math.IsInf(settings.TodoSidebarWidth, 0) {
-		return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidth must be a finite number")
-	}
-	if settings.TodoSidebarWidth < 0 {
-		return SettingsSnapshot{}, fmt.Errorf("todoSidebarWidth must not be negative")
+	if err := validateLength("todoSidebarWidth", settings.TodoSidebarWidth); err != nil {
+		return SettingsSnapshot{}, err
 	}
 	// Zero selects the default, as upstream's IntEnumDefault falls back to its
 	// default for a stored value that is not an upstream raw value.
@@ -1746,39 +1115,18 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	default:
 		return SettingsSnapshot{}, fmt.Errorf("todoSidebarSide must be one of 1 (right) or 2 (left); got %d", settings.TodoSidebarSide)
 	}
-	toggleTodo, err := validateTodoShortcut("toggleTodo", settings.TodoToggleShortcut, settings.AllowAnyShortcut)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.TodoToggleShortcut = toggleTodo
-	reflowTodo, err := validateTodoShortcut("reflowTodo", settings.TodoReflowShortcut, settings.AllowAnyShortcut)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.TodoReflowShortcut = reflowTodo
-	toggleStackBadge, err := validateTodoShortcut("toggleStackBadge", settings.StackBadgeToggleShortcut, settings.AllowAnyShortcut)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.StackBadgeToggleShortcut = toggleStackBadge
-	for _, length := range []struct {
-		name  string
-		value float64
-	}{
-		{"snapEdgeMarginTop", settings.SnapEdgeMarginTop},
-		{"snapEdgeMarginBottom", settings.SnapEdgeMarginBottom},
-		{"snapEdgeMarginLeft", settings.SnapEdgeMarginLeft},
-		{"snapEdgeMarginRight", settings.SnapEdgeMarginRight},
-		{"cornerSnapAreaSize", settings.CornerSnapAreaSize},
-		{"shortEdgeSnapAreaSize", settings.ShortEdgeSnapAreaSize},
-		{"snapBeforeReachingEdges", settings.SnapBeforeReachingEdges},
-		{"missionControlDraggingAllowedOffscreenDistance", settings.MissionControlDraggingAllowedOffscreenDistance},
-	} {
-		if math.IsNaN(length.value) || math.IsInf(length.value, 0) {
-			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", length.name)
+	for _, key := range []string{"toggleTodo", "reflowTodo", "toggleStackBadge"} {
+		shortcut := settingsField(&settings, key).(**Shortcut)
+		valid, err := validateTodoShortcut(key, *shortcut, settings.AllowAnyShortcut)
+		if err != nil {
+			return SettingsSnapshot{}, err
 		}
-		if length.value < 0 {
-			return SettingsSnapshot{}, fmt.Errorf("%s must not be negative", length.name)
+		*shortcut = valid
+	}
+	for _, key := range []string{"snapEdgeMarginTop", "snapEdgeMarginBottom", "snapEdgeMarginLeft", "snapEdgeMarginRight",
+		"cornerSnapAreaSize", "shortEdgeSnapAreaSize", "snapBeforeReachingEdges", "missionControlDraggingAllowedOffscreenDistance"} {
+		if err := validateLength(key, *settingsField(&settings, key).(*float64)); err != nil {
+			return SettingsSnapshot{}, err
 		}
 	}
 	if settings.MissionControlDraggingDisallowedDuration < 0 {
@@ -1790,11 +1138,8 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		return SettingsSnapshot{}, fmt.Errorf("footprintAlpha must be a number from 0 to 1; got %v", *settings.FootprintAlpha)
 	}
 	if border := settings.FootprintBorderWidth; border != nil {
-		if math.IsNaN(*border) || math.IsInf(*border, 0) {
-			return SettingsSnapshot{}, fmt.Errorf("footprintBorderWidth must be a finite number")
-		}
-		if *border < 0 {
-			return SettingsSnapshot{}, fmt.Errorf("footprintBorderWidth must not be negative")
+		if err := validateLength("footprintBorderWidth", *border); err != nil {
+			return SettingsSnapshot{}, err
 		}
 	}
 	switch settings.BlurAppearance {
@@ -1826,21 +1171,20 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 	if settings.SnapModifiers < 0 || settings.SnapModifiers&^deviceIndependentModifierMask != 0 {
 		return SettingsSnapshot{}, fmt.Errorf("snapModifiers must be zero or device-independent modifier flags within 0x%x; got %d", deviceIndependentModifierMask, settings.SnapModifiers)
 	}
-	landscapeSnapAreas, err := validateSnapAreaMap("landscapeSnapAreas", settings.LandscapeSnapAreas, orientationLandscape)
-	if err != nil {
+	for _, area := range []struct {
+		key         string
+		orientation displayOrientation
+	}{{"landscapeSnapAreas", orientationLandscape}, {"portraitSnapAreas", orientationPortrait}} {
+		areas := settingsField(&settings, area.key).(*map[directional]snapAreaConfig)
+		valid, err := validateSnapAreaMap(area.key, *areas, area.orientation)
+		if err != nil {
+			return SettingsSnapshot{}, err
+		}
+		*areas = valid
+	}
+	if err := validateBundleIDKeys(&settings, "disabledApps"); err != nil {
 		return SettingsSnapshot{}, err
 	}
-	settings.LandscapeSnapAreas = landscapeSnapAreas
-	portraitSnapAreas, err := validateSnapAreaMap("portraitSnapAreas", settings.PortraitSnapAreas, orientationPortrait)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.PortraitSnapAreas = portraitSnapAreas
-	disabledApps, err := validateBundleIDList("disabledApps", settings.DisabledApps)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.DisabledApps = disabledApps
 	// An alias is stored under its canonical name, which the Rectangle export needs.
 	if name := settings.DoubleClickTitleBar; name != "" && name != "restore" {
 		def, ok := LookupAction(name)
@@ -1849,35 +1193,14 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		}
 		settings.DoubleClickTitleBar = def.Name
 	}
-	titleBarIgnored, err := validateBundleIDList("doubleClickTitleBarIgnoredApps", settings.DoubleClickTitleBarIgnoredApps)
-	if err != nil {
+	if err := validateBundleIDKeys(&settings, "doubleClickTitleBarIgnoredApps", "fullIgnoreBundleIds",
+		"systemWideMouseDownApps", "directAnimationNativeResizeApps", "doubleClickToolBarIgnoredApps"); err != nil {
 		return SettingsSnapshot{}, err
 	}
-	settings.DoubleClickTitleBarIgnoredApps = titleBarIgnored
-	fullIgnore, err := validateBundleIDList("fullIgnoreBundleIds", settings.FullIgnoreBundleIds)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.FullIgnoreBundleIds = fullIgnore
-	systemWideApps, err := validateBundleIDList("systemWideMouseDownApps", settings.SystemWideMouseDownApps)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.SystemWideMouseDownApps = systemWideApps
-	animationApps, err := validateBundleIDList("directAnimationNativeResizeApps", settings.DirectAnimationNativeResizeApps)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.DirectAnimationNativeResizeApps = animationApps
 	if settings.SystemWideMouseDown != nil {
 		value := *settings.SystemWideMouseDown
 		settings.SystemWideMouseDown = &value
 	}
-	toolBarIgnored, err := validateBundleIDList("doubleClickToolBarIgnoredApps", settings.DoubleClickToolBarIgnoredApps)
-	if err != nil {
-		return SettingsSnapshot{}, err
-	}
-	settings.DoubleClickToolBarIgnoredApps = toolBarIgnored
 	// An empty value turns the feature off; anything else must name a single-window
 	// action, and is stored in its CLI form.
 	if settings.NewWindowAction != "" {
@@ -1907,19 +1230,18 @@ func validateSettings(settings SettingsSnapshot) (SettingsSnapshot, error) {
 		name  string
 		value float64
 	}{{"specifiedWidth", settings.SpecifiedWidth}, {"specifiedHeight", settings.SpecifiedHeight}} {
-		if math.IsNaN(dim.value) || math.IsInf(dim.value, 0) {
-			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", dim.name)
+		if err := validateFinite(dim.name, dim.value); err != nil {
+			return SettingsSnapshot{}, err
 		}
 		if dim.value <= 0 {
 			return SettingsSnapshot{}, fmt.Errorf("%s must be greater than zero", dim.name)
 		}
 	}
-	for _, frac := range []struct {
-		name  string
-		value float64
-	}{{"almostMaximizeWidth", settings.AlmostMaximizeWidth}, {"almostMaximizeHeight", settings.AlmostMaximizeHeight}, {"sizeOffset", settings.SizeOffset}, {"widthStepSize", settings.WidthStepSize}, {"cascadeAllDeltaSize", settings.CascadeAllDeltaSize}, {"minimumWindowWidth", settings.MinimumWindowWidth}, {"minimumWindowHeight", settings.MinimumWindowHeight}, {"screenEdgeGapTop", settings.ScreenEdgeGapTop}, {"screenEdgeGapBottom", settings.ScreenEdgeGapBottom}, {"screenEdgeGapLeft", settings.ScreenEdgeGapLeft}, {"screenEdgeGapRight", settings.ScreenEdgeGapRight}, {"screenEdgeGapTopNotch", settings.ScreenEdgeGapTopNotch}, {"gapSize", settings.GapSize}, {"cyclingOverlapOffsetSize", settings.CyclingOverlapOffsetSize}, {"stageSize", settings.StageSize}, {"footprintAnimationDurationMultiplier", settings.FootprintAnimationDurationMultiplier}} {
-		if math.IsNaN(frac.value) || math.IsInf(frac.value, 0) {
-			return SettingsSnapshot{}, fmt.Errorf("%s must be a finite number", frac.name)
+	for _, key := range []string{"almostMaximizeWidth", "almostMaximizeHeight", "sizeOffset", "widthStepSize", "cascadeAllDeltaSize", "minimumWindowWidth", "minimumWindowHeight",
+		"screenEdgeGapTop", "screenEdgeGapBottom", "screenEdgeGapLeft", "screenEdgeGapRight", "screenEdgeGapTopNotch",
+		"gapSize", "cyclingOverlapOffsetSize", "stageSize", "footprintAnimationDurationMultiplier"} {
+		if err := validateFinite(key, *settingsField(&settings, key).(*float64)); err != nil {
+			return SettingsSnapshot{}, err
 		}
 	}
 	// Deliberate difference from upstream: its settings UI clamps to at least 1,
