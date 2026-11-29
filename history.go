@@ -50,21 +50,24 @@ type historyState struct {
 }
 
 // actionSession owns retained window identities and all history for one listener run.
+// actionSession groups immutable-for-an-action settings, injected collaborators, and
+// the state retained between actions. Anonymous embedding keeps call sites concise.
 type actionSession struct {
-	reportPlacement                           func(*placementOutcome, error)
-	frontmostBundle                           func() (string, bool)
-	open                                      func() (historyWindow, error)
-	displays                                  func() ([]Display, int, error)
-	states                                    []*historyState
+	actionSessionConfiguration
+	actionSessionDependencies
+	actionSessionRuntime
+}
+
+type actionSessionConfiguration struct {
+	// Values are projected from SettingsSnapshot. Inverted booleans preserve the
+	// original zero-value policies for sessions created without settings.
 	repeatedMaximizeRestoresPrevious          bool
 	subsequentExecutionMode                   SubsequentExecutionMode
 	specifiedWidth, specifiedHeight           float64
 	almostMaximizeWidth, almostMaximizeHeight float64
 	sizeOffset, widthStepSize                 float64
 	minimumWindowWidth, minimumWindowHeight   float64
-	// minimumWindowConfigured is true when the two fields above come from
-	// settings; a session built without settings uses 0.25 for both, because 0
-	// is itself a valid configured value (minimum of 1 point).
+	// Distinguishes an explicit zero minimum from a one-shot/test session's defaults.
 	minimumWindowConfigured bool
 	// disableResizeCurtain is the inverse of the curtainChangeSize setting, so a
 	// session built without settings keeps the edge curtain enabled.
@@ -112,10 +115,7 @@ type actionSession struct {
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
 	cascadeDelta float64
-	// horizontalSplit and verticalSplit are the leading-side fractions of the
-	// half and basic-corner splits, mapped from horizontalSplitRatio and
-	// verticalSplitRatio. An invalid fraction, including the zero value of a
-	// session built without settings, selects one half.
+	// Fractions drive placement; percentages detect whether learned ratios are stale.
 	horizontalSplit, verticalSplit float64
 	// horizontalSplitPercent and verticalSplitPercent are the configured split
 	// ratios in percent, which the learned ratios are compared against.
@@ -124,25 +124,12 @@ type actionSession struct {
 	// current frame and makes split placements use the ratios learned per
 	// display (active_side_split.go); it defaults to false.
 	cooperativeCornerResize bool
-	// cooperativeWindows enumerates the windows that cooperative corner resize
-	// may move. It is set only by the listener, so a session without it, such as
-	// a one-shot command or a test, keeps the placement it had before.
-	cooperativeWindows coopWindowSource
-	// sideRatios holds the learned split ratios. It is nil until the session
-	// first needs them and is carried across UpdateSettings.
-	sideRatios *activeSideSplitRatios
-	// edgeGaps insets each display's usable frame before any placement; see
-	// screenEdgeGaps. Settings reloads replace it through UpdateSettings.
-	edgeGaps             screenEdgeGaps
-	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
+	// edgeGaps are applied before placement and replaced on settings reload.
+	edgeGaps screenEdgeGaps
 	// tileRowsMaxWindows and tileColumnsMaxWindows limit the windows per group
 	// for tile-rows and tile-columns, from tileRowsMaxWindows and
 	// tileColumnsMaxWindows. A session built without settings uses 1.
 	tileRowsMaxWindows, tileColumnsMaxWindows int
-	// gridStates keeps each display's last tile-rows or tile-columns stage,
-	// keyed by display index. It holds no window handles; bounds equality guards
-	// a display whose index now names another display.
-	gridStates map[int]gridState
 	// gapSize is the window gap in points applied to gap-eligible placements
 	// (see gapTarget); zero or negative disables gaps. Settings reloads replace
 	// it through UpdateSettings.
@@ -157,36 +144,16 @@ type actionSession struct {
 	// mouse cursor as the window's current display when the cursor lies on one
 	// of several displays; it defaults to false.
 	useCursorScreenDetection bool
-	// cursorLocation reports the mouse position in display-frame coordinates.
-	// It is nil for sessions without a cursor source, which keeps detection off.
-	cursorLocation func() (float64, float64, bool)
-	// cursorIndex is the display under the cursor for the placement call in
-	// progress; it is meaningful only while cursorResolved is true.
-	cursorIndex    int
-	cursorResolved bool
 	// moveCursor warps the cursor to the center of the new frame after a
 	// successful keyboard-shortcut action; it defaults to false.
 	moveCursor bool
 	// moveCursorAcrossDisplays warps the cursor after any successful action that
 	// leaves the window on a different display; it defaults to false.
 	moveCursorAcrossDisplays bool
-	// warpCursor moves the mouse cursor and reports success. It is nil for
-	// sessions without a cursor sink, which keeps warping off.
-	warpCursor func(x, y float64) bool
 	// ignoreShortcutsInMissionControl makes PerformShortcut skip a keyboard
 	// shortcut while missionControlActive reports true. The setting defaults to
 	// true; a session built without settings leaves it false.
 	ignoreShortcutsInMissionControl bool
-	// missionControlActive reports whether Mission Control is showing. It is
-	// nil for sessions without a detector, which keeps suppression off.
-	missionControlActive func() bool
-	// logf reports a suppressed shortcut. It is nil for sessions without a log
-	// sink, which keeps the suppression silent.
-	logf func(format string, args ...any)
-	// stackNative lists the windows and raises them for cycle-stacked-windows.
-	// It is nil for sessions without a stack source, which keeps the action
-	// unavailable there.
-	stackNative stackCycleNative
 	// stackOffsetSize and stackMaxCascade are the cyclingOverlapOffsetSize and
 	// cyclingOverlapMaxCascade settings, which the stack planner clamps.
 	stackOffsetSize float64
@@ -194,28 +161,16 @@ type actionSession struct {
 	// stackSameSizeOnly is the stackSameSizeOnly setting: stacks hold only
 	// windows of the focused window's size.
 	stackSameSizeOnly bool
-	// stackSession is the stacked-window walk that the next cycle press
-	// continues, or nil when no walk is in progress. stackSessionSameSizeOnly is
-	// the stackSameSizeOnly value stackSession was planned with; a changed
-	// setting starts a new walk, as upstream's sessionSameSizeOnly does.
-	stackSession             *stackCycleSession
-	stackSessionSameSizeOnly bool
 	// cyclingOverlapOffset is the setting that offsets a placement landing exactly
 	// on another window (overlap_offset.go). overlapNative lists the on-screen
 	// windows it avoids and reads the focused window's identifier; it is nil for
 	// sessions without a window list, which keeps the offset off there.
 	cyclingOverlapOffset bool
-	overlapNative        overlapWindowNative
-	// todoNative finds the Todo application's windows for left-todo and
-	// right-todo. It is nil for sessions without a Todo source, which keeps the
-	// reflow unavailable there.
-	todoNative todoNative
-	// todoEnabled and todoModeOn are the todo and todoMode settings. The sidebar
-	// is reserved, and other windows shifted off it, only when both are on.
-	todoEnabled, todoModeOn bool
-	// todoModeOn is the effective Todo mode: the todoMode setting, or the value
-	// a session toggle left, which a reload keeps unless the file changed.
-	// todoFileMode is the todoMode value of the settings file at the last load.
+	// todoEnabled enables the Todo behavior; the effective mode toggle is runtime
+	// state and the sidebar is reserved only when both values are on.
+	todoEnabled bool
+	// todoFileMode is the settings-file baseline; todoModeOn is the effective,
+	// user-toggleable value and therefore belongs to runtime state.
 	todoFileMode bool
 	// todoApplication is the bundle identifier of the Todo application, and
 	// todoSidebarWidth, todoWidthUnit and todoSidebarSide describe its sidebar.
@@ -223,35 +178,65 @@ type actionSession struct {
 	todoSidebarWidth float64
 	todoWidthUnit    todoWidthUnit
 	todoSidebarSide  todoSide
-	// todoWindowID is the CGWindowID of the Todo window this session last used,
-	// kept while it still exists; todoWindowKnown is false when none is kept.
-	todoWindowID    stackWindowID
-	todoWindowKnown bool
-	// forcedDisplay is the display index a drag-to-snap placement acts on, which
-	// is set only for the duration of performSnap. It overrides the cursor and
-	// the window's own display, as upstream's postSnap passes the zone's screen.
-	forcedDisplay    int
-	forcedDisplaySet bool
-	// sizeWarning shows the minimum window size notice. It is nil for one-shot
-	// commands, which exit right after a placement, and for sessions without a
-	// native panel. showSizeWarning is the showMinimumWindowSizeWarning setting.
-	sizeWarning     sizeWarningNative
-	showSizeWarning bool
-	// sizeWarningGeneration invalidates a pending notice when a newer action starts.
-	sizeWarningGeneration uint64
+	showSizeWarning  bool
 	// experimentalWindowAnimations is the setting of that name, and
 	// directAnimationNativeResizeApps lists the applications that resize themselves.
 	// animator glides placements to their target; it is nil for one-shot commands and
 	// for sessions without a window animator, which keeps every placement immediate.
 	experimentalWindowAnimations    bool
 	directAnimationNativeResizeApps []string
-	animator                        *windowAnimator
-	// animationAccessibility reports Reduce Motion, VoiceOver or Switch Control, which
-	// turn animation off as upstream's WindowAnimator.enabled does. Nil reports none.
+}
+
+type actionSessionDependencies struct {
+	// Collaborators are injected by the listener or one-shot command and remain
+	// bound to the session across configuration reloads.
+	// Collaborators are injected by the listener or one-shot command and survive
+	// configuration reloads unchanged.
+	reportPlacement func(*placementOutcome, error)
+	frontmostBundle func() (string, bool)
+	open            func() (historyWindow, error)
+	displays        func() ([]Display, int, error)
+	// cooperativeWindows is available only in listener sessions.
+	cooperativeWindows   coopWindowSource
+	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
+	cursorLocation       func() (float64, float64, bool)
+	warpCursor           func(x, y float64) bool
+	missionControlActive func() bool
+	logf                 func(format string, args ...any)
+	stackNative          stackCycleNative
+	overlapNative        overlapWindowNative
+	todoNative           todoNative
+	// sizeWarning is nil for one-shot commands and sessions without a native panel.
+	sizeWarning            sizeWarningNative
 	animationAccessibility func() bool
-	// separateSpaces reports whether displays have separate Spaces, which decides
-	// whether an animated placement stays on its screen. Nil reports combined Spaces.
-	separateSpaces func() bool
+	separateSpaces         func() bool
+}
+
+type actionSessionRuntime struct {
+	// Retained placements and repeat state are deliberately separate from config.
+	// These values carry placement history or an in-flight operation between calls.
+	states []*historyState
+	// Learned split fractions intentionally survive settings reloads.
+	sideRatios *activeSideSplitRatios
+	// The display index is validated against its bounds when reused.
+	// Bounds equality validates display indices reused after reload.
+	gridStates map[int]gridState
+	// Placement-local cursor/display resolutions are reset on reload.
+	cursorIndex    int
+	cursorResolved bool
+	// A settings reload drops the planned stack walk.
+	stackSession             *stackCycleSession
+	stackSessionSameSizeOnly bool
+	// The cached Todo window is retained only while its application identity holds.
+	todoWindowID     stackWindowID
+	todoWindowKnown  bool
+	forcedDisplay    int
+	forcedDisplaySet bool
+	// Active animations survive settings reloads.
+	animator *windowAnimator
+	// Effective Todo mode can differ from the settings-file baseline above.
+	todoModeOn            bool
+	sizeWarningGeneration uint64
 }
 
 // newActionSession projects the validated shared settings snapshot into the
@@ -261,7 +246,13 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 	// the session, so the session publishes its mode here, for the listener and the
 	// one-shot commands alike.
 	setEnhancedUIMode(settings.EnhancedUI)
-	return &actionSession{
+	session := &actionSession{actionSessionConfiguration: actionSessionConfigurationFromSettings(settings)}
+	session.todoModeOn = settings.TodoMode
+	return session
+}
+
+func actionSessionConfigurationFromSettings(settings SettingsSnapshot) actionSessionConfiguration {
+	return actionSessionConfiguration{
 		repeatedMaximizeRestoresPrevious: settings.RepeatedMaximizeRestoresPrevious,
 		subsequentExecutionMode:          settings.SubsequentExecutionMode,
 		specifiedWidth:                   settings.SpecifiedWidth, specifiedHeight: settings.SpecifiedHeight,
@@ -309,7 +300,6 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 		stackSameSizeOnly:               settings.StackSameSizeOnly,
 		cyclingOverlapOffset:            settings.CyclingOverlapOffset,
 		todoEnabled:                     settings.Todo,
-		todoModeOn:                      settings.TodoMode,
 		todoFileMode:                    settings.TodoMode,
 		todoApplication:                 settings.TodoApplication,
 		todoSidebarWidth:                settings.TodoSidebarWidth,
@@ -324,32 +314,19 @@ func newActionSession(settings SettingsSnapshot) *actionSession {
 // walk is dropped, since the settings it was planned with may have changed. The
 // remembered Todo window is kept too, unless the Todo application itself changed.
 func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
-	updated := newActionSession(settings)
-	updated.todoModeOn = reloadedTodoMode(s.todoModeOn, s.todoFileMode, settings.TodoMode)
-	updated.open = s.open
-	updated.displays = s.displays
-	updated.activeAppArrangement = s.activeAppArrangement
-	updated.cursorLocation = s.cursorLocation
-	updated.warpCursor = s.warpCursor
-	updated.missionControlActive = s.missionControlActive
-	updated.logf = s.logf
-	updated.reportPlacement = s.reportPlacement
-	updated.frontmostBundle = s.frontmostBundle
-	updated.stackNative = s.stackNative
-	updated.overlapNative = s.overlapNative
-	updated.todoNative = s.todoNative
-	updated.todoWindowID = s.todoWindowID
-	updated.todoWindowKnown = s.todoWindowKnown && s.todoApplication == updated.todoApplication
-	updated.states = s.states
-	updated.gridStates = s.gridStates
-	updated.sideRatios = s.sideRatios
-	updated.cooperativeWindows = s.cooperativeWindows
-	updated.sizeWarning = s.sizeWarning
-	updated.sizeWarningGeneration = s.sizeWarningGeneration
-	updated.animator = s.animator
-	updated.animationAccessibility = s.animationAccessibility
-	updated.separateSpaces = s.separateSpaces
-	*s = *updated
+	updated := actionSessionConfigurationFromSettings(settings)
+	previousTodoApplication := s.todoApplication
+	effectiveTodoMode := reloadedTodoMode(s.todoModeOn, s.todoFileMode, settings.TodoMode)
+	s.actionSessionConfiguration = updated
+	s.todoModeOn = effectiveTodoMode
+	setEnhancedUIMode(settings.EnhancedUI)
+	// The cached Todo window belongs to its configured application identity.
+	s.todoWindowKnown = s.todoWindowKnown && previousTodoApplication == s.todoApplication
+	// These in-flight operations were planned against the prior configuration.
+	s.stackSession = nil
+	s.stackSessionSameSizeOnly = false
+	s.cursorIndex, s.cursorResolved = 0, false
+	s.forcedDisplay, s.forcedDisplaySet = 0, false
 }
 
 // arrangeMultiWindow runs a multi-window action for the listener. Successful
