@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -93,135 +94,17 @@ const (
 )
 
 // rectangleImportableKeys maps each supported or partial upstream preference
-// that this project can represent to its conversion. The keys are spelled the
-// same here as upstream.
-var rectangleImportableKeys = map[string]rectangleValueKind{
-	"skipGapTopEdge":                   rectBool,
-	"resizeOnDirectionalMove":          rectBool,
-	"halvesPreserveOtherAxisSize":      rectBool,
-	"cooperativeCornerResize":          rectBool,
-	"repeatedMaximizeRestoresPrevious": rectBool,
-	"smallerShrinksMaximizedHeight":    rectBool,
-	"screenEdgeGapsOnMainScreenOnly":   rectBool,
-	"useCursorScreenDetection":         rectBool,
-	"allowAnyShortcut":                 rectBool,
-	"ignoreShortcutsInMissionControl":  rectBool,
-	"greenButtonOverride":              rectBool,
-
-	"mouseButtonShortcutsUseWindowUnderCursor": rectBool,
-
-	"launchOnLogin": rectBool,
-
-	"hideMenubarIcon":   rectBool,
-	"relaunchOpensMenu": rectBool,
-
-	"wasWelcomeDisplayed": rectBool,
-
-	"centeredDirectionalMove":        rectOptionalBool,
-	"traverseSingleScreen":           rectOptionalBool,
-	"thirdsAndFourthsAcrossDisplays": rectOptionalBool,
-	"verticalSixthsCycleTwelfths":    rectOptionalBool,
-	"attemptMatchOnNextPrevDisplay":  rectOptionalBool,
-	"centerAcrossDisplays":           rectOptionalBool,
-	"combinedDisplayMode":            rectOptionalBool,
-	"centerHalfCycles":               rectOptionalBool,
-	"ignoreMenuBar":                  rectOptionalBool,
-	"alwaysAccountForStage":          rectOptionalBool,
-	"dragFromStage":                  rectOptionalBool,
-	"moveCursor":                     rectOptionalBool,
-	"moveCursorAcrossDisplays":       rectOptionalBool,
-	"autoMaximize":                   rectOptionalBool,
-	"curtainChangeSize":              rectOptionalBool,
-	"applyGapsToMaximize":            rectOptionalBool,
-	"applyGapsToMaximizeHeight":      rectOptionalBool,
-
-	"almostMaximizeHeight":  rectFloat,
-	"almostMaximizeWidth":   rectFloat,
-	"gapSize":               rectFloat,
-	"sizeOffset":            rectFloat,
-	"widthStepSize":         rectFloat,
-	"screenEdgeGapTop":      rectFloat,
-	"screenEdgeGapBottom":   rectFloat,
-	"screenEdgeGapLeft":     rectFloat,
-	"screenEdgeGapRight":    rectFloat,
-	"screenEdgeGapTopNotch": rectDouble,
-	"specifiedWidth":        rectFloat,
-	"specifiedHeight":       rectFloat,
-	"cascadeAllDeltaSize":   rectFloat,
-	"stageSize":             rectFloat,
-	"horizontalSplitRatio":  rectFloat,
-	"verticalSplitRatio":    rectFloat,
-	"minimumWindowWidth":    rectDouble,
-	"minimumWindowHeight":   rectDouble,
-
-	"cornerCycleExpansionAxis": rectInt,
-	"screensOrderedByX":        rectInt,
-	"moveFixedSizeToEdge":      rectInt,
-	"enhancedUI":               rectEnhancedUI,
-	"tileRowsMaxWindows":       rectInt,
-	"tileColumnsMaxWindows":    rectInt,
-
-	"subsequentExecutionMode":              rectSubsequentMode,
-	"selectedCycleSizes":                   rectCycleSizes,
-	"disabledApps":                         rectDisabledApps,
-	"fullIgnoreBundleIds":                  rectBundleIDList,
-	"systemWideMouseDownApps":              rectDisabledApps,
-	"experimentalWindowAnimations":         rectBool,
-	"footprintAnimationDurationMultiplier": rectFloat,
-	"directAnimationNativeResizeApps":      rectDisabledApps,
-
-	"doubleClickTitleBar":            rectTitleBarAction,
-	"doubleClickTitleBarRestore":     rectOptionalBool,
-	"doubleClickTitleBarIgnoredApps": rectDisabledApps,
-	"doubleClickToolBarIgnoredApps":  rectDisabledApps,
-
-	"newWindowAction": rectNewWindowAction,
-
-	"cyclingOverlapOffsetSize":     rectFloat,
-	"cyclingOverlapMaxCascade":     rectInt,
-	"stackSameSizeOnly":            rectOptionalBool,
-	"stackBadge":                   rectOptionalBool,
-	"showMinimumWindowSizeWarning": rectOptionalBool,
-	"cyclingOverlapOffset":         rectOptionalBool,
-	"showAllActionsInMenu":         rectOptionalBool,
-	"showAdditionalSizesInMenu":    rectOptionalBool,
-
-	"todo":                 rectOptionalBool,
-	"todoMode":             rectBool,
-	"todoApplication":      rectString,
-	"todoSidebarWidth":     rectFloat,
-	"todoSidebarWidthUnit": rectInt,
-	"todoSidebarSide":      rectInt,
-
-	"windowSnapping":                                 rectOptionalBool,
-	"obtainWindowOnClick":                            rectOptionalBool,
-	"hapticFeedbackOnSnap":                           rectOptionalBool,
-	"snapEdgeMarginTop":                              rectFloat,
-	"snapEdgeMarginBottom":                           rectFloat,
-	"snapEdgeMarginLeft":                             rectFloat,
-	"snapEdgeMarginRight":                            rectFloat,
-	"cornerSnapAreaSize":                             rectFloat,
-	"shortEdgeSnapAreaSize":                          rectFloat,
-	"snapBeforeReachingEdges":                        rectDouble,
-	"ignoredSnapAreas":                               rectInt,
-	"missionControlDragging":                         rectOptionalBool,
-	"missionControlDraggingAllowedOffscreenDistance": rectFloat,
-	"missionControlDraggingDisallowedDuration":       rectInt,
-	"sixthsSnapArea":                                 rectOptionalBool,
-	"snapModifiers":                                  rectInt,
-	"unsnapRestore":                                  rectOptionalBool,
-	"unsnapRestoreFromSizeChange":                    rectOptionalBool,
-	"ignoreDragSnapToo":                              rectOptionalBool,
-	"landscapeSnapAreas":                             rectSnapAreas,
-	"portraitSnapAreas":                              rectSnapAreas,
-	"footprintAlpha":                                 rectDouble,
-	"footprintBorderWidth":                           rectFloat,
-	"footprintColor":                                 rectFootprintColor,
-	"footprintFade":                                  rectOptionalBool,
-	"footprintBlur":                                  rectBool,
-	"blurAppearance":                                 rectBlurAppearance,
-	"systemWideMouseDown":                            rectOptionalBool,
-}
+// that this project can represent to its conversion, as settingsKeys declares
+// it. The keys are spelled the same here as upstream.
+var rectangleImportableKeys = func() map[string]rectangleValueKind {
+	kinds := map[string]rectangleValueKind{}
+	for _, k := range settingsKeys {
+		if k.rect != 0 {
+			kinds[k.key] = k.rect
+		}
+	}
+	return kinds
+}()
 
 // rectangleNotImportedKeys lists supported or partial upstream preferences that
 // are deliberately not imported, with the reason shown in the unsupported note.
@@ -593,13 +476,13 @@ func importRectangleShortcuts(objects map[string]json.RawMessage, doc map[string
 	for _, member := range sortedRawKeys(objects) {
 		upstream := member
 		label := "shortcuts." + member
-		if field, isApp := rectangleAppShortcutFields[upstream]; isApp {
+		if isRectangleAppShortcut(upstream) {
 			chord, note := importRectangleAppShortcut(label, objects[member], allowAnyShortcut)
 			if note != nil {
 				notes = append(notes, *note)
 			}
 			if chord != nil {
-				chord.field = field
+				chord.field = upstream
 				appShortcuts[upstream] = chord
 			}
 			continue
@@ -948,13 +831,12 @@ func runRectangleImport(path string, out, errOut io.Writer) error {
 	return nil
 }
 
-// rectangleAppShortcutFields maps the shortcut keys upstream exports for
-// TodoManager.defaultsKeys and StackBadgeManager.defaultsKeys to the top-level
-// settings member that holds each one.
-var rectangleAppShortcutFields = map[string]string{
-	"toggleTodo":       "toggleTodo",
-	"reflowTodo":       "reflowTodo",
-	"toggleStackBadge": "toggleStackBadge",
+// isRectangleAppShortcut reports whether name is a shortcut upstream exports
+// for TodoManager.defaultsKeys or StackBadgeManager.defaultsKeys, which is held
+// by the settings key of the same name.
+func isRectangleAppShortcut(name string) bool {
+	i, ok := settingsFieldIndex[name]
+	return ok && reflect.TypeOf(SettingsSnapshot{}).Field(i).Type == reflect.TypeOf((*Shortcut)(nil))
 }
 
 // rectangleShortcutAliases maps upstream WindowAction.aliasName values to the

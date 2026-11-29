@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,13 +59,9 @@ func ExportRectangleConfig(settings SettingsSnapshot) ([]byte, []ImportNote, err
 	shortcuts, shortcutNotes := exportRectangleShortcuts(valid.Shortcuts)
 	// Upstream exports the Todo and stack badge shortcuts beside the actions
 	// and omits them when unbound.
-	for upstream, s := range map[string]*Shortcut{
-		"toggleTodo":       valid.TodoToggleShortcut,
-		"reflowTodo":       valid.TodoReflowShortcut,
-		"toggleStackBadge": valid.StackBadgeToggleShortcut,
-	} {
-		if s != nil {
-			shortcuts[upstream] = map[string]any{"keyCode": rectangleKeyCode(s.Key), "modifierFlags": rectangleExportFlags(s.Modifiers)}
+	for _, k := range settingsKeys {
+		if s, ok := settingsField(&valid, k.key).(**Shortcut); ok && *s != nil {
+			shortcuts[k.key] = map[string]any{"keyCode": rectangleKeyCode((*s).Key), "modifierFlags": rectangleExportFlags((*s).Modifiers)}
 		}
 	}
 	notes = append(notes, shortcutNotes...)
@@ -120,135 +117,17 @@ func exportRectangleDefaults(s SettingsSnapshot) (map[string]any, []ImportNote, 
 // rectangleExportFields returns the Go value of every key in
 // rectangleImportableKeys. Each value's type matches its conversion kind.
 func rectangleExportFields(s SettingsSnapshot) map[string]any {
-	return map[string]any{
-		"skipGapTopEdge":                   s.SkipGapTopEdge,
-		"resizeOnDirectionalMove":          s.ResizeOnDirectionalMove,
-		"halvesPreserveOtherAxisSize":      s.HalvesPreserveOtherAxisSize,
-		"cooperativeCornerResize":          s.CooperativeCornerResize,
-		"repeatedMaximizeRestoresPrevious": s.RepeatedMaximizeRestoresPrevious,
-		"smallerShrinksMaximizedHeight":    s.SmallerShrinksMaximizedHeight,
-		"screenEdgeGapsOnMainScreenOnly":   s.ScreenEdgeGapsOnMainScreenOnly,
-		"allowAnyShortcut":                 s.AllowAnyShortcut,
-		"ignoreShortcutsInMissionControl":  s.IgnoreShortcutsInMissionControl,
-		"greenButtonOverride":              s.GreenButtonOverride,
-
-		"mouseButtonShortcutsUseWindowUnderCursor": s.MouseButtonShortcutsUseWindowUnderCursor,
-
-		"launchOnLogin": s.LaunchOnLogin,
-
-		"hideMenubarIcon":   s.HideMenubarIcon,
-		"relaunchOpensMenu": s.RelaunchOpensMenu,
-
-		"wasWelcomeDisplayed": s.WasWelcomeDisplayed,
-
-		"centeredDirectionalMove":        s.CenteredDirectionalMove,
-		"traverseSingleScreen":           s.TraverseSingleScreen,
-		"thirdsAndFourthsAcrossDisplays": s.ThirdsAndFourthsAcrossDisplays,
-		"verticalSixthsCycleTwelfths":    s.VerticalSixthsCycleTwelfths,
-		"attemptMatchOnNextPrevDisplay":  s.AttemptMatchOnNextPrevDisplay,
-		"centerAcrossDisplays":           s.CenterAcrossDisplays,
-		"combinedDisplayMode":            s.CombinedDisplayMode,
-		"useCursorScreenDetection":       s.UseCursorScreenDetection,
-		"moveCursor":                     s.MoveCursor,
-		"moveCursorAcrossDisplays":       s.MoveCursorAcrossDisplays,
-		"centerHalfCycles":               s.CenterHalfCycles,
-		"autoMaximize":                   s.AutoMaximize,
-		"curtainChangeSize":              s.CurtainChangeSize,
-		"applyGapsToMaximize":            s.ApplyGapsToMaximize,
-		"applyGapsToMaximizeHeight":      s.ApplyGapsToMaximizeHeight,
-		"ignoreMenuBar":                  s.IgnoreMenuBar,
-		"alwaysAccountForStage":          s.AlwaysAccountForStage,
-		"dragFromStage":                  s.DragFromStage,
-
-		"almostMaximizeHeight":  s.AlmostMaximizeHeight,
-		"almostMaximizeWidth":   s.AlmostMaximizeWidth,
-		"gapSize":               s.GapSize,
-		"sizeOffset":            s.SizeOffset,
-		"widthStepSize":         s.WidthStepSize,
-		"screenEdgeGapTop":      s.ScreenEdgeGapTop,
-		"screenEdgeGapBottom":   s.ScreenEdgeGapBottom,
-		"screenEdgeGapLeft":     s.ScreenEdgeGapLeft,
-		"screenEdgeGapRight":    s.ScreenEdgeGapRight,
-		"screenEdgeGapTopNotch": s.ScreenEdgeGapTopNotch,
-		"specifiedWidth":        s.SpecifiedWidth,
-		"specifiedHeight":       s.SpecifiedHeight,
-		"cascadeAllDeltaSize":   s.CascadeAllDeltaSize,
-		"stageSize":             s.StageSize,
-		"horizontalSplitRatio":  s.HorizontalSplitRatio,
-		"verticalSplitRatio":    s.VerticalSplitRatio,
-		"minimumWindowWidth":    s.MinimumWindowWidth,
-		"minimumWindowHeight":   s.MinimumWindowHeight,
-
-		"cornerCycleExpansionAxis": s.CornerCycleExpansionAxis,
-		"screensOrderedByX":        s.ScreensOrderedByX,
-		"moveFixedSizeToEdge":      s.MoveFixedSizeToEdge,
-		"enhancedUI":               s.EnhancedUI,
-		"tileRowsMaxWindows":       s.TileRowsMaxWindows,
-		"tileColumnsMaxWindows":    s.TileColumnsMaxWindows,
-
-		"subsequentExecutionMode": s.SubsequentExecutionMode,
-		"selectedCycleSizes":      s.SelectedCycleSizes,
-		"disabledApps":            s.DisabledApps,
-		"fullIgnoreBundleIds":     s.FullIgnoreBundleIds,
-
-		"doubleClickTitleBar":            s.DoubleClickTitleBar,
-		"doubleClickTitleBarRestore":     s.DoubleClickTitleBarRestore,
-		"doubleClickTitleBarIgnoredApps": s.DoubleClickTitleBarIgnoredApps,
-		"doubleClickToolBarIgnoredApps":  s.DoubleClickToolBarIgnoredApps,
-
-		"newWindowAction": s.NewWindowAction,
-
-		"cyclingOverlapOffsetSize":     s.CyclingOverlapOffsetSize,
-		"cyclingOverlapMaxCascade":     s.CyclingOverlapMaxCascade,
-		"stackSameSizeOnly":            s.StackSameSizeOnly,
-		"stackBadge":                   s.StackBadge,
-		"showMinimumWindowSizeWarning": s.ShowMinimumWindowSizeWarning,
-		"cyclingOverlapOffset":         s.CyclingOverlapOffset,
-
-		"showAllActionsInMenu":      s.ShowAllActionsInMenu,
-		"showAdditionalSizesInMenu": s.ShowAdditionalSizesInMenu,
-
-		"todo":                 s.Todo,
-		"todoMode":             s.TodoMode,
-		"todoApplication":      s.TodoApplication,
-		"todoSidebarWidth":     s.TodoSidebarWidth,
-		"todoSidebarWidthUnit": int(s.TodoSidebarWidthUnit),
-		"todoSidebarSide":      int(s.TodoSidebarSide),
-
-		"windowSnapping":                                 s.WindowSnapping,
-		"obtainWindowOnClick":                            s.ObtainWindowOnClick,
-		"hapticFeedbackOnSnap":                           s.HapticFeedbackOnSnap,
-		"snapEdgeMarginTop":                              s.SnapEdgeMarginTop,
-		"snapEdgeMarginBottom":                           s.SnapEdgeMarginBottom,
-		"snapEdgeMarginLeft":                             s.SnapEdgeMarginLeft,
-		"snapEdgeMarginRight":                            s.SnapEdgeMarginRight,
-		"cornerSnapAreaSize":                             s.CornerSnapAreaSize,
-		"shortEdgeSnapAreaSize":                          s.ShortEdgeSnapAreaSize,
-		"snapBeforeReachingEdges":                        s.SnapBeforeReachingEdges,
-		"ignoredSnapAreas":                               s.IgnoredSnapAreas,
-		"missionControlDragging":                         s.MissionControlDragging,
-		"missionControlDraggingAllowedOffscreenDistance": s.MissionControlDraggingAllowedOffscreenDistance,
-		"missionControlDraggingDisallowedDuration":       s.MissionControlDraggingDisallowedDuration,
-		"sixthsSnapArea":                                 s.SixthsSnapArea,
-		"snapModifiers":                                  s.SnapModifiers,
-		"unsnapRestore":                                  s.UnsnapRestore,
-		"unsnapRestoreFromSizeChange":                    s.UnsnapRestoreFromSizeChange,
-		"ignoreDragSnapToo":                              s.IgnoreDragSnapToo,
-		"landscapeSnapAreas":                             s.LandscapeSnapAreas,
-		"portraitSnapAreas":                              s.PortraitSnapAreas,
-		// Upstream stores the effective values, which depend on footprintBlur when unset.
-		"footprintAlpha":                       effectiveFootprintAlpha(s, s.FootprintBlur),
-		"footprintBorderWidth":                 effectiveFootprintBorderWidth(s, s.FootprintBlur),
-		"footprintColor":                       s.FootprintColor,
-		"footprintFade":                        s.FootprintFade,
-		"footprintBlur":                        s.FootprintBlur,
-		"blurAppearance":                       s.BlurAppearance,
-		"systemWideMouseDown":                  s.SystemWideMouseDown,
-		"systemWideMouseDownApps":              s.SystemWideMouseDownApps,
-		"experimentalWindowAnimations":         s.ExperimentalWindowAnimations,
-		"footprintAnimationDurationMultiplier": s.FootprintAnimationDurationMultiplier,
-		"directAnimationNativeResizeApps":      s.DirectAnimationNativeResizeApps,
+	fields := make(map[string]any, len(settingsKeys))
+	for _, k := range settingsKeys {
+		switch {
+		case k.rect == 0:
+		case k.export != nil:
+			fields[k.key] = k.export(s)
+		default:
+			fields[k.key] = reflect.ValueOf(settingsField(&s, k.key)).Elem().Interface()
+		}
 	}
+	return fields
 }
 
 // encodeRectangleDefault wraps one value in the single-member object that
