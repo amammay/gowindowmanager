@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -607,15 +606,13 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 // shortcut applies moveCursor, and cooperative corner resize resizes neighbours
 // only for the sources upstream allows.
 //
-// The stages, each in placement_pipeline.go, run on one placementPlan:
-// loadPlacementState, resolveShortcutGroup and forgetUserMove settle the action
-// and the window's history; resolvePlacementDisplays and planTarget compute the
-// target; finishPlacementTarget, the cooperative move and fixedSizeTarget adjust
-// it; applyPlacement writes it; and recordFailedPlacement or
-// recordPlacementHistory keep the result.
+// Resolution and target calculation are in placement_pipeline.go. Application,
+// settlement and history commitment are in placement_application.go.
 func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) (result error) {
-	p := &placementPlan{w: w, action: action, source: source, shortcutGroup: shortcutGroup}
-	animated := false
+	p := &placementPlan{context: placementContext{
+		window: w, action: action, source: source, shortcutGroup: shortcutGroup,
+	}}
+	var applied placementResult
 	retainedIncoming := false
 	defer func() {
 		if !retainedIncoming {
@@ -626,7 +623,7 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 		p.outcome = listenerPlacementOutcome(action, source)
 		p.outcome.setApp(w)
 		defer func() {
-			if p.outcome != nil && !animated {
+			if p.outcome != nil && !applied.animated {
 				s.reportPlacement(p.outcome, result)
 				if result != nil {
 					result = &reportedPlacementError{result}
@@ -634,99 +631,18 @@ func (s *actionSession) performWindow(w historyWindow, action string, actionGrou
 			}
 		}()
 	}
-	s.hideSizeWarning()
-	keyboard := source == coopSourceKeyboardShortcut
-	p.d, p.ok = LookupAction(action)
-	if err := s.checkPlacementApplication(w, source); err != nil {
+
+	if err := s.resolvePlacement(p, actionGroup); err != nil {
 		return err
 	}
-	if s.animator != nil && source != coopSourceDragToSnap {
-		s.animator.dismissHeldPreview()
-	}
-
-	// Settle the action and the window's history.
-	s.loadPlacementState(p)
-	if err := p.resolveShortcutGroup(actionGroup); err != nil {
+	if err := s.calculatePlacementTarget(p); err != nil {
 		return err
 	}
-	p.forgetUserMove()
-	p.unchanged = *p.state
-	p.repeated = p.sameAsLastFrame() && p.state.lastAction == p.action
-	p.resultingAction, p.resultingPositionAction = p.action, p.action
-	p.restoreByRepeat = s.repeatedMaximizeRestoresPrevious && (p.action == "maximize" || p.action == "almost-maximize") && p.repeated && p.state.preMaxValid
-
-	// Compute the target.
-	if err := s.resolvePlacementDisplays(p); err != nil {
-		return err
-	}
-	p.stayedPut = s.targetsCurrentDisplay(p.d, p.frame, p.ds, p.primary)
-	if err := s.planTarget(p); err != nil {
-		return err
-	}
-
-	// Gaps apply to the final target of the resulting action; restores keep their recorded frame.
-	initial := p.target
-	layout := !p.isRestore() && !p.repeatedRestore
-	if layout {
-		p.target = s.finishPlacementTarget(w, p.action, p.resultingAction, p.target, p.ds, p.primary)
-	}
-	// Cooperative corner resize moves the window's neighbours with it. Its move is
-	// released on every path, after the history it may hand over is stored.
-	var coop *coopMove
-	if s.cooperativeCornerResize && layout && len(p.ds) > 0 {
-		coop = s.beginCooperativeMove(w, p.action, source, p.frame, p.target, p.ds, p.primary, p.coopLast)
-	}
-	defer coop.release(s)
-	// requested is the gapped target before any cooperative move, the rect the size
-	// warning compares the achieved frame with, as upstream's calcResult.rect is.
-	requested := p.target
-	if coop.planned() {
-		p.outcome = nil
-	}
-	if p.outcome != nil {
-		p.outcome.RequestedFrame = placementFrameFrom(requested)
-	}
-	onSettlement, onCancelled := s.settlementHandlers(p, requested)
-	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
-	// mover: it keeps its size, is aligned inside the requested zone, and is never
-	// animated. A cooperative move plans its own frames, so it is left alone.
-	fixedSize := false
-	if !coop.planned() && layout {
-		p.target, fixedSize = s.fixedSizeTarget(w, p.action, initial, p.target, p.frame, p.ds, p.primary)
-	}
-
-	// Apply it.
-	achieved, applyErr, animatedMove := s.applyPlacement(p, coop, fixedSize, initial, onSettlement, onCancelled)
-	animated = animatedMove
-	if fixedSize {
-		p.outcome.recordFixedSize(applyErr)
-	}
-	var constrainedWrite *constrainedPlacementError
-	if errors.As(applyErr, &constrainedWrite) {
-		achieved = constrainedWrite.Actual
-	}
-	if !animated && (applyErr == nil || constrainedWrite != nil) {
-		s.postProcessSizeWarning(sizeWarningActionResizes(p.action, s.resizeOnDirectionalMove), requested, achieved, p.ds, p.primary, sizeWarningBundleID(w))
-	}
-
-	// Keep the result.
-	if applyErr != nil {
-		retainedIncoming = s.recordFailedPlacement(p, applyErr)
-		return applyErr
-	}
-	s.learnPlacementSplit(p, coop, initial, requested)
-	s.recordPlacementHistory(p)
-	if p.idx < 0 {
-		s.track(p.state)
-		retainedIncoming = true
-	} else {
-		s.states[p.idx] = p.state
-	}
-	s.applyCooperativeRecords(coop)
-	if !p.stayedPut {
-		s.warpCursorAfterFor(p.state, p.frame, p.target, p.ds, p.primary, keyboard)
-	}
-	return nil
+	write := s.preparePlacementWrite(p)
+	defer write.cooperative.release(s)
+	applied, result = s.applyPlacement(p, write)
+	retainedIncoming = s.recordPlacementResult(p, write, applied, result)
+	return result
 }
 
 type bundleIdentifierWindow interface {
