@@ -12,7 +12,8 @@ func TestResolveWindowIDRealIDWins(t *testing.T) {
 		return nil
 	}
 	id, ok := resolveWindowID(42, true, 7, Rect{1, 2, 3, 4}, true, list, 99, true)
-	require.Falsef(t, !ok || id != 42, "real ID: got %d, %v", id, ok)
+	require.True(t, ok, "real ID unavailable")
+	require.Equal(t, uint32(42), id)
 }
 
 func TestResolveWindowIDListMatch(t *testing.T) {
@@ -25,7 +26,8 @@ func TestResolveWindowIDListMatch(t *testing.T) {
 		}
 	}
 	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0, false)
-	require.Falsef(t, !ok || id != 9, "list match: got %d, %v; want 9 (first record of pid 7 with the frame)", id, ok)
+	require.True(t, ok, "list match unavailable")
+	require.Equal(t, uint32(9), id, "first record of pid 7 with the frame")
 }
 
 func TestResolveWindowIDFirstMatchWins(t *testing.T) {
@@ -34,7 +36,8 @@ func TestResolveWindowIDFirstMatchWins(t *testing.T) {
 		return []spaceWindowRecord{{id: 11, pid: 3, frame: frame}, {id: 12, pid: 3, frame: frame}}
 	}
 	id, ok := resolveWindowID(0, false, 3, frame, true, list, 0, false)
-	require.Falsef(t, !ok || id != 11, "first match: got %d, %v; want 11", id, ok)
+	require.True(t, ok, "first match unavailable")
+	require.Equal(t, uint32(11), id)
 }
 
 func TestResolveWindowIDFrameMismatchFallsThroughToDerived(t *testing.T) {
@@ -55,7 +58,8 @@ func TestResolveWindowIDPIDZeroSkipsList(t *testing.T) {
 		return nil
 	}
 	id, ok := resolveWindowID(0, false, 0, frame, true, list, 5, true)
-	require.Falsef(t, !ok || id != derivedWindowID(5), "pid 0: got %#x, %v", id, ok)
+	require.True(t, ok, "pid 0 derived ID unavailable")
+	require.Equal(t, derivedWindowID(5), id)
 }
 
 func TestResolveWindowIDNoFrameNoIDUsesNothing(t *testing.T) {
@@ -65,38 +69,35 @@ func TestResolveWindowIDNoFrameNoIDUsesNothing(t *testing.T) {
 	}
 	{
 		id, ok := resolveWindowID(0, false, 7, Rect{}, false, list, 5, true)
-		require.Falsef(t, ok || id != 0, "no frame: got %#x, %v; want none", id, ok)
+		require.False(t, ok, "no frame resolved")
+		require.Zero(t, id)
 	}
 }
 
 func TestResolveWindowIDNullFrameHasNoDerivedID(t *testing.T) {
 	null := coopNullRect()
-	{
-		id, ok := resolveWindowID(0, false, 0, null, true, nil, 5, true)
-		require.Falsef(t, ok, "null frame: got %#x; want none", id)
-	}
+	id, ok := resolveWindowID(0, false, 0, null, true, nil, 5, true)
+	require.False(t, ok, "null frame: got %#x; want none", id)
 }
 
 func TestResolveWindowIDNoHashNoDerivedID(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	{
-		id, ok := resolveWindowID(0, false, 0, frame, true, nil, 0, false)
-		require.Falsef(t, ok, "no hash: got %#x; want none", id)
-	}
+	id, ok := resolveWindowID(0, false, 0, frame, true, nil, 0, false)
+	require.False(t, ok, "no hash: got %#x; want none", id)
 }
 
 func TestResolveWindowIDNilListIsSafe(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	{
-		id, ok := resolveWindowID(0, false, 7, frame, true, nil, 5, true)
-		require.Falsef(t, !ok || id != derivedWindowID(5), "nil list: got %#x, %v", id, ok)
-	}
+	id, ok := resolveWindowID(0, false, 7, frame, true, nil, 5, true)
+	require.True(t, ok, "nil list derived ID unavailable")
+	require.Equal(t, derivedWindowID(5), id)
 }
 
 func TestDerivedWindowIDHighBit(t *testing.T) {
 	for _, hash := range []uint64{0, 1, 0x7fffffff, 0x80000000, 0xffffffff, 0xdeadbeef} {
 		id := derivedWindowID(hash)
-		require.Falsef(t, id&0x80000000 == 0 || !isDerivedWindowID(id), "hash %#x: id %#x lacks the high bit", hash, id)
+		require.Truef(t, isDerivedWindowID(id), "hash %#x: id %#x is not derived", hash, id)
+		require.NotZero(t, id&0x80000000)
 	}
 	require.False(t, isDerivedWindowID(12345) || isDerivedWindowID(0x7fffffff), "real-looking IDs must not read as derived")
 }
@@ -141,7 +142,7 @@ func TestResolveWindowIDsNoListReadWhenAllReal(t *testing.T) {
 		return nil
 	}
 	got := resolveWindowIDs([]windowIDInput{{ID: 3, PID: 1}, {ID: 4, PID: 2}}, list)
-	require.Falsef(t, got[0] != 3 || got[1] != 4, "real IDs: got %v", got)
+	require.Equal(t, []uint32{3, 4}, got)
 }
 
 // derivedIDWindow reports a derived stand-in identifier, as focusedWindow does when

@@ -130,7 +130,7 @@ func TestSettingsWindowChangesRoundTripThroughConfigFile(t *testing.T) {
 	}
 	{
 		c := settingsControlByID(t, model, settingsIDSelectedCycleSizes)
-		assert.Truef(t, slices.Equal(c.Values, []string{"2", "8"}), "cycle sizes = %+v", c)
+		assert.Equalf(t, []string{"2", "8"}, c.Values, "cycle sizes = %+v", c)
 	}
 	{
 		c := settingsControlByID(t, model, settingsIDCornerCycleExpansionAxis)

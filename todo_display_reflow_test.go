@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 
@@ -173,7 +172,7 @@ func TestTodoDisplayReflowRevertBeforeSettleStillReflows(t *testing.T) {
 	}
 	require.True(t, (d.reflow.lastChange) != (first), "the reverting change was not sampled")
 	require.True(t, d.reflow.layoutChanged, "layoutChanged is clear after a change that was seen")
-	require.True(t, slices.Equal(d.reflow.lastSample, d.reflow.lastLayout), "test expects the latest sample to match the original layout")
+	require.Equal(t, d.reflow.lastLayout, d.reflow.lastSample, "test expects the latest sample to match the original layout")
 	d.step(10)
 	if d.reflows() != 1 {
 		require.FailNowf(t, "test failure", "reflows = %d after a change that reverted; want 1", d.reflows())

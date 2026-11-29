@@ -104,7 +104,7 @@ func FuzzRecordedChord(f *testing.F) {
 		require.Falsef(t, len(fields) != 2 || err1 != nil || err2 != nil || carbonKeys[key] != uint32(code) || mods == nil, "%q parsed as %q %v", value, key, mods)
 		{
 			want, _ := rectangleModifiers(flags)
-			require.Truef(t, slices.Equal(mods, want), "%q: modifiers %v, want %v", value, mods, want)
+			require.Truef(t, slices.Equal(want, mods), "%q: modifiers %v, want %v", value, mods, want)
 		}
 		{
 			_, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: mods, Action: "maximize"}})

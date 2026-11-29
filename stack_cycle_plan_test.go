@@ -166,7 +166,7 @@ func TestStackMembersWithAndWithoutSizeTolerance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			{
 				got := stackMembers(anchor, frames, cascadeRange, tolerance, tt.size)
-				assert.Truef(t, slices.Equal(got, tt.want), "stackMembers = %v, want %v", got, tt.want)
+				assert.Equalf(t, tt.want, got, "stackMembers = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -325,7 +325,7 @@ func TestPlanStackCycleCyclesThreeCascadedWindows(t *testing.T) {
 		next, target, pids, ok := planStackCycle(true, order, focused, true, 11, 3, false, previous, false)
 		require.Truef(t, ok, "press %d: ok = false", press+1)
 		assert.Equalf(t, want, target.ID, "press %d: target = %d, want %d", press+1, target.ID, want)
-		assert.Truef(t, slices.Equal(pids, []int{10, 20}), "press %d: ringPIDs = %v, want [10 20]", press+1, pids)
+		assert.Equalf(t, []int{10, 20}, pids, "press %d: ringPIDs = %v, want [10 20]", press+1, pids)
 		order = stackTestRaise(order, target.ID)
 		focused = target.ID
 		previous = next

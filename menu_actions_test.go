@@ -312,7 +312,7 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 		have = append(have, name)
 	}
 	slices.Sort(have)
-	require.Truef(t, slices.Equal(used, have), "category rows %v; upstream categories used by the active list %v", have, used)
+	require.Equalf(t, have, used, "category rows %v; upstream categories used by the active list %v", have, used)
 }
 
 func TestWindowActionKeyEquivalents(t *testing.T) {

@@ -148,17 +148,20 @@ func TestUpstreamWindowActionSpotChecks(t *testing.T) {
 	for _, c := range cases {
 		{
 			got, ok := titleBarActionName(c.raw)
-			assert.Falsef(t, !ok || got != c.name, "raw %d = %q, %v; want %q", c.raw, got, ok, c.name)
+			assert.True(t, ok, "raw %d was not recognized", c.raw)
+			assert.Equal(t, c.name, got)
 		}
 		{
 			raw, ok := titleBarRawForAction(c.name)
-			assert.Falsef(t, !ok || raw != c.raw, "action %q = %d, %v; want %d", c.name, raw, ok, c.raw)
+			assert.Truef(t, ok, "action %q was not recognized", c.name)
+			assert.Equal(t, c.raw, raw)
 		}
 	}
 	for raw, name := range map[int]string{68: "left-todo", 69: "right-todo"} {
 		{
 			got, ok := titleBarActionName(raw)
-			assert.Falsef(t, !ok || got != name, "raw %d = %q, %v; want %q", raw, got, ok, name)
+			assert.Truef(t, ok, "raw %d was not recognized", raw)
+			assert.Equal(t, name, got)
 		}
 	}
 	{
@@ -399,7 +402,8 @@ func TestTitleBarDoubleClickMaximizesThenRestores(t *testing.T) {
 	f.click(t)
 	wantFrame(t, f.state, Rect{0, 0, 100, 100}, "first double click left")
 	history := f.session.states
-	require.Falsef(t, len(history) != 1 || history[0].lastAction != "maximize", "history not recorded: %+v", history)
+	require.Len(t, history, 1)
+	require.Equal(t, "maximize", history[0].lastAction)
 
 	f.backend.next = []string{"a"}
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: f.state, snapshot: f.state.frame})
@@ -426,8 +430,9 @@ func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
 	polls := 0
 	actions := 0
 	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() error { polls++; return nil })
-	require.Falsef(t, err == nil || err.Error() != "test end", "runListenerWithPoll error = %v; want the source's end", err)
-	assert.Falsef(t, polls != 2 || actions != 2, "polls = %d, actions = %d; want 2 each", polls, actions)
+	require.EqualError(t, err, "test end")
+	assert.Equal(t, 2, polls)
+	assert.Equal(t, 2, actions)
 }
 
 func decodeTitleBarSettings(t *testing.T, doc string) (SettingsSnapshot, error) {
@@ -438,9 +443,10 @@ func decodeTitleBarSettings(t *testing.T, doc string) (SettingsSnapshot, error) 
 func TestDoubleClickTitleBarDefaults(t *testing.T) {
 	s, err := decodeTitleBarSettings(t, `{"version":1}`)
 	require.NoError(t, err)
-	assert.Falsef(t, s.DoubleClickTitleBar != "" || !s.DoubleClickTitleBarRestore, "defaults: action %q, restore %v", s.DoubleClickTitleBar, s.DoubleClickTitleBarRestore)
+	assert.Empty(t, s.DoubleClickTitleBar)
+	assert.True(t, s.DoubleClickTitleBarRestore)
 	assert.Lenf(t, s.DoubleClickTitleBarIgnoredApps, 0, "title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
-	assert.Falsef(t, len(s.DoubleClickToolBarIgnoredApps) != 1 || s.DoubleClickToolBarIgnoredApps[0] != "epp.package.java", "toolbar ignored apps default = %v", s.DoubleClickToolBarIgnoredApps)
+	assert.Equal(t, []string{"epp.package.java"}, s.DoubleClickToolBarIgnoredApps)
 }
 
 func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
@@ -479,10 +485,11 @@ func TestDoubleClickTitleBarRejections(t *testing.T) {
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"version":1,"doubleClickTitleBar":"no-such-action"}`))
-		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "doubleClickTitleBar"), "unknown action error does not name the key: %v", err)
+		assert.ErrorContains(t, err, "doubleClickTitleBar")
 	}
 	ok, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore"}`)
-	assert.Falsef(t, err != nil || ok.DoubleClickTitleBar != "restore", "restore not accepted: %v", err)
+	assert.NoError(t, err)
+	assert.Equal(t, "restore", ok.DoubleClickTitleBar)
 	s := DefaultSettings()
 	s.DoubleClickTitleBar = "no-such-action"
 	{
@@ -499,8 +506,10 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 		"doubleClickToolBarIgnoredApps":{"string":"[]"}}}`
 	settings, notes, err := ImportRectangleConfig(strings.NewReader(doc))
 	require.NoError(t, err)
-	assert.Falsef(t, settings.DoubleClickTitleBar != "maximize" || settings.DoubleClickTitleBarRestore || len(settings.DoubleClickToolBarIgnoredApps) != 0, "imported %+v", settings)
-	assert.Falsef(t, len(settings.DoubleClickTitleBarIgnoredApps) != 1 || settings.DoubleClickTitleBarIgnoredApps[0] != "com.example.app", "imported ignored apps %v", settings.DoubleClickTitleBarIgnoredApps)
+	assert.Equal(t, "maximize", settings.DoubleClickTitleBar)
+	assert.False(t, settings.DoubleClickTitleBarRestore)
+	assert.Empty(t, settings.DoubleClickToolBarIgnoredApps)
+	assert.Equal(t, []string{"com.example.app"}, settings.DoubleClickTitleBarIgnoredApps)
 	assert.Truef(t, hasImportNote(notes, importNoteImported, "defaults.doubleClickTitleBar"), "no imported note for the title bar action: %+v", notes)
 
 	unmappable := strings.Replace(doc, `"int":3`, `"int":7`, 1)
@@ -510,7 +519,8 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 
 	restoreDoc := strings.Replace(doc, `"int":3`, `"int":20`, 1)
 	settings, _, err = ImportRectangleConfig(strings.NewReader(restoreDoc))
-	assert.Falsef(t, err != nil || settings.DoubleClickTitleBar != "restore", "restore value imported as %q (%v)", settings.DoubleClickTitleBar, err)
+	assert.NoError(t, err)
+	assert.Equal(t, "restore", settings.DoubleClickTitleBar)
 
 	source := DefaultSettings()
 	source.DoubleClickTitleBar = "left-half"
@@ -521,7 +531,9 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 	assert.Falsef(t, !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)), "left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
 	back, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoError(t, err)
-	assert.Falsef(t, back.DoubleClickTitleBar != "left-half" || back.DoubleClickTitleBarRestore || len(back.DoubleClickTitleBarIgnoredApps) != 1, "export round trip changed settings: %+v", back)
+	assert.Equal(t, "left-half", back.DoubleClickTitleBar)
+	assert.False(t, back.DoubleClickTitleBarRestore)
+	assert.Len(t, back.DoubleClickTitleBarIgnoredApps, 1)
 }
 
 func hasImportNote(notes []ImportNote, kind, key string) bool {

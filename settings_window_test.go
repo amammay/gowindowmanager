@@ -96,7 +96,7 @@ func TestSettingsWindowModelTabsFollowUpstream(t *testing.T) {
 	}
 	{
 		want := []string{"Shortcuts", "Snap Areas", "Behavior", "App Settings"}
-		require.Truef(t, slices.Equal(tabs, want), "tabs = %q; want %q", tabs, want)
+		require.Equalf(t, want, tabs, "tabs = %q; want %q", tabs, want)
 	}
 	require.Equalf(t, string(""), model.Notice, "notice with a config file = %q", model.Notice)
 	for _, c := range allSettingsControls(model) {
@@ -130,7 +130,7 @@ func TestSettingsWindowModelMapsValues(t *testing.T) {
 	}
 	{
 		want := []string{"none", "cycle-monitor", "resize", "across-monitor", "across-and-resize", "resize-and-cycle-quadrants", "switch-sides"}
-		assert.Truef(t, slices.Equal(values, want), "mode order = %q; want %q", values, want)
+		assert.Equalf(t, want, values, "mode order = %q; want %q", values, want)
 	}
 	{
 		c := settingsControlByID(t, model, settingsIDGapSize)
@@ -219,7 +219,7 @@ func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
 		}
 	}
 	want := []string{settingsIDWindowSnapping, settingsIDUnsnapRestore, settingsIDUnsnapRestoreFromSizeChange, settingsIDHapticFeedbackOnSnap, settingsIDAnimateFootprint, settingsIDFootprintBlur, settingsIDBlurAppearance, settingsIDSnapBeforeReachingEdges, settingsIDPreventMissionControlDragging}
-	require.Truef(t, slices.Equal(ids, want), "snap area controls = %q; want %q", ids, want)
+	require.Equalf(t, want, ids, "snap area controls = %q; want %q", ids, want)
 	// Defaults: the blur appearance is hidden until blur is on, the animation and
 	// the early snap are off, and Mission Control dragging is allowed.
 	if !settingsControlByID(t, model, settingsIDBlurAppearance).Hidden ||

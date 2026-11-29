@@ -225,7 +225,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	{
 		got := r.fileSettings(t).DisabledApps
-		require.Truef(t, slices.Equal(got, []string{"com.example.app"}), "disabledApps after ignore = %v", got)
+		require.Equalf(t, []string{"com.example.app"}, got, "disabledApps after ignore = %v", got)
 	}
 	if r.reloads != 1 || !slices.Equal(r.session.disabledApps, []string{"com.example.app"}) {
 		require.FailNowf(t, "test failure", "reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
@@ -395,7 +395,7 @@ func TestMenuBarUnknownTagIgnored(t *testing.T) {
 	}
 	{
 		after := r.fileSettings(t)
-		require.Truef(t, slices.Equal(after.DisabledApps, before.DisabledApps), "file changed: %v", after.DisabledApps)
+		require.Equalf(t, before.DisabledApps, after.DisabledApps, "file changed: %v", after.DisabledApps)
 	}
 }
 

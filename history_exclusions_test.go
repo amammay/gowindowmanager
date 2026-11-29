@@ -1,8 +1,6 @@
 package main
 
 import (
-	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -51,7 +49,7 @@ func TestDisabledAppsSkipBeforeListenerHistoryOrPlacement(t *testing.T) {
 	session.open, session.displays = backend.open, backend.displays
 	session.disabledApps = []string{"com.example.editor"}
 	err := session.Perform("left-half")
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.editor"), "expected exclusion error, got %v", err)
+	require.ErrorContains(t, err, "com.example.editor")
 	if len(session.states) != 0 || state.sameCalls != 0 || state.applyCalls != 0 || backend.displayCalls != 0 {
 		require.FailNowf(t, "test failure", "excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
 	}
@@ -68,7 +66,7 @@ func TestDisabledAppsMissingMetadataFailsClosedOnlyWhenConfigured(t *testing.T) 
 		require.NoErrorf(t, err, "empty exclusions require no metadata: %v", err)
 	}
 	err := checkApplicationAllowed(window, []string{"com.example.blocked"})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "bundle identifier is unavailable"), "expected fail-closed metadata error, got %v", err)
+	require.ErrorContains(t, err, "bundle identifier is unavailable")
 }
 
 func TestDisabledAppsAllowsNonmatchingBundleID(t *testing.T) {
@@ -95,7 +93,7 @@ func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.editor"), "expected exclusion error, got %v", err)
+	require.ErrorContains(t, err, "com.example.editor")
 	if displayCalls != 0 || state.applyCalls != 0 || state.closed != 1 {
 		require.FailNowf(t, "test failure", "excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
 	}
@@ -144,7 +142,8 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	newSettings.SubsequentExecutionMode = SubsequentAcrossMonitor
 	newSettings.DisabledApps = []string{"com.example.editor"}
 	session.UpdateSettings(newSettings)
-	require.Falsef(t, session.specifiedWidth != 2400 || session.subsequentExecutionMode != SubsequentAcrossMonitor, "settings not updated: %+v", session)
+	require.Equal(t, 2400.0, session.specifiedWidth)
+	require.Equal(t, SubsequentAcrossMonitor, session.subsequentExecutionMode)
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
 		require.FailNowf(t, "test failure", "exclusion policy not updated: %v", session.disabledApps)
 	}
@@ -154,7 +153,8 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 			require.NoErrorf(t, err, "%s callback after reload err=%v", action, err)
 		}
 	}
-	require.Falsef(t, !reflect.DeepEqual(routedActions, []string{"tile-active-app", "cascade-active-app"}) || len(routedPolicies) != 2, "batch callback routes=%v policies=%v", routedActions, routedPolicies)
+	require.Equal(t, []string{"tile-active-app", "cascade-active-app"}, routedActions)
+	require.Len(t, routedPolicies, 2)
 	for _, policy := range routedPolicies {
 		require.Equalf(t, []string{"com.example.editor"}, policy, "batch callback policy after reload=%v", policy)
 	}

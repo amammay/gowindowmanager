@@ -102,7 +102,7 @@ func TestCycleStackedWindowsForwardWalksRingAcrossPresses(t *testing.T) {
 	}
 	{
 		want := []stackWindowID{3, 2, 1, 3}
-		assert.Truef(t, slices.Equal(got, want), "forward raises = %v, want %v", got, want)
+		assert.Equalf(t, want, got, "forward raises = %v, want %v", got, want)
 	}
 	if native.listCalls != 4 {
 		assert.Failf(t, "test failure", "window list read %d times, want once per press", native.listCalls)

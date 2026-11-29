@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"testing"
 	"time"
 
@@ -48,7 +47,7 @@ func (r *trustRig) wantMenu(t *testing.T, unauthorized bool) {
 	}
 	{
 		got := r.native.menus[len(r.native.menus)-1]
-		require.Truef(t, slices.Equal(got, want), "unauthorized=%v: last menu is %+v", unauthorized, got)
+		require.Equalf(t, want, got, "unauthorized=%v: last menu is %+v", unauthorized, got)
 	}
 }
 

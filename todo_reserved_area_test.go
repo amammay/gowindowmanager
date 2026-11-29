@@ -218,11 +218,11 @@ func TestTodoReservedAreaStackCycleSkipsTodoWindow(t *testing.T) {
 	}
 	{
 		got := run(DefaultSettings())
-		require.Truef(t, slices.Equal(got, []stackWindowID{7}), "control cycle raised %v; want the Todo window 7 when todo is off", got)
+		require.Equalf(t, []stackWindowID{7}, got, "control cycle raised %v; want the Todo window 7 when todo is off", got)
 	}
 	{
 		got := run(todoTestSettings())
-		assert.Truef(t, slices.Equal(got, []stackWindowID{2}), "cycle with todo on raised %v; want 2 with the Todo window skipped", got)
+		assert.Equalf(t, []stackWindowID{2}, got, "cycle with todo on raised %v; want 2 with the Todo window skipped", got)
 	}
 }
 

@@ -47,7 +47,8 @@ func TestPlacementGlidesWhenAnimationIsOn(t *testing.T) {
 	require.True(t, r.animator.busy(), "animated placement did not start a motion")
 	{
 		got, ok := r.animator.LogicalFrame(last)
-		require.Falsef(t, !ok || !sameFrame(got, Rect{0, 0, 500, 800}), "logical frame = %+v (%v), want the left half", got, ok)
+		require.True(t, ok, "logical frame unavailable")
+		require.Truef(t, sameFrame(got, Rect{0, 0, 500, 800}), "logical frame = %+v, want the left half", got)
 	}
 	// History records the destination, not the origin, as the window's frame.
 	if len(s.states) != 1 || !sameFrame(s.states[0].lastFrame, Rect{0, 0, 500, 800}) {
@@ -104,7 +105,8 @@ func TestClickSourcesRestorePendingAnimation(t *testing.T) {
 			click()
 			{
 				got, ok := r.animator.LogicalFrame(r.window(7))
-				require.Falsef(t, !ok || !sameFrame(got, original), "repeat destination = %+v (%t), want original %+v", got, ok, original)
+				require.True(t, ok, "repeat destination unavailable")
+				require.Truef(t, sameFrame(got, original), "repeat destination = %+v, want original %+v", got, original)
 			}
 			r.settle(t)
 			if !sameFrame(r.ax.frame, original) {
@@ -206,7 +208,9 @@ func TestAnimatedPlacementUsesTheGappedTarget(t *testing.T) {
 	s.gapSize = 10
 	mustPerform(t, s, "left-half")
 	gapped := s.states[0].lastFrame
-	require.Falsef(t, gapped.X != 10 || gapped.Y != 10 || gapped.Width >= 500, "animated target %+v is not the gapped left half", gapped)
+	require.Equal(t, 10.0, gapped.X)
+	require.Equal(t, 10.0, gapped.Y)
+	require.Less(t, gapped.Width, 500.0, "animated target %+v is not the gapped left half", gapped)
 	{
 		got, _ := r.animator.LogicalFrame(last)
 		require.Truef(t, sameFrame(got, gapped), "animated to %+v, history recorded %+v", got, gapped)
@@ -283,7 +287,8 @@ func TestSecondActionRetargetsUsingTheLogicalFrame(t *testing.T) {
 	require.True(t, (r.animator.element) == (element), "the second action did not retarget the running motion")
 	{
 		got, ok := r.animator.LogicalFrame(last)
-		require.Falsef(t, !ok || !sameFrame(got, Rect{500, 0, 500, 800}), "retargeted destination = %+v (%v), want the right half", got, ok)
+		require.True(t, ok, "retargeted destination unavailable")
+		require.Truef(t, sameFrame(got, Rect{500, 0, 500, 800}), "retargeted destination = %+v, want the right half", got)
 	}
 	if len(s.states) != 1 {
 		require.FailNowf(t, "test failure", "states = %d, want one tracked window", len(s.states))

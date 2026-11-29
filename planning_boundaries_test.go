@@ -68,7 +68,8 @@ func TestDisplayLookupBoundaries(t *testing.T) {
 	for action, want := range map[string]string{"move-left": "move-right", "move-right": "move-left"} {
 		{
 			index, got := planAcrossMove(nil, 0, action, screenOrderingMinX)
-			assert.Falsef(t, index != 0 || got != want, "%s with no displays = %d, %s; want 0, %s", action, index, got, want)
+			assert.Zero(t, index, "%s with no displays", action)
+			assert.Equal(t, want, got)
 		}
 	}
 }
@@ -88,11 +89,15 @@ func TestCycleSizeBoundaries(t *testing.T) {
 		{-1, 0, .5}, {0, 1, .75}, {1, 0, .5}, {2, 0, .5},
 	} {
 		fraction, index, ok := nextCycleSize(fractions, tc.current)
-		assert.Falsef(t, !ok || index != tc.index || fraction != tc.fraction, "nextCycleSize(%d) = %v, %d, %v", tc.current, fraction, index, ok)
+		assert.Truef(t, ok, "nextCycleSize(%d) unavailable", tc.current)
+		assert.Equal(t, tc.index, index)
+		assert.Equal(t, tc.fraction, fraction)
 	}
 	{
 		fraction, index, ok := nextCycleSize(nil, 0)
-		assert.Falsef(t, ok || index != -1 || fraction != .5, "empty list = %v, %d, %v", fraction, index, ok)
+		assert.False(t, ok, "empty list returned a cycle size")
+		assert.Equal(t, -1, index)
+		assert.Equal(t, .5, fraction)
 	}
 }
 
@@ -126,7 +131,9 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 	bounds, window := Rect{0, 0, 100, 100}, Rect{0, 0, 50, 50}
 	{
 		got, err := PlanCascadeActiveAppFrames(Rect{}, nil, 30)
-		assert.Falsef(t, err != nil || len(got) != 0 || got == nil, "no windows = %v, %v; want an empty plan", got, err)
+		assert.NoError(t, err)
+		assert.NotNil(t, got, "no windows should return an empty plan")
+		assert.Empty(t, got)
 	}
 	for name, tc := range map[string]struct {
 		bounds, first Rect
@@ -149,7 +156,12 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 	frames, err := PlanCascadeActiveAppFrames(bounds, input, 30)
 	require.NoError(t, err)
 	for i, f := range frames {
-		require.Falsef(t, f.Width <= 0 || f.Height <= 0 || f.X < -1e-9 || f.Y < -1e-9 || f.maxX() > 100+1e-9 || f.maxY() > 100+1e-9, "frame %d = %+v leaves the bounds", i, f)
+		require.Greaterf(t, f.Width, 0.0, "frame %d = %+v", i, f)
+		require.Greaterf(t, f.Height, 0.0, "frame %d = %+v", i, f)
+		require.GreaterOrEqualf(t, f.X, -1e-9, "frame %d = %+v", i, f)
+		require.GreaterOrEqualf(t, f.Y, -1e-9, "frame %d = %+v", i, f)
+		require.LessOrEqualf(t, f.maxX(), 100+1e-9, "frame %d = %+v", i, f)
+		require.LessOrEqualf(t, f.maxY(), 100+1e-9, "frame %d = %+v", i, f)
 	}
 }
 
