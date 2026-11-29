@@ -123,6 +123,10 @@ PREFLIGHT_BLOCK=""
 REASON=""
 FOCUS_STATE=""
 LAST_OBS=""
+# OUTCOME_LOG is the log of a listener in JSON diagnostics mode while check_step should
+# wait for its records; STEPS_BLOCKED stops the remaining steps of a case.
+OUTCOME_LOG=""
+STEPS_BLOCKED=0
 OFFENDERS=""
 DOC_ID=""
 DOC_TITLE=""
@@ -174,6 +178,7 @@ begin_case() {
 	CASE_ID="$1"
 	CASE_TITLE="$2"
 	CASE_STATUS=PASS
+	STEPS_BLOCKED=0
 	section "$1" "$2"
 }
 
@@ -307,23 +312,97 @@ ensure_focus() {
 }
 
 # press_key TITLE KEYCODE: sends Control+Option+KEYCODE only while the test window is focused.
+# FOCUS_STATE ends in |sent when the key went out.
 press_key() {
 	local i
 	for i in 1 2 3; do
-		if ensure_focus "$1"; then
-			osascript -e "tell application \"System Events\" to key code $2 using {control down, option down}" >/dev/null && return 0
-		fi
+		# One script checks focus and sends the key, so focus has as little time as
+		# possible to move between the two.
+		FOCUS_STATE="$(osascript "$WORK/focus.applescript" "$1" "$2" 2>/dev/null)" || FOCUS_STATE="osascript failed"
+		[[ "$FOCUS_STATE" == "TextEdit|$1|sent" ]] && return 0
 		sleep 0.3
 	done
 	return 1
 }
 
-# check_step LABEL TITLE WINDOW KEYCODE EXPECTED: presses the shortcut and checks the frame.
+# outcome_count prints how many placement_outcome records OUTCOME_LOG holds.
+outcome_count() {
+	grep -c '"type":"placement_outcome"' "$OUTCOME_LOG" 2>/dev/null || true
+}
+
+# wait_outcome BEFORE: waits up to 5 s for a placement_outcome record after the first
+# BEFORE ones, and prints that record. Returns 1 when none arrives.
+wait_outcome() {
+	local i rec
+	for ((i = 0; i < 50; i++)); do
+		rec="$(grep '"type":"placement_outcome"' "$OUTCOME_LOG" 2>/dev/null | sed -n "$(($1 + 1))p" || true)"
+		if [[ -n "$rec" ]]; then
+			printf '%s' "$rec"
+			return 0
+		fi
+		sleep 0.1
+	done
+	return 1
+}
+
+# outcome_field RECORD NAME prints a string field of a placement_outcome record.
+outcome_field() {
+	printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
+}
+
+# frontmost_bundle prints the bundle identifier of the frontmost application.
+frontmost_bundle() {
+	osascript -e 'tell application "System Events" to get bundle identifier of first application process whose frontmost is true' 2>/dev/null || true
+}
+
+# check_outcome LABEL BEFORE: with OUTCOME_LOG set (a listener in JSON diagnostics
+# mode), waits for the listener's record of the action just sent and returns 0 when it
+# placed a TextEdit window. The listener places whichever window is focused when it
+# handles the action, so focus can move to another app after ensure_focus and the
+# action then lands there, leaving the test window one step behind. That step and the
+# rest of the case are BLOCKED, and the misplaced window is put back with a restore
+# URL (no synthetic input) while its app is still frontmost. No record at all is a FAIL.
+check_outcome() {
+	local rec app status front
+	[[ -n "$OUTCOME_LOG" ]] || return 0
+	if ! rec="$(wait_outcome "$2")"; then
+		mark FAIL "$1: the listener recorded no action within 5 s"
+		STEPS_BLOCKED=1
+		return 1
+	fi
+	app="$(outcome_field "$rec" app_bundle_id)"
+	[[ "$app" == com.apple.TextEdit ]] && return 0
+	status="$(outcome_field "$rec" status)"
+	mark BLOCKED "$1: focus moved before the listener acted, so it handled the action for ${app:-no app} (status $status)"
+	STEPS_BLOCKED=1
+	if [[ -n "$app" && ("$status" == applied || "$status" == constrained) ]]; then
+		front="$(frontmost_bundle)"
+		if [[ "$front" == "$app" ]] &&
+			"$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=restore" >/dev/null 2>&1 &&
+			rec="$(wait_outcome "$(($2 + 1))")"; then
+			detail "  restored the $app window: $(outcome_field "$rec" status) for $(outcome_field "$rec" app_bundle_id)"
+		else
+			detail "  could not restore the $app window (frontmost is now ${front:-unknown}); check it by hand"
+		fi
+	fi
+	return 1
+}
+
+# check_step LABEL TITLE WINDOW KEYCODE EXPECTED: presses the shortcut and checks the
+# frame, after check_outcome when OUTCOME_LOG is set.
 check_step() {
-	if ! press_key "$2" "$4"; then
-		mark BLOCKED "$1: key not sent, focus was $FOCUS_STATE"
+	local before=0
+	if ((STEPS_BLOCKED)); then
+		mark BLOCKED "$1: not run after an earlier step failed or was blocked"
 		return 0
 	fi
+	[[ -n "$OUTCOME_LOG" ]] && before="$(outcome_count)"
+	if ! press_key "$2" "$4"; then
+		mark BLOCKED "$1: key not sent, focus was $FOCUS_STATE"
+		STEPS_BLOCKED=1
+		return 0
+	fi
+	check_outcome "$1" "$before" || return 0
 	check_frame "$1" "$3" "$5"
 }
 
@@ -516,7 +595,9 @@ main_listener_group() {
   ]
 }
 JSON
-	if ! start_listener "$cfg" "$log" --menu-bar; then
+	# JSON diagnostics give one placement_outcome record per action, which check_outcome
+	# waits for (see there).
+	if ! GOWINDOWMANAGER_DIAGNOSTICS=json start_listener "$cfg" "$log" --menu-bar; then
 		for id in 2 3 6; do
 			begin_case "$id" "listener case (main config)"
 			mark BLOCKED "listener did not start: $(tr '\n' ' ' <"$log")"
@@ -525,9 +606,11 @@ JSON
 		return 0
 	fi
 	detail "listener pid $LISTENER_PID, config (temporary): $cfg, HOME $SMOKE_HOME"
+	OUTCOME_LOG="$log"
 	case_repeat_left
 	case_restore
 	case_url
+	OUTCOME_LOG=""
 	stop_pid "$LISTENER_PID"
 	detail "listener log after shutdown:"
 	sed 's/^/    /' "$log" >>"$REPORT" || true
@@ -569,23 +652,31 @@ case_restore() {
 
 # Case 6: GetURL Apple events sent to the listener pid, not through LaunchServices.
 case_url() {
-	local output
+	local output action expected before
 	begin_case 6 "URL delivery: gowindowmanager://execute-action to the listener pid, then restore"
 	if ! start_test_window; then
 		mark BLOCKED "$REASON"
 	else
-		if output="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=left-half" 2>&1)"; then
-			detail "sent GetURL execute-action?name=left-half to pid $LISTENER_PID"
-			check_frame "URL left-half" "$DOC_WIN" "$(geom left:0.5)"
-		else
-			mark FAIL "GetURL send failed for left-half: ${output:-no error details}"
-		fi
-		if output="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=restore" 2>&1)"; then
-			detail "sent GetURL execute-action?name=restore to pid $LISTENER_PID"
-			check_frame "URL restore" "$DOC_WIN" "$START_FRAME"
-		else
-			mark FAIL "GetURL send failed for restore: ${output:-no error details}"
-		fi
+		for action in left-half restore; do
+			if [[ "$action" == left-half ]]; then expected="$(geom left:0.5)"; else expected="$START_FRAME"; fi
+			if ((STEPS_BLOCKED)); then
+				mark BLOCKED "URL $action: not run after an earlier step failed or was blocked"
+				continue
+			fi
+			# The URL acts on the focused window, so focus is checked right before it.
+			if ! ensure_focus "$DOC_TITLE"; then
+				mark BLOCKED "URL $action: not sent, focus was $FOCUS_STATE"
+				STEPS_BLOCKED=1
+				continue
+			fi
+			before="$(outcome_count)"
+			if output="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=$action" 2>&1)"; then
+				detail "sent GetURL execute-action?name=$action to pid $LISTENER_PID"
+				check_outcome "URL $action" "$before" && check_frame "URL $action" "$DOC_WIN" "$expected"
+			else
+				mark FAIL "GetURL send failed for $action: ${output:-no error details}"
+			fi
+		done
 	fi
 	close_test_window
 	end_case
@@ -1945,7 +2036,13 @@ on run argv
 			end try
 		end tell
 	end tell
-	return frontApp & "|" & focusedName
+	set state to frontApp & "|" & focusedName
+	-- With a key code, the shortcut is sent only when the test window has focus.
+	if (count of argv) > 1 and state is ("TextEdit|" & wanted) then
+		tell application "System Events" to key code ((item 2 of argv) as integer) using {control down, option down}
+		set state to state & "|sent"
+	end if
+	return state
 end run
 APPLESCRIPT_EOF
 	cat >"$WORK/set_frame.applescript" <<'APPLESCRIPT_EOF'
