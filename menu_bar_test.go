@@ -530,7 +530,7 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 		t.Fatalf("Sync sent %d menus; want 1", len(r.native.menus))
 	}
 	menu := r.native.menus[0]
-	if got := menu[len(menu)-1]; got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit rectanglego" {
+	if got := menu[len(menu)-1]; got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit gowindowmanager" {
 		t.Fatalf("the menu does not end with Quit: %+v", got)
 	}
 	// As upstream: window actions, a separator, the Todo items and their separator,

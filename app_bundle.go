@@ -11,13 +11,13 @@ import (
 
 // bundleExecutableDir is the path fragment of the directory that holds the
 // executable inside an app bundle. A binary whose path contains it was launched
-// from RectangleGo.app, as scripts/build_app.sh assembles it.
+// from GoWindowManager.app, as scripts/build_app.sh assembles it.
 const bundleExecutableDir = ".app/Contents/MacOS/"
 
 // bundleConfigRelativePath is the settings file that a launch from the bundle with
 // no arguments reads when it exists, relative to the home directory. The file is
 // never created by the program.
-var bundleConfigRelativePath = filepath.Join("Library", "Application Support", "RectangleGo", "config.json")
+var bundleConfigRelativePath = filepath.Join("Library", "Application Support", "GoWindowManager", "config.json")
 
 // bundleLaunchArgs returns the arguments to run for args. Only a launch from the
 // app bundle with no arguments (a double click in Finder) changes: it runs

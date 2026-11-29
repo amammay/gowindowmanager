@@ -3,7 +3,7 @@ package main
 import "fmt"
 
 // launchAtLoginBackend is the mechanism behind Launch at Login. Two exist. The
-// app bundle (RectangleGo.app, scripts/build_app.sh) registers its main app with
+// app bundle (GoWindowManager.app, scripts/build_app.sh) registers its main app with
 // SMAppService.mainApp, as upstream's LaunchOnLogin does. Any other binary keeps
 // the per-user LaunchAgent in login_item.go, which the bundle does not need.
 type launchAtLoginBackend interface {

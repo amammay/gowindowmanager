@@ -18,10 +18,10 @@ import (
 // removed afterwards. With relaunchOpensMenu off, the settings window opens. No input
 // is posted to the system, no other application's window is touched, and no login
 // item is read or changed (the controller has none). The status item shows in the menu
-// bar for a few seconds, so the check runs only with RECTANGLEGO_NATIVE_RELAUNCH=1.
+// bar for a few seconds, so the check runs only with GOWINDOWMANAGER_NATIVE_RELAUNCH=1.
 func TestNativeRelaunch(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_RELAUNCH") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_RELAUNCH=1 to open this process's status menu and settings window")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_RELAUNCH") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_RELAUNCH=1 to open this process's status menu and settings window")
 	}
 	if len(relaunchCaseResults) == 0 {
 		t.Fatal("the relaunch cases did not run on the main thread")
@@ -42,7 +42,7 @@ var relaunchCaseResults []panelCaseResult
 
 // AppKit must run on the main thread, which TestMain owns, so the cases run there.
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_RELAUNCH") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_RELAUNCH") == "1" {
 		mainThreadChecks = append(mainThreadChecks, runNativeRelaunchCases)
 	}
 }
@@ -53,7 +53,7 @@ func init() {
 const relaunchLevelPopMenu = 101
 
 func runNativeRelaunchCases() {
-	dir, err := os.MkdirTemp("", "rectanglego-relaunch")
+	dir, err := os.MkdirTemp("", "gowindowmanager-relaunch")
 	if err != nil {
 		r := &recorder{}
 		r.Errorf("temp dir: %v", err)

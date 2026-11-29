@@ -11,13 +11,13 @@ import (
 // openURLCommand runs the action named by a Rectangle-style action URL.
 const openURLCommand = "open-url"
 
-// urlSchemeRectangle is upstream Rectangle's URL scheme. urlSchemeRectangleGo is
+// urlSchemeRectangle is upstream Rectangle's URL scheme. urlSchemeGoWindowManager is
 // this project's own scheme, registered beside it in the app bundle so that the
 // URLs work even when real Rectangle is also installed and macOS routes
 // rectangle:// to it. Both schemes have identical semantics.
 const (
-	urlSchemeRectangle   = "rectangle"
-	urlSchemeRectangleGo = "rectanglego"
+	urlSchemeRectangle       = "rectangle"
+	urlSchemeGoWindowManager = "gowindowmanager"
 )
 
 // maxActionURLBytes bounds the input length before any parsing happens.
@@ -50,7 +50,7 @@ type urlRequest struct {
 // action is empty.
 //
 // "restore" is accepted as a name even though it is not in the catalogue, so
-// that the URL reports the same error as `rectanglego restore` does.
+// that the URL reports the same error as `gowindowmanager restore` does.
 func ParseActionURL(raw string) (action string, err error) {
 	req, err := ParseURL(raw)
 	if err != nil {
@@ -62,7 +62,7 @@ func ParseActionURL(raw string) (action string, err error) {
 	return req.Action, nil
 }
 
-// ParseURL validates a rectangle:// or rectanglego:// URL (the scheme is
+// ParseURL validates a rectangle:// or gowindowmanager:// URL (the scheme is
 // case-insensitive, and both schemes behave identically) of either supported host:
 // execute-action?name=<action> or execute-task?name=<ignore-app|unignore-app>.
 // Task URLs take an optional app-bundle-id parameter; when it is present it
@@ -82,8 +82,8 @@ func ParseURL(raw string) (urlRequest, error) {
 	if err != nil {
 		return urlRequest{}, fmt.Errorf("invalid action URL: %w", err)
 	}
-	if !strings.EqualFold(u.Scheme, urlSchemeRectangle) && !strings.EqualFold(u.Scheme, urlSchemeRectangleGo) {
-		return urlRequest{}, fmt.Errorf("action URL scheme must be %s or %s, got %q", urlSchemeRectangle, urlSchemeRectangleGo, u.Scheme)
+	if !strings.EqualFold(u.Scheme, urlSchemeRectangle) && !strings.EqualFold(u.Scheme, urlSchemeGoWindowManager) {
+		return urlRequest{}, fmt.Errorf("action URL scheme must be %s or %s, got %q", urlSchemeRectangle, urlSchemeGoWindowManager, u.Scheme)
 	}
 	if u.User != nil {
 		return urlRequest{}, errors.New("action URL must not contain user information")

@@ -51,7 +51,7 @@ func runWelcomeNative() welcomeChoice {
 }
 
 // welcomeProbe is the welcome window's AppKit and window server state, recorded inside
-// its modal loop. It is a test hook for the opt-in RECTANGLEGO_NATIVE_WELCOME check.
+// its modal loop. It is a test hook for the opt-in GOWINDOWMANAGER_NATIVE_WELCOME check.
 type welcomeProbe struct {
 	Modal, Key, AppActive, Titled, Closable, TitleHidden, TransparentTitlebar   bool
 	Listed, Onscreen, RecommendedHasImage, RecommendedDefault, SpectacleDefault bool

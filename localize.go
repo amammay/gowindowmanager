@@ -188,7 +188,7 @@ func urlTaskAlertText(action, bundleID string) (title, message, allow, cancel st
 // comma-separated list in preference order (for example "de,en"). The command line
 // does not accept Cocoa's -AppleLanguages argument, so this is the way to start a
 // listener in another language, for live checks.
-const languageEnvironmentVariable = "RECTANGLEGO_LANGUAGES"
+const languageEnvironmentVariable = "GOWINDOWMANAGER_LANGUAGES"
 
 // desktopLanguages returns the preferred languages of the listener: the override when
 // set, otherwise the system's list.

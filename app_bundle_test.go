@@ -12,10 +12,10 @@ import (
 )
 
 func TestBundleLaunchArgs(t *testing.T) {
-	bundleExe := "/Applications/RectangleGo.app/Contents/MacOS/rectanglego"
-	plainExe := "/usr/local/bin/rectanglego"
+	bundleExe := "/Applications/GoWindowManager.app/Contents/MacOS/gowindowmanager"
+	plainExe := "/usr/local/bin/gowindowmanager"
 	home := t.TempDir()
-	configPath := filepath.Join(home, "Library", "Application Support", "RectangleGo", "config.json")
+	configPath := filepath.Join(home, "Library", "Application Support", "GoWindowManager", "config.json")
 	homeFn := func() (string, error) { return home, nil }
 
 	// Without the settings file the bundle launch uses the defaults and creates nothing.
@@ -56,7 +56,7 @@ func TestBundleLaunchArgs(t *testing.T) {
 }
 
 func TestBundleLaunchArgsReportsFailures(t *testing.T) {
-	bundleExe := "/Applications/RectangleGo.app/Contents/MacOS/rectanglego"
+	bundleExe := "/Applications/GoWindowManager.app/Contents/MacOS/gowindowmanager"
 	if _, err := bundleLaunchArgs(nil, bundleExe, func() (string, error) { return "", errors.New("no home") }); err == nil {
 		t.Fatal("home lookup failure was accepted")
 	}
@@ -70,10 +70,10 @@ func TestBundleLaunchArgsReportsFailures(t *testing.T) {
 
 func TestIsAppBundleExecutable(t *testing.T) {
 	for path, want := range map[string]bool{
-		"/Applications/RectangleGo.app/Contents/MacOS/rectanglego":  true,
-		"/Users/me/dist/RectangleGo.app/Contents/MacOS/rectanglego": true,
-		"/usr/local/bin/rectanglego":                                false,
-		"/Applications/RectangleGo.app/Contents/Resources/x":        false,
+		"/Applications/GoWindowManager.app/Contents/MacOS/gowindowmanager":  true,
+		"/Users/me/dist/GoWindowManager.app/Contents/MacOS/gowindowmanager": true,
+		"/usr/local/bin/gowindowmanager":                                    false,
+		"/Applications/GoWindowManager.app/Contents/Resources/x":            false,
 		"": false,
 	} {
 		if got := isAppBundleExecutable(path); got != want {

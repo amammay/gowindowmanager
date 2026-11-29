@@ -22,10 +22,10 @@ import (
 // footprintPresentationFor, so no system setting changes. No other application's
 // window is touched and no input is synthesized; the frontmost process is read before
 // and after each case, and a change fails the case. The panels are visible for a few
-// seconds, so the check runs only with RECTANGLEGO_NATIVE_PANELS=1.
+// seconds, so the check runs only with GOWINDOWMANAGER_NATIVE_PANELS=1.
 func TestNativePanels(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_PANELS") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_PANELS=1 to show the footprint, size notice and stack badge panels")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_PANELS") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_PANELS=1 to show the footprint, size notice and stack badge panels")
 	}
 	if len(panelCaseResults) == 0 {
 		t.Fatal("the panel cases did not run on the main thread")
@@ -51,7 +51,7 @@ var panelCaseResults []panelCaseResult
 
 // AppKit must run on the main thread, which TestMain owns, so the cases run there.
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_PANELS") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_PANELS") == "1" {
 		mainThreadChecks = append(mainThreadChecks, runNativePanelCases)
 	}
 }

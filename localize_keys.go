@@ -6,7 +6,7 @@ package main
 // displays and categories are not listed here: scripts/gen_localizations.py reads
 // them from menu_actions.go. The generator reads this list from its literals, so keep
 // one string per line. The last group has no upstream catalog entry, so the generator
-// reports each and it stays English until upstream adds one. The rectanglego name is
+// reports each and it stays English until upstream adds one. The gowindowmanager name is
 // not listed: it is not a UI string.
 var localizationKeys = []string{
 	"Ignore frontmost.app",

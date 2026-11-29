@@ -364,7 +364,7 @@ void rg_footprint_close(void);
 // rg_footprint_accessibility reads the reduce-motion and reduce-transparency flags
 // of the display, as NSWorkspace reports them.
 void rg_footprint_accessibility(bool *reduceMotion, bool *reduceTransparency);
-// Panel probes, test hooks for the opt-in RECTANGLEGO_NATIVE_PANELS check: rg_panel_probe
+// Panel probes, test hooks for the opt-in GOWINDOWMANAGER_NATIVE_PANELS check: rg_panel_probe
 // reads the AppKit state of one of this process's panels (RG_PANEL_*), returning 0 when it
 // has not been created; rg_own_windows lists this process's on-screen windows from
 // CGWindowListCopyWindowInfo, writing up to capacity and returning the count; rg_test_spin
@@ -492,7 +492,7 @@ int rg_status_test_probe(RGStatusMenuProbe *out);
 // or to its first submenu, as the menu's opening does, with the focused window and the
 // frontmost application given instead of read through Accessibility, and then clears
 // the action items as the menu's closing does. Nothing is shown. It is a test hook for
-// the opt-in RECTANGLEGO_NATIVE_SOAK check and returns the number of items applied.
+// the opt-in GOWINDOWMANAGER_NATIVE_SOAK check and returns the number of items applied.
 int rg_status_test_present(bool root, bool focused, uint32_t focusedWindowID, const char *bundleID, bool bundleIDAvailable, const char *appName);
 int rg_status_take_removed(void);
 

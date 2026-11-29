@@ -24,14 +24,14 @@ import (
 // process, and the panels are non-activating; the frontmost process is read before
 // and after every path, and a change fails the path. Nothing is written to another
 // process and no input is synthesized. The windows flash on screen while the soak
-// runs, so it runs only with RECTANGLEGO_NATIVE_SOAK=1. RECTANGLEGO_NATIVE_SOAK_ITERATIONS
+// runs, so it runs only with GOWINDOWMANAGER_NATIVE_SOAK=1. GOWINDOWMANAGER_NATIVE_SOAK_ITERATIONS
 // sets the iterations of each path in each round (300 by default),
-// RECTANGLEGO_NATIVE_SOAK_PATHS a comma-separated subset of the paths, and
-// RECTANGLEGO_NATIVE_SOAK_HOLD a duration to wait at the end for heap or vmmap. The procedure for
+// GOWINDOWMANAGER_NATIVE_SOAK_PATHS a comma-separated subset of the paths, and
+// GOWINDOWMANAGER_NATIVE_SOAK_HOLD a duration to wait at the end for heap or vmmap. The procedure for
 // running it under leaks is in docs/native-validation.md.
 func TestNativeSoak(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_SOAK") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_SOAK=1 to repeat the native paths")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_SOAK=1 to repeat the native paths")
 	}
 	if len(soakResults) == 0 {
 		t.Fatal("the soak did not run on the main thread")
@@ -52,7 +52,7 @@ var soakResults []panelCaseResult
 
 // AppKit must run on the main thread, which TestMain owns, so the soak runs there.
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_SOAK") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK") == "1" {
 		mainThreadChecks = append(mainThreadChecks, runNativeSoak)
 	}
 }
@@ -71,7 +71,7 @@ type soakPath struct {
 
 func runNativeSoak() {
 	iterations := 300
-	if v, err := strconv.Atoi(os.Getenv("RECTANGLEGO_NATIVE_SOAK_ITERATIONS")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK_ITERATIONS")); err == nil && v > 0 {
 		iterations = v
 	}
 	setup := &recorder{}
@@ -103,7 +103,7 @@ func runNativeSoak() {
 		{"WindowList", soakWindowList},
 		{"OwnAccessibility", soakOwnAccessibility},
 	}
-	if only := os.Getenv("RECTANGLEGO_NATIVE_SOAK_PATHS"); only != "" {
+	if only := os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK_PATHS"); only != "" {
 		names := strings.Split(only, ",")
 		paths = slices.DeleteFunc(paths, func(p soakPath) bool { return !slices.Contains(names, p.name) })
 	}
@@ -156,7 +156,7 @@ func runNativeSoak() {
 	darwinFootprint{}.Close()
 	darwinSettingsWindow{}.Close()
 	soakSettle()
-	if hold, err := time.ParseDuration(os.Getenv("RECTANGLEGO_NATIVE_SOAK_HOLD")); err == nil {
+	if hold, err := time.ParseDuration(os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK_HOLD")); err == nil {
 		setup.Logf("holding %v for heap or vmmap (pid %d)", hold, os.Getpid())
 		fmt.Fprintf(os.Stderr, "soak: holding %v, pid %d\n", hold, os.Getpid())
 		spinMainRunLoop(hold)

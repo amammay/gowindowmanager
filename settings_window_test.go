@@ -140,7 +140,7 @@ func TestSettingsWindowModelMapsValues(t *testing.T) {
 		t.Errorf("launchOnLogin = %+v", c)
 	}
 	hide := settingsControlByID(t, model, settingsIDHideMenubarIcon)
-	if !hide.On || !strings.Contains(hide.Note, "rectanglego") {
+	if !hide.On || !strings.Contains(hide.Note, "gowindowmanager") {
 		t.Errorf("hideMenubarIcon = %+v", hide)
 	}
 	preset := settingsControlByID(t, model, settingsIDShortcutPreset)

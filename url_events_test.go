@@ -82,11 +82,11 @@ func taskEvent(rawURL string, self bool, frontmost string, hasFrontmost bool) ur
 
 func TestParseURLBothSchemesIdentical(t *testing.T) {
 	pairs := []struct{ a, b string }{
-		{"rectangle://execute-action?name=left-half", "rectanglego://execute-action?name=left-half"},
-		{"RECTANGLE://EXECUTE-ACTION?name=max", "RECTANGLEGO://EXECUTE-ACTION?name=max"},
-		{"rectangle://execute-action?name=display-1", "rectanglego://execute-action?name=display-1"},
-		{"rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "rectanglego://execute-task?name=ignore-app&app-bundle-id=com.example.App"},
-		{"rectangle://execute-task?name=unignore-app", "rectanglego://execute-task?name=unignore-app"},
+		{"rectangle://execute-action?name=left-half", "gowindowmanager://execute-action?name=left-half"},
+		{"RECTANGLE://EXECUTE-ACTION?name=max", "GOWINDOWMANAGER://EXECUTE-ACTION?name=max"},
+		{"rectangle://execute-action?name=display-1", "gowindowmanager://execute-action?name=display-1"},
+		{"rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", "gowindowmanager://execute-task?name=ignore-app&app-bundle-id=com.example.App"},
+		{"rectangle://execute-task?name=unignore-app", "gowindowmanager://execute-task?name=unignore-app"},
 	}
 	for _, p := range pairs {
 		a, errA := ParseURL(p.a)
@@ -95,18 +95,18 @@ func TestParseURLBothSchemesIdentical(t *testing.T) {
 			t.Fatalf("%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
 		}
 	}
-	got, err := ParseActionURL("rectanglego://execute-action?name=max")
+	got, err := ParseActionURL("gowindowmanager://execute-action?name=max")
 	if err != nil || got != "maximize" {
-		t.Fatalf("ParseActionURL rectanglego: %q, %v", got, err)
+		t.Fatalf("ParseActionURL gowindowmanager: %q, %v", got, err)
 	}
 }
 
 func TestParseURLRejectsOtherSchemesNamedLikeOurs(t *testing.T) {
 	for _, raw := range []string{
-		"rectanglegox://execute-action?name=left-half",
-		"rectangle-go://execute-action?name=left-half",
+		"gowindowmanagerx://execute-action?name=left-half",
+		"gowindow-manager://execute-action?name=left-half",
 		"rectangleg://execute-action?name=left-half",
-		"https://rectanglego?name=left-half",
+		"https://gowindowmanager?name=left-half",
 	} {
 		if _, err := ParseURL(raw); err == nil || !strings.Contains(err.Error(), "scheme") {
 			t.Fatalf("ParseURL(%q) = %v; want a scheme error", raw, err)
@@ -118,7 +118,7 @@ func TestURLControllerActionRunsThroughSession(t *testing.T) {
 	h := newURLHarness(t, "")
 	h.source.queue = []urlEvent{
 		{URL: "rectangle://execute-action?name=max"},
-		{URL: "rectanglego://execute-action?name=left-half"},
+		{URL: "gowindowmanager://execute-action?name=left-half"},
 	}
 	noErr(t, h.ctrl.Poll())
 	if want := []string{"maximize", "left-half"}; !reflect.DeepEqual(h.session.performed, want) {
@@ -191,7 +191,7 @@ func TestURLControllerTaskAcceptedWritesAndReloads(t *testing.T) {
 	path := writeOpenURLSettings(t, []string{"com.example.one"})
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = true
-	h.source.queue = []urlEvent{taskEvent("rectanglego://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
+	h.source.queue = []urlEvent{taskEvent("gowindowmanager://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if h.writes != 1 || h.reloads != 1 {
 		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
@@ -216,7 +216,7 @@ func TestURLControllerSelfTriggeredTaskSkipsConfirmation(t *testing.T) {
 	path := writeOpenURLSettings(t, nil)
 	h := newURLHarness(t, path)
 	h.source.confirmAnswer = false
-	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "io.github.amammay.rectanglego", true)}
+	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "io.github.amammay.gowindowmanager", true)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 {
 		t.Fatalf("a task from this app must not be confirmed: %v", h.source.confirms)
@@ -354,7 +354,7 @@ func parsePlistTree(t *testing.T, doc string) *plistNode {
 	return root
 }
 
-func TestBundlePlistRegistersOnlyRectangleGoScheme(t *testing.T) {
+func TestBundlePlistRegistersOnlyGoWindowManagerScheme(t *testing.T) {
 	plist := bundleTemplatePlist(t)
 	// The template's shell variables are filled in by the build; they are not
 	// inside the URL types, so the XML parses as it is.
@@ -379,7 +379,7 @@ func TestBundlePlistRegistersOnlyRectangleGoScheme(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"rectanglego"}; !reflect.DeepEqual(schemes, want) {
+	if want := []string{"gowindowmanager"}; !reflect.DeepEqual(schemes, want) {
 		t.Fatalf("URL schemes = %v; want %v", schemes, want)
 	}
 }

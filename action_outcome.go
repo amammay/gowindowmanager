@@ -243,9 +243,9 @@ func filterDiagnostics(data []byte, f exportFilter) []byte {
 }
 
 // diagnosticRecordCap returns the retained record limit: the
-// RECTANGLEGO_DIAGNOSTICS_LIMIT value when it is a smaller positive number.
+// GOWINDOWMANAGER_DIAGNOSTICS_LIMIT value when it is a smaller positive number.
 func diagnosticRecordCap() int {
-	if n, err := strconv.Atoi(os.Getenv("RECTANGLEGO_DIAGNOSTICS_LIMIT")); err == nil && n > 0 && n < diagnosticRecordLimit {
+	if n, err := strconv.Atoi(os.Getenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT")); err == nil && n > 0 && n < diagnosticRecordLimit {
 		return n
 	}
 	return diagnosticRecordLimit

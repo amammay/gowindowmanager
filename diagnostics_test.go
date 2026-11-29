@@ -20,7 +20,7 @@ func TestDiagnosticReporterRedactsUnderlyingDetails(t *testing.T) {
 		var out bytes.Buffer
 		diagnosticReporter(&out, structured)(err)
 		if !structured {
-			if want := "rectanglego: " + err.Error() + "\n"; out.String() != want {
+			if want := "gowindowmanager: " + err.Error() + "\n"; out.String() != want {
 				t.Fatalf("human diagnostics = %q, want %q", out.String(), want)
 			}
 			continue

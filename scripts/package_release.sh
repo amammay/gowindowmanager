@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the distributable RectangleGo artifacts into dist/:
-#   RectangleGo-<version>.zip, RectangleGo-<version>.dmg, SHA256SUMS
+# Build the distributable GoWindowManager artifacts into dist/:
+#   GoWindowManager-<version>.zip, GoWindowManager-<version>.dmg, SHA256SUMS
 #
 #   scripts/package_release.sh --upstream /path/to/Rectangle [--version X.Y.Z]
 #                              [--release] [--out DIR] [--skip-checks]
@@ -12,13 +12,13 @@
 # --version, $RG_VERSION, the tag exactly on HEAD, else `git describe` (a
 # snapshot such as 1.2.0-3-gabc1234). --release refuses anything but a vX.Y.Z tag
 # on HEAD with a clean tree. The version is injected into the binary
-# (`rectanglego version`) and Info.plist by build_app.sh.
+# (`gowindowmanager version`) and Info.plist by build_app.sh.
 #
 # Signing (all optional; nothing is ever stored or invented):
 #   RG_SIGN_IDENTITY   Developer ID Application identity, e.g.
 #                      "Developer ID Application: Name (TEAMID)". Signs with the
 #                      hardened runtime, a secure timestamp and
-#                      packaging/RectangleGo.entitlements. Unset: ad-hoc signature.
+#                      packaging/GoWindowManager.entitlements. Unset: ad-hoc signature.
 #   RG_NOTARY_PROFILE  notarytool keychain profile (xcrun notarytool
 #                      store-credentials). Needs RG_SIGN_IDENTITY. Submits with
 #                      --wait and staples. Unset: notarization is skipped.
@@ -55,7 +55,7 @@ done
 script_dir=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$script_dir/.." && pwd)
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
-entitlements="$root/packaging/RectangleGo.entitlements"
+entitlements="$root/packaging/GoWindowManager.entitlements"
 [ -f "$entitlements" ] || die "missing $entitlements"
 
 sign_id="${RG_SIGN_IDENTITY:-}"
@@ -96,16 +96,16 @@ else
 fi
 
 # --- build -------------------------------------------------------------------
-work=$(mktemp -d "${TMPDIR:-/tmp}/rectanglego-package.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/gowindowmanager-package.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 mkdir -p "$out"
-rm -f "$out/RectangleGo-$version.zip" "$out/RectangleGo-$version.dmg" "$out/SHA256SUMS"
+rm -f "$out/GoWindowManager-$version.zip" "$out/GoWindowManager-$version.dmg" "$out/SHA256SUMS"
 
 step "build universal app bundle"
 "$root/scripts/build_app.sh" --version "$version" --arch universal --adhoc-sign --out "$work/build" ||
 	die "build_app.sh failed"
-app="$work/build/RectangleGo.app"
-archs=$(lipo -archs "$app/Contents/MacOS/rectanglego")
+app="$work/build/GoWindowManager.app"
+archs=$(lipo -archs "$app/Contents/MacOS/gowindowmanager")
 echo "architectures: $archs"
 case " $archs " in *" arm64 "*) ;; *) die "binary lacks arm64: $archs" ;; esac
 case " $archs " in *" x86_64 "*) ;; *) die "binary lacks x86_64: $archs" ;; esac
@@ -145,18 +145,18 @@ if [ -n "$notary" ]; then
 fi
 
 # --- zip ---------------------------------------------------------------------
-zip="$out/RectangleGo-$version.zip"
+zip="$out/GoWindowManager-$version.zip"
 step "zip -> $zip"
 ditto -c -k --keepParent --sequesterRsrc "$app" "$zip" || die "ditto failed"
 
 # --- dmg ---------------------------------------------------------------------
-dmg="$out/RectangleGo-$version.dmg"
+dmg="$out/GoWindowManager-$version.dmg"
 step "dmg -> $dmg"
 stage="$work/dmg"
 mkdir -p "$stage"
-ditto "$app" "$stage/RectangleGo.app"
+ditto "$app" "$stage/GoWindowManager.app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname "RectangleGo $version" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" ||
+hdiutil create -quiet -volname "GoWindowManager $version" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" ||
 	die "hdiutil create failed"
 if [ -n "$sign_id" ]; then
 	codesign --force --timestamp --sign "$sign_id" "$dmg" || die "signing the dmg failed"
@@ -170,7 +170,7 @@ fi
 
 # --- checksums ---------------------------------------------------------------
 step "checksums"
-(cd "$out" && shasum -a 256 "RectangleGo-$version.zip" "RectangleGo-$version.dmg" >SHA256SUMS && cat SHA256SUMS)
+(cd "$out" && shasum -a 256 "GoWindowManager-$version.zip" "GoWindowManager-$version.dmg" >SHA256SUMS && cat SHA256SUMS)
 
 echo
 echo "done: $out"

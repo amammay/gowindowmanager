@@ -19,7 +19,7 @@ The script runs gofmt, vet, build and tests (with and without cgo), the action p
 Run it from a terminal that has Accessibility access, on the macOS build being released:
 
 ```sh
-RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh --out native-smoke-results
+GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh --out native-smoke-results
 ```
 
 The separate opt-in tests for the settings window recorders, the welcome window and the relaunch route are described in the same document. Details, safety rules and the case list are in [docs/native-validation.md](native-validation.md#opt-in-native-smoke-suite). A SKIP or BLOCKED case is not a pass. Add a row for the run to the **Recorded runs** table in [docs/native-validation.md](native-validation.md#recorded-runs), with the commit, macOS build, passed and skipped cases, and the results file name.
@@ -44,39 +44,39 @@ The release check builds the bundle in a temporary directory and deletes it. To 
 
 ```sh
 scripts/build_app.sh --arch universal --adhoc-sign --out dist/inspect
-app=dist/inspect/RectangleGo.app
+app=dist/inspect/GoWindowManager.app
 plutil -lint "$app/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$app"
 codesign -dv "$app"                                  # Signature=adhoc, flags include runtime
-lipo -info "$app/Contents/MacOS/rectanglego"         # x86_64 and arm64
+lipo -info "$app/Contents/MacOS/gowindowmanager"         # x86_64 and arm64
 find "$app" -type f
-"$app/Contents/MacOS/rectanglego" version
-"$app/Contents/MacOS/rectanglego" --help
+"$app/Contents/MacOS/gowindowmanager" version
+"$app/Contents/MacOS/gowindowmanager" --help
 ```
 
 The bundle holds five files: `Info.plist`, `_CodeSignature/CodeResources`, the binary, `Resources/LICENSE` and `Resources/THIRD_PARTY_NOTICES.md`. It has no `.lproj` directories or loose UI assets on purpose. Translations are compiled in from `localizations_gen.go` (regenerate it with `python3 scripts/gen_localizations.py <upstream>/Rectangle/Localizable.xcstrings` and expect no diff), the menu images are embedded with `go:embed`, and the settings window is built in code. An untagged build has plist version `0.0.0` and reports the commit hash. These commands run only the host's slice; running the other one needs a matching Mac, or Rosetta for `x86_64` on Apple silicon.
 
 ## Release packaging
 
-Version: the single source of truth is the git tag `vX.Y.Z` (no VERSION file to drift from the tag). `build_app.sh` injects it into the binary (`rectanglego version`) and `CFBundleShortVersionString`/`CFBundleVersion`. Untagged builds report `git describe` (for example `1.2.0-3-gabc1234`) and use its numeric part in the plist.
+Version: the single source of truth is the git tag `vX.Y.Z` (no VERSION file to drift from the tag). `build_app.sh` injects it into the binary (`gowindowmanager version`) and `CFBundleShortVersionString`/`CFBundleVersion`. Untagged builds report `git describe` (for example `1.2.0-3-gabc1234`) and use its numeric part in the plist.
 
 ```sh
 git tag v1.2.0                      # on a clean, checked-out release commit
 scripts/package_release.sh --upstream /tmp/rectangle-upstream --release
 ```
 
-This runs `release_check.sh`, builds the universal (arm64 + x86_64, `lipo`) app, signs it, and writes `dist/RectangleGo-<version>.zip` (`ditto`), `dist/RectangleGo-<version>.dmg` (`hdiutil`, with an `Applications` symlink) and `dist/SHA256SUMS`. Without `--release` any commit can be packaged as a snapshot. Every step fails the script with a message.
+This runs `release_check.sh`, builds the universal (arm64 + x86_64, `lipo`) app, signs it, and writes `dist/GoWindowManager-<version>.zip` (`ditto`), `dist/GoWindowManager-<version>.dmg` (`hdiutil`, with an `Applications` symlink) and `dist/SHA256SUMS`. Without `--release` any commit can be packaged as a snapshot. Every step fails the script with a message.
 
 **Developer ID signing and notarization.** Both are off until you set these; the script never stores or requests credentials:
 
 | Variable | Needs from you |
 | --- | --- |
-| `RG_SIGN_IDENTITY` | A *Developer ID Application* certificate (Apple Developer Program) installed in your keychain, for example `Developer ID Application: Name (TEAMID)`. Signs with the hardened runtime, a secure timestamp and `packaging/RectangleGo.entitlements`. |
+| `RG_SIGN_IDENTITY` | A *Developer ID Application* certificate (Apple Developer Program) installed in your keychain, for example `Developer ID Application: Name (TEAMID)`. Signs with the hardened runtime, a secure timestamp and `packaging/GoWindowManager.entitlements`. |
 | `RG_NOTARY_PROFILE` | A notarytool keychain profile, created once with `xcrun notarytool store-credentials <name> --apple-id ... --team-id ... --password <app-specific password>`. Requires `RG_SIGN_IDENTITY`. The app and the dmg are submitted with `--wait` and stapled. |
 | `RG_KEYCHAIN` | Optional keychain path (CI). |
 
 ```sh
-RG_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" RG_NOTARY_PROFILE=rectanglego \
+RG_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" RG_NOTARY_PROFILE=gowindowmanager \
   scripts/package_release.sh --upstream /tmp/rectangle-upstream --release
 ```
 
@@ -85,10 +85,10 @@ The entitlements file is empty on purpose: Accessibility is a TCC grant, `SMAppS
 **Verify** a signed and notarized result (mount the dmg read-only, or unzip the zip, and check the app):
 
 ```sh
-codesign --verify --deep --strict --verbose=2 RectangleGo.app
-codesign -dv --verbose=4 RectangleGo.app 2>&1 | grep -E 'Authority|flags|Timestamp'   # flags include runtime
-spctl -a -vv RectangleGo.app            # accepted, source=Notarized Developer ID
-xcrun stapler validate RectangleGo.app  # also run it on the .dmg
+codesign --verify --deep --strict --verbose=2 GoWindowManager.app
+codesign -dv --verbose=4 GoWindowManager.app 2>&1 | grep -E 'Authority|flags|Timestamp'   # flags include runtime
+spctl -a -vv GoWindowManager.app            # accepted, source=Notarized Developer ID
+xcrun stapler validate GoWindowManager.app  # also run it on the .dmg
 shasum -a 256 -c SHA256SUMS
 ```
 

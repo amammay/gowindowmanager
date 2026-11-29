@@ -76,7 +76,7 @@ void rgHotkeysResume(void) {
                                               GetApplicationEventTarget(), kEventHotKeyExclusive, &hotkeyRefs[i]);
         if (status != noErr) {
             hotkeyRefs[i] = NULL;
-            NSLog(@"rectanglego: could not register shortcut %d again after recording (OSStatus %d)", i + 1, (int)status);
+            NSLog(@"gowindowmanager: could not register shortcut %d again after recording (OSStatus %d)", i + 1, (int)status);
         }
     }
 }

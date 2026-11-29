@@ -21,7 +21,7 @@ func TestMain(m *testing.M) {
 	for _, run := range mainThreadChecks {
 		run()
 	}
-	dir, err := os.MkdirTemp("", "rectanglego-listen-lock")
+	dir, err := os.MkdirTemp("", "gowindowmanager-listen-lock")
 	if err != nil {
 		panic(err)
 	}
@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 
 func lockPathIn(t *testing.T) string {
 	t.Helper()
-	return filepath.Join(t.TempDir(), "rectanglego", listenLockFileName)
+	return filepath.Join(t.TempDir(), "gowindowmanager", listenLockFileName)
 }
 
 func TestListenLockSecondAcquireNamesHolderPID(t *testing.T) {
@@ -48,7 +48,7 @@ func TestListenLockSecondAcquireNamesHolderPID(t *testing.T) {
 		second.Release()
 		t.Fatal("second acquire succeeded while the first holds the lock")
 	}
-	want := "another rectanglego listener is already running (pid " + strconv.Itoa(os.Getpid()) + ")"
+	want := "another gowindowmanager listener is already running (pid " + strconv.Itoa(os.Getpid()) + ")"
 	if err.Error() != want {
 		t.Fatalf("error = %q, want %q", err, want)
 	}
@@ -109,7 +109,7 @@ func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {
 	// read a PID from the file.
 	noErr(t, os.WriteFile(path, []byte("not a pid\n"), 0o600))
 	_, err = acquireListenLock(path)
-	if err == nil || err.Error() != "another rectanglego listener is already running" {
+	if err == nil || err.Error() != "another gowindowmanager listener is already running" {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
 		listened = true
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "another rectanglego listener is already running") {
+	if err == nil || !strings.Contains(err.Error(), "another gowindowmanager listener is already running") {
 		t.Fatalf("execute error = %v", err)
 	}
 	if listened {

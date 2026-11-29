@@ -14,12 +14,12 @@ func FuzzParseURL(f *testing.F) {
 		f.Add("rectangle://execute-action?name=" + def.Name)
 	}
 	for _, seed := range []string{
-		"rectanglego://execute-action?name=left-side",
+		"gowindowmanager://execute-action?name=left-side",
 		"RECTANGLE://EXECUTE-ACTION/?name=display-1",
 		"rectangle://execute-action?foo=bar&name=left%2Dhalf&name=right-half",
 		"rectangle://execute-action?name=restore",
 		"rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.app",
-		"rectanglego://execute-task?name=unignore-app",
+		"gowindowmanager://execute-task?name=unignore-app",
 		"rectangle://execute-task?name=ignore-app&app-bundle-id=%20x",
 		"rectangle://execute-task?name=ignore-app&app-bundle-id=",
 		"rectangle://user@execute-action:80/path?name=x#y",
@@ -54,7 +54,7 @@ func FuzzParseURL(f *testing.F) {
 		if got := asciiLower(u.Host); got != host {
 			t.Fatalf("accepted host %q in %q", u.Host, raw)
 		}
-		if scheme := asciiLower(u.Scheme); scheme != urlSchemeRectangle && scheme != urlSchemeRectangleGo {
+		if scheme := asciiLower(u.Scheme); scheme != urlSchemeRectangle && scheme != urlSchemeGoWindowManager {
 			t.Fatalf("accepted scheme %q", u.Scheme)
 		}
 		query := url.Values{}
@@ -85,7 +85,7 @@ func FuzzParseURL(f *testing.F) {
 				query.Set("app-bundle-id", req.BundleID)
 			}
 		}
-		for _, scheme := range []string{urlSchemeRectangle, urlSchemeRectangleGo} {
+		for _, scheme := range []string{urlSchemeRectangle, urlSchemeGoWindowManager} {
 			rebuilt := scheme + "://" + host + "?" + query.Encode()
 			if len(rebuilt) > maxActionURLBytes {
 				continue

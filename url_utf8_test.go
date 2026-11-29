@@ -6,7 +6,7 @@ import "testing"
 // confirmation alert. Such an identifier names no application.
 func TestParseURLRejectsInvalidUTF8BundleID(t *testing.T) {
 	for _, raw := range []string{
-		"rectanglego://execute-task?name=ignore-app&app-bundle-id=%FF",
+		"gowindowmanager://execute-task?name=ignore-app&app-bundle-id=%FF",
 		"rectangle://execute-task?name=unignore-app&app-bundle-id=com.example.%E7%AA",
 	} {
 		if req, err := ParseURL(raw); err == nil {

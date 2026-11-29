@@ -220,10 +220,10 @@ int rg_status_start(char *err, int errlen) {
         NSStatusBarButton *button = statusItem.button;
         NSImage *image = nil;
         if (@available(macOS 11.0, *)) {
-            image = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:@"rectanglego"];
+            image = [NSImage imageWithSystemSymbolName:@"rectangle.split.2x1" accessibilityDescription:@"gowindowmanager"];
         }
         if (button) {
-            button.toolTip = @"rectanglego";
+            button.toolTip = @"gowindowmanager";
             if (image) {
                 image.template = YES;
                 button.image = image;
@@ -234,7 +234,7 @@ int rg_status_start(char *err, int errlen) {
 
         statusTarget = [[RGStatusTarget alloc] init];
         [statusItem addObserver:statusTarget forKeyPath:@"isVisible" options:(NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew) context:NULL];
-        statusMenu = [[NSMenu alloc] initWithTitle:@"rectanglego"];
+        statusMenu = [[NSMenu alloc] initWithTitle:@"gowindowmanager"];
         statusMenu.autoenablesItems = NO;
         statusMenu.delegate = statusTarget;
         statusItem.menu = statusMenu;

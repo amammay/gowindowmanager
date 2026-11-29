@@ -14,7 +14,7 @@ import (
 )
 
 // Launch at login (upstream's launchOnLogin). The app bundle
-// (RectangleGo.app, scripts/build_app.sh) registers its main app with
+// (GoWindowManager.app, scripts/build_app.sh) registers its main app with
 // SMAppService.mainApp, as upstream does; the backend is chosen in
 // login_item_backend.go. A plain binary, which has no bundle, uses a per-user
 // LaunchAgent: a property list in ~/Library/LaunchAgents that launchd loads at the
@@ -27,12 +27,12 @@ import (
 // status command reports it, and it is deleted by hand.
 
 // loginItemLabel is the launchd label of the LaunchAgent.
-const loginItemLabel = "io.github.amammay.rectanglego"
+const loginItemLabel = "io.github.amammay.gowindowmanager"
 
 // loginItemLogFiles are the names of the listener's standard output and error
-// logs, inside the log directory under ~/Library/Logs/rectanglego.
+// logs, inside the log directory under ~/Library/Logs/gowindowmanager.
 const (
-	loginItemLogDirName = "rectanglego"
+	loginItemLogDirName = "gowindowmanager"
 	loginItemOutLog     = "listener.out.log"
 	loginItemErrLog     = "listener.err.log"
 )
@@ -556,5 +556,5 @@ func ensureLaunchAtLogin(backend launchAtLoginBackend, configPath string, menuBa
 		report(err)
 		return
 	}
-	fmt.Fprintf(errOut, "rectanglego: launchOnLogin is on and the login item was missing; installed %s\n", desc)
+	fmt.Fprintf(errOut, "gowindowmanager: launchOnLogin is on and the login item was missing; installed %s\n", desc)
 }

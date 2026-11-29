@@ -164,7 +164,7 @@ func nativeSMAppServiceUnregister() error {
 }
 
 // processMemory reads this process's resident size and physical footprint in bytes.
-// It is a test hook for the opt-in RECTANGLEGO_NATIVE_SOAK check.
+// It is a test hook for the opt-in GOWINDOWMANAGER_NATIVE_SOAK check.
 func processMemory() (resident, footprint uint64, ok bool) {
 	var r, f C.uint64_t
 	if C.rg_test_memory(&r, &f) != 0 {

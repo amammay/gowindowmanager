@@ -6,7 +6,7 @@
     - Accessibility (AXUIElement) is a TCC permission the user grants in System
       Settings, not an entitlement.
     - SMAppService login items need no entitlement for a non-sandboxed app.
-    - The app only receives Apple events (rectanglego:// URLs); sending them to
+    - The app only receives Apple events (gowindowmanager:// URLs); sending them to
       other apps would need com.apple.security.automation.apple-events plus
       NSAppleEventsUsageDescription, which it does not do.
     - Go's cgo binary has no JIT or unsigned executable memory, so none of the

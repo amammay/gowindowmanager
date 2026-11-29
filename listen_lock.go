@@ -23,20 +23,20 @@ type listenLock struct {
 	file *os.File
 }
 
-// listenLockFileName is the lock file inside the rectanglego cache directory.
+// listenLockFileName is the lock file inside the gowindowmanager cache directory.
 const listenLockFileName = "listen.lock"
 
 // listenLockPath returns the lock file for a listener. Tests replace it so they
 // never touch the user's cache directory.
 var listenLockPath = defaultListenLockPath
 
-// defaultListenLockPath is <os.UserCacheDir()>/rectanglego/listen.lock.
+// defaultListenLockPath is <os.UserCacheDir()>/gowindowmanager/listen.lock.
 func defaultListenLockPath() (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", fmt.Errorf("locate the listener lock directory: %w", err)
 	}
-	return filepath.Join(dir, "rectanglego", listenLockFileName), nil
+	return filepath.Join(dir, "gowindowmanager", listenLockFileName), nil
 }
 
 // acquireListenLock takes the exclusive lock at path and writes this process's PID
@@ -80,9 +80,9 @@ type listenerRunningError struct {
 
 func (e *listenerRunningError) Error() string {
 	if e.PID > 0 {
-		return fmt.Sprintf("another rectanglego listener is already running (pid %d)", e.PID)
+		return fmt.Sprintf("another gowindowmanager listener is already running (pid %d)", e.PID)
 	}
-	return "another rectanglego listener is already running"
+	return "another gowindowmanager listener is already running"
 }
 
 // newListenerRunningError reads the holder's PID from the lock file.

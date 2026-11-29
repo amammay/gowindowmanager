@@ -142,7 +142,7 @@ func FuzzExportFilter(f *testing.F) {
 // FuzzLoginItemPlist reads a LaunchAgent property list from bytes, and writes one
 // back to check that the program survives. No file is read or written.
 func FuzzLoginItemPlist(f *testing.F) {
-	for _, program := range []string{"/usr/local/bin/rectanglego", "/tmp/a & <b> \"c\" 'd'", " padded\t", "line\r\nbreak"} {
+	for _, program := range []string{"/usr/local/bin/gowindowmanager", "/tmp/a & <b> \"c\" 'd'", " padded\t", "line\r\nbreak"} {
 		data, err := encodeLoginItemPlist("com.example.label", []string{program, "listen"}, "/tmp/out", "/tmp/err")
 		if err != nil {
 			f.Fatal(err)
