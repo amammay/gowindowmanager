@@ -1,0 +1,165 @@
+package main
+
+import "math"
+
+// Session glue between performWindow and a cooperative move: starting it, releasing
+// its window handles and storing the neighbours' history.
+
+// beginCooperativeMove starts the cooperative bookkeeping of a placement of w to
+// target, or returns nil when cooperative corner resize cannot run here: the
+// window is not an Accessibility window, or no window source is configured. The
+// returned move is never nil in that case, so the caller can always release it.
+func (s *actionSession) beginCooperativeMove(w historyWindow, action string, source coopSource, frame, target Rect,
+	ds []Display, primary int, last *coopLastAction) *coopMove {
+	element, ok := w.(coopElement)
+	if !ok || s.cooperativeWindows == nil || primary < 0 || primary >= len(ds) {
+		return nil
+	}
+	dest := BestDisplay(target, ds, primary)
+	if dest < 0 {
+		return nil
+	}
+	current := s.currentDisplay(frame, ds, primary)
+	visible := ds[dest].Visible
+	focusedID, _ := element.windowID()
+	traits := element.traits()
+	rt := &coopRuntime{
+		source: s.cooperativeWindows,
+		cfg: coopGeometryConfig{
+			Split:             s.splitFor(visible),
+			CycleFractions:    cycleSizeFractions(s.selectedCycleSizes),
+			CornerAxis:        s.cornerCycleExpansionAxis,
+			GapSize:           max(0, s.gapSize),
+			SkipGapTopEdge:    s.skipGapTopEdge,
+			SubsequentResizes: subsequentModeResizes(s.subsequentExecutionMode),
+		},
+		switchSides: s.subsequentExecutionMode == SubsequentSwitchSides,
+		primaryTop:  ds[primary].Frame.Height,
+		minimum: coopSize{
+			Width:  math.Max(1, s.minimumWindowWidth),
+			Height: math.Max(1, s.minimumWindowHeight),
+		},
+	}
+	m := rt.beginMove(coopMoveRequest{
+		focused:              element,
+		focusedID:            focusedID,
+		focusedFixed:         !traits.resizable || traits.systemDialog,
+		focusedMinimum:       traits.minimumSize,
+		action:               action,
+		source:               source,
+		current:              rt.flip(frame),
+		target:               rt.flip(target),
+		screen:               rt.flip(visible),
+		destinationIsCurrent: dest == current,
+		last:                 last,
+	})
+	m.screenTL = visible
+	return m
+}
+
+// crossesDisplays reports whether the move put the window on another display.
+// Cooperative cleanup does not run for such a move, as upstream skips it.
+func (m *coopMove) crossesDisplays() bool { return !m.req.destinationIsCurrent }
+
+// alreadyAtTarget reports whether upstream's WindowManager would return before
+// the move's completion ("Window is already at its target frame"): a planned move
+// that needs no write, or an unplanned one whose window is exactly at its target.
+// Such a move runs no cleanup of the layout it left.
+func (m *coopMove) alreadyAtTarget(frame, target Rect) bool {
+	if m.plan != nil {
+		return m.achieved
+	}
+	return frame == target
+}
+
+// planned reports whether the move has a cooperative plan to carry out.
+func (m *coopMove) planned() bool { return m != nil && m.plan != nil }
+
+// release closes every enumerated handle that no history state holds. It is safe
+// on a nil move, and it must run on every path, after any history update.
+func (m *coopMove) release(s *actionSession) {
+	if m == nil {
+		return
+	}
+	for _, w := range m.live {
+		if w.Window == nil || s.holds(w.Window) {
+			continue
+		}
+		w.Window.Close()
+	}
+	m.live = nil
+}
+
+// holds reports whether a tracked state keeps w as its window.
+func (s *actionSession) holds(w historyWindow) bool {
+	for _, state := range s.states {
+		if state.window == w {
+			return true
+		}
+	}
+	return false
+}
+
+// applyCooperativeRecords writes the neighbours' history after the focused
+// window's own state is stored. An untracked neighbour gets a state that takes
+// over its handle, as the snap-drag adapter does for the windows it tracks, and
+// a tracked one keeps its state and gets the new frame and action. Each state
+// starts its cycles from the base size, as a placement does.
+func (s *actionSession) applyCooperativeRecords(m *coopMove) {
+	if m == nil {
+		return
+	}
+	base := firstCycleSizeIndex(cycleSizeFractions(s.selectedCycleSizes))
+	for _, rec := range m.records {
+		if idx := s.find(rec.window); idx >= 0 {
+			state := s.states[idx]
+			count := 1
+			if state.lastAction == rec.action {
+				count = state.actionCount
+				if rec.advance {
+					count++
+				}
+			}
+			state.lastFrame = rec.frame
+			state.lastAction = rec.action
+			state.actionCount = count
+			state.resetCycles(base)
+			continue
+		}
+		state := &historyState{
+			window:       rec.window,
+			restoreFrame: rec.restore,
+			cycleSizes:   s.selectedCycleSizes,
+			lastFrame:    rec.frame,
+			lastAction:   rec.action,
+			actionCount:  1,
+		}
+		state.resetCycles(base)
+		s.trackWindow(state)
+	}
+	m.records = nil
+}
+
+// resetCycles returns the cycle counters of a state to their base index and clears
+// the sub-position memory, as a placement that changed the window does.
+func (state *historyState) resetCycles(base int) {
+	state.halfCycleIndex = base
+	state.moveCycleIndex = base
+	state.centerHalfCycleIndex = base
+	state.cornerCycleIndex = base
+	state.cornerSubValid = false
+	state.lastSubPosition = ""
+	state.lastShortcutGroup = ""
+	state.lastShortcutAction = ""
+	state.preMaxValid = false
+}
+
+// cooperativeLastAction returns the window's last action when it has one and has
+// not moved since, which is what upstream's lastRectangleAction is. It returns nil
+// otherwise.
+func (s *actionSession) cooperativeLastAction(state *historyState, idx int, frame Rect) *coopLastAction {
+	if idx < 0 || state.lastAction == "" || !sameFrame(frame, state.lastFrame) {
+		return nil
+	}
+	return &coopLastAction{action: state.lastAction, count: state.actionCount}
+}
