@@ -24,11 +24,7 @@ func centerOf(r Rect) [2]float64 { return [2]float64{r.X + r.Width/2, r.Y + r.He
 // starts at window on the given displays. The warp is the recorder's.
 func warpTestSession(displays []Display, window Rect, moveCursor, acrossDisplays bool, rec *warpRecorder, presses int) (*actionSession, *fakeWindowState) {
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displays}
+	b := windowBackend(w, presses, displays)
 	s := newFakeSession(b, false)
 	s.moveCursor = moveCursor
 	s.moveCursorAcrossDisplays = acrossDisplays

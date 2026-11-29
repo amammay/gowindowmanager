@@ -15,11 +15,7 @@ func moveTraverseDisplays() []Display {
 func moveTraverseSession(t *testing.T, mode SubsequentExecutionMode, resize bool, displays []Display, window Rect, presses int) (*actionSession, *fakeWindowState) {
 	t.Helper()
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displays}
+	b := windowBackend(w, presses, displays)
 	s := newFakeSession(b, false)
 	s.subsequentExecutionMode = mode
 	s.screensOrderedByX = screenOrderingYThenMinX

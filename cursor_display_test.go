@@ -27,11 +27,7 @@ func fixedCursor(x, y float64) func() (float64, float64, bool) {
 // displays. The cursor query is injected directly; no native call is made.
 func cursorTestSession(displays []Display, window Rect, enabled bool, cursor func() (float64, float64, bool), presses int) (*actionSession, *fakeWindowState) {
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displays}
+	b := windowBackend(w, presses, displays)
 	s := newFakeSession(b, false)
 	s.useCursorScreenDetection = enabled
 	s.cursorLocation = cursor

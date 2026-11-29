@@ -24,11 +24,7 @@ type matchStep struct {
 func runMatchSteps(t *testing.T, attempt bool, mode SubsequentExecutionMode, ds []Display, window Rect, steps []matchStep) ([]Rect, []error) {
 	t.Helper()
 	w := fakeState("w", window)
-	next := make([]string, len(steps))
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: ds}
+	b := windowBackend(w, len(steps), ds)
 	s := newFakeSession(b, false)
 	s.subsequentExecutionMode = mode
 	s.screensOrderedByX = screenOrderingYThenMinX
@@ -373,11 +369,7 @@ type moveConfig struct {
 // moveSession builds a fake listener session with one window on ds.
 func moveSession(cfg moveConfig, ds []Display, window Rect, presses int) (*actionSession, *fakeWindowState) {
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: ds}
+	b := windowBackend(w, presses, ds)
 	s := newFakeSession(b, false)
 	s.screensOrderedByX = screenOrderingYThenMinX
 	s.centerAcrossDisplays = cfg.centerAcross

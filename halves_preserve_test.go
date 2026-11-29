@@ -116,11 +116,7 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 	run := func(t *testing.T, configure func(*actionSession), actions ...string) []Rect {
 		t.Helper()
 		a := fakeState("a", hpFloating)
-		ids := make([]string, len(actions))
-		for i := range ids {
-			ids[i] = "a"
-		}
-		backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": a}, next: ids, displayList: displays}
+		backend := windowBackend(a, len(actions), displays)
 		s := newFakeSession(backend, false)
 		s.halvesPreserveOtherAxisSize = true
 		configure(s)

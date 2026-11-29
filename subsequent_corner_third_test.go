@@ -24,11 +24,7 @@ func TestCornerThirdRepeatOrderFromEveryStart(t *testing.T) {
 
 func TestCornerThirdCrossRequestAndNoneMode(t *testing.T) {
 	displays := []Display{{Visible: Rect{X: -50, Y: -30, Width: 1201, Height: 801}}}
-	window := fakeState("a", Rect{X: 10, Y: 10, Width: 200, Height: 100})
-	backend := windowBackend(window, 4, displays)
-	s := newFakeSession(backend, false)
-	s.subsequentExecutionMode = SubsequentResize
-	defer s.Close()
+	s, window := modeSession(t, SubsequentResize, Rect{X: 10, Y: 10, Width: 200, Height: 100}, 4, displays)
 	actions := []string{"top-left-third", "top-left-third", "bottom-right-third", "bottom-right-third"}
 	layouts := []Rect{
 		mustPlacement(t, window.frame, displays, "top-left-third"),

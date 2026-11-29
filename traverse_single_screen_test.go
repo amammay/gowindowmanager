@@ -10,11 +10,7 @@ import (
 func traverseSession(t *testing.T, mode SubsequentExecutionMode, traverse bool, visible, window Rect, presses int) (*actionSession, *fakeWindowState) {
 	t.Helper()
 	w := fakeState("w", window)
-	next := make([]string, presses)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: []Display{{Frame: visible, Visible: visible}}}
+	b := windowBackend(w, presses, []Display{{Frame: visible, Visible: visible}})
 	s := newFakeSession(b, false)
 	s.subsequentExecutionMode = mode
 	s.traverseSingleScreen = traverse

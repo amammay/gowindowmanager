@@ -44,21 +44,8 @@ func TestCornerSixthRepeatSequenceLandscapeAndPortrait(t *testing.T) {
 		for _, action := range []string{"top-left-sixth", "bottom-left-sixth", "top-right-sixth", "bottom-right-sixth"} {
 			t.Run(tc.name+"/"+action, func(t *testing.T) {
 				const presses = 7
-				window := fakeState("a", Rect{X: 100, Y: 100, Width: 120, Height: 90})
-				next := make([]string, presses)
-				actions := make([]string, presses)
-				layouts := make([]Rect, presses)
-				for i := range next {
-					next[i], actions[i] = "a", action
-				}
-				for i, cell := range cornerSixthExpected(tc.order, action, presses) {
-					layouts[i] = mustPlacement(t, window.frame, displays, cell)
-				}
-				backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: next, displayList: displays}
-				s := newFakeSession(backend, false)
-				s.subsequentExecutionMode = SubsequentResize
-				defer s.Close()
-				runSequence(t, s, window, actions, layouts)
+				s, window := modeSession(t, SubsequentResize, Rect{X: 100, Y: 100, Width: 120, Height: 90}, presses, displays)
+				runLayouts(t, s, window, displays, repeatAction(action, presses), cornerSixthExpected(tc.order, action, presses))
 			})
 		}
 	}
@@ -66,11 +53,7 @@ func TestCornerSixthRepeatSequenceLandscapeAndPortrait(t *testing.T) {
 
 func TestCornerSixthCrossRequestAndNoneMode(t *testing.T) {
 	displays := []Display{{Visible: Rect{X: -50, Y: -30, Width: 1201, Height: 801}}}
-	window := fakeState("a", Rect{X: 10, Y: 10, Width: 200, Height: 100})
-	backend := windowBackend(window, 6, displays)
-	s := newFakeSession(backend, false)
-	s.subsequentExecutionMode = SubsequentResize
-	defer s.Close()
+	s, window := modeSession(t, SubsequentResize, Rect{X: 10, Y: 10, Width: 200, Height: 100}, 6, displays)
 	// Cycling top-left-sixth to top-right leaves the last sub-position on top-right,
 	// so a top-right request continues leftward; bottom-right starts at its own cell.
 	actions := []string{"top-left-sixth", "top-left-sixth", "top-left-sixth", "top-right-sixth", "bottom-right-sixth", "bottom-right-sixth"}
@@ -157,20 +140,12 @@ func TestCenterSixthRepeatCyclesForEveryOrientation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			displays := []Display{{Frame: tc.bounds, Visible: tc.bounds}}
 			const presses = 7
-			window := fakeState("a", Rect{X: 100, Y: 100, Width: 120, Height: 90})
-			initial := window.frame
-			next := make([]string, presses)
-			actions := make([]string, presses)
+			s, window := modeSession(t, SubsequentResize, Rect{X: 100, Y: 100, Width: 120, Height: 90}, presses, displays)
 			layouts := make([]Rect, presses)
-			for i := range next {
-				next[i], actions[i] = "a", tc.action
-				layouts[i] = sixthLayout(t, initial, displays, tc.bounds, tc.cycle[i%len(tc.cycle)])
+			for i := range layouts {
+				layouts[i] = sixthLayout(t, window.frame, displays, tc.bounds, tc.cycle[i%len(tc.cycle)])
 			}
-			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: next, displayList: displays}
-			s := newFakeSession(backend, false)
-			s.subsequentExecutionMode = SubsequentResize
-			defer s.Close()
-			runSequence(t, s, window, actions, layouts)
+			runSequence(t, s, window, repeatAction(tc.action, presses), layouts)
 		})
 	}
 }
@@ -209,11 +184,7 @@ func TestCenterSixthCrossRequestsAndNeighbours(t *testing.T) {
 			for i, cell := range tc.cells {
 				layouts[i] = sixthLayout(t, initial, displays, tc.bounds, cell)
 			}
-			next := make([]string, len(tc.actions))
-			for i := range next {
-				next[i] = "a"
-			}
-			backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"a": window}, next: next, displayList: displays}
+			backend := windowBackend(window, len(tc.actions), displays)
 			s := newFakeSession(backend, false)
 			s.subsequentExecutionMode = SubsequentResize
 			defer s.Close()

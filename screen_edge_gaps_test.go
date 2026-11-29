@@ -146,11 +146,8 @@ func TestScreenEdgeGapsFromSettingsProjection(t *testing.T) {
 // single window at frame. The window's ids are all "w".
 func gapListenerSession(settings SettingsSnapshot, displayList []Display, primary int, frame Rect) (*actionSession, *fakeWindowState, *fakeHistoryBackend) {
 	w := fakeState("w", frame)
-	next := make([]string, 16)
-	for i := range next {
-		next[i] = "w"
-	}
-	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": w}, next: next, displayList: displayList, primary: primary}
+	b := windowBackend(w, 16, displayList)
+	b.primary = primary
 	s := newActionSession(settings)
 	s.open, s.displays = b.open, b.displays
 	return s, w, b
