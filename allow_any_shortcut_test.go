@@ -144,10 +144,7 @@ func TestAllowAnyShortcutListenerReloadRegistersModifierless(t *testing.T) {
 }
 
 func TestAllowAnyShortcutPerformShortcutAcceptsModifierless(t *testing.T) {
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	backend := windowBackend(a, 1, singleDisplay)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{20, 20, 100, 100}, 1, singleDisplay)
 	if err := s.PerformShortcut(Shortcut{Key: "F13", Modifiers: []string{}, Action: "maximize"}); err != nil {
 		t.Fatalf("PerformShortcut: %v", err)
 	}

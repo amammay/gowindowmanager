@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -216,10 +215,7 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 		s.halvesPreserveOtherAxisSize = true
 		defer s.Close()
 		mustPerform(t, s, "left-half")
-		a.applyErr = errors.New("apply failed")
-		if err := s.Perform("top-half"); err == nil {
-			t.Fatal("want apply error")
-		}
+		mustFail(t, s, a, "top-half")
 		wantFrame(t, a, hpLeftHalf, "after failed apply")
 		// History still says left-half, so a repeated left-half cycles to 2/3.
 		mustPerform(t, s, "left-half")

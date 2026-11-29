@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -57,10 +56,7 @@ func TestCenterHalfDefaultResizeCycleFailureDoesNotAdvance(t *testing.T) {
 	defer session.Close()
 	mustPerform(t, session, "center-half")
 	before := *session.states[0]
-	state.applyErr = errors.New("simulated placement failure")
-	if err := session.Perform("center-half"); err == nil {
-		t.Fatal("failed repeated center-half succeeded")
-	}
+	mustFail(t, session, state, "center-half")
 	if session.states[0].centerHalfCycleIndex != before.centerHalfCycleIndex || session.states[0].lastSubPosition != before.lastSubPosition || state.frame != before.lastFrame {
 		t.Fatalf("failed center-half advanced state: %+v", session.states[0])
 	}

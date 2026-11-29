@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -95,10 +94,7 @@ func TestTraverseSingleScreenAcrossMonitorFailedApplyExternalMoveAndRestore(t *t
 	defer s.Close()
 	performSequence(t, s, w, "left-half", []Rect{{0, 0, 400, 600}})
 	// A failed write must not record the opposite half as the last action.
-	w.applyErr = errors.New("boom")
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("failed apply returned nil")
-	}
+	mustFail(t, s, w, "left-half")
 	wantFrame(t, w, Rect{0, 0, 400, 600}, "failed apply moved the window")
 	performSequence(t, s, w, "left-half", []Rect{{400, 0, 400, 600}})
 	// An external move makes the next press a first execution again.

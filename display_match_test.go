@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -276,10 +275,7 @@ func TestDisplayMatchFailedReplayLeavesHistoryUnchanged(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	before := w.frame
-	w.applyErr = errors.New("simulated apply failure")
-	if err := s.Perform("next-display"); err == nil {
-		t.Fatal("next-display succeeded; want apply error")
-	}
+	mustFail(t, s, w, "next-display")
 	wantFrame(t, w, before, "failed replay moved window to")
 	mustPerform(t, s, "next-display")
 	wantFrame(t, w, Rect{600, 0, 800, 900}, "after failed replay next-display")
@@ -642,10 +638,7 @@ func TestDisplayMoveCenterAcrossFailedApplyLeavesHistory(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "maximize")
 	before := w.frame
-	w.applyErr = errors.New("simulated apply failure")
-	if err := s.Perform("next-display"); err == nil {
-		t.Fatal("next-display succeeded; want apply error")
-	}
+	mustFail(t, s, w, "next-display")
 	wantFrame(t, w, before, "failed centered move changed window to")
 	if last := s.states[0].lastAction; last != "maximize" {
 		t.Fatalf("failed move recorded last action %q; want maximize", last)

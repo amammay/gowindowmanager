@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -109,10 +108,7 @@ func TestThirdsAndFourthsAcrossDisplaysFallbacksAndFailedApply(t *testing.T) {
 		defer session.Close()
 		mustPerform(t, session, "first-third")
 		before := *session.states[0]
-		state.applyErr = errors.New("simulated apply failure")
-		if err := session.Perform("first-third"); err == nil {
-			t.Fatal("failed cross placement succeeded")
-		}
+		mustFail(t, session, state, "first-third")
 		if session.states[0].lastAction != before.lastAction || session.states[0].lastSubPosition != before.lastSubPosition || state.frame != before.lastFrame {
 			t.Fatalf("failed cross advanced state: last=%q/%q frame=%+v", session.states[0].lastAction, session.states[0].lastSubPosition, state.frame)
 		}

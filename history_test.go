@@ -131,10 +131,7 @@ func TestFailedSelectedSizeApplyDoesNotAdvance(t *testing.T) {
 	s.selectedCycleSizes = cycleTwoThirds | cycleOneThird
 	mustPerform(t, s, "left-half")
 	wantFirst := Rect{0, 0, 66, 100}
-	window.applyErr = fmt.Errorf("simulated failed apply")
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("repeated apply succeeded; want failure")
-	}
+	mustFail(t, s, window, "left-half")
 	mustPerform(t, s, "left-half")
 	wantFrame(t, window, wantFirst, "retry")
 }
@@ -366,10 +363,7 @@ func TestShortcutActionGroupCyclesThroughSharedWindowHistory(t *testing.T) {
 
 func TestShortcutGroupRestoreAfterExternalMoveUsesSavedFrame(t *testing.T) {
 	original := Rect{20, 20, 100, 100}
-	a := fakeState("a", original)
-	backend := windowBackend(a, 2, singleDisplay)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, original, 2, singleDisplay)
 	mustPerform(t, s, "left-half")
 	a.frame = Rect{200, 100, 300, 300}
 	group := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"restore", "right-half"}}
@@ -378,10 +372,7 @@ func TestShortcutGroupRestoreAfterExternalMoveUsesSavedFrame(t *testing.T) {
 }
 
 func TestExternalMoveInvalidatesThenRebasesRestore(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 20, 20})
-	backend := windowBackend(a, 3, nil)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 3, nil)
 	mustPerform(t, s, "left-half")
 	a.frame = Rect{15, 17, 22, 24}
 	mustPerform(t, s, "right-half", "restore")
@@ -392,10 +383,7 @@ func TestExternalMoveInvalidatesThenRebasesRestore(t *testing.T) {
 
 func TestExplicitRestoreAfterExternalMoveUsesSavedUserFrame(t *testing.T) {
 	original := Rect{10, 10, 20, 20}
-	a := fakeState("a", original)
-	backend := windowBackend(a, 2, nil)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, original, 2, nil)
 	mustPerform(t, s, "left-half")
 	a.frame = Rect{35, 25, 45, 35}
 	mustPerform(t, s, "restore")
@@ -406,16 +394,10 @@ func TestExplicitRestoreAfterExternalMoveUsesSavedUserFrame(t *testing.T) {
 
 func TestFailedApplyAfterExternalMoveDoesNotCommitHistory(t *testing.T) {
 	original := Rect{10, 10, 20, 20}
-	a := fakeState("a", original)
-	backend := windowBackend(a, 3, nil)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, original, 3, nil)
 	mustPerform(t, s, "left-half")
 	a.frame = Rect{35, 25, 45, 35}
-	a.applyErr = errors.New("apply rejected")
-	if err := s.Perform("right-half"); err == nil {
-		t.Fatal("expected failed apply")
-	}
+	mustFail(t, s, a, "right-half")
 	mustPerform(t, s, "restore")
 	if !sameFrame(a.frame, original) {
 		t.Fatalf("failed action changed restore history to %+v", a.frame)
@@ -535,10 +517,7 @@ func TestSubsequentResizeVerticalHalvesAndFailedCycle(t *testing.T) {
 			t.Fatalf("%s frame %+v want %+v", tt.action, a.frame, tt.want)
 		}
 	}
-	a.applyErr = errors.New("rejected")
-	if err := s.Perform("top-half"); err == nil {
-		t.Fatal("expected failed cycle")
-	}
+	mustFail(t, s, a, "top-half")
 	mustPerform(t, s, "top-half")
 	wantFrame(t, a, Rect{0, 0, 600, 200}, "failed cycle advanced size index")
 	a.frame = Rect{50, 50, 100, 100}
@@ -551,22 +530,14 @@ func TestSubsequentResizeVerticalHalvesAndFailedCycle(t *testing.T) {
 }
 
 func TestSwitchSidesCoversVerticalHalves(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 100, 100})
-	b := windowBackend(a, 4, []Display{{Visible: Rect{0, 0, 600, 600}}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentSwitchSides
-	defer s.Close()
+	s, a := modeSession(t, SubsequentSwitchSides, Rect{10, 10, 100, 100}, 4, []Display{{Visible: Rect{0, 0, 600, 600}}})
 	mustPerform(t, s, "top-half", "top-half", "top-half", "top-half")
 	wantFrame(t, a, Rect{0, 300, 600, 300}, "vertical side switch")
 }
 
 func TestSubsequentSwitchSidesAlternatesAndIsTransactional(t *testing.T) {
 	ds := []Display{{Visible: Rect{0, 0, 800, 600}}}
-	a := fakeState("a", Rect{10, 20, 100, 100})
-	b := windowBackend(a, 7, ds)
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentSwitchSides
-	defer s.Close()
+	s, a := modeSession(t, SubsequentSwitchSides, Rect{10, 20, 100, 100}, 7, ds)
 	want := []Rect{{0, 0, 400, 600}, {400, 0, 400, 600}, {0, 0, 400, 600}, {400, 0, 400, 600}}
 	for i := 0; i < 4; i++ {
 		mustPerform(t, s, "left")
@@ -577,10 +548,7 @@ func TestSubsequentSwitchSidesAlternatesAndIsTransactional(t *testing.T) {
 	// A failed switch does not store the opposite resulting action.
 	a.frame = Rect{10, 20, 100, 100}
 	mustPerform(t, s, "left-half")
-	a.applyErr = errors.New("rejected")
-	if err := s.Perform("left"); err == nil {
-		t.Fatal("expected apply failure")
-	}
+	mustFail(t, s, a, "left")
 	mustPerform(t, s, "left-half")
 	wantFrame(t, a, Rect{400, 0, 400, 600}, "failed action advanced switch state")
 }
@@ -639,11 +607,7 @@ func TestCycleMonitorSingleDisplayAndPrecedenceAndExclusions(t *testing.T) {
 
 func TestCycleMonitorSkipsExplicitDisplayActionsAndRestore(t *testing.T) {
 	ds := []Display{{Frame: Rect{0, 0, 400, 300}, Visible: Rect{0, 0, 400, 300}}, {Frame: Rect{400, 0, 400, 300}, Visible: Rect{400, 0, 400, 300}}}
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	b := windowBackend(a, 3, ds)
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentCycleMonitor
-	defer s.Close()
+	s, a := modeSession(t, SubsequentCycleMonitor, Rect{20, 20, 100, 100}, 3, ds)
 	mustPerform(t, s, "left-half", "restore")
 	wantFrame(t, a, Rect{20, 20, 100, 100}, "restore cycled monitors")
 	// Explicit display actions retain their own destination behavior; they do not
@@ -693,11 +657,7 @@ func threeHorizontalDisplays() []Display {
 
 func TestAcrossMonitorHorizontalTraversalAndWrap(t *testing.T) {
 	ds := threeHorizontalDisplays()
-	a := fakeState("a", Rect{450, 30, 100, 100})
-	b := windowBackend(a, 6, ds)
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentAcrossMonitor
-	defer s.Close()
+	s, a := modeSession(t, SubsequentAcrossMonitor, Rect{450, 30, 100, 100}, 6, ds)
 	want := []Rect{{400, 0, 200, 300}, {200, 0, 200, 300}, {0, 0, 200, 300}, {1000, 0, 200, 300}, {800, 0, 200, 300}, {600, 0, 200, 300}}
 	for i := range want {
 		mustPerform(t, s, "left")
@@ -741,16 +701,9 @@ func TestAcrossAndResizeHorizontalBoundaryAndInterior(t *testing.T) {
 
 func TestAcrossAndResizeFailedBoundaryDoesNotAdvanceSize(t *testing.T) {
 	ds := threeHorizontalDisplays()
-	a := fakeState("a", Rect{30, 30, 100, 100})
-	b := windowBackend(a, 3, ds)
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentAcrossAndResize
-	defer s.Close()
+	s, a := modeSession(t, SubsequentAcrossAndResize, Rect{30, 30, 100, 100}, 3, ds)
 	mustPerform(t, s, "left-half")
-	a.applyErr = errors.New("rejected")
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("expected boundary apply failure")
-	}
+	mustFail(t, s, a, "left-half")
 	mustPerform(t, s, "left-half")
 	wantFrame(t, a, Rect{0, 0, 266, 300}, "failed boundary advanced cycle")
 }
@@ -856,16 +809,9 @@ func TestAcrossVerticalNearestTieNoOverlapAndWrap(t *testing.T) {
 
 func TestAcrossModeExternalMoveAndFailedApply(t *testing.T) {
 	ds := threeHorizontalDisplays()
-	a := fakeState("a", Rect{450, 30, 100, 100})
-	b := windowBackend(a, 4, ds)
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentAcrossMonitor
-	defer s.Close()
+	s, a := modeSession(t, SubsequentAcrossMonitor, Rect{450, 30, 100, 100}, 4, ds)
 	mustPerform(t, s, "left-half")
-	a.applyErr = errors.New("rejected")
-	if err := s.Perform("left-half"); err == nil {
-		t.Fatal("expected failed cross-screen apply")
-	}
+	mustFail(t, s, a, "left-half")
 	mustPerform(t, s, "left")
 	wantFrame(t, a, Rect{200, 0, 200, 300}, "failed action changed traversal state")
 	a.frame = Rect{450, 30, 100, 100}
@@ -874,32 +820,20 @@ func TestAcrossModeExternalMoveAndFailedApply(t *testing.T) {
 }
 
 func TestAcrossAndResizeBasicCornerStillCyclesWidth(t *testing.T) {
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	b := windowBackend(a, 2, []Display{{Visible: Rect{0, 0, 800, 600}}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentAcrossAndResize
-	defer s.Close()
+	s, a := modeSession(t, SubsequentAcrossAndResize, Rect{20, 20, 100, 100}, 2, []Display{{Visible: Rect{0, 0, 800, 600}}})
 	mustPerform(t, s, "top-right", "top-right")
 	wantFrame(t, a, Rect{267, 0, 533, 300}, "across-and-resize corner")
 }
 
 func TestAcrossMonitorBasicCornerRemainsStatic(t *testing.T) {
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	b := windowBackend(a, 2, []Display{{Visible: Rect{0, 0, 800, 600}}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentAcrossMonitor
-	defer s.Close()
+	s, a := modeSession(t, SubsequentAcrossMonitor, Rect{20, 20, 100, 100}, 2, []Display{{Visible: Rect{0, 0, 800, 600}}})
 	mustPerform(t, s, "top-right", "top-right")
 	wantFrame(t, a, Rect{400, 0, 400, 300}, "across-monitor corner changed size")
 }
 
 func TestResizeAndCycleQuadrantsRowMajorSequence(t *testing.T) {
 	bounds := Rect{-501, -100, 801, 601}
-	a := fakeState("a", Rect{-450, -50, 100, 100})
-	b := windowBackend(a, 5, []Display{{Visible: bounds}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentResizeAndCycleQuadrants
-	defer s.Close()
+	s, a := modeSession(t, SubsequentResizeAndCycleQuadrants, Rect{-450, -50, 100, 100}, 5, []Display{{Visible: bounds}})
 	want := []Rect{{-501, -100, 400, 300}, {-100, -100, 400, 300}, {-501, 201, 400, 300}, {-100, 201, 400, 300}, {-501, -100, 400, 300}}
 	for i := range want {
 		mustPerform(t, s, "top-left")
@@ -911,11 +845,7 @@ func TestResizeAndCycleQuadrantsRowMajorSequence(t *testing.T) {
 
 func TestQuadrantSequenceAcceptsMatchingNextCornerAndResetsOtherwise(t *testing.T) {
 	bounds := Rect{0, 0, 800, 600}
-	a := fakeState("a", Rect{20, 20, 100, 100})
-	b := windowBackend(a, 5, []Display{{Visible: bounds}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentResizeAndCycleQuadrants
-	defer s.Close()
+	s, a := modeSession(t, SubsequentResizeAndCycleQuadrants, Rect{20, 20, 100, 100}, 5, []Display{{Visible: bounds}})
 	mustPerform(t, s, "top-left", "top-left", "top-right")
 	wantFrame(t, a, Rect{0, 300, 400, 300}, "requested corner matching current sub-position did not advance row-major")
 	mustPerform(t, s, "bottom-right")
@@ -924,27 +854,16 @@ func TestQuadrantSequenceAcceptsMatchingNextCornerAndResetsOtherwise(t *testing.
 
 func TestRestoreClearsQuadrantSubPosition(t *testing.T) {
 	start := Rect{20, 20, 100, 100}
-	a := fakeState("a", start)
-	b := windowBackend(a, 5, []Display{{Visible: Rect{0, 0, 800, 600}}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentResizeAndCycleQuadrants
-	defer s.Close()
+	s, a := modeSession(t, SubsequentResizeAndCycleQuadrants, start, 5, []Display{{Visible: Rect{0, 0, 800, 600}}})
 	mustPerform(t, s, "top-left", "top-left", "restore", "top-right")
 	wantFrame(t, a, Rect{400, 0, 400, 300}, "restore left stale quadrant sub-position")
 }
 
 func TestQuadrantCycleFailedApplyAndExternalMovement(t *testing.T) {
 	bounds := Rect{-1000, -200, 1001, 701}
-	a := fakeState("a", Rect{-900, -100, 100, 100})
-	b := windowBackend(a, 4, []Display{{Visible: bounds}})
-	s := newFakeSession(b, false)
-	s.subsequentExecutionMode = SubsequentResizeAndCycleQuadrants
-	defer s.Close()
+	s, a := modeSession(t, SubsequentResizeAndCycleQuadrants, Rect{-900, -100, 100, 100}, 4, []Display{{Visible: bounds}})
 	mustPerform(t, s, "top-left")
-	a.applyErr = errors.New("apply rejected")
-	if err := s.Perform("top-left"); err == nil {
-		t.Fatal("expected quadrant apply failure")
-	}
+	mustFail(t, s, a, "top-left")
 	mustPerform(t, s, "top-left")
 	wantFrame(t, a, Rect{-499, -200, 500, 350}, "failed apply advanced quadrant")
 	a.frame = Rect{-800, -150, 123, 111}
@@ -995,10 +914,7 @@ func TestSpecifiedUsesConfiguredSizeAndRestores(t *testing.T) {
 }
 
 func TestSpecifiedZeroSessionUsesDefaults(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 20, 20})
-	backend := windowBackend(a, 1, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 1, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
 	mustPerform(t, s, "specified")
 	wantFrame(t, a, Rect{120, 27, 1680, 1050}, "default specified")
 }
@@ -1030,10 +946,7 @@ func TestAlmostMaximizeUsesConfiguredFractionsAndRestores(t *testing.T) {
 }
 
 func TestAlmostMaximizeZeroSessionUsesDefaults(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 20, 20})
-	backend := windowBackend(a, 1, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 1, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
 	mustPerform(t, s, "almost-maximize")
 	wantFrame(t, a, Rect{96, 77, 1728, 950}, "default almost-maximize")
 }
@@ -1069,10 +982,7 @@ func TestResizeUsesConfiguredStepsAndRestores(t *testing.T) {
 }
 
 func TestResizeZeroSessionUsesDefaultSteps(t *testing.T) {
-	a := fakeState("a", Rect{500, 300, 600, 400})
-	backend := windowBackend(a, 2, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{500, 300, 600, 400}, 2, []Display{{Frame: Rect{0, 0, 1920, 1080}, Visible: Rect{0, 25, 1920, 1055}}})
 	mustPerform(t, s, "larger")
 	wantFrame(t, a, Rect{485, 285, 630, 430}, "default larger")
 	mustPerform(t, s, "smaller-width")

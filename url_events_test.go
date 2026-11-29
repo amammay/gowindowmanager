@@ -280,10 +280,7 @@ func TestURLControllerNilSourceIsInert(t *testing.T) {
 }
 
 func TestPerformURLKeepsPlacementHistory(t *testing.T) {
-	a := fakeState("a", Rect{10, 10, 20, 20})
-	backend := windowBackend(a, 2, nil)
-	s := newFakeSession(backend, false)
-	defer s.Close()
+	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 2, nil)
 	noErr(t, s.PerformURL("left-half"))
 	if err := s.PerformURL("restore"); err != nil {
 		t.Fatalf("restore after a URL action: %v", err)
