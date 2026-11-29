@@ -39,37 +39,31 @@ func coopFramesDiffer(lhs, rhs Rect, tolerance float64) bool {
 // coopIsSideSwitch ports CooperativeCornerResize.isSideSwitch. Both edges on
 // the axis moved, so the window jumped to the other side and no neighbor gives way.
 func coopIsSideSwitch(oldFocusedFrame, newFocusedFrame Rect, axis int, tolerance float64) bool {
-	if axis == cornerCycleExpansionHorizontal {
-		return math.Abs(oldFocusedFrame.stdMinX()-newFocusedFrame.stdMinX()) > tolerance &&
-			math.Abs(oldFocusedFrame.stdMaxX()-newFocusedFrame.stdMaxX()) > tolerance
-	}
-	return math.Abs(oldFocusedFrame.stdMinY()-newFocusedFrame.stdMinY()) > tolerance &&
-		math.Abs(oldFocusedFrame.stdMaxY()-newFocusedFrame.stdMaxY()) > tolerance
+	minMoved, maxMoved := coopEndsMoved(oldFocusedFrame, newFocusedFrame, axis, tolerance)
+	return minMoved && maxMoved
+}
+
+// coopEndsMoved reports which of the two edges on axis moved by more than tolerance.
+func coopEndsMoved(oldFrame, newFrame Rect, axis int, tolerance float64) (minMoved, maxMoved bool) {
+	return math.Abs(coopAxisMin(oldFrame, axis)-coopAxisMin(newFrame, axis)) > tolerance,
+		math.Abs(coopAxisMax(oldFrame, axis)-coopAxisMax(newFrame, axis)) > tolerance
 }
 
 // coopMovedEdgeFrom ports CooperativeCornerResize.movedEdge(from:to:axis:tolerance:).
 // It returns false when neither edge on the axis moved, or when both did.
 func coopMovedEdgeFrom(oldFocusedFrame, newFocusedFrame Rect, axis int, tolerance float64) (coopMovedEdge, bool) {
-	if axis == cornerCycleExpansionHorizontal {
-		leftMoved := math.Abs(oldFocusedFrame.stdMinX()-newFocusedFrame.stdMinX()) > tolerance
-		rightMoved := math.Abs(oldFocusedFrame.stdMaxX()-newFocusedFrame.stdMaxX()) > tolerance
-		if leftMoved == rightMoved {
-			return 0, false
-		}
-		if leftMoved {
-			return coopEdgeLeft, true
-		}
-		return coopEdgeRight, true
-	}
-	bottomMoved := math.Abs(oldFocusedFrame.stdMinY()-newFocusedFrame.stdMinY()) > tolerance
-	topMoved := math.Abs(oldFocusedFrame.stdMaxY()-newFocusedFrame.stdMaxY()) > tolerance
-	if bottomMoved == topMoved {
+	minMoved, maxMoved := coopEndsMoved(oldFocusedFrame, newFocusedFrame, axis, tolerance)
+	if minMoved == maxMoved {
 		return 0, false
 	}
-	if bottomMoved {
-		return coopEdgeBottom, true
+	minEdge, maxEdge := coopEdgeBottom, coopEdgeTop
+	if axis == cornerCycleExpansionHorizontal {
+		minEdge, maxEdge = coopEdgeLeft, coopEdgeRight
 	}
-	return coopEdgeTop, true
+	if minMoved {
+		return minEdge, true
+	}
+	return maxEdge, true
 }
 
 // coopFocusedWindowIsExpanding ports CooperativeCornerResize.focusedWindowIsExpanding.
@@ -101,14 +95,8 @@ func coopOverlapsBoundaryBand(candidate Rect, boundary float64, axis int, tolera
 
 // coopPerpendicularOverlap ports CooperativeCornerResize.perpendicularOverlap.
 func coopPerpendicularOverlap(candidate, focused Rect, movedEdge coopMovedEdge) float64 {
-	switch movedEdge {
-	case coopEdgeLeft, coopEdgeRight:
-		return coopIntervalOverlap(coopInterval{candidate.stdMinY(), candidate.stdMaxY()},
-			coopInterval{focused.stdMinY(), focused.stdMaxY()})
-	default:
-		return coopIntervalOverlap(coopInterval{candidate.stdMinX(), candidate.stdMaxX()},
-			coopInterval{focused.stdMinX(), focused.stdMaxX()})
-	}
+	axis := coopPerpendicularAxis(coopAxisForEdge(movedEdge))
+	return coopIntervalOverlap(coopAxisInterval(candidate, axis), coopAxisInterval(focused, axis))
 }
 
 // coopMatchesOuterMin ports CooperativeCornerResize.matchesOuterMin.
@@ -140,40 +128,28 @@ func coopTouchesOldMovingEdge(candidate, focused Rect, movedEdge coopMovedEdge, 
 
 // coopIsSupportedPerpendicularSpan ports CooperativeCornerResize.isSupportedPerpendicularSpan.
 func coopIsSupportedPerpendicularSpan(candidate, focused Rect, movedEdge coopMovedEdge, tolerance float64) bool {
-	switch movedEdge {
-	case coopEdgeLeft, coopEdgeRight:
-		return coopApproximatelyMatchesSpan(candidate.stdMinY(), candidate.stdMaxY(),
-			focused.stdMinY(), focused.stdMaxY(), tolerance)
-	default:
-		return coopApproximatelyMatchesSpan(candidate.stdMinX(), candidate.stdMaxX(),
-			focused.stdMinX(), focused.stdMaxX(), tolerance)
-	}
+	axis := coopPerpendicularAxis(coopAxisForEdge(movedEdge))
+	return coopApproximatelyMatchesSpan(coopAxisMin(candidate, axis), coopAxisMax(candidate, axis),
+		coopAxisMin(focused, axis), coopAxisMax(focused, axis), tolerance)
+}
+
+// coopSpansMatch reports whether both ends of the frames' extents on axis agree
+// within tolerance.
+func coopSpansMatch(lhs, rhs Rect, axis int, tolerance float64) bool {
+	return math.Abs(coopAxisMin(lhs, axis)-coopAxisMin(rhs, axis)) <= tolerance &&
+		math.Abs(coopAxisMax(lhs, axis)-coopAxisMax(rhs, axis)) <= tolerance
 }
 
 // coopMatchesPerpendicularSpan ports CooperativeCornerResize.matchesPerpendicularSpan:
 // the candidate's perpendicular extent equals the focused window's, within tolerance.
 func coopMatchesPerpendicularSpan(candidate, focused Rect, movedEdge coopMovedEdge, tolerance float64) bool {
-	switch movedEdge {
-	case coopEdgeLeft, coopEdgeRight:
-		return math.Abs(candidate.stdMinY()-focused.stdMinY()) <= tolerance &&
-			math.Abs(candidate.stdMaxY()-focused.stdMaxY()) <= tolerance
-	default:
-		return math.Abs(candidate.stdMinX()-focused.stdMinX()) <= tolerance &&
-			math.Abs(candidate.stdMaxX()-focused.stdMaxX()) <= tolerance
-	}
+	return coopSpansMatch(candidate, focused, coopPerpendicularAxis(coopAxisForEdge(movedEdge)), tolerance)
 }
 
 // coopMatchesMovingSpan ports CooperativeCornerResize.matchesMovingSpan: the
 // candidate's extent along the moved axis equals the focused window's.
 func coopMatchesMovingSpan(candidate, focused Rect, movedEdge coopMovedEdge, tolerance float64) bool {
-	switch movedEdge {
-	case coopEdgeLeft, coopEdgeRight:
-		return math.Abs(candidate.stdMinX()-focused.stdMinX()) <= tolerance &&
-			math.Abs(candidate.stdMaxX()-focused.stdMaxX()) <= tolerance
-	default:
-		return math.Abs(candidate.stdMinY()-focused.stdMinY()) <= tolerance &&
-			math.Abs(candidate.stdMaxY()-focused.stdMaxY()) <= tolerance
-	}
+	return coopSpansMatch(candidate, focused, coopAxisForEdge(movedEdge), tolerance)
 }
 
 // coopApproximatelyMatchesSpan ports CooperativeCornerResize.approximatelyMatchesSpan.
@@ -211,10 +187,8 @@ func coopIsContainedInSameSideRegion(candidate, focused Rect, movedEdge coopMove
 
 // coopApproximatelyMatchesFrame ports CooperativeCornerResize.approximatelyMatchesFrame.
 func coopApproximatelyMatchesFrame(candidate, focused Rect, tolerance float64) bool {
-	return math.Abs(candidate.stdMinX()-focused.stdMinX()) <= tolerance &&
-		math.Abs(candidate.stdMaxX()-focused.stdMaxX()) <= tolerance &&
-		math.Abs(candidate.stdMinY()-focused.stdMinY()) <= tolerance &&
-		math.Abs(candidate.stdMaxY()-focused.stdMaxY()) <= tolerance
+	return coopSpansMatch(candidate, focused, cornerCycleExpansionHorizontal, tolerance) &&
+		coopSpansMatch(candidate, focused, cornerCycleExpansionVertical, tolerance)
 }
 
 // coopSharesSameSideFixedEdge ports CooperativeCornerResize.sharesSameSideFixedEdge.

@@ -98,6 +98,11 @@ func coopClamp(value, lo, hi float64) float64 {
 // coopInterval is a closed range on one axis, used for the interval helpers.
 type coopInterval struct{ lo, hi float64 }
 
+// coopAxisInterval is the frame's extent on axis.
+func coopAxisInterval(frame Rect, axis int) coopInterval {
+	return coopInterval{coopAxisMin(frame, axis), coopAxisMax(frame, axis)}
+}
+
 // coopIntervalOverlap ports CooperativeCornerResize.intervalOverlap.
 func coopIntervalOverlap(lhs, rhs coopInterval) float64 {
 	return math.Max(0, math.Min(lhs.hi, rhs.hi)-math.Max(lhs.lo, rhs.lo))

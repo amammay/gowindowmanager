@@ -16,27 +16,35 @@ func coopFrameOccupiesSourceFor(cfg coopGeometryConfig, frame Rect, action strin
 		return false
 	}
 	gap := cfg.GapSize
+	left := func() bool {
+		return coopMatchesOuterMin(frame.stdMinX(), screen, cornerCycleExpansionHorizontal, tolerance, gap)
+	}
+	right := func() bool {
+		return coopMatchesOuterMax(frame.stdMaxX(), screen, cornerCycleExpansionHorizontal, tolerance, gap)
+	}
+	top := func() bool {
+		return coopMatchesOuterMax(frame.stdMaxY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+	}
+	bottom := func() bool {
+		return coopMatchesOuterMin(frame.stdMinY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+	}
 	switch action {
 	case "left-half":
-		return coopMatchesOuterMin(frame.stdMinX(), screen, cornerCycleExpansionHorizontal, tolerance, gap)
+		return left()
 	case "right-half":
-		return coopMatchesOuterMax(frame.stdMaxX(), screen, cornerCycleExpansionHorizontal, tolerance, gap)
+		return right()
 	case "top-half":
-		return coopMatchesOuterMax(frame.stdMaxY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return top()
 	case "bottom-half":
-		return coopMatchesOuterMin(frame.stdMinY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return bottom()
 	case "top-left":
-		return coopMatchesOuterMin(frame.stdMinX(), screen, cornerCycleExpansionHorizontal, tolerance, gap) &&
-			coopMatchesOuterMax(frame.stdMaxY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return left() && top()
 	case "top-right":
-		return coopMatchesOuterMax(frame.stdMaxX(), screen, cornerCycleExpansionHorizontal, tolerance, gap) &&
-			coopMatchesOuterMax(frame.stdMaxY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return right() && top()
 	case "bottom-left":
-		return coopMatchesOuterMin(frame.stdMinX(), screen, cornerCycleExpansionHorizontal, tolerance, gap) &&
-			coopMatchesOuterMin(frame.stdMinY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return left() && bottom()
 	case "bottom-right":
-		return coopMatchesOuterMax(frame.stdMaxX(), screen, cornerCycleExpansionHorizontal, tolerance, gap) &&
-			coopMatchesOuterMin(frame.stdMinY(), screen, cornerCycleExpansionVertical, tolerance, gap)
+		return right() && bottom()
 	}
 	return false
 }
@@ -80,20 +88,9 @@ func coopMovedEdgeMatches(axis int, movedEdge coopMovedEdge) bool {
 // The frame must sit beyond the source's moved edge, with its perpendicular span
 // matching the source's, and with a gap of cfg.GapSize between them.
 func coopFrameIsAdjacentToCleanupSource(cfg coopGeometryConfig, frame, source Rect, movedEdge coopMovedEdge, axis int, tolerance float64) bool {
-	if !coopMovedEdgeMatches(axis, movedEdge) || !coopMatchesPerpendicularSpan(frame, source, movedEdge, tolerance) {
-		return false
-	}
-	gap := cfg.GapSize
-	switch movedEdge {
-	case coopEdgeRight:
-		return math.Abs((frame.stdMinX()-source.stdMaxX())-gap) <= tolerance
-	case coopEdgeLeft:
-		return math.Abs((source.stdMinX()-frame.stdMaxX())-gap) <= tolerance
-	case coopEdgeTop:
-		return math.Abs((frame.stdMinY()-source.stdMaxY())-gap) <= tolerance
-	default:
-		return math.Abs((source.stdMinY()-frame.stdMaxY())-gap) <= tolerance
-	}
+	return coopMovedEdgeMatches(axis, movedEdge) &&
+		coopMatchesPerpendicularSpan(frame, source, movedEdge, tolerance) &&
+		coopTouchesOldMovingEdge(frame, source, movedEdge, tolerance, cfg.GapSize)
 }
 
 // coopIntendedCleanupTargetFrames ports the private intendedCleanupTargetFrames.
@@ -150,24 +147,11 @@ func coopNearestTargetSize(observedSize float64, frames []Rect, axis int, tolera
 
 // coopMinimumRestrictedCleanupTargetFrame ports the private function of the same
 // name. An observed size strictly between the smallest and second-smallest cycle
-// sizes (each shifted 4 points inward) is taken to be pinned at the smallest one.
+// sizes (each shifted coopCycleBoundaryTolerance inward) is taken to be pinned at the smallest one.
 // The frame returned is resized to that smallest size on the moved edge.
 func coopMinimumRestrictedCleanupTargetFrame(cfg coopGeometryConfig, action string, observed, screen Rect, axis int, movedEdge coopMovedEdge, tolerance float64) (Rect, bool) {
-	var sizes []float64
-	for _, target := range coopCycleTargetFrames(cfg, action, screen, axis) {
-		sizes = append(sizes, coopFrameAxisSize(target.gappedFrame, axis))
-	}
-	sizes = coopUniqueSortedSizes(sizes)
-	if len(sizes) < 2 {
-		return Rect{}, false
-	}
-	minimumCycleSize := sizes[0]
-	secondMinimumCycleSize := sizes[1]
-	observedSize := coopFrameAxisSize(observed, axis)
-	// Keep a near-boundary constrained size distinct from the exact cycle size it could not reach.
-	const cycleBoundaryTolerance = 4.0
-
-	if !(observedSize > minimumCycleSize+cycleBoundaryTolerance && observedSize < secondMinimumCycleSize-cycleBoundaryTolerance) {
+	minimumCycleSize, secondMinimumCycleSize, ok := coopSmallestCycleSizes(cfg, action, screen, axis)
+	if !ok || !coopBetweenSmallestSizes(coopFrameAxisSize(observed, axis), minimumCycleSize, secondMinimumCycleSize) {
 		return Rect{}, false
 	}
 	return coopFrameResizedToSize(observed, axis, movedEdge, minimumCycleSize, screen), true

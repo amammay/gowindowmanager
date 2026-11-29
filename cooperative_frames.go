@@ -7,13 +7,6 @@ import (
 // The frames windows take for a position of the shared edge, and whether a window
 // is off its frame.
 
-// coopProposedFrameForAffectedWindow ports CooperativeCornerResize.proposedFrameForAffectedWindow.
-// It is for diagnostics only; the proposed frame is not rounded or clamped.
-func coopProposedFrameForAffectedWindow(aw coopAffectedWindow, desiredEdge float64, movedEdge coopMovedEdge,
-	axis int, newFocusedFrame, screenFrame Rect, gapSize float64) Rect {
-	return coopFrameForAffectedWindow(aw, desiredEdge, movedEdge, axis, newFocusedFrame, screenFrame, gapSize)
-}
-
 // coopClampedFrameForAffectedWindow ports CooperativeCornerResize.clampedFrameForAffectedWindow.
 func coopClampedFrameForAffectedWindow(aw coopAffectedWindow, clampedEdge float64, movedEdge coopMovedEdge,
 	axis int, newFocusedFrame, screenFrame Rect, gapSize float64) Rect {
@@ -23,7 +16,9 @@ func coopClampedFrameForAffectedWindow(aw coopAffectedWindow, clampedEdge float6
 }
 
 // coopFrameForAffectedWindow ports CooperativeCornerResize.frameForAffectedWindow:
-// the frame an affected window takes when the shared edge is at edge.
+// the frame an affected window takes when the shared edge is at edge. It is also
+// upstream's proposedFrameForAffectedWindow, the unrounded and unclamped frame
+// that the plan only logs.
 func coopFrameForAffectedWindow(aw coopAffectedWindow, edge float64, movedEdge coopMovedEdge, axis int,
 	newFocusedFrame, screenFrame Rect, gapSize float64) Rect {
 	switch aw.role {
@@ -160,10 +155,7 @@ func coopFrameNeedsCorrection(plannedFrame, actualFrame, screenFrame Rect, toler
 	if !screenFrame.insetBy(-tolerance, -tolerance).contains(actualFrame) {
 		return true
 	}
-	return math.Abs(plannedFrame.stdMinX()-actualFrame.stdMinX()) > tolerance ||
-		math.Abs(plannedFrame.stdMinY()-actualFrame.stdMinY()) > tolerance ||
-		math.Abs(plannedFrame.Width-actualFrame.Width) > tolerance ||
-		math.Abs(plannedFrame.Height-actualFrame.Height) > tolerance
+	return coopFramesDiffer(plannedFrame, actualFrame, tolerance)
 }
 
 // coopFrameNeedsApplication ports CooperativeCornerResize.frameNeedsApplication:

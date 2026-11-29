@@ -6,9 +6,13 @@ package main
 // tidying the layout a window leaves behind. The geometry is in
 // cooperative_coordinator_geometry.go and cooperative_resize_plan.go.
 //
+// This file holds the types and the planning of a move. The writes are in
+// cooperative_placement.go, the cleanup in cooperative_cleanup.go and the session
+// glue in cooperative_session.go.
+//
 // The runtime depends only on interfaces. The Accessibility windows come from a
 // coopWindowSource and a coopElement, and the session history is written through
-// the session glue at the bottom of this file, which performWindow calls. Tests
+// the session glue in cooperative_session.go, which performWindow calls. Tests
 // substitute fakes for both.
 //
 // Coordinate spaces follow upstream. The planner works in y-up Cocoa space, so
@@ -192,6 +196,27 @@ func (m *coopMove) windowsOn(screen Rect) []coopLiveWindow {
 	return out
 }
 
+// candidate is a live window as the planner takes it, in y-up space.
+func (r *coopRuntime) candidate(w coopLiveWindow) coopCandidate {
+	return coopCandidate{ID: w.ID, Frame: r.flip(w.Frame), MinimumSize: w.MinimumSize}
+}
+
+// neighbours splits enumerated windows into the planner's candidates, with their
+// handles by identifier, and the focused window, nil when it was not enumerated.
+func (r *coopRuntime) neighbours(live []coopLiveWindow, focusedID uint32) (candidates []coopCandidate,
+	byID map[uint32]coopElement, focused *coopLiveWindow) {
+	byID = map[uint32]coopElement{}
+	for i, w := range live {
+		if w.ID == focusedID {
+			focused = &live[i]
+			continue
+		}
+		candidates = append(candidates, r.candidate(w))
+		byID[w.ID] = w.Window
+	}
+	return candidates, byID, focused
+}
+
 // freshYUp reads a window's frame now, in y-up space. A window whose frame cannot
 // be read has a null frame, which the planner treats as unknown, as upstream's
 // element.frame does.
@@ -239,15 +264,7 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	}
 
 	m.screenTL = r.flip(req.screen)
-	var candidates []coopCandidate
-	byID := map[uint32]coopElement{}
-	for _, w := range m.windowsOn(m.screenTL) {
-		if w.ID == req.focusedID {
-			continue
-		}
-		candidates = append(candidates, coopCandidate{ID: w.ID, Frame: r.flip(w.Frame), MinimumSize: w.MinimumSize})
-		byID[w.ID] = w.Window
-	}
+	candidates, byID, _ := r.neighbours(m.windowsOn(m.screenTL), req.focusedID)
 
 	requested := req.target
 	if !isRepeated && coopIsCornerAction(req.action) {

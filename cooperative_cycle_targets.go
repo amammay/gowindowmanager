@@ -71,6 +71,37 @@ func coopFrameAxisSize(frame Rect, axis int) float64 {
 	return frame.Height
 }
 
+// coopCycleTargetSizes is the gapped size on axis of each cycle target of an
+// action, in cycling order.
+func coopCycleTargetSizes(cfg coopGeometryConfig, action string, screen Rect, axis int) []float64 {
+	var sizes []float64
+	for _, target := range coopCycleTargetFrames(cfg, action, screen, axis) {
+		sizes = append(sizes, coopFrameAxisSize(target.gappedFrame, axis))
+	}
+	return sizes
+}
+
+// coopCycleBoundaryTolerance keeps a near-boundary constrained size distinct from
+// the exact cycle size it could not reach. Detection tolerance finds neighbors;
+// only these fixed 4 points decide that a size sits on a cycle boundary.
+const coopCycleBoundaryTolerance = 4.0
+
+// coopSmallestCycleSizes returns the smallest and second-smallest distinct cycle
+// sizes of an action, false when it has fewer than two.
+func coopSmallestCycleSizes(cfg coopGeometryConfig, action string, screen Rect, axis int) (smallest, second float64, ok bool) {
+	sizes := coopUniqueSortedSizes(coopCycleTargetSizes(cfg, action, screen, axis))
+	if len(sizes) < 2 {
+		return 0, 0, false
+	}
+	return sizes[0], sizes[1], true
+}
+
+// coopBetweenSmallestSizes reports whether size lies strictly between the two
+// sizes, each moved the boundary tolerance inward.
+func coopBetweenSmallestSizes(size, smallest, second float64) bool {
+	return size > smallest+coopCycleBoundaryTolerance && size < second-coopCycleBoundaryTolerance
+}
+
 // coopAdjacentAxisSize ports the private adjacentAxisSize: how far a neighbor's
 // far edge would extend from the focused window's moved edge, after the gap,
 // clamped to zero.
@@ -99,8 +130,7 @@ func coopFramesMatch(lhs, rhs Rect, tolerance float64) bool {
 // configured size.
 func coopObservedFrameMatchesNonConfiguredCycleTarget(cfg coopGeometryConfig, action string, observed, screen Rect, axis int, configuredSize, tolerance float64) bool {
 	observedSize := coopFrameAxisSize(observed, axis)
-	for _, target := range coopCycleTargetFrames(cfg, action, screen, axis) {
-		targetSize := coopFrameAxisSize(target.gappedFrame, axis)
+	for _, targetSize := range coopCycleTargetSizes(cfg, action, screen, axis) {
 		if math.Abs(targetSize-observedSize) <= tolerance && math.Abs(targetSize-configuredSize) > tolerance {
 			return true
 		}
@@ -112,8 +142,8 @@ func coopObservedFrameMatchesNonConfiguredCycleTarget(cfg coopGeometryConfig, ac
 // The observed size matches any cycle size.
 func coopObservedFrameMatchesCycleTarget(cfg coopGeometryConfig, action string, observed, screen Rect, axis int, tolerance float64) bool {
 	observedSize := coopFrameAxisSize(observed, axis)
-	for _, target := range coopCycleTargetFrames(cfg, action, screen, axis) {
-		if math.Abs(coopFrameAxisSize(target.gappedFrame, axis)-observedSize) <= tolerance {
+	for _, size := range coopCycleTargetSizes(cfg, action, screen, axis) {
+		if math.Abs(size-observedSize) <= tolerance {
 			return true
 		}
 	}
@@ -129,10 +159,7 @@ func coopAdjacentSmallerCycleTargetContainsWindow(cfg coopGeometryConfig, candid
 	if !ok {
 		return false
 	}
-	var adjacentSizes []float64
-	for _, target := range coopCycleTargetFrames(cfg, adjacentAction, screen, axis) {
-		adjacentSizes = append(adjacentSizes, coopFrameAxisSize(target.gappedFrame, axis))
-	}
+	adjacentSizes := coopCycleTargetSizes(cfg, adjacentAction, screen, axis)
 	sizeTolerance := math.Max(4, tolerance)
 
 	for _, candidate := range candidates {
@@ -182,20 +209,11 @@ func coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg coopGeometryConfig
 		return coopCycleLookAheadTarget{}, false
 	}
 
-	var adjacentSizes []float64
-	for _, target := range coopCycleTargetFrames(cfg, adjacentAction, screen, axis) {
-		adjacentSizes = append(adjacentSizes, coopFrameAxisSize(target.gappedFrame, axis))
-	}
-	adjacentSizes = coopUniqueSortedSizes(adjacentSizes)
-	if len(adjacentSizes) < 2 {
+	minimumCycleSize, secondMinimumCycleSize, ok := coopSmallestCycleSizes(cfg, adjacentAction, screen, axis)
+	if !ok {
 		return coopCycleLookAheadTarget{}, false
 	}
-	minimumCycleSize := adjacentSizes[0]
-	secondMinimumCycleSize := adjacentSizes[1]
 	sizeTolerance := math.Max(4, tolerance)
-	// Detection tolerance finds neighbors; only a fixed 4 points decides that a
-	// size sits on a cycle boundary.
-	const cycleBoundaryTolerance = 4.0
 
 	var restrictedAdjacent *coopCandidate
 	for i := range candidates {
@@ -206,8 +224,7 @@ func coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg coopGeometryConfig
 		}
 		currentSize := coopFrameAxisSize(frame, axis)
 		proposedSize := coopAdjacentAxisSize(cfg, frame, requested, movedEdge)
-		if currentSize > minimumCycleSize+cycleBoundaryTolerance &&
-			currentSize < secondMinimumCycleSize-cycleBoundaryTolerance &&
+		if coopBetweenSmallestSizes(currentSize, minimumCycleSize, secondMinimumCycleSize) &&
 			proposedSize < currentSize-sizeTolerance {
 			restrictedAdjacent = &candidate
 			break

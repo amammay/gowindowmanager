@@ -10,11 +10,14 @@ import (
 // needsWrites reports whether the focused window or a cooperating one is off its
 // planned frame, as upstream's needsApplication does.
 func (m *coopMove) needsWrites(p *coopApplicationPlan) bool {
-	if coopFrameNeedsApplication(m.req.current, p.focused, p.screen, coopLayoutTolerance) {
-		return true
-	}
-	for _, a := range p.adjustments {
-		if coopFrameNeedsApplication(m.freshYUp(a.window), a.newFrame, p.screen, coopLayoutTolerance) {
+	return coopFrameNeedsApplication(m.req.current, p.focused, p.screen, coopLayoutTolerance) ||
+		m.anyNeedsWrite(p.adjustments, p.screen)
+}
+
+// anyNeedsWrite reports whether a planned window, read now, is off its frame.
+func (m *coopMove) anyNeedsWrite(adjustments []coopApplicationAdjustment, screen Rect) bool {
+	for _, a := range adjustments {
+		if coopFrameNeedsApplication(m.freshYUp(a.window), a.newFrame, screen, coopLayoutTolerance) {
 			return true
 		}
 	}
@@ -32,28 +35,22 @@ func (m *coopMove) run() (Rect, error) {
 	}
 	p := m.plan
 	if coopFocusedWindowIsExpanding(m.req.current, p.focused, p.axis) {
-		m.apply(p.adjustments, coopKindAdjacent, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
-		m.apply(p.adjustments, coopKindMatchingFocusedFrame, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
+		m.applyBoth(p.adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
 		if corrected, ok := m.correctionAfterCooperating(p); ok {
 			p = corrected
-			m.apply(p.adjustments, coopKindAdjacent, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
-			m.apply(p.adjustments, coopKindMatchingFocusedFrame, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+			m.applyBoth(p.adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
 		}
 		if err := m.placeFocused(p.focused, p.screen); err != nil {
-			return Rect{}, err
-		}
-		if err := m.settle(p); err != nil {
 			return Rect{}, err
 		}
 	} else {
 		if err := m.placeFocused(p.focused, p.screen); err != nil {
 			return Rect{}, err
 		}
-		m.apply(p.adjustments, coopKindMatchingFocusedFrame, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
-		m.apply(p.adjustments, coopKindAdjacent, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
-		if err := m.settle(p); err != nil {
-			return Rect{}, err
-		}
+		m.applyBoth(p.adjustments, false, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
+	}
+	if err := m.settle(p); err != nil {
+		return Rect{}, err
 	}
 	return m.focusedNow(), nil
 }
@@ -111,15 +108,13 @@ func (m *coopMove) settle(p *coopApplicationPlan) error {
 	}
 	adjustments := adjustmentsFor(correction.Adjustments, adjustmentWindows(p.adjustments))
 	if coopFocusedWindowIsExpanding(p.oldFocused, correction.FocusedFrame, p.axis) {
-		m.apply(adjustments, coopKindAdjacent, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
-		m.apply(adjustments, coopKindMatchingFocusedFrame, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+		m.applyBoth(adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
 		return m.placeFocused(correction.FocusedFrame, p.screen)
 	}
 	if err := m.placeFocused(correction.FocusedFrame, p.screen); err != nil {
 		return err
 	}
-	m.apply(adjustments, coopKindMatchingFocusedFrame, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
-	m.apply(adjustments, coopKindAdjacent, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+	m.applyBoth(adjustments, false, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
 	return nil
 }
 
@@ -130,6 +125,19 @@ func (m *coopMove) actualFrames(adjustments []coopApplicationAdjustment) map[uin
 		actual[a.id] = m.freshYUp(a.window)
 	}
 	return actual
+}
+
+// applyBoth applies the adjustments of both kinds: the adjacent windows first when
+// the focused window is expanding, so that they give up room before it is taken,
+// and the matching windows first otherwise.
+func (m *coopMove) applyBoth(adjustments []coopApplicationAdjustment, expanding bool, screen Rect,
+	sourceAction string, edge coopMovedEdge, history coopHistoryUpdate) {
+	first, second := coopKindMatchingFocusedFrame, coopKindAdjacent
+	if expanding {
+		first, second = second, first
+	}
+	m.apply(adjustments, first, screen, sourceAction, edge, history)
+	m.apply(adjustments, second, screen, sourceAction, edge, history)
 }
 
 // apply ports CooperativeResizeCoordinator.apply: every adjustment of the given

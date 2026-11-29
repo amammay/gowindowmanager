@@ -7,7 +7,11 @@ package main
 // cleanup source and target selection that decides which window a departing
 // cooperative window leaves behind. The runtime half of the coordinator (finding
 // live windows, writing frames, history, and settling after refused writes) is in
-// cooperative_coordinator.go, and nothing in this file touches a window.
+// cooperative_coordinator.go, and nothing in this half touches a window.
+//
+// This file holds the shared types and the action statics. The frames are in
+// cooperative_action_frames.go, the cycle matching in cooperative_cycle_targets.go
+// and the cleanup selection in cooperative_cleanup_geometry.go.
 //
 // Coordinate space: as in cooperative_resize_plan.go, every frame here is in
 // upstream's y-up Cocoa space (bottom-left origin, y growing upward). The

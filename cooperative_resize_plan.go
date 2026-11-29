@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// This file is a pure port of upstream Rectangle's
+// This file and cooperative_{rect,axes,edge_detection,neighbors,constraints,frames,
+// observed_boundary}.go are a pure port of upstream Rectangle's
 // CooperativeCornerResize/CooperativeCornerResize.swift: the planner that
 // decides which neighbors give up or take room when a focused window resizes
 // against a shared edge, and the settling pass that corrects a plan after the
@@ -24,7 +25,7 @@ import (
 // CGRect semantics: upstream reads CGRect.minX/maxX/minY/maxY, which are
 // standardized (the min and max of origin and origin plus size, even for a
 // negative size), and width/height, which are raw. The stdMin*/stdMax* methods
-// below return the standardized values; Width and Height are read raw.
+// in cooperative_rect.go return the standardized values; Width and Height are read raw.
 //
 // Swift default arguments become the zero value of coopPlanOptions: zero gap,
 // nil optionals, and an empty ActionDescription for the function's own default.
@@ -183,7 +184,7 @@ func coopPlan(oldFocusedFrame, newFocusedFrame, screenFrame Rect, candidates []c
 
 	adjustments := make([]coopAdjustment, 0, len(affected))
 	for _, aw := range affected {
-		proposed := coopProposedFrameForAffectedWindow(aw, desiredEdge, movedEdge, axis, newFocusedFrame,
+		proposed := coopFrameForAffectedWindow(aw, desiredEdge, movedEdge, axis, newFocusedFrame,
 			screenFrame, opts.GapSize)
 		clamped := coopClampedFrameForAffectedWindow(aw, clampedEdge, movedEdge, axis, newFocusedFrame,
 			screenFrame, opts.GapSize)
@@ -219,24 +220,7 @@ func coopCorrectionPlan(oldFocusedFrame, requestedFocusedFrame Rect, plannedPlan
 	screenFrame Rect, candidates []coopCandidate, actualFocusedFrame Rect,
 	actualCandidateFramesByID map[uint32]Rect, axis int, tolerance, layoutTolerance float64,
 	minimumSize coopSize, opts coopPlanOptions) *coopResizePlan {
-	plannedAdjustmentsByID := make(map[uint32]coopAdjustment, len(plannedPlan.Adjustments))
-	for _, adjustment := range plannedPlan.Adjustments {
-		plannedAdjustmentsByID[adjustment.ID] = adjustment
-	}
-	focusedNeedsCorrection := coopFrameNeedsCorrection(plannedPlan.FocusedFrame, actualFocusedFrame,
-		screenFrame, layoutTolerance)
-	cooperatingNeedsCorrection := false
-	for _, adjustment := range plannedPlan.Adjustments {
-		actualFrame, ok := actualCandidateFramesByID[adjustment.ID]
-		if !ok {
-			continue
-		}
-		if coopFrameNeedsCorrection(adjustment.NewFrame, actualFrame, screenFrame, layoutTolerance) {
-			cooperatingNeedsCorrection = true
-			break
-		}
-	}
-	if !focusedNeedsCorrection && !cooperatingNeedsCorrection {
+	if !coopNeedsSettling(plannedPlan, screenFrame, actualFocusedFrame, actualCandidateFramesByID, layoutTolerance) {
 		return nil
 	}
 
@@ -247,25 +231,8 @@ func coopCorrectionPlan(oldFocusedFrame, requestedFocusedFrame Rect, plannedPlan
 	}
 	effectiveFocusedMinimumSize := coopEffectiveMinimumSize(focusedBase, plannedPlan.FocusedFrame,
 		actualFocusedFrame, layoutTolerance)
-	effectiveCandidates := make([]coopCandidate, 0, len(candidates))
-	for _, candidate := range candidates {
-		plannedAdjustment, plannedOK := plannedAdjustmentsByID[candidate.ID]
-		actualFrame, actualOK := actualCandidateFramesByID[candidate.ID]
-		if !plannedOK || !actualOK {
-			effectiveCandidates = append(effectiveCandidates, candidate)
-			continue
-		}
-		base := fallbackMinimumSize
-		if candidate.MinimumSize != nil {
-			base = *candidate.MinimumSize
-		}
-		effectiveMinimum := coopEffectiveMinimumSize(base, plannedAdjustment.NewFrame, actualFrame, layoutTolerance)
-		effectiveCandidates = append(effectiveCandidates, coopCandidate{
-			ID:          candidate.ID,
-			Frame:       candidate.Frame,
-			MinimumSize: &effectiveMinimum,
-		})
-	}
+	effectiveCandidates := coopCandidatesWithRealizedMinimums(candidates, plannedPlan.Adjustments,
+		actualCandidateFramesByID, fallbackMinimumSize, layoutTolerance)
 
 	description := opts.ActionDescription
 	if description == "" {
@@ -284,10 +251,54 @@ func coopCorrectionPlan(oldFocusedFrame, requestedFocusedFrame Rect, plannedPlan
 		return nil
 	}
 
-	debugLog := append([]string{"Cooperative resize settling pass: actual frames rejected planned layout"}, correctedPlan.DebugLog...)
-	return &coopResizePlan{
-		FocusedFrame: correctedPlan.FocusedFrame,
-		Adjustments:  correctedPlan.Adjustments,
-		DebugLog:     debugLog,
+	correctedPlan.DebugLog = append([]string{"Cooperative resize settling pass: actual frames rejected planned layout"},
+		correctedPlan.DebugLog...)
+	return correctedPlan
+}
+
+// coopNeedsSettling reports whether the focused window or a planned neighbor with
+// a read frame is off the plan.
+func coopNeedsSettling(plan *coopResizePlan, screenFrame, actualFocusedFrame Rect,
+	actualCandidateFramesByID map[uint32]Rect, layoutTolerance float64) bool {
+	if coopFrameNeedsCorrection(plan.FocusedFrame, actualFocusedFrame, screenFrame, layoutTolerance) {
+		return true
 	}
+	for _, adjustment := range plan.Adjustments {
+		actualFrame, ok := actualCandidateFramesByID[adjustment.ID]
+		if ok && coopFrameNeedsCorrection(adjustment.NewFrame, actualFrame, screenFrame, layoutTolerance) {
+			return true
+		}
+	}
+	return false
+}
+
+// coopCandidatesWithRealizedMinimums is the candidates as the settling pass plans
+// with them: a planned neighbor with a read frame takes the minimum size its write
+// revealed, and the others are unchanged.
+func coopCandidatesWithRealizedMinimums(candidates []coopCandidate, planned []coopAdjustment,
+	actualCandidateFramesByID map[uint32]Rect, fallbackMinimumSize coopSize, layoutTolerance float64) []coopCandidate {
+	plannedAdjustmentsByID := make(map[uint32]coopAdjustment, len(planned))
+	for _, adjustment := range planned {
+		plannedAdjustmentsByID[adjustment.ID] = adjustment
+	}
+	effective := make([]coopCandidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		plannedAdjustment, plannedOK := plannedAdjustmentsByID[candidate.ID]
+		actualFrame, actualOK := actualCandidateFramesByID[candidate.ID]
+		if !plannedOK || !actualOK {
+			effective = append(effective, candidate)
+			continue
+		}
+		base := fallbackMinimumSize
+		if candidate.MinimumSize != nil {
+			base = *candidate.MinimumSize
+		}
+		effectiveMinimum := coopEffectiveMinimumSize(base, plannedAdjustment.NewFrame, actualFrame, layoutTolerance)
+		effective = append(effective, coopCandidate{
+			ID:          candidate.ID,
+			Frame:       candidate.Frame,
+			MinimumSize: &effectiveMinimum,
+		})
+	}
+	return effective
 }

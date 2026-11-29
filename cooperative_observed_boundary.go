@@ -50,17 +50,7 @@ func coopFocusedFrameResolvingRealizedCornerBoundary(requestedFocusedFrame, scre
 func coopObservedBoundaryFromAdjacentFrame(candidate, screenFrame Rect, movedEdge coopMovedEdge, axis int,
 	tolerance, gapSize float64) (float64, bool) {
 	switch movedEdge {
-	case coopEdgeRight:
-		if !coopMatchesOuterMax(coopAxisMax(candidate, axis), screenFrame, axis, tolerance, gapSize) {
-			return 0, false
-		}
-		return coopAxisMin(candidate, axis) - gapSize, true
-	case coopEdgeLeft:
-		if !coopMatchesOuterMin(coopAxisMin(candidate, axis), screenFrame, axis, tolerance, gapSize) {
-			return 0, false
-		}
-		return coopAxisMax(candidate, axis) + gapSize, true
-	case coopEdgeTop:
+	case coopEdgeRight, coopEdgeTop:
 		if !coopMatchesOuterMax(coopAxisMax(candidate, axis), screenFrame, axis, tolerance, gapSize) {
 			return 0, false
 		}
@@ -106,28 +96,24 @@ func coopObservedCornerBoundary(requestedFocusedFrame, screenFrame Rect, candida
 			continue
 		}
 
+		var edge float64
+		var priority int
 		if coopSharesSameSideFixedEdge(frame, requestedFocusedFrame, movedEdge, axis, tolerance) {
-			edge := coopEdgeCoordinate(frame, movedEdge)
-			if !coopIsValidObservedBoundary(edge, requestedFocusedFrame, screenFrame, movedEdge, axis, tolerance) {
+			edge, priority = coopEdgeCoordinate(frame, movedEdge), 0
+		} else {
+			adjacentEdge, ok := coopObservedBoundaryFromAdjacentFrame(frame, screenFrame, movedEdge, axis, tolerance, gapSize)
+			if !ok {
 				continue
 			}
-			observed = append(observed, coopObservedBoundary{
-				edge:                      edge,
-				priority:                  0,
-				distanceFromRequestedEdge: math.Abs(edge - desiredEdge),
-				id:                        candidate.ID,
-			})
-			continue
+			edge, priority = adjacentEdge, 1
 		}
-
-		adjacentEdge, ok := coopObservedBoundaryFromAdjacentFrame(frame, screenFrame, movedEdge, axis, tolerance, gapSize)
-		if !ok || !coopIsValidObservedBoundary(adjacentEdge, requestedFocusedFrame, screenFrame, movedEdge, axis, tolerance) {
+		if !coopIsValidObservedBoundary(edge, requestedFocusedFrame, screenFrame, movedEdge, axis, tolerance) {
 			continue
 		}
 		observed = append(observed, coopObservedBoundary{
-			edge:                      adjacentEdge,
-			priority:                  1,
-			distanceFromRequestedEdge: math.Abs(adjacentEdge - desiredEdge),
+			edge:                      edge,
+			priority:                  priority,
+			distanceFromRequestedEdge: math.Abs(edge - desiredEdge),
 			id:                        candidate.ID,
 		})
 	}

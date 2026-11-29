@@ -33,19 +33,7 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 	gap := r.cfg.GapSize
 	tolerance := coopDetectionTolerance(screen, gap)
 	captureTolerance := coopCaptureTolerance(screen, axis)
-	live := m.windowsOn(r.flip(screen))
-	var candidates []coopCandidate
-	byID := map[uint32]coopElement{}
-	var focusedLive *coopLiveWindow
-	for i := range live {
-		w := live[i]
-		if w.ID == req.focusedID {
-			focusedLive = &live[i]
-			continue
-		}
-		candidates = append(candidates, coopCandidate{ID: w.ID, Frame: r.flip(w.Frame), MinimumSize: w.MinimumSize})
-		byID[w.ID] = w.Window
-	}
+	candidates, byID, focusedLive := r.neighbours(m.windowsOn(r.flip(screen)), req.focusedID)
 	observed, ok := coopCleanupSourceFrame(r.cfg, previous, oldFocused, candidates, screen, axis, edge, tolerance, captureTolerance)
 	if !ok {
 		return
@@ -55,7 +43,7 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 	cleanupCandidates := append([]coopCandidate(nil), candidates...)
 	focusedDestination := newFocused
 	if focusedLive != nil {
-		fc := coopCandidate{ID: req.focusedID, Frame: r.flip(focusedLive.Frame), MinimumSize: focusedLive.MinimumSize}
+		fc := r.candidate(*focusedLive)
 		targetCandidates = append(targetCandidates, fc)
 		cleanupCandidates = append(cleanupCandidates, fc)
 		byID[req.focusedID] = focusedLive.Window
@@ -83,14 +71,7 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 		return
 	}
 	adjustments := adjustmentsFor(cleanupPlan.Adjustments, byID)
-	needed := false
-	for _, a := range adjustments {
-		if coopFrameNeedsApplication(m.freshYUp(a.window), a.newFrame, screen, coopLayoutTolerance) {
-			needed = true
-			break
-		}
-	}
-	if !needed {
+	if !m.anyNeedsWrite(adjustments, screen) {
 		return
 	}
 	m.applyCleanup(adjustments, observed, cleanupPlan.FocusedFrame, previous, edge, axis, screen)
@@ -109,11 +90,6 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 // preserved history.
 func (m *coopMove) applyCleanup(adjustments []coopApplicationAdjustment, oldFocused, solvedFocused Rect,
 	sourceAction string, edge coopMovedEdge, axis int, screen Rect) {
-	if coopFocusedWindowIsExpanding(oldFocused, solvedFocused, axis) {
-		m.apply(adjustments, coopKindAdjacent, screen, sourceAction, edge, coopHistoryPreserve)
-		m.apply(adjustments, coopKindMatchingFocusedFrame, screen, sourceAction, edge, coopHistoryPreserve)
-		return
-	}
-	m.apply(adjustments, coopKindMatchingFocusedFrame, screen, sourceAction, edge, coopHistoryPreserve)
-	m.apply(adjustments, coopKindAdjacent, screen, sourceAction, edge, coopHistoryPreserve)
+	m.applyBoth(adjustments, coopFocusedWindowIsExpanding(oldFocused, solvedFocused, axis),
+		screen, sourceAction, edge, coopHistoryPreserve)
 }

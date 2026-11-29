@@ -29,6 +29,15 @@ func (r coopRole) String() string {
 	return "unknown"
 }
 
+// kind is the adjustment kind of a window in this role: both matching roles move
+// with the focused window.
+func (r coopRole) kind() coopAdjustmentKind {
+	if r == coopRoleAdjacent {
+		return coopKindAdjacent
+	}
+	return coopKindMatchingFocusedFrame
+}
+
 // coopAffectedWindow is CooperativeCornerResize.AffectedWindow.
 type coopAffectedWindow struct {
 	candidate       coopCandidate
@@ -47,14 +56,17 @@ func coopAffectedWindows(discoveryFocusedFrame, newFocusedFrame, screenFrame Rec
 	fallbackMinimumSize coopSize, gapSize float64) ([]coopAffectedWindow, []string) {
 	var matchingFocusedFrame, matchingMovingSpan, adjacent []coopAffectedWindow
 	var debugLog []string
+	exclude := func(id uint32, reason string) {
+		debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d excluded: %s", id, reason))
+	}
 
 	for _, candidate := range candidates {
 		if candidate.Frame.isNull() {
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d excluded: null frame", candidate.ID))
+			exclude(candidate.ID, "null frame")
 			continue
 		}
 		if !screenFrame.intersects(candidate.Frame) {
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d excluded: outside visible frame", candidate.ID))
+			exclude(candidate.ID, "outside visible frame")
 			continue
 		}
 
@@ -62,65 +74,25 @@ func coopAffectedWindows(discoveryFocusedFrame, newFocusedFrame, screenFrame Rec
 		if candidate.MinimumSize != nil {
 			minimumSize = coopNormalizedMinimumSize(*candidate.MinimumSize)
 		}
-		strictLayoutFrame := coopNormalizedFullSpanFrame(candidate.Frame, discoveryFocusedFrame, movedEdge, tolerance)
-
-		if coopApproximatelyMatchesFrame(candidate.Frame, discoveryFocusedFrame, tolerance) {
-			matchingFocusedFrame = append(matchingFocusedFrame, coopAffectedWindow{
-				candidate:       candidate,
-				layoutFrame:     strictLayoutFrame,
-				role:            coopRoleMatchingFocusedFrame,
-				kind:            coopKindMatchingFocusedFrame,
-				minimumSize:     minimumSize,
-				inclusionReason: "matches focused frame",
-			})
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d included: matches focused frame", candidate.ID))
-			continue
-		}
-
-		if coopMatchesMovingSpan(candidate.Frame, discoveryFocusedFrame, movedEdge, tolerance) &&
-			coopIsSupportedPerpendicularSpan(candidate.Frame, discoveryFocusedFrame, movedEdge, tolerance) {
-			matchingMovingSpan = append(matchingMovingSpan, coopAffectedWindow{
-				candidate:       candidate,
-				layoutFrame:     strictLayoutFrame,
-				role:            coopRoleMatchingMovingSpan,
-				kind:            coopKindMatchingFocusedFrame,
-				minimumSize:     minimumSize,
-				inclusionReason: "matches moving span",
-			})
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d included: matches moving span", candidate.ID))
-			continue
-		}
-
-		if coopIsSupportedPerpendicularSpan(candidate.Frame, discoveryFocusedFrame, movedEdge, tolerance) &&
-			coopTouchesOldMovingEdge(candidate.Frame, discoveryFocusedFrame, movedEdge, tolerance, gapSize) {
-			adjacent = append(adjacent, coopAffectedWindow{
-				candidate:       candidate,
-				layoutFrame:     strictLayoutFrame,
-				role:            coopRoleAdjacent,
-				kind:            coopKindAdjacent,
-				minimumSize:     minimumSize,
-				inclusionReason: "touches shared edge",
-			})
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d included: touches shared edge", candidate.ID))
-			continue
-		}
-
-		captured, ok := coopCapturedWindow(candidate, discoveryFocusedFrame, newFocusedFrame, screenFrame,
-			movedEdge, captureTolerance, perpendicularCaptureTolerance, gapSize, minimumSize)
+		affected, ok := coopStrictWindow(candidate, discoveryFocusedFrame, movedEdge, tolerance, gapSize, minimumSize)
 		if !ok {
-			debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d excluded: no shared edge, boundary crossing, or capture-tolerance match", candidate.ID))
+			affected, ok = coopCapturedWindow(candidate, discoveryFocusedFrame, newFocusedFrame, screenFrame,
+				movedEdge, captureTolerance, perpendicularCaptureTolerance, gapSize, minimumSize)
+		}
+		if !ok {
+			exclude(candidate.ID, "no shared edge, boundary crossing, or capture-tolerance match")
 			continue
 		}
 
-		switch captured.role {
+		switch affected.role {
 		case coopRoleMatchingFocusedFrame:
-			matchingFocusedFrame = append(matchingFocusedFrame, captured)
+			matchingFocusedFrame = append(matchingFocusedFrame, affected)
 		case coopRoleMatchingMovingSpan:
-			matchingMovingSpan = append(matchingMovingSpan, captured)
+			matchingMovingSpan = append(matchingMovingSpan, affected)
 		case coopRoleAdjacent:
-			adjacent = append(adjacent, captured)
+			adjacent = append(adjacent, affected)
 		}
-		debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d included: %s", candidate.ID, captured.inclusionReason))
+		debugLog = append(debugLog, fmt.Sprintf("Cooperative resize candidate %d included: %s", candidate.ID, affected.inclusionReason))
 	}
 
 	windows := make([]coopAffectedWindow, 0, len(matchingFocusedFrame)+len(matchingMovingSpan)+len(adjacent))
@@ -128,6 +100,36 @@ func coopAffectedWindows(discoveryFocusedFrame, newFocusedFrame, screenFrame Rec
 	windows = append(windows, matchingMovingSpan...)
 	windows = append(windows, adjacent...)
 	return windows, debugLog
+}
+
+// coopStrictWindow is the part of affectedWindows that needs no capture: a
+// candidate that matches the focused frame or its moving span, or touches the
+// shared edge, within the detection tolerance.
+func coopStrictWindow(candidate coopCandidate, discoveryFocusedFrame Rect, movedEdge coopMovedEdge,
+	tolerance, gapSize float64, minimumSize coopSize) (coopAffectedWindow, bool) {
+	frame := candidate.Frame
+	var role coopRole
+	var reason string
+	switch {
+	case coopApproximatelyMatchesFrame(frame, discoveryFocusedFrame, tolerance):
+		role, reason = coopRoleMatchingFocusedFrame, "matches focused frame"
+	case coopMatchesMovingSpan(frame, discoveryFocusedFrame, movedEdge, tolerance) &&
+		coopIsSupportedPerpendicularSpan(frame, discoveryFocusedFrame, movedEdge, tolerance):
+		role, reason = coopRoleMatchingMovingSpan, "matches moving span"
+	case coopIsSupportedPerpendicularSpan(frame, discoveryFocusedFrame, movedEdge, tolerance) &&
+		coopTouchesOldMovingEdge(frame, discoveryFocusedFrame, movedEdge, tolerance, gapSize):
+		role, reason = coopRoleAdjacent, "touches shared edge"
+	default:
+		return coopAffectedWindow{}, false
+	}
+	return coopAffectedWindow{
+		candidate:       candidate,
+		layoutFrame:     coopNormalizedFullSpanFrame(frame, discoveryFocusedFrame, movedEdge, tolerance),
+		role:            role,
+		kind:            role.kind(),
+		minimumSize:     minimumSize,
+		inclusionReason: reason,
+	}, true
 }
 
 // coopCapturedWindow ports CooperativeCornerResize.capturedWindow: a candidate
@@ -178,15 +180,11 @@ func coopCapturedWindow(candidate coopCandidate, discoveryFocusedFrame, newFocus
 	}
 	reasonParts = append(reasonParts, fmt.Sprintf("nearest-region %s", assignment))
 
-	kind := coopKindMatchingFocusedFrame
-	if assignment == coopRoleAdjacent {
-		kind = coopKindAdjacent
-	}
 	return coopAffectedWindow{
 		candidate:       candidate,
 		layoutFrame:     layoutFrame,
 		role:            assignment,
-		kind:            kind,
+		kind:            assignment.kind(),
 		minimumSize:     minimumSize,
 		inclusionReason: strings.Join(reasonParts, ", "),
 	}, true
@@ -208,7 +206,7 @@ func coopNearestRole(candidate, focusedFrame, screenFrame Rect, movedEdge coopMo
 		adjacentInterval = coopInterval{coopAxisMin(screenFrame, axis), boundary - gapSize}
 	}
 
-	candidateInterval := coopInterval{coopAxisMin(candidate, axis), coopAxisMax(candidate, axis)}
+	candidateInterval := coopAxisInterval(candidate, axis)
 	sameOverlap := coopIntervalOverlap(candidateInterval, sameInterval)
 	adjacentOverlap := coopIntervalOverlap(candidateInterval, adjacentInterval)
 
@@ -294,19 +292,15 @@ func coopOuterMax(candidateMax, screenMin, screenMax, gapSize float64) float64 {
 // tolerance is snapped to exactly that extent.
 func coopNormalizedFullSpanFrame(candidate, focusedFrame Rect, movedEdge coopMovedEdge, tolerance float64) Rect {
 	result := candidate
-	switch movedEdge {
-	case coopEdgeLeft, coopEdgeRight:
-		if math.Abs(candidate.stdMinY()-focusedFrame.stdMinY()) <= tolerance &&
-			math.Abs(candidate.stdMaxY()-focusedFrame.stdMaxY()) <= tolerance {
-			result.Y = focusedFrame.stdMinY()
-			result.Height = focusedFrame.Height
-		}
-	default:
-		if math.Abs(candidate.stdMinX()-focusedFrame.stdMinX()) <= tolerance &&
-			math.Abs(candidate.stdMaxX()-focusedFrame.stdMaxX()) <= tolerance {
-			result.X = focusedFrame.stdMinX()
-			result.Width = focusedFrame.Width
-		}
+	if !coopMatchesPerpendicularSpan(candidate, focusedFrame, movedEdge, tolerance) {
+		return result
+	}
+	if coopAxisForEdge(movedEdge) == cornerCycleExpansionHorizontal {
+		result.Y = focusedFrame.stdMinY()
+		result.Height = focusedFrame.Height
+	} else {
+		result.X = focusedFrame.stdMinX()
+		result.Width = focusedFrame.Width
 	}
 	return result
 }
