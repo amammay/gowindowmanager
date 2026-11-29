@@ -145,6 +145,14 @@ func TestVerticalBandInnerBandsStayStatic(t *testing.T) {
 	}
 }
 
+// Without a repeat mode, switching between the end bands stays static too.
+func TestVerticalBandNoneModeAcrossRequests(t *testing.T) {
+	displays := screens(grid900)
+	actions := []string{"first-vertical-eighth", "first-vertical-eighth", "last-vertical-sixth", "last-vertical-sixth"}
+	s, w := modeSession(t, SubsequentNone, Rect{30, 30, 100, 100}, len(actions), displays)
+	runLayouts(t, s, w, displays, actions, actions)
+}
+
 func TestVerticalBandRepeatUnevenAxisCoordinates(t *testing.T) {
 	for _, tc := range []struct {
 		name, action string
