@@ -50,8 +50,7 @@ type historyState struct {
 }
 
 // actionSession owns retained window identities and all history for one listener run.
-// actionSession groups immutable-for-an-action settings, injected collaborators, and
-// the state retained between actions. Anonymous embedding keeps call sites concise.
+// Configuration can be replaced without rebuilding its collaborators or runtime state.
 type actionSession struct {
 	actionSessionConfiguration
 	actionSessionDependencies
@@ -67,7 +66,7 @@ type actionSessionConfiguration struct {
 	almostMaximizeWidth, almostMaximizeHeight float64
 	sizeOffset, widthStepSize                 float64
 	minimumWindowWidth, minimumWindowHeight   float64
-	// Distinguishes an explicit zero minimum from a one-shot/test session's defaults.
+	// Distinguishes an explicit zero minimum from an unconfigured session's 0.25 defaults.
 	minimumWindowConfigured bool
 	// disableResizeCurtain is the inverse of the curtainChangeSize setting, so a
 	// session built without settings keeps the edge curtain enabled.
@@ -115,7 +114,7 @@ type actionSessionConfiguration struct {
 	// cascadeDelta is the cascade-active-app offset in points, already mapped
 	// from cascadeAllDeltaSize (0 selects 30).
 	cascadeDelta float64
-	// Fractions drive placement; percentages detect whether learned ratios are stale.
+	// Fractions drive placement; invalid fractions, including zero, select one half.
 	horizontalSplit, verticalSplit float64
 	// horizontalSplitPercent and verticalSplitPercent are the configured split
 	// ratios in percent, which the learned ratios are compared against.
@@ -178,20 +177,16 @@ type actionSessionConfiguration struct {
 	todoSidebarWidth float64
 	todoWidthUnit    todoWidthUnit
 	todoSidebarSide  todoSide
-	showSizeWarning  bool
+	// showSizeWarning enables the minimum window size notice.
+	showSizeWarning bool
 	// experimentalWindowAnimations is the setting of that name, and
 	// directAnimationNativeResizeApps lists the applications that resize themselves.
-	// animator glides placements to their target; it is nil for one-shot commands and
-	// for sessions without a window animator, which keeps every placement immediate.
 	experimentalWindowAnimations    bool
 	directAnimationNativeResizeApps []string
 }
 
+// actionSessionDependencies holds injected collaborators, which survive reloads.
 type actionSessionDependencies struct {
-	// Collaborators are injected by the listener or one-shot command and remain
-	// bound to the session across configuration reloads.
-	// Collaborators are injected by the listener or one-shot command and survive
-	// configuration reloads unchanged.
 	reportPlacement func(*placementOutcome, error)
 	frontmostBundle func() (string, bool)
 	open            func() (historyWindow, error)
@@ -199,43 +194,49 @@ type actionSessionDependencies struct {
 	// cooperativeWindows is available only in listener sessions.
 	cooperativeWindows   coopWindowSource
 	activeAppArrangement func(string, []string, float64, screenEdgeGaps) error
-	cursorLocation       func() (float64, float64, bool)
+	// cursorLocation uses display-frame coordinates. Nil disables cursor selection.
+	cursorLocation func() (float64, float64, bool)
+	// Nil cursor, Mission Control and log sinks disable their respective effects.
 	warpCursor           func(x, y float64) bool
 	missionControlActive func() bool
 	logf                 func(format string, args ...any)
-	stackNative          stackCycleNative
-	overlapNative        overlapWindowNative
-	todoNative           todoNative
+	// Nil window sources disable their respective stack, overlap and Todo features.
+	stackNative   stackCycleNative
+	overlapNative overlapWindowNative
+	todoNative    todoNative
 	// sizeWarning is nil for one-shot commands and sessions without a native panel.
-	sizeWarning            sizeWarningNative
+	sizeWarning sizeWarningNative
+	// animationAccessibility reports Reduce Motion, VoiceOver or Switch Control.
+	// Nil reports none, so animation remains eligible.
 	animationAccessibility func() bool
-	separateSpaces         func() bool
+	// Nil means displays share Spaces.
+	separateSpaces func() bool
 }
 
+// actionSessionRuntime holds history and operations that outlive a single action.
 type actionSessionRuntime struct {
-	// Retained placements and repeat state are deliberately separate from config.
-	// These values carry placement history or an in-flight operation between calls.
 	states []*historyState
 	// Learned split fractions intentionally survive settings reloads.
 	sideRatios *activeSideSplitRatios
-	// The display index is validated against its bounds when reused.
-	// Bounds equality validates display indices reused after reload.
+	// Bounds equality validates reused display indices. No window handles are kept.
 	gridStates map[int]gridState
-	// Placement-local cursor/display resolutions are reset on reload.
+	// cursorIndex is meaningful only while cursorResolved is true.
 	cursorIndex    int
 	cursorResolved bool
 	// A settings reload drops the planned stack walk.
 	stackSession             *stackCycleSession
 	stackSessionSameSizeOnly bool
 	// The cached Todo window is retained only while its application identity holds.
-	todoWindowID     stackWindowID
-	todoWindowKnown  bool
+	todoWindowID    stackWindowID
+	todoWindowKnown bool
+	// forcedDisplay overrides cursor and window display selection during performSnap.
 	forcedDisplay    int
 	forcedDisplaySet bool
-	// Active animations survive settings reloads.
+	// The animator survives reloads; nil keeps placements immediate.
 	animator *windowAnimator
 	// Effective Todo mode can differ from the settings-file baseline above.
-	todoModeOn            bool
+	todoModeOn bool
+	// Invalidates a pending notice when a newer action starts.
 	sizeWarningGeneration uint64
 }
 
