@@ -667,18 +667,6 @@ func TestCoopPlanQuadrantsAffectHorizontalAndVerticalNeighbors(t *testing.T) {
 	})
 }
 
-func TestCoopAdjustmentsMatchPlanAdjustments(t *testing.T) {
-	candidates := []coopCandidate{coopCandidateOf(1, Rect{600, 0, 600, 900})}
-	got := coopAdjustments(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, coopTestScreen, candidates,
-		cornerCycleExpansionHorizontal, coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{})
-	coopExpectAdjustments(t, got, map[uint32]Rect{1: {800, 0, 400, 900}})
-
-	if none := coopAdjustments(Rect{0, 0, 600, 900}, Rect{0, 0, 800, 900}, coopTestScreen, nil,
-		cornerCycleExpansionHorizontal, coopDetectionTolerance(coopTestScreen, 0), coopTestMinimum, coopPlanOptions{}); len(none) != 0 {
-		t.Errorf("adjustments with no candidates = %+v, want none", none)
-	}
-}
-
 func TestCoopPlanShrinkMovesMatchingWindowAndNeighbor(t *testing.T) {
 	// Shrinking: the stacked window matching the focused frame gives the room back.
 	plan := coopPlan(Rect{0, 0, 800, 900}, Rect{0, 0, 400, 900}, coopTestScreen,
@@ -781,8 +769,8 @@ func TestCoopFocusedFramePreservingOccupiedCell(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := coopFocusedFramePreservingOccupiedCell(requested, coopTestScreen, tt.candidates,
-				cornerCycleExpansionHorizontal, coopEdgeRight, tol)
+			got := coopFocusedFrameResolvingRealizedCornerBoundary(requested, coopTestScreen, tt.candidates,
+				cornerCycleExpansionHorizontal, coopEdgeRight, tol, 0)
 			coopExpectRect(t, "resolved frame", got, tt.want)
 		})
 	}

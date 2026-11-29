@@ -24,19 +24,6 @@ func cornerPosition(action string) int {
 func cornerAction(position int) string {
 	return []string{"top-left", "top-right", "bottom-left", "bottom-right"}[position]
 }
-func cornerCyclePlacement(bounds Rect, action string, widthFraction float64) Rect {
-	w := math.Floor(bounds.Width * widthFraction)
-	h := math.Floor(bounds.Height * .5)
-	x, y := bounds.X, bounds.Y
-	if action == "top-right" || action == "bottom-right" {
-		x = bounds.maxX() - w
-	}
-	if action == "bottom-left" || action == "bottom-right" {
-		y = bounds.maxY() - h
-	}
-	return Rect{x, y, w, h}
-}
-
 func isHalf(action string) bool {
 	return action == "left-half" || action == "right-half" || action == "top-half" || action == "bottom-half"
 }

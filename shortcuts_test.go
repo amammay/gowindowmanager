@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"strings"
 	"testing"
 )
@@ -199,4 +200,13 @@ func TestMultiWindowActionCannotJoinHistoryActionCycle(t *testing.T) {
 			t.Fatalf("single %s action rejected: %v", action, err)
 		}
 	}
+}
+
+func defaultShortcuts() []Shortcut {
+	return DefaultSettings().Shortcuts
+}
+
+func decodeShortcuts(r io.Reader) ([]Shortcut, error) {
+	c, err := decodeListenerConfig(r)
+	return c.Shortcuts, err
 }

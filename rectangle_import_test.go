@@ -822,7 +822,7 @@ func TestRectangleExportNewWindowActionRoundTrip(t *testing.T) {
 
 func TestRectangleImportSnapping(t *testing.T) {
 	defaults := DefaultSettings()
-	settings, notes := importRectangleString(t, rectangleExport("", `
+	settings, _ := importRectangleString(t, rectangleExport("", `
 		"windowSnapping":{"int":2},
 		"snapEdgeMarginTop":{"float":10},
 		"snapBeforeReachingEdges":{"float":2},
@@ -841,7 +841,7 @@ func TestRectangleImportSnapping(t *testing.T) {
 	}
 
 	// An unset optional bool keeps this project's effective default without a note.
-	settings, notes = importRectangleString(t, rectangleExport("", `"windowSnapping":{"int":0},"unsnapRestore":{"int":0}`))
+	settings, notes := importRectangleString(t, rectangleExport("", `"windowSnapping":{"int":0},"unsnapRestore":{"int":0}`))
 	if !settings.WindowSnapping || !settings.UnsnapRestore {
 		t.Fatalf("unset optional bools must keep the default on: %+v", settings)
 	}

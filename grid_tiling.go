@@ -102,14 +102,6 @@ func (w gridWindowConstraints) along(d gridDirection) gridConstraint {
 	return w.width
 }
 
-func (w *gridWindowConstraints) setAlong(d gridDirection, c gridConstraint) {
-	if d == gridRows {
-		w.height = c
-	} else {
-		w.width = c
-	}
-}
-
 // gridBounds is the work area in integer points, Y-down, with top < bottom and
 // left < right.
 type gridBounds struct {

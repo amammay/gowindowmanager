@@ -260,7 +260,7 @@ The status button's own window is not in the window list under the test's pid on
 
 ## Native memory soak
 
-`TestNativeSoak` repeats the native paths that need no other application's window, so that a leak in the manually reference-counted `native_darwin.m` shows up under the macOS `leaks` tool and as memory growth. It is opt-in and is not run by CI. Each of these paths runs 300 times per round, for four rounds:
+`TestNativeSoak` repeats the native paths that need no other application's window, so that a leak in the manually reference-counted `native_*darwin.m` files shows up under the macOS `leaks` tool and as memory growth. It is opt-in and is not run by CI. Each of these paths runs 300 times per round, for four rounds:
 
 | Path | What one iteration does |
 | --- | --- |

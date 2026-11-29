@@ -3,7 +3,7 @@ package main
 // This file holds the settings and the Go mirror of the Mission Control drag filter
 // (upstream issue #9). Upstream SnappingManager.filter(event:) runs on an active
 // event tap, and only when missionControlDragging is off. The filter itself runs in
-// native_darwin.m (rgMCDragStep), on the tap the drag controller starts. The mirror
+// native_snap_darwin.m (rgMCDragStep), on the tap the drag controller starts. The mirror
 // here runs the same rule, for the tests and for the parity check against the C
 // copy in mission_control_drag_native_darwin_test.go.
 

@@ -8,11 +8,11 @@ import (
 
 func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
 	w := ffWin("a", Rect{10, 10, 300, 200})
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
 	b := newFFBackend(w)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	wantErrIs(t, s.Perform("left-half"), ffErrReject)
+	wantErrIs(t, s.Perform("left-half"), errFFReject)
 	if len(s.states) != 0 {
 		t.Fatalf("failed first placement tracked %d windows", len(s.states))
 	}
@@ -32,8 +32,8 @@ func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testi
 	s := ffSession(b, false, SubsequentResize)
 	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
-	wantErrIs(t, s.Perform("left-half"), ffErrReject)
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
+	wantErrIs(t, s.Perform("left-half"), errFFReject)
 	ffAssertStates(t, s, before)
 	// Handle counts: the retained handle is untouched, the per-call handle closed once.
 	ffAssertCloses(t, b, []int{0, 1})
@@ -85,7 +85,7 @@ func TestFFTrackedWindowHandlesCloseOncePerCallAndRetainedOnlyUntilClose(t *test
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	ffAssertCloses(t, b, []int{0})
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
 	if err := s.Perform("right-half"); err == nil {
 		t.Fatal("expected rejection")
 	}
@@ -107,7 +107,7 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 		empty bool
 		want  error
 	}{
-		{"error", ffErrDisplays, false, ffErrDisplays},
+		{"error", errFFDisplays, false, errFFDisplays},
 		{"zero displays", nil, true, errNoDisplays},
 	}
 	for _, tc := range cases {
@@ -146,9 +146,9 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 	w := ffWin("a", Rect{10, 10, 300, 200})
 	b := newFFBackend(w)
-	b.openErr = ffErrOpen
+	b.openErr = errFFOpen
 	s := ffSession(b, false, SubsequentNone)
-	wantErrIs(t, s.Perform("left-half"), ffErrOpen)
+	wantErrIs(t, s.Perform("left-half"), errFFOpen)
 	if len(s.states) != 0 || len(b.handles) != 0 || b.displayCalls != 0 {
 		t.Fatalf("states=%d handles=%d displayCalls=%d", len(s.states), len(b.handles), b.displayCalls)
 	}
@@ -158,8 +158,8 @@ func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 	b.queue("a")
 	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
-	b.openErr = ffErrOpen
-	wantErrIs(t, s.Perform("restore"), ffErrOpen)
+	b.openErr = errFFOpen
+	wantErrIs(t, s.Perform("restore"), errFFOpen)
 	ffAssertStates(t, s, before)
 	ffAssertCloses(t, b, []int{0})
 }
@@ -177,8 +177,8 @@ func TestFFDisappearedWindowKeepsStateAndNewWindowGetsFreshHistory(t *testing.T)
 	before := ffSnapshot(s)
 
 	// The window disappears: its element is stale, so the next write fails.
-	a.gone = ffErrStale
-	wantErrIs(t, s.Perform("right-half"), ffErrStale)
+	a.gone = errFFStale
+	wantErrIs(t, s.Perform("right-half"), errFFStale)
 	ffAssertStates(t, s, before)
 	ffAssertCloses(t, b, []int{0, 1})
 
@@ -337,8 +337,8 @@ func TestFFRestoreFailureLeavesStateAndRetrySucceeds(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffReject, err: ffErrRestore}}
-	wantErrIs(t, s.Perform("restore"), ffErrRestore)
+	a.script = []ffApply{{kind: ffReject, err: errFFRestore}}
+	wantErrIs(t, s.Perform("restore"), errFFRestore)
 	ffAssertStates(t, s, before)
 	wantFrame(t, a, placed, "rejected restore moved window to")
 	ffAssertCloses(t, b, []int{0, 1})

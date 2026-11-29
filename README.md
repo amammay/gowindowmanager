@@ -41,6 +41,10 @@ The bundle's login item is registered with `SMAppService` and follows the bundle
 
 Packaging requirements and the release checks are in [docs/release-checklist.md](docs/release-checklist.md). `scripts/package_release.sh` builds the release zip and disk image. They are signed ad hoc unless you supply Developer ID credentials, which also enable notarization; there is no update channel.
 
+## Static analysis
+
+`scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build and staticcheck, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI does not run it.
+
 ## Continuous integration
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`. The macOS job runs `scripts/release_check.sh` (gofmt, `go vet`, builds and tests with and without cgo, the action parity and preference inventory checks, and the ad hoc app bundle checks), then installs the checkout into a fresh `GOBIN` and runs the installed binary’s `version` and `actions` commands. A Linux job runs gofmt, `go vet`, builds and tests with `CGO_ENABLED=0` to confirm the non-darwin stub compiles, and another checks action parity, the preference inventory and the generated localizations against the pinned Rectangle commit. The **Optional macOS app bundle** workflow runs manually and uploads the checked universal bundle as a ZIP, and the **Release** workflow packages a manual dispatch or a `vX.Y.Z` tag. CI uses fake windows and displays and never registers hotkeys or moves windows. Native Accessibility and hotkey validation is manual and is not covered by CI.

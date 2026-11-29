@@ -14,7 +14,7 @@ import (
 )
 
 // TestNativeSoak repeats the native paths that need no other application's window,
-// several hundred times each, so that a leak in native_darwin.m shows up under the
+// several hundred times each, so that a leak in the native_*darwin.m files shows up under the
 // macOS leaks tool and as unbounded memory growth: the status menu's construction and
 // the presentation applied when it opens, the settings window's Show, Update, Take and
 // Close, the footprint, size notice and stack badge panels, text conversions with

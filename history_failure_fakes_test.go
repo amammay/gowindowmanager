@@ -32,11 +32,11 @@ type ffApply struct {
 }
 
 var (
-	ffErrReject   = errors.New("ff: AX element rejected the write")
-	ffErrStale    = errors.New("ff: AX element is no longer valid")
-	ffErrOpen     = errors.New("ff: could not open focused window")
-	ffErrDisplays = errors.New("ff: display query failed")
-	ffErrRestore  = errors.New("ff: restore write rejected")
+	errFFReject   = errors.New("ff: AX element rejected the write")
+	errFFStale    = errors.New("ff: AX element is no longer valid")
+	errFFOpen     = errors.New("ff: could not open focused window")
+	errFFDisplays = errors.New("ff: display query failed")
+	errFFRestore  = errors.New("ff: restore write rejected")
 )
 
 // ffConstrainedMsg is the text the native verification reports for a constrained write.
@@ -205,10 +205,10 @@ func ffRunScenario(t *testing.T, mode SubsequentExecutionMode, repeat bool, orig
 	var frames []Rect
 	for _, st := range steps {
 		if st.fail {
-			w.script = append(w.script, ffApply{kind: ffReject, err: ffErrReject})
+			w.script = append(w.script, ffApply{kind: ffReject, err: errFFReject})
 			before := ffSnapshot(s)
 			frameBefore := w.frame
-			wantErrIs(t, s.Perform(st.action), ffErrReject)
+			wantErrIs(t, s.Perform(st.action), errFFReject)
 			if w.frame != frameBefore {
 				t.Fatalf("%s: rejected write moved the window to %+v", st.action, w.frame)
 			}

@@ -54,7 +54,7 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 // application refuses. Realignment then leaves the constrained error as the reported
 // failure, which these tests cover; the refused write leaves the frame unchanged.
 func ffConstrainRefusedRealign(frame Rect) []ffApply {
-	return []ffApply{{kind: ffConstrain, frame: frame}, {kind: ffReject, err: ffErrReject}}
+	return []ffApply{{kind: ffConstrain, frame: frame}, {kind: ffReject, err: errFFReject}}
 }
 
 // ffIsConstrained reports whether err is a constrained placement error whose Actual frame is want.
@@ -177,8 +177,8 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 		t.Fatalf("err=%v want constrained error", err)
 	}
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffReject, err: ffErrReject}}
-	wantErrIs(t, s.Perform("left-half"), ffErrReject)
+	a.script = []ffApply{{kind: ffReject, err: errFFReject}}
+	wantErrIs(t, s.Perform("left-half"), errFFReject)
 	ffAssertStates(t, s, before)
 	if got, valid := ffMarker(t, s); !valid || got != constrained {
 		t.Fatalf("plain failure changed marker to %+v valid=%v", got, valid)

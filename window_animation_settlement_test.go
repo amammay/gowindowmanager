@@ -473,3 +473,8 @@ func TestWinAnimReleasedSnapStabilityTimesOut(t *testing.T) {
 		t.Fatalf("at 0.15 = %v, want timed out", r)
 	}
 }
+
+// winAnimSettlementDefaults returns upstream's default initializer arguments.
+func winAnimSettlementDefaults() winAnimSettlementOptions {
+	return winAnimSettlementOptions{AlignmentTolerance: 1}
+}

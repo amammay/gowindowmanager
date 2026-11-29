@@ -12,15 +12,6 @@ type coopObservedBoundary struct {
 	id                        uint32
 }
 
-// coopFocusedFramePreservingOccupiedCell ports
-// CooperativeCornerResize.focusedFramePreservingOccupiedCell. It forwards to
-// the realized-boundary resolver with no gap.
-func coopFocusedFramePreservingOccupiedCell(requestedFocusedFrame, screenFrame Rect,
-	candidates []coopCandidate, axis int, movedEdge coopMovedEdge, tolerance float64) Rect {
-	return coopFocusedFrameResolvingRealizedCornerBoundary(requestedFocusedFrame, screenFrame,
-		candidates, axis, movedEdge, tolerance, 0)
-}
-
 // coopFocusedFrameResolvingRealizedCornerBoundary ports
 // CooperativeCornerResize.focusedFrameResolvingRealizedCornerBoundary. When a
 // neighbor already occupies the requested edge, the focused frame is pulled
