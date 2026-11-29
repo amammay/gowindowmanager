@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The planner's tolerances and the tests that relate two frames: which edge moved,
 // and which edges and spans of a candidate meet the focused window's.

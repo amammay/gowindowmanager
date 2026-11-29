@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The core's side of the resize pause, for both motions: noting refused sizes and
 // writing the position of a held dimension.

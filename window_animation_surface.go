@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The values the DirectWindowAnimator core exchanges with its injected window element
 // and frame-loop driver. The core is in window_animation_direct.go.
@@ -118,4 +116,14 @@ type winAnimElement interface {
 type winAnimDriver interface {
 	start(destination Rect) int
 	stop()
+}
+
+// winAnimRoundedFrame is frame in whole points, as intermediate AX writes use.
+func winAnimRoundedFrame(frame Rect) Rect {
+	return Rect{
+		X:      math.Round(frame.X),
+		Y:      math.Round(frame.Y),
+		Width:  math.Round(frame.Width),
+		Height: math.Round(frame.Height),
+	}
 }

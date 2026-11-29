@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // Edges, axes and intervals of the planner's y-up space.
 

@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // Cleanup source and target selection: which window a departing cooperative window
 // leaves behind, and the frame it should take.

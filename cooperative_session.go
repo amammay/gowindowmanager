@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // Session glue between performWindow and a cooperative move: starting it, releasing
 // its window handles and storing the neighbours' history.

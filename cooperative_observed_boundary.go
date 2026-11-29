@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The boundary that windows already on screen imply for a requested focused frame.
 

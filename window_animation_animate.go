@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The animate request and its routing to the keyboard motion, the released-snap wait
 // or the frame animation.
@@ -138,4 +136,22 @@ func (c *winAnimDirect) clearPendingRelease() {
 	c.pendingRelease = nil
 	c.window = nil
 	c.stopDriving()
+}
+
+// advanceRelease is the released-snap step of advance: once the window is stable it
+// starts the motion from the frame it reports, or places it immediately.
+func (c *winAnimDirect) advanceRelease(at float64) {
+	pending := c.pendingRelease
+	ax := c.window.frame()
+	server := c.serverFrame(c.window)
+	decision := pending.stability.observe(ax, server, at)
+	if decision == winAnimReleasedSnapWaiting {
+		return
+	}
+	c.clearPendingRelease()
+	if decision == winAnimReleasedSnapReady {
+		pending.start(ax)
+	} else {
+		pending.fallback()
+	}
 }

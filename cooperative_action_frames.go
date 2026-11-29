@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The configured and cycle frames of the half and corner actions, with their gaps,
 // in the y-up space of cooperative_coordinator_geometry.go.

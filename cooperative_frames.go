@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The frames windows take for a position of the shared edge, and whether a window
 // is off its frame.

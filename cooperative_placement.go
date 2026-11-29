@@ -1,8 +1,6 @@
 package main
 
-import (
-	"errors"
-)
+import "errors"
 
 // Carrying out a planned move: the order of the writes, the settling pass and the
 // neighbour history it gathers.

@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // CGRect semantics for Rect, as the cooperative planner and coordinator need them.
 

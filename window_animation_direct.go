@@ -5,6 +5,13 @@ package main
 // keyboard motion, the released-snap wait, the resize pause and the settlement, and
 // the handoffs between them.
 //
+// This file holds the core's state, construction, cancel and finish. The rest of the
+// core is split by concern: window_animation_surface.go (the element and driver
+// interfaces), _advance.go and _readback.go (each frame and its window reads),
+// _driving.go (the frame loop), _animate.go (request routing and the released snap),
+// _keyboard_session.go and _keyboard_drive.go, _frame_drive.go, _pause_drive.go and
+// _pending_settlement.go.
+//
 // Injected rather than ported here:
 //   - the window element (winAnimElement): AX reads and writes, and the constrained
 //     write, which upstream keeps on WindowAnimationElement, so the element's native

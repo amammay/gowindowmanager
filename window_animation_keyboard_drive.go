@@ -1,8 +1,6 @@
 package main
 
-import (
-	"math"
-)
+import "math"
 
 // The core's keyboard motion: each frame's write and the handoff to the settlement.
 
@@ -27,12 +25,7 @@ func (c *winAnimDirect) advanceKeyboard(at, presentationTime float64) {
 	session.lastTick = at
 
 	sample := session.motion.sample(session.visualTime + winAnimMax(0, presentationTime-at))
-	sampled := Rect{
-		X:      math.Round(sample.Frame.X),
-		Y:      math.Round(sample.Frame.Y),
-		Width:  math.Round(sample.Frame.Width),
-		Height: math.Round(sample.Frame.Height),
-	}
+	sampled := winAnimRoundedFrame(sample.Frame)
 	// Read the preceding frame before issuing another write, so the two window APIs
 	// have time to acknowledge the same geometry.
 	endingAt := session.motion.startedAt + winAnimKeyboardMotionDuration
@@ -77,7 +70,7 @@ func (c *winAnimDirect) advanceKeyboard(at, presentationTime float64) {
 				session.motion.origin, at, endingAt)
 			kept := session.recentWrites[:0]
 			for _, w := range session.recentWrites {
-				if !(at-w.time > 0.06) {
+				if !(at-w.time > winAnimWriteMemory) {
 					kept = append(kept, w)
 				}
 			}
@@ -111,6 +104,15 @@ func (c *winAnimDirect) advanceKeyboard(at, presentationTime float64) {
 	}
 }
 
+// abandonKeyboard ends a keyboard motion whose final write failed: it releases the
+// window and reports that it was not placed.
+func (c *winAnimDirect) abandonKeyboard(session *winAnimKeyboardSession) {
+	c.window = nil
+	c.stopDriving()
+	session.cleanup()
+	session.completion(winAnimNullFrame)
+}
+
 // finishKeyboard ports the private DirectWindowAnimator.finishKeyboard. It writes the
 // destination size and position once, then hands the motion to the settlement.
 func (c *winAnimDirect) finishKeyboard() {
@@ -121,60 +123,27 @@ func (c *winAnimDirect) finishKeyboard() {
 	}
 	c.keyboard = nil
 	destination := session.motion.destination
-	st := window.state()
-	if observed := st.observedFrame; observed != nil {
-		result := winAnimAXSuccess
-		if winAnimSizeOf(*observed) != winAnimSizeOf(destination) {
-			result = window.writeAnimationSize(winAnimSizeOf(destination))
-		}
-		if result != winAnimAXSuccess && result != winAnimAXCannotComplete {
-			c.window = nil
-			c.stopDriving()
-			session.cleanup()
-			session.completion(winAnimNullFrame)
-			return
-		}
-		c.pendingSettlement = &winAnimPendingSettlement{
-			destination: destination,
-			origin:      session.motion.origin,
-			placement:   session.placement,
-			stability: newWinAnimSettlement(c.clock(), winAnimSettlementOptions{
-				AlignmentTolerance:       0.001,
-				ProbeConstrainedPosition: true,
-				InitialSizeRetry:         st.edgeProbeSent,
-			}),
-			cleanup:    session.cleanup,
-			completion: session.completion,
-		}
-		c.settlementIsKeyboard = true
+	if observed := window.state().observedFrame; observed != nil {
+		c.finishKeyboardObserved(session, window, *observed)
 		return
 	}
 	if motion := session.resizePause.motion; motion != nil {
 		if _, ok := c.writePausedPosition(window, motion.destination, session.previousFrame, true); !ok {
-			c.window = nil
-			c.stopDriving()
-			session.cleanup()
-			session.completion(winAnimNullFrame)
+			c.abandonKeyboard(session)
 			return
 		}
 	}
 	actual := window.frame()
 	sizeAlreadyMatches := winAnimValid(actual) && winAnimSizeOf(actual) == winAnimSizeOf(destination)
 	if !sizeAlreadyMatches && window.writeAnimationSize(winAnimSizeOf(destination)) != winAnimAXSuccess {
-		c.window = nil
-		c.stopDriving()
-		session.cleanup()
-		session.completion(winAnimNullFrame)
+		c.abandonKeyboard(session)
 		return
 	}
 	resized := window.frame()
 	if winAnimValid(resized) && winAnimSizeOf(resized) == winAnimSizeOf(destination) &&
 		(resized.X != destination.X || resized.Y != destination.Y) {
 		if window.writeAnimationPosition(winAnimPoint{X: destination.X, Y: destination.Y}) != winAnimAXSuccess {
-			c.window = nil
-			c.stopDriving()
-			session.cleanup()
-			session.completion(winAnimNullFrame)
+			c.abandonKeyboard(session)
 			return
 		}
 	}
@@ -188,18 +157,42 @@ func (c *winAnimDirect) finishKeyboard() {
 		frame := placed
 		verifiedFrame = &frame
 	}
+	c.settleKeyboard(session, now, winAnimSettlementOptions{
+		VerifiedFrame:            verifiedFrame,
+		AlignmentTolerance:       0.001,
+		Handoff:                  session.handoff.evidence(destination, now),
+		ProbeConstrainedPosition: session.resizePause.motion != nil,
+	})
+}
+
+// finishKeyboardObserved finishes a keyboard motion whose window has an observed frame:
+// it writes a differing size and leaves the rest to the settlement's later readbacks.
+func (c *winAnimDirect) finishKeyboardObserved(session *winAnimKeyboardSession, window winAnimElement, observed Rect) {
+	destination := session.motion.destination
+	result := winAnimAXSuccess
+	if winAnimSizeOf(observed) != winAnimSizeOf(destination) {
+		result = window.writeAnimationSize(winAnimSizeOf(destination))
+	}
+	if result != winAnimAXSuccess && result != winAnimAXCannotComplete {
+		c.abandonKeyboard(session)
+		return
+	}
+	c.settleKeyboard(session, c.clock(), winAnimSettlementOptions{
+		AlignmentTolerance:       0.001,
+		ProbeConstrainedPosition: true,
+		InitialSizeRetry:         window.state().edgeProbeSent,
+	})
+}
+
+// settleKeyboard hands a finished keyboard motion to the settlement.
+func (c *winAnimDirect) settleKeyboard(session *winAnimKeyboardSession, now float64, options winAnimSettlementOptions) {
 	c.pendingSettlement = &winAnimPendingSettlement{
-		destination: destination,
+		destination: session.motion.destination,
 		origin:      session.motion.origin,
 		placement:   session.placement,
-		stability: newWinAnimSettlement(now, winAnimSettlementOptions{
-			VerifiedFrame:            verifiedFrame,
-			AlignmentTolerance:       0.001,
-			Handoff:                  session.handoff.evidence(destination, now),
-			ProbeConstrainedPosition: session.resizePause.motion != nil,
-		}),
-		cleanup:    session.cleanup,
-		completion: session.completion,
+		stability:   newWinAnimSettlement(now, options),
+		cleanup:     session.cleanup,
+		completion:  session.completion,
 	}
 	c.settlementIsKeyboard = true
 }
