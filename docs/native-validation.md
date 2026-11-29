@@ -13,7 +13,7 @@ Run date/time and tester:
 Repository commit:
 macOS version and build:
 Mac model:
-Terminal/launcher app and version (the process running rectanglego):
+Terminal/launcher app and version (the process running gowindowmanager):
 Accessibility permission state for that app:
 Test application and version:
 Display count, resolution, scale, arrangement, and primary display:
@@ -31,33 +31,33 @@ Run only on a disposable or unimportant window, with permission from the machine
 Build from the repository root on macOS with cgo and Xcode Command Line Tools:
 
 ```sh
-go build -o ./rectanglego .
+go build -o ./gowindowmanager .
 ```
 
-For one-shot checks, enter a delayed command in the terminal (for example, `sleep 5; ./rectanglego left-half`), then focus the selected test window before the delay ends. Repeat the delay and refocus for each action; otherwise the terminal may be the frontmost application. For Carbon checks, `./rectanglego listen` stays in the foreground until Ctrl-C or SIGTERM. The default listener bindings are Control+Option+Left, Control+Option+Right, and Control+Option+Return. The CLI does not print requested or observed frame coordinates; derive the requested frame from the display geometry and measure the observed frame separately. Configuration files used below are temporary and can be removed after the run.
+For one-shot checks, enter a delayed command in the terminal (for example, `sleep 5; ./gowindowmanager left-half`), then focus the selected test window before the delay ends. Repeat the delay and refocus for each action; otherwise the terminal may be the frontmost application. For Carbon checks, `./gowindowmanager listen` stays in the foreground until Ctrl-C or SIGTERM. The default listener bindings are Control+Option+Left, Control+Option+Right, and Control+Option+Return. The CLI does not print requested or observed frame coordinates; derive the requested frame from the display geometry and measure the observed frame separately. Configuration files used below are temporary and can be removed after the run.
 
 ## Native cases
 
 | ID | Status | Scenario | Procedure and expected observation |
 | --- | --- | --- | --- |
 | AX-01 | PASS (automated) | Resizable app | Focus a normal resizable document window in an app you can safely move. Run delayed `left-half` and `maximize` commands, refocusing the test window before each runs. Record each requested and observed frame, CLI output, and whether focus stays where expected. A verified placement should complete without an error and the observed frame should match the requested frame within the implementation's 2-point tolerance. Restore the test window manually. |
-| AX-02 | PASS (automated) | Fixed-size or constrained app/window | Focus a known fixed-size window or an app/window with a minimum or maximum size constraint, then run `./rectanglego maximize` or another action that conflicts with that constraint. Record whether the Accessibility call is rejected, whether the app accepts a different frame, and the exact CLI error. If the window is readable but differs from the request by more than 2 points in any coordinate or dimension, the expected program outcome is a constrained-placement error that prints the requested and actual frames in points. Compare both frames with the visible placement. It must not be reported as a successful exact placement. A one-shot process has no history, so this case does not validate session restore/history. `scripts/native_smoke.sh` case 9 automates this with a fixed-size window and a minimum-size window that the script itself creates, so it needs no `--include-apps` and touches no other app's windows; the manual procedure above still applies to real app windows. |
-| AX-03 | PENDING | Accessibility denied, then re-granted | Use a disposable macOS user or a terminal app whose Accessibility permission can safely be toggled. In System Settings → Privacy & Security → Device Control and Data Access (called Accessibility on earlier macOS versions), turn off access for the app running `rectanglego`. Run a delayed `left-half` command and focus the test window before it runs. Expected: an actionable permission error and no window change. Re-enable access in the same settings pane; restart the terminal app if macOS requires it, then repeat. Expected: the command proceeds to placement. Record the app identity shown in settings and any restart requirement. Restore the permission to its original state after the case. Avoid broad `tccutil reset` commands. For a running `listen`, also record that the log shows `Accessibility access was revoked` within about a second of the toggle and `granted again` after re-enabling (`accessibilityMonitor`, unit-tested with fakes; the live toggle stays manual). |
+| AX-02 | PASS (automated) | Fixed-size or constrained app/window | Focus a known fixed-size window or an app/window with a minimum or maximum size constraint, then run `./gowindowmanager maximize` or another action that conflicts with that constraint. Record whether the Accessibility call is rejected, whether the app accepts a different frame, and the exact CLI error. If the window is readable but differs from the request by more than 2 points in any coordinate or dimension, the expected program outcome is a constrained-placement error that prints the requested and actual frames in points. Compare both frames with the visible placement. It must not be reported as a successful exact placement. A one-shot process has no history, so this case does not validate session restore/history. `scripts/native_smoke.sh` case 9 automates this with a fixed-size window and a minimum-size window that the script itself creates, so it needs no `--include-apps` and touches no other app's windows; the manual procedure above still applies to real app windows. |
+| AX-03 | PENDING | Accessibility denied, then re-granted | Use a disposable macOS user or a terminal app whose Accessibility permission can safely be toggled. In System Settings → Privacy & Security → Device Control and Data Access (called Accessibility on earlier macOS versions), turn off access for the app running `gowindowmanager`. Run a delayed `left-half` command and focus the test window before it runs. Expected: an actionable permission error and no window change. Re-enable access in the same settings pane; restart the terminal app if macOS requires it, then repeat. Expected: the command proceeds to placement. Record the app identity shown in settings and any restart requirement. Restore the permission to its original state after the case. Avoid broad `tccutil reset` commands. For a running `listen`, also record that the log shows `Accessibility access was revoked` within about a second of the toggle and `granted again` after re-enabling (`accessibilityMonitor`, unit-tested with fakes; the live toggle stays manual). |
 | AX-04 | PENDING | Display with a negative origin | In Displays settings, arrange a secondary display to the left of or above the primary display. Put the test window on one display, run a delayed `next-display` command, refocus the test window before it runs, and record the layout plus the requested/observed frames. Expected: the window transfers to the next display in the documented top-to-bottom/left-to-right ordering and remains within the selected visible frame where the action permits. Repeat with the secondary display on the other negative-origin axis if available. Restore the original display arrangement and window position afterward. |
 | HK-01 | PASS (automated) | Carbon exclusive shortcut conflict and rollback report | Use a disposable user/session and a known shortcut owner such as Rectangle. Arrange for Control+Option+Left to be occupied. Create a temporary legacy config with a low-collision first binding and the known conflict second, then run the listener with that config. Expected: startup fails at shortcut 2 and reports that no shortcuts were kept registered when Carbon reports rollback success; record any rollback OSStatus error instead. If the first binding itself conflicts, choose another unused combination and repeat. Record whether the conflict is detected at all: macOS or non-exclusive owners may not report every conflict. After the failed startup, run a listener configured only with the first binding; successful registration is evidence that it is available again. This does not prove rollback within the original process, because that process has exited. If the conflict is not detected or the follow-up binding cannot be registered, record the outcome rather than marking a pass. Stop any test listener with Ctrl-C and remove the temporary file. Case 11 of `scripts/native_smoke.sh` automates this procedure, with a helper as the exclusive owner of Control+Option+Left in place of a real shortcut owner; the manual procedure above still applies to a real owner such as Rectangle. |
 
 For HK-01, this shell setup uses a distinctive first binding followed by the default Left conflict, then checks the first binding alone. Stop the follow-up listener with Ctrl-C before cleanup. If interrupted earlier, remove the temporary file named in `$conflict_config`:
 
 ```sh
-conflict_config=$(mktemp "${TMPDIR:-/tmp}/rectanglego-conflict.XXXXXX")
+conflict_config=$(mktemp "${TMPDIR:-/tmp}/gowindowmanager-conflict.XXXXXX")
 cat > "$conflict_config" <<'EOF'
 {"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"left-half"},{"key":"Left","modifiers":["Control","Option"],"action":"right-half"}]}
 EOF
-./rectanglego listen --config "$conflict_config"
+./gowindowmanager listen --config "$conflict_config"
 cat > "$conflict_config" <<'EOF'
 {"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"left-half"}]}
 EOF
-./rectanglego listen --config "$conflict_config"
+./gowindowmanager listen --config "$conflict_config"
 rm -f "$conflict_config"
 ```
 
@@ -68,7 +68,7 @@ Record one result row per case; use separate rows for different machines, app ve
 | Case | Status | Date | Commit / macOS build | Observed output, frame, and evidence |
 | --- | --- | --- | --- | --- |
 | AX-01 | PASS | 2026-11-20 | `7a3f3ed` / 27.2.1 (26B131) | Automated by `scripts/native_smoke.sh` case 1 on TextEdit 1.21: `left-half` requested 0,30,1280,1329 and observed 0,30,1280,1328; `right-half` 1280,30,1280,1329 → 1280,30,1280,1328; `maximize` 0,30,2560,1329 → 0,30,2560,1328; `top-left` 0,30,1280,664.5 → 0,30,1280,664; `center` 1030,494.5,500,400 → 1030,495,500,400. All within 2 points, exit 0, no output. Listener repeat, restore, URL delivery, animation and single-instance cases also passed in the same run. |
-| AX-02 | PASS | 2026-11-23 | `13c6793` + smoke case 9 / 27.2.1 (26B131) | Automated by `scripts/native_smoke.sh` case 9 on windows the script's helper creates, one 2560x1440 display with visible frame 0,30 2560x1329. 9a: a non-resizable window (content 640x420, frame 640x452) at 960,250 given one-shot `maximize` kept its size and was centered at 960,469 (exit 0), as the fixed-size mover does. 9b: a resizable window with a 1700x900 minimum given one-shot `left-half` (requested 0,30 1280x1329) ended at 0,30 1700x1328, and the CLI reported `window manager constrained placement` (exit 2). The two sub-cases passed in separate runs; in other runs a sub-case was BLOCKED because the Claude desktop app took focus before the command, and the guard then did not run `rectanglego`. Real third-party fixed-size apps are still manual. |
+| AX-02 | PASS | 2026-11-23 | `13c6793` + smoke case 9 / 27.2.1 (26B131) | Automated by `scripts/native_smoke.sh` case 9 on windows the script's helper creates, one 2560x1440 display with visible frame 0,30 2560x1329. 9a: a non-resizable window (content 640x420, frame 640x452) at 960,250 given one-shot `maximize` kept its size and was centered at 960,469 (exit 0), as the fixed-size mover does. 9b: a resizable window with a 1700x900 minimum given one-shot `left-half` (requested 0,30 1280x1329) ended at 0,30 1700x1328, and the CLI reported `window manager constrained placement` (exit 2). The two sub-cases passed in separate runs; in other runs a sub-case was BLOCKED because the Claude desktop app took focus before the command, and the guard then did not run `gowindowmanager`. Real third-party fixed-size apps are still manual. |
 | AX-03 | PENDING |  |  |  |
 | AX-04 | PENDING |  |  |  |
 | HK-01 | PASS | 2026-11-23 | `55e1d1b` + case 11 (uncommitted) / 27.2.1 (26B131) | Automated by `scripts/native_smoke.sh` case 11 with the smoke helper as the exclusive Carbon owner of Control+Option+Left (`RegisterEventHotKey` with `kEventHotKeyExclusive`). A listener with the legacy config (F20 with Control+Option+Shift+Command, then Control+Option+Left) exited 2 with `could not register shortcut 2 (OSStatus -9878). Check for a macOS or app shortcut conflict; no shortcuts were kept registered`. After the helper stopped, a listener with the F20 binding alone started and was still running about 1 s later with no registration error. As the manual procedure notes, this does not prove the rollback inside the first process, which had exited. A real third-party owner such as Rectangle is still manual. Results file `native-smoke-20261123-102437.md`. |
@@ -94,15 +94,15 @@ AN-01 and AN-03 are automated by case 10 of the suite, on windows the script cre
 
 ## Opt-in native smoke suite
 
-`scripts/native_smoke.sh` automates the safe subset of the cases above, and the focused-window cases it covers. It is opt-in: it refuses to run unless `RECTANGLEGO_NATIVE_SMOKE=1` is set, and it is never run by CI or by `go test`. It does not change any setting and never touches another app's windows, except case 4 under `--include-apps`.
+`scripts/native_smoke.sh` automates the safe subset of the cases above, and the focused-window cases it covers. It is opt-in: it refuses to run unless `GOWINDOWMANAGER_NATIVE_SMOKE=1` is set, and it is never run by CI or by `go test`. It does not change any setting and never touches another app's windows, except case 4 under `--include-apps`.
 
 ```sh
-RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
+GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 ```
 
 - `--only N[,N...]` runs only the listed cases, for example `--only 9,16`. Cases 2, 3 and 6 share one listener and run together when any of them is listed. A run with `--only` is a partial run and does not replace a full run for a release.
 - `--out DIR` sets the results directory (default `./native-smoke-results/`, which is gitignored).
-- `--binary PATH` tests an existing binary. Without it, the script builds `rectanglego` from this checkout into its temp directory, so the repository's binary is not overwritten.
+- `--binary PATH` tests an existing binary. Without it, the script builds `gowindowmanager` from this checkout into its temp directory, so the repository's binary is not overwritten.
 - `--include-apps` also runs case 4 against Calculator, but only when Calculator is already running. The script never launches other apps. This is the one exception to the rule that other apps' windows are not touched, which is why it needs its own flag.
 
 **Run it from the terminal that has Accessibility access.** macOS keys the grant to the process that launches the script, and the listener and the one-shot commands run as children of it. The first run may ask for Automation permission for System Events and TextEdit. The script only reads these preference keys: `com.apple.HIToolbox` and `TextEdit`'s `Info.plist`.
@@ -116,7 +116,7 @@ install_dir="$(mktemp -d)"
 revision="$(git rev-parse HEAD)"
 GOBIN="$install_dir" CGO_ENABLED=1 go install "github.com/amammay/gowindowmanager@$revision"
 "$install_dir/gowindowmanager" version
-RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh --binary "$install_dir/gowindowmanager"
+GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh --binary "$install_dir/gowindowmanager"
 ```
 
 Run from a checkout of the revision under test so the report's checkout and binary versions identify the same source. Cases 2, 3 and 6 share a menu-bar listener, which exercises AppKit and listener startup from the installed binary.
@@ -127,12 +127,12 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 
 - It creates its own TextEdit documents with `make new document`, identifies each by its document `id`, and records the CoreGraphics window number of each new window. It acts only on those documents and closes them without saving on exit.
 - Case 7 moves a neighbour window, so before it runs the script lists the on-screen layer-0 windows on the primary display. It runs only when every such window belongs to a document the script created. Otherwise the case is SKIP and names the other windows. Terminal windows on the same display therefore cause a SKIP.
-- Cases 9, 10, 12, 13, 14, 16 and 17 run helper processes that create their own windows. They run rectanglego only while that helper is frontmost, check again just before each command, and kill the helper at the end of each sub-case and on exit.
+- Cases 9, 10, 12, 13, 14, 16 and 17 run helper processes that create their own windows. They run gowindowmanager only while that helper is frontmost, check again just before each command, and kill the helper at the end of each sub-case and on exit.
 - Case 11 briefly holds Control+Option+Left in a helper process (`rg-smoke-helper hotkey`), which is the exclusive Carbon owner for that combination. The listener it starts binds only F20 and the conflicting Left, and the Left registration is expected to fail. The helper and every listener are stopped on exit, and the temporary configs are removed.
 - Focused-window cases check, before each key press or one-shot command, that TextEdit is frontmost and the test window is the focused window.
 - The listener runs from a temporary config in a temporary directory, with `HOME` set to a temporary directory. Its single-instance lock is therefore private to the run, and the script checks that the lock is released after the listener exits.
 - It does not change system settings, does not register LaunchServices, does not install a login item (`launchOnLogin` is never set), and does not touch the privacy database.
-- Case 15 runs an opt-in cgo test (`panels_native_darwin_test.go`, `RECTANGLEGO_NATIVE_PANELS=1`) as its own process with the private `HOME`. It shows only that process's own non-activating panels, through test-only hooks in `native_panels_darwin.m` (`rg_panel_probe`, `rg_own_windows`, `rg_test_spin`) that read state and change nothing. It never touches another app's window, synthesizes no input, and fakes Reduce Motion and Reduce Transparency in the footprint's presentation input instead of changing the system settings. It reads the frontmost pid before and after each sub-case, and the script reads it again around the whole test; a change fails the case.
+- Case 15 runs an opt-in cgo test (`panels_native_darwin_test.go`, `GOWINDOWMANAGER_NATIVE_PANELS=1`) as its own process with the private `HOME`. It shows only that process's own non-activating panels, through test-only hooks in `native_panels_darwin.m` (`rg_panel_probe`, `rg_own_windows`, `rg_test_spin`) that read state and change nothing. It never touches another app's window, synthesizes no input, and fakes Reduce Motion and Reduce Transparency in the footprint's presentation input instead of changing the system settings. It reads the frontmost pid before and after each sub-case, and the script reads it again around the whole test; a change fails the case.
 - Synthetic drags do not move windows on macOS, so drag snapping and the stack badge's hover over a real stack are not automated. Case 15 covers the panels they show.
 
 ### Cases
@@ -146,7 +146,7 @@ For an in-place upgrade check, create a login-item plist with a temporary `HOME`
 | 5 | `experimentalWindowAnimations` with a left-half move | At least two distinct intermediate frames sampled every 30 ms for up to 4 s, the exact final frame, and an animated restore. |
 | 6 | GetURL Apple events sent to the listener pid: `execute-action?name=left-half`, then `restore` | Same frames as cases 1 and 3. The event is sent directly to the pid, with no LaunchServices involvement. |
 | 7 | Two script-created windows side by side, repeated Left with `cooperativeCornerResize: true` | The left window takes 1/2, 2/3, then 1/3 and the neighbour takes the complement each time. Guarded as above. |
-| 8 | A second `listen` while the first holds the lock | The second process exits 0 and prints `asked the running listener (pid N)`. The holder logs the relaunch route, the lock file names the holder, and the lock is free after the holder exits. The `another rectanglego listener is already running (pid N)` error is printed only if the signal cannot be sent, so it is not the expected result here. |
+| 8 | A second `listen` while the first holds the lock | The second process exits 0 and prints `asked the running listener (pid N)`. The holder logs the relaunch route, the lock file names the holder, and the lock is free after the holder exits. The `another gowindowmanager listener is already running (pid N)` error is printed only if the signal cannot be sent, so it is not the expected result here. |
 | 9 | `fixed` 640x420 window: `maximize`; `minsize` window (at least 1700x900, or 75% of the display width when half the display is at least 1700 wide): `left-half` | The helper window is created by the script, so no `--include-apps` is needed. The fixed window keeps 640x420 inside the visible frame. The minimum-size window keeps at least its minimum size, and the CLI either exits 0 or reports a constrained placement. Each command runs only while the helper is frontmost, and the helper is killed afterwards. Marked BLOCKED if the helper never becomes frontmost. |
 | 10 | AN-01 and AN-03 on script-created windows, with one animation listener (the case 5 config). 10a: a `minsize` 300x200 window gets `left-half` then `right-half` with no wait, settles at right-half, stays there for 1 s, then `restore`. 10b: a `minsize` window 60% of the visible width by 400 gets `left-half`, then `right-half`, then `restore`. | 10a: the window settles within 2 points of right-half and every sample over the following second stays there, then restore returns to the original frame. 10b: after left-half the width is at least its minimum and the left edge is within 2 points of the visible left edge; after right-half the width is at least its minimum and the right edge is within 2 points of the visible right edge; restore returns to the original frame. Each URL is sent only while the helper is frontmost (checked right before each one), and the helper is stopped at the end of each sub-case. A sub-case is BLOCKED when the helper is not frontmost. |
 | 11 | HK-01 with a helper process as the exclusive owner of Control+Option+Left (`rg-smoke-helper hotkey 123 6144`, which prints `ready` once registered). A listener with the legacy config (F20 with Control+Option+Shift+Command as shortcut 1, Left with Control+Option as shortcut 2) runs with a private HOME and no `--menu-bar`. Then the helper is stopped, and a listener with the F20 binding only is started. | The legacy listener exits non-zero within 5 s, and its log has `could not register shortcut 2 (OSStatus N)` and `no shortcuts were kept registered`. The helper's `ready` line appears within 3 s. The F20-only listener starts, is still running about 1 s later, and logs no `could not register` line. A failure to register shortcut 1 is BLOCKED, because the first binding is then unavailable on this machine. If the legacy listener is still running after 5 s, the conflict was not detected, and the case is FAIL. Each listener is stopped with SIGTERM after the check. Conflicts that are not reported by macOS are recorded as they happen, not as passes. |
@@ -164,7 +164,7 @@ Case 8 runs its listener without `--config`. With a config and no menu bar, the 
 Case 15 shows each panel through the same Go entry points the listener uses (`darwinFootprint`, `darwinSizeWarning`, `darwinStackBadge`), with presentations from `footprintPresentationFor`, and checks it with `CGWindowListCopyWindowInfo` filtered to the test's pid and with the panel's AppKit state. The footprint's fade animates the content layer's opacity, so the window server's window alpha stays 1, and the fade is sampled from the presentation layer every 8 ms; the size notice keeps AppKit's default ordering animation, as upstream's `WindowSizeWarning` does, so its window alpha is sampled from the window list every 10 ms. Run it on its own with:
 
 ```sh
-RECTANGLEGO_NATIVE_PANELS=1 go test -run '^TestNativePanels$' -count=1 -v .
+GOWINDOWMANAGER_NATIVE_PANELS=1 go test -run '^TestNativePanels$' -count=1 -v .
 ```
 
 Recorded on 2026-11-25 in the full suite run, `fd99edc` + case 15 (uncommitted), macOS 27.2.1 (26B131), one 2560x1440 display with visible frame 0,30 2560x1329, results file `native-smoke-20261125-091331.md`; the frontmost pid was unchanged across every sub-case and around the whole test:
@@ -208,7 +208,7 @@ Attach the results file to the release checklist for each release candidate, and
 `TestSettingsWindowRecorder` types chords into the recorders of the real settings window. It is opt-in, shows a window, and is not run by CI:
 
 ```
-RECTANGLEGO_NATIVE_RECORDER=1 go test -count=1 -run TestSettingsWindowRecorder -v .
+GOWINDOWMANAGER_NATIVE_RECORDER=1 go test -count=1 -run TestSettingsWindowRecorder -v .
 ```
 
 It builds the key, modifier and mouse events in the test process and hands them to the window object (`performKeyEquivalent:` for Control and Command chords, then `sendEvent:`). Nothing is posted to the system, no global shortcut is registered, HOME and the configuration are temporary, and the window is ordered behind other windows without activating the test binary. Each recorded chord goes through the window's change queue, the controller and the configuration file, and the row is read back. It covers:
@@ -231,7 +231,7 @@ Not covered: real keyboard hardware and input sources, chords that macOS or anot
 `TestNativeWelcome` opens the real first-launch welcome window four times through `runWelcomeOnboarding`, with a temporary `--config` and a private `HOME`. It is opt-in and is not run by CI:
 
 ```sh
-RECTANGLEGO_NATIVE_WELCOME=1 go test -count=1 -run '^TestNativeWelcome$' -v .
+GOWINDOWMANAGER_NATIVE_WELCOME=1 go test -count=1 -run '^TestNativeWelcome$' -v .
 ```
 
 Inside the modal loop a test-only hook (`rg_welcome_test_arm`) records the window's AppKit and window-server state, then ends it as a user would: `performClick:` on Recommended, on Spectacle, a Return key event handed to the window object, or `performClose:`. Nothing is posted to the system. It checks the localized heading and button titles, that the window is modal, key and at the modal panel level (8) with the process active, as upstream's `NSApp.runModal(for:)` makes it, that it is titled and closable with its title hidden and its titlebar transparent, 380 points wide and centred horizontally on the main screen, that Recommended alone is the default button and has the menu bar symbol, that the window leaves the window list afterwards, and that the file then holds `wasWelcomeDisplayed` with the chosen preset and mode (Recommended, Return and close: `rectangle-recommended` and `across-monitor`; Spectacle: `spectacle` and `resize`). The window activates the test binary, as upstream's does, so focus leaves the frontmost application while it runs; focus moving elsewhere mid-case fails that case.
@@ -247,7 +247,7 @@ Not covered: the launch that triggers it, which needs `listen --menu-bar` to wai
 `TestNativeRelaunch` runs the relaunch handler that a second launch signals against the test process's own status item and settings window. It is opt-in and is not run by CI:
 
 ```sh
-RECTANGLEGO_NATIVE_RELAUNCH=1 go test -count=1 -run '^TestNativeRelaunch$' -v .
+GOWINDOWMANAGER_NATIVE_RELAUNCH=1 go test -count=1 -run '^TestNativeRelaunch$' -v .
 ```
 
 With `relaunchOpensMenu` on, the handler opens the status menu through the same `performClick:` on the test's own status button that the listener uses; a test-only hook (`rg_status_test_arm`) records the menu while it tracks and then cancels the tracking in the process, as a click elsewhere would. With `hideMenubarIcon` on too, the item is added for that one click and removed afterwards, as upstream's `openMenu` does. With `relaunchOpensMenu` off, the settings window opens, also while the icon is hidden. Nothing is posted to the system, the controller has no login item, and the configuration and `HOME` are temporary. The status item shows in the menu bar for a few seconds.
@@ -282,16 +282,16 @@ Run it with a temporary `HOME`, from the terminal that has Accessibility access 
 ```sh
 go test -c -o /tmp/soak.test .
 mkdir -p /tmp/soak-home
-HOME=/tmp/soak-home RECTANGLEGO_NATIVE_SOAK=1 MallocStackLogging=1 leaks --atExit -- /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
+HOME=/tmp/soak-home GOWINDOWMANAGER_NATIVE_SOAK=1 MallocStackLogging=1 leaks --atExit -- /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
 ```
 
 and then without `MallocStackLogging`, whose stack records count toward the footprint, for the memory numbers:
 
 ```sh
-HOME=/tmp/soak-home RECTANGLEGO_NATIVE_SOAK=1 /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
+HOME=/tmp/soak-home GOWINDOWMANAGER_NATIVE_SOAK=1 /tmp/soak.test -test.run '^TestNativeSoak$' -test.v
 ```
 
-`RECTANGLEGO_NATIVE_SOAK_ITERATIONS=N` changes the iterations per path and round, `RECTANGLEGO_NATIVE_SOAK_PATHS=SettingsWindow,Footprint` runs a subset, and `RECTANGLEGO_NATIVE_SOAK_HOLD=30s` keeps the process alive at the end so `heap <pid>` or `vmmap <pid>` can inspect it. `leaks` exits 1 when it reports any leak, including the noise below.
+`GOWINDOWMANAGER_NATIVE_SOAK_ITERATIONS=N` changes the iterations per path and round, `GOWINDOWMANAGER_NATIVE_SOAK_PATHS=SettingsWindow,Footprint` runs a subset, and `GOWINDOWMANAGER_NATIVE_SOAK_HOLD=30s` keeps the process alive at the end so `heap <pid>` or `vmmap <pid>` can inspect it. `leaks` exits 1 when it reports any leak, including the noise below.
 
 ### Findings
 
@@ -332,7 +332,7 @@ mkdir "$tmp/home"
 cat > "$tmp/idle.json" <<'EOF'
 {"version":1,"shortcuts":[{"key":"F20","modifiers":["Control","Option","Shift","Command"],"action":"center"}],"windowSnapping":false}
 EOF
-HOME="$tmp/home" ./rectanglego listen --menu-bar --config "$tmp/idle.json" & pid=$!
+HOME="$tmp/home" ./gowindowmanager listen --menu-bar --config "$tmp/idle.json" & pid=$!
 sleep 10; ps -o cputime= -p $pid
 top -l 2 -s 60 -pid $pid -stats pid,cpu,idlew,power,csw | tail -1
 ps -o cputime= -p $pid

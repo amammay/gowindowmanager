@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# native_smoke.sh: opt-in native smoke suite for rectanglego on macOS.
+# native_smoke.sh: opt-in native smoke suite for gowindowmanager on macOS.
 #
 # It is never run by CI and never by go test. It acts only on TextEdit documents
 # and the helper window (case 9) that it creates, and it drives only the listener
@@ -12,7 +12,7 @@
 # the results file.
 #
 # Usage:
-#   RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
+#   GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 #
 # Compatible with the bash 3.2 that macOS ships: no associative arrays, no mapfile,
 # and empty arrays are expanded with the ${arr[@]+"${arr[@]}"} form under set -u.
@@ -26,10 +26,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 usage() {
 	cat <<'USAGE'
-Usage: RECTANGLEGO_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
+Usage: GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PATH] [--include-apps] [--only N[,N...]]
 
   --out DIR        directory for the results file (default ./native-smoke-results)
-  --binary PATH    rectanglego binary to test (default: built from this checkout into a temp dir)
+  --binary PATH    gowindowmanager binary to test (default: built from this checkout into a temp dir)
   --include-apps   also run case 4 against Calculator, when Calculator is already running.
                    This moves a window that the script did not create; see the runbook.
   --only N[,N...]  run only the listed cases (numbers 1 to 17); cases 2, 3 and 6 share one
@@ -75,9 +75,9 @@ while (($# > 0)); do
 done
 
 # Guard 1: the suite moves real windows, so it runs only when the caller opts in.
-if [[ "${RECTANGLEGO_NATIVE_SMOKE:-}" != "1" ]]; then
+if [[ "${GOWINDOWMANAGER_NATIVE_SMOKE:-}" != "1" ]]; then
 	echo "native_smoke.sh: refusing to run. This suite moves real windows on this Mac." >&2
-	echo "Set RECTANGLEGO_NATIVE_SMOKE=1 to confirm you want it to run." >&2
+	echo "Set GOWINDOWMANAGER_NATIVE_SMOKE=1 to confirm you want it to run." >&2
 	exit 2
 fi
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -94,9 +94,9 @@ done
 # Everything the script writes lives in WORK and is removed on exit. The listener
 # gets its own HOME, so its single-instance lock is in WORK and never collides with
 # a real listener's lock under the user's ~/Library/Caches.
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/rectanglego-smoke.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/gowindowmanager-smoke.XXXXXX")"
 SMOKE_HOME="$WORK/home"
-LOCK_PATH="$SMOKE_HOME/Library/Caches/rectanglego/listen.lock"
+LOCK_PATH="$SMOKE_HOME/Library/Caches/gowindowmanager/listen.lock"
 HELPER="$WORK/rg-smoke-helper"
 REPORT="$WORK/report.txt"
 SUMMARY="$WORK/summary.txt"
@@ -570,17 +570,17 @@ case_restore() {
 # Case 6: GetURL Apple events sent to the listener pid, not through LaunchServices.
 case_url() {
 	local output
-	begin_case 6 "URL delivery: rectanglego://execute-action to the listener pid, then restore"
+	begin_case 6 "URL delivery: gowindowmanager://execute-action to the listener pid, then restore"
 	if ! start_test_window; then
 		mark BLOCKED "$REASON"
 	else
-		if output="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=left-half" 2>&1)"; then
+		if output="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=left-half" 2>&1)"; then
 			detail "sent GetURL execute-action?name=left-half to pid $LISTENER_PID"
 			check_frame "URL left-half" "$DOC_WIN" "$(geom left:0.5)"
 		else
 			mark FAIL "GetURL send failed for left-half: ${output:-no error details}"
 		fi
-		if output="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=restore" 2>&1)"; then
+		if output="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=restore" 2>&1)"; then
 			detail "sent GetURL execute-action?name=restore to pid $LISTENER_PID"
 			check_frame "URL restore" "$DOC_WIN" "$START_FRAME"
 		else
@@ -794,7 +794,7 @@ single_instance_case() {
 
 # Case 9: AX-02 with a window the script creates. The helper's fixedwindow mode owns
 # one fixed-size window and one minimum-size window, so no other app is touched and
-# --include-apps is not needed. rectanglego runs only while that helper is frontmost.
+# --include-apps is not needed. gowindowmanager runs only while that helper is frontmost.
 
 frontmost_pid() {
 	osascript -e 'tell application "System Events" to unix id of first application process whose frontmost is true' 2>/dev/null || true
@@ -866,7 +866,7 @@ fixed_subcase() {
 	done
 	if [[ "$front" != "$hpid" ]]; then
 		stop_pid "$hpid"
-		mark BLOCKED "$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		mark BLOCKED "$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); gowindowmanager was not run"
 		return 0
 	fi
 	# A just-activated helper can be frontmost before its window is the focused
@@ -876,7 +876,7 @@ fixed_subcase() {
 	front="$(frontmost_pid)"
 	if [[ "$front" != "$hpid" ]]; then
 		stop_pid "$hpid"
-		mark BLOCKED "$label: frontmost pid changed to ${front:-unknown} before the command; rectanglego was not run"
+		mark BLOCKED "$label: frontmost pid changed to ${front:-unknown} before the command; gowindowmanager was not run"
 		return 0
 	fi
 	# W x H is the content size; the frame adds the title bar, so a fixed window's
@@ -986,24 +986,24 @@ launch_helper() {
 	done
 	if [[ "$front" != "$HCUR_PID" ]]; then
 		stop_pid "$HCUR_PID"
-		REASON="$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		REASON="$label: helper window did not become frontmost (frontmost pid: ${front:-unknown}); gowindowmanager was not run"
 		return 1
 	fi
 	return 0
 }
 
 # deliver_url LABEL HELPER_PID ACTION: checks that the helper is frontmost right now,
-# then sends rectanglego://execute-action?name=ACTION to the listener pid. Returns 0
+# then sends gowindowmanager://execute-action?name=ACTION to the listener pid. Returns 0
 # when the GetURL event got a reply. Otherwise it marks the case (BLOCKED when the
 # helper was not frontmost, FAIL when the send failed) and returns 1.
 deliver_url() {
 	local label="$1" hpid="$2" action="$3" front out
 	front="$(frontmost_pid)"
 	if [[ "$front" != "$hpid" ]]; then
-		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; rectanglego was not sent it"
+		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; gowindowmanager was not sent it"
 		return 1
 	fi
-	if out="$("$HELPER" geturl "$LISTENER_PID" "rectanglego://execute-action?name=$action" 2>&1)"; then
+	if out="$("$HELPER" geturl "$LISTENER_PID" "gowindowmanager://execute-action?name=$action" 2>&1)"; then
 		detail "sent GetURL execute-action?name=$action to listener pid $LISTENER_PID (helper pid $hpid frontmost)"
 		return 0
 	fi
@@ -1305,7 +1305,7 @@ launch_multi() {
 	done
 	if [[ "$front" != "$HCUR_PID" ]]; then
 		stop_pid "$HCUR_PID"
-		REASON="$label: helper did not become frontmost (frontmost pid: ${front:-unknown}); rectanglego was not run"
+		REASON="$label: helper did not become frontmost (frontmost pid: ${front:-unknown}); gowindowmanager was not run"
 		return 1
 	fi
 	sleep 0.5
@@ -1340,7 +1340,7 @@ guarded_run() {
 	local label="$1" hpid="$2" action="$3" front
 	front="$(frontmost_pid)"
 	if [[ "$front" != "$hpid" ]]; then
-		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; rectanglego was not run"
+		mark BLOCKED "$label: frontmost pid was ${front:-unknown}, not helper $hpid, before $action; gowindowmanager was not run"
 		return 1
 	fi
 	CMD_OUT="$(HOME="$SMOKE_HOME" "$BIN" "$action" 2>&1)" && CMD_RC=0 || CMD_RC=$?
@@ -1384,7 +1384,7 @@ case_active_app_multi() {
 		order="$(ax_order "$hpid")"
 		detail "12a: Accessibility order (window indices): $order; CoreGraphics front to back: $(cg_order "$hpid")"
 		if [[ "$(wc -w <<<"$order")" -ne 3 ]]; then
-			mark BLOCKED "12a: Accessibility listed '$order', not three windows; rectanglego was not run"
+			mark BLOCKED "12a: Accessibility listed '$order', not three windows; gowindowmanager was not run"
 		elif guarded_run 12a "$hpid" tile-active-app; then
 			((CMD_RC == 0)) || mark FAIL "12a: tile-active-app exited $CMD_RC: $CMD_OUT"
 			k=0
@@ -1410,7 +1410,7 @@ case_active_app_multi() {
 		order="$(ax_order "$hpid")"
 		detail "12b: Accessibility order (window indices): $order"
 		if [[ "$(wc -w <<<"$order")" -ne 3 ]]; then
-			mark BLOCKED "12b: Accessibility listed '$order', not three windows; rectanglego was not run"
+			mark BLOCKED "12b: Accessibility listed '$order', not three windows; gowindowmanager was not run"
 		else
 			first="${order%% *}"
 			read -r _ _ fw fh <<<"$(settled_frame "${MULTI_WINS[first - 1]}")"
@@ -1492,7 +1492,7 @@ case_stack_cycle() {
 		ring="$(cg_order "$hpid")"
 		focus="$(ax_focus "$hpid")"
 		if [[ "$(wc -w <<<"$ring")" -ne 3 || -z "$focus" ]] || ! exp="$(stack_expected "$ring" "$focus" "$dir")"; then
-			mark BLOCKED "13/$label: ring '$ring' and focused window '${focus:-none}' cannot be read; rectanglego was not run"
+			mark BLOCKED "13/$label: ring '$ring' and focused window '${focus:-none}' cannot be read; gowindowmanager was not run"
 			break
 		fi
 		detail "13/$label: front to back $ring, focused window $focus; $action should give $exp"
@@ -2042,7 +2042,7 @@ write_results() {
 	file="$OUT_DIR/native-smoke-$(date '+%Y%m%d-%H%M%S').md"
 	summary_rows="$(sort -V "$SUMMARY" 2>/dev/null | awk -F'\t' '{ printf "| %s | %s | %s |\n", $1, $2, $3 }')"
 	{
-		echo "# rectanglego native smoke results"
+		echo "# gowindowmanager native smoke results"
 		echo
 		echo "Generated by scripts/native_smoke.sh. Attach this file to the release checklist."
 		echo
@@ -2051,7 +2051,7 @@ write_results() {
 		echo "Repository commit: $COMMIT"
 		echo "macOS version and build: $MACOS_VERSION ($MACOS_BUILD)"
 		echo "Mac model: $MAC_MODEL"
-		echo "Terminal/launcher app and version (the process running rectanglego): $TERMINAL"
+		echo "Terminal/launcher app and version (the process running gowindowmanager): $TERMINAL"
 		echo "Accessibility permission state for that app: $AX_STATE"
 		echo "Test application and version: TextEdit $TEXTEDIT_VERSION"
 		echo "Display count, resolution, scale, arrangement, and primary display:"
@@ -2161,7 +2161,7 @@ case_fixed_alignment() {
 JSON
 		front="$(frontmost_pid)"
 		if [[ "$front" != "$HCUR_PID" ]]; then
-			mark BLOCKED "16: frontmost pid was ${front:-unknown}, not helper $HCUR_PID, before $action; rectanglego was not run"
+			mark BLOCKED "16: frontmost pid was ${front:-unknown}, not helper $HCUR_PID, before $action; gowindowmanager was not run"
 			break
 		fi
 		out="$(HOME="$SMOKE_HOME" "$BIN" "$action" --config "$cfg" 2>&1)" && rc=0 || rc=$?
@@ -2247,7 +2247,7 @@ case_overlap_offset() {
 		[[ "$which" == on ]] && cfg="$cfg_on"
 		front="$(frontmost_pid)"
 		if [[ "$front" != "$bpid" ]]; then
-			mark BLOCKED "17/$which: frontmost pid was ${front:-unknown}, not helper $bpid; rectanglego was not run"
+			mark BLOCKED "17/$which: frontmost pid was ${front:-unknown}, not helper $bpid; gowindowmanager was not run"
 			break
 		fi
 		out="$(HOME="$SMOKE_HOME" "$BIN" bottom-left --config "$cfg" 2>&1)" && rc=0 || rc=$?
@@ -2279,7 +2279,7 @@ case_overlap_offset() {
 
 # Case 15: the drag-snap footprint, the minimum window size notice and the stack badge
 # list, shown by an opt-in cgo test in its own process (panels_native_darwin_test.go,
-# RECTANGLEGO_NATIVE_PANELS=1). The test shows only its own non-activating panels,
+# GOWINDOWMANAGER_NATIVE_PANELS=1). The test shows only its own non-activating panels,
 # reads CGWindowListCopyWindowInfo filtered to its pid, fakes reduce motion and reduce
 # transparency in the presentation input, and synthesizes no input. It runs with the
 # private HOME, and the frontmost pid is checked here as well as inside the test.
@@ -2297,7 +2297,7 @@ case_native_panels() {
 		return 0
 	fi
 	before="$(frontmost_pid)"
-	(cd "$WORK" && HOME="$SMOKE_HOME" RECTANGLEGO_NATIVE_PANELS=1 "$test_bin" -test.run '^TestNativePanels$' -test.v -test.count=1) >"$log" 2>&1 || rc=$?
+	(cd "$WORK" && HOME="$SMOKE_HOME" GOWINDOWMANAGER_NATIVE_PANELS=1 "$test_bin" -test.run '^TestNativePanels$' -test.v -test.count=1) >"$log" 2>&1 || rc=$?
 	after="$(frontmost_pid)"
 	detail "15: frontmost pid before $before, after $after; test exit $rc"
 	detail '```text'
@@ -2321,7 +2321,7 @@ main() {
 			echo "native_smoke.sh: go is needed to build the binary; pass --binary PATH instead" >&2
 			exit 2
 		fi
-		BIN="$WORK/rectanglego"
+		BIN="$WORK/gowindowmanager"
 		(cd "$REPO_ROOT" && go build -o "$BIN" .)
 	fi
 	if [[ ! -x "$BIN" ]]; then

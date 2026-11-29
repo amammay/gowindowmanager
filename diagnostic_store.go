@@ -18,7 +18,7 @@ func diagnosticStoreDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cache, "rectanglego", "diagnostics"), nil
+	return filepath.Join(cache, "gowindowmanager", "diagnostics"), nil
 }
 
 // diagnosticCapture receives only encoded structured records. Capture is best

@@ -15,10 +15,10 @@ import (
 // process and handed to the window object: nothing is posted to the system, no global
 // shortcut is registered, and the window is ordered behind other windows without
 // activating the test binary. It shows a window, so it runs only with
-// RECTANGLEGO_NATIVE_RECORDER=1.
+// GOWINDOWMANAGER_NATIVE_RECORDER=1.
 func TestSettingsWindowRecorder(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_RECORDER") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_RECORDER=1 to type into the shortcut recorders")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_RECORDER") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_RECORDER=1 to type into the shortcut recorders")
 	}
 	for _, line := range settingsRecorderReport.logs {
 		t.Log(line)
@@ -31,7 +31,7 @@ func TestSettingsWindowRecorder(t *testing.T) {
 var settingsRecorderReport recorder
 
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_RECORDER") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_RECORDER") == "1" {
 		mainThreadChecks = append(mainThreadChecks, func() { checkSettingsRecorders(&settingsRecorderReport) })
 	}
 }
@@ -66,7 +66,7 @@ const (
 )
 
 func checkSettingsRecorders(t *recorder) {
-	dir, err := os.MkdirTemp("", "rectanglego-recorder")
+	dir, err := os.MkdirTemp("", "gowindowmanager-recorder")
 	if err != nil {
 		t.Fatal(err)
 		return

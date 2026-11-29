@@ -406,9 +406,9 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 }
 
 // quitTitle is upstream's Quit Rectangle with the product name of this CLI, which
-// is rectanglego, so the brand word is replaced in the localized text.
+// is gowindowmanager, so the brand word is replaced in the localized text.
 func quitTitle() string {
-	return strings.Replace(localize("Quit Rectangle"), "Rectangle", "rectanglego", 1)
+	return strings.Replace(localize("Quit Rectangle"), "Rectangle", "gowindowmanager", 1)
 }
 
 // ShowUnauthorized replaces the menu with the unauthorized menu, which offers

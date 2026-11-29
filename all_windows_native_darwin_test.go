@@ -10,10 +10,10 @@ import (
 // TestNativeAllWindowsEnumeration is a read-only check of the native all-window
 // enumeration against the live desktop. It logs each window's process identifier and
 // frame, closes every returned window, and never writes a frame. It runs only when
-// RECTANGLEGO_NATIVE_ENUM=1 is set.
+// GOWINDOWMANAGER_NATIVE_ENUM=1 is set.
 func TestNativeAllWindowsEnumeration(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_ENUM") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_ENUM=1 to enumerate the windows of every application on screen")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_ENUM") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_ENUM=1 to enumerate the windows of every application on screen")
 	}
 	windows, err := (&focusedWindow{}).AllWindows()
 	if err != nil {

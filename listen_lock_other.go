@@ -17,7 +17,7 @@ type listenerRunningError struct {
 }
 
 func (e *listenerRunningError) Error() string {
-	return "another rectanglego listener is already running"
+	return "another gowindowmanager listener is already running"
 }
 
 var listenLockPath = func() (string, error) { return "", nil }

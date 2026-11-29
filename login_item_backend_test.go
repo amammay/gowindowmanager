@@ -49,8 +49,8 @@ func useFakeSMAppService(t *testing.T, fake *fakeSMAppService) {
 
 func TestLaunchAtLoginBackendSelection(t *testing.T) {
 	agent, _ := newTestLoginItemAgent(t)
-	bundleExe := "/Applications/RectangleGo.app/Contents/MacOS/rectanglego"
-	plainExe := "/usr/local/bin/rectanglego"
+	bundleExe := "/Applications/GoWindowManager.app/Contents/MacOS/gowindowmanager"
+	plainExe := "/usr/local/bin/gowindowmanager"
 
 	cases := []struct {
 		name       string

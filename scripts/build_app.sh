@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build RectangleGo.app: the rectanglego binary in a macOS app bundle, with the
+# Build GoWindowManager.app: the gowindowmanager binary in a macOS app bundle, with the
 # license notices. Run from anywhere; it builds from the repository root.
 #
 #   scripts/build_app.sh [--version X.Y.Z] [--arch arm64|amd64|universal]
@@ -10,7 +10,7 @@
 #               CFBundleShortVersionString and CFBundleVersion use its dotted-integer
 #               part before any '-' or '+' suffix (0.0.0 when there is none).
 # --arch        arm64, amd64 or universal (both, joined with lipo). Default: the host.
-# --out         Directory that receives RectangleGo.app. Default: dist.
+# --out         Directory that receives GoWindowManager.app. Default: dist.
 # --adhoc-sign  Sign the bundle ad hoc (codesign --sign -). Without it the bundle is
 #               left unsigned. No other signing identity is ever used.
 #
@@ -108,7 +108,7 @@ short_version=$(printf '%s\n' "$version" | sed -nE 's/^([0-9]+(\.[0-9]+)*)([-+].
 min_macos="13.0"
 export MACOSX_DEPLOYMENT_TARGET="$min_macos"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/rectanglego-build.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/gowindowmanager-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
 build_slice() {
@@ -121,23 +121,23 @@ build_slice() {
 	)
 }
 
-echo "building rectanglego $version for $arch"
-binary="$work/rectanglego"
+echo "building gowindowmanager $version for $arch"
+binary="$work/gowindowmanager"
 case "$arch" in
 arm64) build_slice arm64 "$binary" ;;
 amd64) build_slice amd64 "$binary" ;;
 universal)
-	build_slice arm64 "$work/rectanglego-arm64"
-	build_slice amd64 "$work/rectanglego-amd64"
-	lipo -create -output "$binary" "$work/rectanglego-arm64" "$work/rectanglego-amd64"
+	build_slice arm64 "$work/gowindowmanager-arm64"
+	build_slice amd64 "$work/gowindowmanager-amd64"
+	lipo -create -output "$binary" "$work/gowindowmanager-arm64" "$work/gowindowmanager-amd64"
 	;;
 esac
 
-app="$out/RectangleGo.app"
+app="$out/GoWindowManager.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/rectanglego"
-chmod 755 "$app/Contents/MacOS/rectanglego"
+cp "$binary" "$app/Contents/MacOS/gowindowmanager"
+chmod 755 "$app/Contents/MacOS/gowindowmanager"
 
 plist="$app/Contents/Info.plist"
 cat >"$plist" <<PLIST
@@ -148,15 +148,15 @@ cat >"$plist" <<PLIST
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>RectangleGo</string>
+	<string>GoWindowManager</string>
 	<key>CFBundleExecutable</key>
-	<string>rectanglego</string>
+	<string>gowindowmanager</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.amammay.rectanglego</string>
+	<string>io.github.amammay.gowindowmanager</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>RectangleGo</string>
+	<string>GoWindowManager</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -166,7 +166,7 @@ cat >"$plist" <<PLIST
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rectanglego</string>
+				<string>gowindowmanager</string>
 			</array>
 		</dict>
 	</array>

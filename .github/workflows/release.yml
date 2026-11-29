@@ -73,10 +73,10 @@ jobs:
           scripts/package_release.sh --upstream "$RUNNER_TEMP/rectangle-upstream" $flags --out dist
       - uses: actions/upload-artifact@v4
         with:
-          name: RectangleGo-release
+          name: GoWindowManager-release
           path: |
-            dist/RectangleGo-*.zip
-            dist/RectangleGo-*.dmg
+            dist/GoWindowManager-*.zip
+            dist/GoWindowManager-*.dmg
             dist/SHA256SUMS
             dist/release-check/*.md
           if-no-files-found: error
@@ -85,9 +85,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "RectangleGo ${GITHUB_REF_NAME#v}" \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "GoWindowManager ${GITHUB_REF_NAME#v}" \
             --notes "Draft. See docs/release-checklist.md. Verify the checksums in SHA256SUMS." \
-            dist/RectangleGo-*.zip dist/RectangleGo-*.dmg dist/SHA256SUMS
+            dist/GoWindowManager-*.zip dist/GoWindowManager-*.dmg dist/SHA256SUMS
       - name: Remove temporary keychain
         if: ${{ always() && env.RG_KEYCHAIN != '' }}
         run: security delete-keychain "$RG_KEYCHAIN" || true

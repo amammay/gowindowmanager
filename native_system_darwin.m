@@ -135,7 +135,7 @@ int rg_stage_groups(const RGRect *display, uint32_t *ids, int idCap, int *sizes,
 }
 
 // URL events (upstream issue #18). The app receives rectangle:// and
-// rectanglego:// URLs as kAEGetURL Apple events, which AppKit dispatches while
+// gowindowmanager:// URLs as kAEGetURL Apple events, which AppKit dispatches while
 // the listener pumps NSApp in rg_hotkeys_next. The handler queues each URL with
 // the frontmost application at receipt. Upstream's application(_:open:) decides
 // the confirmation from that application, and reactivates the application that

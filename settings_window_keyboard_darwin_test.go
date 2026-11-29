@@ -16,10 +16,10 @@ import (
 // control has an accessibility label, Control-Tab moves between the tabs, and
 // Command-W closes. Keys are given to the window object in this process, so no input
 // reaches another application. The test shows a window and activates the test binary,
-// so it runs only with RECTANGLEGO_NATIVE_SETTINGS=1.
+// so it runs only with GOWINDOWMANAGER_NATIVE_SETTINGS=1.
 func TestSettingsWindowKeyboard(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_SETTINGS") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_SETTINGS=1 to open the settings window")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_SETTINGS") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_SETTINGS=1 to open the settings window")
 	}
 	for _, line := range settingsKeyboardReport {
 		t.Log(line)
@@ -33,7 +33,7 @@ var settingsKeyboardReport, settingsKeyboardFailures []string
 
 // AppKit must run on the main thread, which TestMain owns, so the check runs there.
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_SETTINGS") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_SETTINGS") == "1" {
 		mainThreadChecks = append(mainThreadChecks, checkSettingsWindowKeyboard)
 	}
 }

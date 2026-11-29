@@ -251,7 +251,7 @@ func TestStatusMenuEntriesInEnglishAreUnchanged(t *testing.T) {
 		menuTagUseTodoWindow: "Use as Todo Window",
 		menuTagReflowTodo:    "Reflow Todo",
 		menuTagLaunchAtLogin: "Launch at Login",
-		menuTagQuit:          "Quit rectanglego",
+		menuTagQuit:          "Quit gowindowmanager",
 	}
 	for tag, title := range want {
 		if titles[tag] != title {
@@ -283,7 +283,7 @@ func TestStatusMenuEntriesInGerman(t *testing.T) {
 		menuTagUseTodoApp:    "Verwende frontmost.app als To-do-Anwendung",
 		menuTagUseTodoWindow: "Als To-do-Fenster verwenden",
 		menuTagReflowTodo:    "To-do neu ausrichten",
-		menuTagQuit:          "rectanglego beenden",
+		menuTagQuit:          "gowindowmanager beenden",
 	}
 	for tag, title := range want {
 		if titles[tag] != title {

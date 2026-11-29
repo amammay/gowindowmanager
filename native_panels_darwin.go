@@ -33,7 +33,7 @@ func showSizeWarningText(visible Rect, text string) {
 func (darwinSizeWarning) Hide() { C.rg_size_warning_hide() }
 
 // panelProbe is the AppKit state of one of this process's panels. It is a test hook
-// for the opt-in RECTANGLEGO_NATIVE_PANELS check.
+// for the opt-in GOWINDOWMANAGER_NATIVE_PANELS check.
 type panelProbe struct {
 	WindowNumber                                                  uint32
 	Visible, Key, Main, CanBecomeKey, IgnoresMouse, Nonactivating bool

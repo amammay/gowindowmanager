@@ -19,7 +19,7 @@ import (
 func newTestLoginItemAgent(t *testing.T) (*loginItemAgent, string) {
 	t.Helper()
 	root := t.TempDir()
-	exe := filepath.Join(root, "bin", "rectanglego")
+	exe := filepath.Join(root, "bin", "gowindowmanager")
 	noErr(t, os.MkdirAll(filepath.Dir(exe), 0o755))
 	noErr(t, os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755))
 	agent := &loginItemAgent{
@@ -83,7 +83,7 @@ func TestLoginItemPlistLayout(t *testing.T) {
 	for _, want := range []string{
 		`<?xml version="1.0" encoding="UTF-8"?>`,
 		`<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"`,
-		"<key>Label</key>\n\t<string>io.github.amammay.rectanglego</string>",
+		"<key>Label</key>\n\t<string>io.github.amammay.gowindowmanager</string>",
 		"<key>ProgramArguments</key>\n\t<array>\n\t\t<string>" + exe + "</string>\n\t\t<string>listen</string>\n\t</array>",
 		"<key>RunAtLoad</key>\n\t<true/>",
 		"<key>ProcessType</key>\n\t<string>Interactive</string>",
@@ -136,7 +136,7 @@ func TestLoginItemPlistRejectsValuesXMLCannotCarry(t *testing.T) {
 }
 
 func TestLoginItemArguments(t *testing.T) {
-	exe := "/opt/rectanglego"
+	exe := "/opt/gowindowmanager"
 	got, err := loginItemArguments(exe, "", false)
 	if err != nil || !equalStrings(got, []string{exe, "listen"}) {
 		t.Fatalf("no options = %q %v", got, err)
@@ -365,10 +365,10 @@ func TestDefaultLoginItemAgentUsesHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(home, "Library", "LaunchAgents", "io.github.amammay.rectanglego.plist"); agent.plistPath != want {
+	if want := filepath.Join(home, "Library", "LaunchAgents", "io.github.amammay.gowindowmanager.plist"); agent.plistPath != want {
 		t.Fatalf("plistPath = %q; want %q", agent.plistPath, want)
 	}
-	if want := filepath.Join(home, "Library", "Logs", "rectanglego"); agent.logDir != want {
+	if want := filepath.Join(home, "Library", "Logs", "gowindowmanager"); agent.logDir != want {
 		t.Fatalf("logDir = %q; want %q", agent.logDir, want)
 	}
 }

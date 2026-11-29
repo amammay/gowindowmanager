@@ -159,7 +159,7 @@ func (darwinMenuBar) Take() (menuBarClick, bool) {
 }
 
 // statusMenuProbe is the status menu's state, recorded while it tracks. It is a test
-// hook for the opt-in RECTANGLEGO_NATIVE_RELAUNCH check.
+// hook for the opt-in GOWINDOWMANAGER_NATIVE_RELAUNCH check.
 type statusMenuProbe struct {
 	Clicked, Began, ItemVisible, AppActive bool
 	MenuItems, VisibleItems, MenuWindows   int
@@ -186,7 +186,7 @@ func takeStatusMenuProbe() (statusMenuProbe, bool) {
 // its first submenu when root is false, with the opening state given rather than read
 // through Accessibility, and clears it as the menu's closing does. It returns the
 // number of root items applied, or -1 when there is no such menu. It is a test hook
-// for the opt-in RECTANGLEGO_NATIVE_SOAK check.
+// for the opt-in GOWINDOWMANAGER_NATIVE_SOAK check.
 func statusMenuPresentForTest(root bool, in menuOpenInput) int {
 	bundleID := C.CString(in.BundleID)
 	defer C.free(unsafe.Pointer(bundleID))

@@ -18,10 +18,10 @@ import (
 // is touched. Each run goes through runWelcomeOnboarding with a temporary --config, so
 // the choice and wasWelcomeDisplayed are written to that file as the listener writes
 // them. The window is modal and activates this process, as upstream's does, so the
-// check runs only with RECTANGLEGO_NATIVE_WELCOME=1.
+// check runs only with GOWINDOWMANAGER_NATIVE_WELCOME=1.
 func TestNativeWelcome(t *testing.T) {
-	if os.Getenv("RECTANGLEGO_NATIVE_WELCOME") != "1" {
-		t.Skip("set RECTANGLEGO_NATIVE_WELCOME=1 to open the welcome window")
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_WELCOME") != "1" {
+		t.Skip("set GOWINDOWMANAGER_NATIVE_WELCOME=1 to open the welcome window")
 	}
 	if len(welcomeCaseResults) == 0 {
 		t.Fatal("the welcome cases did not run on the main thread")
@@ -42,13 +42,13 @@ var welcomeCaseResults []panelCaseResult
 
 // AppKit must run on the main thread, which TestMain owns, so the cases run there.
 func init() {
-	if os.Getenv("RECTANGLEGO_NATIVE_WELCOME") == "1" {
+	if os.Getenv("GOWINDOWMANAGER_NATIVE_WELCOME") == "1" {
 		mainThreadChecks = append(mainThreadChecks, runNativeWelcomeCases)
 	}
 }
 
 func runNativeWelcomeCases() {
-	dir, err := os.MkdirTemp("", "rectanglego-welcome")
+	dir, err := os.MkdirTemp("", "gowindowmanager-welcome")
 	if err != nil {
 		r := &recorder{}
 		r.Errorf("temp dir: %v", err)

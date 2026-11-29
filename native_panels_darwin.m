@@ -117,7 +117,7 @@ void rg_size_warning_hide(void) {
     }
 }
 
-// Panel probes are test hooks for the opt-in RECTANGLEGO_NATIVE_PANELS check. They read
+// Panel probes are test hooks for the opt-in GOWINDOWMANAGER_NATIVE_PANELS check. They read
 // this process's own panels and window list and change nothing.
 int rg_panel_probe(int kind, RGPanelProbe *out) {
     @autoreleasepool {

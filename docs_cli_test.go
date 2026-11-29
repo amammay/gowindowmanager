@@ -48,7 +48,7 @@ var documentedCommands = []string{
 	"export-rectangle-config",
 	"export-rectangle-config --config c.json",
 	"open-url rectangle://execute-action?name=left-half",
-	"open-url rectanglego://execute-task?name=ignore-app --config c.json",
+	"open-url gowindowmanager://execute-task?name=ignore-app --config c.json",
 }
 
 func TestDocumentedCommandsParse(t *testing.T) {
@@ -117,14 +117,14 @@ func docCommandLines(doc string) []string {
 func cliArguments(line string) ([]string, bool) {
 	line = strings.NewReplacer("[", "", "]", "", "'", "", "<action>", "left-half", "<name>", "left-half", "<command>", "listen").Replace(line)
 	fields := strings.Fields(line)
-	for len(fields) > 0 && strings.HasPrefix(fields[0], "RECTANGLEGO_") {
+	for len(fields) > 0 && strings.HasPrefix(fields[0], "GOWINDOWMANAGER_") {
 		fields = fields[1:]
 	}
 	if len(fields) < 2 {
 		return nil, false
 	}
 	switch fields[0] {
-	case "rectanglego", "gowindowmanager", "./rectanglego":
+	case "gowindowmanager", "./gowindowmanager":
 		fields = fields[1:]
 	case "listen", "login-item", "open-url", "diagnostics":
 	default:
@@ -140,7 +140,7 @@ func cliArguments(line string) ([]string, bool) {
 		}
 	}
 	// Prose names a command by its option or subcommand alone: "listen --config",
-	// "rectanglego open-url".
+	// "gowindowmanager open-url".
 	if len(fields) == 1 && fields[0] == openURLCommand {
 		return nil, false
 	}

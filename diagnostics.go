@@ -70,7 +70,7 @@ func describeDiagnostic(err error) cliDiagnostic {
 
 func diagnosticReporter(out io.Writer, structured bool) func(error) {
 	if !structured {
-		return func(err error) { fmt.Fprintln(out, "rectanglego:", err) }
+		return func(err error) { fmt.Fprintln(out, "gowindowmanager:", err) }
 	}
 	return func(err error) {
 		if err = unreportedDiagnosticError(err); err != nil {

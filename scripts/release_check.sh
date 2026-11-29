@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release checks for RectangleGo. Run from anywhere; it checks the repository
+# Release checks for GoWindowManager. Run from anywhere; it checks the repository
 # it lives in. No network access: the upstream Rectangle checkout is passed in.
 #
 #   scripts/release_check.sh --upstream /path/to/Rectangle [--skip-bundle] [--out DIR]
@@ -69,7 +69,7 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$script_dir/.." && pwd)
 cd "$root"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/rectanglego-release.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/gowindowmanager-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 report="$work/report.md"
 : >"$report"
@@ -193,15 +193,15 @@ if [ "$skip_bundle" -eq 1 ]; then
 	say "SKIP app bundle checks (--skip-bundle)"
 else
 	dist="$work/dist"
-	app="$dist/RectangleGo.app"
+	app="$dist/GoWindowManager.app"
 	run_step "build_app.sh --arch universal --adhoc-sign" scripts/build_app.sh --arch universal --adhoc-sign --out "$dist"
 	if [ "$STEP_OK" -eq 1 ]; then
 		run_step "Info.plist lint" plutil -lint "$app/Contents/Info.plist"
-		run_step "binary has arm64 and x86_64" check_archs "$app/Contents/MacOS/rectanglego"
+		run_step "binary has arm64 and x86_64" check_archs "$app/Contents/MacOS/gowindowmanager"
 		run_step "codesign --verify --deep --strict" codesign --verify --deep --strict "$app"
 		run_step "license files match the repository" check_license_files "$app"
 		run_step "LSMinimumSystemVersion matches README" check_min_version "$app/Contents/Info.plist"
-		run_step "rectanglego version" "$app/Contents/MacOS/rectanglego" version
+		run_step "gowindowmanager version" "$app/Contents/MacOS/gowindowmanager" version
 	else
 		say "SKIP bundle checks after a failed build"
 	fi

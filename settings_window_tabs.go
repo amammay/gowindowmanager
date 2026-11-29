@@ -54,7 +54,7 @@ var settingsSubsequentModes = []settingsModeChoice{
 // alert offers its Rectangle and Spectacle defaults; this port also has its own
 // standard set.
 var settingsShortcutPresets = []settingsPresetChoice{
-	{shortcutPresetGo, func() string { return "rectanglego" }},
+	{shortcutPresetGo, func() string { return "gowindowmanager" }},
 	{shortcutPresetRectangleRecommended, func() string { return localize("Recommended") }},
 	{shortcutPresetSpectacle, func() string { return localize("Spectacle") }},
 }
@@ -198,7 +198,7 @@ func settingsAppControls(settings SettingsSnapshot, env settingsWindowEnv) []set
 	}
 	hide := settingsBoolToggle(settings, settingsIDHideMenubarIcon, "Hide menu bar icon", editable)
 	if settings.HideMenubarIcon {
-		hide.Note = strings.Replace(localize("When the menu bar icon is hidden, relaunch Rectangle from Finder to open"), "Rectangle", "rectanglego", 1)
+		hide.Note = strings.Replace(localize("When the menu bar icon is hidden, relaunch Rectangle from Finder to open"), "Rectangle", "gowindowmanager", 1)
 	}
 	version := env.Version
 	if version == "" {
@@ -220,7 +220,7 @@ func settingsAppControls(settings SettingsSnapshot, env settingsWindowEnv) []set
 		launch,
 		hide,
 		settingsSection("appSettings.version", "", ""),
-		{ID: settingsIDVersion, Kind: settingsControlLabel, Title: "rectanglego", Text: "v" + strings.TrimPrefix(version, "v"), Enabled: true},
+		{ID: settingsIDVersion, Kind: settingsControlLabel, Title: "gowindowmanager", Text: "v" + strings.TrimPrefix(version, "v"), Enabled: true},
 		settingsSection("appSettings.shortcuts", "", ""),
 		settingsBoolToggle(settings, settingsIDAllowAnyShortcut, "Remove keyboard shortcut restrictions", editable),
 		settingsSection("appSettings.config", "", ""),

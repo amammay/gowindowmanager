@@ -255,15 +255,15 @@ func TestExportFilters(t *testing.T) {
 }
 
 func TestRecordCapEnv(t *testing.T) {
-	t.Setenv("RECTANGLEGO_DIAGNOSTICS_LIMIT", "3")
+	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "3")
 	if diagnosticRecordCap() != 3 {
 		t.Fatal("limit ignored")
 	}
-	t.Setenv("RECTANGLEGO_DIAGNOSTICS_LIMIT", "100000")
+	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "100000")
 	if diagnosticRecordCap() != diagnosticRecordLimit {
 		t.Fatal("limit may not exceed the built-in bound")
 	}
-	t.Setenv("RECTANGLEGO_DIAGNOSTICS_LIMIT", "x")
+	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "x")
 	if diagnosticRecordCap() != diagnosticRecordLimit {
 		t.Fatal("invalid limit not ignored")
 	}

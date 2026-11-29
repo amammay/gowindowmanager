@@ -1,6 +1,6 @@
 # Third-party notices
 
-RectangleGo is a Go port of [Rectangle](https://github.com/rxhanson/Rectangle),
+GoWindowManager is a Go port of [Rectangle](https://github.com/rxhanson/Rectangle),
 pinned to upstream commit adbc8a0560367a6c0a56b2e8ae6f39a24740ab14. The port's
 behaviour and default shortcuts follow Rectangle, and its license text is
 reproduced below. The desktop UI translations (`localizations_gen.go`) are extracted from

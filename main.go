@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const usage = `rectanglego <action>
+const usage = `gowindowmanager <action>
 
 Place the frontmost application's focused window using a static layout action.
   actions    List the supported actions (restore works only inside a running listener)
@@ -24,7 +24,7 @@ Place the frontmost application's focused window using a static layout action.
   <action> [--config file.json]  Run one action with optional settings
   import-rectangle-config <file>  Print settings converted from a Rectangle RectangleConfig.json export (read-only)
   export-rectangle-config [--config file.json]  Print settings as a Rectangle RectangleConfig.json document (read-only)
-  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history), or apply a rectangle://execute-task?name=ignore-app|unignore-app&app-bundle-id=<id> URL to the disabledApps list in --config, which it requires (the frontmost app when app-bundle-id is omitted; send SIGHUP to a running listener to apply). rectanglego:// URLs work the same way
+  open-url <url> [--config file.json]  Run one action named by a rectangle://execute-action?name=<action> URL (one-shot; no session history), or apply a rectangle://execute-task?name=ignore-app|unignore-app&app-bundle-id=<id> URL to the disabledApps list in --config, which it requires (the frontmost app when app-bundle-id is omitted; send SIGHUP to a running listener to apply). gowindowmanager:// URLs work the same way
   help       Print this text (also -h, --help, and <command> --help)
 
 Default shortcuts (Control+Option): Left, Right, Return.
@@ -412,10 +412,10 @@ func executeWithDiagnostics(args []string, out, errOut io.Writer, action func(st
 }
 
 func main() {
-	structured := os.Getenv("RECTANGLEGO_DIAGNOSTICS") == "json"
+	structured := os.Getenv("GOWINDOWMANAGER_DIAGNOSTICS") == "json"
 	report := diagnosticReporter(os.Stderr, structured)
 	// Export failures are reported normally and never become retained records.
-	capture := os.Getenv("RECTANGLEGO_DIAGNOSTICS_CAPTURE") == "1" &&
+	capture := os.Getenv("GOWINDOWMANAGER_DIAGNOSTICS_CAPTURE") == "1" &&
 		(len(os.Args) < 2 || os.Args[1] != diagnosticsCommand)
 	var structuredOutput io.Writer = os.Stderr
 	if capture {
@@ -445,7 +445,7 @@ func main() {
 		ctx, cancelListener := context.WithCancel(ctx)
 		defer cancelListener()
 		logf := func(format string, args ...any) {
-			fmt.Fprintf(textDiagnostics, "rectanglego: "+format+"\n", args...)
+			fmt.Fprintf(textDiagnostics, "gowindowmanager: "+format+"\n", args...)
 		}
 		// URL actions (upstream issue #18) are delivered to the menu bar listener, which
 		// is the bundle's launch mode. The handler is installed here, before the menu bar

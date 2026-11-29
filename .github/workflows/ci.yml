@@ -38,11 +38,11 @@ jobs:
           if-no-files-found: warn
       - name: Smoke-test Go installation
         run: |
-          export GOBIN="$RUNNER_TEMP/rectanglego-go-install"
+          export GOBIN="$RUNNER_TEMP/gowindowmanager-go-install"
           go install .
           "$GOBIN/gowindowmanager" version
-          "$GOBIN/gowindowmanager" actions > "$RUNNER_TEMP/rectanglego-actions.txt"
-          grep -E '^left-half[[:space:]]' "$RUNNER_TEMP/rectanglego-actions.txt"
+          "$GOBIN/gowindowmanager" actions > "$RUNNER_TEMP/gowindowmanager-actions.txt"
+          grep -E '^left-half[[:space:]]' "$RUNNER_TEMP/gowindowmanager-actions.txt"
 
   linux-nocgo:
     runs-on: ubuntu-latest
