@@ -101,7 +101,7 @@ func runNativeSoak() {
 		{"Text", soakText},
 		{"Displays", soakDisplays},
 		{"WindowList", soakWindowList},
-		{"OwnAccessibility", soakOwnAccessibility},
+		{"OwnAccessibility", func(r *recorder, i int) { soakOwnAccessibility(r, i, visible) }},
 	}
 	if only := os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK_PATHS"); only != "" {
 		names := strings.Split(only, ",")
@@ -391,10 +391,34 @@ func soakWindowList(r *recorder, i int) {
 }
 
 // soakOwnAccessibility reads this process's own Accessibility windows, bundle
-// identifier, launch time and a stack badge title for one of its panels.
-func soakOwnAccessibility(r *recorder, i int) {
+// identifier, launch time and a stack badge title for one of its panels. The
+// footprint panel is shown (without the fade) during the reads so that this process
+// has a window, whose frame, traits and animation reads (position, size, geometry,
+// full screen, minimum size) run too; they only read.
+func soakOwnAccessibility(r *recorder, i int, visible Rect) {
 	pid := os.Getpid()
-	for _, w := range (darwinCursorSource{}).AppWindows(pid) {
+	s := DefaultSettings()
+	s.FootprintFade = false
+	footprint := darwinFootprint{}
+	footprint.Show(footprintTarget(visible), footprintPresentationFor(s, footprintAccessibility{}))
+	defer footprint.Hide()
+	windows := (darwinCursorSource{}).AppWindows(pid)
+	if i == 0 {
+		r.Logf("own Accessibility windows with the footprint shown: %d", len(windows))
+	}
+	for _, w := range windows {
+		if fw, ok := w.Window.(*focusedWindow); ok {
+			_, _ = fw.freshFrame()
+			_ = fw.traits()
+			if raw, ok := fw.animationRaw().(*darwinWindowRaw); ok {
+				_, _ = raw.position()
+				_, _ = raw.size()
+				_, _ = raw.geometry()
+				_, _ = raw.fullScreen()
+				_, _ = raw.minimumSize()
+				raw.release()
+			}
+		}
 		w.Window.Close()
 	}
 	_, _ = pidBundleID(pid)

@@ -28,6 +28,9 @@ void seterr(char *e, int n, const char *s);
 void rgCopyUTF8Prefix(CFStringRef s, char *buf, int len);
 extern const char *accessibilityGuidance;
 RGRect convert(NSRect r, CGFloat top);
+// Functions marked CF_RETURNS_RETAINED return a reference the caller releases; the
+// annotation lets the static analyzer (clang --analyze) check every caller.
+CF_RETURNS_RETAINED CFTypeRef rgCopyAttribute(AXUIElementRef el, CFStringRef attr, AXError *error);
 bool readValue(AXUIElementRef el, CFStringRef attr, CFTypeRef *v);
 bool readRect(AXUIElementRef win, NSRect *r);
 bool axBoolValue(AXUIElementRef element, CFStringRef attribute, bool *value);
@@ -39,8 +42,8 @@ extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *windowI
 // native_titlebar_darwin.m
 bool hitRect(AXUIElementRef el, NSRect *r);
 bool rectContainsPoint(NSRect r, CGPoint p);
-AXUIElementRef deepestElementAt(AXUIElementRef start, CGPoint p);
-AXUIElementRef windowElementFor(AXUIElementRef el);
+CF_RETURNS_RETAINED AXUIElementRef deepestElementAt(AXUIElementRef start, CGPoint p);
+CF_RETURNS_RETAINED AXUIElementRef windowElementFor(AXUIElementRef el);
 RGRect rgRectFromNS(NSRect r);
 
 // native_hotkeys_darwin.m

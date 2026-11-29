@@ -278,9 +278,9 @@ void rg_title_bar_settle_click(void) {
 static void hitBind(AXUIElementRef el) { AXUIElementSetMessagingTimeout(el, 0.1f); }
 
 static bool hitRead(AXUIElementRef el, CFStringRef attr, CFTypeRef *v) {
-    *v = NULL;
     hitBind(el);
-    return AXUIElementCopyAttributeValue(el, attr, v) == kAXErrorSuccess && *v;
+    *v = rgCopyAttribute(el, attr, NULL);
+    return *v != NULL;
 }
 
 bool hitRect(AXUIElementRef el, NSRect *r) { hitBind(el); return readRect(el, r); }
@@ -405,14 +405,11 @@ static bool isTitleBarSpacerElement(AXUIElementRef el, NSRect titleBar) {
 // A direct title-bar hit can land on static text nested inside a tab. Follow
 // its ancestry to a tab radio button within the resolved window's tab group.
 // This read is limited to the same depth and time budget as Rectangle's probe.
-static CFTypeRef tabHitRead(AXUIElementRef element, CFStringRef attribute, uint64_t deadline) {
+static CF_RETURNS_RETAINED CFTypeRef tabHitRead(AXUIElementRef element, CFStringRef attribute, uint64_t deadline) {
     uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     if (now >= deadline) return NULL;
     AXUIElementSetMessagingTimeout(element, (float)fmin(0.01, (deadline - now) / 1e9));
-    CFTypeRef value = NULL;
-    if (AXUIElementCopyAttributeValue(element, attribute, &value) == kAXErrorSuccess) return value;
-    if (value) CFRelease(value);
-    return NULL;
+    return rgCopyAttribute(element, attribute, NULL);
 }
 
 static bool isTitleBarTabHit(AXUIElementRef leaf, AXUIElementRef window) {

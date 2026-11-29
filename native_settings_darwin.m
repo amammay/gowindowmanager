@@ -968,8 +968,9 @@ int rg_settings_key_loop(char *buf, int len) {
 int rg_settings_send_key(int keyCode, unsigned long flags, const char *chars) {
     @autoreleasepool {
         if (!settingsWindow) return 0;
-        NSString *text = [NSString stringWithUTF8String:chars ? chars : ""];
+        NSString *text = rgText(chars);
         NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:(NSEventModifierFlags)flags timestamp:0 windowNumber:settingsWindow.windowNumber context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:(unsigned short)keyCode];
+        if (!event) return 0;
         return [settingsWindow performKeyEquivalent:event] ? 1 : 0;
     }
 }
@@ -1017,7 +1018,7 @@ int rg_settings_app_active(void) {
 int rg_settings_deliver_key(int down, int keyCode, unsigned long flags, const char *chars, int repeat) {
     @autoreleasepool {
         if (!settingsWindow) return 0;
-        NSString *text = down ? [NSString stringWithUTF8String:chars ? chars : ""] : @"";
+        NSString *text = down ? rgText(chars) : @"";
         NSEvent *event = [NSEvent keyEventWithType:down ? NSEventTypeKeyDown : NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:(NSEventModifierFlags)flags timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:settingsWindow.windowNumber context:nil characters:text charactersIgnoringModifiers:text isARepeat:repeat != 0 keyCode:(unsigned short)keyCode];
         if (!event) return 0;
         if (down && (flags & (NSEventModifierFlagControl | NSEventModifierFlagCommand)) && [settingsWindow performKeyEquivalent:event]) return 1;
