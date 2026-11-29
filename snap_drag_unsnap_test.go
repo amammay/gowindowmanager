@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapDragFastDragCommitsOnMouseUp(t *testing.T) {
@@ -42,11 +44,12 @@ func TestSnapDragUnsnapRestoreAppliesSavedSize(t *testing.T) {
 	f.moveTo(Rect{X: 200, Y: 150, Width: 400, Height: 300})
 	f.send(dragDragged(300, 160, 1.02))
 	f.expect(t, "setframe 200,150,800,600 pos=false", "forget 7", "resolve 300,160 prior=none")
-	if _, ok := f.history.last[7]; ok {
-		t.Fatalf("last action still recorded after restore")
+	{
+		_, ok := f.history.last[7]
+		require.Falsef(t, ok, "last action still recorded after restore")
 	}
 	if f.m.nativeSizeRestore != nil {
-		t.Fatalf("nativeSizeRestore = %+v, want nil when the size was achieved", *f.m.nativeSizeRestore)
+		require.FailNowf(t, "test failure", "nativeSizeRestore = %+v, want nil when the size was achieved", *f.m.nativeSizeRestore)
 	}
 }
 
@@ -82,8 +85,9 @@ func TestSnapDragUnsnapRestoreDisabledDoesNothing(t *testing.T) {
 	f.moveTo(Rect{X: 200, Y: 150, Width: 400, Height: 300})
 	f.send(dragDragged(300, 160, 1.02))
 	f.expect(t, "resolve 300,160 prior=none")
-	if _, ok := f.history.last[7]; !ok {
-		t.Fatalf("last action forgotten with restore disabled")
+	{
+		_, ok := f.history.last[7]
+		require.Truef(t, ok, "last action forgotten with restore disabled")
 	}
 }
 
@@ -126,28 +130,20 @@ func TestSnapDragAchievedSizeMismatchKeepsNativeSizeRestorePending(t *testing.T)
 	f.expect(t, "setframe 200,150,800,600 pos=false", "forget 7", "resolve 300,160 prior=none")
 
 	pending := f.m.nativeSizeRestore
-	if pending == nil || pending.windowID != 7 || pending.size != (snapDragSize{Width: 800, Height: 600}) ||
-		pending.lastAttemptOrigin != (snapPoint{X: 200, Y: 150}) {
-		t.Fatalf("nativeSizeRestore = %+v, want window 7 at 800x600 from 200,150", pending)
-	}
+	require.Falsef(t, pending == nil || pending.windowID != 7 || pending.size != (snapDragSize{Width: 800, Height: 600}) ||
+		pending.lastAttemptOrigin != (snapPoint{X: 200, Y: 150}), "nativeSizeRestore = %+v, want window 7 at 800x600 from 200,150", pending)
 
 	// The window is now 600x600, so the release is not a movement without
 	// resizing and does not look up a zone. Mouse-up moves the pending size to
 	// the released restore, which runs on the next poll.
 	f.send(dragUp(300, 160, 1.10))
 	f.expect(t)
-	if f.m.nativeSizeRestore != nil {
-		t.Fatalf("nativeSizeRestore not cleared on release")
-	}
+	require.Nilf(t, f.m.nativeSizeRestore, "nativeSizeRestore not cleared on release")
 	rr := f.m.releasedRestore
-	if rr == nil || rr.windowID != 7 || rr.size != (snapDragSize{Width: 800, Height: 600}) {
-		t.Fatalf("releasedRestore = %+v, want window 7 at 800x600", rr)
-	}
+	require.Falsef(t, rr == nil || rr.windowID != 7 || rr.size != (snapDragSize{Width: 800, Height: 600}), "releasedRestore = %+v, want window 7 at 800x600", rr)
 
 	// The next mouse-down starts a fresh gesture and clears the released restore.
 	f.send(dragDown(150, 110, 2.00))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.releasedRestore != nil {
-		t.Fatalf("releasedRestore survived a new mouse-down")
-	}
+	require.Nilf(t, f.m.releasedRestore, "releasedRestore survived a new mouse-down")
 }

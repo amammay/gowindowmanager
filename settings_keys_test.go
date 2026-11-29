@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // settingsKeys must list every preference exactly once, agreeing with the
@@ -24,7 +27,7 @@ func TestSettingsKeysAgree(t *testing.T) {
 		names := jsonFieldNames(typ)
 		delete(names, "version")
 		if want := slices.Sorted(maps.Keys(names)); !slices.Equal(table, want) {
-			t.Errorf("settingsKeys and %s differ:\n table %v\n type  %v", typ.Name(), table, want)
+			assert.Failf(t, "test failure", "settingsKeys and %s differ:\n table %v\n type  %v", typ.Name(), table, want)
 		}
 	}
 
@@ -32,24 +35,18 @@ func TestSettingsKeysAgree(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(mustReadFile(t, "docs/preference-inventory.tsv"))), "\n")
 	for _, line := range lines[1:] {
 		fields := strings.Split(line, "\t")
-		if len(fields) < 4 {
-			t.Fatalf("short inventory row: %q", line)
-		}
+		require.Falsef(t, len(fields) < 4, "short inventory row: %q", line)
 		status[fields[0]] = fields[3]
 	}
 	supported := func(key string) bool { return status[key] == "supported" || status[key] == "partial" }
 	for _, k := range settingsKeys {
 		if k.rect != 0 && !supported(k.key) {
-			t.Errorf("%s converts a Rectangle default but its inventory status is %q", k.key, status[k.key])
+			assert.Failf(t, "test failure", "%s converts a Rectangle default but its inventory status is %q", k.key, status[k.key])
 		}
-		if k.rect == 0 && status[k.key] != "" {
-			t.Errorf("%s is in the inventory but has no Rectangle conversion", k.key)
-		}
+		assert.Falsef(t, k.rect == 0 && status[k.key] != "", "%s is in the inventory but has no Rectangle conversion", k.key)
 	}
 	for key := range status {
-		if supported(key) && rectangleNotImportedKeys[key] == "" && !slices.Contains(table, key) {
-			t.Errorf("inventory preference %s is not in settingsKeys", key)
-		}
+		assert.Falsef(t, supported(key) && rectangleNotImportedKeys[key] == "" && !slices.Contains(table, key), "inventory preference %s is not in settingsKeys", key)
 	}
 }
 
@@ -61,8 +58,6 @@ func TestSettingsKeysHaveDecoders(t *testing.T) {
 		}
 		var s SettingsSnapshot
 		err := decodeSettingsField(k.key, []byte("null"), settingsField(&s, k.key))
-		if err == nil || !strings.HasPrefix(err.Error(), k.key+" must be ") {
-			t.Errorf("%s: null gave %v", k.key, err)
-		}
+		assert.Falsef(t, err == nil || !strings.HasPrefix(err.Error(), k.key+" must be "), "%s: null gave %v", k.key, err)
 	}
 }

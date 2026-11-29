@@ -2,8 +2,9 @@ package main
 
 import (
 	"errors"
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestFFConstrainedFirstPlacementTracksRestoreFrame(t *testing.T) {
@@ -14,13 +15,14 @@ func TestFFConstrainedFirstPlacementTracksRestoreFrame(t *testing.T) {
 	b := newFFBackend(w)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
+	{
+		err := s.Perform("left-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error at %+v", err, constrained)
 	}
 	wantFrame(t, w, constrained, "constrained window")
 	// Upstream records the restore frame before the write, so restore works.
 	if len(s.states) != 1 {
-		t.Fatalf("constrained first placement tracked %d windows, want 1", len(s.states))
+		require.FailNowf(t, "test failure", "constrained first placement tracked %d windows, want 1", len(s.states))
 	}
 	ffAssertCloses(t, b, []int{0})
 	mustPerform(t, s, "restore")
@@ -41,8 +43,9 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	a.script = ffConstrainRefusedRealign(constrained)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error at %+v", err, constrained)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error at %+v", err, constrained)
 	}
 	ffAssertStatesExceptMarker(t, s, before, constrained)
 	mustPerform(t, s, "left-half", "restore")
@@ -68,26 +71,22 @@ func ffIsConstrained(err error, want Rect) bool {
 func ffAssertStatesExceptMarker(t *testing.T, s *actionSession, before []historyState, marker Rect) {
 	t.Helper()
 	after := ffSnapshot(s)
-	if len(after) != len(before) {
-		t.Fatalf("tracked %d windows, want %d", len(after), len(before))
-	}
+	require.Lenf(t, after, len(before), "tracked %d windows, want %d", len(after), len(before))
 	for i := range after {
 		if !after[i].constrainedValid || after[i].constrainedFrame != marker {
-			t.Fatalf("marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
+			require.FailNowf(t, "test failure", "marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
 		}
 		after[i].constrainedValid = false
 		after[i].constrainedFrame = Rect{}
 	}
-	if !reflect.DeepEqual(before, after) {
-		t.Fatalf("history changed by constrained failure beyond the marker:\nbefore=%+v\nafter =%+v", before, after)
-	}
+	require.Equalf(t, after, before, "history changed by constrained failure beyond the marker:\nbefore=%+v\nafter =%+v", before, after)
 }
 
 // ffMarker returns the marker of the single tracked window.
 func ffMarker(t *testing.T, s *actionSession) (Rect, bool) {
 	t.Helper()
 	if len(s.states) != 1 {
-		t.Fatalf("tracked %d windows, want 1", len(s.states))
+		require.FailNowf(t, "test failure", "tracked %d windows, want 1", len(s.states))
 	}
 	return s.states[0].constrainedFrame, s.states[0].constrainedValid
 }
@@ -104,8 +103,9 @@ func TestFFConstrainedFailureThenUserMoveRebasesRestore(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	a.frame = user // the user drags the window somewhere else entirely
 	mustPerform(t, s, "left-half", "restore")
@@ -124,13 +124,15 @@ func TestFFConstrainedFailureThenRestoreReturnsOriginalAndClearsMarker(t *testin
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	mustPerform(t, s, "restore")
 	wantFrame(t, a, orig, "restore")
-	if _, valid := ffMarker(t, s); valid {
-		t.Fatal("successful restore left the constrained marker set")
+	{
+		_, valid := ffMarker(t, s)
+		require.False(t, valid, "successful restore left the constrained marker set")
 	}
 	s.Close()
 }
@@ -147,15 +149,18 @@ func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(c1)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, c1) {
-		t.Fatalf("first constrained err=%v", err)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, c1), "first constrained err=%v", err)
 	}
 	a.script = []ffApply{{kind: ffConstrain, frame: c2}}
-	if err := s.Perform("top-half"); !ffIsConstrained(err, c2) {
-		t.Fatalf("second constrained err=%v", err)
+	{
+		err := s.Perform("top-half")
+		require.Truef(t, ffIsConstrained(err, c2), "second constrained err=%v", err)
 	}
-	if got, valid := ffMarker(t, s); !valid || got != c2 {
-		t.Fatalf("marker=%+v valid=%v want newest %+v", got, valid, c2)
+	{
+		got, valid := ffMarker(t, s)
+		require.Falsef(t, !valid || got != c2, "marker=%+v valid=%v want newest %+v", got, valid, c2)
 	}
 	mustPerform(t, s, "left-half", "restore")
 	wantFrame(t, a, orig, "restore")
@@ -173,15 +178,17 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	before := ffSnapshot(s)
 	a.script = []ffApply{{kind: ffReject, err: errFFReject}}
 	wantErrIs(t, s.Perform("left-half"), errFFReject)
 	ffAssertStates(t, s, before)
-	if got, valid := ffMarker(t, s); !valid || got != constrained {
-		t.Fatalf("plain failure changed marker to %+v valid=%v", got, valid)
+	{
+		got, valid := ffMarker(t, s)
+		require.Falsef(t, !valid || got != constrained, "plain failure changed marker to %+v valid=%v", got, valid)
 	}
 	mustPerform(t, s, "left-half", "restore")
 	wantFrame(t, a, orig, "restore")
@@ -201,8 +208,9 @@ func TestFFConstrainedFailureMidHalfCycleRestartsCycle(t *testing.T) {
 	wantFrame(t, a, Rect{0, 0, 800, 800}, "second left-half")
 	// The third step of the cycle is constrained by the app.
 	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
-	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("left-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	// The next same-action call starts the cycle from the beginning: half width.
 	mustPerform(t, s, "left-half")
@@ -223,12 +231,14 @@ func TestFFMarkerClearedBySuccessMakesOldConstrainedFrameAUserMove(t *testing.T)
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half")
 	a.script = ffConstrainRefusedRealign(constrained)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	mustPerform(t, s, "right-half")
-	if _, valid := ffMarker(t, s); valid {
-		t.Fatal("successful placement left the constrained marker set")
+	{
+		_, valid := ffMarker(t, s)
+		require.False(t, valid, "successful placement left the constrained marker set")
 	}
 	a.frame = constrained // the user moves the window onto the old constrained frame
 	mustPerform(t, s, "left-half", "restore")
@@ -245,12 +255,14 @@ func TestFFConstrainedFailureOnUntrackedWindowKeepsRestoreFrameThroughMarker(t *
 	b := newFFBackend(w)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("err=%v want constrained error", err)
+	{
+		err := s.Perform("left-half")
+		require.Truef(t, ffIsConstrained(err, constrained), "err=%v want constrained error", err)
 	}
 	// A following action must not take the constrained frame for a user move.
 	mustPerform(t, s, "right-half")
-	if got := s.states[0].restoreFrame; got != orig {
-		t.Fatalf("restoreFrame=%+v want %+v", got, orig)
+	{
+		got := s.states[0].restoreFrame
+		require.Equalf(t, orig, got, "restoreFrame=%+v want %+v", got, orig)
 	}
 }

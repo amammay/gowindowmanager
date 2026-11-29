@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestNativePanels shows this process's own drag-snap footprint, minimum window size
@@ -27,16 +30,14 @@ func TestNativePanels(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_PANELS") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_PANELS=1 to show the footprint, size notice and stack badge panels")
 	}
-	if len(panelCaseResults) == 0 {
-		t.Fatal("the panel cases did not run on the main thread")
-	}
+	require.True(t, (len(panelCaseResults)) != (0), "the panel cases did not run on the main thread")
 	for _, c := range panelCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {
 				t.Log(line)
 			}
 			for _, failure := range c.rec.fails {
-				t.Error(failure)
+				assert.Fail(t, failure)
 			}
 		})
 	}

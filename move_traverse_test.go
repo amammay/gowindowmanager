@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 // moveTraverseDisplays are two displays side by side, the first with a menu bar.
 func moveTraverseDisplays() []Display {
@@ -40,8 +44,9 @@ func TestMoveTraverseAcrossMonitorRightWrapsAndRecordsOpposite(t *testing.T) {
 				{1600, 250, 400, 300}, // move-left was recorded, so this is a first move-right
 				{0, 262, 400, 300},    // repeat wraps to display 0's left edge
 			})
-			if got := s.states[0].lastAction; got != "move-left" {
-				t.Fatalf("recorded action = %q; want move-left after the wrap", got)
+			{
+				got := s.states[0].lastAction
+				require.Equalf(t, string("move-left"), got, "recorded action = %q; want move-left after the wrap", got)
 			}
 		})
 	}
@@ -88,7 +93,7 @@ func TestMoveTraverseResizeModeRepeatStaysOnDisplay(t *testing.T) {
 	performSequence(t, s, w, "move-right", []Rect{{500, 262, 500, 300}})
 	mustPerform(t, s, "move-right")
 	if w.frame.X < 0 || w.frame.X+w.frame.Width > 1000 {
-		t.Fatalf("resize-mode repeat moved off display 0: %+v", w.frame)
+		require.FailNowf(t, "test failure", "resize-mode repeat moved off display 0: %+v", w.frame)
 	}
 }
 
@@ -128,9 +133,7 @@ func TestPlanAcrossMoveWraps(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, opposed := planAcrossMove(displays, tc.current, tc.action, screenOrderingMinX)
-			if got != tc.want || opposed != tc.opposed {
-				t.Fatalf("planAcrossMove(%d, %s) = %d, %s; want %d, %s", tc.current, tc.action, got, opposed, tc.want, tc.opposed)
-			}
+			require.Falsef(t, got != tc.want || opposed != tc.opposed, "planAcrossMove(%d, %s) = %d, %s; want %d, %s", tc.current, tc.action, got, opposed, tc.want, tc.opposed)
 		})
 	}
 }

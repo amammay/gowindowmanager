@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // framedWindow is a fake window whose current frame can be read.
@@ -15,18 +17,14 @@ type shortcutPerformer interface{ PerformShortcut(Shortcut) error }
 // noErr stops the test when a call that must succeed failed.
 func noErr(t testing.TB, err error) {
 	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 }
 
 // mustPerform runs the actions in order, stopping at the first failure.
 func mustPerform(t testing.TB, s performer, actions ...string) {
 	t.Helper()
 	for _, action := range actions {
-		if err := s.Perform(action); err != nil {
-			t.Fatalf("%s: %v", action, err)
-		}
+		require.NoErrorf(t, s.Perform(action), "%s", action)
 	}
 }
 
@@ -34,9 +32,7 @@ func mustPerform(t testing.TB, s performer, actions ...string) {
 func mustShortcut(t testing.TB, s shortcutPerformer, shortcuts ...Shortcut) {
 	t.Helper()
 	for _, shortcut := range shortcuts {
-		if err := s.PerformShortcut(shortcut); err != nil {
-			t.Fatalf("%+v: %v", shortcut, err)
-		}
+		require.NoErrorf(t, s.PerformShortcut(shortcut), "%+v", shortcut)
 	}
 }
 
@@ -45,25 +41,19 @@ func mustShortcut(t testing.TB, s shortcutPerformer, shortcuts ...Shortcut) {
 func mustFail(t testing.TB, s performer, w *fakeWindowState, action string) {
 	t.Helper()
 	w.applyErr = errors.New("fake apply failure")
-	if err := s.Perform(action); err == nil {
-		t.Fatalf("%s succeeded; want a failed apply", action)
-	}
+	require.Errorf(t, s.Perform(action), "%s succeeded; want a failed apply", action)
 }
 
 // wantFrame stops the test unless the fake window sits exactly at want.
 func wantFrame(t testing.TB, w framedWindow, want Rect, context ...string) {
 	t.Helper()
-	if got := w.at(); got != want {
-		t.Fatalf("%v frame = %+v; want %+v", context, got, want)
-	}
+	require.Equalf(t, want, w.at(), "%v frame", context)
 }
 
 // wantErrIs stops the test unless err wraps want.
 func wantErrIs(t testing.TB, err, want error) {
 	t.Helper()
-	if !errors.Is(err, want) {
-		t.Fatalf("err = %v; want %v", err, want)
-	}
+	require.ErrorIsf(t, err, want, "want wrapped error %v", want)
 }
 
 // windowBackend focuses one window for the given number of presses. A nil
@@ -115,12 +105,8 @@ func placements(t *testing.T, frame Rect, displays []Display, names ...string) [
 func runSequence(t *testing.T, s *actionSession, w *fakeWindowState, actions []string, want []Rect) {
 	t.Helper()
 	for i, action := range actions {
-		if err := s.Perform(action); err != nil {
-			t.Fatalf("%s: %v", action, err)
-		}
-		if w.frame != want[i] {
-			t.Fatalf("%s step %d got %+v want %+v", action, i, w.frame, want[i])
-		}
+		require.NoErrorf(t, s.Perform(action), "%s", action)
+		require.Equalf(t, want[i], w.frame, "%s step %d", action, i)
 	}
 }
 

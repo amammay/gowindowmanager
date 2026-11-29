@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // traitsWindow is a fake window that reports Accessibility traits, so the
@@ -43,9 +45,7 @@ func TestFixedSizeTargetAlignment(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, applies := fixedSizeTargetCase(t, fixed, tc.action, tc.zone, tc.zone, tc.mode, 0)
-			if !applies || got != tc.want {
-				t.Fatalf("fixedSizeTarget = %+v (%v); want %+v", got, applies, tc.want)
-			}
+			require.Falsef(t, !applies || got != tc.want, "fixedSizeTarget = %+v (%v); want %+v", got, applies, tc.want)
 		})
 	}
 }
@@ -57,41 +57,45 @@ func TestFixedSizeTargetClampsIntoTheVisibleFrame(t *testing.T) {
 	s := &actionSession{moveFixedSizeToEdge: defaultEdgeAlignment, gapSize: 10}
 	zone := Rect{600, 0, 700, 800}
 	got, applies := s.fixedSizeTarget(fixed, "right-half", zone, zone, Rect{300, 300, 700, 300}, []Display{{Visible: alignBounds}}, 0)
-	if !applies || got != (Rect{490, 250, 700, 300}) {
-		t.Fatalf("fixedSizeTarget = %+v (%v); want it clamped to 490 with the gap", got, applies)
-	}
+	require.Falsef(t, !applies || got != (Rect{490, 250, 700, 300}), "fixedSizeTarget = %+v (%v); want it clamped to 490 with the gap", got, applies)
 }
 
 func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
 	resizable := traitsWindow{&fakeWindow{}, windowTraits{resizable: true}}
 	dialog := traitsWindow{&fakeWindow{}, windowTraits{resizable: true, systemDialog: true}}
 	zone := Rect{0, 0, 600, 800}
-	if got, applies := fixedSizeTargetCase(t, resizable, "left-half", zone, zone, defaultEdgeAlignment, 0); applies || got != zone {
-		t.Fatalf("a resizable window took the fixed-size mover: %+v (%v)", got, applies)
+	{
+		got, applies := fixedSizeTargetCase(t, resizable, "left-half", zone, zone, defaultEdgeAlignment, 0)
+		require.Falsef(t, applies || got != zone, "a resizable window took the fixed-size mover: %+v (%v)", got, applies)
 	}
-	if _, applies := fixedSizeTargetCase(t, dialog, "left-half", zone, zone, defaultEdgeAlignment, 0); !applies {
-		t.Fatal("a resizable system dialog did not take the fixed-size mover")
+	{
+		_, applies := fixedSizeTargetCase(t, dialog, "left-half", zone, zone, defaultEdgeAlignment, 0)
+		require.True(t, applies, "a resizable system dialog did not take the fixed-size mover")
 	}
 	// An action that does not resize and a target the size of the window needs no
 	// fixed-size move, so a non-resizable window takes the standard chain.
 	sameSize := Rect{400, 250, 400, 300}
 	fixed := traitsWindow{&fakeWindow{}, windowTraits{resizable: false}}
-	if got, applies := fixedSizeTargetCase(t, fixed, "center", sameSize, sameSize, defaultEdgeAlignment, 0); applies || got != sameSize {
-		t.Fatalf("a same-size non-resizing target took the fixed-size mover: %+v (%v)", got, applies)
+	{
+		got, applies := fixedSizeTargetCase(t, fixed, "center", sameSize, sameSize, defaultEdgeAlignment, 0)
+		require.Falsef(t, applies || got != sameSize, "a same-size non-resizing target took the fixed-size mover: %+v (%v)", got, applies)
 	}
 	// A target that differs in size applies it even for an action that does not resize.
 	larger := Rect{400, 250, 500, 300}
-	if _, applies := fixedSizeTargetCase(t, fixed, "center", larger, larger, defaultEdgeAlignment, 0); !applies {
-		t.Fatal("a size-changing target did not take the fixed-size mover")
+	{
+		_, applies := fixedSizeTargetCase(t, fixed, "center", larger, larger, defaultEdgeAlignment, 0)
+		require.True(t, applies, "a size-changing target did not take the fixed-size mover")
 	}
 	// A window that does not report traits takes the standard chain.
-	if _, applies := fixedSizeTargetCase(t, &fakeWindow{}, "left-half", zone, zone, defaultEdgeAlignment, 0); applies {
-		t.Fatal("a window without traits took the fixed-size mover")
+	{
+		_, applies := fixedSizeTargetCase(t, &fakeWindow{}, "left-half", zone, zone, defaultEdgeAlignment, 0)
+		require.False(t, applies, "a window without traits took the fixed-size mover")
 	}
 	// Without displays there is no visible frame to align against.
 	s := &actionSession{}
-	if got, applies := s.fixedSizeTarget(fixed, "left-half", zone, zone, Rect{300, 300, 400, 300}, nil, 0); applies || got != zone {
-		t.Fatalf("fixedSizeTarget without displays = %+v (%v)", got, applies)
+	{
+		got, applies := s.fixedSizeTarget(fixed, "left-half", zone, zone, Rect{300, 300, 400, 300}, nil, 0)
+		require.Falsef(t, applies || got != zone, "fixedSizeTarget without displays = %+v (%v)", got, applies)
 	}
 }
 
@@ -108,7 +112,7 @@ func TestFixedSizeWindowKeepsItsSizeInTheZone(t *testing.T) {
 	// size, moves to the right edge and centers vertically, in one write.
 	wantFrame(t, state, Rect{800, 250, 400, 300})
 	if state.applyCalls != 1 || len(state.applied) != 1 || state.applied[0] != (Rect{800, 250, 400, 300}) {
-		t.Fatalf("applied = %v; want one write of the aligned frame", state.applied)
+		require.FailNowf(t, "test failure", "applied = %v; want one write of the aligned frame", state.applied)
 	}
 }
 
@@ -123,13 +127,11 @@ func TestFixedSizeWindowIsNotAnimated(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 {
-		t.Fatalf("applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
+		require.FailNowf(t, "test failure", "applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
 	}
-	if r.animator.busy() {
-		t.Fatal("a fixed-size window started an animation")
-	}
+	require.False(t, r.animator.busy(), "a fixed-size window started an animation")
 	if want := (Rect{0, 300, 200, 200}); !animSameRect(r.ax.frame, want) {
-		t.Fatalf("window at %+v; want %+v", r.ax.frame, want)
+		require.FailNowf(t, "test failure", "window at %+v; want %+v", r.ax.frame, want)
 	}
 }
 
@@ -158,13 +160,13 @@ func TestOneShotFixedSizeSingleWrite(t *testing.T) {
 			open := func() (historyWindow, error) { return w, nil }
 			noErr(t, performOneShotPlacement("left-half", DefaultSettings(), open, displays, noCursor, noWarp, nil, outcome))
 			if len(state.applied) != 1 || state.applied[0] != tc.want {
-				t.Fatalf("writes = %+v; want one write of %+v", state.applied, tc.want)
+				require.FailNowf(t, "test failure", "writes = %+v; want one write of %+v", state.applied, tc.want)
 			}
 			if fixed := outcome.Reason == reasonFixedSize && outcome.constrained; fixed != tc.wantFixed {
-				t.Fatalf("outcome reason=%q constrained=%v; want fixed=%v", outcome.Reason, outcome.constrained, tc.wantFixed)
+				require.FailNowf(t, "test failure", "outcome reason=%q constrained=%v; want fixed=%v", outcome.Reason, outcome.constrained, tc.wantFixed)
 			}
 			if outcome.RequestedFrame == nil || *outcome.RequestedFrame != *placementFrameFrom(Rect{0, 0, 600, 800}) {
-				t.Fatalf("requested frame = %+v; want the zone", outcome.RequestedFrame)
+				require.FailNowf(t, "test failure", "requested frame = %+v; want the zone", outcome.RequestedFrame)
 			}
 		})
 	}
@@ -181,13 +183,11 @@ func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
 	}
 	check := func(t *testing.T, outcome *placementOutcome, err error) {
 		t.Helper()
-		if !errors.Is(err, boom) {
-			t.Fatalf("err = %v; want the write failure", err)
-		}
+		require.ErrorIsf(t, err, boom, "err = %v; want the write failure", err)
 		var out bytes.Buffer
 		writePlacementOutcome(&out, outcome, err)
 		if outcome.Status != "failed" || outcome.Reason != "" || outcome.Code == diagnosticConstrained {
-			t.Fatalf("record = %s", out.String())
+			require.FailNowf(t, "test failure", "record = %s", out.String())
 		}
 	}
 	t.Run("one-shot", func(t *testing.T) {
@@ -210,9 +210,7 @@ func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
 		var reported error
 		s.reportPlacement = func(o *placementOutcome, err error) { outcome, reported = o, err }
 		err := s.Perform("left-half")
-		if outcome == nil {
-			t.Fatalf("no outcome reported (err %v)", err)
-		}
+		require.NotNilf(t, outcome, "no outcome reported (err %v)", err)
 		check(t, outcome, reported)
 	})
 }

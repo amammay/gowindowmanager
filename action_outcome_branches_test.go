@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // Every error class has a fixed message and code, so structured output carries
@@ -35,11 +37,10 @@ func TestDiagnosticClassification(t *testing.T) {
 	} {
 		for _, err := range []error{tc.err, fmt.Errorf("while placing: %w", tc.err)} {
 			got := describeDiagnostic(err)
-			if got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret") {
-				t.Errorf("describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
-			}
-			if exit := exitCodeFor(err); exit != tc.exit {
-				t.Errorf("exitCodeFor(%T %s) = %d; want %d", tc.err, tc.code, exit, tc.exit)
+			assert.Falsef(t, got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret"), "describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
+			{
+				exit := exitCodeFor(err)
+				assert.Equalf(t, tc.exit, exit, "exitCodeFor(%T %s) = %d; want %d", tc.err, tc.code, exit, tc.exit)
 			}
 		}
 	}
@@ -49,8 +50,9 @@ func TestDescribeSkipMessagesAreDistinct(t *testing.T) {
 	seen := map[string]skipReason{}
 	for _, reason := range []skipReason{skipDisabledApp, skipNoFocusedWindow, skipNotAuthorized, skipNoEligibleWindow, "other"} {
 		message := describeSkip(reason)
-		if previous, ok := seen[message]; ok || message == "" {
-			t.Errorf("%s and %s share the message %q", previous, reason, message)
+		{
+			previous, ok := seen[message]
+			assert.Falsef(t, ok || message == "", "%s and %s share the message %q", previous, reason, message)
 		}
 		seen[message] = reason
 	}
@@ -67,8 +69,9 @@ func TestOutcomeSummary(t *testing.T) {
 			"left-half skipped from url (disabled_app): Off."},
 		{placementOutcome{Action: "left-half", Status: "failed", Message: "Broken."}, "left-half failed: Broken."},
 	} {
-		if got := outcomeSummary(&tc.outcome); got != tc.want {
-			t.Errorf("outcomeSummary = %q; want %q", got, tc.want)
+		{
+			got := outcomeSummary(&tc.outcome)
+			assert.Equalf(t, tc.want, got, "outcomeSummary = %q; want %q", got, tc.want)
 		}
 	}
 }
@@ -96,9 +99,7 @@ func TestWritePlacementOutcomeStatus(t *testing.T) {
 			writePlacementOutcome(&out, outcome, tc.err)
 			var got placementOutcome
 			noErr(t, json.Unmarshal(out.Bytes(), &got))
-			if got.Status != tc.status || got.Reason != tc.reason || got.Type != "placement_outcome" || got.Time == "" {
-				t.Errorf("record = %+v; want status %q reason %q", got, tc.status, tc.reason)
-			}
+			assert.Falsef(t, got.Status != tc.status || got.Reason != tc.reason || got.Type != "placement_outcome" || got.Time == "", "record = %+v; want status %q reason %q", got, tc.status, tc.reason)
 		})
 	}
 }
@@ -112,11 +113,13 @@ func TestNilOutcomeIsIgnored(t *testing.T) {
 }
 
 func TestPlacementFrameFromRejectsUnusableFrames(t *testing.T) {
-	if got := placementFrameFrom(Rect{}); got != nil {
-		t.Errorf("empty frame recorded as %+v", got)
+	{
+		got := placementFrameFrom(Rect{})
+		assert.Nilf(t, got, "empty frame recorded as %+v", got)
 	}
-	if got := placementFrameFrom(Rect{-10, 0, 20, 30}); got == nil || *got != (placementFrame{-10, 0, 20, 30}) {
-		t.Errorf("frame = %+v", got)
+	{
+		got := placementFrameFrom(Rect{-10, 0, 20, 30})
+		assert.Falsef(t, got == nil || *got != (placementFrame{-10, 0, 20, 30}), "frame = %+v", got)
 	}
 }
 
@@ -142,14 +145,10 @@ func TestParseExportFilterBoundaries(t *testing.T) {
 	} {
 		got, err := parseExportFilter(tc.args, now)
 		if tc.wantErr != "" {
-			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Errorf("%q: error = %v; want %q", tc.args, err, tc.wantErr)
-			}
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr), "%q: error = %v; want %q", tc.args, err, tc.wantErr)
 			continue
 		}
-		if err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome {
-			t.Errorf("%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
-		}
+		assert.Falsef(t, err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome, "%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
 	}
 }
 
@@ -161,10 +160,9 @@ func TestFilterDiagnosticsSinceBoundary(t *testing.T) {
 	data := at("2026-01-02T03:04:04.999999999Z") + kept + at("soon") + `{"status":"applied"}` + "\n" +
 		`{"time":"2027-01-01T00:00:00Z"}` + "\nnot json\n"
 	got := filterDiagnostics([]byte(data), exportFilter{since: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)})
-	if string(got) != kept {
-		t.Errorf("filtered:\n%s\nwant:\n%s", got, kept)
-	}
-	if all := filterDiagnostics([]byte(data), exportFilter{}); string(all) != data {
-		t.Error("an inactive filter changed the data")
+	assert.Equalf(t, kept, string(got), "filtered:\n%s\nwant:\n%s", got, kept)
+	{
+		all := filterDiagnostics([]byte(data), exportFilter{})
+		assert.Equal(t, data, string(all), "an inactive filter changed the data")
 	}
 }

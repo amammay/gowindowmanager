@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 // fakeFootprint stands in for snapFootprintNative. It records each native call,
 // so the tests can check which calls reach the overlay and in what order.
@@ -67,18 +71,18 @@ func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	if !fp.shown || fp.frame != (Rect{0, 0, 500, 400}) {
-		t.Fatalf("footprint shown %v at %+v, want the top-left quarter", fp.shown, fp.frame)
+		require.FailNowf(t, "test failure", "footprint shown %v at %+v, want the top-left quarter", fp.shown, fp.frame)
 	}
 	// The defaults are upstream's: no blur, alpha 0.3, border 2, and black at tint 1
 	// in both appearances, with the fade on.
 	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.BorderWidth != 2 || fp.style.Fill[footprintLight] != (footprintRGBA{Alpha: 1}) || fp.style.Fill[footprintDark] != (footprintRGBA{Alpha: 1}) {
-		t.Fatalf("style %+v, want the upstream defaults without blur", fp.style)
+		require.FailNowf(t, "test failure", "style %+v, want the upstream defaults without blur", fp.style)
 	}
 	if !fp.style.Fades || fp.style.FadeInSeconds != 0.12 || fp.style.FadeOutSeconds != 0.09 {
-		t.Fatalf("fades %v in %v out %v, want the upstream fades", fp.style.Fades, fp.style.FadeInSeconds, fp.style.FadeOutSeconds)
+		require.FailNowf(t, "test failure", "fades %v in %v out %v, want the upstream fades", fp.style.Fades, fp.style.FadeInSeconds, fp.style.FadeOutSeconds)
 	}
 	if fp.style.AnimationSeconds != 0 {
-		t.Fatalf("default preview animation duration = %v, want 0", fp.style.AnimationSeconds)
+		require.FailNowf(t, "test failure", "default preview animation duration = %v, want 0", fp.style.AnimationSeconds)
 	}
 }
 
@@ -93,17 +97,17 @@ func TestSnapFootprintAnimationSettingsReachShow(t *testing.T) {
 	current := Rect{100, 100, 300, 300}
 	c.ShowPreview(area, nil, current)
 	if fp.style.AnimationSeconds != 0.4 || fp.style.AnimationStart != (Rect{999, 400, 1, 1}) || !fp.style.UsesBlur || !fp.style.Fades {
-		t.Fatalf("presentation = %+v, want a 0.4 s preview from the right edge with blur and fades", fp.style)
+		require.FailNowf(t, "test failure", "presentation = %+v, want a 0.4 s preview from the right edge with blur and fades", fp.style)
 	}
 	fp.access.ReduceTransparency = true
 	c.ShowPreview(area, nil, current)
 	if fp.style.AnimationSeconds != 0.4 || fp.style.UsesBlur || fp.style.Fades {
-		t.Fatalf("Reduce Transparency must keep geometry animation while disabling blur and fades: %+v", fp.style)
+		require.FailNowf(t, "test failure", "Reduce Transparency must keep geometry animation while disabling blur and fades: %+v", fp.style)
 	}
 	fp.access.ReduceMotion = true
 	c.ShowPreview(area, nil, current)
 	if fp.style.AnimationSeconds != 0 || fp.style.AnimationStart != (Rect{}) {
-		t.Fatalf("Reduce Motion must disable geometry animation: %+v", fp.style)
+		require.FailNowf(t, "test failure", "Reduce Motion must disable geometry animation: %+v", fp.style)
 	}
 }
 
@@ -120,7 +124,7 @@ func TestSnapFootprintSettingsReachShow(t *testing.T) {
 	// The color's own alpha is replaced by the tint, so the fill is opaque.
 	want := footprintRGBA{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 1}
 	if !fp.shown || fp.style.Alpha != 0.6 || fp.style.BorderWidth != 5 || fp.style.Fill[footprintLight] != want || fp.style.Fill[footprintDark] != want {
-		t.Fatalf("shown %v style %+v, want alpha 0.6, border 5 and fill %+v", fp.shown, fp.style, want)
+		require.FailNowf(t, "test failure", "shown %v style %+v, want alpha 0.6, border 5 and fill %+v", fp.shown, fp.style, want)
 	}
 }
 
@@ -129,8 +133,9 @@ func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
 	defer s.Close()
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintColor = nil })))
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
-	if fill := fp.style.Fill[footprintLight]; fill != (footprintRGBA{Alpha: 1}) {
-		t.Fatalf("fill %+v, want black at tint 1 when the color is unset", fill)
+	{
+		fill := fp.style.Fill[footprintLight]
+		require.Equalf(t, footprintRGBA{Alpha: 1}, fill, "fill %+v, want black at tint 1 when the color is unset", fill)
 	}
 }
 
@@ -141,14 +146,14 @@ func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 	calls := len(fp.calls)
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = footprintFloat(0.9) })))
 	if len(fp.calls) != calls {
-		t.Fatalf("Sync made native calls %v; a settings change must wait for the next show", fp.calls[calls:])
+		require.FailNowf(t, "test failure", "Sync made native calls %v; a settings change must wait for the next show", fp.calls[calls:])
 	}
 	if fp.style.Alpha != 0.3 {
-		t.Fatalf("the shown overlay changed to alpha %v before the next show", fp.style.Alpha)
+		require.FailNowf(t, "test failure", "the shown overlay changed to alpha %v before the next show", fp.style.Alpha)
 	}
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.style.Alpha != 0.9 {
-		t.Fatalf("next show alpha %v, want 0.9", fp.style.Alpha)
+		require.FailNowf(t, "test failure", "next show alpha %v, want 0.9", fp.style.Alpha)
 	}
 }
 
@@ -160,10 +165,11 @@ func TestSnapFootprintZoneChangeReshowsNewTarget(t *testing.T) {
 	tap.events = []snapDragEvent{dragDragged(998, 798, 1.2)}
 	c.Poll()
 	if !fp.shown || fp.frame != (Rect{500, 400, 500, 400}) {
-		t.Fatalf("footprint at %+v, want the bottom-right quarter after the zone change", fp.frame)
+		require.FailNowf(t, "test failure", "footprint at %+v, want the bottom-right quarter after the zone change", fp.frame)
 	}
-	if got := fp.calls; len(got) != 2 || got[0] != "show" || got[1] != "show" {
-		t.Fatalf("calls = %v, want the zone change to show again without hiding", got)
+	{
+		got := fp.calls
+		require.Falsef(t, len(got) != 2 || got[0] != "show" || got[1] != "show", "calls = %v, want the zone change to show again without hiding", got)
 	}
 }
 
@@ -176,7 +182,7 @@ func TestSnapFootprintLeavingZoneHides(t *testing.T) {
 	tap.events = []snapDragEvent{dragDragged(500, 400, 1.2)}
 	c.Poll()
 	if fp.shown || fp.calls[len(fp.calls)-1] != "hide" {
-		t.Fatalf("calls = %v shown %v, want the footprint hidden after leaving the zone", fp.calls, fp.shown)
+		require.FailNowf(t, "test failure", "calls = %v shown %v, want the footprint hidden after leaving the zone", fp.calls, fp.shown)
 	}
 }
 
@@ -192,14 +198,10 @@ func TestSnapFootprintReleaseHidesBeforeCommit(t *testing.T) {
 			c.Poll()
 			tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
 			c.Poll()
-			if fp.shown {
-				t.Fatal("footprint still shown after release")
-			}
-			if appliedAtHide != 0 {
-				t.Fatalf("the footprint was hidden with %d placements made, want it hidden before the commit", appliedAtHide)
-			}
+			require.False(t, fp.shown, "footprint still shown after release")
+			require.Equalf(t, 0, appliedAtHide, "the footprint was hidden with %d placements made, want it hidden before the commit", appliedAtHide)
 			if len(st.applied) != 1 {
-				t.Fatalf("applied = %d, want the commit once", len(st.applied))
+				require.FailNowf(t, "test failure", "applied = %d, want the commit once", len(st.applied))
 			}
 		})
 	}
@@ -212,13 +214,11 @@ func TestSnapFootprintEscapeHidesAndCancels(t *testing.T) {
 	c.Poll()
 	tap.events = []snapDragEvent{dragKey(53, 1.2)}
 	c.Poll()
-	if fp.shown {
-		t.Fatal("escape must hide the footprint")
-	}
+	require.False(t, fp.shown, "escape must hide the footprint")
 	tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
 	c.Poll()
 	if len(st.applied) != 0 {
-		t.Fatalf("a cancelled gesture must not commit, applied = %+v", st.applied)
+		require.FailNowf(t, "test failure", "a cancelled gesture must not commit, applied = %+v", st.applied)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestSnapFootprintHideWithNothingShownMakesNoNativeCall(t *testing.T) {
 	c.HidePreview()
 	c.HidePreview()
 	if len(fp.calls) != 0 {
-		t.Fatalf("calls = %v, want no native call when nothing is shown", fp.calls)
+		require.FailNowf(t, "test failure", "calls = %v, want no native call when nothing is shown", fp.calls)
 	}
 }
 
@@ -236,12 +236,10 @@ func TestSnapFootprintUnavailableTargetHides(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
-	if !fp.shown {
-		t.Fatal("a computable target must show the footprint")
-	}
+	require.True(t, fp.shown, "a computable target must show the footprint")
 	c.ShowPreview(snapArea{Screen: 4, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.shown || fp.calls[len(fp.calls)-1] != "hide" {
-		t.Fatalf("calls = %v, want a zone with no display to hide the footprint", fp.calls)
+		require.FailNowf(t, "test failure", "calls = %v, want a zone with no display to hide the footprint", fp.calls)
 	}
 }
 
@@ -251,13 +249,13 @@ func TestSnapFootprintStopClosesOverlay(t *testing.T) {
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	c.Stop()
 	if fp.closes != 1 || fp.shown {
-		t.Fatalf("closes = %d shown %v, want the overlay closed once and not shown", fp.closes, fp.shown)
+		require.FailNowf(t, "test failure", "closes = %d shown %v, want the overlay closed once and not shown", fp.closes, fp.shown)
 	}
 	c.Stop()
 	if fp.closes != 2 {
 		// Stop closes the overlay each time it is called; the native close is a no-op
 		// once the panel is gone.
-		t.Fatalf("closes = %d after a second stop, want 2", fp.closes)
+		require.FailNowf(t, "test failure", "closes = %d after a second stop, want 2", fp.closes)
 	}
 }
 
@@ -267,14 +265,14 @@ func TestSnapFootprintBlurAndAccessibilityReachShow(t *testing.T) {
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintBlur = true })))
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if !fp.style.UsesBlur || fp.style.Alpha != 1 || fp.style.Fill[footprintLight].Alpha != 0 {
-		t.Fatalf("blur style %+v, want the blurred window with a tint of the unset alpha 0", fp.style)
+		require.FailNowf(t, "test failure", "blur style %+v, want the blurred window with a tint of the unset alpha 0", fp.style)
 	}
 
 	// Reduce transparency is read at each show, and turns the blur off.
 	fp.access = footprintAccessibility{ReduceTransparency: true}
 	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.Fades {
-		t.Fatalf("reduce transparency style %+v, want the flat fill at the default alpha without fades", fp.style)
+		require.FailNowf(t, "test failure", "reduce transparency style %+v, want the flat fill at the default alpha without fades", fp.style)
 	}
 }
 
@@ -299,18 +297,14 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			tap := c.native.(*animatedFootprintTap)
 			tap.events = []snapDragEvent{{Kind: snapDragKeyDown, KeyCode: 0}}
 			c.Poll()
-			if c.footprintHeld || !r.animator.busy() {
-				t.Fatal("a key press did not dismiss the waiting preview while the animation continued")
-			}
+			require.False(t, c.footprintHeld || !r.animator.busy(), "a key press did not dismiss the waiting preview while the animation continued")
 			r.settle(t)
 		}, false},
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
 			noErr(t, c.session.performWindow(other, "center", nil, "", coopSourceMenuItem))
-			if c.footprintHeld || !r.animator.busy() {
-				t.Fatal("new action did not dismiss the preview while the old animation continued")
-			}
+			require.False(t, c.footprintHeld || !r.animator.busy(), "new action did not dismiss the preview while the old animation continued")
 			r.settle(t)
 		}, false},
 		{"replacement snap", func(t *testing.T, r *animRig, c *snapDragController) {
@@ -320,9 +314,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.machine.windowId = &id
 			c.machine.showPreview(area, r.ax.frame)
 			c.machine.commitSnap(area)
-			if !c.footprintHeld || !r.animator.busy() {
-				t.Fatal("old cleanup dismissed the replacement preview")
-			}
+			require.False(t, !c.footprintHeld || !r.animator.busy(), "old cleanup dismissed the replacement preview")
 			r.settle(t)
 		}, false},
 		{"new preview", func(t *testing.T, r *animRig, c *snapDragController) {
@@ -351,14 +343,14 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.machine.showPreview(area, initial)
 			c.machine.commitSnap(area)
 			if !fp.shown || !c.footprintHeld || !r.animator.busy() {
-				t.Fatalf("released preview shown=%t held=%t animating=%t", fp.shown, c.footprintHeld, r.animator.busy())
+				require.FailNowf(t, "test failure", "released preview shown=%t held=%t animating=%t", fp.shown, c.footprintHeld, r.animator.busy())
 			}
 			if len(fp.calls) != 2 || fp.calls[0] != "show" || fp.calls[1] != "hold" {
-				t.Fatalf("premature preview hide: %v", fp.calls)
+				require.FailNowf(t, "test failure", "premature preview hide: %v", fp.calls)
 			}
 			tt.finish(t, r, c)
 			if fp.shown != tt.shown || c.footprintHeld {
-				t.Fatalf("after placement, shown=%t held=%t, want shown=%t and no hold", fp.shown, c.footprintHeld, tt.shown)
+				require.FailNowf(t, "test failure", "after placement, shown=%t held=%t, want shown=%t and no hold", fp.shown, c.footprintHeld, tt.shown)
 			}
 		})
 	}

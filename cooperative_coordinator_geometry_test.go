@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
 // Frames in these tests are upstream's y-up space unless a test says it flips
 // them. The screen is 1000 by 800 at the origin, so its top edge is y = 800.
@@ -32,9 +37,7 @@ var coopGeomEven = sideSplit{horizontal: 0.5, vertical: 0.5}
 
 func coopGeomCorner(t *testing.T, name string, got Rect, ok bool, want Rect) {
 	t.Helper()
-	if !ok {
-		t.Fatalf("%s: got no frame, want %+v", name, want)
-	}
+	require.Truef(t, ok, "%s: got no frame, want %+v", name, want)
 	coopExpectRect(t, name, got, want)
 }
 
@@ -78,20 +81,15 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 	for _, r := range rows {
 		cfg := coopGeometryConfig{CornerAxis: r.cornerAxis}
 		axis, ok := coopAxisFor(r.action, cfg, landscape)
-		if !ok || axis != r.axis {
-			t.Errorf("coopAxisFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, axis, ok, r.axis)
-		}
-		if portraitAxis, _ := coopAxisFor(r.action, cfg, portrait); portraitAxis != axis {
-			t.Errorf("coopAxisFor(%s, corner %d) on a portrait screen = %d; want %d", r.action, r.cornerAxis, portraitAxis, axis)
+		assert.Falsef(t, !ok || axis != r.axis, "coopAxisFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, axis, ok, r.axis)
+		{
+			portraitAxis, _ := coopAxisFor(r.action, cfg, portrait)
+			assert.Equalf(t, axis, portraitAxis, "coopAxisFor(%s, corner %d) on a portrait screen = %d; want %d", r.action, r.cornerAxis, portraitAxis, axis)
 		}
 		side, ok := coopSideFor(r.action, axis)
-		if !ok || side != r.side {
-			t.Errorf("coopSideFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, side, ok, r.side)
-		}
+		assert.Falsef(t, !ok || side != r.side, "coopSideFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, side, ok, r.side)
 		edge, ok := coopMovedEdgeFor(r.action, axis)
-		if !ok || edge != r.edge {
-			t.Errorf("coopMovedEdgeFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, edge, ok, r.edge)
-		}
+		assert.Falsef(t, !ok || edge != r.edge, "coopMovedEdgeFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, edge, ok, r.edge)
 	}
 
 	// The display orientation mode (#1962) resolves per screen: a corner
@@ -113,37 +111,33 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 		{"top-half", landscape, vertical, coopEdgeBottom},
 	} {
 		axis, ok := coopAxisFor(tc.action, orientation, tc.screen)
-		if !ok || axis != tc.axis {
-			t.Errorf("coopAxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
-		}
-		if edge, ok := coopMovedEdgeFor(tc.action, axis); !ok || edge != tc.edge {
-			t.Errorf("coopMovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
+		assert.Falsef(t, !ok || axis != tc.axis, "coopAxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
+		{
+			edge, ok := coopMovedEdgeFor(tc.action, axis)
+			assert.Falsef(t, !ok || edge != tc.edge, "coopMovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
 		}
 	}
 
 	cfg := coopGeometryConfig{CornerAxis: horizontal}
 	for _, action := range []string{"maximize", "center", "left-third", ""} {
-		if _, ok := coopAxisFor(action, cfg, landscape); ok {
-			t.Errorf("coopAxisFor(%q) reported an axis", action)
+		{
+			_, ok := coopAxisFor(action, cfg, landscape)
+			assert.Falsef(t, ok, "coopAxisFor(%q) reported an axis", action)
 		}
-		if _, ok := coopSideFor(action, horizontal); ok {
-			t.Errorf("coopSideFor(%q) reported a side", action)
+		{
+			_, ok := coopSideFor(action, horizontal)
+			assert.Falsef(t, ok, "coopSideFor(%q) reported a side", action)
 		}
-		if _, ok := coopMovedEdgeFor(action, horizontal); ok {
-			t.Errorf("coopMovedEdgeFor(%q) reported a moved edge", action)
+		{
+			_, ok := coopMovedEdgeFor(action, horizontal)
+			assert.Falsef(t, ok, "coopMovedEdgeFor(%q) reported a moved edge", action)
 		}
-		if coopIsCornerAction(action) {
-			t.Errorf("coopIsCornerAction(%q) = true", action)
-		}
+		assert.Falsef(t, coopIsCornerAction(action), "coopIsCornerAction(%q) = true", action)
 	}
 	for _, action := range []string{"top-left", "top-right", "bottom-left", "bottom-right"} {
-		if !coopIsCornerAction(action) {
-			t.Errorf("coopIsCornerAction(%q) = false", action)
-		}
+		assert.Truef(t, coopIsCornerAction(action), "coopIsCornerAction(%q) = false", action)
 	}
-	if coopIsCornerAction("left-half") {
-		t.Errorf("coopIsCornerAction(left-half) = true")
-	}
+	assert.Falsef(t, coopIsCornerAction("left-half"), "coopIsCornerAction(left-half) = true")
 }
 
 func TestCoopAllowsResizeBySource(t *testing.T) {
@@ -159,8 +153,9 @@ func TestCoopAllowsResizeBySource(t *testing.T) {
 		coopSourceNewWindow:        false,
 	}
 	for source, allowed := range want {
-		if got := coopAllowsResize(source); got != allowed {
-			t.Errorf("coopAllowsResize(%d) = %v, want %v", source, got, allowed)
+		{
+			got := coopAllowsResize(source)
+			assert.Equalf(t, allowed, got, "coopAllowsResize(%d) = %v, want %v", source, got, allowed)
 		}
 	}
 }
@@ -183,8 +178,9 @@ func TestCoopConfiguredActionFramesWithoutGaps(t *testing.T) {
 		got, ok := coopConfiguredActionFrame(cfg, action, coopGeomScreen)
 		coopGeomCorner(t, "configured "+action, got, ok, want)
 	}
-	if _, ok := coopConfiguredActionFrame(cfg, "maximize", coopGeomScreen); ok {
-		t.Errorf("configured maximize returned a frame")
+	{
+		_, ok := coopConfiguredActionFrame(cfg, "maximize", coopGeomScreen)
+		assert.Falsef(t, ok, "configured maximize returned a frame")
 	}
 }
 
@@ -205,9 +201,7 @@ func TestCoopConfiguredActionFramesWithGaps(t *testing.T) {
 	}
 	for action, want := range cases {
 		got, ok := coopConfiguredActionFrame(cfg, action, coopGeomScreen)
-		if !ok {
-			t.Fatalf("configured %s: no frame", action)
-		}
+		require.Truef(t, ok, "configured %s: no frame", action)
 		coopGeomCorner(t, "gapped "+action, coopGappedFrame(cfg, got, action), true, want)
 	}
 
@@ -220,7 +214,7 @@ func TestCoopConfiguredActionFramesWithGaps(t *testing.T) {
 	gapped := coopGappedFrame(skip, topHalf, "top-half")
 	coopGeomCorner(t, "skip-top top-half", gapped, true, Rect{10, 605, 980, 195})
 	if gapped.stdMaxY() != coopGeomScreen.stdMaxY() {
-		t.Errorf("skip-top top-half top = %v, want the screen top %v", gapped.stdMaxY(), coopGeomScreen.stdMaxY())
+		assert.Failf(t, "test failure", "skip-top top-half top = %v, want the screen top %v", gapped.stdMaxY(), coopGeomScreen.stdMaxY())
 	}
 
 	// A non-gap action is returned unchanged, even with a gap configured.
@@ -290,19 +284,18 @@ func TestCoopCycleTargetFramesPerCornerAndAxis(t *testing.T) {
 		// The corner's expansion axis comes from the case, not the default.
 		c.CornerAxis = tc.axis
 		frames := coopCycleTargetFrames(c, tc.action, coopGeomScreen, tc.axis)
-		if len(frames) != len(tc.want) {
-			t.Fatalf("%s: %d frames, want %d", tc.name, len(frames), len(tc.want))
-		}
+		require.Lenf(t, frames, len(tc.want), "%s: %d frames, want %d", tc.name, len(frames), len(tc.want))
 		for i, w := range tc.want {
 			if frames[i].fraction != w.fraction {
-				t.Errorf("%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
+				assert.Failf(t, "test failure", "%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
 			}
 			coopExpectRect(t, tc.name, frames[i].gappedFrame, w.want)
 		}
 	}
 
-	if got := coopCycleTargetFrames(cfg, "maximize", coopGeomScreen, cornerCycleExpansionHorizontal); len(got) != 0 {
-		t.Errorf("maximize has %d cycle frames, want none", len(got))
+	{
+		got := coopCycleTargetFrames(cfg, "maximize", coopGeomScreen, cornerCycleExpansionHorizontal)
+		assert.Lenf(t, got, 0, "maximize has %d cycle frames, want none", len(got))
 	}
 
 	// A gap insets each cycle frame the same way as the configured one. The
@@ -318,14 +311,10 @@ func TestCoopCycleFractionsSetOrder(t *testing.T) {
 	cfg := coopGeomCfg(coopGeomSplit, 0)
 	cfg.CycleFractions = []float64{1.0 / 3, 0.5}
 	frames := coopCycleTargetFrames(cfg, "left-half", coopGeomScreen, cornerCycleExpansionHorizontal)
-	if len(frames) != 2 || frames[0].fraction != 1.0/3 || frames[1].fraction != 0.5 {
-		t.Fatalf("cycle order = %+v, want 1/3 then 1/2", frames)
-	}
+	require.Falsef(t, len(frames) != 2 || frames[0].fraction != 1.0/3 || frames[1].fraction != 0.5, "cycle order = %+v, want 1/3 then 1/2", frames)
 	copied := coopSortedCycleFractions(cfg)
 	copied[0] = 99
-	if cfg.CycleFractions[0] != 1.0/3 {
-		t.Errorf("coopSortedCycleFractions returned an alias of the config")
-	}
+	assert.Equalf(t, float64(1.0/3), cfg.CycleFractions[0], "coopSortedCycleFractions returned an alias of the config")
 }
 
 // TestCoopConfiguredFramesMatchRepoPlacement checks that the configured frames,
@@ -350,9 +339,7 @@ func TestCoopConfiguredFramesMatchRepoPlacement(t *testing.T) {
 		yUp := coopFlip(visible, primaryTop)
 		for _, action := range actions {
 			got, ok := coopConfiguredActionFrame(cfg, action, yUp)
-			if !ok {
-				t.Fatalf("%s: no configured frame", action)
-			}
+			require.Truef(t, ok, "%s: no configured frame", action)
 			var want Rect
 			if coopIsCornerAction(action) {
 				want = cornerSplitPlacement(window, visible, action, split)
@@ -386,8 +373,9 @@ func TestCoopObservedCooperativeSourceFrame(t *testing.T) {
 	// full-width height but spans only the lower 400 points, so it is not the source.
 	oldLeft := Rect{0, 0, 500, 800}
 	halfMismatch := []coopCandidate{coopCandidateOf(4, Rect{0, 0, 500, 400})}
-	if _, ok := coopObservedCooperativeSourceFrame(cfg, "left-half", oldLeft, halfMismatch, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol); ok {
-		t.Errorf("half with a mismatched span was taken as the source")
+	{
+		_, ok := coopObservedCooperativeSourceFrame(cfg, "left-half", oldLeft, halfMismatch, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol)
+		assert.Falsef(t, ok, "half with a mismatched span was taken as the source")
 	}
 	halfMatch := []coopCandidate{coopCandidateOf(9, Rect{0, 0, 500, 800})}
 	got, ok = coopObservedCooperativeSourceFrame(cfg, "left-half", oldLeft, halfMatch, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol)
@@ -406,13 +394,15 @@ func TestCoopCleanupSourceFrameFallsBackToDepartedCorner(t *testing.T) {
 	coopGeomCorner(t, "departed corner", got, ok, oldPinned)
 
 	// A width of 333 is on a cycle size, not between them, so nothing is pinned.
-	if _, ok := coopCleanupSourceFrame(cfg, "top-left", Rect{0, 600, 333, 200}, nil, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol); ok {
-		t.Errorf("unpinned corner departed as a minimum-restricted source")
+	{
+		_, ok := coopCleanupSourceFrame(cfg, "top-left", Rect{0, 600, 333, 200}, nil, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol)
+		assert.Falsef(t, ok, "unpinned corner departed as a minimum-restricted source")
 	}
 
 	// A half is never a departed source, even when its width would be pinned.
-	if _, ok := coopCleanupSourceFrame(cfg, "left-half", Rect{0, 0, 400, 800}, nil, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol); ok {
-		t.Errorf("half departed as a minimum-restricted source")
+	{
+		_, ok := coopCleanupSourceFrame(cfg, "left-half", Rect{0, 0, 400, 800}, nil, coopGeomScreen, cornerCycleExpansionHorizontal, coopEdgeRight, tol, tol)
+		assert.Falsef(t, ok, "half departed as a minimum-restricted source")
 	}
 }
 
@@ -439,7 +429,7 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 	for _, tc := range cases {
 		got, ok := coopMinimumRestrictedCleanupTargetFrame(cfg, "left-half", tc.observed, screen, cornerCycleExpansionHorizontal, coopEdgeRight, tol)
 		if ok != tc.ok {
-			t.Errorf("%s: ok = %v, want %v", tc.name, ok, tc.ok)
+			assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
 			continue
 		}
 		if ok {
@@ -500,7 +490,7 @@ func TestCoopCleanupTargetFrame(t *testing.T) {
 		}
 		got, ok := coopCleanupTargetFrame(c, "left-half", tc.observed, screen, axis, edge, tol, tc.includeCycle, tc.candidates)
 		if ok != tc.wantOK {
-			t.Errorf("%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
+			assert.Failf(t, "test failure", "%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
 			continue
 		}
 		if ok {
@@ -519,25 +509,17 @@ func TestCoopCleanupDestinationAllowsSourceResize(t *testing.T) {
 
 	// A destination that abuts the source's right edge always allows the resize.
 	adjacent := Rect{400, 0, 600, 800}
-	if !coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 500, 800}, adjacent, screen, axis, edge, tol) {
-		t.Errorf("adjacent destination did not allow the resize")
-	}
+	assert.Truef(t, coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 500, 800}, adjacent, screen, axis, edge, tol), "adjacent destination did not allow the resize")
 
 	// A destination that does not abut the source must match the minimum-restricted
 	// target, 333 wide, to allow it.
 	apart := Rect{500, 0, 500, 800}
-	if !coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 333, 800}, apart, screen, axis, edge, tol) {
-		t.Errorf("destination matching the minimum target did not allow the resize")
-	}
-	if coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 500, 800}, apart, screen, axis, edge, tol) {
-		t.Errorf("destination not matching the minimum target allowed the resize")
-	}
+	assert.Truef(t, coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 333, 800}, apart, screen, axis, edge, tol), "destination matching the minimum target did not allow the resize")
+	assert.Falsef(t, coopCleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{0, 0, 500, 800}, apart, screen, axis, edge, tol), "destination not matching the minimum target allowed the resize")
 
 	// A source that is not pinned and whose destination is not adjacent cannot resize.
 	wide := Rect{0, 0, 600, 800}
-	if coopCleanupDestinationAllowsSourceResize(cfg, "left-half", wide, Rect{0, 0, 333, 800}, Rect{700, 0, 300, 800}, screen, axis, edge, tol) {
-		t.Errorf("unpinned source with a distant destination allowed the resize")
-	}
+	assert.Falsef(t, coopCleanupDestinationAllowsSourceResize(cfg, "left-half", wide, Rect{0, 0, 333, 800}, Rect{700, 0, 300, 800}, screen, axis, edge, tol), "unpinned source with a distant destination allowed the resize")
 }
 
 func TestCoopCycleLookAheadTarget(t *testing.T) {
@@ -556,28 +538,24 @@ func TestCoopCycleLookAheadTarget(t *testing.T) {
 	requested := Rect{0, 600, 500, 200}
 	neighbor := coopCandidateOf(7, Rect{333, 600, 400, 200})
 	got, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg, "top-left", old, requested, screen, []coopCandidate{neighbor}, axis, edge, tol)
-	if !ok {
-		t.Fatalf("look-ahead found no target")
-	}
+	require.Truef(t, ok, "look-ahead found no target")
 	coopExpectRect(t, "look-ahead raw", got.rawFrame, Rect{0, 600, 666, 200})
 	coopExpectRect(t, "look-ahead gapped", got.gappedFrame, Rect{0, 600, 666, 200})
-	if got.skippedFraction != 0.5 || got.targetFraction != 2.0/3 {
-		t.Errorf("look-ahead skipped %v to %v, want 0.5 to 2/3", got.skippedFraction, got.targetFraction)
-	}
-	if got.restrictedAdjacentID != 7 {
-		t.Errorf("restricted neighbor = %d, want 7", got.restrictedAdjacentID)
-	}
+	assert.Falsef(t, got.skippedFraction != 0.5 || got.targetFraction != 2.0/3, "look-ahead skipped %v to %v, want 0.5 to 2/3", got.skippedFraction, got.targetFraction)
+	assert.Equalf(t, uint32(7), got.restrictedAdjacentID, "restricted neighbor = %d, want 7", got.restrictedAdjacentID)
 
 	// A neighbor 300 wide is outside the band between the two smallest adjacent
 	// sizes, so it is not restricted and there is no look-ahead.
 	free := coopCandidateOf(7, Rect{333, 600, 300, 200})
-	if _, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg, "top-left", old, requested, screen, []coopCandidate{free}, axis, edge, tol); ok {
-		t.Errorf("unrestricted neighbor produced a look-ahead target")
+	{
+		_, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg, "top-left", old, requested, screen, []coopCandidate{free}, axis, edge, tol)
+		assert.Falsef(t, ok, "unrestricted neighbor produced a look-ahead target")
 	}
 
 	// A request that does not expand the focused window produces no look-ahead.
-	if _, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg, "top-left", old, old, screen, []coopCandidate{neighbor}, axis, edge, tol); ok {
-		t.Errorf("non-expanding request produced a look-ahead target")
+	{
+		_, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(cfg, "top-left", old, old, screen, []coopCandidate{neighbor}, axis, edge, tol)
+		assert.Falsef(t, ok, "non-expanding request produced a look-ahead target")
 	}
 }
 
@@ -587,24 +565,29 @@ func TestCoopNearestTargetSize(t *testing.T) {
 	const tol = 8.0
 
 	// 600 is 100 from 500 and 66 from 666, so 666 is nearest.
-	if size, ok := coopNearestTargetSize(600, frames, axis, tol); !ok || size != 666 {
-		t.Errorf("nearest to 600 = %v, %v; want 666", size, ok)
+	{
+		size, ok := coopNearestTargetSize(600, frames, axis, tol)
+		assert.Falsef(t, !ok || size != 666, "nearest to 600 = %v, %v; want 666", size, ok)
 	}
 	// 583 is 83 from each. The earlier frame, 500, keeps the tie.
-	if size, ok := coopNearestTargetSize(583, frames, axis, tol); !ok || size != 500 {
-		t.Errorf("tie at 583 = %v, %v; want the earlier 500", size, ok)
+	{
+		size, ok := coopNearestTargetSize(583, frames, axis, tol)
+		assert.Falsef(t, !ok || size != 500, "tie at 583 = %v, %v; want the earlier 500", size, ok)
 	}
 	// Exactly 500 is within the tolerance of the nearest target, so there is nothing
 	// to move to.
-	if _, ok := coopNearestTargetSize(500, frames, axis, tol); ok {
-		t.Errorf("observed 500 on a target returned a size")
+	{
+		_, ok := coopNearestTargetSize(500, frames, axis, tol)
+		assert.Falsef(t, ok, "observed 500 on a target returned a size")
 	}
 	// 496 is 4 from 500, which is within the 8 point tolerance.
-	if _, ok := coopNearestTargetSize(496, frames, axis, tol); ok {
-		t.Errorf("observed 496 within tolerance returned a size")
+	{
+		_, ok := coopNearestTargetSize(496, frames, axis, tol)
+		assert.Falsef(t, ok, "observed 496 within tolerance returned a size")
 	}
-	if _, ok := coopNearestTargetSize(600, nil, axis, tol); ok {
-		t.Errorf("no frames returned a size")
+	{
+		_, ok := coopNearestTargetSize(600, nil, axis, tol)
+		assert.Falsef(t, ok, "no frames returned a size")
 	}
 }
 
@@ -617,19 +600,19 @@ func TestCoopIntendedCleanupTargetFrames(t *testing.T) {
 	// is dropped, which leaves 666 and 333.
 	frames := coopIntendedCleanupTargetFrames(cfg, "left-half", screen, axis, true)
 	want := []Rect{{0, 0, 500, 800}, {0, 0, 666, 800}, {0, 0, 333, 800}}
-	if len(frames) != len(want) {
-		t.Fatalf("intended frames = %+v, want %+v", frames, want)
-	}
+	require.Lenf(t, frames, len(want), "intended frames = %+v, want %+v", frames, want)
 	for i := range want {
 		coopExpectRect(t, "intended", frames[i], want[i])
 	}
-	if got := coopIntendedCleanupTargetFrames(cfg, "left-half", screen, axis, false); len(got) != 1 {
-		t.Errorf("without cycle targets = %d frames, want 1", len(got))
+	{
+		got := coopIntendedCleanupTargetFrames(cfg, "left-half", screen, axis, false)
+		assert.Lenf(t, got, 1, "without cycle targets = %d frames, want 1", len(got))
 	}
 	off := cfg
 	off.SubsequentResizes = false
-	if got := coopIntendedCleanupTargetFrames(off, "left-half", screen, axis, true); len(got) != 1 {
-		t.Errorf("subsequent resizes off = %d frames, want 1", len(got))
+	{
+		got := coopIntendedCleanupTargetFrames(off, "left-half", screen, axis, true)
+		assert.Lenf(t, got, 1, "subsequent resizes off = %d frames, want 1", len(got))
 	}
 }
 
@@ -638,16 +621,15 @@ func TestCoopUniqueSortedSizes(t *testing.T) {
 	// 500, so it counts as the same size.
 	got := coopUniqueSortedSizes([]float64{666, 500, 333, 500.0005, 666})
 	want := []float64{333, 500, 666}
-	if len(got) != len(want) {
-		t.Fatalf("unique sizes = %v, want %v", got, want)
-	}
+	require.Lenf(t, got, len(want), "unique sizes = %v, want %v", got, want)
 	for i := range want {
 		if got[i] != want[i] {
-			t.Errorf("unique sizes[%d] = %v, want %v", i, got[i], want[i])
+			assert.Failf(t, "test failure", "unique sizes[%d] = %v, want %v", i, got[i], want[i])
 		}
 	}
-	if got := coopUniqueSortedSizes(nil); len(got) != 0 {
-		t.Errorf("unique sizes of nothing = %v", got)
+	{
+		got := coopUniqueSortedSizes(nil)
+		assert.Lenf(t, got, 0, "unique sizes of nothing = %v", got)
 	}
 }
 
@@ -677,9 +659,7 @@ func TestCoopAdjacentCycleActionTable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, ok := coopAdjacentCycleAction(tc.action, tc.edge)
-		if ok != tc.ok || got != tc.want {
-			t.Errorf("coopAdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
-		}
+		assert.Falsef(t, ok != tc.ok || got != tc.want, "coopAdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
 	}
 }
 
@@ -689,24 +669,28 @@ func TestCoopAdjacentAxisSize(t *testing.T) {
 	// The neighbor's far edge is at 733. Past the focused window's right edge (500)
 	// it extends 233, and a gap of 10 takes 10 more off.
 	noGap := coopGeomCfg(coopGeomEven, 0)
-	if got := coopAdjacentAxisSize(noGap, neighbor, focused, coopEdgeRight); got != 233 {
-		t.Errorf("right, no gap = %v, want 233", got)
+	{
+		got := coopAdjacentAxisSize(noGap, neighbor, focused, coopEdgeRight)
+		assert.Equalf(t, float64(233), got, "right, no gap = %v, want 233", got)
 	}
 	gapped := coopGeomCfg(coopGeomEven, 10)
-	if got := coopAdjacentAxisSize(gapped, neighbor, focused, coopEdgeRight); got != 223 {
-		t.Errorf("right, gap 10 = %v, want 223", got)
+	{
+		got := coopAdjacentAxisSize(gapped, neighbor, focused, coopEdgeRight)
+		assert.Equalf(t, float64(223), got, "right, gap 10 = %v, want 223", got)
 	}
 	// A neighbor that ends inside the focused window clamps to zero.
 	inside := Rect{0, 600, 300, 200}
-	if got := coopAdjacentAxisSize(noGap, inside, focused, coopEdgeRight); got != 0 {
-		t.Errorf("neighbor inside clamps to %v, want 0", got)
+	{
+		got := coopAdjacentAxisSize(noGap, inside, focused, coopEdgeRight)
+		assert.Equalf(t, float64(0), got, "neighbor inside clamps to %v, want 0", got)
 	}
 	// On the left, a neighbor at x 0 that starts 390 short of the focused window's
 	// left edge less the gap of 10 gives 390.
 	focusedRight := Rect{400, 0, 600, 800}
 	leftNeighbor := Rect{0, 0, 100, 800}
-	if got := coopAdjacentAxisSize(gapped, leftNeighbor, focusedRight, coopEdgeLeft); got != 390 {
-		t.Errorf("left, gap 10 = %v, want 390", got)
+	{
+		got := coopAdjacentAxisSize(gapped, leftNeighbor, focusedRight, coopEdgeLeft)
+		assert.Equalf(t, float64(390), got, "left, gap 10 = %v, want 390", got)
 	}
 }
 
@@ -734,8 +718,9 @@ func TestCoopFrameOccupiesSourceFor(t *testing.T) {
 		{"not an action", Rect{0, 0, 1000, 800}, "maximize", false},
 	}
 	for _, tc := range cases {
-		if got := coopFrameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol); got != tc.want {
-			t.Errorf("%s: occupies = %v, want %v", tc.name, got, tc.want)
+		{
+			got := coopFrameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol)
+			assert.Equalf(t, tc.want, got, "%s: occupies = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -768,15 +753,12 @@ func TestCoopFrameResizedToSize(t *testing.T) {
 }
 
 func TestCoopMovedEdgeMatchesAndSourceOrdering(t *testing.T) {
-	if !coopMovedEdgeMatches(cornerCycleExpansionHorizontal, coopEdgeLeft) || coopMovedEdgeMatches(cornerCycleExpansionHorizontal, coopEdgeTop) {
-		t.Errorf("horizontal axis pairing is wrong")
-	}
-	if !coopMovedEdgeMatches(cornerCycleExpansionVertical, coopEdgeBottom) || coopMovedEdgeMatches(cornerCycleExpansionVertical, coopEdgeRight) {
-		t.Errorf("vertical axis pairing is wrong")
-	}
+	assert.Falsef(t, !coopMovedEdgeMatches(cornerCycleExpansionHorizontal, coopEdgeLeft) || coopMovedEdgeMatches(cornerCycleExpansionHorizontal, coopEdgeTop), "horizontal axis pairing is wrong")
+	assert.Falsef(t, !coopMovedEdgeMatches(cornerCycleExpansionVertical, coopEdgeBottom) || coopMovedEdgeMatches(cornerCycleExpansionVertical, coopEdgeRight), "vertical axis pairing is wrong")
 	// Sizes are read raw, as upstream reads them, so a negative height is kept.
-	if got := coopFrameAxisSize(Rect{0, 0, 10, -20}, cornerCycleExpansionVertical); got != -20 {
-		t.Errorf("raw height = %v, want -20", got)
+	{
+		got := coopFrameAxisSize(Rect{0, 0, 10, -20}, cornerCycleExpansionVertical)
+		assert.Equalf(t, float64(-20), got, "raw height = %v, want -20", got)
 	}
 }
 

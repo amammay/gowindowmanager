@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Fuzz targets for the command line, the diagnostics export and the LaunchAgent
@@ -37,57 +39,40 @@ func FuzzParseCommand(f *testing.F) {
 		args := fuzzArgs(joined)
 		command, configPath, help, err := parseCommand(args)
 		if err != nil {
-			if command != "" || configPath != "" || help {
-				t.Fatalf("rejected %q returned %q %q %v", args, command, configPath, help)
-			}
-			if err.Error() == "" {
-				t.Fatal("empty error")
-			}
+			require.Falsef(t, command != "" || configPath != "" || help, "rejected %q returned %q %q %v", args, command, configPath, help)
+			require.True(t, (err.Error()) != (""), "empty error")
 			return
 		}
 		if help {
-			if command != "" || configPath != "" {
-				t.Fatalf("help for %q also returned %q %q", args, command, configPath)
-			}
+			require.Falsef(t, command != "" || configPath != "", "help for %q also returned %q %q", args, command, configPath)
 			return
 		}
 		// Every argument is accounted for: the command word is the first one.
-		if len(args) == 0 || args[0] != command && !(args[0] == "--version" && command == versionCommand) {
-			t.Fatalf("%q parsed as %q", args, command)
-		}
+		require.Falsef(t, len(args) == 0 || args[0] != command && !(args[0] == "--version" && command == versionCommand), "%q parsed as %q", args, command)
 		for i, arg := range args {
 			if arg == "--config" && command != diagnosticsCommand {
-				if i+1 >= len(args) || configPath == "" || args[i+1] != configPath && command != importRectangleConfigCommand {
-					t.Fatalf("%q: config %q does not follow --config", args, configPath)
-				}
+				require.Falsef(t, i+1 >= len(args) || configPath == "" || args[i+1] != configPath && command != importRectangleConfigCommand, "%q: config %q does not follow --config", args, configPath)
 			}
 		}
 		// The parsers that execute calls again must agree with this result.
 		switch command {
 		case "listen":
 			path, _, err := parseListenArgs(args)
-			if err != nil || path != configPath {
-				t.Fatalf("listen %q: %q %v", args, path, err)
-			}
+			require.Falsef(t, err != nil || path != configPath, "listen %q: %q %v", args, path, err)
 		case loginItemCommand:
 			parsed, err := parseLoginItemArgs(args)
-			if err != nil || parsed.configPath != configPath {
-				t.Fatalf("login-item %q: %+v %v", args, parsed, err)
-			}
+			require.Falsef(t, err != nil || parsed.configPath != configPath, "login-item %q: %+v %v", args, parsed, err)
 		case openURLCommand:
 			raw, path, err := parseOpenURLArgs(args)
-			if err != nil || path != configPath || raw != args[1] {
-				t.Fatalf("open-url %q: %q %q %v", args, raw, path, err)
-			}
+			require.Falsef(t, err != nil || path != configPath || raw != args[1], "open-url %q: %q %q %v", args, raw, path, err)
 		case diagnosticsCommand:
-			if _, err := parseExportFilter(args[2:], outcomeClock()); err != nil {
-				t.Fatalf("diagnostics %q: %v", args, err)
+			{
+				_, err := parseExportFilter(args[2:], outcomeClock())
+				require.NoErrorf(t, err, "diagnostics %q: %v", args, err)
 			}
 		case "restore":
 		default:
-			if command != "actions" && command != versionCommand && command != importRectangleConfigCommand && command != exportRectangleConfigCommand && !IsAction(command) {
-				t.Fatalf("%q parsed as unknown command %q", args, command)
-			}
+			require.Falsef(t, command != "actions" && command != versionCommand && command != importRectangleConfigCommand && command != exportRectangleConfigCommand && !IsAction(command), "%q parsed as unknown command %q", args, command)
 		}
 	})
 }
@@ -113,27 +98,22 @@ func FuzzExportFilter(f *testing.F) {
 		}
 		// Accepted options always filter: no option is silently dropped.
 		if filter.active() != (len(args) > 0) {
-			t.Fatalf("%q gave filter %+v, active %v", args, filter, filter.active())
+			require.FailNowf(t, "test failure", "%q gave filter %+v, active %v", args, filter, filter.active())
 		}
 		if !filter.since.IsZero() && filter.since.After(now) {
 			// Only an explicit time may lie in the future.
-			if !strings.Contains(joined, "T") {
-				t.Fatalf("duration in %q gave a future since %v", args, filter.since)
-			}
+			require.Containsf(t, joined, "T", "duration in %q gave a future since %v", args, filter.since)
 		}
 		got := filterDiagnostics(data, filter)
-		if len(got) > len(data) {
-			t.Fatalf("filtering grew the records")
-		}
-		if again := filterDiagnostics(got, filter); !bytes.Equal(got, again) {
-			t.Fatalf("filtering is not idempotent: %q then %q", got, again)
+		require.Falsef(t, len(got) > len(data), "filtering grew the records")
+		{
+			again := filterDiagnostics(got, filter)
+			require.Truef(t, bytes.Equal(got, again), "filtering is not idempotent: %q then %q", got, again)
 		}
 		rest := data
 		for _, line := range bytes.SplitAfter(got, []byte{'\n'}) {
 			i := bytes.Index(rest, line)
-			if i < 0 {
-				t.Fatalf("output line %q is not an input line in order", line)
-			}
+			require.Falsef(t, i < 0, "output line %q is not an input line in order", line)
 			rest = rest[i+len(line):]
 		}
 	})
@@ -144,23 +124,23 @@ func FuzzExportFilter(f *testing.F) {
 func FuzzLoginItemPlist(f *testing.F) {
 	for _, program := range []string{"/usr/local/bin/gowindowmanager", "/tmp/a & <b> \"c\" 'd'", " padded\t", "line\r\nbreak"} {
 		data, err := encodeLoginItemPlist("com.example.label", []string{program, "listen"}, "/tmp/out", "/tmp/err")
-		if err != nil {
-			f.Fatal(err)
-		}
+		require.NoError(f, err)
 		f.Add(data, program)
 	}
 	f.Add([]byte(`<plist><dict><key>ProgramArguments</key><array><string></string></array></dict></plist>`), "")
 	f.Add([]byte(`<key>ProgramArguments</key><array><string>a</string>`), "\x00")
 	f.Fuzz(func(t *testing.T, data []byte, program string) {
-		if got, err := loginItemProgram(data); (got == "") != (err != nil) {
-			t.Fatalf("program %q with error %v", got, err)
+		{
+			got, err := loginItemProgram(data)
+			require.Equalf(t, err != nil, got == "", "program %q with error %v", got, err)
 		}
 		written, err := encodeLoginItemPlist("com.example.label", []string{program}, "/tmp/out", "/tmp/err")
 		if err != nil || program == "" {
 			return
 		}
-		if got, err := loginItemProgram(written); err != nil || got != program {
-			t.Fatalf("program %q read back as %q, %v", program, got, err)
+		{
+			got, err := loginItemProgram(written)
+			require.Falsef(t, err != nil || got != program, "program %q read back as %q, %v", program, got, err)
 		}
 	})
 }

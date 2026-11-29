@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestConfiguredOrderingRoutesOneShotAndCycleMonitor(t *testing.T) {
@@ -16,11 +18,10 @@ func TestConfiguredOrderingRoutesOneShotAndCycleMonitor(t *testing.T) {
 	settings := DefaultSettings()
 	settings.ScreensOrderedByX = screenOrderingMidX
 	oneShot, err := newActionSession(settings).staticPlacement(window, displays, 0, "next-display")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := transferRect(window, a.Visible, c.Visible, 4); oneShot != want {
-		t.Fatalf("configured one-shot next-display = %+v, want %+v", oneShot, want)
+	require.NoError(t, err)
+	{
+		want := transferRect(window, a.Visible, c.Visible, 4)
+		require.Equalf(t, want, oneShot, "configured one-shot next-display = %+v, want %+v", oneShot, want)
 	}
 
 	settings.SubsequentExecutionMode = SubsequentCycleMonitor
@@ -50,27 +51,24 @@ func TestDisabledAppsSkipBeforeListenerHistoryOrPlacement(t *testing.T) {
 	session.open, session.displays = backend.open, backend.displays
 	session.disabledApps = []string{"com.example.editor"}
 	err := session.Perform("left-half")
-	if err == nil || !strings.Contains(err.Error(), "com.example.editor") {
-		t.Fatalf("expected exclusion error, got %v", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.editor"), "expected exclusion error, got %v", err)
 	if len(session.states) != 0 || state.sameCalls != 0 || state.applyCalls != 0 || backend.displayCalls != 0 {
-		t.Fatalf("excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
+		require.FailNowf(t, "test failure", "excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
 	}
 	if state.closed != 1 {
-		t.Fatalf("excluded focused handle closed %d times, want 1", state.closed)
+		require.FailNowf(t, "test failure", "excluded focused handle closed %d times, want 1", state.closed)
 	}
 }
 
 func TestDisabledAppsMissingMetadataFailsClosedOnlyWhenConfigured(t *testing.T) {
 	state := fakeState("unknown", Rect{10, 20, 300, 200})
 	window := &fakeWindow{state: state, snapshot: state.frame}
-	if err := checkApplicationAllowed(window, nil); err != nil {
-		t.Fatalf("empty exclusions require no metadata: %v", err)
+	{
+		err := checkApplicationAllowed(window, nil)
+		require.NoErrorf(t, err, "empty exclusions require no metadata: %v", err)
 	}
 	err := checkApplicationAllowed(window, []string{"com.example.blocked"})
-	if err == nil || !strings.Contains(err.Error(), "bundle identifier is unavailable") {
-		t.Fatalf("expected fail-closed metadata error, got %v", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "bundle identifier is unavailable"), "expected fail-closed metadata error, got %v", err)
 }
 
 func TestDisabledAppsAllowsNonmatchingBundleID(t *testing.T) {
@@ -82,7 +80,7 @@ func TestDisabledAppsAllowsNonmatchingBundleID(t *testing.T) {
 	session.disabledApps = []string{"com.example.other"}
 	mustPerform(t, session, "left-half")
 	if state.applyCalls != 1 || len(session.states) != 1 {
-		t.Fatalf("nonexcluded action: apply=%d history=%d", state.applyCalls, len(session.states))
+		require.FailNowf(t, "test failure", "nonexcluded action: apply=%d history=%d", state.applyCalls, len(session.states))
 	}
 }
 
@@ -97,11 +95,9 @@ func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "com.example.editor") {
-		t.Fatalf("expected exclusion error, got %v", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.editor"), "expected exclusion error, got %v", err)
 	if displayCalls != 0 || state.applyCalls != 0 || state.closed != 1 {
-		t.Fatalf("excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
+		require.FailNowf(t, "test failure", "excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
 	}
 }
 
@@ -118,12 +114,11 @@ func TestDisabledAppsShortcutLeavesExistingHistoryUnchanged(t *testing.T) {
 	displays, applies, compares := backend.displayCalls, state.applyCalls, state.sameCalls
 	session.disabledApps = []string{"com.example.editor"}
 	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"right-half", "maximize"}}
-	if err := session.PerformShortcut(shortcut); err == nil {
-		t.Fatal("excluded shortcut succeeded")
+	{
+		err := session.PerformShortcut(shortcut)
+		require.Error(t, err, "excluded shortcut succeeded")
 	}
-	if *session.states[0] != before || backend.displayCalls != displays || state.applyCalls != applies || state.sameCalls != compares {
-		t.Fatal("excluded shortcut changed history or queried displays")
-	}
+	require.False(t, *session.states[0] != before || backend.displayCalls != displays || state.applyCalls != applies || state.sameCalls != compares, "excluded shortcut changed history or queried displays")
 	session.disabledApps = nil
 	mustPerform(t, session, "restore")
 	wantFrame(t, state, original, "restore after re-enabling")
@@ -149,32 +144,29 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	newSettings.SubsequentExecutionMode = SubsequentAcrossMonitor
 	newSettings.DisabledApps = []string{"com.example.editor"}
 	session.UpdateSettings(newSettings)
-	if session.specifiedWidth != 2400 || session.subsequentExecutionMode != SubsequentAcrossMonitor {
-		t.Fatalf("settings not updated: %+v", session)
-	}
+	require.Falsef(t, session.specifiedWidth != 2400 || session.subsequentExecutionMode != SubsequentAcrossMonitor, "settings not updated: %+v", session)
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
-		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
+		require.FailNowf(t, "test failure", "exclusion policy not updated: %v", session.disabledApps)
 	}
 	for _, action := range []string{"tile-active-app", "cascade-active-app"} {
-		if err := session.Perform(action); err != nil {
-			t.Fatalf("%s callback after reload err=%v", action, err)
+		{
+			err := session.Perform(action)
+			require.NoErrorf(t, err, "%s callback after reload err=%v", action, err)
 		}
 	}
-	if !reflect.DeepEqual(routedActions, []string{"tile-active-app", "cascade-active-app"}) || len(routedPolicies) != 2 {
-		t.Fatalf("batch callback routes=%v policies=%v", routedActions, routedPolicies)
-	}
+	require.Falsef(t, !reflect.DeepEqual(routedActions, []string{"tile-active-app", "cascade-active-app"}) || len(routedPolicies) != 2, "batch callback routes=%v policies=%v", routedActions, routedPolicies)
 	for _, policy := range routedPolicies {
-		if !reflect.DeepEqual(policy, []string{"com.example.editor"}) {
-			t.Fatalf("batch callback policy after reload=%v", policy)
-		}
+		require.Equalf(t, []string{"com.example.editor"}, policy, "batch callback policy after reload=%v", policy)
 	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
-		t.Fatalf("history lost during update: %+v", session.states)
+		require.FailNowf(t, "test failure", "history lost during update: %+v", session.states)
 	}
-	if _, err := session.open(); err != nil {
-		t.Fatalf("open provider was not preserved: %v", err)
+	{
+		_, err := session.open()
+		require.NoErrorf(t, err, "open provider was not preserved: %v", err)
 	}
-	if _, _, err := session.displays(); err != nil {
-		t.Fatalf("display provider was not preserved: %v", err)
+	{
+		_, _, err := session.displays()
+		require.NoErrorf(t, err, "display provider was not preserved: %v", err)
 	}
 }

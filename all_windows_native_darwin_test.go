@@ -5,6 +5,8 @@ package main
 import (
 	"os"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // TestNativeAllWindowsEnumeration is a read-only check of the native all-window
@@ -16,15 +18,13 @@ func TestNativeAllWindowsEnumeration(t *testing.T) {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_ENUM=1 to enumerate the windows of every application on screen")
 	}
 	windows, err := (&focusedWindow{}).AllWindows()
-	if err != nil {
-		t.Fatalf("AllWindows: %v", err)
-	}
+	require.NoErrorf(t, err, "AllWindows: %v", err)
 	t.Logf("AllWindows returned %d windows", len(windows))
 	for _, window := range windows {
 		fw, ok := window.(*focusedWindow)
 		if !ok {
 			window.Close()
-			t.Fatalf("AllWindows returned %T; want *focusedWindow", window)
+			require.FailNowf(t, "test failure", "AllWindows returned %T; want *focusedWindow", window)
 		}
 		t.Logf("processID %d frame %+v", fw.ProcessIdentifier(), fw.Frame())
 		fw.Close()

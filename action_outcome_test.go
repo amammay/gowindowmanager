@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type bundledWindow struct {
@@ -73,13 +76,9 @@ func TestEverySourceProducesOneRecord(t *testing.T) {
 			s, _ := recordingSession(t, &out, "com.example.app")
 			noErr(t, tc.run(s))
 			got := outcomeRecords(t, &out)
-			if len(got) != 1 || got[0].Source != tc.source || got[0].Action != "left-half" || got[0].Status != "applied" ||
-				got[0].AppBundleID != "com.example.app" || got[0].RequestedFrame == nil || got[0].Time == "" {
-				t.Fatalf("records = %+v", got)
-			}
-			if strings.Contains(out.String(), "secret") {
-				t.Fatalf("record leaks a window title: %s", &out)
-			}
+			require.Falsef(t, len(got) != 1 || got[0].Source != tc.source || got[0].Action != "left-half" || got[0].Status != "applied" ||
+				got[0].AppBundleID != "com.example.app" || got[0].RequestedFrame == nil || got[0].Time == "", "records = %+v", got)
+			require.NotContainsf(t, out.String(), "secret", "record leaks a window title: %s", &out)
 		})
 	}
 }
@@ -99,13 +98,9 @@ func TestNonWindowActionsRecordOutcomes(t *testing.T) {
 			s.frontmostBundle = func() (string, bool) { return "com.front.app", true }
 			s.activeAppArrangement = func(string, []string, float64, screenEdgeGaps) error { return tc.arrange }
 			err := s.PerformMenu(tc.action)
-			if (err != nil) != (tc.arrange != nil) {
-				t.Fatalf("err = %v", err)
-			}
+			require.Equalf(t, tc.arrange != nil, err != nil, "err = %v", err)
 			got := outcomeRecords(t, &out)
-			if len(got) != 1 || got[0].Status != tc.status || got[0].Reason != tc.reason || got[0].Source != "menu" || got[0].AppBundleID != "com.front.app" {
-				t.Fatalf("records = %+v", got)
-			}
+			require.Falsef(t, len(got) != 1 || got[0].Status != tc.status || got[0].Reason != tc.reason || got[0].Source != "menu" || got[0].AppBundleID != "com.front.app", "records = %+v", got)
 		})
 	}
 }
@@ -113,13 +108,12 @@ func TestNonWindowActionsRecordOutcomes(t *testing.T) {
 func TestTodoRecordsOutcome(t *testing.T) {
 	var out bytes.Buffer
 	s, _ := recordingSession(t, &out, "com.example.app")
-	if err := s.reflowTodo(true); !errors.Is(err, errTodoApplicationUnset) {
-		t.Fatalf("err = %v", err)
+	{
+		err := s.reflowTodo(true)
+		require.ErrorIsf(t, err, errTodoApplicationUnset, "err = %v", err)
 	}
 	got := outcomeRecords(t, &out)
-	if len(got) != 1 || got[0].Action != "reflow-todo" || got[0].Status != "failed" || got[0].AppBundleID != "com.example.app" {
-		t.Fatalf("records = %+v", got)
-	}
+	require.Falsef(t, len(got) != 1 || got[0].Action != "reflow-todo" || got[0].Status != "failed" || got[0].AppBundleID != "com.example.app", "records = %+v", got)
 }
 
 func TestSkipReasons(t *testing.T) {
@@ -128,7 +122,7 @@ func TestSkipReasons(t *testing.T) {
 	s.disabledApps = []string{"com.excluded.app"}
 	err := s.Perform("left-half")
 	if err == nil || !strings.Contains(err.Error(), "action skipped: disabledApps") || exitCodeFor(err) != exitSkipped {
-		t.Fatalf("err = %v, exit %d", err, exitCodeFor(err))
+		require.FailNowf(t, "test failure", "err = %v, exit %d", err, exitCodeFor(err))
 	}
 	b.openErr = skipped(skipNoFocusedWindow, errors.New("no focused window"))
 	s.disabledApps = nil
@@ -137,16 +131,12 @@ func TestSkipReasons(t *testing.T) {
 	s.Perform("left-half")
 	got := outcomeRecords(t, &out)
 	want := []string{"disabled_app", "no_focused_window", "not_authorized"}
-	if len(got) != 3 {
-		t.Fatalf("records = %+v", got)
-	}
+	require.Lenf(t, got, 3, "records = %+v", got)
 	for i, r := range got {
-		if r.Status != "skipped" || r.Reason != want[i] || r.Code == "" {
-			t.Fatalf("record %d = %+v", i, r)
-		}
+		require.Falsef(t, r.Status != "skipped" || r.Reason != want[i] || r.Code == "", "record %d = %+v", i, r)
 	}
 	if got[0].AppBundleID != "com.excluded.app" {
-		t.Fatalf("skipped record lost the bundle: %+v", got[0])
+		require.FailNowf(t, "test failure", "skipped record lost the bundle: %+v", got[0])
 	}
 }
 
@@ -161,8 +151,9 @@ func TestExitCodes(t *testing.T) {
 		{&classifiedDiagnosticError{diagnosticAccessibility, errors.New("x")}, exitNotAuthorized},
 		{fmt.Errorf("w: %w", &constrainedPlacementError{msg: "x"}), exitConstrained},
 	} {
-		if got := exitCodeFor(tc.err); got != tc.want {
-			t.Errorf("exitCodeFor(%v) = %d, want %d", tc.err, got, tc.want)
+		{
+			got := exitCodeFor(tc.err)
+			assert.Equalf(t, tc.want, got, "exitCodeFor(%v) = %d, want %d", tc.err, got, tc.want)
 		}
 	}
 }
@@ -179,9 +170,7 @@ func TestOutcomeRecordsTimingAndOrdering(t *testing.T) {
 	}
 	mustPerform(t, s, "left-half")
 	got := outcomeRecords(t, &out)
-	if len(got) != 1 || got[0].DurationMS != 40 || got[0].Time != "2026-01-02T03:04:05.04Z" {
-		t.Fatalf("records = %+v", got)
-	}
+	require.Falsef(t, len(got) != 1 || got[0].DurationMS != 40 || got[0].Time != "2026-01-02T03:04:05.04Z", "records = %+v", got)
 }
 
 func TestLoggingSinkDoesNotChangePlacement(t *testing.T) {
@@ -197,9 +186,7 @@ func TestLoggingSinkDoesNotChangePlacement(t *testing.T) {
 	}
 	f1, s1 := run(true)
 	f2, s2 := run(false)
-	if f1 != f2 || len(s1) != len(s2) || s1[0].lastAction != s2[0].lastAction {
-		t.Fatalf("placement differs: %+v vs %+v", s1, s2)
-	}
+	require.Falsef(t, f1 != f2 || len(s1) != len(s2) || s1[0].lastAction != s2[0].lastAction, "placement differs: %+v vs %+v", s1, s2)
 }
 
 func TestExportFilters(t *testing.T) {
@@ -223,11 +210,10 @@ func TestExportFilters(t *testing.T) {
 		{[]string{"--source", "shortcut", "--outcome", "applied", "--since", "1h"}, 1},
 	} {
 		f, err := parseExportFilter(tc.args, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := bytes.Count(filterDiagnostics(data, f), []byte("\n")); got != tc.want {
-			t.Errorf("%v kept %d lines, want %d", tc.args, got, tc.want)
+		require.NoError(t, err)
+		{
+			got := bytes.Count(filterDiagnostics(data, f), []byte("\n"))
+			assert.Equalf(t, tc.want, got, "%v kept %d lines, want %d", tc.args, got, tc.want)
 		}
 	}
 	for _, bad := range []struct {
@@ -242,29 +228,26 @@ func TestExportFilters(t *testing.T) {
 		{[]string{"--bogus="}, `unknown diagnostics export option "--bogus"`},
 		{[]string{"--source", "menu", "--bogus"}, `unknown diagnostics export option "--bogus"`},
 	} {
-		if _, err := parseExportFilter(bad.args, now); err == nil || !strings.Contains(err.Error(), bad.want) {
-			t.Errorf("%v: err = %v, want %q", bad.args, err, bad.want)
+		{
+			_, err := parseExportFilter(bad.args, now)
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), bad.want), "%v: err = %v, want %q", bad.args, err, bad.want)
 		}
 	}
-	if _, _, _, err := parseCommand([]string{"diagnostics", "export", "--source", "menu"}); err != nil {
-		t.Fatal(err)
+	{
+		_, _, _, err := parseCommand([]string{"diagnostics", "export", "--source", "menu"})
+		require.NoError(t, err)
 	}
-	if _, _, _, err := parseCommand([]string{"diagnostics", "export", "--nope"}); err == nil {
-		t.Fatal("bad option accepted")
+	{
+		_, _, _, err := parseCommand([]string{"diagnostics", "export", "--nope"})
+		require.Error(t, err, "bad option accepted")
 	}
 }
 
 func TestRecordCapEnv(t *testing.T) {
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "3")
-	if diagnosticRecordCap() != 3 {
-		t.Fatal("limit ignored")
-	}
+	require.True(t, (diagnosticRecordCap()) == (3), "limit ignored")
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "100000")
-	if diagnosticRecordCap() != diagnosticRecordLimit {
-		t.Fatal("limit may not exceed the built-in bound")
-	}
+	require.True(t, (diagnosticRecordCap()) == (diagnosticRecordLimit), "limit may not exceed the built-in bound")
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "x")
-	if diagnosticRecordCap() != diagnosticRecordLimit {
-		t.Fatal("invalid limit not ignored")
-	}
+	require.True(t, (diagnosticRecordCap()) == (diagnosticRecordLimit), "invalid limit not ignored")
 }

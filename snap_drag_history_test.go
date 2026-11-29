@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
@@ -15,48 +17,45 @@ func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
 	h := snapDragHistoryEnv{c: c}
 
 	rect, size, ok := h.LastAction(7)
-	if !ok || !size || rect != (Rect{5, 6, 7, 8}) {
-		t.Fatalf("LastAction = %+v size %v ok %v; want the larger frame, size category", rect, size, ok)
-	}
-	if _, _, ok := h.LastAction(8); ok {
-		t.Fatal("an untracked id must have no last action")
+	require.Falsef(t, !ok || !size || rect != (Rect{5, 6, 7, 8}), "LastAction = %+v size %v ok %v; want the larger frame, size category", rect, size, ok)
+	{
+		_, _, ok := h.LastAction(8)
+		require.False(t, ok, "an untracked id must have no last action")
 	}
 
 	h.ForgetLastAction(7)
-	if _, _, ok := h.LastAction(7); ok {
-		t.Fatal("ForgetLastAction must clear the last action")
+	{
+		_, _, ok := h.LastAction(7)
+		require.False(t, ok, "ForgetLastAction must clear the last action")
 	}
-	if s.states[0].lastFrame != (Rect{}) {
-		t.Fatal("ForgetLastAction must clear the last frame")
-	}
-	if r, ok := h.RestoreRect(7); !ok || r != (Rect{9, 9, 9, 9}) {
-		t.Fatalf("RestoreRect after forget = %+v %v; the saved frame must survive", r, ok)
+	require.Equal(t, Rect{}, s.states[0].lastFrame, "ForgetLastAction must clear the last frame")
+	{
+		r, ok := h.RestoreRect(7)
+		require.Falsef(t, !ok || r != (Rect{9, 9, 9, 9}), "RestoreRect after forget = %+v %v; the saved frame must survive", r, ok)
 	}
 
 	h.ClearRestoreRect(7)
-	if _, ok := h.RestoreRect(7); ok {
-		t.Fatal("ClearRestoreRect must leave no saved frame")
+	{
+		_, ok := h.RestoreRect(7)
+		require.False(t, ok, "ClearRestoreRect must leave no saved frame")
 	}
 	h.SetRestoreRect(7, Rect{1, 1, 2, 2})
-	if r, ok := h.RestoreRect(7); !ok || r != (Rect{1, 1, 2, 2}) {
-		t.Fatalf("SetRestoreRect on a tracked window = %+v %v", r, ok)
+	{
+		r, ok := h.RestoreRect(7)
+		require.Falsef(t, !ok || r != (Rect{1, 1, 2, 2}), "SetRestoreRect on a tracked window = %+v %v", r, ok)
 	}
 	if len(s.states) != 1 {
-		t.Fatalf("a tracked window must not gain a state, have %d", len(s.states))
+		require.FailNowf(t, "test failure", "a tracked window must not gain a state, have %d", len(s.states))
 	}
 }
 
 func TestSnapHistorySizeCategoryList(t *testing.T) {
 	size := []string{"almost-maximize", "maximize-height", "larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"}
 	for _, name := range size {
-		if !snapSizeAction(name) {
-			t.Fatalf("%s must be a size action", name)
-		}
+		require.Truef(t, snapSizeAction(name), "%s must be a size action", name)
 	}
 	for _, name := range []string{"left-half", "maximize", "first-third", "center", "move-left", "tile-rows", "restore", "left-todo"} {
-		if snapSizeAction(name) {
-			t.Fatalf("%s must not be a size action", name)
-		}
+		require.Falsef(t, snapSizeAction(name), "%s must not be a size action", name)
 	}
 }
 
@@ -71,29 +70,24 @@ func TestSnapHistoryAddsUntrackedWindowWithItsOwnHandle(t *testing.T) {
 
 	h.SetRestoreRect(42, Rect{10, 20, 30, 40})
 	if len(s.states) != 1 {
-		t.Fatalf("an untracked dragged window needs one state, have %d", len(s.states))
+		require.FailNowf(t, "test failure", "an untracked dragged window needs one state, have %d", len(s.states))
 	}
 	state := s.states[0]
-	if state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "" {
-		t.Fatalf("state = %+v, want the restore frame and no last action", state)
-	}
-	if state.window == dragged.w {
-		t.Fatal("the session must hold its own handle, not the controller's")
-	}
+	require.Falsef(t, state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "", "state = %+v, want the restore frame and no last action", state)
+	require.True(t, (state.window) != (dragged.w), "the session must hold its own handle, not the controller's")
 	if tap.retains != 1 {
-		t.Fatalf("retains = %d, want 1", tap.retains)
+		require.FailNowf(t, "test failure", "retains = %d, want 1", tap.retains)
 	}
-	if _, _, ok := h.LastAction(42); ok {
-		t.Fatal("the new state has no last action")
+	{
+		_, _, ok := h.LastAction(42)
+		require.False(t, ok, "the new state has no last action")
 	}
 
 	// Another window that is not the dragged one gets nothing.
 	h.SetRestoreRect(43, Rect{1, 1, 1, 1})
-	if len(s.states) != 1 {
-		t.Fatal("a window that is not being dragged must not gain a state")
-	}
+	require.Len(t, s.states, 1, "a window that is not being dragged must not gain a state")
 	s.Close()
 	if st.closed != 1 {
-		t.Fatalf("closed = %d; the session's handle closes once, the controller's is not closed here", st.closed)
+		require.FailNowf(t, "test failure", "closed = %d; the session's handle closes once, the controller's is not closed here", st.closed)
 	}
 }

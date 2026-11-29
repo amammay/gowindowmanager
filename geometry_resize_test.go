@@ -3,6 +3,9 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMinimumWindowFraction(t *testing.T) {
@@ -17,8 +20,9 @@ func TestMinimumWindowFraction(t *testing.T) {
 		{math.Inf(1), 0.25},
 		{math.Inf(-1), 0.25},
 	} {
-		if got := minimumWindowFraction(tc.in); got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)) {
-			t.Errorf("minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
+		{
+			got := minimumWindowFraction(tc.in)
+			assert.Falsef(t, got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)), "minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
 		}
 	}
 }
@@ -44,8 +48,9 @@ func TestResizePlacementWithMinimums(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := resizePlacementWithMinimums(tc.window, bounds, tc.action, 30, 30, tc.minW, tc.minH); got != tc.want {
-				t.Errorf("got %+v; want %+v", got, tc.want)
+			{
+				got := resizePlacementWithMinimums(tc.window, bounds, tc.action, 30, 30, tc.minW, tc.minH)
+				assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -68,22 +73,25 @@ func TestHalfDoublePlacementWithMinimums(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := halfDoublePlacementWithMinimums(window, bounds, tc.action, tc.minW, tc.minH); got != tc.want {
-				t.Errorf("got %+v; want %+v", got, tc.want)
+			{
+				got := halfDoublePlacementWithMinimums(window, bounds, tc.action, tc.minW, tc.minH)
+				assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
 			}
 		})
 	}
 	for _, action := range []string{"halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
 		for _, w := range []Rect{{200, 200, 600, 300}, {300, 350, 100, 100}} {
-			if got, want := halfDoublePlacementWithMinimums(w, bounds, action, .25, .25), halfDoublePlacement(w, bounds, action); got != want {
-				t.Errorf("%s %+v with default minimums = %+v; want %+v", action, w, got, want)
+			{
+				got, want := halfDoublePlacementWithMinimums(w, bounds, action, .25, .25), halfDoublePlacement(w, bounds, action)
+				assert.Equalf(t, want, got, "%s %+v with default minimums = %+v; want %+v", action, w, got, want)
 			}
 		}
 	}
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
 		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}} {
-			if got, want := resizePlacementWithMinimums(w, bounds, action, 30, 30, .25, .25), resizePlacement(w, bounds, action); got != want {
-				t.Errorf("%s %+v with default minimums = %+v; want %+v", action, w, got, want)
+			{
+				got, want := resizePlacementWithMinimums(w, bounds, action, 30, 30, .25, .25), resizePlacement(w, bounds, action)
+				assert.Equalf(t, want, got, "%s %+v with default minimums = %+v; want %+v", action, w, got, want)
 			}
 		}
 	}
@@ -115,12 +123,8 @@ func TestResizeStepActions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Placement(tt.window, ds, 0, tt.action)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Fatalf("got %+v want %+v", got, tt.want)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tt.want, got, "got %+v want %+v", got, tt.want)
 		})
 	}
 }
@@ -139,12 +143,8 @@ func TestHalfDoubleAnchoringAndBounds(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.action, func(t *testing.T) {
 			got, err := Placement(w, ds, 0, tt.action)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Fatalf("got %+v want %+v", got, tt.want)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tt.want, got, "got %+v want %+v", got, tt.want)
 		})
 	}
 	doubleFrame := Rect{450, 350, 350, 250}
@@ -152,30 +152,27 @@ func TestHalfDoubleAnchoringAndBounds(t *testing.T) {
 		action string
 		want   Rect
 	}{{"double-height-up", Rect{450, 200, 350, 500}}, {"double-height-down", Rect{450, 300, 350, 500}}, {"double-width-left", Rect{100, 350, 700, 250}}, {"double-width-right", Rect{200, 350, 700, 250}}} {
-		if got := mustPlacement(t, doubleFrame, ds, tt.action); got != tt.want {
-			t.Errorf("%s got %+v want %+v", tt.action, got, tt.want)
+		{
+			got := mustPlacement(t, doubleFrame, ds, tt.action)
+			assert.Equalf(t, tt.want, got, "%s got %+v want %+v", tt.action, got, tt.want)
 		}
 	}
 	negative := mustPlacement(t, Rect{-900, -100, 100, 100}, []Display{{Visible: Rect{-1000, -200, 800, 600}}}, "double-width-left")
-	if negative != (Rect{-1000, -100, 200, 100}) {
-		t.Fatalf("negative-origin result %+v", negative)
-	}
+	require.Equalf(t, Rect{-1000, -100, 200, 100}, negative, "negative-origin result %+v", negative)
 	clamped := mustPlacement(t, Rect{200, 300, 500, 150}, ds, "double-width-right")
-	if clamped != (Rect{100, 300, 800, 150}) {
-		t.Fatalf("oversized double result %+v", clamped)
-	}
-	if got := mustPlacement(t, Rect{300, 350, 100, 100}, ds, "halve-width-left"); got != (Rect{300, 350, 100, 100}) {
-		t.Fatalf("minimum half result %+v", got)
+	require.Equalf(t, Rect{100, 300, 800, 150}, clamped, "oversized double result %+v", clamped)
+	{
+		got := mustPlacement(t, Rect{300, 350, 100, 100}, ds, "halve-width-left")
+		require.Equalf(t, Rect{300, 350, 100, 100}, got, "minimum half result %+v", got)
 	}
 }
 
 func TestResizeActionsAreListedAndConfigurable(t *testing.T) {
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height", "halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
-		if !IsAction(action) {
-			t.Errorf("not in action catalogue: %s", action)
-		}
-		if _, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}}); err != nil {
-			t.Errorf("not accepted as configured action %s: %v", action, err)
+		assert.Truef(t, IsAction(action), "not in action catalogue: %s", action)
+		{
+			_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: action}})
+			assert.NoErrorf(t, err, "not accepted as configured action %s: %v", action, err)
 		}
 	}
 }
@@ -200,8 +197,9 @@ func TestResizePlacementWithStepsUsesConfiguredSteps(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.action, func(t *testing.T) {
-			if got := resizePlacementWithSteps(window, bounds, tt.action, tt.sizeStep, tt.widthStep); got != tt.want {
-				t.Fatalf("resizePlacementWithSteps(%s, %v, %v) = %+v; want %+v", tt.action, tt.sizeStep, tt.widthStep, got, tt.want)
+			{
+				got := resizePlacementWithSteps(window, bounds, tt.action, tt.sizeStep, tt.widthStep)
+				require.Equalf(t, tt.want, got, "resizePlacementWithSteps(%s, %v, %v) = %+v; want %+v", tt.action, tt.sizeStep, tt.widthStep, got, tt.want)
 			}
 		})
 	}
@@ -212,8 +210,9 @@ func TestResizePlacementDefaultStepsUnchanged(t *testing.T) {
 	windows := []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}}
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
 		for _, w := range windows {
-			if got, want := resizePlacementWithSteps(w, bounds, action, 30, 30), resizePlacement(w, bounds, action); got != want {
-				t.Fatalf("%s on %+v with 30/30 steps = %+v; want default %+v", action, w, got, want)
+			{
+				got, want := resizePlacementWithSteps(w, bounds, action, 30, 30), resizePlacement(w, bounds, action)
+				require.Equalf(t, want, got, "%s on %+v with 30/30 steps = %+v; want default %+v", action, w, got, want)
 			}
 		}
 	}
@@ -249,16 +248,15 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, 0, tc.curtain, tc.shrinkMax)
-			if got != tc.want {
-				t.Fatalf("%s on %+v (curtain=%v, shrinkMax=%v) = %+v; want %+v", tc.action, tc.window, tc.curtain, tc.shrinkMax, got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "%s on %+v (curtain=%v, shrinkMax=%v) = %+v; want %+v", tc.action, tc.window, tc.curtain, tc.shrinkMax, got, tc.want)
 		})
 	}
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
 		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}, {500, 100, 500, 400}} {
 			want := resizePlacement(w, bounds, action)
-			if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, false); got != want {
-				t.Fatalf("%s on %+v with curtain defaults = %+v; want %+v", action, w, got, want)
+			{
+				got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, false)
+				require.Equalf(t, want, got, "%s on %+v with curtain defaults = %+v; want %+v", action, w, got, want)
 			}
 		}
 	}
@@ -298,9 +296,7 @@ func TestResizePlacementWithCurtainGap(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.gap, true, false)
-			if got != tc.want {
-				t.Fatalf("%s on %+v (gap=%v) = %+v; want %+v", tc.action, tc.window, tc.gap, got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "%s on %+v (gap=%v) = %+v; want %+v", tc.action, tc.window, tc.gap, got, tc.want)
 		})
 	}
 }
@@ -319,13 +315,15 @@ func TestResizePlacementWithCurtainNegativeGapIsZero(t *testing.T) {
 		for _, w := range windows {
 			for _, shrinkMax := range []bool{false, true} {
 				zero := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, shrinkMax)
-				if got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, -10, true, shrinkMax); got != zero {
-					t.Fatalf("%s on %+v with gap -10 (shrinkMax=%v) = %+v; want gap 0 result %+v", action, w, shrinkMax, got, zero)
+				{
+					got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, -10, true, shrinkMax)
+					require.Equalf(t, zero, got, "%s on %+v with gap -10 (shrinkMax=%v) = %+v; want gap 0 result %+v", action, w, shrinkMax, got, zero)
 				}
 			}
 		}
 	}
-	if got := resizePlacementWithCurtain(Rect{5, 100, 990, 400}, bounds, "larger-width", 30, 30, .25, .25, -10, true, false); got != (Rect{0, 100, 1000, 400}) {
-		t.Fatalf("larger-width both edges with gap -10 = %+v; want {0 100 1000 400}", got)
+	{
+		got := resizePlacementWithCurtain(Rect{5, 100, 990, 400}, bounds, "larger-width", 30, 30, .25, .25, -10, true, false)
+		require.Equalf(t, Rect{0, 100, 1000, 400}, got, "larger-width both edges with gap -10 = %+v; want {0 100 1000 400}", got)
 	}
 }

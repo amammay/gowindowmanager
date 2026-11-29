@@ -6,6 +6,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // fakeDisplayClock is the injected clock. Tests advance it themselves.
@@ -77,7 +80,7 @@ func (d *todoDisplayTestRig) stepUntilChanging(t *testing.T) {
 		}
 		d.step(1)
 	}
-	t.Fatal("no notification was sampled")
+	require.FailNow(t, "no notification was sampled")
 }
 
 // reflows returns the Todo reflows run so far. Each reflow lists the Todo
@@ -88,7 +91,7 @@ func TestTodoDisplayReflowNoChangeNoReflow(t *testing.T) {
 	d := newTodoDisplayTestRig(todoTestSettings())
 	d.step(100)
 	if d.reflows() != 0 {
-		t.Fatalf("reflowed %d times without a layout change", d.reflows())
+		require.FailNowf(t, "test failure", "reflowed %d times without a layout change", d.reflows())
 	}
 }
 
@@ -99,28 +102,26 @@ func TestTodoDisplayReflowSingleChangeReflowsOnceAfterSettle(t *testing.T) {
 	changedAt := d.reflow.lastChange
 
 	d.step(8) // 800 ms after the notification
-	if d.reflows() != 0 {
-		t.Fatalf("reflowed before the settle delay")
-	}
+	require.Truef(t, (d.reflows()) == (0), "reflowed before the settle delay")
 	d.step(2) // 1000 ms after the notification
-	if got := d.clock.t.Sub(changedAt); got != todoDisplaySettleDelay {
-		t.Fatalf("test stepping is off: %v after the notification", got)
+	{
+		got := d.clock.t.Sub(changedAt)
+		require.Equalf(t, time.Duration(todoDisplaySettleDelay), got, "test stepping is off: %v after the notification", got)
 	}
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after the settle delay; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after the settle delay; want 1", d.reflows())
 	}
 	d.step(50)
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after more quiet time; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after more quiet time; want 1", d.reflows())
 	}
-	if brings := d.rig.todo.brings; brings != 0 {
-		t.Errorf("reflow brought the Todo window to front %d times; want 0 (bringToFront=false)", brings)
+	{
+		brings := d.rig.todo.brings
+		assert.Equalf(t, 0, brings, "reflow brought the Todo window to front %d times; want 0 (bringToFront=false)", brings)
 	}
-	if len(d.rig.todo.state.applied) == 0 {
-		t.Error("reflow did not place the Todo window")
-	}
+	assert.True(t, (len(d.rig.todo.state.applied)) != (0), "reflow did not place the Todo window")
 	if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
-		t.Errorf("lastLayout = %v; want the new layout", d.reflow.lastLayout)
+		assert.Failf(t, "test failure", "lastLayout = %v; want the new layout", d.reflow.lastLayout)
 	}
 }
 
@@ -135,28 +136,25 @@ func TestTodoDisplayReflowBurstReflowsOnceAfterLastChange(t *testing.T) {
 			d.src.layout = todoLayoutC
 		}
 		d.step(3)
-		if d.reflows() != 0 {
-			t.Fatalf("reflowed during a burst after %d changes", i+1)
-		}
+		require.Truef(t, (d.reflows()) == (0), "reflowed during a burst after %d changes", i+1)
 	}
 	// Back to the original layout: still a change, seen by a sample.
 	d.src.layout = todoOneDisplay
 	d.step(3)
 	lastChange := d.reflow.lastChange
 	d.step(8)
-	if d.reflows() != 0 {
-		t.Fatalf("reflowed before the settle delay after the burst")
-	}
+	require.Truef(t, (d.reflows()) == (0), "reflowed before the settle delay after the burst")
 	d.step(2)
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after the burst settled; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after the burst settled; want 1", d.reflows())
 	}
-	if got := d.clock.t.Sub(lastChange); got != todoDisplaySettleDelay {
-		t.Fatalf("settled %v after the last notification; want %v", got, todoDisplaySettleDelay)
+	{
+		got := d.clock.t.Sub(lastChange)
+		require.Equalf(t, time.Duration(todoDisplaySettleDelay), got, "settled %v after the last notification; want %v", got, todoDisplaySettleDelay)
 	}
 	d.step(50)
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after more quiet time; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after more quiet time; want 1", d.reflows())
 	}
 }
 
@@ -173,18 +171,12 @@ func TestTodoDisplayReflowRevertBeforeSettleStillReflows(t *testing.T) {
 			break
 		}
 	}
-	if d.reflow.lastChange == first {
-		t.Fatal("the reverting change was not sampled")
-	}
-	if !d.reflow.layoutChanged {
-		t.Fatal("layoutChanged is clear after a change that was seen")
-	}
-	if !slices.Equal(d.reflow.lastSample, d.reflow.lastLayout) {
-		t.Fatal("test expects the latest sample to match the original layout")
-	}
+	require.True(t, (d.reflow.lastChange) != (first), "the reverting change was not sampled")
+	require.True(t, d.reflow.layoutChanged, "layoutChanged is clear after a change that was seen")
+	require.True(t, slices.Equal(d.reflow.lastSample, d.reflow.lastLayout), "test expects the latest sample to match the original layout")
 	d.step(10)
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after a change that reverted; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after a change that reverted; want 1", d.reflows())
 	}
 }
 
@@ -208,25 +200,26 @@ func TestTodoDisplayReflowTodoInactiveReadsNoDisplay(t *testing.T) {
 			before := d.src.calls
 			d.src.layout = todoLayoutB
 			d.step(100)
-			if got := d.src.calls - before; got != 0 {
-				t.Fatalf("displays() called %d times in 10 s with Todo inactive; want 0", got)
+			{
+				got := d.src.calls - before
+				require.Equalf(t, 0, got, "displays() called %d times in 10 s with Todo inactive; want 0", got)
 			}
 			if d.reflows() != 0 {
-				t.Fatalf("reflowed %d times with Todo inactive", d.reflows())
+				require.FailNowf(t, "test failure", "reflowed %d times with Todo inactive", d.reflows())
 			}
 			set(d.rig.s, true)
 			d.step(50)
 			if d.reflows() != 0 {
-				t.Fatalf("turning Todo back on reflowed %d times for a change made while it was off", d.reflows())
+				require.FailNowf(t, "test failure", "turning Todo back on reflowed %d times for a change made while it was off", d.reflows())
 			}
 			if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
-				t.Fatalf("lastLayout = %v; want the layout in effect when Todo came on", d.reflow.lastLayout)
+				require.FailNowf(t, "test failure", "lastLayout = %v; want the layout in effect when Todo came on", d.reflow.lastLayout)
 			}
 			d.src.layout = todoLayoutC
 			d.stepUntilChanging(t)
 			d.step(15)
 			if d.reflows() != 1 {
-				t.Fatalf("reflows = %d after a change with Todo on; want 1", d.reflows())
+				require.FailNowf(t, "test failure", "reflows = %d after a change with Todo on; want 1", d.reflows())
 			}
 		})
 	}
@@ -242,7 +235,7 @@ func TestTodoDisplayReflowTurningTodoOffDropsAPendingChange(t *testing.T) {
 	d.rig.s.todoModeOn = true
 	d.step(50)
 	if d.reflows() != 0 {
-		t.Fatalf("reflowed %d times for a change Todo was off for at its settle", d.reflows())
+		require.FailNowf(t, "test failure", "reflowed %d times for a change Todo was off for at its settle", d.reflows())
 	}
 }
 
@@ -251,14 +244,14 @@ func TestTodoDisplayReflowTurningTodoOnDoesNotReflowFromStaleLayout(t *testing.T
 	settings.TodoMode = false
 	d := newTodoDisplayTestRig(settings)
 	if d.src.calls != 0 {
-		t.Fatalf("construction with Todo mode off read the displays %d times", d.src.calls)
+		require.FailNowf(t, "test failure", "construction with Todo mode off read the displays %d times", d.src.calls)
 	}
 	d.src.layout = todoLayoutB
 	d.step(50)
 	d.rig.s.todoModeOn = true
 	d.step(50)
 	if d.reflows() != 0 {
-		t.Fatalf("turning Todo mode on reflowed %d times from a stale layout", d.reflows())
+		require.FailNowf(t, "test failure", "turning Todo mode on reflowed %d times from a stale layout", d.reflows())
 	}
 }
 
@@ -272,17 +265,17 @@ func TestTodoDisplayReflowDisplaysErrorNoReflowLogsOncePerMessage(t *testing.T) 
 	d.src.err = errors.New("no screens")
 	d.step(50)
 	if d.reflows() != 0 {
-		t.Fatalf("reflowed %d times while displays failed", d.reflows())
+		require.FailNowf(t, "test failure", "reflowed %d times while displays failed", d.reflows())
 	}
 	if len(d.logs) != 2 {
-		t.Fatalf("logged %d times for two distinct messages; want 2: %v", len(d.logs), d.logs)
+		require.FailNowf(t, "test failure", "logged %d times for two distinct messages; want 2: %v", len(d.logs), d.logs)
 	}
 	// Recovery sees the new layout as a change against the layout last recorded.
 	d.src.err = nil
 	d.stepUntilChanging(t)
 	d.step(15)
 	if d.reflows() != 1 {
-		t.Fatalf("reflows = %d after recovery; want 1", d.reflows())
+		require.FailNowf(t, "test failure", "reflows = %d after recovery; want 1", d.reflows())
 	}
 }
 
@@ -300,7 +293,7 @@ func TestTodoDisplayReflowPrimesAfterConstructionError(t *testing.T) {
 		r.Poll()
 	}
 	if rig.native.listCalls != 0 {
-		t.Fatalf("reflowed %d times on the first successful read", rig.native.listCalls)
+		require.FailNowf(t, "test failure", "reflowed %d times on the first successful read", rig.native.listCalls)
 	}
 }
 
@@ -312,8 +305,9 @@ func TestTodoDisplayReflowSampleIntervalRespected(t *testing.T) {
 		d.clock.t = d.clock.t.Add(10 * time.Millisecond)
 		d.reflow.Poll()
 	}
-	if got := d.src.calls - before; got != 4 {
-		t.Fatalf("displays() called %d times in 1 s of polls; want 4 at a 250 ms interval", got)
+	{
+		got := d.src.calls - before
+		require.Equalf(t, 4, got, "displays() called %d times in 1 s of polls; want 4 at a 250 ms interval", got)
 	}
 }
 

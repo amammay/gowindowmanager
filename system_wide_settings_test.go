@@ -6,17 +6,17 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSystemWideMouseDownDefaults(t *testing.T) {
 	s := DefaultSettings()
 	if s.SystemWideMouseDown != nil {
-		t.Fatalf("default systemWideMouseDown = %v; want not set", *s.SystemWideMouseDown)
+		require.FailNowf(t, "test failure", "default systemWideMouseDown = %v; want not set", *s.SystemWideMouseDown)
 	}
 	want := []string{"com.microsoft.teams2", "org.languagetool.desktop"}
-	if !reflect.DeepEqual(s.SystemWideMouseDownApps, want) {
-		t.Fatalf("default apps = %v; want %v", s.SystemWideMouseDownApps, want)
-	}
+	require.Equalf(t, want, s.SystemWideMouseDownApps, "default apps = %v; want %v", s.SystemWideMouseDownApps, want)
 }
 
 func TestSystemWideMouseDownDecode(t *testing.T) {
@@ -33,34 +33,27 @@ func TestSystemWideMouseDownDecode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := DecodeSettings(strings.NewReader(tt.json))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (got.SystemWideMouseDown != nil) != tt.wantSet {
-				t.Fatalf("set = %v; want %v", got.SystemWideMouseDown != nil, tt.wantSet)
-			}
+			require.NoError(t, err)
+			require.Equalf(t, tt.wantSet, got.SystemWideMouseDown != nil, "set = %v; want %v", got.SystemWideMouseDown != nil, tt.wantSet)
 			if tt.wantSet && *got.SystemWideMouseDown != tt.want {
-				t.Fatalf("value = %v; want %v", *got.SystemWideMouseDown, tt.want)
+				require.FailNowf(t, "test failure", "value = %v; want %v", *got.SystemWideMouseDown, tt.want)
 			}
 		})
 	}
 	// Explicit null and non-boolean values are refused, as the other booleans are.
 	for _, input := range []string{`{"version":1,"systemWideMouseDown":null}`, `{"version":1,"systemWideMouseDown":"yes"}`, `{"version":1,"systemWideMouseDown":1}`} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "systemWideMouseDown") {
-			t.Fatalf("%s: err = %v; want a systemWideMouseDown error", input, err)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "systemWideMouseDown"), "%s: err = %v; want a systemWideMouseDown error", input, err)
 		}
 	}
 }
 
 func TestSystemWideMouseDownAppsDecodeValidation(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"systemWideMouseDownApps":["com.example.a"]}`))
-	if err != nil || !reflect.DeepEqual(got.SystemWideMouseDownApps, []string{"com.example.a"}) {
-		t.Fatalf("apps = %v, err %v", got.SystemWideMouseDownApps, err)
-	}
+	require.Falsef(t, err != nil || !reflect.DeepEqual(got.SystemWideMouseDownApps, []string{"com.example.a"}), "apps = %v, err %v", got.SystemWideMouseDownApps, err)
 	empty, err := DecodeSettings(strings.NewReader(`{"version":1,"systemWideMouseDownApps":[]}`))
-	if err != nil || len(empty.SystemWideMouseDownApps) != 0 {
-		t.Fatalf("empty list = %v, err %v; want an empty list", empty.SystemWideMouseDownApps, err)
-	}
+	require.Falsef(t, err != nil || len(empty.SystemWideMouseDownApps) != 0, "empty list = %v, err %v; want an empty list", empty.SystemWideMouseDownApps, err)
 	for _, input := range []string{
 		`{"version":1,"systemWideMouseDownApps":null}`,
 		`{"version":1,"systemWideMouseDownApps":"com.example.a"}`,
@@ -68,8 +61,9 @@ func TestSystemWideMouseDownAppsDecodeValidation(t *testing.T) {
 		`{"version":1,"systemWideMouseDownApps":[" com.example.a"]}`,
 		`{"version":1,"systemWideMouseDownApps":["com.example.a","com.example.a"]}`,
 	} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "systemWideMouseDownApps") {
-			t.Fatalf("%s: err = %v; want a systemWideMouseDownApps error", input, err)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "systemWideMouseDownApps"), "%s: err = %v; want a systemWideMouseDownApps error", input, err)
 		}
 	}
 }
@@ -85,26 +79,16 @@ func TestSystemWideMouseDownEncodeRoundTrip(t *testing.T) {
 			s.SystemWideMouseDown = tc.value
 			s.SystemWideMouseDownApps = []string{"com.example.b", "com.example.a"}
 			data, err := EncodeSettings(s)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			var keys map[string]json.RawMessage
 			noErr(t, json.Unmarshal(data, &keys))
 			_, present := keys["systemWideMouseDown"]
-			if present != (tc.value != nil) {
-				t.Fatalf("key present = %v; want %v in %s", present, tc.value != nil, data)
-			}
+			require.Equalf(t, tc.value != nil, present, "key present = %v; want %v in %s", present, tc.value != nil, data)
 			got, err := DecodeSettings(bytes.NewReader(data))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value) {
-				t.Fatalf("decoded %v; want %v", got.SystemWideMouseDown, tc.value)
-			}
+			require.NoError(t, err)
+			require.Falsef(t, (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value), "decoded %v; want %v", got.SystemWideMouseDown, tc.value)
 			// The list keeps the order it was given, as the versioned document does.
-			if !reflect.DeepEqual(got.SystemWideMouseDownApps, []string{"com.example.b", "com.example.a"}) {
-				t.Fatalf("apps = %v", got.SystemWideMouseDownApps)
-			}
+			require.Equalf(t, []string{"com.example.b", "com.example.a"}, got.SystemWideMouseDownApps, "apps = %v", got.SystemWideMouseDownApps)
 		})
 	}
 }
@@ -120,19 +104,11 @@ func TestSystemWideMouseDownRectangleRoundTrip(t *testing.T) {
 			s := DefaultSettings()
 			s.SystemWideMouseDown = tc.value
 			data, _, err := ExportRectangleConfig(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(data), `"systemWideMouseDown": {`+"\n"+`      "int": `+tc.int+"\n") {
-				t.Fatalf("export lacks int %s: %s", tc.int, data)
-			}
+			require.NoError(t, err)
+			require.Containsf(t, string(data), `"systemWideMouseDown": {`+"\n"+`      "int": `+tc.int+"\n", "export lacks int %s: %s", tc.int, data)
 			got, _, err := ImportRectangleConfig(bytes.NewReader(data))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value) {
-				t.Fatalf("imported %v; want %v", got.SystemWideMouseDown, tc.value)
-			}
+			require.NoError(t, err)
+			require.Falsef(t, (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value), "imported %v; want %v", got.SystemWideMouseDown, tc.value)
 		})
 	}
 }
@@ -142,15 +118,11 @@ func TestSystemWideMouseDownRectangleRoundTrip(t *testing.T) {
 func TestRectangleImportZeroIsNotSet(t *testing.T) {
 	doc := `{"bundleId":"com.knollsoft.Rectangle","version":"0","defaults":{"systemWideMouseDown":{"int":0}},"shortcuts":{}}`
 	got, notes, err := ImportRectangleConfig(strings.NewReader(doc))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got.SystemWideMouseDown != nil {
-		t.Fatalf("int 0 imported as %v; want not set", *got.SystemWideMouseDown)
+		require.FailNowf(t, "test failure", "int 0 imported as %v; want not set", *got.SystemWideMouseDown)
 	}
 	for _, n := range notes {
-		if n.Key == "defaults.systemWideMouseDown" && n.Kind == importNoteSkipped {
-			t.Fatalf("notSet was skipped: %+v", n)
-		}
+		require.Falsef(t, n.Key == "defaults.systemWideMouseDown" && n.Kind == importNoteSkipped, "notSet was skipped: %+v", n)
 	}
 }

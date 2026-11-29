@@ -3,6 +3,9 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // fakeStage stands in for stageSource. The default is Stage Manager off, which
@@ -68,8 +71,9 @@ func TestStageStripSideFollowsDockAndLocale(t *testing.T) {
 		{"right dock wins over right to left", 2, true, stageStripLeft},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := stageStripSideFor(tc.orientation, tc.rtl); got != tc.want {
-				t.Fatalf("side = %v; want %v", got, tc.want)
+			{
+				got := stageStripSideFor(tc.orientation, tc.rtl)
+				require.Equalf(t, tc.want, got, "side = %v; want %v", got, tc.want)
 			}
 		})
 	}
@@ -90,8 +94,9 @@ func TestStageReservedVisibleByFractionAndPoints(t *testing.T) {
 		{"one point is points, not a fraction", 1, stageStripLeft, Rect{1, 25, 999, 775}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := stageReservedVisible(v, tc.size, tc.side); got != tc.want {
-				t.Fatalf("Visible = %+v; want %+v", got, tc.want)
+			{
+				got := stageReservedVisible(v, tc.size, tc.side)
+				require.Equalf(t, tc.want, got, "Visible = %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -103,29 +108,35 @@ func TestStageStripVisibilityNeedsTwoWindowsOnTheDisplay(t *testing.T) {
 		{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}},
 	}
 	two := stripAt(0)
-	if got := stageStripVisibility(two, displays, stageStripLeft); !got[0] || got[1] {
-		t.Fatalf("two windows at the left of display 0: visible %v; want [true false]", got)
+	{
+		got := stageStripVisibility(two, displays, stageStripLeft)
+		require.Falsef(t, !got[0] || got[1], "two windows at the left of display 0: visible %v; want [true false]", got)
 	}
-	if got := stageStripVisibility(two[:1], displays, stageStripLeft); got[0] || got[1] {
-		t.Fatalf("a single window (the one dragged) shows a strip: %v", got)
+	{
+		got := stageStripVisibility(two[:1], displays, stageStripLeft)
+		require.Falsef(t, got[0] || got[1], "a single window (the one dragged) shows a strip: %v", got)
 	}
 	right := []Rect{{X: 1850, Y: 100, Width: 150, Height: 300}, {X: 1850, Y: 420, Width: 150, Height: 300}}
-	if got := stageStripVisibility(right, displays, stageStripRight); got[0] || !got[1] {
-		t.Fatalf("two windows at the right of display 1: visible %v; want [false true]", got)
+	{
+		got := stageStripVisibility(right, displays, stageStripRight)
+		require.Falsef(t, got[0] || !got[1], "two windows at the right of display 1: visible %v; want [false true]", got)
 	}
 	outside := []Rect{{X: 10, Y: 900, Width: 150, Height: 300}, {X: 10, Y: 950, Width: 150, Height: 300}}
-	if got := stageStripVisibility(outside, displays, stageStripLeft); got[0] || got[1] {
-		t.Fatalf("windows below every display counted: %v", got)
+	{
+		got := stageStripVisibility(outside, displays, stageStripLeft)
+		require.Falsef(t, got[0] || got[1], "windows below every display counted: %v", got)
 	}
 }
 
 func TestStageGroupContainingWindow(t *testing.T) {
 	groups := [][]uint32{{11, 12}, {21}}
-	if g, ok := stageGroupContaining(groups, 12); !ok || len(g) != 2 || g[0] != 11 {
-		t.Fatalf("group of 12 = %v %v; want [11 12]", g, ok)
+	{
+		g, ok := stageGroupContaining(groups, 12)
+		require.Falsef(t, !ok || len(g) != 2 || g[0] != 11, "group of 12 = %v %v; want [11 12]", g, ok)
 	}
-	if _, ok := stageGroupContaining(groups, 99); ok {
-		t.Fatal("a window in no group reported one")
+	{
+		_, ok := stageGroupContaining(groups, 99)
+		require.False(t, ok, "a window in no group reported one")
 	}
 }
 
@@ -145,7 +156,7 @@ func TestStageReservationIsInertWhenStageManagerIsOff(t *testing.T) {
 			withStage(t, tc.state, tc.strip)
 			got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}})
 			if got[0].Visible != displays[0].Visible {
-				t.Fatalf("Visible = %+v; want unchanged %+v", got[0].Visible, displays[0].Visible)
+				require.FailNowf(t, "test failure", "Visible = %+v; want unchanged %+v", got[0].Visible, displays[0].Visible)
 			}
 		})
 	}
@@ -156,7 +167,7 @@ func TestDefaultSettingsLeaveNothingReservedWhenStageManagerIsOff(t *testing.T) 
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGapsFromSettings(DefaultSettings()))
 	if got[0].Visible != displays[0].Visible {
-		t.Fatalf("default settings with Stage Manager off changed Visible to %+v", got[0].Visible)
+		require.FailNowf(t, "test failure", "default settings with Stage Manager off changed Visible to %+v", got[0].Visible)
 	}
 }
 
@@ -165,10 +176,10 @@ func TestStageReservationNarrowsTheVisibleFrameOfItsDisplay(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}})
 	if want := (Rect{190, 25, 810, 775}); got[0].Visible != want {
-		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	if got[0].Frame != displays[0].Frame {
-		t.Fatalf("Frame changed to %+v", got[0].Frame)
+		require.FailNowf(t, "test failure", "Frame changed to %+v", got[0].Frame)
 	}
 }
 
@@ -180,10 +191,10 @@ func TestStageReservationOnlyOnDisplaysWhoseStripIsVisible(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 0.5}})
 	if got[0].Visible != displays[0].Visible {
-		t.Fatalf("display without a strip changed to %+v", got[0].Visible)
+		require.FailNowf(t, "test failure", "display without a strip changed to %+v", got[0].Visible)
 	}
 	if want := (Rect{1500, 0, 500, 800}); got[1].Visible != want {
-		t.Fatalf("display with a strip Visible = %+v; want %+v", got[1].Visible, want)
+		require.FailNowf(t, "test failure", "display with a strip Visible = %+v; want %+v", got[1].Visible, want)
 	}
 }
 
@@ -198,7 +209,7 @@ func TestStageReservationRunsBeforeTodoAndGaps(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if want := (Rect{100, 10, 450, 790}); got[0].Visible != want {
-		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
+		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -207,41 +218,38 @@ func TestStageReservationSkippedForCenterPlacements(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	base := screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}}
 	if got := applyScreenEdgeGaps(displays, 0, base.forPlacement(true)); got[0].Visible != displays[0].Visible {
-		t.Fatalf("center placement reserved the strip: %+v", got[0].Visible)
+		require.FailNowf(t, "test failure", "center placement reserved the strip: %+v", got[0].Visible)
 	}
-	if got := applyScreenEdgeGaps(displays, 0, base.forPlacement(false)); got[0].Visible == displays[0].Visible {
-		t.Fatal("non-center placement ignored the strip")
+	{
+		got := applyScreenEdgeGaps(displays, 0, base.forPlacement(false))
+		require.NotEqual(t, displays[0].Visible, got[0].Visible, "non-center placement ignored the strip")
 	}
 	accounted := base
 	accounted.Stage.AlwaysAccount = true
 	if got := applyScreenEdgeGaps(displays, 0, accounted.forPlacement(true)); got[0].Visible.X != 190 {
-		t.Fatalf("center placement with alwaysAccountForStage ignored the strip: %+v", got[0].Visible)
+		require.FailNowf(t, "test failure", "center placement with alwaysAccountForStage ignored the strip: %+v", got[0].Visible)
 	}
 }
 
 func TestCenterActionsAreTheCenterKinds(t *testing.T) {
 	for name, want := range map[string]bool{"center": true, "center-prominently": true, "left-half": false, "maximize": false} {
-		if got := isCenterAction(name); got != want {
-			t.Errorf("isCenterAction(%q) = %v; want %v", name, got, want)
+		{
+			got := isCenterAction(name)
+			assert.Equalf(t, want, got, "isCenterAction(%q) = %v; want %v", name, got, want)
 		}
 	}
 }
 
 func TestStageSettingsDefaultsAndDecoding(t *testing.T) {
 	d := DefaultSettings()
-	if d.StageSize != 190 || !d.DragFromStage || d.AlwaysAccountForStage {
-		t.Fatalf("defaults stageSize %v dragFromStage %v alwaysAccountForStage %v; want 190 true false", d.StageSize, d.DragFromStage, d.AlwaysAccountForStage)
-	}
+	require.Falsef(t, d.StageSize != 190 || !d.DragFromStage || d.AlwaysAccountForStage, "defaults stageSize %v dragFromStage %v alwaysAccountForStage %v; want 190 true false", d.StageSize, d.DragFromStage, d.AlwaysAccountForStage)
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"stageSize":0.3,"alwaysAccountForStage":true,"dragFromStage":false}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.StageSize != 0.3 || !s.AlwaysAccountForStage || s.DragFromStage {
-		t.Fatalf("decoded stageSize %v alwaysAccountForStage %v dragFromStage %v", s.StageSize, s.AlwaysAccountForStage, s.DragFromStage)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, s.StageSize != 0.3 || !s.AlwaysAccountForStage || s.DragFromStage, "decoded stageSize %v alwaysAccountForStage %v dragFromStage %v", s.StageSize, s.AlwaysAccountForStage, s.DragFromStage)
 	for _, bad := range []string{`{"version":1,"stageSize":-1}`, `{"version":1,"stageSize":null}`} {
-		if _, err := DecodeSettings(strings.NewReader(bad)); err == nil {
-			t.Errorf("DecodeSettings(%s) succeeded; want rejection", bad)
+		{
+			_, err := DecodeSettings(strings.NewReader(bad))
+			assert.Errorf(t, err, "DecodeSettings(%s) succeeded; want rejection", bad)
 		}
 	}
 }
@@ -270,37 +278,27 @@ func TestDragFromStageUsesTheGroupsFirstWindow(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{20, 10}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
-		if !ok {
-			t.Fatal("no window under the cursor")
-		}
+		require.True(t, ok, "no window under the cursor")
 		assertOwnership(t, got, ok, []cursorWindow{inStrip, first})
-		if got != first.Window {
-			t.Fatal("the window in the strip was returned instead of the group's first")
-		}
+		require.True(t, (got) == (first.Window), "the window in the strip was returned instead of the group's first")
 	})
 	t.Run("dragFromStage off keeps the window under the pointer", func(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{20, 10}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{}, cursorAt, 0)
-		if !ok || got != inStrip.Window {
-			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
-		}
+		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
 	})
 	t.Run("a window that is first in its group keeps the normal lookup", func(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{10, 20}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
-		if !ok || got != inStrip.Window {
-			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
-		}
+		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
 	})
 	t.Run("a window in no group keeps the normal lookup", func(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{30, 40}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
-		if !ok || got != inStrip.Window {
-			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
-		}
+		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
 	})
 }
 
@@ -310,27 +308,17 @@ func TestCanSnapRefusesStageStripWindows(t *testing.T) {
 	stage := func(id uint32) bool { return id == inStrip }
 	m := &snapDragMachine{stageStrip: stage}
 	m.windowId = &inStrip
-	if m.canSnap(snapDragEvent{}) {
-		t.Fatal("a window in a Stage Manager strip group can snap")
-	}
+	require.False(t, m.canSnap(snapDragEvent{}), "a window in a Stage Manager strip group can snap")
 	m.windowId = &other
-	if !m.canSnap(snapDragEvent{}) {
-		t.Fatal("a window outside the strip cannot snap")
-	}
+	require.True(t, m.canSnap(snapDragEvent{}), "a window outside the strip cannot snap")
 	m.windowId = nil
-	if !m.canSnap(snapDragEvent{}) {
-		t.Fatal("a drag without a window identifier cannot snap")
-	}
+	require.True(t, m.canSnap(snapDragEvent{}), "a drag without a window identifier cannot snap")
 }
 
 func TestStageStripContainsReadsTheGroupsOnlyWhenEnabled(t *testing.T) {
 	fake := withStage(t, stageState{}, nil)
 	fake.groups = [][]uint32{{7, 8}}
-	if stageStripContains(7) {
-		t.Fatal("Stage Manager off reported a strip group")
-	}
+	require.False(t, stageStripContains(7), "Stage Manager off reported a strip group")
 	fake.state = stageOn
-	if !stageStripContains(7) || stageStripContains(9) {
-		t.Fatal("Stage Manager on did not find the group of 7 alone")
-	}
+	require.False(t, !stageStripContains(7) || stageStripContains(9), "Stage Manager on did not find the group of 7 alone")
 }

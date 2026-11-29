@@ -6,6 +6,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // richRoundTripSettings loads the rich fixture and sets the fields it does not
@@ -13,14 +16,10 @@ import (
 func richRoundTripSettings(t *testing.T) SettingsSnapshot {
 	t.Helper()
 	f, err := os.Open(rectangleRichSettingsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer f.Close()
 	s, err := DecodeSettings(f)
-	if err != nil {
-		t.Fatalf("decode %s: %v", rectangleRichSettingsPath, err)
-	}
+	require.NoErrorf(t, err, "decode %s: %v", rectangleRichSettingsPath, err)
 	s.AllowAnyShortcut = true
 	s.DoubleClickTitleBar = "maximize"
 	s.DoubleClickTitleBarRestore = true
@@ -59,9 +58,7 @@ func jsonFieldNames(typ reflect.Type) map[string]bool {
 func TestVersionedDocumentCarriesEverySnapshotField(t *testing.T) {
 	doc := jsonFieldNames(reflect.TypeOf(versionedSettingsDocument{}))
 	for name := range jsonFieldNames(reflect.TypeOf(SettingsSnapshot{})) {
-		if !doc[name] {
-			t.Errorf("SettingsSnapshot key %q is not written by versionedSettingsDocument", name)
-		}
+		assert.Truef(t, doc[name], "SettingsSnapshot key %q is not written by versionedSettingsDocument", name)
 	}
 }
 
@@ -72,25 +69,17 @@ func TestDisabledAppsWriteRoundTripKeepsOtherFields(t *testing.T) {
 	initial := richRoundTripSettings(t)
 	noErr(t, WriteSettingsFile(path, initial))
 	loaded, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(loaded, initial) {
-		t.Fatalf("first round trip changed settings:\n got %+v\nwant %+v", loaded, initial)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, initial, loaded, "first round trip changed settings:\n got %+v\nwant %+v", loaded, initial)
 
 	changed := loaded
 	changed.DisabledApps = []string{"com.example.alpha", "com.example.new"}
 	noErr(t, WriteSettingsFile(path, changed))
 	reloaded, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	want := initial
 	want.DisabledApps = changed.DisabledApps
-	if !reflect.DeepEqual(reloaded, want) {
-		t.Fatalf("disabledApps write changed other fields:\n got %+v\nwant %+v", reloaded, want)
-	}
+	require.Equalf(t, want, reloaded, "disabledApps write changed other fields:\n got %+v\nwant %+v", reloaded, want)
 }
 
 // A legacy (unversioned) document loads, and saving it writes the versioned
@@ -104,24 +93,14 @@ func TestDisabledAppsWriteMigratesLegacyDocument(t *testing.T) {
 }`
 	noErr(t, os.WriteFile(path, []byte(legacy), 0o600))
 	before, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	changed := before
 	changed.DisabledApps = []string{"com.example.legacy"}
 	noErr(t, WriteSettingsFile(path, changed))
 	after, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(after, changed) {
-		t.Fatalf("legacy migration changed settings:\n got %+v\nwant %+v", after, changed)
-	}
+	require.NoError(t, err)
+	require.Equalf(t, changed, after, "legacy migration changed settings:\n got %+v\nwant %+v", after, changed)
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `"version": 1`) {
-		t.Fatalf("saved document is not versioned:\n%s", data)
-	}
+	require.NoError(t, err)
+	require.Containsf(t, string(data), `"version": 1`, "saved document is not versioned:\n%s", data)
 }

@@ -16,7 +16,7 @@ Go names the executable `gowindowmanager` and installs it in `GOBIN`, or in the 
 
 While the repository is private, authenticate Git for this repository and set `GOPRIVATE=github.com/amammay/gowindowmanager` for the install.
 
-To build from a checkout, run `go build -o "$PWD/gowindowmanager" .`. There are no Go module dependencies.
+To build from a checkout, run `go build -o "$PWD/gowindowmanager" .`. The application uses only the Go standard library; tests use `github.com/stretchr/testify`.
 
 ## Optional app bundle
 
@@ -40,6 +40,15 @@ macOS keys the Accessibility and Input Monitoring grants to the app that asks fo
 The bundle's login item is registered with `SMAppService` and follows the bundle, so moving or replacing it needs no reinstall in the usual case. A LaunchAgent from [Launch at login](#launch-at-login), installed by a plain binary, records the resolved path of that binary; if the binary later moves, the agent names a missing program until you install it again, and that binary's `login-item status` reports it. The bundle itself writes no LaunchAgent.
 
 Packaging requirements and the release checks are in [docs/release-checklist.md](docs/release-checklist.md). `scripts/package_release.sh` builds the release zip and disk image. They are signed ad hoc unless you supply Developer ID credentials, which also enable notarization; there is no update channel.
+
+## Tests
+
+Run `go test ./...` for the Go tests. Tests use the standard `testing` runner with
+Testify assertions: use `require` for prerequisites that must succeed before a test
+can continue, and `assert` for independent checks. Keep domain helpers for repeated
+window actions and frame checks. Assertions should preserve exact geometry and
+existing tolerances. Use `assert` rather than `require` in worker goroutines,
+since `require` stops the calling goroutine.
 
 ## Static analysis
 

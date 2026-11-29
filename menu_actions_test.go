@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // describeWindowMenu renders a tree as one token per top-level entry: a title, "|"
@@ -111,9 +113,7 @@ func TestBuildWindowActionMenuFlagCombinations(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := describeWindowMenu(buildWindowActionMenu(tc.showAdditional, tc.showAll))
-		if !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("%s:\ngot  %q\nwant %q", tc.name, got, tc.want)
-		}
+		assert.Equalf(t, tc.want, got, "%s:\ngot  %q\nwant %q", tc.name, got, tc.want)
 	}
 }
 
@@ -125,39 +125,29 @@ func TestBuildWindowActionMenuHidesAdditionalSubmenus(t *testing.T) {
 		}
 	}
 	want := map[string]bool{"Move to Edge": false, "Fourths": false, "Sixths": false, "Eighths": true, "Ninths": true, "Twelfths": true, "Sixteenths": true, "Tiling": true}
-	if !reflect.DeepEqual(hidden, want) {
-		t.Fatalf("hidden submenus = %v; want %v", hidden, want)
-	}
+	require.Equalf(t, want, hidden, "hidden submenus = %v; want %v", hidden, want)
 	for _, n := range buildWindowActionMenu(true, false) {
-		if n.kind == windowMenuNodeSubmenu && n.hidden {
-			t.Fatalf("submenu %q hidden with additional sizes shown", n.title)
-		}
+		require.Falsef(t, n.kind == windowMenuNodeSubmenu && n.hidden, "submenu %q hidden with additional sizes shown", n.title)
 	}
 }
 
 func TestWindowMenuListsEveryMappedRowWithoutSkips(t *testing.T) {
 	items, skipped := windowMenuItems()
-	if len(skipped) != 0 {
-		t.Fatalf("listed rows without a project action: %v", skipped)
-	}
-	if len(items) != 88 {
-		t.Fatalf("listed %d items; want 88 (143 rows less 32 without a display name and 23 excluded)", len(items))
-	}
+	require.Lenf(t, skipped, 0, "listed rows without a project action: %v", skipped)
+	require.Lenf(t, items, 88, "listed %d items; want 88 (143 rows less 32 without a display name and 23 excluded)", len(items))
 	seen := map[int]bool{}
 	for _, item := range items {
-		if seen[item.tag] {
-			t.Fatalf("duplicate tag %d for %s", item.tag, item.action)
-		}
+		require.Falsef(t, seen[item.tag], "duplicate tag %d for %s", item.tag, item.action)
 		seen[item.tag] = true
-		if item.tag < menuTagWindowActionBase || item.tag >= menuTagSubmenuBase {
-			t.Fatalf("tag %d for %s is outside the window-action range", item.tag, item.action)
-		}
+		require.Falsef(t, item.tag < menuTagWindowActionBase || item.tag >= menuTagSubmenuBase, "tag %d for %s is outside the window-action range", item.tag, item.action)
 	}
-	if name, ok := windowMenuActionForTag(menuTagNextDisplay); !ok || name != "next-display" {
-		t.Fatalf("next-display tag maps to %q, %v", name, ok)
+	{
+		name, ok := windowMenuActionForTag(menuTagNextDisplay)
+		require.Falsef(t, !ok || name != "next-display", "next-display tag maps to %q, %v", name, ok)
 	}
-	if name, ok := windowMenuActionForTag(menuTagPreviousDisplay); !ok || name != "previous-display" {
-		t.Fatalf("previous-display tag maps to %q, %v", name, ok)
+	{
+		name, ok := windowMenuActionForTag(menuTagPreviousDisplay)
+		require.Falsef(t, !ok || name != "previous-display", "previous-display tag maps to %q, %v", name, ok)
 	}
 }
 
@@ -173,31 +163,19 @@ func TestFlattenWindowActionMenuBalancedAndUnique(t *testing.T) {
 			case menuEntrySubmenuBegin:
 				depth++
 				submenus++
-				if depth != 1 {
-					t.Fatalf("submenus nest at depth %d; the menu has one level", depth)
-				}
-				if tags[e.Tag] {
-					t.Fatalf("duplicate submenu tag %d", e.Tag)
-				}
+				require.Equalf(t, 1, depth, "submenus nest at depth %d; the menu has one level", depth)
+				require.Falsef(t, tags[e.Tag], "duplicate submenu tag %d", e.Tag)
 				tags[e.Tag] = true
 			case menuEntrySubmenuEnd:
 				depth--
-				if depth < 0 {
-					t.Fatal("submenuEnd without submenuBegin")
-				}
+				require.False(t, depth < 0, "submenuEnd without submenuBegin")
 			case menuEntryItem:
-				if depth == 0 && e.Title == "" {
-					t.Fatal("item without a title")
-				}
-				if tags[e.Tag] {
-					t.Fatalf("duplicate item tag %d", e.Tag)
-				}
+				require.False(t, depth == 0 && e.Title == "", "item without a title")
+				require.Falsef(t, tags[e.Tag], "duplicate item tag %d", e.Tag)
 				tags[e.Tag] = true
 			}
 		}
-		if depth != 0 {
-			t.Fatalf("submenus unbalanced: depth %d at the end", depth)
-		}
+		require.Equalf(t, 0, depth, "submenus unbalanced: depth %d at the end", depth)
 		// Grouped: Move to Edge, Fourths, Sixths and the five additional submenus.
 		// Additional sizes add Size and Thirds. Show all has none.
 		wantSubmenus := 0
@@ -209,7 +187,7 @@ func TestFlattenWindowActionMenuBalancedAndUnique(t *testing.T) {
 			wantSubmenus = 8
 		}
 		if submenus != wantSubmenus {
-			t.Fatalf("showAll=%v showAdditional=%v: %d submenus, want %d", combo[1], combo[0], submenus, wantSubmenus)
+			require.FailNowf(t, "test failure", "showAll=%v showAdditional=%v: %d submenus, want %d", combo[1], combo[0], submenus, wantSubmenus)
 		}
 	}
 }
@@ -221,12 +199,10 @@ func TestFlattenWindowActionMenuKeyEquivalentsAndHidden(t *testing.T) {
 		if e.Kind != menuEntryItem || e.Tag != menuTagWindowActionBase {
 			continue
 		}
-		if e.Title != "Left" || e.KeyEquivalent != "\uF702" || e.ModifierMask != nsEventModifierCommand|nsEventModifierOption {
-			t.Fatalf("left-half entry = %+v", e)
-		}
+		require.Falsef(t, e.Title != "Left" || e.KeyEquivalent != "\uF702" || e.ModifierMask != nsEventModifierCommand|nsEventModifierOption, "left-half entry = %+v", e)
 		return
 	}
-	t.Fatal("left-half entry not found")
+	require.FailNow(t, "left-half entry not found")
 }
 
 // TestWindowMenuTablesMatchUpstream cross-checks the tables against the pinned
@@ -244,13 +220,9 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	src := string(wa)
 	section := func(start, end string) string {
 		i := strings.Index(src, start)
-		if i < 0 {
-			t.Fatalf("%q not found", start)
-		}
+		require.Falsef(t, i < 0, "%q not found", start)
 		j := strings.Index(src[i+len(start):], end)
-		if j < 0 {
-			t.Fatalf("%q not terminated", end)
-		}
+		require.Falsef(t, j < 0, "%q not terminated", end)
 		return src[i+len(start) : i+len(start)+j]
 	}
 	activeBody := section("static let active = [", "]\n")
@@ -263,9 +235,7 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	for _, row := range windowMenuActionRows {
 		wantOrder = append(wantOrder, row.upstream)
 	}
-	if !reflect.DeepEqual(order, wantOrder) {
-		t.Fatalf("active order differs from upstream: %d rows against %d upstream cases", len(wantOrder), len(order))
-	}
+	require.Equalf(t, wantOrder, order, "active order differs from upstream: %d rows against %d upstream cases", len(wantOrder), len(order))
 
 	display := map[string]string{}
 	for _, m := range regexp.MustCompile(`case \.(\w+):\s*String\(localized:\s*"([^"]*)"\)`).FindAllStringSubmatch(section("var displayName: String? {", "var settingsDisplayName"), -1) {
@@ -291,21 +261,19 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	}
 	for _, row := range windowMenuActionRows {
 		if display[row.upstream] != row.display {
-			t.Errorf("%s: display %q; upstream %q", row.upstream, row.display, display[row.upstream])
+			assert.Failf(t, "test failure", "%s: display %q; upstream %q", row.upstream, row.display, display[row.upstream])
 		}
 		if category[row.upstream] != row.category {
-			t.Errorf("%s: category %q; upstream %q", row.upstream, row.category, category[row.upstream])
+			assert.Failf(t, "test failure", "%s: category %q; upstream %q", row.upstream, row.category, category[row.upstream])
 		}
 		if firstInGroup[row.upstream] != row.firstInGroup {
-			t.Errorf("%s: firstInGroup %v; upstream %v", row.upstream, row.firstInGroup, firstInGroup[row.upstream])
+			assert.Failf(t, "test failure", "%s: firstInGroup %v; upstream %v", row.upstream, row.firstInGroup, firstInGroup[row.upstream])
 		}
 		if excluded[row.upstream] != row.excludedFromMenu {
-			t.Errorf("%s: excludedFromMenu %v; upstream %v", row.upstream, row.excludedFromMenu, excluded[row.upstream])
+			assert.Failf(t, "test failure", "%s: excludedFromMenu %v; upstream %v", row.upstream, row.excludedFromMenu, excluded[row.upstream])
 		}
 	}
-	if len(display) != 111 || len(firstInGroup) != 14 || len(excluded) != 23 {
-		t.Fatalf("parsed %d display names, %d first-in-group and %d excluded cases", len(display), len(firstInGroup), len(excluded))
-	}
+	require.Falsef(t, len(display) != 111 || len(firstInGroup) != 14 || len(excluded) != 23, "parsed %d display names, %d first-in-group and %d excluded cases", len(display), len(firstInGroup), len(excluded))
 
 	// Category titles and menu order, from WindowActionCategory.swift.
 	catSrc := string(cat)
@@ -323,12 +291,13 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	}
 	for name, row := range windowMenuCategoryRows {
 		if names[name] != row.displayName || menuOrder[name] != row.menuOrder {
-			t.Errorf("category %s: %q/%d; upstream %q/%d", name, row.displayName, row.menuOrder, names[name], menuOrder[name])
+			assert.Failf(t, "test failure", "category %s: %q/%d; upstream %q/%d", name, row.displayName, row.menuOrder, names[name], menuOrder[name])
 		}
 	}
 	for name := range windowMenuAdditionalCategories {
-		if _, ok := windowMenuCategoryRows[name]; !ok {
-			t.Errorf("additional category %s has no title row", name)
+		{
+			_, ok := windowMenuCategoryRows[name]
+			assert.Truef(t, ok, "additional category %s has no title row", name)
 		}
 	}
 	var used []string
@@ -343,9 +312,7 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 		have = append(have, name)
 	}
 	slices.Sort(have)
-	if !slices.Equal(used, have) {
-		t.Fatalf("category rows %v; upstream categories used by the active list %v", have, used)
-	}
+	require.Truef(t, slices.Equal(used, have), "category rows %v; upstream categories used by the active list %v", have, used)
 }
 
 func TestWindowActionKeyEquivalents(t *testing.T) {
@@ -368,53 +335,38 @@ func TestWindowActionKeyEquivalents(t *testing.T) {
 		"restore":     {"\b", nsEventModifierControl | nsEventModifierOption},
 		"bottom-half": {"\uF703", nsEventModifierControl},
 	}
-	if len(keys) != len(want) {
-		t.Fatalf("keys = %v", keys)
-	}
+	require.Lenf(t, keys, len(want), "keys = %v", keys)
 	for action, w := range want {
 		if keys[action] != w {
-			t.Errorf("%s: %+v; want %+v", action, keys[action], w)
+			assert.Failf(t, "test failure", "%s: %+v; want %+v", action, keys[action], w)
 		}
 	}
-	if _, ok := keys["top-half"]; ok {
-		t.Fatal("a function key has no key equivalent")
+	{
+		_, ok := keys["top-half"]
+		require.False(t, ok, "a function key has no key equivalent")
 	}
-	if _, ok := menuModifierMask([]string{"Hyper"}); ok {
-		t.Fatal("an unknown modifier has no mask")
+	{
+		_, ok := menuModifierMask([]string{"Hyper"})
+		require.False(t, ok, "an unknown modifier has no mask")
 	}
 }
 
 func TestMenuSettingsDecodeEncodeAndImport(t *testing.T) {
 	def := DefaultSettings()
-	if def.ShowAllActionsInMenu || def.ShowAdditionalSizesInMenu {
-		t.Fatal("menu settings default to on; upstream reads only an explicit true")
-	}
+	require.False(t, def.ShowAllActionsInMenu || def.ShowAdditionalSizesInMenu, "menu settings default to on; upstream reads only an explicit true")
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"showAllActionsInMenu":true,"showAdditionalSizesInMenu":true}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !s.ShowAllActionsInMenu || !s.ShowAdditionalSizesInMenu {
-		t.Fatalf("decoded %+v", s)
-	}
-	if _, err := DecodeSettings(strings.NewReader(`{"version":1,"showAllActionsInMenu":"yes"}`)); err == nil {
-		t.Fatal("a non-boolean showAllActionsInMenu was accepted")
+	require.NoError(t, err)
+	require.Falsef(t, !s.ShowAllActionsInMenu || !s.ShowAdditionalSizesInMenu, "decoded %+v", s)
+	{
+		_, err := DecodeSettings(strings.NewReader(`{"version":1,"showAllActionsInMenu":"yes"}`))
+		require.Error(t, err, "a non-boolean showAllActionsInMenu was accepted")
 	}
 	data, err := EncodeSettings(s)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	back, err := DecodeSettings(strings.NewReader(string(data)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !back.ShowAllActionsInMenu || !back.ShowAdditionalSizesInMenu {
-		t.Fatalf("round trip lost the menu settings: %s", data)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, !back.ShowAllActionsInMenu || !back.ShowAdditionalSizesInMenu, "round trip lost the menu settings: %s", data)
 	imported, _, err := ImportRectangleConfig(strings.NewReader(`{"defaults":{"showAllActionsInMenu":{"int":1},"showAdditionalSizesInMenu":{"int":2}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !imported.ShowAllActionsInMenu || imported.ShowAdditionalSizesInMenu {
-		t.Fatalf("imported %+v", imported)
-	}
+	require.NoError(t, err)
+	require.Falsef(t, !imported.ShowAllActionsInMenu || imported.ShowAdditionalSizesInMenu, "imported %+v", imported)
 }

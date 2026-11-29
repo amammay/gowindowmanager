@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapCoalesceKeepsLastDraggedOfEachRun(t *testing.T) {
@@ -20,20 +22,16 @@ func TestSnapCoalesceKeepsLastDraggedOfEachRun(t *testing.T) {
 		kind snapDragEventKind
 		ts   float64
 	}{{snapDragDragged, 3}, {snapDragUp, 4}, {snapDragDragged, 5}, {snapDragKeyDown, 6}, {snapDragDragged, 8}}
-	if len(got) != len(want) {
-		t.Fatalf("coalesced to %d events, want %d: %+v", len(got), len(want), got)
-	}
+	require.Lenf(t, got, len(want), "coalesced to %d events, want %d: %+v", len(got), len(want), got)
 	for i, w := range want {
 		if got[i].Kind != w.kind || got[i].Timestamp != w.ts {
-			t.Fatalf("event %d = kind %d at %g, want kind %d at %g", i, got[i].Kind, got[i].Timestamp, w.kind, w.ts)
+			require.FailNowf(t, "test failure", "event %d = kind %d at %g, want kind %d at %g", i, got[i].Kind, got[i].Timestamp, w.kind, w.ts)
 		}
 	}
 	if got[0].Modifiers != 0x100000 {
-		t.Fatalf("the last event of a run must keep its modifiers, got %#x", got[0].Modifiers)
+		require.FailNowf(t, "test failure", "the last event of a run must keep its modifiers, got %#x", got[0].Modifiers)
 	}
-	if len(coalesceSnapDragEvents(nil)) != 0 {
-		t.Fatal("no events must coalesce to none")
-	}
+	require.Len(t, coalesceSnapDragEvents(nil), 0, "no events must coalesce to none")
 }
 
 func TestSnapControllerDisabledFrontmostDropsEventsAndResets(t *testing.T) {
@@ -44,18 +42,21 @@ func TestSnapControllerDisabledFrontmostDropsEventsAndResets(t *testing.T) {
 		c, s := newSnapTestController(t, tap, singleScreenBackend(st), frontmost)
 		defer s.Close()
 		s.disabledApps = []string{"com.example.game"}
-		if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.IgnoreDragSnapToo = ignore })); err != nil {
-			t.Fatal(err)
+		{
+			err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.IgnoreDragSnapToo = ignore }))
+			require.NoError(t, err)
 		}
 		tap.events = []snapDragEvent{dragDown(300, 250, 1)}
 		c.Poll()
 		return tap.hits
 	}
-	if hits := run(true); hits != 0 {
-		t.Fatalf("with ignoreDragSnapToo, a disabled frontmost app must not reach the window lookup, hits = %d", hits)
+	{
+		hits := run(true)
+		require.Equalf(t, 0, hits, "with ignoreDragSnapToo, a disabled frontmost app must not reach the window lookup, hits = %d", hits)
 	}
-	if hits := run(false); hits != 1 {
-		t.Fatalf("without ignoreDragSnapToo, the event is handled, hits = %d", hits)
+	{
+		hits := run(false)
+		require.Equalf(t, 1, hits, "without ignoreDragSnapToo, the event is handled, hits = %d", hits)
 	}
 }
 
@@ -66,29 +67,26 @@ func TestSnapControllerResetDropsGestureAndIgnoresUntilDown(t *testing.T) {
 	c, s := newSnapTestController(t, tap, singleScreenBackend(st), func() (string, bool) { return apps, true })
 	defer s.Close()
 	s.disabledApps = []string{"com.example.game"}
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.IgnoreDragSnapToo = true })); err != nil {
-		t.Fatal(err)
+	{
+		err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.IgnoreDragSnapToo = true }))
+		require.NoError(t, err)
 	}
 	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
 	c.Poll()
-	if c.machine.windowElement == nil {
-		t.Fatal("the down event must start a gesture")
-	}
+	require.True(t, (c.machine.windowElement) != (nil), "the down event must start a gesture")
 	apps = "com.example.game"
 	tap.events = []snapDragEvent{dragDragged(310, 260, 1.1)}
 	c.Poll()
-	if c.machine.windowElement != nil || len(c.live) != 0 {
-		t.Fatal("suspension must reset the gesture and release its window")
-	}
+	require.False(t, c.machine.windowElement != nil || len(c.live) != 0, "suspension must reset the gesture and release its window")
 	if st.closed != 1 {
-		t.Fatalf("closed = %d, want the reset window closed once", st.closed)
+		require.FailNowf(t, "test failure", "closed = %d, want the reset window closed once", st.closed)
 	}
 	apps = "com.example.plain"
 	// A drag without a down after the reset does not start a lookup.
 	tap.events = []snapDragEvent{dragDragged(320, 270, 1.2)}
 	c.Poll()
 	if tap.hits != 1 {
-		t.Fatalf("hits = %d; a drag after a reset must not look up a window", tap.hits)
+		require.FailNowf(t, "test failure", "hits = %d; a drag after a reset must not look up a window", tap.hits)
 	}
 }
 
@@ -101,11 +99,12 @@ func suppressedFor(t *testing.T, ignore bool, ids []string, bundleID string, ava
 	c, s := newSnapTestController(t, tap, singleScreenBackend(st), func() (string, bool) { return bundleID, available })
 	defer s.Close()
 	s.disabledApps = []string{"com.example.game", "com.install4j.installer"}
-	if err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
-		x.IgnoreDragSnapToo = ignore
-		x.FullIgnoreBundleIds = ids
-	})); err != nil {
-		t.Fatal(err)
+	{
+		err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
+			x.IgnoreDragSnapToo = ignore
+			x.FullIgnoreBundleIds = ids
+		}))
+		require.NoError(t, err)
 	}
 	return c.suppressed()
 }
@@ -135,8 +134,9 @@ func TestSnapControllerFullIgnoreBundleIdsMatrix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := suppressedFor(t, tc.ignore, tc.ids, tc.bundleID, tc.available); got != tc.want {
-				t.Fatalf("suppressed = %v, want %v", got, tc.want)
+			{
+				got := suppressedFor(t, tc.ignore, tc.ids, tc.bundleID, tc.available)
+				require.Equalf(t, tc.want, got, "suppressed = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -151,8 +151,9 @@ func gateController(t *testing.T, displays []Display, fullScreen bool, frame Rec
 	tap := &fakeSnapTap{ids: map[string]uint32{"w": 101}, hit: &fakeWindow{state: st, snapshot: st.frame},
 		fullScreen: fullScreen, fullFrame: frame}
 	c, s := newSnapTestController(t, tap, backend, nil)
-	if err := c.Sync(snapSettings(nil)); err != nil {
-		t.Fatal(err)
+	{
+		err := c.Sync(snapSettings(nil))
+		require.NoError(t, err)
 	}
 	return c, s, tap
 }
@@ -165,16 +166,16 @@ func TestSnapControllerFullScreenOnOnlyDisplaySuspendsListening(t *testing.T) {
 	tap.events = gesture
 	c.Poll()
 	if tap.hits != 0 || c.machine.windowElement != nil {
-		t.Fatalf("hits = %d, window held = %v: the batch must be dropped", tap.hits, c.machine.windowElement != nil)
+		require.FailNowf(t, "test failure", "hits = %d, window held = %v: the batch must be dropped", tap.hits, c.machine.windowElement != nil)
 	}
 	if tap.fullReads != 1 {
-		t.Fatalf("fullscreen reads = %d, want one for the batch with a mouse-down", tap.fullReads)
+		require.FailNowf(t, "test failure", "fullscreen reads = %d, want one for the batch with a mouse-down", tap.fullReads)
 	}
 	// A later gesture is dropped the same way while the window stays fullscreen.
 	tap.events = gesture
 	c.Poll()
 	if tap.hits != 0 || tap.fullReads != 2 {
-		t.Fatalf("hits = %d, reads = %d; the next press must be refreshed and dropped", tap.hits, tap.fullReads)
+		require.FailNowf(t, "test failure", "hits = %d, reads = %d; the next press must be refreshed and dropped", tap.hits, tap.fullReads)
 	}
 }
 
@@ -185,16 +186,14 @@ func TestSnapControllerFullScreenOnOneOfTwoDisplaysIgnoresOnlyItsDisplay(t *test
 	tap.events = []snapDragEvent{dragDown(1500, 400, 1)}
 	c.Poll()
 	if tap.hits != 0 {
-		t.Fatalf("a press on the fullscreen display must be ignored, hits = %d", tap.hits)
+		require.FailNowf(t, "test failure", "a press on the fullscreen display must be ignored, hits = %d", tap.hits)
 	}
 	tap.events = []snapDragEvent{dragDown(500, 400, 2)}
 	c.Poll()
 	if tap.hits != 1 || c.machine.windowElement == nil {
-		t.Fatalf("a press on the other display must be tracked, hits = %d", tap.hits)
+		require.FailNowf(t, "test failure", "a press on the other display must be tracked, hits = %d", tap.hits)
 	}
-	if c.machine.fullScreenGate.suspendsListening {
-		t.Fatal("two displays must not suspend listening")
-	}
+	require.False(t, c.machine.fullScreenGate.suspendsListening, "two displays must not suspend listening")
 }
 
 func TestSnapControllerNotFullScreenOrReadFailureTracksPress(t *testing.T) {
@@ -205,7 +204,7 @@ func TestSnapControllerNotFullScreenOrReadFailureTracksPress(t *testing.T) {
 		tap.events = []snapDragEvent{dragDown(500, 400, 1)}
 		c.Poll()
 		if tap.hits != 1 {
-			t.Fatalf("hits = %d, want the press tracked", tap.hits)
+			require.FailNowf(t, "test failure", "hits = %d, want the press tracked", tap.hits)
 		}
 	})
 	t.Run("read failure counts as not fullscreen", func(t *testing.T) {
@@ -215,7 +214,7 @@ func TestSnapControllerNotFullScreenOrReadFailureTracksPress(t *testing.T) {
 		tap.events = []snapDragEvent{dragDown(500, 400, 1)}
 		c.Poll()
 		if tap.hits != 1 {
-			t.Fatalf("hits = %d, want the press tracked after a failed read", tap.hits)
+			require.FailNowf(t, "test failure", "hits = %d, want the press tracked after a failed read", tap.hits)
 		}
 	})
 }
@@ -228,12 +227,12 @@ func TestSnapControllerGateReadOnlyForBatchesWithMouseDown(t *testing.T) {
 	tap.events = []snapDragEvent{dragDragged(10, 10, 2), dragUp(10, 10, 3)}
 	c.Poll()
 	if tap.fullReads != 0 {
-		t.Fatalf("reads = %d for batches without a mouse-down, want 0", tap.fullReads)
+		require.FailNowf(t, "test failure", "reads = %d for batches without a mouse-down, want 0", tap.fullReads)
 	}
 	tap.events = []snapDragEvent{dragDown(500, 400, 4)}
 	c.Poll()
 	if tap.fullReads != 1 {
-		t.Fatalf("reads = %d after a mouse-down, want 1", tap.fullReads)
+		require.FailNowf(t, "test failure", "reads = %d after a mouse-down, want 1", tap.fullReads)
 	}
 }
 

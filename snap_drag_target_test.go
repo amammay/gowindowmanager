@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
@@ -19,7 +21,7 @@ func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
 	f.send(dragDragged(300, 160, 1.20))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.windowIdAttempt != 2 {
-		t.Fatalf("windowIdAttempt = %d, want 2", f.m.windowIdAttempt)
+		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want 2", f.m.windowIdAttempt)
 	}
 
 	// Drags 0.2 s apart use up the remaining attempts, and no more are made.
@@ -33,11 +35,9 @@ func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
 		}
 	}
 	f.rec.calls = nil
-	if lookups != 18 {
-		t.Fatalf("lookups in the capped run = %d, want 18", lookups)
-	}
+	require.Equalf(t, 18, lookups, "lookups in the capped run = %d, want 18", lookups)
 	if f.m.windowIdAttempt != snapDragWindowIDAttemptLimit {
-		t.Fatalf("windowIdAttempt = %d, want %d", f.m.windowIdAttempt, snapDragWindowIDAttemptLimit)
+		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want %d", f.m.windowIdAttempt, snapDragWindowIDAttemptLimit)
 	}
 	f.send(dragDragged(300, 160, 9.00))
 	f.expect(t)
@@ -57,7 +57,7 @@ func TestSnapDragWindowIDRetryFindsLateWindow(t *testing.T) {
 	f.send(dragDragged(150, 110, 1.20))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.windowId == nil || *f.m.windowId != 7 {
-		t.Fatalf("windowId = %v, want 7", f.m.windowId)
+		require.FailNowf(t, "test failure", "windowId = %v, want 7", f.m.windowId)
 	}
 
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
@@ -71,37 +71,24 @@ func TestSnapDragCanSnapModifiers(t *testing.T) {
 	ev := func(mods uint64) snapDragEvent { return snapDragEvent{Modifiers: mods} }
 
 	none := newSnapDragMachine(snapDragConfig{}, snapDragDeps{})
-	if !none.canSnap(ev(0)) || !none.canSnap(ev(cmd|opt)) {
-		t.Fatalf("no required modifiers should allow any event")
-	}
+	require.Falsef(t, !none.canSnap(ev(0)) || !none.canSnap(ev(cmd|opt)), "no required modifiers should allow any event")
 
 	cmdOnly := newSnapDragMachine(snapDragConfig{SnapModifiers: cmd}, snapDragDeps{})
-	if !cmdOnly.canSnap(ev(cmd)) || !cmdOnly.canSnap(ev(cmd|0x1)) {
-		t.Fatalf("bits outside the device-independent mask should be ignored")
-	}
-	if cmdOnly.canSnap(ev(0)) || cmdOnly.canSnap(ev(cmd|opt)) {
-		t.Fatalf("a missing or extra modifier should prevent snapping")
-	}
+	require.Falsef(t, !cmdOnly.canSnap(ev(cmd)) || !cmdOnly.canSnap(ev(cmd|0x1)), "bits outside the device-independent mask should be ignored")
+	require.Falsef(t, cmdOnly.canSnap(ev(0)) || cmdOnly.canSnap(ev(cmd|opt)), "a missing or extra modifier should prevent snapping")
 }
 
 func TestSnapDragConfigFrom(t *testing.T) {
 	cfg := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: 0x100000, UnsnapRestore: true, UnsnapRestoreFromSizeChange: false})
-	if cfg.SnapModifiers != 0x100000 || !cfg.UnsnapRestore || cfg.UnsnapRestoreFromSizeChange {
-		t.Fatalf("config = %+v", cfg)
-	}
-	if cfg.ObtainWindowOnClick || cfg.HapticFeedbackOnSnap {
-		t.Fatalf("zero settings must leave the lookup and haptic fields false: %+v", cfg)
-	}
+	require.Falsef(t, cfg.SnapModifiers != 0x100000 || !cfg.UnsnapRestore || cfg.UnsnapRestoreFromSizeChange, "config = %+v", cfg)
+	require.Falsef(t, cfg.ObtainWindowOnClick || cfg.HapticFeedbackOnSnap, "zero settings must leave the lookup and haptic fields false: %+v", cfg)
 	def := snapDragConfigFrom(DefaultSettings())
-	if !def.ObtainWindowOnClick || def.HapticFeedbackOnSnap {
-		t.Fatalf("defaults = %+v; obtainWindowOnClick is on and hapticFeedbackOnSnap is off", def)
-	}
+	require.Falsef(t, !def.ObtainWindowOnClick || def.HapticFeedbackOnSnap, "defaults = %+v; obtainWindowOnClick is on and hapticFeedbackOnSnap is off", def)
 	on := snapDragConfigFrom(SettingsSnapshot{ObtainWindowOnClick: false, HapticFeedbackOnSnap: true})
-	if on.ObtainWindowOnClick || !on.HapticFeedbackOnSnap {
-		t.Fatalf("config = %+v", on)
-	}
-	if got := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: -5}).SnapModifiers; got != 0 {
-		t.Fatalf("negative snap modifiers = %d, want 0", got)
+	require.Falsef(t, on.ObtainWindowOnClick || !on.HapticFeedbackOnSnap, "config = %+v", on)
+	{
+		got := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: -5}).SnapModifiers
+		require.Equalf(t, uint64(0), got, "negative snap modifiers = %d, want 0", got)
 	}
 }
 
@@ -111,16 +98,14 @@ func TestSnapDragObtainWindowOnClickOffLooksUpOnFirstDrag(t *testing.T) {
 	f := newDragFixture(cfg)
 	f.send(dragDown(150, 110, 1.00))
 	f.expect(t) // no lookup on mouse-down
-	if f.m.windowElement != nil || f.m.windowId != nil {
-		t.Fatalf("mouse-down with the lookup off must not hold a window")
-	}
+	require.Falsef(t, f.m.windowElement != nil || f.m.windowId != nil, "mouse-down with the lookup off must not hold a window")
 
 	// The first drag makes the lookup at the mouse-down location, through the
 	// retry path. The window has not moved yet, so the drag is not a move.
 	f.send(dragDragged(150, 110, 1.02))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.windowId == nil || *f.m.windowId != 7 {
-		t.Fatalf("window ID after the first drag = %v, want 7", f.m.windowId)
+		require.FailNowf(t, "test failure", "window ID after the first drag = %v, want 7", f.m.windowId)
 	}
 
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
@@ -133,7 +118,7 @@ func TestSnapDragObtainWindowOnClickOnLooksUpOnDown(t *testing.T) {
 	f.send(dragDown(150, 110, 1.00))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.windowId == nil || *f.m.windowId != 7 {
-		t.Fatalf("window ID after mouse-down = %v, want 7", f.m.windowId)
+		require.FailNowf(t, "test failure", "window ID after mouse-down = %v, want 7", f.m.windowId)
 	}
 }
 
@@ -201,13 +186,9 @@ func TestSnapDragReleaseIntoZoneFinishesMotion(t *testing.T) {
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
 	f.send(dragDragged(300, 160, 1.02))
 	f.send(dragDragged(520, 160, 1.04))
-	if finished != 0 {
-		t.Fatalf("finish during the drag = %d, want 0", finished)
-	}
+	require.Equalf(t, 0, finished, "finish during the drag = %d, want 0", finished)
 	f.send(dragUp(520, 180, 1.16))
-	if finished != 1 {
-		t.Fatalf("finish at a release into a zone = %d, want 1", finished)
-	}
+	require.Equalf(t, 1, finished, "finish at a release into a zone = %d, want 1", finished)
 }
 
 func TestSnapDragReleaseWithoutZoneDoesNotFinishMotion(t *testing.T) {
@@ -218,7 +199,5 @@ func TestSnapDragReleaseWithoutZoneDoesNotFinishMotion(t *testing.T) {
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
 	f.send(dragDragged(300, 160, 1.02))
 	f.send(dragUp(300, 160, 1.04))
-	if finished != 0 {
-		t.Fatalf("finish without a zone = %d, want 0", finished)
-	}
+	require.Equalf(t, 0, finished, "finish without a zone = %d, want 0", finished)
 }

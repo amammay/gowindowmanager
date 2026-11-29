@@ -3,6 +3,9 @@ package main
 import (
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestApplySettingsWindowChange(t *testing.T) {
@@ -28,9 +31,7 @@ func TestApplySettingsWindowChange(t *testing.T) {
 	for _, tc := range cases {
 		settings := DefaultSettings()
 		changed, err := applySettingsWindowChange(&settings, tc.change)
-		if err != nil || changed != tc.changed || !tc.check(settings) {
-			t.Errorf("%+v: changed=%v err=%v", tc.change, changed, err)
-		}
+		assert.Falsef(t, err != nil || changed != tc.changed || !tc.check(settings), "%+v: changed=%v err=%v", tc.change, changed, err)
 	}
 }
 
@@ -50,12 +51,8 @@ func TestApplySettingsWindowChangeRejectsInvalidValues(t *testing.T) {
 		settings := DefaultSettings()
 		before := settings
 		changed, err := applySettingsWindowChange(&settings, change)
-		if err == nil || changed {
-			t.Errorf("%+v: changed=%v err=%v; want an error", change, changed, err)
-		}
-		if !slices.EqualFunc(settings.Shortcuts, before.Shortcuts, func(a, b Shortcut) bool { return a.Action == b.Action }) || settings.GapSize != before.GapSize || settings.WindowSnapping != before.WindowSnapping {
-			t.Errorf("%+v changed the settings", change)
-		}
+		assert.Falsef(t, err == nil || changed, "%+v: changed=%v err=%v; want an error", change, changed, err)
+		assert.Falsef(t, !slices.EqualFunc(settings.Shortcuts, before.Shortcuts, func(a, b Shortcut) bool { return a.Action == b.Action }) || settings.GapSize != before.GapSize || settings.WindowSnapping != before.WindowSnapping, "%+v changed the settings", change)
 	}
 }
 
@@ -63,17 +60,16 @@ func TestApplySettingsWindowChangeResetsCustomShortcutsToSamePreset(t *testing.T
 	settings := DefaultSettings()
 	settings.Shortcuts = settings.Shortcuts[:1]
 	changed, err := applySettingsWindowChange(&settings, settingsWindowChange{settingsIDShortcutPreset, shortcutPresetGo})
-	if err != nil || !changed || !welcomeShortcutsAreDefaults(settings) {
-		t.Fatalf("reset to go preset: changed=%v err=%v shortcuts=%d", changed, err, len(settings.Shortcuts))
-	}
+	require.Falsef(t, err != nil || !changed || !welcomeShortcutsAreDefaults(settings), "reset to go preset: changed=%v err=%v shortcuts=%d", changed, err, len(settings.Shortcuts))
 }
 
 // Each change round-trips: applied, written by the settings writer, read back by
 // the loader, and shown by the model.
 func TestSettingsWindowChangesRoundTripThroughConfigFile(t *testing.T) {
 	path := t.TempDir() + "/settings.json"
-	if err := WriteSettingsFile(path, DefaultSettings()); err != nil {
-		t.Fatal(err)
+	{
+		err := WriteSettingsFile(path, DefaultSettings())
+		require.NoError(t, err)
 	}
 	changes := []settingsWindowChange{
 		{settingsIDWindowSnapping, "false"},
@@ -106,47 +102,41 @@ func TestSettingsWindowChangesRoundTripThroughConfigFile(t *testing.T) {
 	}
 	for _, change := range changes {
 		var applyErr error
-		if _, err := editSettingsFile(path, WriteSettingsFile, func(s *SettingsSnapshot) bool {
-			changed, err := applySettingsWindowChange(s, change)
-			applyErr = err
-			return changed
-		}); err != nil || applyErr != nil {
-			t.Fatalf("%+v: %v %v", change, err, applyErr)
+		{
+			_, err := editSettingsFile(path, WriteSettingsFile, func(s *SettingsSnapshot) bool {
+				changed, err := applySettingsWindowChange(s, change)
+				applyErr = err
+				return changed
+			})
+			require.Falsef(t, err != nil || applyErr != nil, "%+v: %v %v", change, err, applyErr)
 		}
 	}
 	loaded, err := loadListenerConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	model := settingsWindowModelFor(loaded, settingsWindowEnv{HasConfig: true, LoginItemAvailable: true})
-	if settingsControlByID(t, model, settingsIDWindowSnapping).On ||
+	require.Falsef(t, settingsControlByID(t, model, settingsIDWindowSnapping).On ||
 		settingsControlByID(t, model, settingsIDSubsequentExecutionMode).Selected != "switch-sides" ||
 		settingsControlByID(t, model, settingsIDGapSize).Number != 24 ||
 		!settingsControlByID(t, model, settingsIDShowAdditionalSizesInMenu).On ||
 		!settingsControlByID(t, model, settingsIDHideMenubarIcon).On ||
-		settingsControlByID(t, model, settingsIDShortcutPreset).Selected != shortcutPresetRectangleRecommended {
-		t.Fatalf("model after the round trip = %+v", model)
-	}
+		settingsControlByID(t, model, settingsIDShortcutPreset).Selected != shortcutPresetRectangleRecommended, "model after the round trip = %+v", model)
 	for _, id := range []string{settingsIDHapticFeedbackOnSnap, settingsIDAnimateFootprint, settingsIDFootprintBlur, settingsIDSnapBeforeReachingEdges, settingsIDPreventMissionControlDragging, settingsIDSkipGapTopEdge, settingsIDDoubleClickTitleBar, settingsIDGreenButtonOverride, settingsIDCenterAcrossDisplays, settingsIDStackBadge, settingsIDTodo, settingsIDExperimentalWindowAnimations, settingsIDAllowAnyShortcut} {
-		if !settingsControlByID(t, model, id).On {
-			t.Errorf("%s is off after the round trip", id)
-		}
+		assert.Truef(t, settingsControlByID(t, model, id).On, "%s is off after the round trip", id)
 	}
-	if settingsControlByID(t, model, settingsIDUnsnapRestore).On || settingsControlByID(t, model, settingsIDUnsnapRestoreFromSizeChange).Enabled {
-		t.Error("unsnapRestore off did not survive the round trip or left its follow-up enabled")
+	assert.False(t, settingsControlByID(t, model, settingsIDUnsnapRestore).On || settingsControlByID(t, model, settingsIDUnsnapRestoreFromSizeChange).Enabled, "unsnapRestore off did not survive the round trip or left its follow-up enabled")
+	{
+		c := settingsControlByID(t, model, settingsIDBlurAppearance)
+		assert.Falsef(t, c.Selected != "2" || c.Hidden, "blurAppearance = %+v", c)
 	}
-	if c := settingsControlByID(t, model, settingsIDBlurAppearance); c.Selected != "2" || c.Hidden {
-		t.Errorf("blurAppearance = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDSelectedCycleSizes)
+		assert.Truef(t, slices.Equal(c.Values, []string{"2", "8"}), "cycle sizes = %+v", c)
 	}
-	if c := settingsControlByID(t, model, settingsIDSelectedCycleSizes); !slices.Equal(c.Values, []string{"2", "8"}) {
-		t.Errorf("cycle sizes = %+v", c)
+	{
+		c := settingsControlByID(t, model, settingsIDCornerCycleExpansionAxis)
+		assert.Equalf(t, string("1"), c.Selected, "corner axis = %+v", c)
 	}
-	if c := settingsControlByID(t, model, settingsIDCornerCycleExpansionAxis); c.Selected != "1" {
-		t.Errorf("corner axis = %+v", c)
-	}
-	if loaded.HorizontalSplitRatio != 60 || loaded.TodoSidebarWidth != 320 || loaded.TodoSidebarSide != todoSideLeft || loaded.StageSize != 250 || loaded.SelectedCycleSizes != cycleOneHalf|cycleOneQuarter {
-		t.Errorf("numbers after the round trip: split=%v todo=%v side=%v stage=%v sizes=%b", loaded.HorizontalSplitRatio, loaded.TodoSidebarWidth, loaded.TodoSidebarSide, loaded.StageSize, loaded.SelectedCycleSizes)
-	}
+	assert.Falsef(t, loaded.HorizontalSplitRatio != 60 || loaded.TodoSidebarWidth != 320 || loaded.TodoSidebarSide != todoSideLeft || loaded.StageSize != 250 || loaded.SelectedCycleSizes != cycleOneHalf|cycleOneQuarter, "numbers after the round trip: split=%v todo=%v side=%v stage=%v sizes=%b", loaded.HorizontalSplitRatio, loaded.TodoSidebarWidth, loaded.TodoSidebarSide, loaded.StageSize, loaded.SelectedCycleSizes)
 }
 
 func TestApplySettingsWindowChangeNewControls(t *testing.T) {
@@ -184,14 +174,13 @@ func TestApplySettingsWindowChangeNewControls(t *testing.T) {
 			tc.prepare(&settings)
 		}
 		changed, err := applySettingsWindowChange(&settings, tc.change)
-		if err != nil || changed != tc.changed || !tc.check(settings) {
-			t.Errorf("%+v: changed=%v err=%v", tc.change, changed, err)
-		}
+		assert.Falsef(t, err != nil || changed != tc.changed || !tc.check(settings), "%+v: changed=%v err=%v", tc.change, changed, err)
 	}
 	// With the display's width the Todo width converts, as upstream's unit change.
 	settings := DefaultSettings()
-	if changed, err := applySettingsWindowChangeOn(&settings, settingsWindowChange{settingsIDTodoSidebarWidthUnit, "2"}, 1600); err != nil || !changed || settings.TodoSidebarWidth != 25 {
-		t.Fatalf("todo unit change on 1600 points: changed=%v err=%v width=%v", changed, err, settings.TodoSidebarWidth)
+	{
+		changed, err := applySettingsWindowChangeOn(&settings, settingsWindowChange{settingsIDTodoSidebarWidthUnit, "2"}, 1600)
+		require.Falsef(t, err != nil || !changed || settings.TodoSidebarWidth != 25, "todo unit change on 1600 points: changed=%v err=%v width=%v", changed, err, settings.TodoSidebarWidth)
 	}
 	for _, bad := range []settingsWindowChange{
 		{settingsIDAnimateFootprint, "yes"},
@@ -209,8 +198,9 @@ func TestApplySettingsWindowChangeNewControls(t *testing.T) {
 		{settingsIDExportRectangleConfig, "/tmp/x.json"},
 	} {
 		settings := DefaultSettings()
-		if changed, err := applySettingsWindowChange(&settings, bad); err == nil || changed {
-			t.Errorf("%+v: changed=%v err=%v; want an error", bad, changed, err)
+		{
+			changed, err := applySettingsWindowChange(&settings, bad)
+			assert.Falsef(t, err == nil || changed, "%+v: changed=%v err=%v; want an error", bad, changed, err)
 		}
 	}
 }
@@ -221,22 +211,23 @@ func TestApplySettingsWindowChangeNewControls(t *testing.T) {
 func TestSettingsWindowFieldTablesBindSettingsFields(t *testing.T) {
 	var s SettingsSnapshot
 	for id := range settingsBoolFields {
-		if _, ok := settingsField(&s, id).(*bool); !ok {
-			t.Errorf("%s is not a bool setting", id)
+		{
+			_, ok := settingsField(&s, id).(*bool)
+			assert.Truef(t, ok, "%s is not a bool setting", id)
 		}
 	}
 	for id := range settingsNumberFields {
 		switch settingsField(&s, id).(type) {
 		case *float64, *int:
 		default:
-			t.Errorf("%s is not a number setting", id)
+			assert.Failf(t, "test failure", "%s is not a number setting", id)
 		}
 	}
 	for id := range settingsChoiceFields {
 		switch settingsField(&s, id).(type) {
 		case *int, *todoSide:
 		default:
-			t.Errorf("%s is not a choice setting", id)
+			assert.Failf(t, "test failure", "%s is not a choice setting", id)
 		}
 	}
 }

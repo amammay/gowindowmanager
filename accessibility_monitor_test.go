@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestAccessibilityMonitorReportsTransitionsOnce(t *testing.T) {
@@ -21,39 +23,29 @@ func TestAccessibilityMonitorReportsTransitionsOnce(t *testing.T) {
 	step := func() { clock = clock.Add(300 * time.Millisecond); m.Poll() }
 	m.Poll() // baseline, no report
 	step()
-	if lost+regained != 0 || len(logs) != 0 {
-		t.Fatalf("steady trust reported: %v", logs)
-	}
+	require.Falsef(t, lost+regained != 0 || len(logs) != 0, "steady trust reported: %v", logs)
 	trusted = false
 	clock = clock.Add(100 * time.Millisecond)
 	m.Poll() // inside the interval: not sampled
-	if lost != 0 {
-		t.Fatal("sampled before the interval elapsed")
-	}
+	require.Equal(t, 0, lost, "sampled before the interval elapsed")
 	step()
 	step()
-	if lost != 1 || regained != 0 || len(logs) != 1 {
-		t.Fatalf("loss reported %d times, logs %v", lost, logs)
-	}
+	require.Falsef(t, lost != 1 || regained != 0 || len(logs) != 1, "loss reported %d times, logs %v", lost, logs)
 	trusted = true
 	step()
 	step()
-	if lost != 1 || regained != 1 || len(logs) != 2 {
-		t.Fatalf("recovery: lost %d regained %d logs %v", lost, regained, logs)
-	}
+	require.Falsef(t, lost != 1 || regained != 1 || len(logs) != 2, "recovery: lost %d regained %d logs %v", lost, regained, logs)
 }
 
 func TestAccessibilityMonitorStartingUntrustedIsNotALoss(t *testing.T) {
-	m := &accessibilityMonitor{trusted: func() bool { return false }, now: time.Now, logf: func(string, ...any) { t.Fatal("logged") }, onLost: func() { t.Fatal("lost") }}
+	m := &accessibilityMonitor{trusted: func() bool { return false }, now: time.Now, logf: func(string, ...any) { require.FailNow(t, "logged") }, onLost: func() { require.FailNow(t, "lost") }}
 	m.Poll()
 }
 
 // The running listener samples trust once per accessibilityMonitorInterval, which
 // is also the default for a monitor without an interval.
 func TestAccessibilityMonitorDefaultsToTheRunningInterval(t *testing.T) {
-	if accessibilityMonitorInterval != time.Second {
-		t.Fatalf("accessibilityMonitorInterval = %v; want 1s", accessibilityMonitorInterval)
-	}
+	require.Equalf(t, time.Second, time.Duration(accessibilityMonitorInterval), "accessibilityMonitorInterval = %v; want 1s", accessibilityMonitorInterval)
 	clock := time.Unix(0, 0)
 	samples := 0
 	m := &accessibilityMonitor{
@@ -65,7 +57,5 @@ func TestAccessibilityMonitorDefaultsToTheRunningInterval(t *testing.T) {
 		m.Poll()
 		clock = clock.Add(100 * time.Millisecond)
 	}
-	if samples != 10 {
-		t.Fatalf("trust sampled %d times in 10 s; want 10", samples)
-	}
+	require.Equalf(t, 10, samples, "trust sampled %d times in 10 s; want 10", samples)
 }

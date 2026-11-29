@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // fakeMouseButtonNative stands in for the active tap and the window lookup. The
@@ -138,14 +140,14 @@ func TestMouseButtonTapFollowsBindings(t *testing.T) {
 	f := newMouseButtonFixture(t, false)
 	f.ctrl.SetShortcuts([]Shortcut{mouseLeftHalf})
 	if !f.native.running || f.native.starts != 1 {
-		t.Fatalf("bound shortcut: running=%v starts=%d; want a started tap", f.native.running, f.native.starts)
+		require.FailNowf(t, "test failure", "bound shortcut: running=%v starts=%d; want a started tap", f.native.running, f.native.starts)
 	}
 	if len(f.native.bound) != 1 || f.native.bound[0].Button != 3 {
-		t.Fatalf("native bound %+v; want one Button4 binding", f.native.bound)
+		require.FailNowf(t, "test failure", "native bound %+v; want one Button4 binding", f.native.bound)
 	}
 	f.ctrl.SetShortcuts(nil)
 	if f.native.running || f.native.stops != 1 {
-		t.Fatalf("cleared set: running=%v stops=%d; want the tap stopped", f.native.running, f.native.stops)
+		require.FailNowf(t, "test failure", "cleared set: running=%v stops=%d; want the tap stopped", f.native.running, f.native.stops)
 	}
 }
 
@@ -153,7 +155,7 @@ func TestMouseButtonKeyboardOnlySetLeavesTapOff(t *testing.T) {
 	f := newMouseButtonFixture(t, false)
 	f.ctrl.SetShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Action: "left-half"}})
 	if f.native.starts != 0 || f.native.running || len(f.native.bound) != 0 {
-		t.Fatalf("keyboard-only set started the tap: starts=%d bound=%+v", f.native.starts, f.native.bound)
+		require.FailNowf(t, "test failure", "keyboard-only set started the tap: starts=%d bound=%+v", f.native.starts, f.native.bound)
 	}
 }
 
@@ -163,14 +165,10 @@ func TestMouseButtonTapStaysUpWhilePressIsHeld(t *testing.T) {
 	f.native.held = true
 	f.ctrl.SetShortcuts(nil)
 	f.ctrl.Poll()
-	if !f.native.running {
-		t.Fatal("tap stopped while a swallowed press was still held")
-	}
+	require.True(t, f.native.running, "tap stopped while a swallowed press was still held")
 	f.native.held = false
 	f.ctrl.Poll()
-	if f.native.running {
-		t.Fatal("tap still running after the held press was released")
-	}
+	require.False(t, f.native.running, "tap still running after the held press was released")
 }
 
 func TestMouseButtonStartFailureIsLoggedOnce(t *testing.T) {
@@ -179,17 +177,14 @@ func TestMouseButtonStartFailureIsLoggedOnce(t *testing.T) {
 	f.ctrl.SetShortcuts([]Shortcut{mouseLeftHalf})
 	f.ctrl.Poll()
 	f.ctrl.Poll()
-	if f.native.running {
-		t.Fatal("tap reported running after a failed start")
-	}
-	if n := countLogs(f.logs, "mouse button shortcuts unavailable"); n != 1 {
-		t.Fatalf("start failure logged %d times; want once", n)
+	require.False(t, f.native.running, "tap reported running after a failed start")
+	{
+		n := countLogs(f.logs, "mouse button shortcuts unavailable")
+		require.Equalf(t, 1, n, "start failure logged %d times; want once", n)
 	}
 	f.native.startErr = nil
 	f.ctrl.Poll()
-	if !f.native.running {
-		t.Fatal("poll did not retry the start")
-	}
+	require.True(t, f.native.running, "poll did not retry the start")
 }
 
 func TestMouseButtonBindFailureKeepsPreviousSet(t *testing.T) {
@@ -198,10 +193,10 @@ func TestMouseButtonBindFailureKeepsPreviousSet(t *testing.T) {
 	f.native.bindErr = errors.New("too many")
 	f.ctrl.SetShortcuts([]Shortcut{mouseRightHalf})
 	if len(f.ctrl.shortcuts) != 1 || f.ctrl.shortcuts[0].Action != "left-half" {
-		t.Fatalf("bind failure changed the bound set to %+v", f.ctrl.shortcuts)
+		require.FailNowf(t, "test failure", "bind failure changed the bound set to %+v", f.ctrl.shortcuts)
 	}
 	if countLogs(f.logs, "not bound") != 1 {
-		t.Fatalf("bind failure not logged: %v", f.logs)
+		require.FailNowf(t, "test failure", "bind failure not logged: %v", f.logs)
 	}
 }
 
@@ -209,10 +204,10 @@ func TestMouseButtonPressRunsFocusedWindowByDefault(t *testing.T) {
 	f := newMouseButtonFixture(t, false)
 	f.bindAndPress(t, []Shortcut{mouseLeftHalf}, 0, 77)
 	if len(f.performs) != 1 || f.focused.applyCalls != 1 {
-		t.Fatalf("performs=%d focused applies=%d; want the focused path", len(f.performs), f.focused.applyCalls)
+		require.FailNowf(t, "test failure", "performs=%d focused applies=%d; want the focused path", len(f.performs), f.focused.applyCalls)
 	}
 	if len(f.native.lookups) != 0 || f.under.applyCalls != 0 {
-		t.Fatalf("the window under the pointer was used with the setting off: lookups=%+v", f.native.lookups)
+		require.FailNowf(t, "test failure", "the window under the pointer was used with the setting off: lookups=%+v", f.native.lookups)
 	}
 }
 
@@ -220,16 +215,16 @@ func TestMouseButtonPressUnderCursorActsWithoutFocus(t *testing.T) {
 	f := newMouseButtonFixture(t, true)
 	f.bindAndPress(t, []Shortcut{mouseLeftHalf}, 0, 77)
 	if len(f.native.lookups) != 1 || f.native.lookups[0].windowID != 77 || f.native.lookups[0].at != (Point{250, 250}) {
-		t.Fatalf("lookup = %+v; want the press location and window id", f.native.lookups)
+		require.FailNowf(t, "test failure", "lookup = %+v; want the press location and window id", f.native.lookups)
 	}
 	if f.under.applyCalls != 1 || f.under.frame.X != 0 || f.under.frame.Width != 500 {
-		t.Fatalf("window under the pointer: applies=%d frame=%+v; want the left half", f.under.applyCalls, f.under.frame)
+		require.FailNowf(t, "test failure", "window under the pointer: applies=%d frame=%+v; want the left half", f.under.applyCalls, f.under.frame)
 	}
 	if f.focusedOpens != 0 || f.focused.applyCalls != 0 {
-		t.Fatalf("focused window was opened or moved (opens=%d applies=%d); the press must not focus or act on it", f.focusedOpens, f.focused.applyCalls)
+		require.FailNowf(t, "test failure", "focused window was opened or moved (opens=%d applies=%d); the press must not focus or act on it", f.focusedOpens, f.focused.applyCalls)
 	}
 	if len(f.performs) != 0 {
-		t.Fatalf("focused path ran with the setting on: %+v", f.performs)
+		require.FailNowf(t, "test failure", "focused path ran with the setting on: %+v", f.performs)
 	}
 }
 
@@ -239,14 +234,12 @@ func TestMouseButtonUnderCursorCycleStaysOnThatWindow(t *testing.T) {
 	f.bindAndPress(t, []Shortcut{group}, 0, 77)
 	f.bindAndPress(t, []Shortcut{group}, 0, 77)
 	if f.under.applyCalls != 2 {
-		t.Fatalf("applies on the window under the pointer = %d; want 2", f.under.applyCalls)
+		require.FailNowf(t, "test failure", "applies on the window under the pointer = %d; want 2", f.under.applyCalls)
 	}
 	first, second := f.under.applied[0], f.under.applied[1]
-	if first.X != 0 || first.Width != 500 || second.X != 500 || second.Width != 500 {
-		t.Fatalf("cycle applied %+v then %+v; want left half then right half", first, second)
-	}
+	require.Falsef(t, first.X != 0 || first.Width != 500 || second.X != 500 || second.Width != 500, "cycle applied %+v then %+v; want left half then right half", first, second)
 	if f.focused.applyCalls != 0 || f.focusedOpens != 0 {
-		t.Fatalf("cycle touched the focused window: applies=%d opens=%d", f.focused.applyCalls, f.focusedOpens)
+		require.FailNowf(t, "test failure", "cycle touched the focused window: applies=%d opens=%d", f.focused.applyCalls, f.focusedOpens)
 	}
 }
 
@@ -255,11 +248,9 @@ func TestMouseButtonUnderCursorWithNoWindowBeeps(t *testing.T) {
 	f.native.windowErr = errors.New("no window under the pointer")
 	f.bindAndPress(t, []Shortcut{mouseLeftHalf}, 0, 0)
 	if f.native.beeps != 1 {
-		t.Fatalf("beeps = %d; want 1", f.native.beeps)
+		require.FailNowf(t, "test failure", "beeps = %d; want 1", f.native.beeps)
 	}
-	if f.under.applyCalls != 0 || f.focused.applyCalls != 0 || f.focusedOpens != 0 {
-		t.Fatal("a press with no window still acted on a window")
-	}
+	require.False(t, f.under.applyCalls != 0 || f.focused.applyCalls != 0 || f.focusedOpens != 0, "a press with no window still acted on a window")
 }
 
 func TestMouseButtonTodoBindingUsesFocusedPath(t *testing.T) {
@@ -271,11 +262,9 @@ func TestMouseButtonTodoBindingUsesFocusedPath(t *testing.T) {
 	}
 	toggle := Shortcut{Key: "Button4", Action: todoToggleMarker}
 	f.bindAndPress(t, []Shortcut{toggle}, 0, 77)
-	if len(got) != 1 || got[0].Action != todoToggleMarker {
-		t.Fatalf("Todo binding was not handed to the Todo path: %+v", got)
-	}
+	require.Falsef(t, len(got) != 1 || got[0].Action != todoToggleMarker, "Todo binding was not handed to the Todo path: %+v", got)
 	if len(f.native.lookups) != 0 {
-		t.Fatalf("Todo binding looked up a window under the pointer: %+v", f.native.lookups)
+		require.FailNowf(t, "test failure", "Todo binding looked up a window under the pointer: %+v", f.native.lookups)
 	}
 }
 
@@ -285,7 +274,7 @@ func TestMouseButtonUnderCursorHonorsMissionControl(t *testing.T) {
 	f.session.missionControlActive = func() bool { return true }
 	f.bindAndPress(t, []Shortcut{mouseLeftHalf}, 0, 77)
 	if len(f.native.lookups) != 0 || f.under.applyCalls != 0 {
-		t.Fatalf("shortcut ran while Mission Control was active: lookups=%d applies=%d", len(f.native.lookups), f.under.applyCalls)
+		require.FailNowf(t, "test failure", "shortcut ran while Mission Control was active: lookups=%d applies=%d", len(f.native.lookups), f.under.applyCalls)
 	}
 }
 
@@ -296,13 +285,11 @@ func TestMouseButtonUnderCursorHonorsDisabledApps(t *testing.T) {
 	f.under.bundleAvailable = true
 	f.bindAndPress(t, []Shortcut{mouseLeftHalf}, 0, 77)
 	if f.under.applyCalls != 0 {
-		t.Fatalf("disabled application's window was moved %d times", f.under.applyCalls)
+		require.FailNowf(t, "test failure", "disabled application's window was moved %d times", f.under.applyCalls)
 	}
-	if f.under.closed == 0 {
-		t.Fatal("the refused window handle was not closed")
-	}
+	require.NotEqual(t, 0, f.under.closed, "the refused window handle was not closed")
 	if countLogs(f.logs, "mouse button shortcut failed") != 1 {
-		t.Fatalf("refusal not reported: %v", f.logs)
+		require.FailNowf(t, "test failure", "refusal not reported: %v", f.logs)
 	}
 }
 
@@ -310,14 +297,10 @@ func TestMouseButtonSyncReadsTheSetting(t *testing.T) {
 	c := &mouseButtonController{native: &fakeMouseButtonNative{}}
 	s := DefaultSettings()
 	c.Sync(s)
-	if c.underCursor {
-		t.Fatal("default setting turned window-under-cursor on")
-	}
+	require.False(t, c.underCursor, "default setting turned window-under-cursor on")
 	s.MouseButtonShortcutsUseWindowUnderCursor = true
 	c.Sync(s)
-	if !c.underCursor {
-		t.Fatal("setting not read")
-	}
+	require.True(t, c.underCursor, "setting not read")
 }
 
 // carbonFake is a keyboard registrar whose Stop clears the registration, as Carbon does.
@@ -350,9 +333,7 @@ func newMouseRegistrationRig(t *testing.T, config listenerConfig) *mouseRegistra
 	h := newTodoHotkeys(s, config)
 	reg := &carbonFake{}
 	start, err := carbonRegistrationSet(h.registered)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	reg.registered = start
 	h.registrar = reg
 	mouse := &fakeMouseButtonNative{}
@@ -376,11 +357,11 @@ func mouseMixedConfig() listenerConfig {
 func TestMouseButtonsStayOutOfCarbonRegistration(t *testing.T) {
 	rig := newMouseRegistrationRig(t, mouseMixedConfig())
 	if len(rig.reg.registered) != 1 || rig.reg.registered[0].Key != "A" {
-		t.Fatalf("Carbon registered %+v; want only the keyboard shortcut", rig.reg.registered)
+		require.FailNowf(t, "test failure", "Carbon registered %+v; want only the keyboard shortcut", rig.reg.registered)
 	}
 	assertNoMouseInCarbon(t, rig.reg)
 	if len(rig.mouse.bound) != 2 || rig.mouse.bound[0].Button != 3 || rig.mouse.bound[1].Button != 2 {
-		t.Fatalf("native bound %+v; want Button4 then MiddleButton+Command", rig.mouse.bound)
+		require.FailNowf(t, "test failure", "native bound %+v; want Button4 then MiddleButton+Command", rig.mouse.bound)
 	}
 }
 
@@ -390,32 +371,31 @@ func TestMouseButtonsFollowSuspensionAndReload(t *testing.T) {
 	rig.h.frontmost = func() (string, bool) { return "com.example.off", true }
 	noErr(t, rig.h.Poll())
 	if len(rig.mouse.bound) != 0 || rig.mouse.running {
-		t.Fatalf("suspended application: bound=%+v running=%v; want no mouse shortcut", rig.mouse.bound, rig.mouse.running)
+		require.FailNowf(t, "test failure", "suspended application: bound=%+v running=%v; want no mouse shortcut", rig.mouse.bound, rig.mouse.running)
 	}
 	if len(rig.reg.registered) != 0 {
-		t.Fatalf("suspended application left keyboard shortcuts registered: %+v", rig.reg.registered)
+		require.FailNowf(t, "test failure", "suspended application left keyboard shortcuts registered: %+v", rig.reg.registered)
 	}
 	// Suspension keeps Todo bindings only; with none configured, Carbon is stopped.
-	if rig.reg.stopCalls == 0 {
-		t.Fatal("suspension did not stop the keyboard registration")
-	}
+	require.NotEqual(t, 0, rig.reg.stopCalls, "suspension did not stop the keyboard registration")
 	rig.h.frontmost = func() (string, bool) { return "com.example.other", true }
 	noErr(t, rig.h.Poll())
 	if len(rig.mouse.bound) != 2 || !rig.mouse.running {
-		t.Fatalf("resumed: bound=%+v running=%v; want the mouse shortcuts back", rig.mouse.bound, rig.mouse.running)
+		require.FailNowf(t, "test failure", "resumed: bound=%+v running=%v; want the mouse shortcuts back", rig.mouse.bound, rig.mouse.running)
 	}
 
 	// A reload that drops every mouse shortcut clears the native bindings.
 	next := mouseMixedConfig()
 	next.Shortcuts = next.Shortcuts[:1]
-	if err := rig.h.replace(next); err != nil {
-		t.Fatalf("replace: %v", err)
+	{
+		err := rig.h.replace(next)
+		require.NoErrorf(t, err, "replace: %v", err)
 	}
 	if len(rig.mouse.bound) != 0 {
-		t.Fatalf("reload without mouse shortcuts left bound=%+v", rig.mouse.bound)
+		require.FailNowf(t, "test failure", "reload without mouse shortcuts left bound=%+v", rig.mouse.bound)
 	}
 	if len(rig.reg.registered) != 1 {
-		t.Fatalf("keyboard registration after reload = %+v", rig.reg.registered)
+		require.FailNowf(t, "test failure", "keyboard registration after reload = %+v", rig.reg.registered)
 	}
 	assertNoMouseInCarbon(t, rig.reg)
 }
@@ -425,9 +405,7 @@ func assertNoMouseInCarbon(t *testing.T, reg *carbonFake) {
 	t.Helper()
 	for _, call := range reg.startCalls {
 		for _, s := range call {
-			if isMouseButtonKey(s.Key) {
-				t.Fatalf("a mouse shortcut reached Carbon: %+v", call)
-			}
+			require.Falsef(t, isMouseButtonKey(s.Key), "a mouse shortcut reached Carbon: %+v", call)
 		}
 	}
 }
@@ -437,24 +415,21 @@ func TestMouseButtonsOnlyConfigStartsWithNoCarbonShortcut(t *testing.T) {
 	c.Shortcuts = []Shortcut{{Key: "Button4", Action: "left-half"}}
 	rig := newMouseRegistrationRig(t, c)
 	if len(rig.reg.registered) != 0 {
-		t.Fatalf("mouse-only configuration registered %+v with Carbon", rig.reg.registered)
+		require.FailNowf(t, "test failure", "mouse-only configuration registered %+v with Carbon", rig.reg.registered)
 	}
 	if len(rig.mouse.bound) != 1 || !rig.mouse.running {
-		t.Fatalf("mouse-only configuration: bound=%+v running=%v", rig.mouse.bound, rig.mouse.running)
+		require.FailNowf(t, "test failure", "mouse-only configuration: bound=%+v running=%v", rig.mouse.bound, rig.mouse.running)
 	}
 }
 
 func TestMouseButtonUnderCursorSettingRoundTrip(t *testing.T) {
-	if DefaultSettings().MouseButtonShortcutsUseWindowUnderCursor {
-		t.Fatal("default mouseButtonShortcutsUseWindowUnderCursor = true; want false")
-	}
+	require.False(t, DefaultSettings().MouseButtonShortcutsUseWindowUnderCursor, "default mouseButtonShortcutsUseWindowUnderCursor = true; want false")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":true}`))
-	if err != nil || !got.MouseButtonShortcutsUseWindowUnderCursor {
-		t.Fatalf("true decoded as %v, err %v", got.MouseButtonShortcutsUseWindowUnderCursor, err)
-	}
+	require.Falsef(t, err != nil || !got.MouseButtonShortcutsUseWindowUnderCursor, "true decoded as %v, err %v", got.MouseButtonShortcutsUseWindowUnderCursor, err)
 	for _, input := range []string{`{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":null}`, `{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":"yes"}`} {
-		if _, err := DecodeSettings(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "mouseButtonShortcutsUseWindowUnderCursor") {
-			t.Fatalf("DecodeSettings(%s) error = %v; want rejection naming the key", input, err)
+		{
+			_, err := DecodeSettings(strings.NewReader(input))
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "mouseButtonShortcutsUseWindowUnderCursor"), "DecodeSettings(%s) error = %v; want rejection naming the key", input, err)
 		}
 	}
 }

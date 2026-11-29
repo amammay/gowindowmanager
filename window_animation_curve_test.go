@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 // Expected values are computed by hand from the polynomials, not from the Go code:
 //
@@ -28,8 +32,9 @@ func TestWinAnimCurveValuesMatchHandComputedPolynomials(t *testing.T) {
 		{"resize(0.25)", winAnimResizeValue(0.25), 0.3671875},
 	}
 	for _, c := range cases {
-		if d := c.got - c.want; d > winAnimCurveTolerance || d < -winAnimCurveTolerance {
-			t.Errorf("%s = %.12f, want %.12f", c.name, c.got, c.want)
+		{
+			d := c.got - c.want
+			assert.Falsef(t, d > winAnimCurveTolerance || d < -winAnimCurveTolerance, "%s = %.12f, want %.12f", c.name, c.got, c.want)
 		}
 	}
 }
@@ -40,46 +45,45 @@ func TestWinAnimCurvesFixEndpointsAndClampProgress(t *testing.T) {
 	}
 	for name, curve := range curves {
 		if curve(0) != 0 {
-			t.Errorf("%s(0) = %v, want 0", name, curve(0))
+			assert.Failf(t, "test failure", "%s(0) = %v, want 0", name, curve(0))
 		}
 		if curve(1) != 1 {
-			t.Errorf("%s(1) = %v, want 1", name, curve(1))
+			assert.Failf(t, "test failure", "%s(1) = %v, want 1", name, curve(1))
 		}
 		if curve(-3) != 0 || curve(7) != 1 {
-			t.Errorf("%s does not clamp progress: %v, %v", name, curve(-3), curve(7))
+			assert.Failf(t, "test failure", "%s does not clamp progress: %v, %v", name, curve(-3), curve(7))
 		}
 	}
 }
 
 func TestWinAnimCurveTimingConstants(t *testing.T) {
-	if winAnimCurveDuration != 0.24 {
-		t.Errorf("duration = %v", winAnimCurveDuration)
-	}
+	assert.Truef(t, (winAnimCurveDuration) == (0.24), "duration = %v", winAnimCurveDuration)
 	if d := winAnimUnsnapDuration() - 0.15; d > winAnimCurveTolerance || d < -winAnimCurveTolerance {
-		t.Errorf("unsnapDuration = %.12f, want 0.15", winAnimUnsnapDuration())
+		assert.Failf(t, "test failure", "unsnapDuration = %.12f, want 0.15", winAnimUnsnapDuration())
 	}
 }
 
 func TestWinAnimProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
 	for _, profile := range []winAnimProfile{winAnimProfileStandard, winAnimProfileKeyboard} {
-		if got := profile.constraintCorrection(-1); got != 0 {
-			t.Errorf("negative elapsed = %v, want 0", got)
+		{
+			got := profile.constraintCorrection(-1)
+			assert.Equalf(t, float64(0), got, "negative elapsed = %v, want 0", got)
 		}
-		if got := profile.constraintCorrection(1.0 / 120); got != 0.5 {
-			t.Errorf("half a sixtieth = %v, want 0.5", got)
+		{
+			got := profile.constraintCorrection(1.0 / 120)
+			assert.Equalf(t, float64(0.5), got, "half a sixtieth = %v, want 0.5", got)
 		}
-		if got := profile.constraintCorrection(1); got != 1 {
-			t.Errorf("one second = %v, want 1", got)
+		{
+			got := profile.constraintCorrection(1)
+			assert.Equalf(t, float64(1), got, "one second = %v, want 1", got)
 		}
 	}
 }
 
 func TestWinAnimPreviewDecelerationSolvesTheBezierX(t *testing.T) {
-	if winAnimPreviewDecelerationDuration != 0.20 {
-		t.Errorf("duration = %v", winAnimPreviewDecelerationDuration)
-	}
+	assert.Truef(t, (winAnimPreviewDecelerationDuration) == (0.20), "duration = %v", winAnimPreviewDecelerationDuration)
 	if winAnimPreviewDecelerationValue(0) != 0 || winAnimPreviewDecelerationValue(1) != 1 {
-		t.Errorf("endpoints: %v, %v", winAnimPreviewDecelerationValue(0), winAnimPreviewDecelerationValue(1))
+		assert.Failf(t, "test failure", "endpoints: %v, %v", winAnimPreviewDecelerationValue(0), winAnimPreviewDecelerationValue(1))
 	}
 	// Reference values from a Newton solve of the x coordinate, independent of the bisection.
 	cases := map[float64]float64{
@@ -89,7 +93,7 @@ func TestWinAnimPreviewDecelerationSolvesTheBezierX(t *testing.T) {
 	}
 	for x, want := range cases {
 		if d := winAnimPreviewDecelerationValue(x) - want; d > 1e-9 || d < -1e-9 {
-			t.Errorf("value(%v) = %.12f, want %.12f", x, winAnimPreviewDecelerationValue(x), want)
+			assert.Failf(t, "test failure", "value(%v) = %.12f, want %.12f", x, winAnimPreviewDecelerationValue(x), want)
 		}
 	}
 }

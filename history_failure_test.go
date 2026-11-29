@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
@@ -14,7 +16,7 @@ func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	wantErrIs(t, s.Perform("left-half"), errFFReject)
 	if len(s.states) != 0 {
-		t.Fatalf("failed first placement tracked %d windows", len(s.states))
+		require.FailNowf(t, "test failure", "failed first placement tracked %d windows", len(s.states))
 	}
 	wantFrame(t, w, Rect{10, 10, 300, 200}, "rejected write moved window to")
 	ffAssertCloses(t, b, []int{1})
@@ -86,8 +88,9 @@ func TestFFTrackedWindowHandlesCloseOncePerCallAndRetainedOnlyUntilClose(t *test
 	mustPerform(t, s, "left-half")
 	ffAssertCloses(t, b, []int{0})
 	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
-	if err := s.Perform("right-half"); err == nil {
-		t.Fatal("expected rejection")
+	{
+		err := s.Perform("right-half")
+		require.Error(t, err, "expected rejection")
 	}
 	ffAssertCloses(t, b, []int{0, 1})
 	mustPerform(t, s, "right-half")
@@ -120,7 +123,7 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 			s := ffSession(b, false, SubsequentNone)
 			wantErrIs(t, s.Perform("left-half"), tc.want)
 			if len(s.states) != 0 {
-				t.Fatalf("tracked %d windows", len(s.states))
+				require.FailNowf(t, "test failure", "tracked %d windows", len(s.states))
 			}
 			ffAssertCloses(t, b, []int{1})
 			wantFrame(t, w, Rect{10, 10, 300, 200}, "window moved to")
@@ -150,7 +153,7 @@ func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	wantErrIs(t, s.Perform("left-half"), errFFOpen)
 	if len(s.states) != 0 || len(b.handles) != 0 || b.displayCalls != 0 {
-		t.Fatalf("states=%d handles=%d displayCalls=%d", len(s.states), len(b.handles), b.displayCalls)
+		require.FailNowf(t, "test failure", "states=%d handles=%d displayCalls=%d", len(s.states), len(b.handles), b.displayCalls)
 	}
 
 	// A tracked window whose open fails keeps its history and closes nothing.
@@ -185,10 +188,10 @@ func TestFFDisappearedWindowKeepsStateAndNewWindowGetsFreshHistory(t *testing.T)
 	// A different window gets its own history, based on its own frame.
 	mustPerform(t, s, "right-half")
 	if len(s.states) != 2 {
-		t.Fatalf("states=%d want 2 (dead window stays retained until eviction or Close)", len(s.states))
+		require.FailNowf(t, "test failure", "states=%d want 2 (dead window stays retained until eviction or Close)", len(s.states))
 	}
 	if s.states[1].restoreFrame != other {
-		t.Fatalf("new window restoreFrame=%+v want its own %+v", s.states[1].restoreFrame, other)
+		require.FailNowf(t, "test failure", "new window restoreFrame=%+v want its own %+v", s.states[1].restoreFrame, other)
 	}
 	mustPerform(t, s, "restore")
 	wantFrame(t, bw, other, "restore on new window")
@@ -206,11 +209,9 @@ func TestFFSameIdentityHandlesShareHistory(t *testing.T) {
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half", "restore")
-	if b.handles[0] == b.handles[1] {
-		t.Fatal("test precondition: handles must be distinct objects")
-	}
+	require.True(t, (b.handles[0]) != (b.handles[1]), "test precondition: handles must be distinct objects")
 	if len(s.states) != 1 {
-		t.Fatalf("same identity tracked %d states", len(s.states))
+		require.FailNowf(t, "test failure", "same identity tracked %d states", len(s.states))
 	}
 	wantFrame(t, a, orig, "second handle restored")
 	s.Close()
@@ -227,11 +228,11 @@ func TestFFDistinctIdentityWithIdenticalFramesDoesNotShareHistory(t *testing.T) 
 	// b has the same frame as a but is a different window: it must not see a's history.
 	ffRestoreUnavailable(t, s.Perform("restore"))
 	if len(s.states) != 1 {
-		t.Fatalf("states=%d want 1", len(s.states))
+		require.FailNowf(t, "test failure", "states=%d want 1", len(s.states))
 	}
 	mustPerform(t, s, "right-half")
 	if len(s.states) != 2 {
-		t.Fatalf("states=%d want 2", len(s.states))
+		require.FailNowf(t, "test failure", "states=%d want 2", len(s.states))
 	}
 	mustPerform(t, s, "restore")
 	wantFrame(t, bw, frame, "b restored")
@@ -261,20 +262,21 @@ func TestFFBoundedRetentionEvictsFirstInsertedWindowAndEvictedIsFresh(t *testing
 	for i := 0; i < n; i++ {
 		mustPerform(t, s, "left-half")
 		if len(s.states) > n {
-			t.Fatalf("tracked %d windows, bound is %d", len(s.states), n)
+			require.FailNowf(t, "test failure", "tracked %d windows, bound is %d", len(s.states), n)
 		}
 	}
 	mustPerform(t, s, "left-half")
 	if len(s.states) != n {
-		t.Fatalf("touch changed tracked count to %d", len(s.states))
+		require.FailNowf(t, "test failure", "touch changed tracked count to %d", len(s.states))
 	}
 	// Eviction is by first insertion (FIFO): window 0 is evicted even though it was the most recently placed.
 	mustPerform(t, s, "left-half")
 	if len(s.states) != n {
-		t.Fatalf("tracked %d windows after eviction, want %d", len(s.states), n)
+		require.FailNowf(t, "test failure", "tracked %d windows after eviction, want %d", len(s.states), n)
 	}
-	if got := s.states[0].window.(*ffHandle).state.id; got != "1" {
-		t.Fatalf("oldest retained window=%s want 1 (window 0 should be evicted)", got)
+	{
+		got := s.states[0].window.(*ffHandle).state.id
+		require.Equalf(t, string("1"), got, "oldest retained window=%s want 1 (window 0 should be evicted)", got)
 	}
 	want := make([]int, len(b.handles))
 	want[0] = 1 // evicted retained handle for window 0
@@ -288,11 +290,9 @@ func TestFFBoundedRetentionEvictsFirstInsertedWindowAndEvictedIsFresh(t *testing
 	// Its new history starts from the frame it has now, not from the evicted original.
 	evictedFrame := windows[0].frame
 	mustPerform(t, s, "restore")
-	if evictedFrame == orig {
-		t.Fatalf("test precondition: window 0 should have moved away from %+v", orig)
-	}
+	require.NotEqualf(t, orig, evictedFrame, "test precondition: window 0 should have moved away from %+v", orig)
 	if windows[0].frame != evictedFrame {
-		t.Fatalf("restore frame=%+v want the post-eviction baseline %+v (evicted original %+v was reused)", windows[0].frame, evictedFrame, orig)
+		require.FailNowf(t, "test failure", "restore frame=%+v want the post-eviction baseline %+v (evicted original %+v was reused)", windows[0].frame, evictedFrame, orig)
 	}
 }
 
@@ -309,7 +309,7 @@ func TestFFSessionCloseReleasesRetainedHandlesOnceAndPerformAfterCloseIsFresh(t 
 	s.Close()
 	ffAssertCloses(t, b, []int{1, 1, 1})
 	if len(s.states) != 0 {
-		t.Fatalf("states after Close=%d", len(s.states))
+		require.FailNowf(t, "test failure", "states after Close=%d", len(s.states))
 	}
 	s.Close()
 	ffAssertCloses(t, b, []int{1, 1, 1})
@@ -320,7 +320,7 @@ func TestFFSessionCloseReleasesRetainedHandlesOnceAndPerformAfterCloseIsFresh(t 
 	reopened := a.frame // the window's frame at reopen is the baseline for the fresh history
 	mustPerform(t, s, "right-half")
 	if len(s.states) != 1 || s.states[0].restoreFrame != reopened || reopened == orig {
-		t.Fatalf("fresh session states=%d restoreFrame=%+v want reopen frame %+v (not original %+v)", len(s.states), s.states[0].restoreFrame, reopened, orig)
+		require.FailNowf(t, "test failure", "fresh session states=%d restoreFrame=%+v want reopen frame %+v (not original %+v)", len(s.states), s.states[0].restoreFrame, reopened, orig)
 	}
 	ffAssertCloses(t, b, []int{1, 1, 1, 1, 0})
 	s.Close()
@@ -355,11 +355,11 @@ func TestFFRestoreWithoutHistoryClosesItsHandleOnce(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	ffRestoreUnavailable(t, s.Perform("restore"))
 	if len(s.states) != 0 {
-		t.Fatalf("restore without history tracked %d windows", len(s.states))
+		require.FailNowf(t, "test failure", "restore without history tracked %d windows", len(s.states))
 	}
 	ffAssertCloses(t, b, []int{1})
 	if b.displayCalls != 0 {
-		t.Fatalf("restore queried displays %d times", b.displayCalls)
+		require.FailNowf(t, "test failure", "restore queried displays %d times", b.displayCalls)
 	}
 }
 
@@ -370,11 +370,9 @@ func TestFFUnknownActionNeverOpensWindow(t *testing.T) {
 	b.queue("a")
 	s := ffSession(b, false, SubsequentNone)
 	err := s.Perform("not-a-real-action")
-	if err == nil || !strings.Contains(err.Error(), "invalid action") {
-		t.Fatalf("err=%v want invalid action", err)
-	}
+	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "invalid action"), "err=%v want invalid action", err)
 	if b.opens != 0 || len(b.handles) != 0 || b.displayCalls != 0 || len(s.states) != 0 {
-		t.Fatalf("opens=%d handles=%d displayCalls=%d states=%d", b.opens, len(b.handles), b.displayCalls, len(s.states))
+		require.FailNowf(t, "test failure", "opens=%d handles=%d displayCalls=%d states=%d", b.opens, len(b.handles), b.displayCalls, len(s.states))
 	}
 
 	// On a tracked session it also changes nothing.
@@ -382,11 +380,12 @@ func TestFFUnknownActionNeverOpensWindow(t *testing.T) {
 	mustPerform(t, s, "left-half")
 	before := ffSnapshot(s)
 	opens := b.opens
-	if err := s.Perform("bogus"); err == nil {
-		t.Fatal("expected invalid action")
+	{
+		err := s.Perform("bogus")
+		require.Error(t, err, "expected invalid action")
 	}
 	if b.opens != opens {
-		t.Fatalf("invalid action opened a window (opens %d -> %d)", opens, b.opens)
+		require.FailNowf(t, "test failure", "invalid action opened a window (opens %d -> %d)", opens, b.opens)
 	}
 	ffAssertStates(t, s, before)
 	s.Close()

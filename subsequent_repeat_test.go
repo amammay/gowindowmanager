@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // repeatCase names one cycling action, the layout its first repeat selects, and
@@ -86,7 +88,7 @@ func TestRepeatCycleMonitorTakesPrecedence(t *testing.T) {
 			s, w := modeSession(t, SubsequentCycleMonitor, Rect{10, 10, 100, 100}, 2, displays)
 			mustPerform(t, s, tc.action, tc.action)
 			if want := mustPlacement(t, w.frame, displays, tc.action); w.frame != want || w.frame.X < tc.second.X {
-				t.Fatalf("cycle-monitor frame=%+v; want destination display layout %+v", w.frame, want)
+				require.FailNowf(t, "test failure", "cycle-monitor frame=%+v; want destination display layout %+v", w.frame, want)
 			}
 		})
 	}

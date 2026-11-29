@@ -1,10 +1,12 @@
 package main
 
 import (
-	"errors"
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // A half or top half carried between a landscape and a portrait display keeps
@@ -27,8 +29,9 @@ func TestTransferRectOrientationChange(t *testing.T) {
 		{"empty source", Rect{1, 2, 3, 4}, Rect{}, landscape, Rect{1, 2, 3, 4}},
 		{"empty destination", Rect{1, 2, 3, 4}, landscape, Rect{}, Rect{1, 2, 3, 4}},
 	} {
-		if got := transferRect(tc.window, tc.source, tc.dst, 4); got != tc.want {
-			t.Errorf("%s: got %+v; want %+v", tc.name, got, tc.want)
+		{
+			got := transferRect(tc.window, tc.source, tc.dst, 4)
+			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -38,37 +41,43 @@ func TestDisplayLookupBoundaries(t *testing.T) {
 	right := Display{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}}
 	displays := []Display{right, left}
 	offscreen := Rect{9000, 9000, 10, 10}
-	if got := BestDisplayOrdered(offscreen, nil, 0, screenOrderingMinX); got != -1 {
-		t.Errorf("no displays = %d", got)
+	{
+		got := BestDisplayOrdered(offscreen, nil, 0, screenOrderingMinX)
+		assert.Equalf(t, -1, got, "no displays = %d", got)
 	}
 	for primary, want := range map[int]int{-1: 0, 0: 0, 1: 1, 2: 0} {
-		if got := BestDisplayOrdered(offscreen, displays, primary, screenOrderingMinX); got != want {
-			t.Errorf("offscreen window with primary %d = %d; want %d", primary, got, want)
+		{
+			got := BestDisplayOrdered(offscreen, displays, primary, screenOrderingMinX)
+			assert.Equalf(t, want, got, "offscreen window with primary %d = %d; want %d", primary, got, want)
 		}
 	}
 	ordered := OrderedDisplaysByX(displays, screenOrderingMinX)
 	for index, want := range map[int]int{-1: 0, 0: 1, 1: 0, 2: 0} {
-		if got := orderedDisplayIndex(displays, ordered, index); got != want {
-			t.Errorf("orderedDisplayIndex(%d) = %d; want %d", index, got, want)
+		{
+			got := orderedDisplayIndex(displays, ordered, index)
+			assert.Equalf(t, want, got, "orderedDisplayIndex(%d) = %d; want %d", index, got, want)
 		}
 	}
 	next, _ := LookupAction("next-display")
 	for _, current := range []int{-1, 2} {
-		if _, err := transferPlacementWithTolerance(offscreen, displays, current, next, 4); !errors.Is(err, errNoDisplays) {
-			t.Errorf("current %d: error = %v", current, err)
+		{
+			_, err := transferPlacementWithTolerance(offscreen, displays, current, next, 4)
+			assert.ErrorIsf(t, err, errNoDisplays, "current %d: error = %v", current, err)
 		}
 	}
 	for action, want := range map[string]string{"move-left": "move-right", "move-right": "move-left"} {
-		if index, got := planAcrossMove(nil, 0, action, screenOrderingMinX); index != 0 || got != want {
-			t.Errorf("%s with no displays = %d, %s; want 0, %s", action, index, got, want)
+		{
+			index, got := planAcrossMove(nil, 0, action, screenOrderingMinX)
+			assert.Falsef(t, index != 0 || got != want, "%s with no displays = %d, %s; want 0, %s", action, index, got, want)
 		}
 	}
 }
 
 func TestCycleSizeBoundaries(t *testing.T) {
 	for _, bits := range []int{-1, validCycleSizeBits + 1} {
-		if got := cycleSizeFractions(bits); got != nil {
-			t.Errorf("cycleSizeFractions(%d) = %v", bits, got)
+		{
+			got := cycleSizeFractions(bits)
+			assert.Nilf(t, got, "cycleSizeFractions(%d) = %v", bits, got)
 		}
 	}
 	fractions := []float64{.5, .75}
@@ -79,40 +88,45 @@ func TestCycleSizeBoundaries(t *testing.T) {
 		{-1, 0, .5}, {0, 1, .75}, {1, 0, .5}, {2, 0, .5},
 	} {
 		fraction, index, ok := nextCycleSize(fractions, tc.current)
-		if !ok || index != tc.index || fraction != tc.fraction {
-			t.Errorf("nextCycleSize(%d) = %v, %d, %v", tc.current, fraction, index, ok)
-		}
+		assert.Falsef(t, !ok || index != tc.index || fraction != tc.fraction, "nextCycleSize(%d) = %v, %d, %v", tc.current, fraction, index, ok)
 	}
-	if fraction, index, ok := nextCycleSize(nil, 0); ok || index != -1 || fraction != .5 {
-		t.Errorf("empty list = %v, %d, %v", fraction, index, ok)
+	{
+		fraction, index, ok := nextCycleSize(nil, 0)
+		assert.Falsef(t, ok || index != -1 || fraction != .5, "empty list = %v, %d, %v", fraction, index, ok)
 	}
 }
 
 func TestSplitPlacementsIgnoreOtherActions(t *testing.T) {
 	window, bounds := Rect{1, 2, 3, 4}, Rect{0, 0, 100, 100}
-	if got := halfSplitPlacement(window, bounds, "top-left", defaultSideSplit); got != window {
-		t.Errorf("half placement of a corner = %+v", got)
+	{
+		got := halfSplitPlacement(window, bounds, "top-left", defaultSideSplit)
+		assert.Equalf(t, window, got, "half placement of a corner = %+v", got)
 	}
-	if got := cornerSplitPlacement(window, bounds, "left-half", defaultSideSplit); got != window {
-		t.Errorf("corner placement of a half = %+v", got)
+	{
+		got := cornerSplitPlacement(window, bounds, "left-half", defaultSideSplit)
+		assert.Equalf(t, window, got, "corner placement of a half = %+v", got)
 	}
-	if got := halfCyclePlacement(window, bounds, "maximize", .5); got != window {
-		t.Errorf("half cycle of maximize = %+v", got)
+	{
+		got := halfCyclePlacement(window, bounds, "maximize", .5)
+		assert.Equalf(t, window, got, "half cycle of maximize = %+v", got)
 	}
 	for _, action := range []string{"top-left", "top-right", "bottom-left", "bottom-right"} {
-		if got := cornerAction(cornerPosition(action)); got != action {
-			t.Errorf("corner round trip %s = %s", action, got)
+		{
+			got := cornerAction(cornerPosition(action))
+			assert.Equalf(t, action, got, "corner round trip %s = %s", action, got)
 		}
 	}
-	if got := cornerPosition("left-half"); got != -1 {
-		t.Errorf("cornerPosition of a half = %d", got)
+	{
+		got := cornerPosition("left-half")
+		assert.Equalf(t, -1, got, "cornerPosition of a half = %d", got)
 	}
 }
 
 func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 	bounds, window := Rect{0, 0, 100, 100}, Rect{0, 0, 50, 50}
-	if got, err := PlanCascadeActiveAppFrames(Rect{}, nil, 30); err != nil || len(got) != 0 || got == nil {
-		t.Errorf("no windows = %v, %v; want an empty plan", got, err)
+	{
+		got, err := PlanCascadeActiveAppFrames(Rect{}, nil, 30)
+		assert.Falsef(t, err != nil || len(got) != 0 || got == nil, "no windows = %v, %v; want an empty plan", got, err)
 	}
 	for name, tc := range map[string]struct {
 		bounds, first Rect
@@ -125,20 +139,17 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 		"empty window":    {bounds, Rect{}, 30},
 		"NaN window":      {bounds, Rect{0, math.NaN(), 50, 50}, 30},
 	} {
-		if got, err := PlanCascadeActiveAppFrames(tc.bounds, []Rect{tc.first}, tc.delta); err == nil {
-			t.Errorf("%s: planned %v", name, got)
+		{
+			got, err := PlanCascadeActiveAppFrames(tc.bounds, []Rect{tc.first}, tc.delta)
+			assert.Errorf(t, err, "%s: planned %v", name, got)
 		}
 	}
 	// More windows than points of room: the offset shrinks and every frame fits.
 	input := slices.Repeat([]Rect{window}, 200)
 	frames, err := PlanCascadeActiveAppFrames(bounds, input, 30)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for i, f := range frames {
-		if f.Width <= 0 || f.Height <= 0 || f.X < -1e-9 || f.Y < -1e-9 || f.maxX() > 100+1e-9 || f.maxY() > 100+1e-9 {
-			t.Fatalf("frame %d = %+v leaves the bounds", i, f)
-		}
+		require.Falsef(t, f.Width <= 0 || f.Height <= 0 || f.X < -1e-9 || f.Y < -1e-9 || f.maxX() > 100+1e-9 || f.maxY() > 100+1e-9, "frame %d = %+v leaves the bounds", i, f)
 	}
 }
 
@@ -159,8 +170,9 @@ func TestGridConstraintObserving(t *testing.T) {
 		{"maximum under the minimum is ignored", ranged, 50, 200, ranged},
 		{"fixed never changes", fixedGridConstraint(250), 300, 200, fixedGridConstraint(250)},
 	} {
-		if got := tc.from.observing(tc.achieved, tc.requested); got != tc.want {
-			t.Errorf("%s: got %+v; want %+v", tc.name, got, tc.want)
+		{
+			got := tc.from.observing(tc.achieved, tc.requested)
+			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -168,12 +180,14 @@ func TestGridConstraintObserving(t *testing.T) {
 func TestStackHelperBoundaries(t *testing.T) {
 	frames := []Rect{{0, 0, 100, 100}}
 	for _, member := range []int{-1, 1} {
-		if _, ok := stackAnchor(member, frames, 30, 2, nil); ok {
-			t.Errorf("stackAnchor(%d) found an anchor", member)
+		{
+			_, ok := stackAnchor(member, frames, 30, 2, nil)
+			assert.Falsef(t, ok, "stackAnchor(%d) found an anchor", member)
 		}
 	}
-	if got := stackBadgeSameSizeIndices(nil, 30, 2, 2); got != nil {
-		t.Errorf("no frames = %v", got)
+	{
+		got := stackBadgeSameSizeIndices(nil, 30, 2, 2)
+		assert.Nilf(t, got, "no frames = %v", got)
 	}
 	for _, tc := range []struct {
 		a, b []stackWindowID
@@ -184,8 +198,9 @@ func TestStackHelperBoundaries(t *testing.T) {
 		{[]stackWindowID{1}, []stackWindowID{1, 2}, false},
 		{[]stackWindowID{1, 2}, []stackWindowID{1}, false},
 	} {
-		if got := sameStackIDSet(tc.a, tc.b); got != tc.want {
-			t.Errorf("sameStackIDSet(%v, %v) = %v", tc.a, tc.b, got)
+		{
+			got := sameStackIDSet(tc.a, tc.b)
+			assert.Equalf(t, tc.want, got, "sameStackIDSet(%v, %v) = %v", tc.a, tc.b, got)
 		}
 	}
 }

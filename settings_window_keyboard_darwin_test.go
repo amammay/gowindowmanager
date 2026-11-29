@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // TestSettingsWindowKeyboard opens the real settings window and checks its keyboard
@@ -25,7 +27,7 @@ func TestSettingsWindowKeyboard(t *testing.T) {
 		t.Log(line)
 	}
 	for _, failure := range settingsKeyboardFailures {
-		t.Error(failure)
+		assert.Fail(t, failure)
 	}
 }
 
@@ -44,11 +46,11 @@ func checkSettingsWindowKeyboard() {
 	native := newSettingsWindowNative()
 	model, err := json.Marshal(settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true, LoginItemAvailable: true}))
 	if err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 	if err := native.Show(model); err != nil {
-		t.Fatal(err)
+		assert.Fail(t, fmt.Sprint(err))
 		return
 	}
 	defer native.Close()
@@ -56,21 +58,17 @@ func checkSettingsWindowKeyboard() {
 	loop := settingsWindowKeyLoop()
 	t.Logf("key view loop: %q", loop)
 	if len(loop) == 0 {
-		t.Fatal("the settings window has no initial first responder or an empty key view loop")
+		assert.Fail(t, "the settings window has no initial first responder or an empty key view loop")
 		return
 	}
 	if loop[0] != "Left" {
-		t.Errorf("first control = %q; want the first recorder of the Shortcuts tab", loop[0])
+		assert.Failf(t, "test failure", "first control = %q; want the first recorder of the Shortcuts tab", loop[0])
 	}
 	for _, want := range []string{"Right", "Top Left", "Maximize"} {
-		if !slices.Contains(loop, want) {
-			t.Errorf("key view loop %q lacks %q", loop, want)
-		}
+		assert.Truef(t, slices.Contains(loop, want), "key view loop %q lacks %q", loop, want)
 	}
 	for _, label := range loop {
-		if len(label) > 3 && label[:2] == "NS" && label != "NSScroller" {
-			t.Errorf("key view loop has an unlabeled %s", label)
-		}
+		assert.Falsef(t, len(label) > 3 && label[:2] == "NS" && label != "NSScroller", "key view loop has an unlabeled %s", label)
 	}
 
 	const (
@@ -82,66 +80,54 @@ func checkSettingsWindowKeyboard() {
 		keyEscape   = 53
 	)
 	if got := settingsWindowCurrentTitle(); got != "Shortcuts" {
-		t.Fatalf("title = %q", got)
+		assert.Failf(t, "test failure", "title = %q", got)
 		return
 	}
 	// A recording recorder takes the window's own keys: Command-W is recorded for
 	// left-half instead of closing, and Escape then only cancels a new recording.
-	if !settingsWindowPressFocused() {
-		t.Error("the focused control is not a button")
-	}
-	if !settingsWindowSendKey(keyW, flagCommand, "w") || !settingsWindowVisible() {
-		t.Error("Command-W while recording was not recorded")
-	}
-	if change, ok := native.Take(); !ok || change.ID != "shortcut:left-half" || change.Value != fmt.Sprintf("%d %d", keyW, flagCommand) {
-		t.Errorf("recorded change = %+v, %v", change, ok)
+	assert.True(t, settingsWindowPressFocused(), "the focused control is not a button")
+	assert.False(t, !settingsWindowSendKey(keyW, flagCommand, "w") || !settingsWindowVisible(), "Command-W while recording was not recorded")
+	{
+		change, ok := native.Take()
+		assert.Falsef(t, !ok || change.ID != "shortcut:left-half" || change.Value != fmt.Sprintf("%d %d", keyW, flagCommand), "recorded change = %+v, %v", change, ok)
 	}
 	settingsWindowPressFocused()
-	if !settingsWindowSendKey(keyEscape, 0, "\x1b") {
-		t.Error("Escape while recording was not taken")
-	}
-	if change, ok := native.Take(); ok {
-		t.Errorf("Escape queued %+v", change)
+	assert.True(t, settingsWindowSendKey(keyEscape, 0, "\x1b"), "Escape while recording was not taken")
+	{
+		change, ok := native.Take()
+		assert.Falsef(t, ok, "Escape queued %+v", change)
 	}
 	if !settingsWindowSendKey(keyTab, flagControl, "\t") || settingsWindowCurrentTitle() != "Snap Areas" {
-		t.Errorf("Control-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
+		assert.Failf(t, "test failure", "Control-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl, "\t") || settingsWindowCurrentTitle() != "Behavior" {
-		t.Errorf("Control-Tab: title = %q; want Behavior", settingsWindowCurrentTitle())
+		assert.Failf(t, "test failure", "Control-Tab: title = %q; want Behavior", settingsWindowCurrentTitle())
 	}
 	checkLabels := func(tab string) {
 		loop := settingsWindowKeyLoop()
 		t.Logf("%s key view loop: %q", tab, loop)
-		if len(loop) < 5 {
-			t.Errorf("%s: key view loop has %d controls", tab, len(loop))
-		}
+		assert.Falsef(t, len(loop) < 5, "%s: key view loop has %d controls", tab, len(loop))
 		for _, label := range loop {
-			if (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "" {
-				t.Errorf("%s: control without an accessibility label: %q", tab, label)
-			}
+			assert.Falsef(t, (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "", "%s: control without an accessibility label: %q", tab, label)
 		}
 	}
 	checkLabels("Behavior")
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "Snap Areas" {
-		t.Errorf("Control-Shift-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
+		assert.Failf(t, "test failure", "Control-Shift-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "Shortcuts" {
-		t.Errorf("Control-Shift-Tab: title = %q; want Shortcuts", settingsWindowCurrentTitle())
+		assert.Failf(t, "test failure", "Control-Shift-Tab: title = %q; want Shortcuts", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "App Settings" {
-		t.Errorf("Control-Shift-Tab wraps: title = %q; want App Settings", settingsWindowCurrentTitle())
+		assert.Failf(t, "test failure", "Control-Shift-Tab wraps: title = %q; want App Settings", settingsWindowCurrentTitle())
 	}
 	checkLabels("App Settings")
-	if settingsWindowSendKey(keyW, 0, "w") {
-		t.Error("a plain w was handled as a window key")
-	}
+	assert.False(t, settingsWindowSendKey(keyW, 0, "w"), "a plain w was handled as a window key")
 	if !settingsWindowVisible() {
-		t.Fatal("settings window is not visible")
+		assert.Fail(t, "settings window is not visible")
 		return
 	}
-	if !settingsWindowSendKey(keyW, flagCommand, "w") || settingsWindowVisible() {
-		t.Error("Command-W did not close the settings window")
-	}
+	assert.False(t, !settingsWindowSendKey(keyW, flagCommand, "w") || settingsWindowVisible(), "Command-W did not close the settings window")
 }
 
 // recorder is the part of testing.T the check uses, as the check runs outside a test.

@@ -2,6 +2,9 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func centerHalfSession(mode SubsequentExecutionMode, cycles bool, displays []Display) (*actionSession, *fakeWindowState) {
@@ -58,7 +61,7 @@ func TestCenterHalfDefaultResizeCycleFailureDoesNotAdvance(t *testing.T) {
 	before := *session.states[0]
 	mustFail(t, session, state, "center-half")
 	if session.states[0].centerHalfCycleIndex != before.centerHalfCycleIndex || session.states[0].lastSubPosition != before.lastSubPosition || state.frame != before.lastFrame {
-		t.Fatalf("failed center-half advanced state: %+v", session.states[0])
+		require.FailNowf(t, "test failure", "failed center-half advanced state: %+v", session.states[0])
 	}
 	mustPerform(t, session, "center-half")
 	wantFrame(t, state, Rect{X: 167, Y: 0, Width: 667, Height: 800}, "retry after failure")
@@ -73,7 +76,7 @@ func TestCenterHalfCycleMonitorPrecedesDefaultResizeCycle(t *testing.T) {
 		session, state := centerHalfSession(SubsequentCycleMonitor, configured, displays)
 		mustPerform(t, session, "center-half", "center-half")
 		if want := (Rect{X: 1250, Y: 0, Width: 500, Height: 800}); state.frame != want {
-			t.Errorf("centerHalfCycles=%v cycle-monitor target=%+v; want %+v", configured, state.frame, want)
+			assert.Failf(t, "test failure", "centerHalfCycles=%v cycle-monitor target=%+v; want %+v", configured, state.frame, want)
 		}
 		session.Close()
 	}

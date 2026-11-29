@@ -3,6 +3,9 @@ package main
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
@@ -22,12 +25,12 @@ func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 	for _, c := range cases {
 		p := newWinAnimPacing(c.maxRate, c.initial)
 		if p.rate() != c.wantRate {
-			t.Errorf("%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
+			assert.Failf(t, "test failure", "%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
 		}
 	}
 	p := newWinAnimPacing(240, nil)
 	if want := 2.0 / 240; p.interval() != want {
-		t.Errorf("interval = %v, want %v", p.interval(), want)
+		assert.Failf(t, "test failure", "interval = %v, want %v", p.interval(), want)
 	}
 }
 
@@ -46,8 +49,9 @@ func TestWinAnimPacingSampleTime(t *testing.T) {
 		{"deadline beyond one interval", winAnimPtr(1.5), 1 + interval},
 	}
 	for _, c := range cases {
-		if got := winAnimSampleTime(1, c.deadline, interval); got != c.want {
-			t.Errorf("%s: sample = %v, want %v", c.name, got, c.want)
+		{
+			got := winAnimSampleTime(1, c.deadline, interval)
+			assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
@@ -59,14 +63,14 @@ func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 		p.observe(slow)
 	}
 	if p.rate() != 30 {
-		t.Fatalf("after three slow frames rate = %v, want 30", p.rate())
+		require.FailNowf(t, "test failure", "after three slow frames rate = %v, want 30", p.rate())
 	}
 	// At 30 Hz there is no further halving.
 	for i := 0; i < 3; i++ {
 		p.observe(0.04)
 	}
 	if p.rate() != 30 {
-		t.Fatalf("rate fell below 30: %v", p.rate())
+		require.FailNowf(t, "test failure", "rate fell below 30: %v", p.rate())
 	}
 
 	q := newWinAnimPacing(60, winAnimPtr(30))
@@ -77,41 +81,29 @@ func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 			want = 60
 		}
 		if q.rate() != want {
-			t.Fatalf("after %d fast frames rate = %v, want %v", i, q.rate(), want)
+			require.FailNowf(t, "test failure", "after %d fast frames rate = %v, want %v", i, q.rate(), want)
 		}
 	}
 }
 
 func TestWinAnimFrameBudgetInitialCostsAndDeadline(t *testing.T) {
 	b := newWinAnimFrameBudget()
-	if !b.allowsSizeRead(0, 1.0/60, 0, true) {
-		t.Errorf("no deadline must allow every read")
-	}
+	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, true), "no deadline must allow every read")
 	b.deadline = winAnimPtr(0.01)
-	if !b.allowsSizeRead(0, 1.0/60, 0, false) {
-		t.Errorf("a cheap read before the deadline must be allowed")
-	}
+	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, false), "a cheap read before the deadline must be allowed")
 }
 
 func TestWinAnimFrameBudgetSlowReadBlocksNearTheDeadline(t *testing.T) {
 	fi := 1.0 / 60
 	b := newWinAnimFrameBudget()
 	b.observeSizeRead(0.02, 0, fi)
-	if b.sizeReadCost != 0.02 {
-		t.Fatalf("sizeReadCost = %v, want 0.02", b.sizeReadCost)
-	}
+	require.Equalf(t, float64(0.02), b.sizeReadCost, "sizeReadCost = %v, want 0.02", b.sizeReadCost)
 	b.deadline = winAnimPtr(0.01)
-	if b.allowsSizeRead(0, fi, 0, false) {
-		t.Errorf("a 20 ms read cannot fit in 10 ms")
-	}
+	assert.Falsef(t, b.allowsSizeRead(0, fi, 0, false), "a 20 ms read cannot fit in 10 ms")
 	b.deadline = winAnimPtr(0.025)
-	if !b.allowsSizeRead(0, fi, 0, false) {
-		t.Errorf("a 20 ms read fits in 25 ms without motion reserve")
-	}
+	assert.Truef(t, b.allowsSizeRead(0, fi, 0, false), "a 20 ms read fits in 25 ms without motion reserve")
 	// The motion reserve is positionWriteCost + min(resizeCost, fi/2) = 0.001 + fi/2 when resize costs 20 ms.
-	if b.allowsSizeRead(0, fi, 0.02, true) {
-		t.Errorf("the motion reserve of about 9.3 ms should block the read")
-	}
+	assert.Falsef(t, b.allowsSizeRead(0, fi, 0.02, true), "the motion reserve of about 9.3 ms should block the read")
 }
 
 func TestWinAnimFrameBudgetCostEstimatesDecayAndPositionWritesBlend(t *testing.T) {
@@ -119,12 +111,14 @@ func TestWinAnimFrameBudgetCostEstimatesDecayAndPositionWritesBlend(t *testing.T
 	b := newWinAnimFrameBudget()
 	b.observeSizeRead(0.02, 0, fi)
 	// Four frame intervals is two periods of two frame intervals, so the estimate halves twice: 0.02 * 0.25.
-	if got := b.estimatedSizeReadCost(2*fi*2, fi); got != 0.005 {
-		t.Errorf("decayed estimate = %v, want 0.005", got)
+	{
+		got := b.estimatedSizeReadCost(2*fi*2, fi)
+		assert.Equalf(t, float64(0.005), got, "decayed estimate = %v, want 0.005", got)
 	}
 	b.observePositionWrite(0.005)
-	if want := 0.001*0.75 + 0.005*0.25; b.positionWriteCost != want {
-		t.Errorf("positionWriteCost = %v, want %v", b.positionWriteCost, want)
+	{
+		want := 0.001*0.75 + 0.005*0.25
+		assert.Equalf(t, want, b.positionWriteCost, "positionWriteCost = %v, want %v", b.positionWriteCost, want)
 	}
 }
 
@@ -132,30 +126,22 @@ func TestWinAnimResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testin
 	fi := 1.0 / 60
 	c := newWinAnimResizeCadence(fi, 0)
 	if c.frames != 1 || c.interval() != 0 {
-		t.Fatalf("initial frames = %d, interval = %v", c.frames, c.interval())
+		require.FailNowf(t, "test failure", "initial frames = %d, interval = %v", c.frames, c.interval())
 	}
 	// 50 ms of cost needs ceil(0.05 / (fi * 0.8)) = 4 frames, capped at 3 (50 ms).
 	c.observe(0.05)
-	if c.frames != 1 {
-		t.Fatalf("one slow observation changed frames to %d", c.frames)
-	}
+	require.Equalf(t, 1, c.frames, "one slow observation changed frames to %d", c.frames)
 	c.observe(0.05)
-	if c.frames != 3 {
-		t.Fatalf("frames = %d, want 3", c.frames)
-	}
+	require.Equalf(t, 3, c.frames, "frames = %d, want 3", c.frames)
 	if want := 3 * fi; c.interval() != want {
-		t.Errorf("interval = %v, want %v", c.interval(), want)
+		assert.Failf(t, "test failure", "interval = %v, want %v", c.interval(), want)
 	}
 	for i := 0; i < 5; i++ {
 		c.observe(0)
 	}
-	if c.frames != 3 {
-		t.Fatalf("five fast observations changed frames to %d", c.frames)
-	}
+	require.Equalf(t, 3, c.frames, "five fast observations changed frames to %d", c.frames)
 	c.observe(0)
-	if c.frames != 2 {
-		t.Errorf("frames after six fast observations = %d, want 2", c.frames)
-	}
+	assert.Equalf(t, 2, c.frames, "frames after six fast observations = %d, want 2", c.frames)
 }
 
 func TestWinAnimResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
@@ -163,11 +149,13 @@ func TestWinAnimResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
 	key := winAnimResponseKey{pid: 1, window: 10, launch: 5}
 	pacing := newWinAnimPacing(60, nil)
 	h.record(key, pacing, 0.01, 100)
-	if e, ok := h.entry(key, 129.9); !ok || e.resizeCost != 0.01 {
-		t.Errorf("entry at 29.9 s = %v, %v", e, ok)
+	{
+		e, ok := h.entry(key, 129.9)
+		assert.Falsef(t, !ok || e.resizeCost != 0.01, "entry at 29.9 s = %v, %v", e, ok)
 	}
-	if _, ok := h.entry(key, 130); ok {
-		t.Errorf("entry at exactly 30 s must expire")
+	{
+		_, ok := h.entry(key, 130)
+		assert.Falsef(t, ok, "entry at exactly 30 s must expire")
 	}
 
 	var full winAnimResponseHistory
@@ -175,13 +163,13 @@ func TestWinAnimResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
 		full.record(winAnimResponseKey{pid: pid, window: 1, launch: 1}, pacing, 0, 100)
 	}
 	full.record(winAnimResponseKey{pid: 99, window: 1, launch: 1}, pacing, 0, 100)
-	if len(full.entries) != 32 {
-		t.Fatalf("entries = %d, want 32", len(full.entries))
+	require.Lenf(t, full.entries, 32, "entries = %d, want 32", len(full.entries))
+	{
+		_, ok := full.entry(winAnimResponseKey{pid: 0, window: 1, launch: 1}, 100)
+		assert.Falsef(t, ok, "the smallest key among equal ages should be evicted")
 	}
-	if _, ok := full.entry(winAnimResponseKey{pid: 0, window: 1, launch: 1}, 100); ok {
-		t.Errorf("the smallest key among equal ages should be evicted")
-	}
-	if _, ok := full.entry(winAnimResponseKey{pid: 99, window: 1, launch: 1}, 100); !ok {
-		t.Errorf("the new entry must be kept")
+	{
+		_, ok := full.entry(winAnimResponseKey{pid: 99, window: 1, launch: 1}, 100)
+		assert.Truef(t, ok, "the new entry must be kept")
 	}
 }

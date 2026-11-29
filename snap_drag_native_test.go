@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // fakeSnapTap stands in for snapTapNative. Windows are fakeWindow values, so the
@@ -155,8 +157,9 @@ func dragEnvironment(t *testing.T, frame Rect) (*snapDragController, *actionSess
 	backend := singleScreenBackend(st)
 	tap := &fakeSnapTap{ids: map[string]uint32{"w": 101}, hit: &fakeWindow{state: st, snapshot: frame}}
 	c, s := newSnapTestController(t, tap, backend, nil)
-	if err := c.Sync(snapSettings(nil)); err != nil {
-		t.Fatal(err)
+	{
+		err := c.Sync(snapSettings(nil))
+		require.NoError(t, err)
 	}
 	return c, s, st, tap
 }

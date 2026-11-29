@@ -1,13 +1,14 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Every conversion reports an unusable value as a skipped note, keeps this
@@ -50,15 +51,9 @@ func TestRectangleImportSkipsMalformedPreferences(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport("",
 				fmt.Sprintf(`%q:%s,"todoMode":{"bool":true}`, tc.key, tc.value)))
 			note, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+tc.key)
-			if !ok {
-				t.Fatalf("no skipped note for %s: %+v", tc.key, notes)
-			}
-			if tc.key != "landscapeSnapAreas" && !strings.Contains(note.Message, tc.message) {
-				t.Errorf("message = %q; want it to contain %q", note.Message, tc.message)
-			}
-			if !settings.TodoMode {
-				t.Error("the valid preference beside the malformed one was not imported")
-			}
+			require.Truef(t, ok, "no skipped note for %s: %+v", tc.key, notes)
+			assert.Falsef(t, tc.key != "landscapeSnapAreas" && !strings.Contains(note.Message, tc.message), "message = %q; want it to contain %q", note.Message, tc.message)
+			assert.True(t, settings.TodoMode, "the valid preference beside the malformed one was not imported")
 		})
 	}
 }
@@ -78,12 +73,11 @@ func TestRectangleImportUnsetValuesKeepDefaults(t *testing.T) {
 	} {
 		t.Run(tc.key+" "+tc.value, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport("", fmt.Sprintf(`%q:%s`, tc.key, tc.value)))
-			if note, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+tc.key); ok {
-				t.Errorf("unexpected skipped note: %+v", note)
+			{
+				note, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+tc.key)
+				assert.Falsef(t, ok, "unexpected skipped note: %+v", note)
 			}
-			if !reflect.DeepEqual(settings, base) {
-				t.Errorf("settings differ from an import without %s", tc.key)
-			}
+			assert.Equalf(t, base, settings, "settings differ from an import without %s", tc.key)
 		})
 	}
 }
@@ -93,12 +87,8 @@ func TestRectangleImportBoolDecisionFailsClosed(t *testing.T) {
 	for _, value := range []string{`7`, `{}`, `{"bool":"true"}`, `{"bool":null}`} {
 		settings, _ := importRectangleString(t, rectangleExport(
 			`"leftHalf":{"keyCode":123,"modifierFlags":0}`, `"allowAnyShortcut":`+value))
-		if settings.AllowAnyShortcut {
-			t.Errorf("allowAnyShortcut %s imported as true", value)
-		}
-		if !reflect.DeepEqual(settings.Shortcuts, DefaultSettings().Shortcuts) {
-			t.Errorf("allowAnyShortcut %s let a modifier-less shortcut in", value)
-		}
+		assert.Falsef(t, settings.AllowAnyShortcut, "allowAnyShortcut %s imported as true", value)
+		assert.Equalf(t, DefaultSettings().Shortcuts, settings.Shortcuts, "allowAnyShortcut %s let a modifier-less shortcut in", value)
 	}
 }
 
@@ -124,16 +114,12 @@ func TestRectangleImportAppShortcutBranches(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport(`"toggleTodo":`+tc.shortcut, tc.defaults))
 			note, ok := findRectangleNote(notes, tc.kind, "shortcuts.toggleTodo")
-			if !ok || !strings.Contains(note.Message, tc.message) {
-				t.Fatalf("want a %s note containing %q; notes %+v", tc.kind, tc.message, notes)
-			}
+			require.Falsef(t, !ok || !strings.Contains(note.Message, tc.message), "want a %s note containing %q; notes %+v", tc.kind, tc.message, notes)
 			want := tc.want
 			if want == nil {
 				want = DefaultSettings().TodoToggleShortcut
 			}
-			if !reflect.DeepEqual(settings.TodoToggleShortcut, want) {
-				t.Errorf("toggleTodo = %+v; want %+v", settings.TodoToggleShortcut, want)
-			}
+			assert.Equalf(t, want, settings.TodoToggleShortcut, "toggleTodo = %+v; want %+v", settings.TodoToggleShortcut, want)
 		})
 	}
 }
@@ -147,30 +133,26 @@ func TestRectangleImportWarnsOnIgnoredModifierBits(t *testing.T) {
 			_, notes := importRectangleString(t, rectangleExport(
 				fmt.Sprintf(`%q:{"keyCode":46,"modifierFlags":%d}`, name, flags), ""))
 			note, ok := findRectangleNote(notes, importNoteWarning, "shortcuts."+name)
-			if !ok || !strings.Contains(note.Message, "0x800000") {
-				t.Fatalf("no warning naming the ignored bits: %+v", notes)
-			}
+			require.Falsef(t, !ok || !strings.Contains(note.Message, "0x800000"), "no warning naming the ignored bits: %+v", notes)
 		})
 	}
 }
 
 func TestRectangleImportCommandErrors(t *testing.T) {
 	_, _, err := ImportRectangleConfig(iotest.ErrReader(io.ErrUnexpectedEOF))
-	if !errors.Is(err, io.ErrUnexpectedEOF) {
-		t.Errorf("read error = %v", err)
-	}
+	assert.ErrorIsf(t, err, io.ErrUnexpectedEOF, "read error = %v", err)
 	for _, input := range []string{`null`, `[]`, `{"shortcuts":null}`, `{"defaults":3}`, `{} {}`} {
-		if _, notes, err := ImportRectangleConfig(strings.NewReader(input)); err == nil || notes != nil {
-			t.Errorf("input %s: notes %v, error %v; want an error and no notes", input, notes, err)
+		{
+			_, notes, err := ImportRectangleConfig(strings.NewReader(input))
+			assert.Falsef(t, err == nil || notes != nil, "input %s: notes %v, error %v; want an error and no notes", input, notes, err)
 		}
 	}
-	if err := runRectangleImport(t.TempDir()+"/missing.json", io.Discard, io.Discard); err == nil {
-		t.Error("a missing file was imported")
+	{
+		err := runRectangleImport(t.TempDir()+"/missing.json", io.Discard, io.Discard)
+		assert.Error(t, err, "a missing file was imported")
 	}
 	err = runRectangleImport("testdata/rectangle_config_basic.json", failingWriter{}, io.Discard)
-	if !errors.Is(err, io.ErrClosedPipe) {
-		t.Errorf("write error = %v", err)
-	}
+	assert.ErrorIsf(t, err, io.ErrClosedPipe, "write error = %v", err)
 }
 
 type failingWriter struct{}

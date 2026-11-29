@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestNaturalCompareOrdersDigitRunsByValue(t *testing.T) {
 	cases := []struct {
@@ -22,8 +26,9 @@ func TestNaturalCompareOrdersDigitRunsByValue(t *testing.T) {
 		{"x007", "x7", 0},
 	}
 	for _, c := range cases {
-		if got := naturalCompare(c.a, c.b); got != c.want {
-			t.Errorf("naturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
+		{
+			got := naturalCompare(c.a, c.b)
+			assert.Equalf(t, c.want, got, "naturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
 		}
 	}
 }

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestUTF8PrefixCutsBetweenCharacters(t *testing.T) {
 	for _, c := range []struct {
@@ -19,8 +23,9 @@ func TestUTF8PrefixCutsBetweenCharacters(t *testing.T) {
 		{"ab\xe7\xaa", 255, "ab"},
 		{"\xffab", 1, "a"},
 	} {
-		if got := utf8Prefix(c.value, c.limit); got != c.want {
-			t.Errorf("utf8Prefix(%q, %d) = %q, want %q", c.value, c.limit, got, c.want)
+		{
+			got := utf8Prefix(c.value, c.limit)
+			assert.Equalf(t, c.want, got, "utf8Prefix(%q, %d) = %q, want %q", c.value, c.limit, got, c.want)
 		}
 	}
 }

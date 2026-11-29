@@ -2,6 +2,9 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // snapTestOpts returns the defaults with the given short-edge options ignored.
@@ -48,9 +51,7 @@ func TestSnapEdgeDetectionRegions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := snapEdge(tt.p, frame, []snapFrame{frame}, 0)
-			if got != tt.want || ok != tt.ok {
-				t.Errorf("snapEdge(%v) = (%v, %v), want (%v, %v)", tt.p, got, ok, tt.want, tt.ok)
-			}
+			assert.Falsef(t, got != tt.want || ok != tt.ok, "snapEdge(%v) = (%v, %v), want (%v, %v)", tt.p, got, ok, tt.want, tt.ok)
 		})
 	}
 }
@@ -85,9 +86,7 @@ func TestSnapEdgeDetectionEarlyDistance(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := snapEdge(tt.p, frame, tt.screens, tt.early)
-			if got != tt.want || ok != tt.ok {
-				t.Errorf("snapEdge(%v, early %v) = (%v, %v), want (%v, %v)", tt.p, tt.early, got, ok, tt.want, tt.ok)
-			}
+			assert.Falsef(t, got != tt.want || ok != tt.ok, "snapEdge(%v, early %v) = (%v, %v), want (%v, %v)", tt.p, tt.early, got, ok, tt.want, tt.ok)
 		})
 	}
 }
@@ -97,13 +96,15 @@ func TestDefaultMapsSelectByOrientation(t *testing.T) {
 	portrait := snapFrame{0, 0, 600, 900}
 	square := snapFrame{0, 0, 800, 800}
 	if !landscape.isLandscape() || portrait.isLandscape() || square.isLandscape() {
-		t.Fatalf("isLandscape: landscape=%v portrait=%v square=%v", landscape.isLandscape(), portrait.isLandscape(), square.isLandscape())
+		require.FailNowf(t, "test failure", "isLandscape: landscape=%v portrait=%v square=%v", landscape.isLandscape(), portrait.isLandscape(), square.isLandscape())
 	}
-	if got := defaultSnapLandscape()[dirLeft]; got.compound != compoundLeftTopBottomHalf {
-		t.Errorf("default landscape left = %+v", got)
+	{
+		got := defaultSnapLandscape()[dirLeft]
+		assert.Equalf(t, compoundSnapArea(compoundLeftTopBottomHalf), got.compound, "default landscape left = %+v", got)
 	}
-	if got := defaultSnapPortrait()[dirLeft]; got.compound != compoundPortraitThirdsSide {
-		t.Errorf("default portrait left = %+v", got)
+	{
+		got := defaultSnapPortrait()[dirLeft]
+		assert.Equalf(t, compoundSnapArea(compoundPortraitThirdsSide), got.compound, "default portrait left = %+v", got)
 	}
 
 	tests := []struct {
@@ -128,9 +129,7 @@ func TestDefaultMapsSelectByOrientation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := snapAreaContainingCursor([]snapFrame{tt.frame}, tt.p, nil, defaultSnapAreaOptions())
-			if got == nil || got.Action != tt.want || got.Screen != 0 {
-				t.Errorf("snapAreaContainingCursor(%v) = %+v, want action %q on screen 0", tt.p, got, tt.want)
-			}
+			assert.Falsef(t, got == nil || got.Action != tt.want || got.Screen != 0, "snapAreaContainingCursor(%v) = %+v, want action %q on screen 0", tt.p, got, tt.want)
 		})
 	}
 }
@@ -142,37 +141,33 @@ func TestResolverActionsOverrideAndPrior(t *testing.T) {
 		opts := defaultSnapAreaOptions()
 		opts.Landscape[dirLeft] = snapAreaConfig{action: actTopHalf, compound: compoundLeftTopBottomHalf}
 		got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{2, 400}, nil, opts)
-		if got == nil || got.Action != actTopHalf {
-			t.Errorf("got %+v, want top-half", got)
-		}
+		assert.Falsef(t, got == nil || got.Action != actTopHalf, "got %+v, want top-half", got)
 	})
 	t.Run("missing config continues to the next screen", func(t *testing.T) {
 		// Orientation selects the map, so the second (portrait) frame still has a left config.
 		opts := defaultSnapAreaOptions()
 		delete(opts.Landscape, dirLeft)
 		got := snapAreaContainingCursor([]snapFrame{frame, {0, 0, 500, 800}}, snapPoint{2, 400}, nil, opts)
-		if got == nil || got.Action != actCenterThird || got.Screen != 1 {
-			t.Errorf("got %+v, want center-third (portrait left) on screen 1", got)
-		}
+		assert.Falsef(t, got == nil || got.Action != actCenterThird || got.Screen != 1, "got %+v, want center-third (portrait left) on screen 1", got)
 	})
 	t.Run("missing config on the only screen is nil", func(t *testing.T) {
 		opts := defaultSnapAreaOptions()
 		delete(opts.Landscape, dirLeft)
-		if got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{2, 400}, nil, opts); got != nil {
-			t.Errorf("got %+v, want nil", got)
+		{
+			got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{2, 400}, nil, opts)
+			assert.Nilf(t, got, "got %+v, want nil", got)
 		}
 	})
 	t.Run("point outside every screen", func(t *testing.T) {
-		if got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 400}, nil, defaultSnapAreaOptions()); got != nil {
-			t.Errorf("got %+v, want nil", got)
+		{
+			got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 400}, nil, defaultSnapAreaOptions())
+			assert.Nilf(t, got, "got %+v, want nil", got)
 		}
 	})
 	t.Run("prior area reaches the calculation", func(t *testing.T) {
 		prior := &snapArea{Screen: 0, Directional: dirBottom, Action: actFirstThird}
 		got := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{450, 2}, prior, defaultSnapAreaOptions())
-		if got == nil || got.Action != actFirstTwoThirds || got.Directional != dirBottom {
-			t.Errorf("got %+v, want first-two-thirds on bottom", got)
-		}
+		assert.Falsef(t, got == nil || got.Action != actFirstTwoThirds || got.Directional != dirBottom, "got %+v, want first-two-thirds on bottom", got)
 	})
 }
 
@@ -193,9 +188,7 @@ func TestResolverScreenOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := snapAreaContainingCursor(screens, tt.p, nil, opts)
-			if got == nil || got.Action != tt.want || got.Screen != tt.screen {
-				t.Errorf("got %+v, want %q on screen %d", got, tt.want, tt.screen)
-			}
+			assert.Falsef(t, got == nil || got.Action != tt.want || got.Screen != tt.screen, "got %+v, want %q on screen %d", got, tt.want, tt.screen)
 		})
 	}
 }
@@ -228,9 +221,7 @@ func TestResolverTodoException(t *testing.T) {
 			opts.TodoActive = tt.active
 			opts.TodoSide = tt.side
 			got := snapAreaContainingCursor([]snapFrame{tt.screen}, tt.p, &snapArea{Action: actTopLeft}, opts)
-			if got == nil || got.Action != tt.want {
-				t.Errorf("got %+v, want %q", got, tt.want)
-			}
+			assert.Falsef(t, got == nil || got.Action != tt.want, "got %+v, want %q", got, tt.want)
 		})
 	}
 }
@@ -252,17 +243,14 @@ var allSnapActions = []string{
 func TestSnapActionNamesAreCatalogued(t *testing.T) {
 	seen := map[string]bool{}
 	for _, name := range allSnapActions {
-		if seen[name] {
-			t.Errorf("duplicate action name %q", name)
-		}
+		assert.Falsef(t, seen[name], "duplicate action name %q", name)
 		seen[name] = true
-		if _, ok := LookupAction(name); !ok {
-			t.Errorf("LookupAction(%q) is not accepted", name)
+		{
+			_, ok := LookupAction(name)
+			assert.Truef(t, ok, "LookupAction(%q) is not accepted", name)
 		}
 	}
-	if len(allSnapActions) != 37 {
-		t.Errorf("got %d snap action names, want 37", len(allSnapActions))
-	}
+	assert.Lenf(t, allSnapActions, 37, "got %d snap action names, want 37", len(allSnapActions))
 }
 
 // sweepCoords returns sample coordinates across [lo, lo+size], including values
@@ -320,7 +308,7 @@ func TestResolverOutputsAreCatalogued(t *testing.T) {
 							continue
 						}
 						if _, ok := LookupAction(got.Action); !ok {
-							t.Fatalf("resolver returned %q, which LookupAction rejects", got.Action)
+							require.FailNowf(t, "test failure", "resolver returned %q, which LookupAction rejects", got.Action)
 						}
 						reached[got.Action] = true
 					}
@@ -329,8 +317,6 @@ func TestResolverOutputsAreCatalogued(t *testing.T) {
 		}
 	}
 	for _, a := range allSnapActions {
-		if !reached[a] {
-			t.Errorf("sweep never reached %q", a)
-		}
+		assert.Truef(t, reached[a], "sweep never reached %q", a)
 	}
 }

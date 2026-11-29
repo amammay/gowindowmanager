@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 type fakeAppActivation struct {
@@ -69,9 +71,7 @@ func newActivationRig(startErr error) *activationRig {
 func (rig *activationRig) requireCurrent(t *testing.T, bundleID string) {
 	t.Helper()
 	got, available := rig.tracker.Current()
-	if got != bundleID || available != (bundleID != "") {
-		t.Fatalf("Current = %q, %v, want %q", got, available, bundleID)
-	}
+	require.Falsef(t, got != bundleID || available != (bundleID != ""), "Current = %q, %v, want %q", got, available, bundleID)
 }
 
 // later advances the clock past the next fallback read and polls.
@@ -89,13 +89,11 @@ func TestFrontAppTrackerStartObservesThenReads(t *testing.T) {
 		return toggleDisabledApp, true
 	}}
 	rig.tracker.Start()
-	if !reflect.DeepEqual(order, []string{"observe", "read"}) {
-		t.Fatalf("start order = %v", order)
-	}
+	require.Equalf(t, []string{"observe", "read"}, order, "start order = %v", order)
 	rig.requireCurrent(t, toggleDisabledApp)
 	rig.tracker.Stop()
 	if rig.native.stops != 1 {
-		t.Fatalf("stops = %d", rig.native.stops)
+		require.FailNowf(t, "test failure", "stops = %d", rig.native.stops)
 	}
 }
 
@@ -119,7 +117,7 @@ func TestFrontAppTrackerAppliesActivationsWithoutReading(t *testing.T) {
 	rig.requireCurrent(t, "")
 
 	if rig.reads != reads {
-		t.Fatalf("activations within the fallback interval made %d reads", rig.reads-reads)
+		require.FailNowf(t, "test failure", "activations within the fallback interval made %d reads", rig.reads-reads)
 	}
 }
 
@@ -131,13 +129,13 @@ func TestFrontAppTrackerReadsOnlyOncePerInterval(t *testing.T) {
 		rig.tracker.Poll()
 	}
 	if rig.reads != reads {
-		t.Fatalf("read %d times before the interval passed", rig.reads-reads)
+		require.FailNowf(t, "test failure", "read %d times before the interval passed", rig.reads-reads)
 	}
 	rig.now = rig.now.Add(appActivationFallbackInterval / 10)
 	rig.tracker.Poll()
 	rig.tracker.Poll()
 	if rig.reads != reads+1 {
-		t.Fatalf("reads after one interval = %d, want 1", rig.reads-reads)
+		require.FailNowf(t, "test failure", "reads after one interval = %d, want 1", rig.reads-reads)
 	}
 }
 
@@ -178,7 +176,7 @@ func TestFrontAppTrackerActivationWinsOverAReadInTheSamePass(t *testing.T) {
 func TestFrontAppTrackerWithoutObserverFollowsReads(t *testing.T) {
 	rig := newActivationRig(errors.New("no observer"))
 	if len(rig.logs) != 1 || !strings.Contains(rig.logs[0], "unavailable") {
-		t.Fatalf("logs = %q", rig.logs)
+		require.FailNowf(t, "test failure", "logs = %q", rig.logs)
 	}
 	rig.front.bundleID = toggleDisabledApp
 	rig.later()
@@ -198,22 +196,18 @@ func TestActivationSuspendsAndResumesShortcuts(t *testing.T) {
 
 	rig.native.activate(toggleDisabledApp)
 	pass()
-	if !todo.h.suspended {
-		t.Fatal("activating a disabled application did not suspend the shortcuts")
-	}
+	require.True(t, todo.h.suspended, "activating a disabled application did not suspend the shortcuts")
 	requireOnlyTodoBindings(t, todo.fake.registered)
 
 	// Later passes keep the state although the read still names the old application.
 	rig.now = rig.now.Add(appActivationFallbackInterval)
 	pass()
-	if !todo.h.suspended {
-		t.Fatal("a fallback read undid the activation")
-	}
+	require.True(t, todo.h.suspended, "a fallback read undid the activation")
 
 	rig.native.activate(toggleAllowedApp)
 	pass()
 	if todo.h.suspended || !reflect.DeepEqual(todo.fake.registered, full) {
-		t.Fatalf("activating an allowed application did not resume: %+v", todo.fake.registered)
+		require.FailNowf(t, "test failure", "activating an allowed application did not resume: %+v", todo.fake.registered)
 	}
 
 	// An application without a bundle identifier is never disabled.
@@ -221,9 +215,7 @@ func TestActivationSuspendsAndResumesShortcuts(t *testing.T) {
 	pass()
 	rig.native.activate("")
 	pass()
-	if todo.h.suspended {
-		t.Fatal("still suspended after an application without an identifier was activated")
-	}
+	require.False(t, todo.h.suspended, "still suspended after an application without an identifier was activated")
 }
 
 // A disabledApps change applies to the application already frontmost, with no
@@ -241,7 +233,7 @@ func TestDisabledAppsChangeAppliesToTheTrackedApplication(t *testing.T) {
 		todo.r.s.disabledApps = step.disabled
 		noErr(t, todo.h.Poll())
 		if todo.h.suspended != step.want {
-			t.Fatalf("disabledApps %v: suspended = %v", step.disabled, todo.h.suspended)
+			require.FailNowf(t, "test failure", "disabledApps %v: suspended = %v", step.disabled, todo.h.suspended)
 		}
 	}
 }
@@ -251,19 +243,13 @@ func TestActivationPausesDragSnapping(t *testing.T) {
 	c, s := newSnapTestController(t, &fakeSnapTap{}, singleScreenBackend(), rig.tracker.Current)
 	s.disabledApps = []string{toggleDisabledApp}
 	c.ignoreDragSnapToo = true
-	if c.suppressed() {
-		t.Fatal("suppressed for an allowed application")
-	}
+	require.False(t, c.suppressed(), "suppressed for an allowed application")
 	rig.native.activate(toggleDisabledApp)
 	rig.tracker.Poll()
-	if !c.suppressed() {
-		t.Fatal("activating a disabled application did not pause drag snapping")
-	}
+	require.True(t, c.suppressed(), "activating a disabled application did not pause drag snapping")
 	rig.native.activate(toggleAllowedApp)
 	rig.tracker.Poll()
-	if c.suppressed() {
-		t.Fatal("still paused after an allowed application was activated")
-	}
+	require.False(t, c.suppressed(), "still paused after an allowed application was activated")
 }
 
 // Activations grows with every applied activation, the same application again
@@ -271,28 +257,33 @@ func TestActivationPausesDragSnapping(t *testing.T) {
 // changes nothing leaves it alone.
 func TestFrontAppTrackerCountsActivations(t *testing.T) {
 	rig := newActivationRig(nil)
-	if got := rig.tracker.Activations(); got != 0 {
-		t.Fatalf("Activations after Start = %d", got)
+	{
+		got := rig.tracker.Activations()
+		require.Equalf(t, uint64(0), got, "Activations after Start = %d", got)
 	}
 	rig.tracker.Poll()
 	rig.later()
-	if got := rig.tracker.Activations(); got != 0 {
-		t.Fatalf("Activations after idle passes = %d; want 0", got)
+	{
+		got := rig.tracker.Activations()
+		require.Equalf(t, uint64(0), got, "Activations after idle passes = %d; want 0", got)
 	}
 	rig.native.activate(toggleDisabledApp)
 	rig.tracker.Poll()
 	rig.native.activate(toggleDisabledApp)
 	rig.tracker.Poll()
-	if got := rig.tracker.Activations(); got != 2 {
-		t.Fatalf("Activations after two activations = %d; want 2", got)
+	{
+		got := rig.tracker.Activations()
+		require.Equalf(t, uint64(2), got, "Activations after two activations = %d; want 2", got)
 	}
 	rig.front.bundleID = toggleOtherDisabled
 	rig.later()
-	if got := rig.tracker.Activations(); got != 3 {
-		t.Fatalf("Activations after a fallback read found a change = %d; want 3", got)
+	{
+		got := rig.tracker.Activations()
+		require.Equalf(t, uint64(3), got, "Activations after a fallback read found a change = %d; want 3", got)
 	}
 	rig.later()
-	if got := rig.tracker.Activations(); got != 3 {
-		t.Fatalf("Activations after an unchanged read = %d; want 3", got)
+	{
+		got := rig.tracker.Activations()
+		require.Equalf(t, uint64(3), got, "Activations after an unchanged read = %d; want 3", got)
 	}
 }

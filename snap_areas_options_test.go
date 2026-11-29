@@ -3,6 +3,9 @@ package main
 import (
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMigrateSnapAreas(t *testing.T) {
@@ -54,15 +57,9 @@ func TestMigrateSnapAreas(t *testing.T) {
 			landBefore := cloneSnapMap(defLand)
 			portBefore := cloneSnapMap(defPort)
 			gotLand, gotPort := migrateSnapAreas(defLand, defPort, tt.sixths, tt.ignored)
-			if !reflect.DeepEqual(gotLand, tt.wantLand) {
-				t.Errorf("landscape = %v\nwant %v", gotLand, tt.wantLand)
-			}
-			if !reflect.DeepEqual(gotPort, tt.wantPort) {
-				t.Errorf("portrait = %v\nwant %v", gotPort, tt.wantPort)
-			}
-			if !reflect.DeepEqual(defLand, landBefore) || !reflect.DeepEqual(defPort, portBefore) {
-				t.Errorf("migrate modified its inputs")
-			}
+			assert.Equalf(t, tt.wantLand, gotLand, "landscape = %v\nwant %v", gotLand, tt.wantLand)
+			assert.Equalf(t, tt.wantPort, gotPort, "portrait = %v\nwant %v", gotPort, tt.wantPort)
+			assert.Falsef(t, !reflect.DeepEqual(defLand, landBefore) || !reflect.DeepEqual(defPort, portBefore), "migrate modified its inputs")
 		})
 	}
 }
@@ -90,53 +87,33 @@ func TestSnapAreaOptionBits(t *testing.T) {
 		snapOptTopLeft, snapOptTopRight, snapOptBottomLeft, snapOptBottomRight,
 		snapOptTopLeftShort, snapOptTopRightShort, snapOptBottomLeftShort, snapOptBottomRightShort,
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("option bits = %v, want %v", got, want)
-	}
+	assert.Equalf(t, want, got, "option bits = %v, want %v", got, want)
 	if snapOptAll() != 4095 {
-		t.Errorf("all = %d, want 4095", snapOptAll())
+		assert.Failf(t, "test failure", "all = %d, want 4095", snapOptAll())
 	}
-	if !snapOptAll().contains(snapOptBottomRightShort) || snapOptTop.contains(snapOptBottom) {
-		t.Errorf("contains misbehaves")
-	}
+	assert.Falsef(t, !snapOptAll().contains(snapOptBottomRightShort) || snapOptTop.contains(snapOptBottom), "contains misbehaves")
 }
 
 func TestDefaultSnapAreaOptions(t *testing.T) {
 	o := defaultSnapAreaOptions()
-	if o.MarginTop != 5 || o.MarginBottom != 5 || o.MarginLeft != 5 || o.MarginRight != 5 {
-		t.Errorf("margins = %+v", o)
-	}
-	if o.CornerSize != 20 || o.ShortEdgeSize != 145 || o.EarlyDistance != 0 || o.Ignored != 0 {
-		t.Errorf("sizes = %+v", o)
-	}
-	if o.TodoActive || o.TodoSide != todoSideRight {
-		t.Errorf("todo = %v side %v", o.TodoActive, o.TodoSide)
-	}
-	if !reflect.DeepEqual(o.Landscape, defaultSnapLandscape()) || !reflect.DeepEqual(o.Portrait, defaultSnapPortrait()) {
-		t.Errorf("default maps differ")
-	}
+	assert.Falsef(t, o.MarginTop != 5 || o.MarginBottom != 5 || o.MarginLeft != 5 || o.MarginRight != 5, "margins = %+v", o)
+	assert.Falsef(t, o.CornerSize != 20 || o.ShortEdgeSize != 145 || o.EarlyDistance != 0 || o.Ignored != 0, "sizes = %+v", o)
+	assert.Falsef(t, o.TodoActive || o.TodoSide != todoSideRight, "todo = %v side %v", o.TodoActive, o.TodoSide)
+	assert.Falsef(t, !reflect.DeepEqual(o.Landscape, defaultSnapLandscape()) || !reflect.DeepEqual(o.Portrait, defaultSnapPortrait()), "default maps differ")
 	// Each call returns fresh maps, so changing one set of options leaves the next unchanged.
 	o.Landscape[dirTop] = snapAreaConfig{action: actTopHalf}
-	if defaultSnapAreaOptions().Landscape[dirTop].action != actMaximize {
-		t.Errorf("defaults share a map between calls")
-	}
+	assert.Truef(t, (defaultSnapAreaOptions().Landscape[dirTop].action) == (actMaximize), "defaults share a map between calls")
 }
 
 func TestSnapAreaOptionsForDefaults(t *testing.T) {
 	got := snapAreaOptionsFor(DefaultSettings())
 	want := defaultSnapAreaOptions()
-	if got.MarginTop != want.MarginTop || got.MarginBottom != want.MarginBottom ||
+	require.Falsef(t, got.MarginTop != want.MarginTop || got.MarginBottom != want.MarginBottom ||
 		got.MarginLeft != want.MarginLeft || got.MarginRight != want.MarginRight ||
 		got.CornerSize != want.CornerSize || got.ShortEdgeSize != want.ShortEdgeSize ||
-		got.EarlyDistance != want.EarlyDistance || got.Ignored != want.Ignored {
-		t.Fatalf("defaults = %+v, want %+v", got, want)
-	}
-	if !reflect.DeepEqual(got.Landscape, want.Landscape) || !reflect.DeepEqual(got.Portrait, want.Portrait) {
-		t.Fatalf("default maps differ: landscape %+v portrait %+v", got.Landscape, got.Portrait)
-	}
-	if got.TodoActive || got.TodoSide != 0 {
-		t.Fatalf("Todo fields belong to the caller and must stay unset: active=%v side=%d", got.TodoActive, got.TodoSide)
-	}
+		got.EarlyDistance != want.EarlyDistance || got.Ignored != want.Ignored, "defaults = %+v, want %+v", got, want)
+	require.Falsef(t, !reflect.DeepEqual(got.Landscape, want.Landscape) || !reflect.DeepEqual(got.Portrait, want.Portrait), "default maps differ: landscape %+v portrait %+v", got.Landscape, got.Portrait)
+	require.Falsef(t, got.TodoActive || got.TodoSide != 0, "Todo fields belong to the caller and must stay unset: active=%v side=%d", got.TodoActive, got.TodoSide)
 }
 
 func TestSnapAreaOptionsForSettings(t *testing.T) {
@@ -146,12 +123,8 @@ func TestSnapAreaOptionsForSettings(t *testing.T) {
 	s.ShortEdgeSnapAreaSize = 99
 	s.SnapBeforeReachingEdges = 7.5
 	got := snapAreaOptionsFor(s)
-	if got.MarginTop != 1 || got.MarginBottom != 2 || got.MarginLeft != 3 || got.MarginRight != 4 {
-		t.Errorf("margins = %v %v %v %v", got.MarginTop, got.MarginBottom, got.MarginLeft, got.MarginRight)
-	}
-	if got.CornerSize != 30 || got.ShortEdgeSize != 99 || got.EarlyDistance != 7.5 {
-		t.Errorf("sizes = corner %v short %v early %v", got.CornerSize, got.ShortEdgeSize, got.EarlyDistance)
-	}
+	assert.Falsef(t, got.MarginTop != 1 || got.MarginBottom != 2 || got.MarginLeft != 3 || got.MarginRight != 4, "margins = %v %v %v %v", got.MarginTop, got.MarginBottom, got.MarginLeft, got.MarginRight)
+	assert.Falsef(t, got.CornerSize != 30 || got.ShortEdgeSize != 99 || got.EarlyDistance != 7.5, "sizes = corner %v short %v early %v", got.CornerSize, got.ShortEdgeSize, got.EarlyDistance)
 }
 
 func TestSnapAreaOptionsForSixthsAndIgnored(t *testing.T) {
@@ -160,44 +133,40 @@ func TestSnapAreaOptionsForSixthsAndIgnored(t *testing.T) {
 	sixths := DefaultSettings()
 	sixths.SixthsSnapArea = true
 	got := snapAreaOptionsFor(sixths)
-	if got.Landscape[dirTop].compound != compoundTopSixths || got.Landscape[dirBottom].compound != compoundBottomSixths {
-		t.Errorf("sixths did not replace the landscape top and bottom: %+v", got.Landscape)
-	}
-	if !reflect.DeepEqual(got.Portrait, defPort) {
-		t.Errorf("sixths must not change the portrait map: %+v", got.Portrait)
-	}
+	assert.Falsef(t, got.Landscape[dirTop].compound != compoundTopSixths || got.Landscape[dirBottom].compound != compoundBottomSixths, "sixths did not replace the landscape top and bottom: %+v", got.Landscape)
+	assert.Equalf(t, defPort, got.Portrait, "sixths must not change the portrait map: %+v", got.Portrait)
 
 	ignored := DefaultSettings()
 	ignored.IgnoredSnapAreas = int(snapOptTop)
 	got = snapAreaOptionsFor(ignored)
-	if got.Ignored != snapOptTop {
-		t.Errorf("Ignored = %b, want top only", got.Ignored)
+	assert.Equalf(t, snapAreaOption(snapOptTop), got.Ignored, "Ignored = %b, want top only", got.Ignored)
+	{
+		_, ok := got.Landscape[dirTop]
+		assert.False(t, ok, "ignored top must remove the landscape top area")
 	}
-	if _, ok := got.Landscape[dirTop]; ok {
-		t.Error("ignored top must remove the landscape top area")
+	{
+		_, ok := got.Portrait[dirTop]
+		assert.False(t, ok, "ignored top must remove the portrait top area")
 	}
-	if _, ok := got.Portrait[dirTop]; ok {
-		t.Error("ignored top must remove the portrait top area")
-	}
-	if got.Landscape[dirLeft].compound != defLand[dirLeft].compound {
-		t.Error("an unrelated area must keep its default")
-	}
+	assert.Equal(t, defLand[dirLeft].compound, got.Landscape[dirLeft].compound, "an unrelated area must keep its default")
 
 	// The short-edge pair replaces the left and right compounds with halves, as migrate does.
 	pair := DefaultSettings()
 	pair.IgnoredSnapAreas = int(snapOptTopLeftShort | snapOptBottomLeftShort)
 	got = snapAreaOptionsFor(pair)
 	if got.Landscape[dirLeft].action != actLeftHalf {
-		t.Errorf("short-edge pair left = %+v, want left-half", got.Landscape[dirLeft])
+		assert.Failf(t, "test failure", "short-edge pair left = %+v, want left-half", got.Landscape[dirLeft])
 	}
 
 	// The resolver reads the migrated maps: with top ignored, the top middle no longer snaps.
 	frame := snapFrame{0, 0, 1000, 800}
-	if area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(DefaultSettings())); area == nil || area.Action != actMaximize {
-		t.Fatalf("default top middle = %+v, want maximize", area)
+	{
+		area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(DefaultSettings()))
+		require.Falsef(t, area == nil || area.Action != actMaximize, "default top middle = %+v, want maximize", area)
 	}
-	if area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(ignored)); area != nil {
-		t.Fatalf("ignored top middle = %+v, want nil", area)
+	{
+		area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(ignored))
+		require.Nilf(t, area, "ignored top middle = %+v, want nil", area)
 	}
 }
 
@@ -212,39 +181,30 @@ func TestSnapAreaOptionsForConfiguredMapsSkipMigration(t *testing.T) {
 		dirLeft: {compound: compoundLeftTopBottomHalf},
 	}
 	got := snapAreaOptionsFor(s)
-	if !reflect.DeepEqual(got.Landscape, map[directional]snapAreaConfig{
+	require.Equalf(t, map[directional]snapAreaConfig{
 		dirTop:  {action: actMaximize},
 		dirLeft: {compound: compoundLeftTopBottomHalf},
-	}) {
-		t.Fatalf("configured landscape was migrated: %+v", got.Landscape)
-	}
+	}, got.Landscape, "configured landscape was migrated: %+v", got.Landscape)
 	// The portrait map is unconfigured, so the ignored top still removes its area.
-	if _, ok := got.Portrait[dirTop]; ok {
-		t.Fatal("unconfigured portrait must still migrate the ignored top")
+	{
+		_, ok := got.Portrait[dirTop]
+		require.False(t, ok, "unconfigured portrait must still migrate the ignored top")
 	}
 	if got.Portrait[dirLeft].compound != compoundPortraitThirdsSide {
-		t.Fatalf("unconfigured portrait left changed: %+v", got.Portrait[dirLeft])
+		require.FailNowf(t, "test failure", "unconfigured portrait left changed: %+v", got.Portrait[dirLeft])
 	}
-	if got.Ignored != snapOptTop {
-		t.Fatalf("Ignored = %b", got.Ignored)
-	}
+	require.Equalf(t, snapAreaOption(snapOptTop), got.Ignored, "Ignored = %b", got.Ignored)
 }
 
 func TestSnapAreaOptionsForConfiguredEmptyMapsSnapNothing(t *testing.T) {
 	s := DefaultSettings()
 	s.LandscapeSnapAreas = map[directional]snapAreaConfig{}
 	got := snapAreaOptionsFor(s)
-	if got.Landscape == nil || len(got.Landscape) != 0 {
-		t.Fatalf("configured empty landscape = %+v; want an empty, non-nil map", got.Landscape)
-	}
-	if !reflect.DeepEqual(got.Portrait, defaultSnapPortrait()) {
-		t.Fatalf("unconfigured portrait must keep the default: %+v", got.Portrait)
-	}
+	require.Falsef(t, got.Landscape == nil || len(got.Landscape) != 0, "configured empty landscape = %+v; want an empty, non-nil map", got.Landscape)
+	require.Equalf(t, defaultSnapPortrait(), got.Portrait, "unconfigured portrait must keep the default: %+v", got.Portrait)
 	// Mutating the returned map must not reach the settings.
 	got.Landscape[dirTop] = snapAreaConfig{action: actMaximize}
-	if len(s.LandscapeSnapAreas) != 0 {
-		t.Fatal("snapAreaOptionsFor must copy the configured map")
-	}
+	require.Len(t, s.LandscapeSnapAreas, 0, "snapAreaOptionsFor must copy the configured map")
 }
 
 // A configured {} edge does not snap: the cursor at that edge finds no area on
@@ -254,19 +214,22 @@ func TestSnapAreaConfiguredEmptyEdgeDoesNotSnap(t *testing.T) {
 	bottomMiddle := snapPoint{500, 2}
 
 	def := DefaultSettings()
-	if area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(def)); area == nil {
-		t.Fatal("default bottom middle must snap (thirds)")
+	{
+		area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(def))
+		require.NotNil(t, area, "default bottom middle must snap (thirds)")
 	}
 
 	s := DefaultSettings()
 	landscape := defaultSnapLandscape()
 	landscape[dirBottom] = snapAreaConfig{}
 	s.LandscapeSnapAreas = landscape
-	if area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(s)); area != nil {
-		t.Fatalf("configured {} bottom snapped to %+v", area)
+	{
+		area := snapAreaContainingCursor([]snapFrame{frame}, bottomMiddle, nil, snapAreaOptionsFor(s))
+		require.Nilf(t, area, "configured {} bottom snapped to %+v", area)
 	}
 	// The other edges of the same configured map still snap.
-	if area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(s)); area == nil || area.Action != actMaximize {
-		t.Fatalf("configured top middle = %+v, want maximize", area)
+	{
+		area := snapAreaContainingCursor([]snapFrame{frame}, snapPoint{500, 798}, nil, snapAreaOptionsFor(s))
+		require.Falsef(t, area == nil || area.Action != actMaximize, "configured top middle = %+v, want maximize", area)
 	}
 }

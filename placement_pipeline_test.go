@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestResolveShortcutGroupAdvancesFromLastEntry(t *testing.T) {
 	frame := Rect{X: 0, Y: 0, Width: 500, Height: 400}
@@ -23,7 +27,7 @@ func TestResolveShortcutGroupAdvancesFromLastEntry(t *testing.T) {
 				state: &historyState{lastFrame: tc.last, lastShortcutGroup: "cmd+x", lastShortcutAction: "center"}}
 			noErr(t, p.resolveShortcutGroup(group))
 			if p.action != tc.want || p.groupAction != tc.want || !p.ok {
-				t.Fatalf("action=%q group=%q ok=%v, want %q", p.action, p.groupAction, p.ok, tc.want)
+				require.FailNowf(t, "test failure", "action=%q group=%q ok=%v, want %q", p.action, p.groupAction, p.ok, tc.want)
 			}
 		})
 	}
@@ -33,11 +37,12 @@ func TestResolveShortcutGroupInvalidEntryClosesUntrackedWindow(t *testing.T) {
 	state := &fakeWindowState{id: "w"}
 	w := &fakeWindow{state: state}
 	p := &placementPlan{idx: -1, state: &historyState{window: w}}
-	if err := p.resolveShortcutGroup([]string{"not-an-action"}); err == nil {
-		t.Fatal("want an invalid action error")
+	{
+		err := p.resolveShortcutGroup([]string{"not-an-action"})
+		require.Error(t, err, "want an invalid action error")
 	}
 	if state.closed != 1 {
-		t.Fatalf("closed=%d, want 1", state.closed)
+		require.FailNowf(t, "test failure", "closed=%d, want 1", state.closed)
 	}
 }
 
@@ -55,10 +60,10 @@ func TestForgetUserMoveKeepsConstrainedFrame(t *testing.T) {
 			wantRestore = Rect{Width: 100, Height: 100}
 		}
 		if p.state.restoreFrame != wantRestore {
-			t.Fatalf("constrained=%v restore=%v, want %v", constrained, p.state.restoreFrame, wantRestore)
+			require.FailNowf(t, "test failure", "constrained=%v restore=%v, want %v", constrained, p.state.restoreFrame, wantRestore)
 		}
 		if p.state.lastAction != "" || p.state.preMaxValid || p.state.halfCycleIndex != 2 || p.state.lastSubPosition != "" {
-			t.Fatalf("constrained=%v repeat state kept: %+v", constrained, *p.state)
+			require.FailNowf(t, "test failure", "constrained=%v repeat state kept: %+v", constrained, *p.state)
 		}
 	}
 }
@@ -68,7 +73,7 @@ func TestForgetUserMoveLeavesUnmovedWindow(t *testing.T) {
 	p := &placementPlan{idx: 0, frame: frame, state: &historyState{lastFrame: frame, lastAction: "left-half", halfCycleIndex: 1}}
 	p.forgetUserMove()
 	if p.state.lastAction != "left-half" || p.state.halfCycleIndex != 1 {
-		t.Fatalf("unmoved window lost its repeat state: %+v", *p.state)
+		require.FailNowf(t, "test failure", "unmoved window lost its repeat state: %+v", *p.state)
 	}
 }
 
@@ -80,12 +85,10 @@ func TestRecordPlacementHistoryStayedPutKeepsLastAction(t *testing.T) {
 		unchanged: historyState{lastAction: "left-half", actionCount: 3}}
 	s.recordPlacementHistory(p)
 	if p.state.lastAction != "left-half" || p.state.actionCount != 3 {
-		t.Fatalf("stayed-put action replaced the history: %+v", *p.state)
+		require.FailNowf(t, "test failure", "stayed-put action replaced the history: %+v", *p.state)
 	}
 	if p.state.lastFrame != p.target || p.state.lastShortcutGroup != "cmd+x" || p.state.lastShortcutAction != "next-display" {
-		t.Fatalf("stayed-put action did not advance the shortcut cycle: %+v", *p.state)
+		require.FailNowf(t, "test failure", "stayed-put action did not advance the shortcut cycle: %+v", *p.state)
 	}
-	if !p.historyRecorded {
-		t.Fatal("historyRecorded not set")
-	}
+	require.True(t, p.historyRecorded, "historyRecorded not set")
 }

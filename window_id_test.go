@@ -1,16 +1,18 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestResolveWindowIDRealIDWins(t *testing.T) {
 	list := func() []spaceWindowRecord {
-		t.Fatal("list must not be read when the real ID exists")
+		require.FailNow(t, "list must not be read when the real ID exists")
 		return nil
 	}
 	id, ok := resolveWindowID(42, true, 7, Rect{1, 2, 3, 4}, true, list, 99, true)
-	if !ok || id != 42 {
-		t.Fatalf("real ID: got %d, %v", id, ok)
-	}
+	require.Falsef(t, !ok || id != 42, "real ID: got %d, %v", id, ok)
 }
 
 func TestResolveWindowIDListMatch(t *testing.T) {
@@ -23,9 +25,7 @@ func TestResolveWindowIDListMatch(t *testing.T) {
 		}
 	}
 	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0, false)
-	if !ok || id != 9 {
-		t.Fatalf("list match: got %d, %v; want 9 (first record of pid 7 with the frame)", id, ok)
-	}
+	require.Falsef(t, !ok || id != 9, "list match: got %d, %v; want 9 (first record of pid 7 with the frame)", id, ok)
 }
 
 func TestResolveWindowIDFirstMatchWins(t *testing.T) {
@@ -34,9 +34,7 @@ func TestResolveWindowIDFirstMatchWins(t *testing.T) {
 		return []spaceWindowRecord{{id: 11, pid: 3, frame: frame}, {id: 12, pid: 3, frame: frame}}
 	}
 	id, ok := resolveWindowID(0, false, 3, frame, true, list, 0, false)
-	if !ok || id != 11 {
-		t.Fatalf("first match: got %d, %v; want 11", id, ok)
-	}
+	require.Falsef(t, !ok || id != 11, "first match: got %d, %v; want 11", id, ok)
 }
 
 func TestResolveWindowIDFrameMismatchFallsThroughToDerived(t *testing.T) {
@@ -46,71 +44,71 @@ func TestResolveWindowIDFrameMismatchFallsThroughToDerived(t *testing.T) {
 	}
 	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0x1234, true)
 	if !ok || id != derivedWindowID(0x1234) || !isDerivedWindowID(id) {
-		t.Fatalf("frame off by 0.5: got %#x, %v; want derived %#x", id, ok, derivedWindowID(0x1234))
+		require.FailNowf(t, "test failure", "frame off by 0.5: got %#x, %v; want derived %#x", id, ok, derivedWindowID(0x1234))
 	}
 }
 
 func TestResolveWindowIDPIDZeroSkipsList(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
 	list := func() []spaceWindowRecord {
-		t.Fatal("list must not be read without a pid")
+		require.FailNow(t, "list must not be read without a pid")
 		return nil
 	}
 	id, ok := resolveWindowID(0, false, 0, frame, true, list, 5, true)
-	if !ok || id != derivedWindowID(5) {
-		t.Fatalf("pid 0: got %#x, %v", id, ok)
-	}
+	require.Falsef(t, !ok || id != derivedWindowID(5), "pid 0: got %#x, %v", id, ok)
 }
 
 func TestResolveWindowIDNoFrameNoIDUsesNothing(t *testing.T) {
 	list := func() []spaceWindowRecord {
-		t.Fatal("list must not be read without a frame")
+		require.FailNow(t, "list must not be read without a frame")
 		return nil
 	}
-	if id, ok := resolveWindowID(0, false, 7, Rect{}, false, list, 5, true); ok || id != 0 {
-		t.Fatalf("no frame: got %#x, %v; want none", id, ok)
+	{
+		id, ok := resolveWindowID(0, false, 7, Rect{}, false, list, 5, true)
+		require.Falsef(t, ok || id != 0, "no frame: got %#x, %v; want none", id, ok)
 	}
 }
 
 func TestResolveWindowIDNullFrameHasNoDerivedID(t *testing.T) {
 	null := coopNullRect()
-	if id, ok := resolveWindowID(0, false, 0, null, true, nil, 5, true); ok {
-		t.Fatalf("null frame: got %#x; want none", id)
+	{
+		id, ok := resolveWindowID(0, false, 0, null, true, nil, 5, true)
+		require.Falsef(t, ok, "null frame: got %#x; want none", id)
 	}
 }
 
 func TestResolveWindowIDNoHashNoDerivedID(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	if id, ok := resolveWindowID(0, false, 0, frame, true, nil, 0, false); ok {
-		t.Fatalf("no hash: got %#x; want none", id)
+	{
+		id, ok := resolveWindowID(0, false, 0, frame, true, nil, 0, false)
+		require.Falsef(t, ok, "no hash: got %#x; want none", id)
 	}
 }
 
 func TestResolveWindowIDNilListIsSafe(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	if id, ok := resolveWindowID(0, false, 7, frame, true, nil, 5, true); !ok || id != derivedWindowID(5) {
-		t.Fatalf("nil list: got %#x, %v", id, ok)
+	{
+		id, ok := resolveWindowID(0, false, 7, frame, true, nil, 5, true)
+		require.Falsef(t, !ok || id != derivedWindowID(5), "nil list: got %#x, %v", id, ok)
 	}
 }
 
 func TestDerivedWindowIDHighBit(t *testing.T) {
 	for _, hash := range []uint64{0, 1, 0x7fffffff, 0x80000000, 0xffffffff, 0xdeadbeef} {
 		id := derivedWindowID(hash)
-		if id&0x80000000 == 0 || !isDerivedWindowID(id) {
-			t.Fatalf("hash %#x: id %#x lacks the high bit", hash, id)
-		}
+		require.Falsef(t, id&0x80000000 == 0 || !isDerivedWindowID(id), "hash %#x: id %#x lacks the high bit", hash, id)
 	}
-	if isDerivedWindowID(12345) || isDerivedWindowID(0x7fffffff) {
-		t.Fatal("real-looking IDs must not read as derived")
-	}
+	require.False(t, isDerivedWindowID(12345) || isDerivedWindowID(0x7fffffff), "real-looking IDs must not read as derived")
 }
 
 func TestDerivedWindowIDTruncatesHash(t *testing.T) {
-	if got := derivedWindowID(0x1_2345_6789); got != 0xa3456789 {
-		t.Fatalf("truncation: got %#x, want 0xa3456789", got)
+	{
+		got := derivedWindowID(0x1_2345_6789)
+		require.Equalf(t, uint32(0xa3456789), got, "truncation: got %#x, want 0xa3456789", got)
 	}
-	if got := derivedWindowID(0xffff_ffff_ffff_ffff); got != 0xffffffff {
-		t.Fatalf("all ones: got %#x, want 0xffffffff", got)
+	{
+		got := derivedWindowID(0xffff_ffff_ffff_ffff)
+		require.Equalf(t, uint32(0xffffffff), got, "all ones: got %#x, want 0xffffffff", got)
 	}
 }
 
@@ -129,25 +127,21 @@ func TestResolveWindowIDsBatchReadsListOnce(t *testing.T) {
 	}
 	got := resolveWindowIDs(inputs, list)
 	want := []uint32{77, derivedWindowID(2), 31, 0}
-	if reads != 1 {
-		t.Fatalf("list read %d times; want 1", reads)
-	}
+	require.Equalf(t, 1, reads, "list read %d times; want 1", reads)
 	for i := range want {
 		if got[i] != want[i] {
-			t.Fatalf("entry %d: got %#x, want %#x", i, got[i], want[i])
+			require.FailNowf(t, "test failure", "entry %d: got %#x, want %#x", i, got[i], want[i])
 		}
 	}
 }
 
 func TestResolveWindowIDsNoListReadWhenAllReal(t *testing.T) {
 	list := func() []spaceWindowRecord {
-		t.Fatal("list must not be read when every window has a real ID")
+		require.FailNow(t, "list must not be read when every window has a real ID")
 		return nil
 	}
 	got := resolveWindowIDs([]windowIDInput{{ID: 3, PID: 1}, {ID: 4, PID: 2}}, list)
-	if got[0] != 3 || got[1] != 4 {
-		t.Fatalf("real IDs: got %v", got)
-	}
+	require.Falsef(t, got[0] != 3 || got[1] != 4, "real IDs: got %v", got)
 }
 
 // derivedIDWindow reports a derived stand-in identifier, as focusedWindow does when
@@ -168,7 +162,5 @@ func TestWindowsOnCurrentSpaceDerivedIDIsNotAnID(t *testing.T) {
 	base := &spaceFakeWindow{fakeWindow: &fakeWindow{state: state, snapshot: frame}, id: 0, pid: 9, visible: visible, listable: true}
 	window := &derivedIDWindow{spaceFakeWindow: base, derived: derivedWindowID(0xabc)}
 	kept := windowsOnCurrentSpace([]historyWindow{window}, nil, visible)
-	if len(kept) != 1 {
-		t.Fatalf("derived-ID window kept %d times; want 1", len(kept))
-	}
+	require.Lenf(t, kept, 1, "derived-ID window kept %d times; want 1", len(kept))
 }

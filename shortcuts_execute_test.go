@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
@@ -16,18 +18,15 @@ func TestInvalidActionGroupConfigIsRejectedBeforeListenerStarts(t *testing.T) {
 		listens++
 		return nil
 	})
-	if err == nil || listens != 0 {
-		t.Fatalf("error=%v listener starts=%d; want rejected before listener starts", err, listens)
-	}
+	require.Falsef(t, err == nil || listens != 0, "error=%v listener starts=%d; want rejected before listener starts", err, listens)
 }
 
 func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "settings-*.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.WriteString(`{"version":9}`); err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	{
+		_, err := file.WriteString(`{"version":9}`)
+		require.NoError(t, err)
 	}
 	noErr(t, file.Close())
 	started := false
@@ -35,47 +34,38 @@ func TestInvalidConfigDoesNotStartListener(t *testing.T) {
 		started = true
 		return nil
 	})
-	if err == nil || started {
-		t.Fatalf("invalid config result err=%v listenerStarted=%v", err, started)
-	}
+	require.Falsef(t, err == nil || started, "invalid config result err=%v listenerStarted=%v", err, started)
 }
 
 func TestVersionedSettingsReachListenerSnapshot(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "settings-*.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.WriteString(`{"version":1,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"subsequentExecutionMode":"resize"}`); err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	{
+		_, err := file.WriteString(`{"version":1,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}],"subsequentExecutionMode":"resize"}`)
+		require.NoError(t, err)
 	}
 	noErr(t, file.Close())
 	started := false
 	err = execute([]string{"listen", "--config", file.Name()}, io.Discard, io.Discard, func(string, SettingsSnapshot) error { return nil }, func(_ context.Context, settings listenerConfig, _ *listenerReload, _ listenOptions, _ func(error)) error {
 		started = true
-		if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "A" || settings.Shortcuts[0].Action != "left-half" || settings.SubsequentExecutionMode != SubsequentResize {
-			t.Fatalf("listener received incorrect settings snapshot: %+v", settings)
-		}
+		require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Key != "A" || settings.Shortcuts[0].Action != "left-half" || settings.SubsequentExecutionMode != SubsequentResize, "listener received incorrect settings snapshot: %+v", settings)
 		return nil
 	})
-	if err != nil || !started {
-		t.Fatalf("execute err=%v listenerStarted=%v", err, started)
-	}
+	require.Falsef(t, err != nil || !started, "execute err=%v listenerStarted=%v", err, started)
 }
 
 func TestParseListenConfigArgs(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{"listen", "--config", "/tmp/keys.json"})
-	if err != nil || help || cmd != "listen" || path != "/tmp/keys.json" {
-		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
-	}
-	if _, _, _, err := parseCommand([]string{"listen", "--config"}); err == nil {
-		t.Fatal("expected malformed config args to fail")
+	require.Falsef(t, err != nil || help || cmd != "listen" || path != "/tmp/keys.json", "got %q %q %v %v", cmd, path, help, err)
+	{
+		_, _, _, err := parseCommand([]string{"listen", "--config"})
+		require.Error(t, err, "expected malformed config args to fail")
 	}
 	cmd, path, help, err = parseCommand([]string{"specified", "--config", "/tmp/settings.json"})
-	if err != nil || help || cmd != "specified" || path != "/tmp/settings.json" {
-		t.Fatalf("one-shot config got %q %q %v %v", cmd, path, help, err)
-	}
-	if _, _, _, err := parseCommand([]string{"actions", "--config", "/tmp/settings.json"}); err == nil {
-		t.Fatal("actions must not accept a settings file")
+	require.Falsef(t, err != nil || help || cmd != "specified" || path != "/tmp/settings.json", "one-shot config got %q %q %v %v", cmd, path, help, err)
+	{
+		_, _, _, err := parseCommand([]string{"actions", "--config", "/tmp/settings.json"})
+		require.Error(t, err, "actions must not accept a settings file")
 	}
 }
 
@@ -92,14 +82,10 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 		called := false
 		err := execute([]string{"specified", "--config", path}, io.Discard, io.Discard, func(action string, settings SettingsSnapshot) error {
 			called = true
-			if action != "specified" || settings.SpecifiedWidth != 900 || settings.SpecifiedHeight != 700 || settings.SubsequentExecutionMode != SubsequentResize || settings.ScreensOrderedByX != screenOrderingMidX {
-				t.Fatalf("action=%q settings=%+v", action, settings)
-			}
+			require.Falsef(t, action != "specified" || settings.SpecifiedWidth != 900 || settings.SpecifiedHeight != 700 || settings.SubsequentExecutionMode != SubsequentResize || settings.ScreensOrderedByX != screenOrderingMidX, "action=%q settings=%+v", action, settings)
 			return nil
 		}, nil)
-		if err != nil || !called {
-			t.Fatalf("execute err=%v actionCalled=%v", err, called)
-		}
+		require.Falsef(t, err != nil || !called, "execute err=%v actionCalled=%v", err, called)
 	})
 
 	t.Run("legacy settings reach action", func(t *testing.T) {
@@ -107,14 +93,10 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 		called := false
 		err := execute([]string{"left-half", "--config", path}, io.Discard, io.Discard, func(_ string, settings SettingsSnapshot) error {
 			called = true
-			if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half" {
-				t.Fatalf("settings=%+v", settings)
-			}
+			require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half", "settings=%+v", settings)
 			return nil
 		}, nil)
-		if err != nil || !called {
-			t.Fatalf("execute err=%v actionCalled=%v", err, called)
-		}
+		require.Falsef(t, err != nil || !called, "execute err=%v actionCalled=%v", err, called)
 	})
 
 	t.Run("invalid config prevents action", func(t *testing.T) {
@@ -124,9 +106,7 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 			called = true
 			return nil
 		}, nil)
-		if err == nil || called {
-			t.Fatalf("execute err=%v actionCalled=%v", err, called)
-		}
+		require.Falsef(t, err == nil || called, "execute err=%v actionCalled=%v", err, called)
 	})
 
 	t.Run("no config preserves default action settings", func(t *testing.T) {
@@ -134,14 +114,10 @@ func TestOneShotConfigRoutingAndValidationBeforeAction(t *testing.T) {
 		err := execute([]string{"right"}, io.Discard, io.Discard, func(action string, settings SettingsSnapshot) error {
 			called = true
 			defaults := DefaultSettings()
-			if action != "right" || settings.SpecifiedWidth != defaults.SpecifiedWidth || settings.SizeOffset != defaults.SizeOffset || settings.SubsequentExecutionMode != SubsequentNone {
-				t.Fatalf("action=%q settings=%+v defaults=%+v", action, settings, defaults)
-			}
+			require.Falsef(t, action != "right" || settings.SpecifiedWidth != defaults.SpecifiedWidth || settings.SizeOffset != defaults.SizeOffset || settings.SubsequentExecutionMode != SubsequentNone, "action=%q settings=%+v defaults=%+v", action, settings, defaults)
 			return nil
 		}, nil)
-		if err != nil || !called {
-			t.Fatalf("execute err=%v actionCalled=%v", err, called)
-		}
+		require.Falsef(t, err != nil || !called, "execute err=%v actionCalled=%v", err, called)
 	})
 }
 
@@ -151,9 +127,7 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 		defaultReload = reload
 		return nil
 	})
-	if err != nil || defaultReload != nil {
-		t.Fatalf("default listener reload=%+v err=%v", defaultReload, err)
-	}
+	require.Falsef(t, err != nil || defaultReload != nil, "default listener reload=%+v err=%v", defaultReload, err)
 	path := t.TempDir() + "/config.json"
 	noErr(t, os.WriteFile(path, []byte(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left"}]}`), 0600))
 	var configReload *listenerReload
@@ -161,11 +135,7 @@ func TestExecuteEnablesReloadOnlyForExplicitConfig(t *testing.T) {
 		configReload = reload
 		return nil
 	})
-	if err != nil || configReload == nil || configReload.load == nil || configReload.signals == nil {
-		t.Fatalf("explicit-config reload=%+v err=%v", configReload, err)
-	}
+	require.Falsef(t, err != nil || configReload == nil || configReload.load == nil || configReload.signals == nil, "explicit-config reload=%+v err=%v", configReload, err)
 	loaded, err := configReload.load()
-	if err != nil || len(loaded.Shortcuts) != 1 || loaded.Shortcuts[0].Key != "A" {
-		t.Fatalf("reload loader returned %+v, err=%v", loaded, err)
-	}
+	require.Falsef(t, err != nil || len(loaded.Shortcuts) != 1 || loaded.Shortcuts[0].Key != "A", "reload loader returned %+v, err=%v", loaded, err)
 }

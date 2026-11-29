@@ -5,6 +5,9 @@ import (
 	"math"
 	"os"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestGridGeometryMatchesUpstreamFormulas compares placeOn with the landscape
@@ -13,20 +16,19 @@ import (
 // converted from Cocoa to top-origin coordinates.
 func TestGridGeometryMatchesUpstreamFormulas(t *testing.T) {
 	data, err := os.ReadFile("testdata/upstream_grid_golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var golden map[string][]struct {
 		Frame [4]float64 `json:"frame"`
 		Rect  [4]float64 `json:"rect"`
 	}
-	if err := json.Unmarshal(data, &golden); err != nil {
-		t.Fatal(err)
+	{
+		err := json.Unmarshal(data, &golden)
+		require.NoError(t, err)
 	}
 	for name, rows := range golden {
 		d, ok := LookupAction(name)
 		if !ok {
-			t.Errorf("%s: not an action", name)
+			assert.Failf(t, "test failure", "%s: not an action", name)
 			continue
 		}
 		for _, row := range rows {
@@ -37,9 +39,7 @@ func TestGridGeometryMatchesUpstreamFormulas(t *testing.T) {
 				// The deliberate difference: upstream's portrait top cell starts above the display.
 				want[1] = frame.Y
 			}
-			if math.Abs(got.X-want[0]) > 1e-6 || math.Abs(got.Y-want[1]) > 1e-6 || math.Abs(got.Width-want[2]) > 1e-6 || math.Abs(got.Height-want[3]) > 1e-6 {
-				t.Errorf("%s on %v: got %v, want %v", name, frame, got, want)
-			}
+			assert.Falsef(t, math.Abs(got.X-want[0]) > 1e-6 || math.Abs(got.Y-want[1]) > 1e-6 || math.Abs(got.Width-want[2]) > 1e-6 || math.Abs(got.Height-want[3]) > 1e-6, "%s on %v: got %v, want %v", name, frame, got, want)
 		}
 	}
 }

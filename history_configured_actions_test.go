@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // frameStep is one press and the frame it must leave. A non-zero movedTo moves
@@ -38,7 +40,7 @@ func runFrameCases(t *testing.T, cases []frameCase) {
 				}
 				mustPerform(t, s, step.action)
 				if w.frame != step.want {
-					t.Fatalf("step %d %s: frame = %+v; want %+v", i, step.action, w.frame, step.want)
+					require.FailNowf(t, "test failure", "step %d %s: frame = %+v; want %+v", i, step.action, w.frame, step.want)
 				}
 			}
 		})

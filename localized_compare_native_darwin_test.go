@@ -2,14 +2,21 @@
 
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
 
 func TestLocalizedStandardCompareNativeOrdersDigitRunsByValue(t *testing.T) {
-	if got := localizedStandardCompare("Window 2", "Window 10"); got != -1 {
-		t.Fatalf("localizedStandardCompare(Window 2, Window 10) = %d; want -1", got)
+	{
+		got := localizedStandardCompare("Window 2", "Window 10")
+		require.Equalf(t, -1, got, "localizedStandardCompare(Window 2, Window 10) = %d; want -1", got)
 	}
-	if got := localizedStandardCompare("Window 10", "Window 2"); got != 1 {
-		t.Fatalf("localizedStandardCompare(Window 10, Window 2) = %d; want 1", got)
+	{
+		got := localizedStandardCompare("Window 10", "Window 2")
+		require.Equalf(t, 1, got, "localizedStandardCompare(Window 10, Window 2) = %d; want 1", got)
 	}
 }
 
@@ -17,11 +24,13 @@ func TestLocalizedStandardCompareNativeOrdersDigitRunsByValue(t *testing.T) {
 // before "Banana" as it would in lowercase. It does not treat case-only differences
 // as equal: "window" sorts before "Window", so those pairs are not checked here.
 func TestLocalizedStandardCompareNativeIgnoresCase(t *testing.T) {
-	if got := localizedStandardCompare("apple", "Banana"); got != -1 {
-		t.Fatalf("localizedStandardCompare(apple, Banana) = %d; want -1", got)
+	{
+		got := localizedStandardCompare("apple", "Banana")
+		require.Equalf(t, -1, got, "localizedStandardCompare(apple, Banana) = %d; want -1", got)
 	}
-	if got := localizedStandardCompare("Window 10", "window 2"); got != 1 {
-		t.Fatalf("localizedStandardCompare(Window 10, window 2) = %d; want 1", got)
+	{
+		got := localizedStandardCompare("Window 10", "window 2")
+		require.Equalf(t, 1, got, "localizedStandardCompare(Window 10, window 2) = %d; want 1", got)
 	}
 }
 
@@ -51,7 +60,7 @@ func TestLocalizedStandardCompareNativeAgreesWithNaturalCompare(t *testing.T) {
 		native := sign(localizedStandardCompare(p[0], p[1]))
 		natural := sign(naturalCompare(p[0], p[1]))
 		if native != natural {
-			t.Errorf("localizedStandardCompare(%q, %q) sign %d; naturalCompare sign %d", p[0], p[1], native, natural)
+			assert.Failf(t, "test failure", "localizedStandardCompare(%q, %q) sign %d; naturalCompare sign %d", p[0], p[1], native, natural)
 		}
 	}
 }

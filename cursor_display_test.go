@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Two side-by-side displays: A on the left, B on the right, both 1000x800.
@@ -36,8 +38,9 @@ func cursorTestSession(displays []Display, window Rect, enabled bool, cursor fun
 
 func performCursorAction(t *testing.T, s *actionSession, action string) {
 	t.Helper()
-	if err := s.Perform(action); err != nil {
-		t.Fatalf("%s: %v", action, err)
+	{
+		err := s.Perform(action)
+		require.NoErrorf(t, err, "%s: %v", action, err)
 	}
 }
 
@@ -70,9 +73,7 @@ func TestCursorDisplayIndexContainment(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := cursorDisplayIndex(tc.x, tc.y, tc.displays)
-			if got != tc.wantIndex || ok != tc.wantOK {
-				t.Fatalf("cursorDisplayIndex(%v, %v) = (%d, %v); want (%d, %v)", tc.x, tc.y, got, ok, tc.wantIndex, tc.wantOK)
-			}
+			require.Falsef(t, got != tc.wantIndex || ok != tc.wantOK, "cursorDisplayIndex(%v, %v) = (%d, %v); want (%d, %v)", tc.x, tc.y, got, ok, tc.wantIndex, tc.wantOK)
 		})
 	}
 }
@@ -94,7 +95,7 @@ func TestCursorScreenDetectionPlacesOnCursorDisplay(t *testing.T) {
 			defer s.Close()
 			performCursorAction(t, s, tc.action)
 			if w.frame != tc.want {
-				t.Fatalf("%s with cursor on B = %+v; want %+v", tc.action, w.frame, tc.want)
+				require.FailNowf(t, "test failure", "%s with cursor on B = %+v; want %+v", tc.action, w.frame, tc.want)
 			}
 		})
 	}
@@ -109,10 +110,10 @@ func TestCursorScreenDetectionGridUsesCursorDisplay(t *testing.T) {
 	want, _ := gridNinthPlacement(action, "", false, window, cursorTwoDisplays[1].Visible)
 	performCursorAction(t, s, action)
 	if w.frame != want {
-		t.Fatalf("%s with cursor on B = %+v; want %+v on B", action, w.frame, want)
+		require.FailNowf(t, "test failure", "%s with cursor on B = %+v; want %+v on B", action, w.frame, want)
 	}
 	if w.frame.X < 1000 {
-		t.Fatalf("%s landed on A: %+v", action, w.frame)
+		require.FailNowf(t, "test failure", "%s landed on A: %+v", action, w.frame)
 	}
 }
 
@@ -126,7 +127,7 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 		performCursorAction(t, s, "next-display")
 		s.Close()
 		if w.frame.X < 1000 || w.frame.X >= 2000 {
-			t.Fatalf("next-display (setting %v) with cursor on B = %+v; want a frame on B", enabled, w.frame)
+			require.FailNowf(t, "test failure", "next-display (setting %v) with cursor on B = %+v; want a frame on B", enabled, w.frame)
 		}
 	}
 	// A one-shot display action ignores the cursor too.
@@ -134,8 +135,9 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 	settings.UseCursorScreenDetection = true
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorThreeDisplays}
 	noErr(t, performOneShotActionWithCursor("next-display", settings, b.open, b.displays, fixedCursor(1500, 400)))
-	if got := b.states["w"].frame; got.X < 1000 || got.X >= 2000 {
-		t.Fatalf("one-shot next-display with cursor on B = %+v; want a frame on B", got)
+	{
+		got := b.states["w"].frame
+		require.Falsef(t, got.X < 1000 || got.X >= 2000, "one-shot next-display with cursor on B = %+v; want a frame on B", got)
 	}
 }
 
@@ -181,7 +183,7 @@ func TestCursorScreenDetectionPointingElsewhereIsNotARepeatResize(t *testing.T) 
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half with cursor moved to B")
 	if len(s.states) != 1 || s.states[0].actionCount != 1 {
-		t.Fatalf("states = %+v; want one window with count 1", s.states)
+		require.FailNowf(t, "test failure", "states = %+v; want one window with count 1", s.states)
 	}
 }
 
@@ -206,10 +208,10 @@ func TestCursorScreenDetectionRepeatWithoutMovingCursorCyclesSizes(t *testing.T)
 	performCursorAction(t, s, "left-half")
 	performCursorAction(t, s, "left-half")
 	if w.frame.X != 1000 || w.frame.Width == 500 {
-		t.Fatalf("repeated left-half = %+v; want a cycled size on B", w.frame)
+		require.FailNowf(t, "test failure", "repeated left-half = %+v; want a cycled size on B", w.frame)
 	}
 	if s.states[0].actionCount != 2 {
-		t.Fatalf("count = %d; want 2", s.states[0].actionCount)
+		require.FailNowf(t, "test failure", "count = %d; want 2", s.states[0].actionCount)
 	}
 }
 
@@ -221,7 +223,7 @@ func TestCursorScreenDetectionAnotherCommandAfterCyclingGoesToCursorDisplay(t *t
 	performCursorAction(t, s, "top-left")
 	performCursorAction(t, s, "top-left")
 	if w.frame.X < 1000 {
-		t.Fatalf("repeated top-left = %+v; want it cycled onto B", w.frame)
+		require.FailNowf(t, "test failure", "repeated top-left = %+v; want it cycled onto B", w.frame)
 	}
 	performCursorAction(t, s, "top-right")
 	wantFrame(t, w, Rect{500, 0, 500, 400}, "top-right after cycling")
@@ -250,9 +252,7 @@ func TestCursorScreenDetectionWarpSkippedOntoCursorDisplay(t *testing.T) {
 	s.warpCursor = func(x, y float64) bool { warps++; return true }
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half")
-	if warps != 0 {
-		t.Fatalf("warps = %d; want 0 with the cursor already on B", warps)
-	}
+	require.Equalf(t, 0, warps, "warps = %d; want 0 with the cursor already on B", warps)
 }
 
 func TestCursorScreenDetectionWarpedCursorCountsAsSameDisplay(t *testing.T) {
@@ -268,15 +268,15 @@ func TestCursorScreenDetectionWarpedCursorCountsAsSameDisplay(t *testing.T) {
 	performCursorAction(t, s, "top-left")
 	performCursorAction(t, s, "top-left")
 	if warps != 1 || w.frame.X < 1000 || w.frame.X >= 2000 {
-		t.Fatalf("after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
+		require.FailNowf(t, "test failure", "after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
 	}
 	if !s.states[0].cursorScreenSet || s.states[0].cursorScreenFrame != cursorThreeDisplays[1].Frame {
-		t.Fatalf("recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
+		require.FailNowf(t, "test failure", "recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
 	}
 	// The cursor followed the window, so the next press still cycles on to C.
 	performCursorAction(t, s, "top-left")
 	if w.frame.X < 2000 {
-		t.Fatalf("third top-left = %+v; want it cycled onto C", w.frame)
+		require.FailNowf(t, "test failure", "third top-left = %+v; want it cycled onto C", w.frame)
 	}
 }
 
@@ -286,9 +286,7 @@ func TestCursorScreenDetectionOffRecordsNothing(t *testing.T) {
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
-	if s.states[0].cursorScreenSet {
-		t.Fatal("cursor display recorded with the setting off")
-	}
+	require.False(t, s.states[0].cursorScreenSet, "cursor display recorded with the setting off")
 }
 
 func TestCursorScreenDetectionFallsBackToWindowDisplay(t *testing.T) {
@@ -328,9 +326,7 @@ func TestCursorScreenDetectionOffKeepsWindowDisplay(t *testing.T) {
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "setting off with cursor on B")
-	if calls != 0 {
-		t.Fatalf("cursor queried %d times with the setting off; want 0", calls)
-	}
+	require.Equalf(t, 0, calls, "cursor queried %d times with the setting off; want 0", calls)
 }
 
 func TestCursorScreenDetectionUsesInsetCursorDisplay(t *testing.T) {
@@ -342,7 +338,7 @@ func TestCursorScreenDetectionUsesInsetCursorDisplay(t *testing.T) {
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, want, "left-half on inset B")
 	if w.frame.X < 1050 || w.frame.Y < 20 {
-		t.Fatalf("left-half ignored B's edge gaps: %+v", w.frame)
+		require.FailNowf(t, "test failure", "left-half ignored B's edge gaps: %+v", w.frame)
 	}
 }
 
@@ -363,8 +359,9 @@ func TestCursorDisplayOneShot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorTwoDisplays}
 			noErr(t, performOneShotActionWithCursor("left-half", tc.settings, b.open, b.displays, tc.cursor))
-			if got := b.states["w"].frame; got != tc.want {
-				t.Fatalf("one-shot left-half = %+v; want %+v", got, tc.want)
+			{
+				got := b.states["w"].frame
+				require.Equalf(t, tc.want, got, "one-shot left-half = %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -379,9 +376,7 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 	on := DefaultSettings()
 	on.UseCursorScreenDetection = true
 	s.UpdateSettings(on)
-	if s.cursorLocation == nil {
-		t.Fatal("UpdateSettings dropped the cursor query")
-	}
+	require.NotNil(t, s.cursorLocation, "UpdateSettings dropped the cursor query")
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{1000, 0, 500, 800}, "after enabling reload left-half")
 
@@ -389,9 +384,7 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 	// must leave the window on B, which shows the disabled setting ignores the cursor.
 	at = [2]float64{100, 400}
 	s.UpdateSettings(DefaultSettings())
-	if s.cursorLocation == nil {
-		t.Fatal("UpdateSettings dropped the cursor query on disable")
-	}
+	require.NotNil(t, s.cursorLocation, "UpdateSettings dropped the cursor query on disable")
 	performCursorAction(t, s, "right-half")
 	wantFrame(t, w, Rect{1500, 0, 500, 800}, "after disabling reload right-half")
 }
@@ -399,49 +392,34 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 func TestCursorScreenDetectionSettingDecoding(t *testing.T) {
 	t.Run("omitted defaults to false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		if err != nil || got.UseCursorScreenDetection {
-			t.Fatalf("omitted useCursorScreenDetection = %v, err %v; want false", got.UseCursorScreenDetection, err)
-		}
-		if DefaultSettings().UseCursorScreenDetection {
-			t.Fatal("DefaultSettings useCursorScreenDetection = true; want false")
-		}
+		require.Falsef(t, err != nil || got.UseCursorScreenDetection, "omitted useCursorScreenDetection = %v, err %v; want false", got.UseCursorScreenDetection, err)
+		require.False(t, DefaultSettings().UseCursorScreenDetection, "DefaultSettings useCursorScreenDetection = true; want false")
 	})
 	t.Run("booleans accepted", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"useCursorScreenDetection":true}`))
-		if err != nil || !got.UseCursorScreenDetection {
-			t.Fatalf("true decoded as %v, err %v", got.UseCursorScreenDetection, err)
-		}
+		require.Falsef(t, err != nil || !got.UseCursorScreenDetection, "true decoded as %v, err %v", got.UseCursorScreenDetection, err)
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"useCursorScreenDetection":false}`))
-		if err != nil || got.UseCursorScreenDetection {
-			t.Fatalf("false decoded as %v, err %v", got.UseCursorScreenDetection, err)
-		}
+		require.Falsef(t, err != nil || got.UseCursorScreenDetection, "false decoded as %v, err %v", got.UseCursorScreenDetection, err)
 	})
 	t.Run("null and non-boolean rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"useCursorScreenDetection":null}`, `{"version":1,"useCursorScreenDetection":"yes"}`, `{"version":1,"useCursorScreenDetection":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			if err == nil || !strings.Contains(err.Error(), "useCursorScreenDetection") {
-				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning useCursorScreenDetection", input, err)
-			}
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "useCursorScreenDetection"), "DecodeSettings(%s) error = %v; want error mentioning useCursorScreenDetection", input, err)
 		}
 	})
 	t.Run("legacy document rejected", func(t *testing.T) {
-		if _, err := DecodeSettings(strings.NewReader(`{"useCursorScreenDetection":true}`)); err == nil {
-			t.Fatal("legacy useCursorScreenDetection succeeded; want legacy rejection")
+		{
+			_, err := DecodeSettings(strings.NewReader(`{"useCursorScreenDetection":true}`))
+			require.Error(t, err, "legacy useCursorScreenDetection succeeded; want legacy rejection")
 		}
 	})
 	t.Run("encode round trip", func(t *testing.T) {
 		on := DefaultSettings()
 		on.UseCursorScreenDetection = true
 		data := mustEncode(t, on)
-		if !strings.Contains(string(data), `"useCursorScreenDetection": true`) {
-			t.Fatalf("encoded settings omit the enabled key: %s", data)
-		}
+		require.Containsf(t, string(data), `"useCursorScreenDetection": true`, "encoded settings omit the enabled key: %s", data)
 		got, err := DecodeSettings(strings.NewReader(string(data)))
-		if err != nil || !got.UseCursorScreenDetection {
-			t.Fatalf("round trip = %v, err %v; want true", got.UseCursorScreenDetection, err)
-		}
-		if !newActionSession(got).useCursorScreenDetection {
-			t.Fatal("newActionSession did not apply useCursorScreenDetection")
-		}
+		require.Falsef(t, err != nil || !got.UseCursorScreenDetection, "round trip = %v, err %v; want true", got.UseCursorScreenDetection, err)
+		require.True(t, newActionSession(got).useCursorScreenDetection, "newActionSession did not apply useCursorScreenDetection")
 	})
 }

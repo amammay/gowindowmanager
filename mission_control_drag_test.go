@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // mcDragCase is one event of the Mission Control drag filter, with the y the
@@ -73,9 +76,7 @@ func TestMCDragFilterSequences(t *testing.T) {
 			f = newMCDragFilter(25, 250)
 		}
 		y, moved := f.Step(c.kind, c.y, c.deltaY, c.minY, c.nowMs)
-		if y != c.wantY || moved != c.wantMoved {
-			t.Errorf("%s: Step = (%v, %v); want (%v, %v)", c.name, y, moved, c.wantY, c.wantMoved)
-		}
+		assert.Falsef(t, y != c.wantY || moved != c.wantMoved, "%s: Step = (%v, %v); want (%v, %v)", c.name, y, moved, c.wantY, c.wantMoved)
 	}
 }
 
@@ -85,45 +86,50 @@ func TestMCDragFilterSequences(t *testing.T) {
 func TestMCDragFilterStrictBoundaries(t *testing.T) {
 	f := newMCDragFilter(25, 250)
 	f.Step(snapDragDragged, 0, 0, 0, 0)
-	if y, moved := f.Step(snapDragDragged, 0, -25, 0, 10); moved || y != 0 {
-		t.Fatalf("a delta equal to the allowed distance is not a push: (%v, %v)", y, moved)
+	{
+		y, moved := f.Step(snapDragDragged, 0, -25, 0, 10)
+		require.Falsef(t, moved || y != 0, "a delta equal to the allowed distance is not a push: (%v, %v)", y, moved)
 	}
-	if _, moved := f.Step(snapDragDragged, 0, -26, 0, 10); !moved {
-		t.Fatal("a delta beyond the allowed distance is a push")
+	{
+		_, moved := f.Step(snapDragDragged, 0, -26, 0, 10)
+		require.True(t, moved, "a delta beyond the allowed distance is a push")
 	}
 	// The restriction expires at 10 + 250 ms. The clamp left the previous y at 1, so
 	// an edge drag comes first to make the previous y the edge again.
 	f.Step(snapDragDragged, 0, 0, 0, 20)
-	if _, moved := f.Step(snapDragDragged, 0, -1, 0, 260); !moved {
-		t.Fatal("the restriction is still active at its expiry instant")
+	{
+		_, moved := f.Step(snapDragDragged, 0, -1, 0, 260)
+		require.True(t, moved, "the restriction is still active at its expiry instant")
 	}
 	f.Step(snapDragDragged, 0, 0, 0, 261)
-	if _, moved := f.Step(snapDragDragged, 0, -1, 0, 261); moved {
-		t.Fatal("the restriction has expired after its expiry instant")
+	{
+		_, moved := f.Step(snapDragDragged, 0, -1, 0, 261)
+		require.False(t, moved, "the restriction has expired after its expiry instant")
 	}
 }
 
 func TestMCDragSettingsDefaultsAndTapConfig(t *testing.T) {
 	defaults := DefaultSettings()
-	if !defaults.MissionControlDragging || defaults.MissionControlDraggingAllowedOffscreenDistance != 25 || defaults.MissionControlDraggingDisallowedDuration != 250 {
-		t.Fatalf("defaults = %+v", defaults)
-	}
-	if mc := snapMissionControlFor(defaults); mc != (snapMissionControl{}) {
-		t.Fatalf("default tap config = %+v; want passive listening", mc)
+	require.Falsef(t, !defaults.MissionControlDragging || defaults.MissionControlDraggingAllowedOffscreenDistance != 25 || defaults.MissionControlDraggingDisallowedDuration != 250, "defaults = %+v", defaults)
+	{
+		mc := snapMissionControlFor(defaults)
+		require.Equalf(t, snapMissionControl{}, mc, "default tap config = %+v; want passive listening", mc)
 	}
 	// The numbers are kept only when the filter is on, so changing them while the
 	// tap listens does not restart it.
 	passive := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDraggingAllowedOffscreenDistance = 40 })
-	if mc := snapMissionControlFor(passive); mc != (snapMissionControl{}) {
-		t.Fatalf("passive tap config = %+v; the numbers must not apply", mc)
+	{
+		mc := snapMissionControlFor(passive)
+		require.Equalf(t, snapMissionControl{}, mc, "passive tap config = %+v; the numbers must not apply", mc)
 	}
 	filtering := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
 		s.MissionControlDraggingAllowedOffscreenDistance = 40
 		s.MissionControlDraggingDisallowedDuration = 500
 	})
-	if mc := snapMissionControlFor(filtering); mc != (snapMissionControl{Filter: true, AllowedOffscreen: 40, DisallowedMs: 500}) {
-		t.Fatalf("filtering tap config = %+v", mc)
+	{
+		mc := snapMissionControlFor(filtering)
+		require.Equalf(t, snapMissionControl{Filter: true, AllowedOffscreen: 40, DisallowedMs: 500}, mc, "filtering tap config = %+v", mc)
 	}
 }
 
@@ -134,16 +140,10 @@ func TestMCDragSettingsRoundTrip(t *testing.T) {
 		s.MissionControlDraggingDisallowedDuration = 400
 	})
 	data, err := EncodeSettings(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	back, err := DecodeSettings(bytes.NewReader(data))
-	if err != nil {
-		t.Fatalf("decode %s: %v", data, err)
-	}
-	if back.MissionControlDragging || back.MissionControlDraggingAllowedOffscreenDistance != 12.5 || back.MissionControlDraggingDisallowedDuration != 400 {
-		t.Fatalf("round trip = %+v", back)
-	}
+	require.NoErrorf(t, err, "decode %s: %v", data, err)
+	require.Falsef(t, back.MissionControlDragging || back.MissionControlDraggingAllowedOffscreenDistance != 12.5 || back.MissionControlDraggingDisallowedDuration != 400, "round trip = %+v", back)
 }
 
 func TestMCDragSettingsValidation(t *testing.T) {
@@ -158,9 +158,7 @@ func TestMCDragSettingsValidation(t *testing.T) {
 	}
 	for _, c := range ok {
 		s, err := DecodeSettings(strings.NewReader(c.json))
-		if err != nil || !c.want(s) {
-			t.Errorf("%s: err %v settings %+v", c.name, err, s)
-		}
+		assert.Falsef(t, err != nil || !c.want(s), "%s: err %v settings %+v", c.name, err, s)
 	}
 	for _, c := range []struct{ json, key string }{
 		{`{"version":1,"missionControlDragging":null}`, "missionControlDragging"},
@@ -172,9 +170,7 @@ func TestMCDragSettingsValidation(t *testing.T) {
 		{`{"version":1,"missionControlDraggingDisallowedDuration":null}`, "missionControlDraggingDisallowedDuration"},
 	} {
 		_, err := DecodeSettings(strings.NewReader(c.json))
-		if err == nil || !strings.Contains(err.Error(), c.key) {
-			t.Errorf("%s: err %v; want one naming %s", c.json, err, c.key)
-		}
+		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), c.key), "%s: err %v; want one naming %s", c.json, err, c.key)
 	}
 }
 
@@ -183,14 +179,10 @@ func TestRectangleImportMissionControlDragging(t *testing.T) {
 		"missionControlDragging":{"int":2},
 		"missionControlDraggingAllowedOffscreenDistance":{"float":30},
 		"missionControlDraggingDisallowedDuration":{"int":400}`))
-	if settings.MissionControlDragging || settings.MissionControlDraggingAllowedOffscreenDistance != 30 || settings.MissionControlDraggingDisallowedDuration != 400 {
-		t.Fatalf("imported = %+v", settings)
-	}
+	require.Falsef(t, settings.MissionControlDragging || settings.MissionControlDraggingAllowedOffscreenDistance != 30 || settings.MissionControlDraggingDisallowedDuration != 400, "imported = %+v", settings)
 	// An unset optional bool keeps the default, which allows dragging.
 	settings, _ = importRectangleString(t, rectangleExport("", `"missionControlDragging":{"int":0}`))
-	if !settings.MissionControlDragging {
-		t.Fatal("an unset missionControlDragging must keep dragging allowed")
-	}
+	require.True(t, settings.MissionControlDragging, "an unset missionControlDragging must keep dragging allowed")
 }
 
 // fakeSnapTap restarts: the tap is installed again only when its configuration
@@ -200,15 +192,15 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
 	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 1 || tap.lastStart != (snapMissionControl{}) {
-		t.Fatalf("starts = %d last = %+v; the default is a passive tap", tap.starts, tap.lastStart)
+		require.FailNowf(t, "test failure", "starts = %d last = %+v; the default is a passive tap", tap.starts, tap.lastStart)
 	}
 	filtering := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDragging = false })
 	noErr(t, c.Sync(filtering))
 	if tap.starts != 2 || tap.stops != 1 || !tap.lastStart.Filter || !c.started {
-		t.Fatalf("starts %d stops %d last %+v; switching to the filter restarts the tap", tap.starts, tap.stops, tap.lastStart)
+		require.FailNowf(t, "test failure", "starts %d stops %d last %+v; switching to the filter restarts the tap", tap.starts, tap.stops, tap.lastStart)
 	}
 	if err := c.Sync(filtering); err != nil || tap.starts != 2 {
-		t.Fatalf("a repeated sync must not restart: starts %d err %v", tap.starts, err)
+		require.FailNowf(t, "test failure", "a repeated sync must not restart: starts %d err %v", tap.starts, err)
 	}
 	wider := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
@@ -216,7 +208,7 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	})
 	noErr(t, c.Sync(wider))
 	if tap.starts != 2 || tap.stops != 1 || tap.mcSets != 1 || tap.lastStart.AllowedOffscreen != 40 {
-		t.Fatalf("starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
+		require.FailNowf(t, "test failure", "starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
 	}
 	longer := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
@@ -225,16 +217,16 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	})
 	noErr(t, c.Sync(longer))
 	if tap.starts != 2 || tap.mcSets != 2 || tap.lastStart.DisallowedMs != 500 || tap.lastStart.AllowedOffscreen != 40 {
-		t.Fatalf("starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
+		require.FailNowf(t, "test failure", "starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
 	}
 	// Back to passive listening restarts the tap once. Then a change of the numbers
 	// alone does not, since they are not in use.
 	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 3 || tap.lastStart != (snapMissionControl{}) {
-		t.Fatalf("starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
+		require.FailNowf(t, "test failure", "starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
 	}
 	passiveNumbers := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDraggingAllowedOffscreenDistance = 99 })
 	if err := c.Sync(passiveNumbers); err != nil || tap.starts != 3 || tap.mcSets != 2 {
-		t.Fatalf("a passive tap must not restart on the numbers: starts %d err %v", tap.starts, err)
+		require.FailNowf(t, "test failure", "a passive tap must not restart on the numbers: starts %d err %v", tap.starts, err)
 	}
 }

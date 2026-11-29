@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 func TestTodoSidebarWidthFor(t *testing.T) {
 	tests := []struct {
@@ -23,8 +27,9 @@ func TestTodoSidebarWidthFor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := todoSidebarWidthFor(tt.width, tt.unit, tt.visible); got != tt.want {
-				t.Errorf("todoSidebarWidthFor(%v, %v, %v) = %v, want %v", tt.width, tt.unit, tt.visible, got, tt.want)
+			{
+				got := todoSidebarWidthFor(tt.width, tt.unit, tt.visible)
+				assert.Equalf(t, tt.want, got, "todoSidebarWidthFor(%v, %v, %v) = %v, want %v", tt.width, tt.unit, tt.visible, got, tt.want)
 			}
 		})
 	}
@@ -46,8 +51,9 @@ func TestTodoConvertWidth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := todoConvertWidth(tt.width, tt.toUnit, tt.visible); got != tt.want {
-				t.Errorf("todoConvertWidth(%v, %v, %v) = %v, want %v", tt.width, tt.toUnit, tt.visible, got, tt.want)
+			{
+				got := todoConvertWidth(tt.width, tt.toUnit, tt.visible)
+				assert.Equalf(t, tt.want, got, "todoConvertWidth(%v, %v, %v) = %v, want %v", tt.width, tt.toUnit, tt.visible, got, tt.want)
 			}
 		})
 	}
@@ -67,8 +73,9 @@ func TestTodoReservedVisible(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := todoReservedVisible(visible, tt.sidebar, tt.side); got != tt.want {
-				t.Errorf("todoReservedVisible = %+v, want %+v", got, tt.want)
+			{
+				got := todoReservedVisible(visible, tt.sidebar, tt.side)
+				assert.Equalf(t, tt.want, got, "todoReservedVisible = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -90,8 +97,9 @@ func TestTodoWindowTarget(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := todoWindowTarget(visible, tt.sidebar, tt.side, tt.gap); got != tt.want {
-				t.Errorf("todoWindowTarget = %+v, want %+v", got, tt.want)
+			{
+				got := todoWindowTarget(visible, tt.sidebar, tt.side, tt.gap)
+				assert.Equalf(t, tt.want, got, "todoWindowTarget = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -122,9 +130,7 @@ func TestTodoShiftOffSidebar(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := todoShiftOffSidebar(tt.frame, tt.reserved, tt.side, tt.gap)
-			if ok != tt.ok || got != tt.want {
-				t.Errorf("todoShiftOffSidebar = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
-			}
+			assert.Falsef(t, ok != tt.ok || got != tt.want, "todoShiftOffSidebar = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
 		})
 	}
 }
@@ -155,9 +161,7 @@ func TestTodoKeepOnScreen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := todoKeepOnScreen(tt.achieved, tt.zone, visible, tt.isRight, tt.gap)
-			if ok != tt.ok || got != tt.want {
-				t.Errorf("todoKeepOnScreen = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
-			}
+			assert.Falsef(t, ok != tt.ok || got != tt.want, "todoKeepOnScreen = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
 		})
 	}
 }

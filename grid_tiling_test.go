@@ -4,6 +4,9 @@ import (
 	"math"
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var gridTestBounds = gridBounds{left: 0, right: 100, top: 0, bottom: 90}
@@ -26,8 +29,9 @@ func TestGridSubdivisions(t *testing.T) {
 		{0, 3, nil},
 	}
 	for _, tc := range tests {
-		if got := gridSubdivisions(tc.windows, tc.limit); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("gridSubdivisions(%d, %d) = %v; want %v", tc.windows, tc.limit, got, tc.want)
+		{
+			got := gridSubdivisions(tc.windows, tc.limit)
+			assert.Equalf(t, tc.want, got, "gridSubdivisions(%d, %d) = %v; want %v", tc.windows, tc.limit, got, tc.want)
 		}
 	}
 }
@@ -53,9 +57,7 @@ func TestGridBalancedLengths(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			lengths, feasible := gridBalancedLengths(tc.total, tc.constraints)
-			if !reflect.DeepEqual(lengths, tc.wantLengths) || feasible != tc.wantFeasible {
-				t.Fatalf("gridBalancedLengths(%d) = %v, %v; want %v, %v", tc.total, lengths, feasible, tc.wantLengths, tc.wantFeasible)
-			}
+			require.Falsef(t, !reflect.DeepEqual(lengths, tc.wantLengths) || feasible != tc.wantFeasible, "gridBalancedLengths(%d) = %v, %v; want %v, %v", tc.total, lengths, feasible, tc.wantLengths, tc.wantFeasible)
 		})
 	}
 }
@@ -64,18 +66,14 @@ func TestGridLayoutRowsFirstRowAtTop(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	layout := gridLayoutFor(gridTestBounds, gridRows, 1, constraints)
 	want := []Rect{{0, 0, 100, 30}, {0, 30, 100, 30}, {0, 60, 100, 30}}
-	if !layout.feasible || !reflect.DeepEqual(layout.frames, want) {
-		t.Fatalf("rows subdivision 1 = %+v feasible=%v; want %+v", layout.frames, layout.feasible, want)
-	}
+	require.Falsef(t, !layout.feasible || !reflect.DeepEqual(layout.frames, want), "rows subdivision 1 = %+v feasible=%v; want %+v", layout.frames, layout.feasible, want)
 }
 
 func TestGridLayoutColumnsFirstColumnAtLeft(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	layout := gridLayoutFor(gridTestBounds, gridColumns, 1, constraints)
 	want := []Rect{{0, 0, 34, 90}, {34, 0, 33, 90}, {67, 0, 33, 90}}
-	if !layout.feasible || !reflect.DeepEqual(layout.frames, want) {
-		t.Fatalf("columns subdivision 1 = %+v feasible=%v; want %+v", layout.frames, layout.feasible, want)
-	}
+	require.Falsef(t, !layout.feasible || !reflect.DeepEqual(layout.frames, want), "columns subdivision 1 = %+v feasible=%v; want %+v", layout.frames, layout.feasible, want)
 }
 
 func TestGridLayoutGroupsShareBreadth(t *testing.T) {
@@ -83,9 +81,7 @@ func TestGridLayoutGroupsShareBreadth(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	layout := gridLayoutFor(gridTestBounds, gridRows, 2, constraints)
 	want := []Rect{{0, 0, 50, 45}, {50, 0, 50, 45}, {0, 45, 100, 45}}
-	if !reflect.DeepEqual(layout.frames, want) {
-		t.Fatalf("rows subdivision 2 = %+v; want %+v", layout.frames, want)
-	}
+	require.Equalf(t, want, layout.frames, "rows subdivision 2 = %+v; want %+v", layout.frames, want)
 }
 
 func TestGridOrderIsStableSpatialOrder(t *testing.T) {
@@ -106,18 +102,14 @@ func TestGridOrderIsStableSpatialOrder(t *testing.T) {
 	for _, i := range rows {
 		names = append(names, i.name)
 	}
-	if !reflect.DeepEqual(names, []string{"a", "d", "b", "c"}) {
-		t.Fatalf("rows order = %v; want [a d b c]", names)
-	}
+	require.Equalf(t, []string{"a", "d", "b", "c"}, names, "rows order = %v; want [a d b c]", names)
 	columns := append([]item(nil), items...)
 	gridOrder(columns, frame, gridColumns)
 	names = names[:0]
 	for _, i := range columns {
 		names = append(names, i.name)
 	}
-	if !reflect.DeepEqual(names, []string{"c", "a", "d", "b"}) {
-		t.Fatalf("columns order = %v; want [c a d b]", names)
-	}
+	require.Equalf(t, []string{"c", "a", "d", "b"}, names, "columns order = %v; want [c a d b]", names)
 }
 
 func TestGridPerformFreshLayoutChoosesStageOne(t *testing.T) {
@@ -128,12 +120,8 @@ func TestGridPerformFreshLayoutChoosesStageOne(t *testing.T) {
 		calls = append(calls, target)
 		return target, true
 	})
-	if state.subdivision != 1 || len(calls) != 3 {
-		t.Fatalf("subdivision=%d calls=%d; want stage 1 with three writes", state.subdivision, len(calls))
-	}
-	if !framesEqual(state.frames, []Rect{{0, 0, 100, 30}, {0, 30, 100, 30}, {0, 60, 100, 30}}) {
-		t.Fatalf("frames = %+v", state.frames)
-	}
+	require.Falsef(t, state.subdivision != 1 || len(calls) != 3, "subdivision=%d calls=%d; want stage 1 with three writes", state.subdivision, len(calls))
+	require.Truef(t, framesEqual(state.frames, []Rect{{0, 0, 100, 30}, {0, 30, 100, 30}, {0, 60, 100, 30}}), "frames = %+v", state.frames)
 }
 
 func TestGridPerformRepeatAdvancesAndWraps(t *testing.T) {
@@ -148,9 +136,7 @@ func TestGridPerformRepeatAdvancesAndWraps(t *testing.T) {
 		observed = state.frames
 		previous = &state
 	}
-	if !reflect.DeepEqual(stages, []int{1, 2, 3, 1}) {
-		t.Fatalf("stages = %v; want [1 2 3 1]", stages)
-	}
+	require.Equalf(t, []int{1, 2, 3, 1}, stages, "stages = %v; want [1 2 3 1]", stages)
 }
 
 func TestGridPerformChangedWindowCountReappliesActiveStage(t *testing.T) {
@@ -160,9 +146,7 @@ func TestGridPerformChangedWindowCountReappliesActiveStage(t *testing.T) {
 	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
-	if state.subdivision != 2 {
-		t.Fatalf("subdivision = %d after a changed window count; want the active stage 2 reapplied", state.subdivision)
-	}
+	require.Equalf(t, 2, state.subdivision, "subdivision = %d after a changed window count; want the active stage 2 reapplied", state.subdivision)
 }
 
 func TestGridPerformOneShotMatchingStageAdvances(t *testing.T) {
@@ -172,9 +156,7 @@ func TestGridPerformOneShotMatchingStageAdvances(t *testing.T) {
 	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
-	if state.subdivision != 3 {
-		t.Fatalf("one-shot on stage 2 chose %d; want 3", state.subdivision)
-	}
+	require.Equalf(t, 3, state.subdivision, "one-shot on stage 2 chose %d; want 3", state.subdivision)
 }
 
 func TestGridPerformDirectionChangeIsTreatedAsOneShot(t *testing.T) {
@@ -184,9 +166,7 @@ func TestGridPerformDirectionChangeIsTreatedAsOneShot(t *testing.T) {
 	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
-	if state.direction != gridRows || state.subdivision != 2 {
-		t.Fatalf("rows after columns state: direction=%v subdivision=%d; want rows stage 2 (rows layout advanced from stage 1)", state.direction, state.subdivision)
-	}
+	require.Falsef(t, state.direction != gridRows || state.subdivision != 2, "rows after columns state: direction=%v subdivision=%d; want rows stage 2 (rows layout advanced from stage 1)", state.direction, state.subdivision)
 }
 
 func TestGridApplyLearnsClampAndRedistributes(t *testing.T) {
@@ -205,12 +185,8 @@ func TestGridApplyLearnsClampAndRedistributes(t *testing.T) {
 	// Bounds are 90 points tall: the clamp leaves 20 for the first window and the
 	// rest is balanced across the other two, with no rewrite of the clamped one.
 	want := []Rect{{0, 0, 100, 20}, {0, 20, 100, 35}, {0, 55, 100, 35}}
-	if !reflect.DeepEqual(achieved, want) {
-		t.Fatalf("achieved = %+v; want %+v (writes %+v)", achieved, want, writes)
-	}
-	if len(writes) != 3 {
-		t.Fatalf("writes = %d; the clamped window must not be rewritten after its target is reached: %+v", len(writes), writes)
-	}
+	require.Equalf(t, want, achieved, "achieved = %+v; want %+v (writes %+v)", achieved, want, writes)
+	require.Lenf(t, writes, 3, "writes = %d; the clamped window must not be rewritten after its target is reached: %+v", len(writes), writes)
 }
 
 func TestGridApplyNeverLearnsFromUnknownFrame(t *testing.T) {
@@ -224,25 +200,21 @@ func TestGridApplyNeverLearnsFromUnknownFrame(t *testing.T) {
 	}
 	achieved := gridApply(observed, gridTestBounds, gridRows, 1, constraints, setFrame)
 	if !isUnknownFrame(achieved[0]) {
-		t.Fatalf("failed window frame = %+v; want unknown", achieved[0])
+		require.FailNowf(t, "test failure", "failed window frame = %+v; want unknown", achieved[0])
 	}
 	// No learning: the other windows keep the equal split of the original constraints.
 	if achieved[1] != (Rect{0, 30, 100, 30}) || achieved[2] != (Rect{0, 60, 100, 30}) {
-		t.Fatalf("other windows = %+v; a null frame must not redistribute space", achieved[1:])
+		require.FailNowf(t, "test failure", "other windows = %+v; a null frame must not redistribute space", achieved[1:])
 	}
 }
 
 func TestGridBoundsRoundEdges(t *testing.T) {
 	b := boundsOf(Rect{X: 10.4, Y: 20.6, Width: 99.5, Height: 49.4})
-	if b != (gridBounds{left: 10, right: 110, top: 21, bottom: 70}) {
-		t.Fatalf("boundsOf rounded to %+v", b)
-	}
+	require.Equalf(t, gridBounds{left: 10, right: 110, top: 21, bottom: 70}, b, "boundsOf rounded to %+v", b)
 	if b.extent(gridRows) != 49 || b.extent(gridColumns) != 100 {
-		t.Fatalf("extents rows=%d columns=%d", b.extent(gridRows), b.extent(gridColumns))
+		require.FailNowf(t, "test failure", "extents rows=%d columns=%d", b.extent(gridRows), b.extent(gridColumns))
 	}
-	if math.IsNaN(unknownFrame().X) == false || isUnknownFrame(Rect{}) {
-		t.Fatal("unknown frame sentinel misclassified")
-	}
+	require.False(t, math.IsNaN(unknownFrame().X) == false || isUnknownFrame(Rect{}), "unknown frame sentinel misclassified")
 }
 
 func TestGridPerformRepeatToleratesPointOffFrames(t *testing.T) {
@@ -256,16 +228,12 @@ func TestGridPerformRepeatToleratesPointOffFrames(t *testing.T) {
 		nudged[i] = Rect{f.X + 1, f.Y, f.Width, f.Height - 2}
 	}
 	second := gridPerform(nudged, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
-	if second.subdivision != 2 {
-		t.Fatalf("subdivision = %d; a repeat a point off the recorded frames should advance to stage 2", second.subdivision)
-	}
+	require.Equalf(t, 2, second.subdivision, "subdivision = %d; a repeat a point off the recorded frames should advance to stage 2", second.subdivision)
 	// Three points off is a user edit: the active stage is reapplied.
 	moved := append([]Rect(nil), first.frames...)
 	moved[0].X += 3
 	third := gridPerform(moved, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
-	if third.subdivision != 1 {
-		t.Fatalf("subdivision = %d; a window moved 3 points should reapply stage 1", third.subdivision)
-	}
+	require.Equalf(t, 1, third.subdivision, "subdivision = %d; a window moved 3 points should reapply stage 1", third.subdivision)
 }
 
 func TestGridConstraintsFor(t *testing.T) {
@@ -289,8 +257,9 @@ func TestGridConstraintsFor(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := gridConstraintsFor(tc.traits, frame, gridTestBounds); !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("gridConstraintsFor = %+v; want %+v", got, tc.want)
+			{
+				got := gridConstraintsFor(tc.traits, frame, gridTestBounds)
+				require.Equalf(t, tc.want, got, "gridConstraintsFor = %+v; want %+v", got, tc.want)
 			}
 		})
 	}
@@ -307,7 +276,5 @@ func TestGridPerformWithMinimumAboveBoundsDoesNotPanic(t *testing.T) {
 		applied = append(applied, target)
 		return target, true
 	})
-	if len(state.frames) != 2 || len(applied) != 2 {
-		t.Fatalf("frames %+v applied %+v; want one frame per window", state.frames, applied)
-	}
+	require.Falsef(t, len(state.frames) != 2 || len(applied) != 2, "frames %+v applied %+v; want one frame per window", state.frames, applied)
 }

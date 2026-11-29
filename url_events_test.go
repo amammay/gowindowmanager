@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // fakeURLSource is a queue of URL events with a scripted confirmation answer.
@@ -91,14 +93,10 @@ func TestParseURLBothSchemesIdentical(t *testing.T) {
 	for _, p := range pairs {
 		a, errA := ParseURL(p.a)
 		b, errB := ParseURL(p.b)
-		if errA != nil || errB != nil || !reflect.DeepEqual(a, b) {
-			t.Fatalf("%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
-		}
+		require.Falsef(t, errA != nil || errB != nil || !reflect.DeepEqual(a, b), "%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
 	}
 	got, err := ParseActionURL("gowindowmanager://execute-action?name=max")
-	if err != nil || got != "maximize" {
-		t.Fatalf("ParseActionURL gowindowmanager: %q, %v", got, err)
-	}
+	require.Falsef(t, err != nil || got != "maximize", "ParseActionURL gowindowmanager: %q, %v", got, err)
 }
 
 func TestParseURLRejectsOtherSchemesNamedLikeOurs(t *testing.T) {
@@ -108,8 +106,9 @@ func TestParseURLRejectsOtherSchemesNamedLikeOurs(t *testing.T) {
 		"rectangleg://execute-action?name=left-half",
 		"https://gowindowmanager?name=left-half",
 	} {
-		if _, err := ParseURL(raw); err == nil || !strings.Contains(err.Error(), "scheme") {
-			t.Fatalf("ParseURL(%q) = %v; want a scheme error", raw, err)
+		{
+			_, err := ParseURL(raw)
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "scheme"), "ParseURL(%q) = %v; want a scheme error", raw, err)
 		}
 	}
 }
@@ -122,10 +121,10 @@ func TestURLControllerActionRunsThroughSession(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if want := []string{"maximize", "left-half"}; !reflect.DeepEqual(h.session.performed, want) {
-		t.Fatalf("performed %v; want %v", h.session.performed, want)
+		require.FailNowf(t, "test failure", "performed %v; want %v", h.session.performed, want)
 	}
 	if len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		t.Fatalf("an action URL must not confirm, write or reload: confirms=%v writes=%d reloads=%d", h.source.confirms, h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "an action URL must not confirm, write or reload: confirms=%v writes=%d reloads=%d", h.source.confirms, h.writes, h.reloads)
 	}
 }
 
@@ -133,8 +132,9 @@ func TestURLControllerActionErrorIsReturned(t *testing.T) {
 	h := newURLHarness(t, "")
 	h.session.err = errors.New("no window")
 	h.source.queue = []urlEvent{{URL: "rectangle://execute-action?name=max"}}
-	if err := h.ctrl.Poll(); err == nil || err.Error() != "no window" {
-		t.Fatalf("Poll = %v; want the session error", err)
+	{
+		err := h.ctrl.Poll()
+		require.Falsef(t, err == nil || err.Error() != "no window", "Poll = %v; want the session error", err)
 	}
 }
 
@@ -150,10 +150,10 @@ func TestURLControllerInvalidURLIsLoggedAndIgnored(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if len(h.session.performed) != 0 || len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		t.Fatalf("invalid URLs must change nothing: performed=%v confirms=%v writes=%d reloads=%d", h.session.performed, h.source.confirms, h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "invalid URLs must change nothing: performed=%v confirms=%v writes=%d reloads=%d", h.session.performed, h.source.confirms, h.writes, h.reloads)
 	}
 	if len(h.logs) != 5 {
-		t.Fatalf("logs = %q; want one line per invalid URL", h.logs)
+		require.FailNowf(t, "test failure", "logs = %q; want one line per invalid URL", h.logs)
 	}
 }
 
@@ -163,10 +163,10 @@ func TestURLControllerTaskNeedsConfig(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		t.Fatalf("a task without --config must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
+		require.FailNowf(t, "test failure", "a task without --config must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
 	if len(h.logs) != 1 || !strings.Contains(h.logs[0], "--config") {
-		t.Fatalf("logs = %q; want a --config message", h.logs)
+		require.FailNowf(t, "test failure", "logs = %q; want a --config message", h.logs)
 	}
 }
 
@@ -177,13 +177,13 @@ func TestURLControllerTaskDeclinedWritesNothing(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"ignore-app", "com.example.two"}}; !reflect.DeepEqual(h.source.confirms, want) {
-		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
+		require.FailNowf(t, "test failure", "confirms = %v; want %v", h.source.confirms, want)
 	}
 	if h.writes != 0 || h.reloads != 0 {
-		t.Fatalf("declined task wrote=%d reloaded=%d", h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "declined task wrote=%d reloaded=%d", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.one"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -194,10 +194,10 @@ func TestURLControllerTaskAcceptedWritesAndReloads(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("gowindowmanager://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if h.writes != 1 || h.reloads != 1 {
-		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.one", "com.example.two"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -208,7 +208,7 @@ func TestURLControllerTaskUnchangedDoesNotReload(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.one", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if h.writes != 0 || h.reloads != 0 {
-		t.Fatalf("an unchanged list wrote=%d reloaded=%d", h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "an unchanged list wrote=%d reloaded=%d", h.writes, h.reloads)
 	}
 }
 
@@ -219,13 +219,13 @@ func TestURLControllerSelfTriggeredTaskSkipsConfirmation(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "io.github.amammay.gowindowmanager", true)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 {
-		t.Fatalf("a task from this app must not be confirmed: %v", h.source.confirms)
+		require.FailNowf(t, "test failure", "a task from this app must not be confirmed: %v", h.source.confirms)
 	}
 	if h.writes != 1 || h.reloads != 1 {
-		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
+		require.FailNowf(t, "test failure", "writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.App"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -238,10 +238,10 @@ func TestURLControllerTaskDefaultsToFrontmostAtReceipt(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"unignore-app", "com.example.frontmost"}}; !reflect.DeepEqual(h.source.confirms, want) {
-		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
+		require.FailNowf(t, "test failure", "confirms = %v; want %v", h.source.confirms, want)
 	}
 	if len(disabledAppsOf(t, path)) != 0 {
-		t.Fatalf("disabledApps = %v; want empty", disabledAppsOf(t, path))
+		require.FailNowf(t, "test failure", "disabledApps = %v; want empty", disabledAppsOf(t, path))
 	}
 }
 
@@ -252,10 +252,10 @@ func TestURLControllerTaskWithoutFrontmostIsLogged(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 {
-		t.Fatalf("an unidentified app must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
+		require.FailNowf(t, "test failure", "an unidentified app must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
 	if len(h.logs) != 1 || !strings.Contains(h.logs[0], "app-bundle-id") {
-		t.Fatalf("logs = %q", h.logs)
+		require.FailNowf(t, "test failure", "logs = %q", h.logs)
 	}
 }
 
@@ -268,9 +268,7 @@ func TestURLControllerReloadFatalErrorPropagates(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "", false)}
 	err := h.ctrl.Poll()
 	var got *fatalShortcutReloadError
-	if !errors.As(err, &got) {
-		t.Fatalf("Poll = %v; want the fatal reload error", err)
-	}
+	require.Truef(t, errors.As(err, &got), "Poll = %v; want the fatal reload error", err)
 }
 
 func TestURLControllerNilSourceIsInert(t *testing.T) {
@@ -282,16 +280,15 @@ func TestURLControllerNilSourceIsInert(t *testing.T) {
 func TestPerformURLKeepsPlacementHistory(t *testing.T) {
 	s, a := modeSession(t, SubsequentNone, Rect{10, 10, 20, 20}, 2, nil)
 	noErr(t, s.PerformURL("left-half"))
-	if err := s.PerformURL("restore"); err != nil {
-		t.Fatalf("restore after a URL action: %v", err)
+	{
+		err := s.PerformURL("restore")
+		require.NoErrorf(t, err, "restore after a URL action: %v", err)
 	}
 	wantFrame(t, a, Rect{10, 10, 20, 20}, "restore")
 }
 
 func TestURLSourceIsNotCooperative(t *testing.T) {
-	if coopAllowsResize(coopSourceURL) {
-		t.Fatal("a URL action must not resize neighbouring windows, as upstream's url source")
-	}
+	require.False(t, coopAllowsResize(coopSourceURL), "a URL action must not resize neighbouring windows, as upstream's url source")
 }
 
 // bundleTemplatePlist returns the Info.plist template that scripts/build_app.sh
@@ -299,9 +296,7 @@ func TestURLSourceIsNotCooperative(t *testing.T) {
 func bundleTemplatePlist(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile("scripts/build_app.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var b strings.Builder
 	in := false
 	for _, line := range strings.Split(string(data), "\n") {
@@ -315,7 +310,7 @@ func bundleTemplatePlist(t *testing.T) string {
 			b.WriteString("\n")
 		}
 	}
-	t.Fatal("PLIST heredoc not found in scripts/build_app.sh")
+	require.FailNow(t, "PLIST heredoc not found in scripts/build_app.sh")
 	return ""
 }
 
@@ -348,9 +343,7 @@ func parsePlistTree(t *testing.T, doc string) *plistNode {
 			stack[len(stack)-1].text += strings.TrimSpace(string(v))
 		}
 	}
-	if len(stack) != 1 {
-		t.Fatal("plist template is not well formed")
-	}
+	require.Len(t, stack, 1, "plist template is not well formed")
 	return root
 }
 
@@ -366,9 +359,7 @@ func TestBundlePlistRegistersOnlyGoWindowManagerScheme(t *testing.T) {
 			continue
 		}
 		arr := dict.children[i+1]
-		if len(arr.children) != 1 || arr.children[0].name != "dict" {
-			t.Fatalf("CFBundleURLTypes must hold one dict")
-		}
+		require.Falsef(t, len(arr.children) != 1 || arr.children[0].name != "dict", "CFBundleURLTypes must hold one dict")
 		entry := arr.children[0]
 		for j := 0; j+1 < len(entry.children); j += 2 {
 			if entry.children[j].text != "CFBundleURLSchemes" {
@@ -379,8 +370,9 @@ func TestBundlePlistRegistersOnlyGoWindowManagerScheme(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"gowindowmanager"}; !reflect.DeepEqual(schemes, want) {
-		t.Fatalf("URL schemes = %v; want %v", schemes, want)
+	{
+		want := []string{"gowindowmanager"}
+		require.Equalf(t, want, schemes, "URL schemes = %v; want %v", schemes, want)
 	}
 }
 
@@ -396,6 +388,6 @@ func findPlistDict(t *testing.T, root *plistNode) *plistNode {
 			}
 		}
 	}
-	t.Fatal("no top-level dict in the plist template")
+	require.FailNow(t, "no top-level dict in the plist template")
 	return nil
 }

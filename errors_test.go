@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestConstrainedPlacementErrorReportsRequestedAndActualFrames(t *testing.T) {
 	err := &constrainedPlacementError{
@@ -9,7 +13,8 @@ func TestConstrainedPlacementErrorReportsRequestedAndActualFrames(t *testing.T) 
 		msg:       "window manager constrained placement",
 	}
 	want := "window manager constrained placement. Requested [x=-640.5 y=24 width=640.5 height=800], actual [x=-640.5 y=24 width=720 height=800] in points"
-	if got := err.Error(); got != want {
-		t.Fatalf("error = %q, want %q", got, want)
+	{
+		got := err.Error()
+		require.Equalf(t, want, got, "error = %q, want %q", got, want)
 	}
 }

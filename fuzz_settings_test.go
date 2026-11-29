@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Fuzz targets for the settings decoder. They decode bytes only: nothing here
@@ -34,14 +36,10 @@ func settingsSeeds(f *testing.F) []string {
 	}
 	for _, pattern := range []string{"testdata/settings*.json", "testdata/rectangle_*.json"} {
 		paths, err := filepath.Glob(pattern)
-		if err != nil {
-			f.Fatal(err)
-		}
+		require.NoError(f, err)
 		for _, path := range paths {
 			data, err := os.ReadFile(path)
-			if err != nil {
-				f.Fatal(err)
-			}
+			require.NoError(f, err)
 			seeds = append(seeds, string(data))
 		}
 	}
@@ -54,20 +52,14 @@ func settingsSeeds(f *testing.F) []string {
 func checkSettingsRoundTrip(t *testing.T, s SettingsSnapshot) []byte {
 	t.Helper()
 	encoded, err := EncodeSettings(s)
-	if err != nil {
-		t.Fatalf("accepted settings do not encode: %v", err)
-	}
+	require.NoErrorf(t, err, "accepted settings do not encode: %v", err)
 	again, err := DecodeSettings(bytes.NewReader(encoded))
-	if err != nil {
-		t.Fatalf("written settings do not decode: %v\n%s", err, encoded)
-	}
+	require.NoErrorf(t, err, "written settings do not decode: %v\n%s", err, encoded)
 	if !reflect.DeepEqual(s, again) {
-		t.Fatalf("round trip changed fields %v\n%s", rectangleSettingsDiff(s, again), encoded)
+		require.FailNowf(t, "test failure", "round trip changed fields %v\n%s", rectangleSettingsDiff(s, again), encoded)
 	}
 	second, err := EncodeSettings(again)
-	if err != nil || !bytes.Equal(encoded, second) {
-		t.Fatalf("second write differs (%v)\n%s\n%s", err, encoded, second)
-	}
+	require.Falsef(t, err != nil || !bytes.Equal(encoded, second), "second write differs (%v)\n%s\n%s", err, encoded, second)
 	return encoded
 }
 
@@ -99,8 +91,9 @@ func settingsValueRewritten(key string, value any) bool {
 func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 	t.Helper()
 	var given, written map[string]any
-	if err := json.Unmarshal(input, &given); err != nil {
-		t.Fatalf("accepted input is not a JSON object: %v\n%q", err, input)
+	{
+		err := json.Unmarshal(input, &given)
+		require.NoErrorf(t, err, "accepted input is not a JSON object: %v\n%q", err, input)
 	}
 	noErr(t, json.Unmarshal(encoded, &written))
 	canonical := map[string]string{}
@@ -118,9 +111,7 @@ func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 		if !ok || spellings[strings.ToLower(key)] > 1 {
 			continue
 		}
-		if value == nil {
-			t.Fatalf("null %q was accepted\n%q", key, input)
-		}
+		require.Truef(t, (value) != (nil), "null %q was accepted\n%q", key, input)
 		switch v := value.(type) {
 		case bool, float64, string:
 		case []any:
@@ -135,7 +126,7 @@ func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 			continue
 		}
 		if !reflect.DeepEqual(written[name], value) {
-			t.Fatalf("%q was given as %#v and written as %#v\n%q", name, value, written[name], input)
+			require.FailNowf(t, "test failure", "%q was given as %#v and written as %#v\n%q", name, value, written[name], input)
 		}
 	}
 }
@@ -144,9 +135,7 @@ func checkSettingsDocument(t *testing.T, input []byte) {
 	t.Helper()
 	s, err := DecodeSettings(bytes.NewReader(input))
 	if err != nil {
-		if !reflect.DeepEqual(s, SettingsSnapshot{}) {
-			t.Fatalf("a rejected document returned settings: %v", err)
-		}
+		require.Equalf(t, SettingsSnapshot{}, s, "a rejected document returned settings: %v", err)
 		return
 	}
 	encoded := checkSettingsRoundTrip(t, s)
@@ -154,8 +143,9 @@ func checkSettingsDocument(t *testing.T, input []byte) {
 		return // A legacy null document selects the defaults, as it always has.
 	}
 	var top map[string]json.RawMessage
-	if err := json.Unmarshal(input, &top); err != nil || top == nil {
-		t.Fatalf("accepted input is not a JSON object (%v): %q", err, input)
+	{
+		err := json.Unmarshal(input, &top)
+		require.Falsef(t, err != nil || top == nil, "accepted input is not a JSON object (%v): %q", err, input)
 	}
 	for key := range top {
 		if strings.EqualFold(key, "version") {
@@ -165,9 +155,7 @@ func checkSettingsDocument(t *testing.T, input []byte) {
 	}
 	// A legacy document accepts only the three historic keys.
 	for key := range top {
-		if !strings.EqualFold(key, "shortcuts") && !strings.EqualFold(key, "repeatedMaximizeRestoresPrevious") && !strings.EqualFold(key, "subsequentExecutionMode") {
-			t.Fatalf("legacy document with key %q was accepted: %q", key, input)
-		}
+		require.Falsef(t, !strings.EqualFold(key, "shortcuts") && !strings.EqualFold(key, "repeatedMaximizeRestoresPrevious") && !strings.EqualFold(key, "subsequentExecutionMode"), "legacy document with key %q was accepted: %q", key, input)
 	}
 }
 
@@ -203,9 +191,7 @@ func FuzzSettingsValue(f *testing.F) {
 			return
 		}
 		quoted, err := json.Marshal(key)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		prefix := `{"version":1,`
 		if legacy {
 			prefix = `{`
@@ -232,18 +218,15 @@ func FuzzLegacySettings(f *testing.F) {
 		}
 		var wantRepeated bool
 		var wantMode string
-		if json.Unmarshal([]byte(repeated), &wantRepeated) != nil || json.Unmarshal([]byte(mode), &wantMode) != nil {
-			t.Fatalf("mistyped legacy scalar was accepted: %s", input)
-		}
+		require.Falsef(t, json.Unmarshal([]byte(repeated), &wantRepeated) != nil || json.Unmarshal([]byte(mode), &wantMode) != nil, "mistyped legacy scalar was accepted: %s", input)
 		if wantMode == "" {
 			wantMode = string(SubsequentNone)
 		}
-		if s.RepeatedMaximizeRestoresPrevious != wantRepeated || string(s.SubsequentExecutionMode) != wantMode {
-			t.Fatalf("legacy values changed: %v %q from %s", s.RepeatedMaximizeRestoresPrevious, s.SubsequentExecutionMode, input)
-		}
+		require.Falsef(t, s.RepeatedMaximizeRestoresPrevious != wantRepeated || string(s.SubsequentExecutionMode) != wantMode, "legacy values changed: %v %q from %s", s.RepeatedMaximizeRestoresPrevious, s.SubsequentExecutionMode, input)
 		var entries []json.RawMessage
-		if err := json.Unmarshal([]byte(shortcuts), &entries); err != nil || len(entries) != len(s.Shortcuts) {
-			t.Fatalf("legacy shortcuts were replaced (%v): %s", err, input)
+		{
+			err := json.Unmarshal([]byte(shortcuts), &entries)
+			require.Falsef(t, err != nil || len(entries) != len(s.Shortcuts), "legacy shortcuts were replaced (%v): %s", err, input)
 		}
 	})
 }

@@ -3,6 +3,9 @@ package main
 import (
 	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // alignBounds is the visible frame of the single display these tests use.
@@ -47,9 +50,7 @@ func TestAlignConstrainedFrame(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := alignConstrainedFrame(tc.actual, tc.zone, tc.initial, alignBounds, tc.mode, tc.gap, !tc.noClamp)
-			if got != tc.want {
-				t.Fatalf("alignConstrainedFrame = %+v; want %+v", got, tc.want)
-			}
+			require.Equalf(t, tc.want, got, "alignConstrainedFrame = %+v; want %+v", got, tc.want)
 		})
 	}
 }
@@ -58,9 +59,7 @@ func TestSharedAlignmentEdgesAreExact(t *testing.T) {
 	// One point inside the screen edge is not shared: the comparison has no tolerance.
 	got := sharedAlignmentEdges(Rect{0, 1, 600, 799}, alignBounds)
 	want := alignmentEdges{top: false, bottom: true, left: true, right: false}
-	if got != want {
-		t.Fatalf("sharedAlignmentEdges = %+v; want %+v", got, want)
-	}
+	require.Equalf(t, want, got, "sharedAlignmentEdges = %+v; want %+v", got, want)
 }
 
 func TestActionResizes(t *testing.T) {
@@ -86,24 +85,22 @@ func TestActionResizes(t *testing.T) {
 		{"not-an-action", false, false},
 	}
 	for _, tc := range cases {
-		if got := actionResizes(tc.action, tc.resize); got != tc.want {
-			t.Errorf("actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
+		{
+			got := actionResizes(tc.action, tc.resize)
+			assert.Equalf(t, tc.want, got, "actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
 		}
 	}
 	for _, action := range []string{"double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
-		if !actionAllowedToExtendOutsideScreen(action) {
-			t.Errorf("%s not allowed to extend outside the screen", action)
-		}
+		assert.Truef(t, actionAllowedToExtendOutsideScreen(action), "%s not allowed to extend outside the screen", action)
 	}
-	if actionAllowedToExtendOutsideScreen("right-half") {
-		t.Error("right-half allowed to extend outside the screen")
-	}
+	assert.False(t, actionAllowedToExtendOutsideScreen("right-half"), "right-half allowed to extend outside the screen")
 }
 
 func TestEdgeAlignmentFromSettingMapsUnknownToDefault(t *testing.T) {
 	for v, want := range map[int]edgeAlignment{0: edgeAlignmentEdgesAndCorners, 1: edgeAlignmentEdgesAndCorners, 2: edgeAlignmentCorners, 3: edgeAlignmentCentered, 4: edgeAlignmentLeadingCorner, 9: edgeAlignmentEdgesAndCorners} {
-		if got := edgeAlignmentFromSetting(v); got != want {
-			t.Errorf("edgeAlignmentFromSetting(%d) = %d; want %d", v, got, want)
+		{
+			got := edgeAlignmentFromSetting(v)
+			assert.Equalf(t, want, got, "edgeAlignmentFromSetting(%d) = %d; want %d", v, got, want)
 		}
 	}
 }
@@ -117,16 +114,15 @@ func TestRealignRightHalfCappedWidthAlignsRightAndSucceeds(t *testing.T) {
 	b.queue("a")
 	s := ffSession(b, false, SubsequentNone)
 	a.script = []ffApply{{kind: ffConstrain, frame: Rect{600, 0, 400, 800}}}
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatalf("right-half err=%v; want realigned success", err)
+	{
+		err := s.Perform("right-half")
+		require.NoErrorf(t, err, "right-half err=%v; want realigned success", err)
 	}
 	wantFrame(t, a, Rect{800, 0, 400, 800})
 	if got := s.states[0].lastFrame; got != a.frame {
-		t.Fatalf("lastFrame=%+v want the realigned frame %+v", got, a.frame)
+		require.FailNowf(t, "test failure", "lastFrame=%+v want the realigned frame %+v", got, a.frame)
 	}
-	if s.states[0].constrainedValid {
-		t.Fatal("constrained marker still set after a realigned success")
-	}
+	require.False(t, s.states[0].constrainedValid, "constrained marker still set after a realigned success")
 	s.Close()
 }
 
@@ -137,8 +133,9 @@ func TestRealignCenteredModeCentersCappedWidth(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	s.moveFixedSizeToEdge = edgeAlignmentCentered
 	a.script = []ffApply{{kind: ffConstrain, frame: Rect{600, 0, 400, 800}}}
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatalf("right-half err=%v; want realigned success", err)
+	{
+		err := s.Perform("right-half")
+		require.NoErrorf(t, err, "right-half err=%v; want realigned success", err)
 	}
 	wantFrame(t, a, Rect{700, 0, 400, 800})
 	s.Close()
@@ -152,8 +149,9 @@ func TestRealignGappedTargetKeepsGapInsideBounds(t *testing.T) {
 	s.gapSize = 10
 	// The gapped right half is {605 10 585 780}; the app caps its width to 400.
 	a.script = []ffApply{{kind: ffConstrain, frame: Rect{605, 10, 400, 780}}}
-	if err := s.Perform("right-half"); err != nil {
-		t.Fatalf("right-half err=%v; want realigned success", err)
+	{
+		err := s.Perform("right-half")
+		require.NoErrorf(t, err, "right-half err=%v; want realigned success", err)
 	}
 	wantFrame(t, a, Rect{790, 10, 400, 780})
 	s.Close()
@@ -166,12 +164,13 @@ func TestRealignSkipsNonResizingCenter(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	constrained := Rect{450, 300, 200, 200}
 	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
-	if err := s.Perform("center"); !ffIsConstrained(err, constrained) {
-		t.Fatalf("center err=%v; want constrained error at %+v", err, constrained)
+	{
+		err := s.Perform("center")
+		require.Truef(t, ffIsConstrained(err, constrained), "center err=%v; want constrained error at %+v", err, constrained)
 	}
 	wantFrame(t, a, constrained, "center moved the constrained window to")
 	if len(s.states) != 1 {
-		t.Fatalf("center tracked %d windows, want 1", len(s.states))
+		require.FailNowf(t, "test failure", "center tracked %d windows, want 1", len(s.states))
 	}
 	s.Close()
 }
@@ -185,8 +184,9 @@ func TestRealignSecondConstrainedWriteIsReported(t *testing.T) {
 	before := ffSnapshot(s)
 	first, second := Rect{600, 0, 400, 800}, Rect{600, 0, 350, 800}
 	a.script = []ffApply{{kind: ffConstrain, frame: first}, {kind: ffConstrain, frame: second}}
-	if err := s.Perform("right-half"); !ffIsConstrained(err, second) {
-		t.Fatalf("err=%v; want the second constrained error at %+v", err, second)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, second), "err=%v; want the second constrained error at %+v", err, second)
 	}
 	wantFrame(t, a, second)
 	ffAssertStatesExceptMarker(t, s, before, second)
@@ -202,8 +202,9 @@ func TestRealignRefusedSecondWriteReportsFirstConstrainedError(t *testing.T) {
 	before := ffSnapshot(s)
 	first := Rect{600, 0, 400, 800}
 	a.script = ffConstrainRefusedRealign(first)
-	if err := s.Perform("right-half"); !ffIsConstrained(err, first) {
-		t.Fatalf("err=%v; want the constrained error at %+v", err, first)
+	{
+		err := s.Perform("right-half")
+		require.Truef(t, ffIsConstrained(err, first), "err=%v; want the constrained error at %+v", err, first)
 	}
 	wantFrame(t, a, first)
 	ffAssertStatesExceptMarker(t, s, before, first)
@@ -215,8 +216,9 @@ func TestOneShotRealignsConstrainedRightHalf(t *testing.T) {
 	b := newFFBackend(a)
 	b.queue("a")
 	a.script = []ffApply{{kind: ffConstrain, frame: Rect{600, 0, 400, 800}}}
-	if err := performOneShotActionWithWarp("right-half", DefaultSettings(), b.open, b.displays, nil, nil); err != nil {
-		t.Fatalf("one-shot right-half err=%v; want realigned success", err)
+	{
+		err := performOneShotActionWithWarp("right-half", DefaultSettings(), b.open, b.displays, nil, nil)
+		require.NoErrorf(t, err, "one-shot right-half err=%v; want realigned success", err)
 	}
 	wantFrame(t, a, Rect{800, 0, 400, 800})
 }
@@ -229,8 +231,6 @@ func TestOneShotConstrainedWriteWithoutRealignReturnsError(t *testing.T) {
 	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
 	err := performOneShotActionWithWarp("center", DefaultSettings(), b.open, b.displays, nil, nil)
 	var ce *constrainedPlacementError
-	if !errors.As(err, &ce) || ce.Actual != constrained {
-		t.Fatalf("one-shot center err=%v; want constrained error at %+v", err, constrained)
-	}
+	require.Falsef(t, !errors.As(err, &ce) || ce.Actual != constrained, "one-shot center err=%v; want constrained error at %+v", err, constrained)
 	wantFrame(t, a, constrained)
 }
