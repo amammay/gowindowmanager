@@ -343,7 +343,7 @@ func stackBadgeSettingsFrom(config listenerConfig) stackBadgeSettings {
 }
 
 // stackBadgeNative is the window list, pointer, screens and list panel the badge
-// uses. The darwin implementation is in native_darwin.go.
+// uses. The darwin implementation is in native_stack_darwin.go.
 type stackBadgeNative interface {
 	// Cursor returns the pointer location in flipped coordinates.
 	Cursor() (Point, bool)

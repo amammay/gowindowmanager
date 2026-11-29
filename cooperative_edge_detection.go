@@ -164,25 +164,6 @@ func coopApproximatelyMatchesSpan(candidateMin, candidateMax, focusedMin, focuse
 	return candidateIsWithinFocused && sharesFocusedBoundary && meaningfulSpan
 }
 
-// coopIsContainedInSameSideRegion ports CooperativeCornerResize.isContainedInSameSideRegion.
-// Upstream does not call it; it is ported for parity with the Swift file.
-func coopIsContainedInSameSideRegion(candidate, focused Rect, movedEdge coopMovedEdge, axis int, tolerance float64) bool {
-	candidateMin := coopAxisMin(candidate, axis)
-	candidateMax := coopAxisMax(candidate, axis)
-	focusedMin := coopAxisMin(focused, axis)
-	focusedMax := coopAxisMax(focused, axis)
-	candidateIsWithinFocused := candidateMin >= focusedMin-tolerance && candidateMax <= focusedMax+tolerance
-	if !candidateIsWithinFocused {
-		return false
-	}
-	switch movedEdge {
-	case coopEdgeRight, coopEdgeTop:
-		return math.Abs(candidateMin-focusedMin) <= tolerance
-	default:
-		return math.Abs(candidateMax-focusedMax) <= tolerance
-	}
-}
-
 // coopApproximatelyMatchesFrame ports CooperativeCornerResize.approximatelyMatchesFrame.
 func coopApproximatelyMatchesFrame(candidate, focused Rect, tolerance float64) bool {
 	return coopSpansMatch(candidate, focused, cornerCycleExpansionHorizontal, tolerance) &&
