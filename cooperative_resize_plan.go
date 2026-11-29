@@ -83,20 +83,6 @@ type coopPlanOptions struct {
 	ActionDescription string
 }
 
-// coopAdjustments ports CooperativeCornerResize.adjustments: the adjustments
-// of the plan, or none. It does not take a focused minimum, so that field of
-// opts is ignored.
-func coopAdjustments(oldFocusedFrame, newFocusedFrame, screenFrame Rect, candidates []coopCandidate,
-	axis int, tolerance float64, minimumSize coopSize, opts coopPlanOptions) []coopAdjustment {
-	opts.FocusedMinimumSize = nil
-	plan := coopPlan(oldFocusedFrame, newFocusedFrame, screenFrame, candidates, axis, tolerance,
-		minimumSize, opts)
-	if plan == nil {
-		return nil
-	}
-	return plan.Adjustments
-}
-
 // coopPlan ports CooperativeCornerResize.plan. It returns nil when the frames
 // are null, when no edge moved, or when no candidate is affected.
 func coopPlan(oldFocusedFrame, newFocusedFrame, screenFrame Rect, candidates []coopCandidate,
