@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"strings"
 )
@@ -169,102 +167,4 @@ func settingsField(s *SettingsSnapshot, key string) any {
 		panic("no settings field for " + key)
 	}
 	return reflect.ValueOf(s).Elem().Field(i).Addr().Interface()
-}
-
-// decodeSettingsField decodes the raw value of key into the field that target
-// points to. Explicit null is rejected for every type. Ranges are checked by
-// validateSettings.
-func decodeSettingsField(key string, raw json.RawMessage, target any) (err error) {
-	switch p := target.(type) {
-	case *bool:
-		*p, err = decodeBool(key, raw)
-	case *float64:
-		*p, err = decodeNumber(key, raw)
-	case *int:
-		*p, err = decodePositiveInt(key, raw)
-	case *todoWidthUnit, *todoSide:
-		// Unmarshalled into the named type, which the error message names.
-		err = decodeNonNull(key, raw, "an integer", p)
-	case *string:
-		err = decodeNonNull(key, raw, "a string", p)
-	case *[]string:
-		*p, err = decodeBundleIDList(key, raw)
-	case **bool:
-		*p, err = decodeOptional(key, raw, decodeBool)
-	case **float64:
-		*p, err = decodeOptional(key, raw, decodeNumber)
-	case **footprintColor:
-		*p, err = decodeFootprintColor(key, raw)
-	case **Shortcut:
-		*p, err = decodeTodoShortcut(key, raw)
-	case *map[directional]snapAreaConfig:
-		*p, err = decodeSnapAreaMap(key, raw)
-	default:
-		err = fmt.Errorf("%s has no decoder for %T", key, target)
-	}
-	return err
-}
-
-// decodeNonNull unmarshals raw into target, rejecting explicit null with a
-// message naming what the key must be.
-func decodeNonNull(key string, raw json.RawMessage, what string, target any) error {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return fmt.Errorf("%s must be %s", key, what)
-	}
-	if err := json.Unmarshal(raw, target); err != nil {
-		return fmt.Errorf("invalid %s: %w", key, err)
-	}
-	return nil
-}
-
-func decodeOptional[T any](key string, raw json.RawMessage, decode func(string, json.RawMessage) (T, error)) (*T, error) {
-	value, err := decode(key, raw)
-	if err != nil {
-		return nil, err
-	}
-	return &value, nil
-}
-
-func decodeSubsequentModeKey(s *SettingsSnapshot, raw json.RawMessage) error {
-	// A plain string, which the error message names.
-	var mode string
-	if err := decodeNonNull("subsequentExecutionMode", raw, "a string", &mode); err != nil {
-		return err
-	}
-	if mode == "" {
-		return fmt.Errorf("subsequentExecutionMode must not be empty")
-	}
-	s.SubsequentExecutionMode = SubsequentExecutionMode(mode)
-	return nil
-}
-
-func decodeCycleSizesKey(s *SettingsSnapshot, raw json.RawMessage) error {
-	return decodeNonNull("selectedCycleSizes", raw, "a non-negative integer bitmask", &s.SelectedCycleSizes)
-}
-
-// decodeSettingsShortcuts decodes shortcutPreset and shortcuts. A document
-// without shortcuts takes those of its preset.
-func decodeSettingsShortcuts(doc settingsDocument, settings *SettingsSnapshot) error {
-	if len(doc.ShortcutPreset) > 0 {
-		if err := decodeNonNull("shortcutPreset", doc.ShortcutPreset, "a string", &settings.ShortcutPreset); err != nil {
-			return err
-		}
-		if settings.ShortcutPreset == "" {
-			return fmt.Errorf("shortcutPreset must not be empty")
-		}
-	}
-	if len(doc.Shortcuts) > 0 {
-		shortcuts, err := decodeShortcutList(doc.Shortcuts, true)
-		if err != nil {
-			return err
-		}
-		settings.Shortcuts = shortcuts
-	} else if settings.ShortcutPreset != shortcutPresetGo {
-		shortcuts, err := shortcutPresetShortcuts(settings.ShortcutPreset)
-		if err != nil {
-			return err
-		}
-		settings.Shortcuts = shortcuts
-	}
-	return nil
 }
