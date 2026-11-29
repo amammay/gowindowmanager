@@ -1308,3 +1308,12 @@ func TestRecommendedPresetBindsCenterTwoThirds(t *testing.T) {
 		}
 	}
 }
+
+func defaultShortcuts() []Shortcut {
+	return DefaultSettings().Shortcuts
+}
+
+func decodeShortcuts(r io.Reader) ([]Shortcut, error) {
+	c, err := decodeListenerConfig(r)
+	return c.Shortcuts, err
+}

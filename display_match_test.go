@@ -849,3 +849,8 @@ func TestDisplayMoveSettingDecoding(t *testing.T) {
 		}
 	})
 }
+
+// displayMoveRect is displayMoveRectWithTolerance at the default edge tolerance.
+func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
+	return displayMoveRectWithTolerance(window, source, dest, centerAcross, attemptMatch, autoMaximize, lastWasMaximize, displayMoveTolerance)
+}

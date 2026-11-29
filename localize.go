@@ -63,7 +63,8 @@ type localizedText struct {
 
 // The Ignore and Use as Todo App titles keep upstream's frontmost.app placeholder in
 // every language. The status menu replaces it with the frontmost application's name when
-// it opens, as upstream's AppDelegate does; see rg_status_set_menu in native_darwin.m.
+// it opens, as upstream's AppDelegate does; see rg_status_set_menu in
+// native_statusmenu_darwin.m.
 
 // languageAliases maps a language that the catalog has no entry for to the catalog
 // language that macOS uses for it. Chinese is handled in matchLanguage.

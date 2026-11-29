@@ -6,7 +6,7 @@ import "math"
 // NSScreen.adjustedVisibleFrame. The rules are upstream's and are pure here: the
 // strip's side, the reserved width, the strip's visibility per display and the
 // group that holds a window. The reads of the system are behind stageSource, which
-// native_darwin.go implements with rg_stage_state, rg_stage_groups and the window
+// native_system_darwin.go implements with rg_stage_state, rg_stage_groups and the window
 // server's list, and which tests replace with a fake.
 //
 // Frames are in the flipped, top-left-origin space of the display frames. Upstream

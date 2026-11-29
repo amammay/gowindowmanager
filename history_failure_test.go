@@ -33,11 +33,11 @@ type ffApply struct {
 }
 
 var (
-	ffErrReject   = errors.New("ff: AX element rejected the write")
-	ffErrStale    = errors.New("ff: AX element is no longer valid")
-	ffErrOpen     = errors.New("ff: could not open focused window")
-	ffErrDisplays = errors.New("ff: display query failed")
-	ffErrRestore  = errors.New("ff: restore write rejected")
+	errFFReject   = errors.New("ff: AX element rejected the write")
+	errFFStale    = errors.New("ff: AX element is no longer valid")
+	errFFOpen     = errors.New("ff: could not open focused window")
+	errFFDisplays = errors.New("ff: display query failed")
+	errFFRestore  = errors.New("ff: restore write rejected")
 )
 
 // ffConstrainedMsg is the text the native verification reports for a constrained write.
@@ -201,10 +201,10 @@ func ffRunScenario(t *testing.T, mode SubsequentExecutionMode, repeat bool, orig
 	var frames []Rect
 	for _, st := range steps {
 		if st.fail {
-			w.script = append(w.script, ffApply{kind: ffReject, err: ffErrReject})
+			w.script = append(w.script, ffApply{kind: ffReject, err: errFFReject})
 			before := ffSnapshot(s)
 			frameBefore := w.frame
-			if err := s.Perform(st.action); !errors.Is(err, ffErrReject) {
+			if err := s.Perform(st.action); !errors.Is(err, errFFReject) {
 				t.Fatalf("%s: injected rejection returned %v", st.action, err)
 			}
 			if w.frame != frameBefore {
@@ -238,11 +238,11 @@ func ffCompareFrames(t *testing.T, got, want []Rect) {
 
 func TestFFFailedFirstPlacementTracksNothingAndClosesHandleOnce(t *testing.T) {
 	w := ffWin("a", Rect{10, 10, 300, 200})
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
 	b := newFFBackend(w)
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); !errors.Is(err, ffErrReject) {
+	if err := s.Perform("left-half"); !errors.Is(err, errFFReject) {
 		t.Fatalf("err=%v want rejection", err)
 	}
 	if len(s.states) != 0 {
@@ -296,8 +296,8 @@ func TestFFFailedTrackedPlacementLeavesStateIdenticalAndRestoreOriginal(t *testi
 		t.Fatal(err)
 	}
 	before := ffSnapshot(s)
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
-	if err := s.Perform("left-half"); !errors.Is(err, ffErrReject) {
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
+	if err := s.Perform("left-half"); !errors.Is(err, errFFReject) {
 		t.Fatalf("err=%v want rejection", err)
 	}
 	ffAssertStates(t, s, before)
@@ -357,7 +357,7 @@ func TestFFTrackedWindowHandlesCloseOncePerCallAndRetainedOnlyUntilClose(t *test
 		t.Fatal(err)
 	}
 	ffAssertCloses(t, b, []int{0})
-	w.script = []ffApply{{kind: ffReject, err: ffErrReject}}
+	w.script = []ffApply{{kind: ffReject, err: errFFReject}}
 	if err := s.Perform("right-half"); err == nil {
 		t.Fatal("expected rejection")
 	}
@@ -383,7 +383,7 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 		empty bool
 		want  error
 	}{
-		{"error", ffErrDisplays, false, ffErrDisplays},
+		{"error", errFFDisplays, false, errFFDisplays},
 		{"zero displays", nil, true, errNoDisplays},
 	}
 	for _, tc := range cases {
@@ -432,9 +432,9 @@ func TestFFDisplayFailuresTrackNothingAndCloseHandles(t *testing.T) {
 func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 	w := ffWin("a", Rect{10, 10, 300, 200})
 	b := newFFBackend(w)
-	b.openErr = ffErrOpen
+	b.openErr = errFFOpen
 	s := ffSession(b, false, SubsequentNone)
-	if err := s.Perform("left-half"); !errors.Is(err, ffErrOpen) {
+	if err := s.Perform("left-half"); !errors.Is(err, errFFOpen) {
 		t.Fatalf("err=%v want open error", err)
 	}
 	if len(s.states) != 0 || len(b.handles) != 0 || b.displayCalls != 0 {
@@ -448,8 +448,8 @@ func TestFFOpenFailureTracksNothingAndClosesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := ffSnapshot(s)
-	b.openErr = ffErrOpen
-	if err := s.Perform("restore"); !errors.Is(err, ffErrOpen) {
+	b.openErr = errFFOpen
+	if err := s.Perform("restore"); !errors.Is(err, errFFOpen) {
 		t.Fatalf("err=%v want open error", err)
 	}
 	ffAssertStates(t, s, before)
@@ -471,8 +471,8 @@ func TestFFDisappearedWindowKeepsStateAndNewWindowGetsFreshHistory(t *testing.T)
 	before := ffSnapshot(s)
 
 	// The window disappears: its element is stale, so the next write fails.
-	a.gone = ffErrStale
-	if err := s.Perform("right-half"); !errors.Is(err, ffErrStale) {
+	a.gone = errFFStale
+	if err := s.Perform("right-half"); !errors.Is(err, errFFStale) {
 		t.Fatalf("err=%v want stale element", err)
 	}
 	ffAssertStates(t, s, before)
@@ -678,8 +678,8 @@ func TestFFRestoreFailureLeavesStateAndRetrySucceeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffReject, err: ffErrRestore}}
-	if err := s.Perform("restore"); !errors.Is(err, ffErrRestore) {
+	a.script = []ffApply{{kind: ffReject, err: errFFRestore}}
+	if err := s.Perform("restore"); !errors.Is(err, errFFRestore) {
 		t.Fatalf("err=%v want restore rejection", err)
 	}
 	ffAssertStates(t, s, before)
@@ -778,7 +778,7 @@ func TestFFConstrainedTrackedPlacementDoesNotRebaseRestore(t *testing.T) {
 // application refuses. Realignment then leaves the constrained error as the reported
 // failure, which these tests cover; the refused write leaves the frame unchanged.
 func ffConstrainRefusedRealign(frame Rect) []ffApply {
-	return []ffApply{{kind: ffConstrain, frame: frame}, {kind: ffReject, err: ffErrReject}}
+	return []ffApply{{kind: ffConstrain, frame: frame}, {kind: ffReject, err: errFFReject}}
 }
 
 // ffIsConstrained reports whether err is a constrained placement error whose Actual frame is want.
@@ -927,8 +927,8 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 		t.Fatalf("err=%v want constrained error", err)
 	}
 	before := ffSnapshot(s)
-	a.script = []ffApply{{kind: ffReject, err: ffErrReject}}
-	if err := s.Perform("left-half"); !errors.Is(err, ffErrReject) {
+	a.script = []ffApply{{kind: ffReject, err: errFFReject}}
+	if err := s.Perform("left-half"); !errors.Is(err, errFFReject) {
 		t.Fatalf("err=%v want rejection", err)
 	}
 	ffAssertStates(t, s, before)

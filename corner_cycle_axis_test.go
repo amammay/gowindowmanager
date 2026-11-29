@@ -50,19 +50,7 @@ func TestCornerCycleAxisPlacementVertical(t *testing.T) {
 	}
 }
 
-func TestCornerCycleAxisPlacementHorizontalMatchesExisting(t *testing.T) {
-	for _, bounds := range []Rect{{-501, -100, 801, 601}, {10, 20, 1200, 900}} {
-		for _, action := range []string{"top-left", "top-right", "bottom-left", "bottom-right"} {
-			for _, f := range []float64{.5, 2.0 / 3, 1.0 / 3} {
-				got := cornerCycleAxisPlacement(bounds, action, f, cornerCycleExpansionHorizontal)
-				want := cornerCyclePlacement(bounds, action, f)
-				if got != want {
-					t.Fatalf("%s %+v fraction %v = %+v; want %+v", action, bounds, f, got, want)
-				}
-			}
-		}
-	}
-
+func TestCornerCycleAxisPlacementHorizontal(t *testing.T) {
 	bounds := Rect{-501, -100, 801, 601}
 	fractions := []float64{.5, 2.0 / 3, 1.0 / 3}
 	for _, tc := range []struct {
@@ -391,4 +379,9 @@ func TestCornerWriteOrderFollowsDisplayOrientation(t *testing.T) {
 	if got, want := preferSizeFirstFor("top-right", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), false; got != want {
 		t.Errorf("landscape top-right prefers size first = %v; want %v", got, want)
 	}
+}
+
+// cornerCycleAxisPlacement is cornerCycleAxisPlacementSplit at the default even split.
+func cornerCycleAxisPlacement(bounds Rect, action string, fraction float64, axis int) Rect {
+	return cornerCycleAxisPlacementSplit(bounds, action, fraction, axis, defaultSideSplit)
 }

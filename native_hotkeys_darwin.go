@@ -67,9 +67,11 @@ func (h *darwinHotkeys) Next(timeout time.Duration) (Shortcut, error) {
 		return Shortcut{}, nil
 	}
 	if code < 0 {
+		//lint:ignore ST1005 Carbon is a proper noun
 		return Shortcut{}, fmt.Errorf("Carbon event pump failed (OSStatus %d)", code)
 	}
 	if code > len(h.shortcuts) {
+		//lint:ignore ST1005 Carbon is a proper noun
 		return Shortcut{}, fmt.Errorf("Carbon returned unknown shortcut index %d", code)
 	}
 	shortcut := h.shortcuts[code-1]

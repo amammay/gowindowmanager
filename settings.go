@@ -355,7 +355,7 @@ type SettingsSnapshot struct {
 	// an explicit false as "prevent dragging during Mission Control", which filters
 	// the drag events of an active tap, and an unset or true value as a passive
 	// listener. This port keeps a bool that defaults to true, so false selects the
-	// filter. The filter is in native_darwin.m (rg_mc_filter_step). It is
+	// filter. The filter is in native_snap_darwin.m (rg_mc_filter_step). It is
 	// versioned-only.
 	MissionControlDragging bool `json:"missionControlDragging"`
 	// MissionControlDraggingAllowedOffscreenDistance is upstream's

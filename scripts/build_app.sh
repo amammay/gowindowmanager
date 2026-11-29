@@ -104,7 +104,7 @@ short_version=$(printf '%s\n' "$version" | sed -nE 's/^([0-9]+(\.[0-9]+)*)([-+].
 
 # The deployment target is the oldest macOS this build runs on. It is the Go
 # toolchain's floor (Go 1.26 and later need macOS 13) and the highest availability
-# guard in native_darwin.m is for macOS 13 as well.
+# guard in native_system_darwin.m is for macOS 13 as well.
 min_macos="13.0"
 export MACOSX_DEPLOYMENT_TARGET="$min_macos"
 

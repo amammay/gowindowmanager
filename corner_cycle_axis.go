@@ -30,17 +30,6 @@ func cornerCycleAxisFor(mode int, screen Rect) int {
 	}
 }
 
-// cornerCycleAxisPlacement ports upstream
-// CornerCycleExpansionCalculation.calculateFractionalRect from Rectangle's
-// WindowCalculation/RepeatedExecutionsCalculation.swift to top-left origin
-// coordinates at the default even split. See cornerCycleAxisPlacementSplit.
-//
-// Callers pass the fraction from the selected cycle sizes; the cooperative
-// cycle (cooperative_cycle.go) passes its own.
-func cornerCycleAxisPlacement(bounds Rect, action string, fraction float64, axis int) Rect {
-	return cornerCycleAxisPlacementSplit(bounds, action, fraction, axis, defaultSideSplit)
-}
-
 // cornerCycleAxisPlacementSplit ports upstream
 // CornerCycleExpansionCalculation.calculateFractionalRect with the configured
 // split ratios. With the horizontal axis the corner's width is the cycled
