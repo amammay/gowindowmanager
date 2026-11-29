@@ -1,0 +1,360 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"time"
+)
+
+// listenerRuntime is the wiring of one running listener: the controllers it polls
+// and the cleanups that run, newest first, when it returns.
+type listenerRuntime struct {
+	options listenOptions
+	report  func(error)
+	logf    func(format string, args ...any)
+	// current is the configuration in effect, which a reload replaces.
+	current  listenerConfig
+	cleanups []func()
+
+	menuBar      *menuBarController
+	session      *actionSession
+	titleBar     *titleBarController
+	greenButton  *greenButtonController
+	mouseButtons *mouseButtonController
+	newWindow    *newWindowController
+	frontApp     *frontAppTracker
+	snapDrag     *snapDragController
+	enhancedUI   *enhancedUIActivation
+	stackBadge   *stackBadgeController
+	todoDisplays *todoDisplayReflow
+	todo         *todoHotkeys
+	relaunch     *relaunchHandler
+	urls         *urlController
+	trustMonitor *accessibilityMonitor
+}
+
+func (l *listenerRuntime) onClose(cleanup func()) { l.cleanups = append(l.cleanups, cleanup) }
+
+// close runs the cleanups in the reverse of their registration, as defers do.
+func (l *listenerRuntime) close() {
+	for _, cleanup := range l.cleanups {
+		defer cleanup()
+	}
+}
+
+// newListener returns the listener that the listen command runs. Its log lines go
+// to textDiagnostics. A nil outcomeSink discards the placement outcomes.
+func newListener(textDiagnostics, outcomeSink io.Writer) listenFunc {
+	return func(ctx context.Context, config listenerConfig, reload *listenerReload, options listenOptions, report func(error)) error {
+		// The desktop UI follows the user's preferred languages. The CLI and the
+		// --config file stay English, so this is set only for the listener.
+		setDisplayLanguage(desktopLanguages(os.Getenv(languageEnvironmentVariable)))
+		// quit cancels this listener's context, so the loop exits through the
+		// normal cleanup. The menu bar's Quit item uses it.
+		ctx, cancelListener := context.WithCancel(ctx)
+		l := &listenerRuntime{options: options, report: report, current: config}
+		l.logf = func(format string, args ...any) {
+			fmt.Fprintf(textDiagnostics, "gowindowmanager: "+format+"\n", args...)
+		}
+		l.onClose(cancelListener)
+		defer l.close()
+		// URL actions (upstream issue #18) are delivered to the menu bar listener, which
+		// is the bundle's launch mode. The handler is installed here, before the menu bar
+		// or the event pump starts, so a URL that launched the app is queued, not lost.
+		var urlSource urlEventSource
+		if options.menuBar {
+			urlSource = startURLEvents()
+		}
+		// onboardingWaited is set when access had to be granted at this launch, which is
+		// when upstream shows the welcome window (see welcome.go).
+		onboardingWaited := false
+		if options.menuBar {
+			proceed, waited, err := l.startMenuBar(ctx, cancelListener)
+			if !proceed {
+				return err
+			}
+			onboardingWaited = waited
+		}
+		// The welcome window runs before the session and the shortcuts are built, so the
+		// listener starts with the choice it saved. current and the reload baseline follow it.
+		config = runWelcomeOnboarding(options.configPath, config, onboardingWaited, options.menuBar, welcomeNative{
+			run:   runWelcomeNative,
+			write: WriteSettingsFile,
+			logf:  l.logf,
+		})
+		l.current = config
+		if reload != nil {
+			reload.config = config
+		}
+		l.startSession(config, outcomeSink)
+		l.startInputControllers(config)
+		l.enhancedUI = newEnhancedUIActivation(newEnhancedUINative(), l.session.logf)
+		// The frontmost application is read only after an activation, as upstream
+		// applies the policy from didActivateApplication.
+		l.enhancedUI.activations = l.frontApp.Activations
+		// The stacked window badge (upstream issue #12). Its poll reads nothing while
+		// the stackBadge setting is off.
+		l.stackBadge = newStackBadgeController(newStackBadgeNative(), config, nil)
+		if reload != nil {
+			reload.apply = l.applyConfig
+		}
+		l.startShortcutWiring(config, urlSource)
+		return l.run(ctx, config, reload)
+	}
+}
+
+// startMenuBar creates the status item and, while Accessibility access is
+// missing, waits for it under the unauthorized menu. proceed is false when the
+// listener must return err, which is nil when it was stopped during the wait.
+// waited reports that access was granted during this launch.
+func (l *listenerRuntime) startMenuBar(ctx context.Context, quit context.CancelFunc) (proceed, waited bool, err error) {
+	// The status item is created before the session, so that the unauthorized
+	// menu can show while Accessibility access is missing. The session and Todo
+	// are attached later, once they exist.
+	var loginItem launchAtLoginBackend
+	if _, backend, err := defaultLaunchAtLogin(); err != nil {
+		l.logf("%v", err)
+	} else {
+		loginItem = backend
+	}
+	menuBar := &menuBarController{native: newMenuBarNative(), settingsWindow: newSettingsWindowNative(), displays: displays, configPath: l.options.configPath, quit: quit, logf: l.logf, loginItem: loginItem, openAccessibility: openAccessibilitySettings}
+	l.menuBar = menuBar
+	// hideMenubarIcon keeps the item out of the menu bar, so it is not started.
+	if err := menuBar.applyVisibility(l.current.HideMenubarIcon); err != nil {
+		l.report(fmt.Errorf("menu bar unavailable: %w", err))
+	}
+	l.onClose(menuBar.Close)
+	if !menuBar.started || accessibilityTrusted() {
+		return true, false, nil
+	}
+	menuBar.ShowUnauthorized()
+	trusted, err := awaitAccessibility(ctx, accessibilityWait{
+		trusted:      accessibilityTrusted,
+		prompt:       promptAccessibility,
+		pump:         pumpEvents,
+		take:         menuBar.native.Take,
+		openSettings: openAccessibilitySettings,
+		interval:     accessibilityPollInterval,
+		logf:         l.logf,
+	})
+	if err != nil || !trusted {
+		return false, false, err
+	}
+	return true, true, nil
+}
+
+// startSession builds the listener's action session and its natives.
+func (l *listenerRuntime) startSession(config listenerConfig, outcomeSink io.Writer) {
+	session := newActionSession(config)
+	l.session = session
+	// Outcomes are always built, so enabling or disabling the sinks cannot
+	// change placement. Skipped and failed actions already log their error;
+	// a constrained success has no error, so it gets a summary line.
+	if outcomeSink == nil {
+		outcomeSink = io.Discard
+	}
+	session.reportPlacement = func(outcome *placementOutcome, err error) {
+		writePlacementOutcome(outcomeSink, outcome, err)
+		if err == nil && outcome.Status == "constrained" {
+			l.logf("%s", outcomeSummary(outcome))
+		}
+	}
+	session.frontmostBundle = frontmostBundleID
+	session.open = func() (historyWindow, error) { return openFocused() }
+	session.displays = displays
+	session.cursorLocation = cursorLocation
+	session.warpCursor = warpCursor
+	session.missionControlActive = missionControlActive
+	session.logf = l.logf
+	session.activeAppArrangement = session.arrangeMultiWindow
+	session.stackNative = newStackCycleNative()
+	session.overlapNative = newStackCycleNative()
+	session.todoNative = newTodoNative()
+	session.cooperativeWindows = newCooperativeWindowsNative()
+	// Window animation (upstream issue #13). The animator is off unless the
+	// experimentalWindowAnimations setting is on; its gate reads the session's settings.
+	session.animator = newListenerAnimator(session)
+	session.animationAccessibility = func() bool {
+		return reduceMotionEnabled() || builtInAssistiveTechnologyEnabled()
+	}
+	session.separateSpaces = screensHaveSeparateSpaces
+	// The minimum window size notice. One-shot commands leave it nil, since they
+	// exit right after the placement and cannot keep the notice up for its 3 seconds.
+	session.sizeWarning = newSizeWarningNative()
+	l.onClose(session.Close)
+}
+
+// newListenerAnimator is the window animator over the native window queries.
+func newListenerAnimator(session *actionSession) *windowAnimator {
+	return newWindowAnimator(windowAnimatorOptions{
+		Enabled: session.animationEnabled,
+		Clock:   snapEventClock,
+		DisplayFrames: func() []Rect {
+			ds, _, err := displays()
+			if err != nil {
+				return nil
+			}
+			return displayFrames(ds)
+		},
+		ServerFrame: windowServerFrame,
+		LaunchTime: func(pid int32) (float64, bool) {
+			return processLaunchTime(int(pid))
+		},
+		Frontmost:            frontmostProcessID,
+		MissionControlActive: missionControlActive,
+		IsNativeResizeApp: func(bundle string, known bool) bool {
+			return known && containsBundleID(session.directAnimationNativeResizeApps, bundle)
+		},
+	})
+}
+
+// startInputControllers starts the taps and monitors that act on the session.
+func (l *listenerRuntime) startInputControllers(config listenerConfig) {
+	session := l.session
+	l.titleBar = &titleBarController{native: newTitleBarNative(), session: session, logf: session.logf}
+	if err := l.titleBar.Sync(config); err != nil {
+		l.report(fmt.Errorf("title bar double-click unavailable: %w", err))
+	}
+	l.onClose(l.titleBar.Stop)
+	l.greenButton = &greenButtonController{native: newGreenButtonNative(), session: session, logf: session.logf}
+	if err := l.greenButton.Sync(config); err != nil {
+		l.report(fmt.Errorf("green button override unavailable: %w", err))
+	}
+	l.onClose(l.greenButton.Stop)
+	l.mouseButtons = &mouseButtonController{native: newMouseButtonNative(), session: session, logf: session.logf}
+	l.mouseButtons.Sync(config)
+	l.onClose(l.mouseButtons.Stop)
+	l.newWindow = &newWindowController{native: newNewWindowNative(), session: session, logf: session.logf}
+	if err := l.newWindow.Sync(config); err != nil {
+		l.report(fmt.Errorf("new window action unavailable: %w", err))
+	}
+	l.onClose(l.newWindow.Stop)
+	// The frontmost application for disabledApps follows workspace activations.
+	l.frontApp = &frontAppTracker{native: newAppActivationNative(), read: frontmostBundleID, logf: l.logf}
+	l.frontApp.Start()
+	l.onClose(l.frontApp.Stop)
+	l.snapDrag = newSnapDragController(newSnapTapNative(), session, l.frontApp.Current, session.logf)
+	// A left mouse-down cancels a running window animation, as upstream's mouse monitor does.
+	l.snapDrag.onMouseDown = session.animator.MouseDown
+	l.snapDrag.onRelease = session.animator.Finish
+	if err := l.snapDrag.Sync(config); err != nil {
+		l.report(fmt.Errorf("mouse event tap unavailable: %w", err))
+	}
+	l.onClose(l.snapDrag.Stop)
+}
+
+// applyConfig applies a reloaded configuration to the running controllers.
+func (l *listenerRuntime) applyConfig(next listenerConfig) {
+	l.current = next
+	l.session.UpdateSettings(next)
+	if err := l.titleBar.Sync(next); err != nil {
+		l.report(fmt.Errorf("title bar double-click unavailable: %w", err))
+	}
+	if err := l.greenButton.Sync(next); err != nil {
+		l.report(fmt.Errorf("green button override unavailable: %w", err))
+	}
+	l.mouseButtons.Sync(next)
+	if err := l.newWindow.Sync(next); err != nil {
+		l.report(fmt.Errorf("new window action unavailable: %w", err))
+	}
+	if err := l.snapDrag.Sync(next); err != nil {
+		l.report(fmt.Errorf("mouse event tap unavailable: %w", err))
+	}
+	l.stackBadge.Sync(next)
+	if l.menuBar != nil {
+		l.menuBar.Sync(next)
+	}
+}
+
+// startShortcutWiring builds what the shortcuts, a second launch, URL actions and
+// the Accessibility monitor drive. urlSource is nil without the menu bar.
+func (l *listenerRuntime) startShortcutWiring(config listenerConfig, urlSource urlEventSource) {
+	session := l.session
+	// Samples the display layout only while Todo mode is on. Turning it on records
+	// the layout in effect, so the reflow never runs from a layout recorded earlier.
+	l.todoDisplays = newTodoDisplayReflow(session, displays, time.Now, session.logf)
+	l.todo = newTodoHotkeys(session, config)
+	l.todo.frontmost = l.frontApp.Current
+	l.todo.stackBadge = l.stackBadge
+	l.mouseButtons.perform = l.todo.PerformShortcut
+	l.todo.mouse = l.mouseButtons
+	l.mouseButtons.SetShortcuts(l.todo.registered)
+	l.relaunch = &relaunchHandler{
+		configPath: l.options.configPath,
+		opensMenu:  func() bool { return l.current.RelaunchOpensMenu },
+		openFile:   openFileWithDefaultApp,
+		logf:       l.logf,
+	}
+	if l.menuBar != nil {
+		l.relaunch.openMenu = l.menuBar.OpenMenu
+		if l.menuBar.settingsWindow != nil {
+			l.relaunch.openSettings = l.menuBar.openSettings
+		}
+	}
+	// URL actions run through the session, so they keep its history. The reload
+	// is set in run, once the hotkey source exists.
+	if urlSource != nil {
+		l.urls = &urlController{source: urlSource, session: session, configPath: l.options.configPath, write: WriteSettingsFile, logf: l.logf}
+	}
+	l.trustMonitor = &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityMonitorInterval, logf: l.logf}
+}
+
+// poll runs one pass of every controller in the listener loop.
+func (l *listenerRuntime) poll() error {
+	// First, since snap drag and the shortcut suspension read it.
+	l.frontApp.Poll()
+	l.trustMonitor.Poll()
+	l.titleBar.Poll()
+	l.greenButton.Poll()
+	l.mouseButtons.Poll()
+	l.newWindow.Poll()
+	l.snapDrag.Poll()
+	l.todoDisplays.Poll()
+	l.enhancedUI.Poll()
+	l.session.animator.Poll()
+	var menuErr error
+	if l.menuBar != nil {
+		menuErr = l.menuBar.Poll()
+	}
+	relaunchErr := pollRelaunch(l.options.relaunch, l.relaunch)
+	return errors.Join(menuErr, relaunchErr, l.urls.Poll(), l.todo.Poll(), l.stackBadge.Poll())
+}
+
+// run registers the hotkeys, connects the reload to its callers and runs the
+// listener loop until ctx ends.
+func (l *listenerRuntime) run(ctx context.Context, config listenerConfig, reload *listenerReload) error {
+	source := newHotkeySource(l.todo.registered)
+	l.todo.registrar, _ = source.(shortcutRegistrar)
+	if reload != nil {
+		reload.replace = l.todo.replace
+	}
+	// reloadFromFile applies the --config file as SIGHUP does. The menu bar and the
+	// URL task handler both use it.
+	var reloadFromFile func() error
+	if reload != nil {
+		reloadFromFile = func() error {
+			stop, err := runListenerReload(ctx, source, reload, l.report)
+			if stop {
+				return nil
+			}
+			return err
+		}
+	}
+	if l.urls != nil {
+		l.urls.reload = reloadFromFile
+	}
+	if l.menuBar != nil {
+		l.menuBar.session = l.session
+		l.menuBar.todo = l.todo
+		if reload != nil {
+			l.menuBar.reload = reloadFromFile
+		}
+		l.menuBar.watchTrust(l.trustMonitor)
+		// Sync also replaces the unauthorized menu shown while waiting.
+		l.menuBar.Sync(config)
+	}
+	return runListenerWithWake(ctx, source, l.todo.PerformShortcut, l.report, l.poll, earliestWake(l.session.animator.NextDeadline, l.titleBar.NextDeadline), reload)
+}
