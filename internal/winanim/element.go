@@ -6,6 +6,23 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
+// Thresholds of the constrained and observed frame writes. Each keeps the value the
+// write policy was tuned with; the shared point tolerances are SizeTolerance and ProbeNudge.
+const (
+	// finalProgress is the motion progress of the last frame.
+	finalProgress = 1
+	// growthPhaseProgress splits the motion: before it, growth is limited to the room the
+	// window has; from it on, the origin moves before the window grows.
+	growthPhaseProgress = 0.9
+	// sizeDeferProgress is the progress before which a size write may wait for a later frame.
+	sizeDeferProgress = 0.85
+	// resizeTolerance is the change, in points, below which a size counts as unchanged.
+	resizeTolerance = 0.5
+	// destinationMatchTolerance is how far, in points, a requested origin may sit from the
+	// destination and still be probed as that destination.
+	destinationMatchTolerance = 2
+)
+
 // Port of upstream Rectangle/WindowAnimation/WindowAnimationElement.swift and the
 // WindowAnimationWorkerElement that the animator uses. The element owns the stored
 // animation state (windowState), the size-read budget, the resize cadence and
@@ -388,13 +405,33 @@ func (e *axWindow) beginAnimatedAdjustment() func() {
 	return e.raw.BeginAdjustment()
 }
 
+// constrainedFrame is one constrained frame write as its stages see it. The requested
+// fields are set by setConstrainedAnimationFrame; the stages fill in the decisions they make.
+type constrainedFrame struct {
+	frame             geometry.Rect // the requested frame, trimmed while growth is limited to room
+	placement         Placement
+	origin            geometry.Rect
+	progress          float64
+	previous          *geometry.Rect
+	maximumCorrection float64
+
+	predicted        bool   // the write policy trusts the frame without a size readback
+	preparedPosition *Point // the origin written before growing, which the motion resumes from
+	now              float64
+	deferred         bool  // the size write waits for a later frame
+	sizeUnchanged    bool  // the window already has the requested size
+	resized          bool  // the size is settled: unchanged, deferred, or written
+	actualSize       *Size // the size the window reports, when it is usable
+	resolved         geometry.Rect
+}
+
 // setConstrainedAnimationFrame ports WindowAnimationElement.setConstrainedAnimationFrame.
 // It writes one intermediate or final frame of a motion and returns the frame the window
 // reached, with false when the write did not take and the motion must recover.
 func (e *axWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement Placement, origin geometry.Rect,
 	progress float64, previousFrame *geometry.Rect, maximumCorrection float64) (geometry.Rect, bool) {
 	st := &e.st
-	if progress < 1 && st.observedFrame != nil {
+	if progress < finalProgress && st.observedFrame != nil {
 		observed := *st.observedFrame
 		previous := observed
 		if previousFrame != nil {
@@ -403,124 +440,200 @@ func (e *axWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 		return e.setObservedAnimationFrame(frame, observed, placement, origin, previous)
 	}
 	st.sizeDeferred = false
-	// Grow only into space already available at the current origin. Moving creates room
-	// for the next step without exposing a second position write.
-	if progress < 0.9 && previousFrame != nil {
-		if _, ok := placement.positionBeforeGrowing(*previousFrame, frame); ok {
-			bounds := placement.screenFrame
-			if frame.Width > previousFrame.Width {
-				frame.Width = swiftMin(frame.Width, swiftMax(previousFrame.Width, bounds.EndX()-previousFrame.X))
-			}
-			if frame.Height > previousFrame.Height {
-				frame.Height = swiftMin(frame.Height, swiftMax(previousFrame.Height, bounds.EndY()-previousFrame.Y))
-			}
-			st.sizeDeferred = true
-		}
-	}
-	predicted := st.policy != nil && st.policy.mayPredict(frame, previousFrame, placement, progress)
-	var preparedPosition *Point
-	if progress >= 0.9 && previousFrame != nil {
-		if position, ok := placement.positionBeforeGrowing(*previousFrame, frame); ok &&
-			e.writeAnimationPosition(position) == AXSuccess {
-			p := position
-			preparedPosition = &p
-		}
-	}
-	if progress < 1 && st.yieldRequested {
-		st.needsRecovery = true
+	w := &constrainedFrame{frame: frame, placement: placement, origin: origin, progress: progress,
+		previous: previousFrame, maximumCorrection: maximumCorrection}
+	e.limitGrowthToRoom(w)
+	w.predicted = st.policy != nil && st.policy.mayPredict(w.frame, previousFrame, placement, progress)
+	e.writeLeadingPosition(w)
+	if e.abortOnYield(progress) {
 		return nullFrame, false
 	}
-	// Resize before moving on shrinking axes: a refused shrink must not carry the wider
-	// window to the narrower frame's origin and leave it behind the Dock until completion.
-	sizeUnchanged := progress < 1 && previousFrame != nil && previousFrame.Width == frame.Width && previousFrame.Height == frame.Height
-	now := e.clock()
-	deferred := progress < 0.85 && previousFrame != nil && preparedPosition == nil && st.sizeInterval > 0 &&
-		(!e.sizeWriteDue(now) || (st.needsPositionStep && (frame.X != previousFrame.X || frame.Y != previousFrame.Y)))
-	st.sizeDeferred = st.sizeDeferred || (deferred && !sizeUnchanged)
-	st.needsPositionStep = !sizeUnchanged && !deferred
-	resized := sizeUnchanged || deferred
-	if !resized {
-		resized = e.writeAnimationSize(sizeOf(frame)) == AXSuccess
+	if !e.resizeBeforeMove(w) {
+		return nullFrame, false
 	}
-	if !sizeUnchanged && !deferred {
-		st.lastSizeWrite = now
-		e.invalidateReads()
+	e.measureActualSize(w)
+	if e.abortOnYield(progress) {
+		return nullFrame, false
 	}
-	if progress < 1 && (!resized || st.yieldRequested) {
-		st.needsRecovery = true
+	if !e.moveToResolvedOrigin(w) {
+		return nullFrame, false
+	}
+	if e.abortOnYield(progress) {
+		return nullFrame, false
+	}
+	if !w.resized || w.actualSize == nil {
 		e.resetPolicy()
 		return nullFrame, false
 	}
-	// The size the window reports, when it is usable. Shrinking axes are finished at the
-	// size the app gave the window, not the one requested.
-	var actualSize *Size
-	switch {
-	case deferred || sizeUnchanged:
-		if previousFrame != nil {
-			actualSize = validSize(sizeOf(*previousFrame))
+	e.recordWritePolicy(w)
+	return w.resolved, true
+}
+
+// limitGrowthToRoom trims growth, early in the motion, to the room the window already has
+// at its origin. Growing into that room does not expose a second position write, and the
+// size is deferred so the next step can move first.
+func (e *axWindow) limitGrowthToRoom(w *constrainedFrame) {
+	if !(w.progress < growthPhaseProgress) || w.previous == nil {
+		return
+	}
+	if _, ok := w.placement.positionBeforeGrowing(*w.previous, w.frame); !ok {
+		return
+	}
+	bounds := w.placement.screenFrame
+	if w.frame.Width > w.previous.Width {
+		w.frame.Width = swiftMin(w.frame.Width, swiftMax(w.previous.Width, bounds.EndX()-w.previous.X))
+	}
+	if w.frame.Height > w.previous.Height {
+		w.frame.Height = swiftMin(w.frame.Height, swiftMax(w.previous.Height, bounds.EndY()-w.previous.Y))
+	}
+	e.st.sizeDeferred = true
+}
+
+// writeLeadingPosition moves the origin before the window grows, once the motion is near
+// its end. The origin written is the one the rest of the frame is planned from.
+func (e *axWindow) writeLeadingPosition(w *constrainedFrame) {
+	if w.progress >= growthPhaseProgress && w.previous != nil {
+		if position, ok := w.placement.positionBeforeGrowing(*w.previous, w.frame); ok &&
+			e.writeAnimationPosition(position) == AXSuccess {
+			p := position
+			w.preparedPosition = &p
 		}
-	case predicted:
-		actualSize = validSize(sizeOf(frame))
+	}
+}
+
+// abortOnYield reports whether an intermediate frame must stop because the app asked the
+// motion to yield. The motion then recovers. A final frame never yields.
+func (e *axWindow) abortOnYield(progress float64) bool {
+	if progress < finalProgress && e.st.yieldRequested {
+		e.st.needsRecovery = true
+		return true
+	}
+	return false
+}
+
+// resizeBeforeMove writes the size before the origin moves on the shrinking axes, so a
+// refused shrink does not leave the wider window at the narrower frame's origin. It reports
+// false when the size did not settle, or the motion yielded, and the motion must recover.
+func (e *axWindow) resizeBeforeMove(w *constrainedFrame) bool {
+	st := &e.st
+	w.sizeUnchanged = w.progress < finalProgress && w.previous != nil &&
+		w.previous.Width == w.frame.Width && w.previous.Height == w.frame.Height
+	w.now = e.clock()
+	w.deferred = w.progress < sizeDeferProgress && w.previous != nil && w.preparedPosition == nil && st.sizeInterval > 0 &&
+		(!e.sizeWriteDue(w.now) || (st.needsPositionStep && (w.frame.X != w.previous.X || w.frame.Y != w.previous.Y)))
+	st.sizeDeferred = st.sizeDeferred || (w.deferred && !w.sizeUnchanged)
+	st.needsPositionStep = !w.sizeUnchanged && !w.deferred
+	w.resized = w.sizeUnchanged || w.deferred
+	if !w.resized {
+		w.resized = e.writeAnimationSize(sizeOf(w.frame)) == AXSuccess
+	}
+	if !w.sizeUnchanged && !w.deferred {
+		st.lastSizeWrite = w.now
+		e.invalidateReads()
+	}
+	if w.progress < finalProgress && (!w.resized || st.yieldRequested) {
+		st.needsRecovery = true
+		e.resetPolicy()
+		return false
+	}
+	return true
+}
+
+// measureActualSize chooses the size to finish positioning with. Shrinking axes are
+// finished at the size the app gave the window, not the one requested. Otherwise the
+// window is read back, unless the write policy predicted the size.
+func (e *axWindow) measureActualSize(w *constrainedFrame) {
+	switch {
+	case w.deferred || w.sizeUnchanged:
+		if w.previous != nil {
+			w.actualSize = validSize(sizeOf(*w.previous))
+		}
+	case w.predicted:
+		w.actualSize = validSize(sizeOf(w.frame))
 	default:
 		if size, ok := e.sizeValue(); ok {
-			actualSize = validSize(size)
+			w.actualSize = validSize(size)
 		}
 	}
-	if progress < 1 && st.yieldRequested {
-		st.needsRecovery = true
-		return nullFrame, false
+}
+
+// moveToResolvedOrigin writes the origin the placement resolves for the size the window
+// reports, and records the resolved frame. It reports false when the origin write fails.
+// Motion continues even when the resize failed, so native display settlement does not
+// stall every intermediate position.
+func (e *axWindow) moveToResolvedOrigin(w *constrainedFrame) bool {
+	st := &e.st
+	fitSize := sizeOf(w.frame)
+	if w.actualSize != nil {
+		fitSize = *w.actualSize
 	}
-	// Finish positioning with the size the app reports. Shrinking axes must not move to the
-	// requested origin and then move back after a delayed readback. Motion continues even if
-	// the resize failed, so native display settlement does not stall every intermediate position.
-	fitSize := sizeOf(frame)
-	if actualSize != nil {
-		fitSize = *actualSize
-	}
-	resolved := placement.frame(frame, fitSize, origin, progress)
-	if progress < 1 && previousFrame != nil {
-		previous := geometry.Rect{X: previousFrame.X, Y: previousFrame.Y, Width: previousFrame.Width, Height: previousFrame.Height}
-		if preparedPosition != nil {
-			previous.X, previous.Y = preparedPosition.X, preparedPosition.Y
+	resolved := w.placement.frame(w.frame, fitSize, w.origin, w.progress)
+	if w.progress < finalProgress && w.previous != nil {
+		previous := geometry.Rect{X: w.previous.X, Y: w.previous.Y, Width: w.previous.Width, Height: w.previous.Height}
+		if w.preparedPosition != nil {
+			previous.X, previous.Y = w.preparedPosition.X, w.preparedPosition.Y
 		}
-		resolved = placement.intermediateFrame(resolved, frame, previous, maximumCorrection)
+		resolved = w.placement.intermediateFrame(resolved, w.frame, previous, w.maximumCorrection)
 	}
 	var current *Point
 	switch {
-	case preparedPosition != nil:
-		current = preparedPosition
-	case previousFrame != nil:
-		p := Point{X: previousFrame.X, Y: previousFrame.Y}
+	case w.preparedPosition != nil:
+		current = w.preparedPosition
+	case w.previous != nil:
+		p := Point{X: w.previous.X, Y: w.previous.Y}
 		current = &p
 	}
 	resolvedOrigin := Point{X: resolved.X, Y: resolved.Y}
 	if current == nil || *current != resolvedOrigin {
 		if e.writeAnimationPosition(resolvedOrigin) != AXSuccess {
-			st.needsRecovery = progress < 1
+			st.needsRecovery = w.progress < finalProgress
 			e.resetPolicy()
-			return nullFrame, false
+			return false
 		}
 		if reads := st.reads; reads != nil {
 			reads.position = nil
 			reads.server = nil
 		}
 	}
-	if progress < 1 && st.yieldRequested {
-		st.needsRecovery = true
-		return nullFrame, false
+	w.resolved = resolved
+	return true
+}
+
+// recordWritePolicy tells the write policy what was requested, when the motion has one.
+// The policy keeps a request only when the window landed on it.
+func (e *axWindow) recordWritePolicy(w *constrainedFrame) {
+	st := &e.st
+	if st.policy == nil {
+		return
 	}
-	if !resized || actualSize == nil {
-		e.resetPolicy()
-		return nullFrame, false
+	if w.deferred || near(w.resolved, w.frame, SizeTolerance) {
+		st.policy.requested(w.resolved)
+	} else {
+		st.policy.reset()
 	}
-	if st.policy != nil {
-		if deferred || near(resolved, frame, 1) {
-			st.policy.requested(resolved)
-		} else {
-			st.policy.reset()
-		}
-	}
-	return resolved, true
+}
+
+// observedFrame is the planning state of one observed-frame step: the observed frame, the
+// size it is planned at, and the position chosen for it.
+type observedFrame struct {
+	requested    geometry.Rect
+	observed     geometry.Rect
+	placement    Placement
+	intermediate Placement
+	origin       geometry.Rect
+	previous     geometry.Rect
+	now          float64
+	current      geometry.Rect // the observed origin at the planned size
+	currentSize  Size
+	room         Point
+	hasRoom      bool
+	size         Size // the requested size, trimmed to the room the window has
+	safeSize     Size // the size the position may be planned against
+	grows        bool
+	freshSize    bool
+	resizeDue    bool
+	position     Point
+	probe        bool
 }
 
 // setObservedAnimationFrame ports the private WindowAnimationElement.setObservedAnimationFrame.
@@ -528,6 +641,29 @@ func (e *axWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 // finished: it moves to safe positions first, and sizes only when the readback allows it.
 func (e *axWindow) setObservedAnimationFrame(requested geometry.Rect, observed geometry.Rect, placement Placement,
 	origin geometry.Rect, previous geometry.Rect) (geometry.Rect, bool) {
+	o := e.planObservedFrame(requested, observed, placement, origin, previous)
+	e.planSafePosition(o)
+	e.probeConstrainedEdge(o)
+	if !e.submitObservedPosition(o) {
+		return nullFrame, false
+	}
+	achieved := geometry.Rect{X: o.position.X, Y: o.position.Y, Width: o.currentSize.Width, Height: o.currentSize.Height}
+	if e.st.yieldRequested {
+		return achieved, true
+	}
+	if o.grows && !o.freshSize {
+		e.st.needsFreshGeometry = true
+		return achieved, true
+	}
+	e.resizeObservedFrame(o)
+	return achieved, true
+}
+
+// planObservedFrame sets up one observed-frame step: the time, the size the window is
+// planned at, and the room it has to grow. The motion is marked deferred until a position is
+// written.
+func (e *axWindow) planObservedFrame(requested, observed geometry.Rect, placement Placement,
+	origin, previous geometry.Rect) *observedFrame {
 	st := &e.st
 	now := e.clock()
 	if st.verificationTime != nil {
@@ -543,10 +679,9 @@ func (e *axWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 		size.Width = swiftMin(size.Width, swiftMax(currentSize.Width, placement.screenFrame.EndX()-observed.X))
 		size.Height = swiftMin(size.Height, swiftMax(currentSize.Height, placement.screenFrame.EndY()-observed.Y))
 	}
-	grows := size.Width > currentSize.Width+0.5 || size.Height > currentSize.Height+0.5
+	grows := size.Width > currentSize.Width+resizeTolerance || size.Height > currentSize.Height+resizeTolerance
 	freshSize := now-st.observedAt <= st.resizeResponse.freshnessInterval() || st.resizeResponse.hasRecentAcceptance(now)
 	resizeDue := !st.yieldRequested && (!grows || freshSize) && st.resizeResponse.mayRequest(now) && e.sizeWriteDue(now)
-	intermediate := Placement{screenFrame: placement.screenFrame, constrainToScreen: placement.constrainToScreen, gap: placement.gap}
 	safeSize := Size{
 		Width:  swiftMax(currentSize.Width, size.Width),
 		Height: swiftMax(currentSize.Height, size.Height),
@@ -555,74 +690,119 @@ func (e *axWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 		safeSize.Width = swiftMax(safeSize.Width, pending.Width)
 		safeSize.Height = swiftMax(safeSize.Height, pending.Height)
 	}
-	origin0 := intermediate.frame(requested, safeSize, origin, 0)
-	position := Point{X: origin0.X, Y: origin0.Y}
-	if st.destination != nil {
-		// A responsive resize can accompany this position write. Only hold motion for a
-		// size update that actually has to wait.
-		coupledSize := currentSize
-		if resizeDue && st.sizeInterval <= st.resizeResponse.frameInterval {
-			coupledSize = size
-		}
-		coordinated := placement.coordinatedPosition(position, coupledSize, previous, origin, *st.destination)
-		// At a screen edge, movement may be necessary before growth can fit.
-		if !hasRoom || room.X == observed.X || size.Width > current.Width {
-			position.X = coordinated.X
-		}
-		if !hasRoom || room.Y == observed.Y || size.Height > current.Height {
-			position.Y = coordinated.Y
-		}
-		moved := intermediate.frame(geometry.Rect{X: position.X, Y: position.Y, Width: safeSize.Width, Height: safeSize.Height}, safeSize, origin, 0)
-		position = Point{X: moved.X, Y: moved.Y}
+	return &observedFrame{
+		requested:    requested,
+		observed:     observed,
+		placement:    placement,
+		intermediate: Placement{screenFrame: placement.screenFrame, constrainToScreen: placement.constrainToScreen, gap: placement.gap},
+		origin:       origin,
+		previous:     previous,
+		now:          now,
+		current:      current,
+		currentSize:  currentSize,
+		room:         room,
+		hasRoom:      hasRoom,
+		size:         size,
+		safeSize:     safeSize,
+		grows:        grows,
+		freshSize:    freshSize,
+		resizeDue:    resizeDue,
 	}
-	probe := false
-	if dest := st.destination; dest != nil && placement.constrainToScreen &&
-		math.Abs(requested.X-dest.X) <= 2 && math.Abs(requested.Y-dest.Y) <= 2 &&
-		requested.Width == dest.Width && requested.Height == dest.Height {
-		bounds := inset(placement.screenFrame, placement.gap, placement.gap)
-		if observed.Width > dest.Width+1 && observed.EndX() > bounds.EndX()+1 {
-			position.X = dest.X - 1
-			probe = !st.edgeProbeSent
-		} else if observed.Height > dest.Height+1 && observed.EndY() > bounds.EndY()+1 {
-			position.Y = dest.Y - 1
-			probe = !st.edgeProbeSent
-		}
+}
+
+// planSafePosition chooses the origin that is safe to write before any resize: the origin
+// planned for the safe size, moved along with the destination it is coupled to.
+func (e *axWindow) planSafePosition(o *observedFrame) {
+	st := &e.st
+	origin0 := o.intermediate.frame(o.requested, o.safeSize, o.origin, 0)
+	o.position = Point{X: origin0.X, Y: origin0.Y}
+	if st.destination == nil {
+		return
 	}
-	// Submit safe motion before a potentially slow resize. Coupled axes advance only as far
-	// as the accepted size allows the opposite edge.
-	if position != (Point{X: observed.X, Y: observed.Y}) {
-		if e.writeAnimationPosition(position) != AXSuccess {
+	// A responsive resize can accompany this position write. Only hold motion for a
+	// size update that actually has to wait.
+	coupledSize := o.currentSize
+	if o.resizeDue && st.sizeInterval <= st.resizeResponse.frameInterval {
+		coupledSize = o.size
+	}
+	coordinated := o.placement.coordinatedPosition(o.position, coupledSize, o.previous, o.origin, *st.destination)
+	// At a screen edge, movement may be necessary before growth can fit.
+	if !o.hasRoom || o.room.X == o.observed.X || o.size.Width > o.current.Width {
+		o.position.X = coordinated.X
+	}
+	if !o.hasRoom || o.room.Y == o.observed.Y || o.size.Height > o.current.Height {
+		o.position.Y = coordinated.Y
+	}
+	moved := o.intermediate.frame(geometry.Rect{X: o.position.X, Y: o.position.Y, Width: o.safeSize.Width, Height: o.safeSize.Height}, o.safeSize, o.origin, 0)
+	o.position = Point{X: moved.X, Y: moved.Y}
+}
+
+// probeConstrainedEdge moves a window that is pressed against a constrained edge one point
+// inside that edge, to learn where the edge is. Only the first such probe of a motion is
+// flagged as a probe.
+func (e *axWindow) probeConstrainedEdge(o *observedFrame) {
+	st := &e.st
+	dest := st.destination
+	if dest == nil || !o.placement.constrainToScreen || !matchesDestination(o.requested, *dest) {
+		return
+	}
+	bounds := inset(o.placement.screenFrame, o.placement.gap, o.placement.gap)
+	switch {
+	case o.observed.Width > dest.Width+SizeTolerance && o.observed.EndX() > bounds.EndX()+SizeTolerance:
+		o.position.X = dest.X - ProbeNudge
+		o.probe = !st.edgeProbeSent
+	case o.observed.Height > dest.Height+SizeTolerance && o.observed.EndY() > bounds.EndY()+SizeTolerance:
+		o.position.Y = dest.Y - ProbeNudge
+		o.probe = !st.edgeProbeSent
+	}
+}
+
+// matchesDestination reports whether a requested frame is the destination for the edge
+// probe: its origin is within destinationMatchTolerance and its size is exactly the same.
+func matchesDestination(requested, dest geometry.Rect) bool {
+	return math.Abs(requested.X-dest.X) <= destinationMatchTolerance &&
+		math.Abs(requested.Y-dest.Y) <= destinationMatchTolerance &&
+		requested.Width == dest.Width && requested.Height == dest.Height
+}
+
+// submitObservedPosition writes the planned origin and records it as expected. It reports
+// false when the write fails, and the motion must recover. Safe motion goes out before a
+// potentially slow resize.
+func (e *axWindow) submitObservedPosition(o *observedFrame) bool {
+	st := &e.st
+	if o.position != (Point{X: o.observed.X, Y: o.observed.Y}) {
+		if e.writeAnimationPosition(o.position) != AXSuccess {
 			st.needsRecovery = true
-			return nullFrame, false
+			return false
 		}
-		expected := position
+		expected := o.position
 		st.expectedOrigin = &expected
 	}
 	st.motionApplied = true
-	if probe {
+	if o.probe {
 		st.needsFreshGeometry = true
 	}
-	achieved := geometry.Rect{X: position.X, Y: position.Y, Width: currentSize.Width, Height: currentSize.Height}
-	if st.yieldRequested {
-		return achieved, true
+	return true
+}
+
+// resizeObservedFrame sends the size write when the readback allows one. A probe always
+// may resize. The size request is recorded with the resize response.
+func (e *axWindow) resizeObservedFrame(o *observedFrame) {
+	st := &e.st
+	needsSize := math.Abs(o.size.Width-o.currentSize.Width) > resizeTolerance ||
+		math.Abs(o.size.Height-o.currentSize.Height) > resizeTolerance
+	if !needsSize || !(o.probe || st.resizeResponse.mayRequest(o.now)) || !e.sizeWriteDue(o.now) {
+		return
 	}
-	if grows && !freshSize {
-		st.needsFreshGeometry = true
-		return achieved, true
+	result := e.writeAnimationSize(o.size)
+	if o.probe {
+		st.edgeProbeSent = true
 	}
-	needsSize := math.Abs(size.Width-currentSize.Width) > 0.5 || math.Abs(size.Height-currentSize.Height) > 0.5
-	if needsSize && (probe || st.resizeResponse.mayRequest(now)) && e.sizeWriteDue(now) {
-		result := e.writeAnimationSize(size)
-		if probe {
-			st.edgeProbeSent = true
-		}
-		st.resizeResponse.requested(size, currentSize, now)
-		st.lastSizeWrite = now
-		if result != AXSuccess {
-			st.needsRecovery = true
-		}
+	st.resizeResponse.requested(o.size, o.currentSize, o.now)
+	st.lastSizeWrite = o.now
+	if result != AXSuccess {
+		st.needsRecovery = true
 	}
-	return achieved, true
 }
 
 // resetPolicy resets the write policy, when the motion has one.
