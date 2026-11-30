@@ -8,7 +8,7 @@ import (
 
 // serverFrame ports the private DirectWindowAnimator.serverFrame. It reuses a reading
 // from the current advance, and returns nil when the window has no WindowServer entry.
-func (c *Direct) serverFrame(element Element) *geometry.Rect {
+func (c *direct) serverFrame(element element) *geometry.Rect {
 	st := element.state()
 	if st.reads != nil && st.reads.server != nil {
 		return st.reads.server
@@ -27,14 +27,14 @@ func (c *Direct) serverFrame(element Element) *geometry.Rect {
 }
 
 // serverFrameNear reports whether the WindowServer frame is near target.
-func (c *Direct) serverFrameNear(element Element, target geometry.Rect, tolerance float64) bool {
+func (c *direct) serverFrameNear(element element, target geometry.Rect, tolerance float64) bool {
 	server := c.serverFrame(element)
-	return server != nil && Near(*server, target, tolerance)
+	return server != nil && near(*server, target, tolerance)
 }
 
 // acknowledgeResize ports DirectWindowAnimator.acknowledgeResize. The resize stays
 // pending until WindowServer confirms it, even after AX accepts the write.
-func (c *Direct) acknowledgeResize(element Element, at float64) {
+func (c *direct) acknowledgeResize(element element, at float64) {
 	size, ok := element.size()
 	if !ok {
 		return
@@ -50,7 +50,7 @@ func (c *Direct) acknowledgeResize(element Element, at float64) {
 // WindowServer frame when one is due and acknowledges a notified resize. It returns the
 // resize whose acknowledgement the end of the advance should retry, when the frame had
 // no budget for it yet.
-func (c *Direct) refreshMotionReadback(window Element, at float64) (deferredResize *Size) {
+func (c *direct) refreshMotionReadback(window element, at float64) (deferredResize *Size) {
 	st := window.state()
 	now := at
 	if st.verificationTime != nil {
@@ -59,7 +59,7 @@ func (c *Direct) refreshMotionReadback(window Element, at float64) (deferredResi
 	if _, ok := st.resizeResponse.pendingSize(); !ok {
 		st.resizeNotified = false
 	}
-	if ReadbackDue(st, now) {
+	if readbackDue(st, now) {
 		c.sampleServerFrame(window, now)
 	} else if st.expectedOrigin != nil {
 		// Successful position writes are usable between bounded samples. An
@@ -82,8 +82,8 @@ func (c *Direct) refreshMotionReadback(window Element, at float64) (deferredResi
 	return nil
 }
 
-// ReadbackDue reports whether a running motion needs a new WindowServer sample.
-func ReadbackDue(st *WindowState, now float64) bool {
+// readbackDue reports whether a running motion needs a new WindowServer sample.
+func readbackDue(st *windowState, now float64) bool {
 	if st.yieldRequested {
 		return false
 	}
@@ -91,7 +91,7 @@ func ReadbackDue(st *WindowState, now float64) bool {
 	age := now - st.observedAt
 	needsGrowth := false
 	if st.observedFrame != nil {
-		size := response.planningSize(SizeOf(*st.observedFrame), now)
+		size := response.planningSize(sizeOf(*st.observedFrame), now)
 		if st.destination != nil {
 			needsGrowth = st.destination.Width > size.Width+0.5 || st.destination.Height > size.Height+0.5
 		}
@@ -105,7 +105,7 @@ func ReadbackDue(st *WindowState, now float64) bool {
 
 // sampleServerFrame records a WindowServer sample as the observed frame, or forgets the
 // observed frame when there is no usable one.
-func (c *Direct) sampleServerFrame(window Element, now float64) {
+func (c *direct) sampleServerFrame(window element, now float64) {
 	st := window.state()
 	actual := c.serverFrame(window)
 	if actual == nil || !Valid(*actual) {
@@ -116,7 +116,7 @@ func (c *Direct) sampleServerFrame(window Element, now float64) {
 	st.observedFrame = &frame
 	st.observedAt = now
 	st.expectedOrigin = nil
-	progressed := st.resizeResponse.observe(SizeOf(frame), now)
+	progressed := st.resizeResponse.observe(sizeOf(frame), now)
 	st.needsRecovery = false
 	st.needsFreshGeometry = false
 	// An unchanged readback must not consume a resize notification.
@@ -128,7 +128,7 @@ func (c *Direct) sampleServerFrame(window Element, now float64) {
 // verifyWrites is the readback of advance outside a motion: it lets the write policy
 // check the AX frame when it asks to. It reports false when the window asked to yield
 // during the read, which ends the advance.
-func (c *Direct) verifyWrites(window Element, at float64) bool {
+func (c *direct) verifyWrites(window element, at float64) bool {
 	st := window.state()
 	policy := *st.policy
 	st.observedFrame = nil

@@ -6,17 +6,17 @@ package winanim
 // advance ports DirectWindowAnimator.advance(at:presentationTime:). It reads the window,
 // then moves the active motion one step, or waits for the released snap. The owner calls
 // it; it is not reentrant, and a nested call returns at once.
-func (c *Direct) advance(at float64, presentationTime *float64) {
+func (c *direct) advance(at float64, presentationTime *float64) {
 	if c.advancing {
 		return
 	}
 	c.advancing = true
 	observed := c.activity.window
-	var st *WindowState
+	var st *windowState
 	var deferredResize *Size
 	if observed != nil {
 		st = observed.state()
-		st.reads = &ReadCache{}
+		st.reads = &readCache{}
 		st.intermediateStep = c.activity.animation != nil || c.activity.keyboard != nil
 	}
 	defer func() {

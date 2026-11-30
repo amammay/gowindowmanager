@@ -10,7 +10,7 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
-func TestWinAnimAxisRestAtRestIsSmoothstepWithHandComputedVelocity(t *testing.T) {
+func TestAxisRestAtRestIsSmoothstepWithHandComputedVelocity(t *testing.T) {
 	a := newAxis(0, 100, 0, 0.18, 2)
 	{
 		p, v := a.sample(0)
@@ -30,7 +30,7 @@ func TestWinAnimAxisRestAtRestIsSmoothstepWithHandComputedVelocity(t *testing.T)
 	}
 }
 
-func TestWinAnimAxisBrakesAgainstOpposingVelocity(t *testing.T) {
+func TestAxisBrakesAgainstOpposingVelocity(t *testing.T) {
 	a := newAxis(0, 100, -30, 0.18, 2)
 	require.Falsef(t, a.brakingDuration != 0.03 || a.initialVelocity != -30, "braking = %v, initial velocity = %v", a.brakingDuration, a.initialVelocity)
 	{
@@ -52,7 +52,7 @@ func TestWinAnimAxisBrakesAgainstOpposingVelocity(t *testing.T) {
 	}
 }
 
-func TestWinAnimAxisLimitsSpeedOnAShortDistance(t *testing.T) {
+func TestAxisLimitsSpeedOnAShortDistance(t *testing.T) {
 	// A 1 point move cannot absorb 100 points per second; its speed is capped at 3 * delta / duration.
 	a := newAxis(0, 1, 100, 0.18, 2)
 	{
@@ -70,7 +70,7 @@ func TestWinAnimAxisLimitsSpeedOnAShortDistance(t *testing.T) {
 	}
 }
 
-func TestWinAnimKeyboardMotionSamplesEveryFrameComponent(t *testing.T) {
+func TestKeyboardMotionSamplesEveryFrameComponent(t *testing.T) {
 	from := geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}
 	to := geometry.Rect{X: 100, Y: 0, Width: 200, Height: 100}
 	m := newKeyboardMotion(from, to, [4]float64{}, 1, [4]float64{2, 2, 2, 2})
@@ -88,8 +88,8 @@ func TestWinAnimKeyboardMotionSamplesEveryFrameComponent(t *testing.T) {
 	}
 }
 
-func TestWinAnimResizePauseHoldsARefusedShrink(t *testing.T) {
-	var p ResizePause
+func TestResizePauseHoldsARefusedShrink(t *testing.T) {
+	var p resizePause
 	actual := geometry.Rect{X: 0, Y: 0, Width: 700, Height: 400}
 	server := actual
 	dest := geometry.Rect{X: 0, Y: 0, Width: 500, Height: 400}
@@ -98,8 +98,8 @@ func TestWinAnimResizePauseHoldsARefusedShrink(t *testing.T) {
 	const t0 = 10.0
 	endingAt := t0 + 0.2
 	observe := func(requestedWidth, now float64) {
-		p.observe(Size{requestedWidth, 400}, actual, &server, dest, placement, origin,
-			Point{}, now, endingAt)
+		p.observe(resizePauseObservation{requested: Size{requestedWidth, 400}, actual: actual, server: &server, velocity: Point{}},
+			resizePauseTarget{destination: dest, placement: placement, origin: origin, endingAt: endingAt}, now)
 	}
 	observe(500, t0) // first refusal: recorded, not yet blocked
 	require.Nilf(t, p.motion, "first refusal must not hold")
@@ -118,21 +118,21 @@ func TestWinAnimResizePauseHoldsARefusedShrink(t *testing.T) {
 	assert.Falsef(t, frame.Width != 700 || velocity[2] == nil || *velocity[2] != 0, "sample at end: width %v, velocity %v", frame.Width, velocity)
 }
 
-func TestWinAnimResizePauseWithoutTimeLeftHoldsNothing(t *testing.T) {
-	var p ResizePause
+func TestResizePauseWithoutTimeLeftHoldsNothing(t *testing.T) {
+	var p resizePause
 	actual := geometry.Rect{X: 0, Y: 0, Width: 700, Height: 400}
 	server := actual
 	dest := geometry.Rect{X: 0, Y: 0, Width: 500, Height: 400}
 	placement := Placement{screenFrame: geometry.Rect{X: 0, Y: 0, Width: 1440, Height: 900}}
 	const t0 = 10.0
 	for i, now := range []float64{t0, t0 + 0.01, t0 + 0.04} {
-		p.observe(Size{500 - float64(i)*50, 400}, actual, &server, dest, placement, actual,
-			Point{}, now, t0) // endingAt is not after now
+		p.observe(resizePauseObservation{requested: Size{500 - float64(i)*50, 400}, actual: actual, server: &server, velocity: Point{}},
+			resizePauseTarget{destination: dest, placement: placement, origin: actual, endingAt: t0}, now) // endingAt is not after now
 	}
 	assert.Nilf(t, p.motion, "a finished motion must not start a hold")
 }
 
-func TestWinAnimResizeResponseAcknowledgesAndPlans(t *testing.T) {
+func TestResizeResponseAcknowledgesAndPlans(t *testing.T) {
 	r := newResizeResponse()
 	prev := Size{800, 600}
 	want := Size{600, 400}
@@ -151,7 +151,7 @@ func TestWinAnimResizeResponseAcknowledgesAndPlans(t *testing.T) {
 	}
 }
 
-func TestWinAnimResizeResponseRejectsStaleAndInvalidAcknowledgements(t *testing.T) {
+func TestResizeResponseRejectsStaleAndInvalidAcknowledgements(t *testing.T) {
 	r := newResizeResponse()
 	prev := Size{800, 600}
 	r.requested(Size{600, 400}, prev, 0)
@@ -160,7 +160,7 @@ func TestWinAnimResizeResponseRejectsStaleAndInvalidAcknowledgements(t *testing.
 	assert.Falsef(t, r.acknowledge(Size{600, 400}, -1), "an acknowledgment before the request was sent is rejected")
 }
 
-func TestWinAnimResizeResponseIntermediateSizeIsProgressNotDelivery(t *testing.T) {
+func TestResizeResponseIntermediateSizeIsProgressNotDelivery(t *testing.T) {
 	r := newResizeResponse()
 	prev := Size{800, 600}
 	r.requested(Size{600, 400}, prev, 0)

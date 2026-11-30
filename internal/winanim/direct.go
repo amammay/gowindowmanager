@@ -18,7 +18,7 @@ import (
 // _pending_settlement.go.
 //
 // Injected rather than ported here:
-//   - the window element (Element): AX reads and writes, and the constrained
+//   - the window element (element): AX reads and writes, and the constrained
 //     write, which upstream keeps on WindowAnimationElement, so the element's native
 //     implementation is the runtime's job;
 //   - the WindowServer frame reader, the clock, the Mission Control check, the display
@@ -32,11 +32,11 @@ import (
 // as upstream compares window identity. Times are seconds on the injected clock. A
 // non-finite Rect stands in for CGRect.null, as in the rest of the window animation port.
 
-// DirectOptions holds the constructor arguments of upstream DirectWindowAnimator.
+// directOptions holds the constructor arguments of upstream DirectWindowAnimator.
 // Nil function fields take upstream's defaults where the default needs no native code,
 // and otherwise the value that does nothing: an enabled core, no Mission Control, no
 // display transition and no native resize application.
-type DirectOptions struct {
+type directOptions struct {
 	// Enabled reports whether animation is on. Nil means on.
 	Enabled func() bool
 	// Clock is the animation clock. Required.
@@ -51,7 +51,7 @@ type DirectOptions struct {
 	// MissionControlActive reports whether Mission Control is showing. Nil means no.
 	MissionControlActive func() bool
 	// ReadServerFrame reads the WindowServer frame, false when the window has no entry.
-	ReadServerFrame func(element Element) (geometry.Rect, bool)
+	ReadServerFrame func(element element) (geometry.Rect, bool)
 	// CrossesDisplays reports whether a released snap's origin and destination lie on
 	// different displays. Nil means no.
 	CrossesDisplays func(from, to geometry.Rect) bool
@@ -62,10 +62,10 @@ type DirectOptions struct {
 	Driver Driver
 }
 
-// Direct ports DirectWindowAnimator. Use newDirect. It is not safe for
+// direct ports DirectWindowAnimator. Use newDirect. It is not safe for
 // concurrent use: the owner calls it from one worker.
-type Direct struct {
-	activity             Activity
+type direct struct {
+	activity             activity
 	lastDrivenAt         *float64
 	drivingInterval      float64
 	advancing            bool
@@ -78,7 +78,7 @@ type Direct struct {
 	smoothResize          bool
 	automaticallyAdvances bool
 	missionControlActive  func() bool
-	readServerFrame       func(element Element) (geometry.Rect, bool)
+	readServerFrame       func(element element) (geometry.Rect, bool)
 	crossesDisplays       func(from, to geometry.Rect) bool
 	isNativeResizeApp     func(bundle string, known bool) bool
 	driver                Driver
@@ -86,11 +86,11 @@ type Direct struct {
 
 // newDirect ports DirectWindowAnimator.init. It panics when the clock is nil,
 // because the core cannot run without one.
-func newDirect(opts DirectOptions) *Direct {
+func newDirect(opts directOptions) *direct {
 	if opts.Clock == nil {
 		panic("newDirect: a clock is required")
 	}
-	c := &Direct{
+	c := &direct{
 		drivingInterval:       1.0 / 60,
 		enabled:               opts.Enabled,
 		clock:                 opts.Clock,
@@ -111,9 +111,9 @@ func newDirect(opts DirectOptions) *Direct {
 	return c
 }
 
-// PlacementEqual reports whether two placements are equal, as the synthesized
+// placementEqual reports whether two placements are equal, as the synthesized
 // Equatable of upstream WindowAnimationPlacement does.
-func PlacementEqual(a, b Placement) bool {
+func placementEqual(a, b Placement) bool {
 	if a.screenFrame != b.screenFrame || a.constrainToScreen != b.constrainToScreen || a.gap != b.gap {
 		return false
 	}
@@ -124,17 +124,17 @@ func PlacementEqual(a, b Placement) bool {
 }
 
 // isWindow reports whether element is the window the core is driving. Upstream's window == element.
-func (c *Direct) isWindow(element Element) bool {
+func (c *direct) isWindow(element element) bool {
 	return c.activity.window != nil && c.activity.window == element
 }
 
 // environmentIsSafe ports the environment check of upstream: no Mission Control.
-func (c *Direct) environmentIsSafe() bool {
+func (c *direct) environmentIsSafe() bool {
 	return c.missionControlActive == nil || !c.missionControlActive()
 }
 
 // isNativeResize reports whether the element's application applies its own resize.
-func (c *Direct) isNativeResize(element Element) bool {
+func (c *direct) isNativeResize(element element) bool {
 	if c.isNativeResizeApp == nil {
 		return false
 	}
@@ -143,7 +143,7 @@ func (c *Direct) isNativeResize(element Element) bool {
 }
 
 // minimumHint returns the element's minimum size hint, nil when none.
-func (c *Direct) minimumHint(element Element) *Size {
+func (c *direct) minimumHint(element element) *Size {
 	size, ok := element.minimumSize()
 	if !ok {
 		return nil
@@ -152,7 +152,7 @@ func (c *Direct) minimumHint(element Element) *Size {
 }
 
 // destination ports DirectWindowAnimator.destination(for:).
-func (c *Direct) destination(element Element) (geometry.Rect, bool) {
+func (c *direct) destination(element element) (geometry.Rect, bool) {
 	if !c.isWindow(element) {
 		return geometry.Rect{}, false
 	}
@@ -160,7 +160,7 @@ func (c *Direct) destination(element Element) (geometry.Rect, bool) {
 }
 
 // cancelFor ports DirectWindowAnimator.cancel(for:).
-func (c *Direct) cancelFor(element Element) {
+func (c *direct) cancelFor(element element) {
 	if c.isWindow(element) {
 		c.cancel()
 	}
@@ -168,7 +168,7 @@ func (c *Direct) cancelFor(element Element) {
 
 // cancel ports DirectWindowAnimator.cancel(). It runs the cleanup of the active motion
 // and never calls its completion.
-func (c *Direct) cancel() {
+func (c *direct) cancel() {
 	c.cancelKeyboard()
 	if c.activity.pendingRelease != nil {
 		c.clearPendingRelease()
@@ -183,7 +183,7 @@ func (c *Direct) cancel() {
 
 // cancelIfTargetDiffers ports DirectWindowAnimator.cancelIfTargetDiffers(from:). A nil
 // pid, or a window whose pid is unknown, never cancels.
-func (c *Direct) cancelIfTargetDiffers(pid *int32) {
+func (c *direct) cancelIfTargetDiffers(pid *int32) {
 	if pid == nil || c.activity.window == nil {
 		return
 	}
@@ -194,11 +194,11 @@ func (c *Direct) cancelIfTargetDiffers(pid *int32) {
 
 // finish ports DirectWindowAnimator.finish(). It jumps the active motion to its
 // destination, or completes the pending settlement without a frame.
-func (c *Direct) finish() {
+func (c *direct) finish() {
 	if c.activity.keyboard != nil {
 		c.finishKeyboard()
 		if c.activity.pendingSettlement != nil {
-			c.completeSettlement(NullFrame)
+			c.completeSettlement(nullFrame)
 		}
 		return
 	}
@@ -206,19 +206,19 @@ func (c *Direct) finish() {
 		c.clearPendingRelease()
 		pending.fallback()
 	} else if c.activity.pendingSettlement != nil {
-		c.completeSettlement(NullFrame)
+		c.completeSettlement(nullFrame)
 	} else if c.activity.animation != nil {
 		c.activity.animation.finish()
 		// An explicit finish must not leave a newly created settlement attached to the next window's animation.
 		if c.activity.pendingSettlement != nil {
-			c.completeSettlement(NullFrame)
+			c.completeSettlement(nullFrame)
 		}
 	}
 }
 
 // mouseDown ports DirectWindowAnimator.mouseDown(). A new grab cancels a motion that
 // has not written yet, and finishes a running frame animation.
-func (c *Direct) mouseDown() {
+func (c *direct) mouseDown() {
 	if c.activity.keyboard != nil || c.activity.pendingRelease != nil || c.activity.pendingSettlement != nil {
 		c.cancel()
 	} else {

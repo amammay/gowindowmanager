@@ -69,29 +69,29 @@ func swiftMax(x, y float64) float64 {
 	return x
 }
 
-func Finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
-// FiniteRect reports whether all four components are finite. Go Rect has no
+// finiteRect reports whether all four components are finite. Go Rect has no
 // null or infinite state, so a non-finite component stands in for CGRect.null.
-func FiniteRect(r geometry.Rect) bool {
-	return Finite(r.X) && Finite(r.Y) && Finite(r.Width) && Finite(r.Height)
+func finiteRect(r geometry.Rect) bool {
+	return finite(r.X) && finite(r.Y) && finite(r.Width) && finite(r.Height)
 }
 
 // Valid ports WindowAnimationGeometry.valid.
 func Valid(r geometry.Rect) bool {
-	return FiniteRect(r) && r.Width > 0 && r.Height > 0
+	return finiteRect(r) && r.Width > 0 && r.Height > 0
 }
 
-// Near ports WindowAnimationGeometry.near.
-func Near(a, b geometry.Rect, tolerance float64) bool {
+// near ports WindowAnimationGeometry.near.
+func near(a, b geometry.Rect, tolerance float64) bool {
 	return Valid(a) && Valid(b) &&
 		math.Abs(a.X-b.X) <= tolerance && math.Abs(a.Y-b.Y) <= tolerance &&
 		math.Abs(a.Width-b.Width) <= tolerance && math.Abs(a.Height-b.Height) <= tolerance
 }
 
-// ContainsRect ports CGRectContainsRect for a non-empty inner rectangle. An
+// containsRect ports CGRectContainsRect for a non-empty inner rectangle. An
 // empty inner rectangle is never contained.
-func ContainsRect(outer, inner geometry.Rect) bool {
+func containsRect(outer, inner geometry.Rect) bool {
 	if inner.Width <= 0 || inner.Height <= 0 {
 		return false
 	}
@@ -99,10 +99,10 @@ func ContainsRect(outer, inner geometry.Rect) bool {
 		inner.Y >= outer.Y && inner.EndY() <= outer.EndY()
 }
 
-// Intersection ports CGRectIntersection. The boolean is false when the
+// intersection ports CGRectIntersection. The boolean is false when the
 // rectangles do not overlap with positive area, which is CGRect.null upstream;
 // rectangles that only touch along an edge do not overlap.
-func Intersection(a, b geometry.Rect) (geometry.Rect, bool) {
+func intersection(a, b geometry.Rect) (geometry.Rect, bool) {
 	x0 := math.Max(a.X, b.X)
 	y0 := math.Max(a.Y, b.Y)
 	x1 := math.Min(a.EndX(), b.EndX())
@@ -113,13 +113,13 @@ func Intersection(a, b geometry.Rect) (geometry.Rect, bool) {
 	return geometry.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}, true
 }
 
-// Union ports CGRectUnion. A non-finite rectangle, standing in for null, is
+// union ports CGRectUnion. A non-finite rectangle, standing in for null, is
 // ignored.
-func Union(a, b geometry.Rect) geometry.Rect {
-	if !FiniteRect(a) {
+func union(a, b geometry.Rect) geometry.Rect {
+	if !finiteRect(a) {
 		return b
 	}
-	if !FiniteRect(b) {
+	if !finiteRect(b) {
 		return a
 	}
 	x0 := math.Min(a.X, b.X)
@@ -129,15 +129,15 @@ func Union(a, b geometry.Rect) geometry.Rect {
 	return geometry.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}
 }
 
-// Inset ports CGRect.InsetBy(dx:dy:).
-func Inset(r geometry.Rect, dx, dy float64) geometry.Rect {
+// inset ports CGRect.InsetBy(dx:dy:).
+func inset(r geometry.Rect, dx, dy float64) geometry.Rect {
 	return geometry.Rect{X: r.X + dx, Y: r.Y + dy, Width: r.Width - 2*dx, Height: r.Height - 2*dy}
 }
 
-// AlignedInZone ports ClampedWindowAligner.aligned(window:inZone:sharedEdges:).
+// alignedInZone ports ClampedWindowAligner.aligned(window:inZone:sharedEdges:).
 // A shared edge pins the window to that side of the zone, a shared pair centers it,
 // and an axis within alignmentTolerance of the zone size is left alone.
-func AlignedInZone(window, zone geometry.Rect, sharedEdges Edges) geometry.Rect {
+func alignedInZone(window, zone geometry.Rect, sharedEdges Edges) geometry.Rect {
 	result := window
 	if math.Abs(window.Width-zone.Width) > AlignmentTolerance {
 		if sharedEdges.Left && !sharedEdges.Right {
@@ -160,11 +160,11 @@ func AlignedInZone(window, zone geometry.Rect, sharedEdges Edges) geometry.Rect 
 	return result
 }
 
-// ConstrainFrame ports WindowFrameBounds.constrained. The gap is applied on
+// constrainFrame ports WindowFrameBounds.constrained. The gap is applied on
 // the right and on the top side only, as upstream does. A non-finite frame or screen
 // is returned unchanged, as upstream returns a null or infinite frame unchanged.
-func ConstrainFrame(frame, screen geometry.Rect, gap float64) geometry.Rect {
-	if !FiniteRect(frame) || !FiniteRect(screen) {
+func constrainFrame(frame, screen geometry.Rect, gap float64) geometry.Rect {
+	if !finiteRect(frame) || !finiteRect(screen) {
 		return frame
 	}
 	result := frame
@@ -182,8 +182,8 @@ func ConstrainFrame(frame, screen geometry.Rect, gap float64) geometry.Rect {
 	return result
 }
 
-// OptionalEqual compares two optional CGFloat values as Swift's == does.
-func OptionalEqual(a, b *float64) bool {
+// optionalEqual compares two optional CGFloat values as Swift's == does.
+func optionalEqual(a, b *float64) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -228,12 +228,12 @@ func (p Placement) positionBeforeGrowing(previous, requested geometry.Rect) (Poi
 func (p Placement) frame(requested geometry.Rect, actualSize Size, origin geometry.Rect, progress float64) geometry.Rect {
 	frame := geometry.Rect{X: requested.X, Y: requested.Y, Width: actualSize.Width, Height: actualSize.Height}
 	if p.sharedEdges != nil {
-		frame = AlignedInZone(frame, requested, *p.sharedEdges)
+		frame = alignedInZone(frame, requested, *p.sharedEdges)
 	}
 	if !p.constrainToScreen {
 		return frame
 	}
-	initialBounds := Union(p.screenFrame, origin)
+	initialBounds := union(p.screenFrame, origin)
 	t := swiftMin(1, swiftMax(0, progress))
 	bounds := geometry.Rect{
 		X:      initialBounds.X + (p.screenFrame.X-initialBounds.X)*t,
@@ -241,7 +241,7 @@ func (p Placement) frame(requested geometry.Rect, actualSize Size, origin geomet
 		Width:  initialBounds.Width + (p.screenFrame.Width-initialBounds.Width)*t,
 		Height: initialBounds.Height + (p.screenFrame.Height-initialBounds.Height)*t,
 	}
-	return ConstrainFrame(frame, bounds, p.gap)
+	return constrainFrame(frame, bounds, p.gap)
 }
 
 // intermediateFrame ports WindowAnimationPlacement.intermediateFrame. A transient
@@ -256,8 +256,8 @@ func (p Placement) intermediateFrame(resolved, requested, previous geometry.Rect
 	return result
 }
 
-// Coordinate is the per-axis step of coordinatedPosition.
-func Coordinate(value, size, previous, previousSize, start, startSize, end, endSize float64) float64 {
+// coordinate is the per-axis step of coordinatedPosition.
+func coordinate(value, size, previous, previousSize, start, startSize, end, endSize float64) float64 {
 	// When the two edges move apart (or together), advancing position without the
 	// corresponding resize makes the opposite edge reverse.
 	if end < start && end+endSize >= start+startSize-0.5 && size >= previousSize {
@@ -272,21 +272,21 @@ func Coordinate(value, size, previous, previousSize, start, startSize, end, endS
 // coordinatedPosition ports WindowAnimationPlacement.coordinatedPosition.
 func (p Placement) coordinatedPosition(position Point, size Size, previous, origin, destination geometry.Rect) Point {
 	return Point{
-		X: Coordinate(position.X, size.Width, previous.X, previous.Width,
+		X: coordinate(position.X, size.Width, previous.X, previous.Width,
 			origin.X, origin.Width, destination.X, destination.Width),
-		Y: Coordinate(position.Y, size.Height, previous.Y, previous.Height,
+		Y: coordinate(position.Y, size.Height, previous.Y, previous.Height,
 			origin.Y, origin.Height, destination.Y, destination.Height),
 	}
 }
 
-// AnimationSize ports WindowAnimationSize.animationSize. A reported minimum
+// animationSize ports WindowAnimationSize.animationSize. A reported minimum
 // hint, no larger than the origin, keeps a shrinking axis from being requested below it.
-func AnimationSize(requested, origin Size, hint *Size) Size {
+func animationSize(requested, origin Size, hint *Size) Size {
 	if hint == nil {
 		return requested
 	}
 	axis := func(requested, origin, hint float64) float64 {
-		if !Finite(hint) || !(hint > 0) || !(hint <= origin+2) || !(requested < origin) {
+		if !finite(hint) || !(hint > 0) || !(hint <= origin+2) || !(requested < origin) {
 			return requested
 		}
 		return swiftMax(requested, swiftMin(origin, hint))
@@ -297,26 +297,26 @@ func AnimationSize(requested, origin Size, hint *Size) Size {
 	}
 }
 
-// SizeObservation is one oversized shrink response, recorded for one animation.
-type SizeObservation struct {
+// sizeObservation is one oversized shrink response, recorded for one animation.
+type sizeObservation struct {
 	requested, actual Size
 	time              float64
 }
 
-// SizeFeedback ports WindowAnimationSizeFeedback. Evidence is scoped to one
+// sizeFeedback ports WindowAnimationSizeFeedback. Evidence is scoped to one
 // animation: after three consistent oversized responses, an axis that stays fixed
 // (or a fixed aspect ratio) is used to plan the next size. The state is never a
 // learned minimum.
-type SizeFeedback struct {
-	observations []SizeObservation
+type sizeFeedback struct {
+	observations []sizeObservation
 	fixedWidth   *float64
 	fixedHeight  *float64
 	aspectRatio  *float64
 }
 
 // observe ports WindowAnimationSizeFeedback.observe.
-func (f *SizeFeedback) observe(requested Size, actual geometry.Rect, server *geometry.Rect, at float64) {
-	if server == nil || !Valid(actual) || !Near(actual, *server, 1) ||
+func (f *sizeFeedback) observe(requested Size, actual geometry.Rect, server *geometry.Rect, at float64) {
+	if server == nil || !Valid(actual) || !near(actual, *server, 1) ||
 		actual.Width > requested.Width+1 || actual.Height > requested.Height+1 {
 		f.reset()
 		return
@@ -331,7 +331,7 @@ func (f *SizeFeedback) observe(requested Size, actual geometry.Rect, server *geo
 			return
 		}
 	}
-	f.observations = append(f.observations, SizeObservation{
+	f.observations = append(f.observations, sizeObservation{
 		requested: requested, actual: Size{Width: actual.Width, Height: actual.Height}, time: at,
 	})
 	if len(f.observations) > 6 {
@@ -375,7 +375,7 @@ func (f *SizeFeedback) observe(requested Size, actual geometry.Rect, server *geo
 }
 
 // size ports WindowAnimationSizeFeedback.size(for:).
-func (f *SizeFeedback) size(requested Size) Size {
+func (f *sizeFeedback) size(requested Size) Size {
 	result := requested
 	if f.fixedWidth != nil {
 		result.Width = *f.fixedWidth
@@ -391,7 +391,7 @@ func (f *SizeFeedback) size(requested Size) Size {
 	return result
 }
 
-func (f *SizeFeedback) reset() {
+func (f *sizeFeedback) reset() {
 	f.observations = nil
 	f.fixedWidth = nil
 	f.fixedHeight = nil

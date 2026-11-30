@@ -17,11 +17,11 @@ import (
 // Observations belong to one placement. They never become size hints, and nothing
 // here outlives the animation that created it.
 
-// SettlementKind is the case of WindowAnimationSettlement.Decision.
-type SettlementKind int
+// settlementKind is the case of WindowAnimationSettlement.Decision.
+type settlementKind int
 
 const (
-	SettlementWaiting SettlementKind = iota
+	SettlementWaiting settlementKind = iota
 	SettlementRetrySize
 	SettlementRetrySizeAt
 	SettlementAlign
@@ -29,17 +29,17 @@ const (
 	SettlementFailed
 )
 
-// SettlementDecision ports WindowAnimationSettlement.Decision. frame is the
+// settlementDecision ports WindowAnimationSettlement.Decision. frame is the
 // payload of align and complete, and position the payload of retrySizeAt.
-type SettlementDecision struct {
-	kind     SettlementKind
+type settlementDecision struct {
+	kind     settlementKind
 	frame    geometry.Rect
 	position Point
 }
 
-// Alignment ports WindowAnimationSettlement.Alignment: a position correction
+// alignment ports WindowAnimationSettlement.Alignment: a position correction
 // that animates from the observed frame to its target.
-type Alignment struct {
+type alignment struct {
 	origin, target geometry.Rect
 	duration       float64
 	velocity       Point
@@ -48,38 +48,38 @@ type Alignment struct {
 	expected       geometry.Rect
 }
 
-// AlignmentRequest is the last frame written for alignment, with the frame
+// alignmentRequest is the last frame written for alignment, with the frame
 // observed when it was written. A readback must corroborate both.
-type AlignmentRequest struct {
+type alignmentRequest struct {
 	frame, observed geometry.Rect
 }
 
-// Settlement ports WindowAnimationSettlement. Use newSettlement: the
+// settlement ports WindowAnimationSettlement. Use newSettlement: the
 // zero value has no alignment tolerance, which upstream sets to 1 by default.
-type Settlement struct {
+type settlement struct {
 	startedAt                float64
 	verificationStartedAt    float64
 	previous                 *geometry.Rect
 	stableSince              *float64
 	sizeRetries              int
-	alignment                *Alignment
+	alignment                *alignment
 	completionCandidate      *geometry.Rect
-	lastAlignmentRequest     *AlignmentRequest
-	handoff                  *HandoffEvidence
+	lastAlignmentRequest     *alignmentRequest
+	handoff                  *handoffEvidence
 	reusedHandoff            bool
 	alignmentTolerance       float64
 	probeConstrainedPosition bool
 }
 
-// SettlementOptions holds the optional initializer arguments of upstream
+// settlementOptions holds the optional initializer arguments of upstream
 // WindowAnimationSettlement.init. Upstream's default AlignmentTolerance is 1.
-type SettlementOptions struct {
+type settlementOptions struct {
 	// VerifiedFrame is a frame already confirmed for this placement, or nil.
 	VerifiedFrame *geometry.Rect
 	// AlignmentTolerance is the tolerance for the final comparisons.
 	AlignmentTolerance float64
 	// Handoff is evidence from the previous animation, or nil.
-	Handoff *HandoffEvidence
+	Handoff *handoffEvidence
 	// ProbeConstrainedPosition enables the probes for a size limited by the screen edge.
 	ProbeConstrainedPosition bool
 	// InitialSizeRetry counts one size retry as already spent.
@@ -87,8 +87,8 @@ type SettlementOptions struct {
 }
 
 // newSettlement ports WindowAnimationSettlement.init.
-func newSettlement(startedAt float64, opts SettlementOptions) *Settlement {
-	s := &Settlement{
+func newSettlement(startedAt float64, opts settlementOptions) *settlement {
+	s := &settlement{
 		startedAt:                startedAt,
 		verificationStartedAt:    startedAt,
 		alignmentTolerance:       opts.AlignmentTolerance,
@@ -106,19 +106,19 @@ func newSettlement(startedAt float64, opts SettlementOptions) *Settlement {
 	return s
 }
 
-// SizeOf returns the size of r, as CGRect.size.
-func SizeOf(r geometry.Rect) Size { return Size{Width: r.Width, Height: r.Height} }
+// sizeOf returns the size of r, as CGRect.size.
+func sizeOf(r geometry.Rect) Size { return Size{Width: r.Width, Height: r.Height} }
 
-func Complete(frame geometry.Rect) SettlementDecision {
-	return SettlementDecision{kind: SettlementComplete, frame: frame}
+func complete(frame geometry.Rect) settlementDecision {
+	return settlementDecision{kind: SettlementComplete, frame: frame}
 }
 
-func AlignDecision(frame geometry.Rect) SettlementDecision {
-	return SettlementDecision{kind: SettlementAlign, frame: frame}
+func alignDecision(frame geometry.Rect) settlementDecision {
+	return settlementDecision{kind: SettlementAlign, frame: frame}
 }
 
-func Decision(kind SettlementKind) SettlementDecision {
-	return SettlementDecision{kind: kind}
+func decision(kind settlementKind) settlementDecision {
+	return settlementDecision{kind: kind}
 }
 
 // Timing, retry and tolerance constants of WindowAnimationSettlement.observe. Times
@@ -178,9 +178,9 @@ const (
 	RetryResizeSettle = 0.05
 )
 
-// Continuation is the motion a handoff carries into a new alignment: its
+// continuation is the motion a handoff carries into a new alignment: its
 // velocity, and how long the previous animation has already been running.
-type Continuation struct {
+type continuation struct {
 	velocity Point
 	elapsed  float64
 }
@@ -190,18 +190,18 @@ type Continuation struct {
 //
 // The stages run in a fixed order. A stage that decides returns at once, so the
 // later stages never see the state an earlier one would have changed.
-func (s *Settlement) observe(ax geometry.Rect, server *geometry.Rect, destination geometry.Rect,
-	placement Placement, origin geometry.Rect, now float64) SettlementDecision {
+func (s *settlement) observe(ax geometry.Rect, server *geometry.Rect, destination geometry.Rect,
+	placement Placement, origin geometry.Rect, now float64) settlementDecision {
 	if !(now-s.startedAt < SettlementDeadline) {
-		return Decision(SettlementFailed)
+		return decision(SettlementFailed)
 	}
-	if server == nil || !Valid(ax) || !Valid(*server) || !Near(ax, *server, SizeTolerance) {
+	if server == nil || !Valid(ax) || !Valid(*server) || !near(ax, *server, SizeTolerance) {
 		return s.observeUncorroborated(ax, now)
 	}
 	sizeDiffers := math.Abs(ax.Width-destination.Width) > SizeTolerance ||
 		math.Abs(ax.Height-destination.Height) > SizeTolerance
-	if !sizeDiffers && Near(ax, destination, s.alignmentTolerance) {
-		return Complete(ax)
+	if !sizeDiffers && near(ax, destination, s.alignmentTolerance) {
+		return complete(ax)
 	}
 	if decision, ok := s.acceptQuantizedAlignment(ax, *server, destination, placement, origin, sizeDiffers); ok {
 		return decision
@@ -214,7 +214,7 @@ func (s *Settlement) observe(ax geometry.Rect, server *geometry.Rect, destinatio
 		return s.advanceAlignment(ax, sizeDiffers, now)
 	}
 	if !(now-s.verificationStartedAt < VerificationGrace) {
-		return Decision(SettlementFailed)
+		return decision(SettlementFailed)
 	}
 	if decision, ok := s.probeConstrainedEdge(ax, destination, placement, sizeDiffers, now); ok {
 		return decision
@@ -222,9 +222,9 @@ func (s *Settlement) observe(ax geometry.Rect, server *geometry.Rect, destinatio
 	if decision, ok := s.waitForStableFrame(ax, sizeDiffers, now); ok {
 		return decision
 	}
-	aligned := placement.frame(destination, SizeOf(ax), origin, 1)
+	aligned := placement.frame(destination, sizeOf(ax), origin, 1)
 	if sizeDiffers && s.sizeRetries < MaxSizeRetries {
-		aligned = AlignedBeforeGrowing(aligned, destination, placement)
+		aligned = alignedBeforeGrowing(aligned, destination, placement)
 	}
 	if decision, ok := s.settleSize(ax, aligned, placement, destination, sizeDiffers, now); ok {
 		return decision
@@ -234,7 +234,7 @@ func (s *Settlement) observe(ax geometry.Rect, server *geometry.Rect, destinatio
 
 // observeUncorroborated handles a readback that AX and WindowServer do not agree on,
 // or that is not valid. It drops the observation and fails only after the grace period.
-func (s *Settlement) observeUncorroborated(ax geometry.Rect, now float64) SettlementDecision {
+func (s *settlement) observeUncorroborated(ax geometry.Rect, now float64) settlementDecision {
 	s.previous = nil
 	s.stableSince = nil
 	s.completionCandidate = nil
@@ -243,45 +243,45 @@ func (s *Settlement) observeUncorroborated(ax geometry.Rect, now float64) Settle
 		s.alignment.lastTick = now
 	}
 	if now-s.verificationStartedAt < VerificationGrace {
-		return Decision(SettlementWaiting)
+		return decision(SettlementWaiting)
 	}
-	return Decision(SettlementFailed)
+	return decision(SettlementFailed)
 }
 
 // acceptQuantizedAlignment accepts a final position that an app quantized, once an
 // exact position write has left corroborated geometry unchanged.
-func (s *Settlement) acceptQuantizedAlignment(ax geometry.Rect, server geometry.Rect, destination geometry.Rect,
-	placement Placement, origin geometry.Rect, sizeDiffers bool) (SettlementDecision, bool) {
+func (s *settlement) acceptQuantizedAlignment(ax geometry.Rect, server geometry.Rect, destination geometry.Rect,
+	placement Placement, origin geometry.Rect, sizeDiffers bool) (settlementDecision, bool) {
 	req := s.lastAlignmentRequest
 	if req == nil || (sizeDiffers && s.sizeRetries < MaxSizeRetries) {
-		return SettlementDecision{}, false
+		return settlementDecision{}, false
 	}
 	// Some apps quantize fractional gap coordinates. Accept that result
 	// only after an exact final position write leaves corroborated geometry unchanged.
-	aligned := placement.frame(destination, SizeOf(ax), origin, 1)
-	if Near(ax, server, QuantizedTolerance) && Near(ax, req.observed, QuantizedTolerance) &&
-		Near(req.frame, aligned, QuantizedTolerance) && MatchesPixelRoundedFrame(ax, aligned) {
-		return Complete(ax), true
+	aligned := placement.frame(destination, sizeOf(ax), origin, 1)
+	if near(ax, server, QuantizedTolerance) && near(ax, req.observed, QuantizedTolerance) &&
+		near(req.frame, aligned, QuantizedTolerance) && matchesPixelRoundedFrame(ax, aligned) {
+		return complete(ax), true
 	}
-	return SettlementDecision{}, false
+	return settlementDecision{}, false
 }
 
 // reuseHandoff takes over the previous animation's handoff, if it still describes this
 // placement and direction. It returns the continuation to use for a new alignment,
 // which is zero when there is none.
-func (s *Settlement) reuseHandoff(ax geometry.Rect, destination geometry.Rect, placement Placement,
-	origin geometry.Rect, sizeDiffers bool, now float64) Continuation {
+func (s *settlement) reuseHandoff(ax geometry.Rect, destination geometry.Rect, placement Placement,
+	origin geometry.Rect, sizeDiffers bool, now float64) continuation {
 	ev := s.handoff
 	if ev == nil {
-		return Continuation{}
+		return continuation{}
 	}
 	s.handoff = nil
-	aligned := placement.frame(destination, SizeOf(ax), origin, 1)
+	aligned := placement.frame(destination, sizeOf(ax), origin, 1)
 	delta := Point{X: aligned.X - ax.X, Y: aligned.Y - ax.Y}
 	sameDirection := delta.X*ev.velocity.X >= 0 && delta.Y*ev.velocity.Y >= 0
 	if !(ev.destination == destination && now >= ev.sampledAt && now-ev.sampledAt <= HandoffMaxAge &&
-		Near(ax, ev.frame, SizeTolerance) && sameDirection) {
-		return Continuation{}
+		near(ax, ev.frame, SizeTolerance) && sameDirection) {
+		return continuation{}
 	}
 	s.reusedHandoff = true
 	s.previous = new(ax)
@@ -289,10 +289,10 @@ func (s *Settlement) reuseHandoff(ax geometry.Rect, destination geometry.Rect, p
 	// resize has finished responding. Keep its full grace period.
 	if sizeDiffers {
 		s.stableSince = new(swiftMax(s.startedAt, ev.stableSince))
-		return Continuation{}
+		return continuation{}
 	}
 	s.stableSince = new(ev.stableSince)
-	var continuation Continuation
+	var continuation continuation
 	if delta.X*ev.velocity.X > 0 {
 		continuation.velocity.X = ev.velocity.X
 	}
@@ -305,37 +305,37 @@ func (s *Settlement) reuseHandoff(ax geometry.Rect, destination geometry.Rect, p
 
 // acceptCompletionCandidate reuses the final readback from an earlier alignment, but
 // only when a fresh AX reading still confirms the requested size and aligned position.
-func (s *Settlement) acceptCompletionCandidate(ax geometry.Rect, destination geometry.Rect,
-	placement Placement, origin geometry.Rect, sizeDiffers bool) (SettlementDecision, bool) {
+func (s *settlement) acceptCompletionCandidate(ax geometry.Rect, destination geometry.Rect,
+	placement Placement, origin geometry.Rect, sizeDiffers bool) (settlementDecision, bool) {
 	cand := s.completionCandidate
 	if cand == nil {
-		return SettlementDecision{}, false
+		return settlementDecision{}, false
 	}
 	s.completionCandidate = nil
-	aligned := placement.frame(destination, SizeOf(ax), origin, 1)
-	if !sizeDiffers && Near(ax, *cand, s.alignmentTolerance) &&
-		Near(ax, aligned, s.alignmentTolerance) {
-		return Complete(ax), true
+	aligned := placement.frame(destination, sizeOf(ax), origin, 1)
+	if !sizeDiffers && near(ax, *cand, s.alignmentTolerance) &&
+		near(ax, aligned, s.alignmentTolerance) {
+		return complete(ax), true
 	}
-	return SettlementDecision{}, false
+	return settlementDecision{}, false
 }
 
 // advanceAlignment moves the running alignment trajectory forward by the time since
 // the last observation and requests its next frame. A resize or external move that
 // has broken the trajectory restarts observation instead.
-func (s *Settlement) advanceAlignment(ax geometry.Rect, sizeDiffers bool, now float64) SettlementDecision {
+func (s *settlement) advanceAlignment(ax geometry.Rect, sizeDiffers bool, now float64) settlementDecision {
 	m := s.alignment
-	if !Near(ax, m.expected, SizeTolerance) {
+	if !near(ax, m.expected, SizeTolerance) {
 		// A resize or external move invalidates the trajectory. Recompute
 		// from the geometry reported by both AX and WindowServer.
 		s.alignment = nil
 		s.resetObservation(now)
-		return Decision(SettlementWaiting)
+		return decision(SettlementWaiting)
 	}
 	m.elapsed += swiftMin(MaxAlignmentStep, swiftMax(0, now-m.lastTick))
 	m.lastTick = now
 	t := swiftMin(1, m.elapsed/m.duration)
-	next := s.alignmentFrame(*m, m.elapsed, SizeOf(ax))
+	next := s.alignmentFrame(*m, m.elapsed, sizeOf(ax))
 	m.expected = next
 	if t >= 1 {
 		s.alignment = nil
@@ -350,13 +350,13 @@ func (s *Settlement) advanceAlignment(ax geometry.Rect, sizeDiffers bool, now fl
 // probeConstrainedEdge handles a size that may be limited by the screen edge. It nudges
 // the window one point inward, to release the clamp, before the size is accepted.
 // This probe does not establish a minimum size.
-func (s *Settlement) probeConstrainedEdge(ax geometry.Rect, destination geometry.Rect, placement Placement,
-	sizeDiffers bool, now float64) (SettlementDecision, bool) {
+func (s *settlement) probeConstrainedEdge(ax geometry.Rect, destination geometry.Rect, placement Placement,
+	sizeDiffers bool, now float64) (settlementDecision, bool) {
 	if !(sizeDiffers && s.sizeRetries == 0 && s.probeConstrainedPosition && placement.constrainToScreen &&
 		math.Abs(ax.X-destination.X) <= SizeTolerance && math.Abs(ax.Y-destination.Y) <= SizeTolerance) {
-		return SettlementDecision{}, false
+		return settlementDecision{}, false
 	}
-	bounds := Inset(placement.screenFrame, placement.gap, placement.gap)
+	bounds := inset(placement.screenFrame, placement.gap, placement.gap)
 	position := Point{X: ax.X, Y: ax.Y}
 	if ax.Width > destination.Width+SizeTolerance && ax.EndX() > bounds.EndX()+SizeTolerance {
 		position.X -= ProbeNudge
@@ -364,24 +364,24 @@ func (s *Settlement) probeConstrainedEdge(ax geometry.Rect, destination geometry
 		position.Y -= ProbeNudge
 	}
 	if position == (Point{X: ax.X, Y: ax.Y}) {
-		return SettlementDecision{}, false
+		return settlementDecision{}, false
 	}
 	// Release an edge clamp at the requested origin before waiting
 	// for a stable size.
 	s.sizeRetries++
 	s.resetObservation(now)
-	return SettlementDecision{kind: SettlementRetrySizeAt, position: position}, true
+	return settlementDecision{kind: SettlementRetrySizeAt, position: position}, true
 }
 
 // waitForStableFrame tracks how long the readback has held still. It returns true
 // with a waiting decision while the frame has not yet held still long enough.
 // A short in-flight resize response gets time to arrive before the next size write.
-func (s *Settlement) waitForStableFrame(ax geometry.Rect, sizeDiffers bool, now float64) (SettlementDecision, bool) {
+func (s *settlement) waitForStableFrame(ax geometry.Rect, sizeDiffers bool, now float64) (settlementDecision, bool) {
 	if sizeDiffers {
-		if !(s.previous != nil && Near(*s.previous, ax, SizeTolerance)) {
+		if !(s.previous != nil && near(*s.previous, ax, SizeTolerance)) {
 			s.previous = new(ax)
 			s.stableSince = new(now)
-			return Decision(SettlementWaiting), true
+			return decision(SettlementWaiting), true
 		}
 	} else if s.stableSince == nil {
 		s.previous = new(ax)
@@ -395,15 +395,15 @@ func (s *Settlement) waitForStableFrame(ax geometry.Rect, sizeDiffers bool, now 
 		}
 	}
 	if s.stableSince == nil || !(now-*s.stableSince+StabilityEpsilon >= stabilityInterval) {
-		return Decision(SettlementWaiting), true
+		return decision(SettlementWaiting), true
 	}
-	return SettlementDecision{}, false
+	return settlementDecision{}, false
 }
 
-// AlignedBeforeGrowing returns aligned with the origin that a resize needs
+// alignedBeforeGrowing returns aligned with the origin that a resize needs
 // first, so the window does not clip at its old origin while it grows. It returns
 // aligned unchanged when no such move is needed.
-func AlignedBeforeGrowing(aligned, destination geometry.Rect, placement Placement) geometry.Rect {
+func alignedBeforeGrowing(aligned, destination geometry.Rect, placement Placement) geometry.Rect {
 	if position, ok := placement.positionBeforeGrowing(aligned, destination); ok {
 		aligned.X = position.X
 		aligned.Y = position.Y
@@ -413,30 +413,30 @@ func AlignedBeforeGrowing(aligned, destination geometry.Rect, placement Placemen
 
 // settleSize spends the size retries, and completes when a settled size already
 // matches its aligned position. It returns false when the position must be approached.
-func (s *Settlement) settleSize(ax geometry.Rect, aligned geometry.Rect, placement Placement,
-	destination geometry.Rect, sizeDiffers bool, now float64) (SettlementDecision, bool) {
+func (s *settlement) settleSize(ax geometry.Rect, aligned geometry.Rect, placement Placement,
+	destination geometry.Rect, sizeDiffers bool, now float64) (settlementDecision, bool) {
 	if sizeDiffers && s.sizeRetries < MaxSizeRetries {
 		if s.sizeRetries == 0 {
 			return s.beginFirstSizeRetry(ax, aligned, destination, placement, now), true
 		}
-		if Near(ax, aligned, s.alignmentTolerance) {
+		if near(ax, aligned, s.alignmentTolerance) {
 			s.sizeRetries++
 			s.resetObservation(now)
-			return Decision(SettlementRetrySize), true
+			return decision(SettlementRetrySize), true
 		}
-		return SettlementDecision{}, false
+		return settlementDecision{}, false
 	}
-	if Near(ax, aligned, s.alignmentTolerance) {
-		return Complete(ax), true
+	if near(ax, aligned, s.alignmentTolerance) {
+		return complete(ax), true
 	}
-	return SettlementDecision{}, false
+	return settlementDecision{}, false
 }
 
 // beginFirstSizeRetry spends the first size retry. A small move toward the aligned
 // origin may release a temporary edge clamp, so it counts as a size retry, and final
 // alignment is left to the motion phase.
-func (s *Settlement) beginFirstSizeRetry(ax geometry.Rect, aligned geometry.Rect, destination geometry.Rect,
-	placement Placement, now float64) SettlementDecision {
+func (s *settlement) beginFirstSizeRetry(ax geometry.Rect, aligned geometry.Rect, destination geometry.Rect,
+	placement Placement, now float64) settlementDecision {
 	s.sizeRetries++
 	s.resetObservation(now)
 	step := func(current, target float64) float64 {
@@ -446,7 +446,7 @@ func (s *Settlement) beginFirstSizeRetry(ax geometry.Rect, aligned geometry.Rect
 	if position == (Point{X: ax.X, Y: ax.Y}) && s.probeConstrainedPosition && placement.constrainToScreen {
 		// Correct alignment can hide a temporary screen-edge size limit.
 		// Try a small inward move before accepting the constrained size.
-		bounds := Inset(placement.screenFrame, placement.gap, placement.gap)
+		bounds := inset(placement.screenFrame, placement.gap, placement.gap)
 		if ax.Width > destination.Width+SizeTolerance && ax.Width < bounds.Width-SizeTolerance {
 			if ax.EndX() >= bounds.EndX()-SizeTolerance {
 				position.X -= ProbeNudge
@@ -462,15 +462,15 @@ func (s *Settlement) beginFirstSizeRetry(ax geometry.Rect, aligned geometry.Rect
 		}
 	}
 	if position == (Point{X: ax.X, Y: ax.Y}) {
-		return Decision(SettlementRetrySize)
+		return decision(SettlementRetrySize)
 	}
-	return SettlementDecision{kind: SettlementRetrySizeAt, position: position}
+	return settlementDecision{kind: SettlementRetrySizeAt, position: position}
 }
 
 // approachAligned starts or continues a position correction toward aligned. A
 // remainder of one point or less is written exactly, in one step.
-func (s *Settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, sizeDiffers bool, now float64,
-	continuation Continuation) SettlementDecision {
+func (s *settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, sizeDiffers bool, now float64,
+	continuation continuation) settlementDecision {
 	distance := swiftMax(math.Abs(aligned.X-ax.X), math.Abs(aligned.Y-ax.Y))
 	if distance <= RemainderLimit && (!sizeDiffers || (s.probeConstrainedPosition && s.sizeRetries > 0)) {
 		// A one-point remainder needs one exact write. Fractional steps
@@ -495,7 +495,7 @@ func (s *Settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, si
 	} else {
 		duration = swiftMin(OrdinaryCorrectionMaxDuration, swiftMax(minimumDuration, distance/OrdinaryCorrectionPointsPerSecond))
 	}
-	s.alignment = &Alignment{
+	s.alignment = &alignment{
 		origin:   ax,
 		target:   aligned,
 		duration: duration,
@@ -507,7 +507,7 @@ func (s *Settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, si
 	if continuation.elapsed > 0 {
 		m := s.alignment
 		m.elapsed = swiftMin(MaxAlignmentStep, continuation.elapsed)
-		next := s.alignmentFrame(*m, m.elapsed, SizeOf(ax))
+		next := s.alignmentFrame(*m, m.elapsed, sizeOf(ax))
 		m.expected = next
 		if m.elapsed >= m.duration {
 			s.alignment = nil
@@ -518,23 +518,23 @@ func (s *Settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, si
 	if !sizeDiffers {
 		m := s.alignment
 		m.elapsed = swiftMin(FirstOrdinaryStep, m.duration)
-		next := s.alignmentFrame(*m, m.elapsed, SizeOf(ax))
+		next := s.alignmentFrame(*m, m.elapsed, sizeOf(ax))
 		m.expected = next
 		return s.requestAlignment(next, ax)
 	}
-	return Decision(SettlementWaiting)
+	return decision(SettlementWaiting)
 }
 
 // requestAlignment ports WindowAnimationSettlement.requestAlignment.
-func (s *Settlement) requestAlignment(frame, observed geometry.Rect) SettlementDecision {
-	s.lastAlignmentRequest = &AlignmentRequest{frame: frame, observed: observed}
-	return AlignDecision(frame)
+func (s *settlement) requestAlignment(frame, observed geometry.Rect) settlementDecision {
+	s.lastAlignmentRequest = &alignmentRequest{frame: frame, observed: observed}
+	return alignDecision(frame)
 }
 
-// MatchesPixelRoundedFrame ports WindowAnimationSettlement.matchesPixelRoundedFrame.
+// matchesPixelRoundedFrame ports WindowAnimationSettlement.matchesPixelRoundedFrame.
 // The actual frame matches the target exactly, or is within half a pixel of it on a
 // whole-point or half-point grid, with every component on that grid.
-func MatchesPixelRoundedFrame(actual, target geometry.Rect) bool {
+func matchesPixelRoundedFrame(actual, target geometry.Rect) bool {
 	values := [4]float64{actual.X, actual.Y, actual.Width, actual.Height}
 	targets := [4]float64{target.X, target.Y, target.Width, target.Height}
 	for _, pixel := range [2]float64{1, 0.5} {
@@ -558,7 +558,7 @@ func MatchesPixelRoundedFrame(actual, target geometry.Rect) bool {
 
 // alignmentFrame ports WindowAnimationSettlement.alignmentFrame. Each position axis
 // follows a WindowKeyboardMotion axis without braking.
-func (s *Settlement) alignmentFrame(m Alignment, elapsed float64, size Size) geometry.Rect {
+func (s *settlement) alignmentFrame(m alignment, elapsed float64, size Size) geometry.Rect {
 	position := func(origin, target, velocity float64) float64 {
 		pos, _ := newAxis(origin, target, velocity, m.duration, 0).sample(elapsed)
 		return pos
@@ -572,38 +572,38 @@ func (s *Settlement) alignmentFrame(m Alignment, elapsed float64, size Size) geo
 }
 
 // resetObservation ports WindowAnimationSettlement.resetObservation.
-func (s *Settlement) resetObservation(now float64) {
+func (s *settlement) resetObservation(now float64) {
 	s.previous = nil
 	s.stableSince = nil
 	s.verificationStartedAt = now
 }
 
-// ReleasedSnapDecision ports WindowReleasedSnapStability.Decision.
-type ReleasedSnapDecision int
+// releasedSnapDecision ports WindowReleasedSnapStability.Decision.
+type releasedSnapDecision int
 
 const (
-	ReleasedSnapWaiting ReleasedSnapDecision = iota
+	ReleasedSnapWaiting releasedSnapDecision = iota
 	ReleasedSnapReady
 	ReleasedSnapTimedOut
 )
 
-// ReleasedSnapStability ports WindowReleasedSnapStability. It waits for a
+// releasedSnapStability ports WindowReleasedSnapStability. It waits for a
 // released snap's WindowServer frame to agree with AX and stop moving.
-type ReleasedSnapStability struct {
+type releasedSnapStability struct {
 	startedAt   float64
 	previous    *geometry.Rect
 	stableSince *float64
 }
 
 // newReleasedSnapStability ports WindowReleasedSnapStability.init.
-func newReleasedSnapStability(startedAt float64) *ReleasedSnapStability {
-	return &ReleasedSnapStability{startedAt: startedAt}
+func newReleasedSnapStability(startedAt float64) *releasedSnapStability {
+	return &releasedSnapStability{startedAt: startedAt}
 }
 
 // observe ports WindowReleasedSnapStability.observe(ax:server:at:).
-func (s *ReleasedSnapStability) observe(ax geometry.Rect, server *geometry.Rect, now float64) ReleasedSnapDecision {
-	if server != nil && Valid(ax) && Valid(*server) && Near(ax, *server, 1) {
-		if s.previous != nil && Near(*s.previous, *server, 1) {
+func (s *releasedSnapStability) observe(ax geometry.Rect, server *geometry.Rect, now float64) releasedSnapDecision {
+	if server != nil && Valid(ax) && Valid(*server) && near(ax, *server, 1) {
+		if s.previous != nil && near(*s.previous, *server, 1) {
 			if s.stableSince != nil && now-*s.stableSince >= 1.0/30 {
 				return ReleasedSnapReady
 			}
@@ -621,9 +621,9 @@ func (s *ReleasedSnapStability) observe(ax geometry.Rect, server *geometry.Rect,
 	return ReleasedSnapWaiting
 }
 
-// HandoffEvidence ports WindowAnimationHandoff.Evidence: the final geometry
+// handoffEvidence ports WindowAnimationHandoff.Evidence: the final geometry
 // of a previous animation, with the velocity of its last samples.
-type HandoffEvidence struct {
+type handoffEvidence struct {
 	destination geometry.Rect
 	frame       geometry.Rect
 	sampledAt   float64
@@ -631,8 +631,8 @@ type HandoffEvidence struct {
 	velocity    Point
 }
 
-// HandoffSample is one readback kept by WindowAnimationHandoff.
-type HandoffSample struct {
+// handoffSample is one readback kept by WindowAnimationHandoff.
+type handoffSample struct {
 	frame             geometry.Rect
 	time              float64
 	positionConfirmed bool
@@ -642,7 +642,7 @@ type HandoffSample struct {
 // initial state. It samples only the last 80 ms of a previous animation, at most
 // three times and no faster than 30 Hz, and keeps the last four readbacks.
 type Handoff struct {
-	samples     []HandoffSample
+	samples     []handoffSample
 	lastAttempt *float64
 	attempts    int
 }
@@ -664,7 +664,7 @@ func (h *Handoff) shouldSample(now, end float64) bool {
 // observe ports WindowAnimationHandoff.observe(ax:server:at:). A missing or
 // disagreeing sample, or a gap or size change, starts the window again.
 func (h *Handoff) observe(ax geometry.Rect, server *geometry.Rect, now float64) {
-	if !Finite(now) || server == nil || !Valid(ax) || !Valid(*server) ||
+	if !finite(now) || server == nil || !Valid(ax) || !Valid(*server) ||
 		!(math.Abs(ax.Width-server.Width) <= 1) || !(math.Abs(ax.Height-server.Height) <= 1) {
 		h.samples = h.samples[:0]
 		return
@@ -678,8 +678,8 @@ func (h *Handoff) observe(ax geometry.Rect, server *geometry.Rect, now float64) 
 	}
 	// Size acknowledgments remain useful while position writes are still
 	// in flight. Velocity requires corroborated positions throughout.
-	h.samples = append(h.samples, HandoffSample{
-		frame: ax, time: now, positionConfirmed: Near(ax, *server, 1),
+	h.samples = append(h.samples, handoffSample{
+		frame: ax, time: now, positionConfirmed: near(ax, *server, 1),
 	})
 	if len(h.samples) > 4 {
 		h.samples = h.samples[1:]
@@ -689,7 +689,7 @@ func (h *Handoff) observe(ax geometry.Rect, server *geometry.Rect, now float64) 
 // evidence ports WindowAnimationHandoff.evidence(for:at:). It returns nil unless
 // three samples over at least 1/30 s end within 1/30 s of now, with the last one
 // corroborated by WindowServer.
-func (h Handoff) evidence(destination geometry.Rect, now float64) *HandoffEvidence {
+func (h Handoff) evidence(destination geometry.Rect, now float64) *handoffEvidence {
 	n := len(h.samples)
 	if n < 3 {
 		return nil
@@ -722,7 +722,7 @@ func (h Handoff) evidence(destination geometry.Rect, now float64) *HandoffEviden
 		}
 		return swiftMin(140, swiftMax(-140, delta/(last.time-first.time)))
 	}
-	return &HandoffEvidence{
+	return &handoffEvidence{
 		destination: destination,
 		frame:       last.frame,
 		sampledAt:   last.time,

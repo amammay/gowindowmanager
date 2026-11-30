@@ -8,7 +8,7 @@ import (
 
 // Port of upstream Rectangle/WindowAnimation/WindowAnimationElement.swift and the
 // WindowAnimationWorkerElement that the animator uses. The element owns the stored
-// animation state (WindowState), the size-read budget, the resize cadence and
+// animation state (windowState), the size-read budget, the resize cadence and
 // the readback caches. The raw Accessibility calls are injected through WindowRaw,
 // so the constrained write, the observed-frame path and the budgets are testable without
 // a window. Coordinates are AX space; times are seconds on the element's clock.
@@ -34,8 +34,8 @@ type WindowRaw interface {
 	Release()
 }
 
-// ElementOptions holds the identity of a window the element drives.
-type ElementOptions struct {
+// elementOptions holds the identity of a window the element drives.
+type elementOptions struct {
 	pid         int32
 	hasPID      bool
 	bundle      string
@@ -51,10 +51,10 @@ type ElementOptions struct {
 	launchTime func(pid int32) (float64, bool)
 }
 
-// AXWindow is the window element of the animator: upstream's
+// axWindow is the window element of the animator: upstream's
 // WindowAnimationWorkerElement with its AX handle behind WindowRaw. It is not safe
 // for concurrent use; the listener loop is its only owner.
-type AXWindow struct {
+type axWindow struct {
 	raw       WindowRaw
 	pidValue  int32
 	hasPID    bool
@@ -67,9 +67,9 @@ type AXWindow struct {
 	// launchTime reads the launch time of pid now; nil disables the identity check.
 	launchTime func(pid int32) (float64, bool)
 
-	st         WindowState
-	cadence    ResizeCadence
-	budget     FrameBudget
+	st         windowState
+	cadence    resizeCadence
+	budget     frameBudget
 	resizeCost float64
 	resizeWork float64
 	hint       *Size
@@ -79,7 +79,7 @@ type AXWindow struct {
 
 // newAXWindow returns an element for raw. The cadence starts from the display's
 // frame interval, as the animator prepares it for every motion.
-func newAXWindow(raw WindowRaw, opts ElementOptions) *AXWindow {
+func newAXWindow(raw WindowRaw, opts elementOptions) *axWindow {
 	clock := opts.clock
 	if clock == nil {
 		clock = func() float64 { return 0 }
@@ -88,7 +88,7 @@ func newAXWindow(raw WindowRaw, opts ElementOptions) *AXWindow {
 	if interval <= 0 {
 		interval = 1.0 / 60
 	}
-	e := &AXWindow{
+	e := &axWindow{
 		raw:        raw,
 		pidValue:   opts.pid,
 		hasPID:     opts.hasPID,
@@ -109,7 +109,7 @@ func newAXWindow(raw WindowRaw, opts ElementOptions) *AXWindow {
 
 // rebind replaces the raw window with one for the same window, and releases the old one.
 // The animator calls it when a new action on the same window takes over the element.
-func (e *AXWindow) rebind(raw WindowRaw) {
+func (e *axWindow) rebind(raw WindowRaw) {
 	if e.raw != nil && e.raw != raw {
 		e.raw.Release()
 	}
@@ -117,7 +117,7 @@ func (e *AXWindow) rebind(raw WindowRaw) {
 }
 
 // release drops the element's window reference.
-func (e *AXWindow) release() {
+func (e *axWindow) release() {
 	if e.raw != nil {
 		e.raw.Release()
 		e.raw = nil
@@ -126,7 +126,7 @@ func (e *AXWindow) release() {
 
 // prepare starts a motion on the element, as the animator's worker does before
 // core.animate: the size budget, the cadence for the frame interval, the minimum size hint.
-func (e *AXWindow) prepare(frameInterval float64) {
+func (e *axWindow) prepare(frameInterval float64) {
 	e.budget = newFrameBudget()
 	e.cadence = newResizeCadence(frameInterval, e.resizeCost)
 	e.st.sizeInterval = e.cadence.interval()
@@ -141,7 +141,7 @@ func (e *AXWindow) prepare(frameInterval float64) {
 // measure runs one Accessibility call and records its cost, as the worker's measured does:
 // size writes feed the resize cost and cadence, size reads feed the budget, and a slow
 // call during an intermediate step asks the motion to yield.
-func (e *AXWindow) measure(operation string, body func() AXResult) AXResult {
+func (e *axWindow) measure(operation string, body func() AXResult) AXResult {
 	start := e.clock()
 	result := body()
 	cost := e.clock() - start
@@ -169,15 +169,15 @@ func (e *AXWindow) measure(operation string, body func() AXResult) AXResult {
 	return result
 }
 
-// --- Element ---------------------------------------------------------------
+// --- element ---------------------------------------------------------------
 
-func (e *AXWindow) windowID() uint32 { return e.id }
+func (e *axWindow) windowID() uint32 { return e.id }
 
-func (e *AXWindow) pid() (int32, bool) { return e.pidValue, e.hasPID }
+func (e *axWindow) pid() (int32, bool) { return e.pidValue, e.hasPID }
 
-func (e *AXWindow) bundleIdentifier() (string, bool) { return e.bundle, e.hasBundle }
+func (e *axWindow) bundleIdentifier() (string, bool) { return e.bundle, e.hasBundle }
 
-func (e *AXWindow) isFullScreen() bool {
+func (e *axWindow) isFullScreen() bool {
 	if e.raw == nil {
 		return false
 	}
@@ -185,17 +185,17 @@ func (e *AXWindow) isFullScreen() bool {
 	return ok && value
 }
 
-func (e *AXWindow) minimumSize() (Size, bool) {
+func (e *axWindow) minimumSize() (Size, bool) {
 	if e.hint == nil {
 		return Size{}, false
 	}
 	return *e.hint, true
 }
 
-func (e *AXWindow) state() *WindowState { return &e.st }
+func (e *axWindow) state() *windowState { return &e.st }
 
 // positionValue reads the origin, through the readback cache when one is active.
-func (e *AXWindow) positionValue() (Point, bool) {
+func (e *axWindow) positionValue() (Point, bool) {
 	if reads := e.st.reads; reads != nil && reads.position != nil {
 		return *reads.position, true
 	}
@@ -215,7 +215,7 @@ func (e *AXWindow) positionValue() (Point, bool) {
 
 // sizeValue reads the size, through the readback cache when one is active. The read is
 // timed for the budget. It is WindowAnimationWorkerElement.size.
-func (e *AXWindow) sizeValue() (Size, bool) {
+func (e *axWindow) sizeValue() (Size, bool) {
 	if reads := e.st.reads; reads != nil && reads.size != nil {
 		return *reads.size, true
 	}
@@ -239,28 +239,28 @@ func (e *AXWindow) sizeValue() (Size, bool) {
 	return value, true
 }
 
-func (e *AXWindow) size() (Size, bool) { return e.sizeValue() }
+func (e *axWindow) size() (Size, bool) { return e.sizeValue() }
 
 // frame ports WindowAnimationElement.frame. A frame with neither value cached is read
 // in one call first. A missing position or size is the null frame.
-func (e *AXWindow) frame() geometry.Rect {
+func (e *axWindow) frame() geometry.Rect {
 	if reads := e.st.reads; reads != nil && reads.position == nil && reads.size == nil {
 		e.readAnimationGeometry()
 	}
 	position, ok := e.positionValue()
 	if !ok {
-		return NullFrame
+		return nullFrame
 	}
 	size, ok := e.sizeValue()
 	if !ok {
-		return NullFrame
+		return nullFrame
 	}
 	return geometry.Rect{X: position.X, Y: position.Y, Width: size.Width, Height: size.Height}
 }
 
 // readAnimationGeometry ports WindowAnimationElement.readAnimationGeometry. It reports
 // false, and caches nothing, when no readback is active or the read fails.
-func (e *AXWindow) readAnimationGeometry() bool {
+func (e *axWindow) readAnimationGeometry() bool {
 	reads := e.st.reads
 	if reads == nil || e.raw == nil {
 		return false
@@ -284,7 +284,7 @@ func (e *AXWindow) readAnimationGeometry() bool {
 
 // animationAllowsSizeRead ports WindowAnimationWorkerElement.animationAllowsSizeRead: a
 // size already cached in this advance is free; otherwise the frame budget decides.
-func (e *AXWindow) animationAllowsSizeRead(reservingMotion bool) bool {
+func (e *axWindow) animationAllowsSizeRead(reservingMotion bool) bool {
 	if reads := e.st.reads; reads != nil && reads.size != nil {
 		return true
 	}
@@ -292,13 +292,13 @@ func (e *AXWindow) animationAllowsSizeRead(reservingMotion bool) bool {
 }
 
 // sizeWriteDue ports animationSizeWriteIsDue.
-func (e *AXWindow) sizeWriteDue(at float64) bool {
+func (e *axWindow) sizeWriteDue(at float64) bool {
 	tolerance := swiftMin(e.st.sizeInterval, e.st.resizeResponse.frameInterval) * 0.1
 	return at-e.st.lastSizeWrite >= e.st.sizeInterval-tolerance
 }
 
 // invalidateReads drops the readbacks a size write affects, as animationReads?.invalidate does.
-func (e *AXWindow) invalidateReads() {
+func (e *axWindow) invalidateReads() {
 	if e.st.reads != nil {
 		e.st.reads.invalidate()
 	}
@@ -307,7 +307,7 @@ func (e *AXWindow) invalidateReads() {
 // mayWrite ports the identity half of WindowAnimationElement.mayWrite: the process still
 // has the launch time the motion started with, so a reused process ID is never written to.
 // The request-current half is the core's cancellation. A nil launchTime disables the check.
-func (e *AXWindow) mayWrite() bool {
+func (e *axWindow) mayWrite() bool {
 	if e.launchTime == nil {
 		return true
 	}
@@ -318,7 +318,7 @@ func (e *AXWindow) mayWrite() bool {
 // writeAnimationPosition ports WindowAnimationElement.writeAnimationPosition. It clears the
 // position and the server frame readback before the write. A write the identity check
 // refuses returns AXCannotComplete without writing or counting.
-func (e *AXWindow) writeAnimationPosition(p Point) AXResult {
+func (e *axWindow) writeAnimationPosition(p Point) AXResult {
 	if !e.mayWrite() {
 		return AXCannotComplete
 	}
@@ -337,7 +337,7 @@ func (e *AXWindow) writeAnimationPosition(p Point) AXResult {
 
 // writeAnimationSize ports WindowAnimationElement.writeAnimationSize. A resize can move
 // the origin, so the position readback is cleared too.
-func (e *AXWindow) writeAnimationSize(s Size) AXResult {
+func (e *axWindow) writeAnimationSize(s Size) AXResult {
 	if !e.mayWrite() {
 		return AXCannotComplete
 	}
@@ -357,20 +357,20 @@ func (e *AXWindow) writeAnimationSize(s Size) AXResult {
 
 // setFrame ports AccessibilityElement.setFrame: size first when adjustSizeFirst, then the
 // position when adjustPosition, then the size again. A failed first write stops the call.
-func (e *AXWindow) setFrame(frame geometry.Rect, adjustSizeFirst, adjustPosition bool) {
-	if adjustSizeFirst && e.writeAnimationSize(SizeOf(frame)) != AXSuccess {
+func (e *axWindow) setFrame(frame geometry.Rect, adjustSizeFirst, adjustPosition bool) {
+	if adjustSizeFirst && e.writeAnimationSize(sizeOf(frame)) != AXSuccess {
 		return
 	}
 	if adjustPosition && e.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) != AXSuccess {
 		return
 	}
-	_ = e.writeAnimationSize(SizeOf(frame))
+	_ = e.writeAnimationSize(sizeOf(frame))
 }
 
 // setAnimationFrame ports WindowAnimationElement.setAnimationFrame: size, then the position
 // unless resizeOnly. It reports whether both writes succeeded.
-func (e *AXWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) bool {
-	if e.writeAnimationSize(SizeOf(frame)) != AXSuccess {
+func (e *axWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) bool {
+	if e.writeAnimationSize(sizeOf(frame)) != AXSuccess {
 		return false
 	}
 	if !resizeOnly && e.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) != AXSuccess {
@@ -381,7 +381,7 @@ func (e *AXWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) bool 
 
 // beginAnimatedAdjustment ports WindowAnimationElement.beginAnimatedAdjustment. The
 // Enhanced UI policy stays in place for the whole motion; the returned function ends it.
-func (e *AXWindow) beginAnimatedAdjustment() func() {
+func (e *axWindow) beginAnimatedAdjustment() func() {
 	if e.raw == nil {
 		return func() {}
 	}
@@ -391,7 +391,7 @@ func (e *AXWindow) beginAnimatedAdjustment() func() {
 // setConstrainedAnimationFrame ports WindowAnimationElement.setConstrainedAnimationFrame.
 // It writes one intermediate or final frame of a motion and returns the frame the window
 // reached, with false when the write did not take and the motion must recover.
-func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement Placement, origin geometry.Rect,
+func (e *axWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement Placement, origin geometry.Rect,
 	progress float64, previousFrame *geometry.Rect, maximumCorrection float64) (geometry.Rect, bool) {
 	st := &e.st
 	if progress < 1 && st.observedFrame != nil {
@@ -428,7 +428,7 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	}
 	if progress < 1 && st.yieldRequested {
 		st.needsRecovery = true
-		return NullFrame, false
+		return nullFrame, false
 	}
 	// Resize before moving on shrinking axes: a refused shrink must not carry the wider
 	// window to the narrower frame's origin and leave it behind the Dock until completion.
@@ -440,7 +440,7 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	st.needsPositionStep = !sizeUnchanged && !deferred
 	resized := sizeUnchanged || deferred
 	if !resized {
-		resized = e.writeAnimationSize(SizeOf(frame)) == AXSuccess
+		resized = e.writeAnimationSize(sizeOf(frame)) == AXSuccess
 	}
 	if !sizeUnchanged && !deferred {
 		st.lastSizeWrite = now
@@ -449,7 +449,7 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	if progress < 1 && (!resized || st.yieldRequested) {
 		st.needsRecovery = true
 		e.resetPolicy()
-		return NullFrame, false
+		return nullFrame, false
 	}
 	// The size the window reports, when it is usable. Shrinking axes are finished at the
 	// size the app gave the window, not the one requested.
@@ -457,10 +457,10 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	switch {
 	case deferred || sizeUnchanged:
 		if previousFrame != nil {
-			actualSize = validSize(SizeOf(*previousFrame))
+			actualSize = validSize(sizeOf(*previousFrame))
 		}
 	case predicted:
-		actualSize = validSize(SizeOf(frame))
+		actualSize = validSize(sizeOf(frame))
 	default:
 		if size, ok := e.sizeValue(); ok {
 			actualSize = validSize(size)
@@ -468,12 +468,12 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	}
 	if progress < 1 && st.yieldRequested {
 		st.needsRecovery = true
-		return NullFrame, false
+		return nullFrame, false
 	}
 	// Finish positioning with the size the app reports. Shrinking axes must not move to the
 	// requested origin and then move back after a delayed readback. Motion continues even if
 	// the resize failed, so native display settlement does not stall every intermediate position.
-	fitSize := SizeOf(frame)
+	fitSize := sizeOf(frame)
 	if actualSize != nil {
 		fitSize = *actualSize
 	}
@@ -498,7 +498,7 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 		if e.writeAnimationPosition(resolvedOrigin) != AXSuccess {
 			st.needsRecovery = progress < 1
 			e.resetPolicy()
-			return NullFrame, false
+			return nullFrame, false
 		}
 		if reads := st.reads; reads != nil {
 			reads.position = nil
@@ -507,14 +507,14 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 	}
 	if progress < 1 && st.yieldRequested {
 		st.needsRecovery = true
-		return NullFrame, false
+		return nullFrame, false
 	}
 	if !resized || actualSize == nil {
 		e.resetPolicy()
-		return NullFrame, false
+		return nullFrame, false
 	}
 	if st.policy != nil {
-		if deferred || Near(resolved, frame, 1) {
+		if deferred || near(resolved, frame, 1) {
 			st.policy.requested(resolved)
 		} else {
 			st.policy.reset()
@@ -526,7 +526,7 @@ func (e *AXWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement P
 // setObservedAnimationFrame ports the private WindowAnimationElement.setObservedAnimationFrame.
 // It is used while the window's last observed frame is known and the motion has not
 // finished: it moves to safe positions first, and sizes only when the readback allows it.
-func (e *AXWindow) setObservedAnimationFrame(requested geometry.Rect, observed geometry.Rect, placement Placement,
+func (e *axWindow) setObservedAnimationFrame(requested geometry.Rect, observed geometry.Rect, placement Placement,
 	origin geometry.Rect, previous geometry.Rect) (geometry.Rect, bool) {
 	st := &e.st
 	now := e.clock()
@@ -535,10 +535,10 @@ func (e *AXWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 	}
 	st.motionApplied = false
 	st.sizeDeferred = true
-	currentSize := st.resizeResponse.planningSize(SizeOf(observed), now)
+	currentSize := st.resizeResponse.planningSize(sizeOf(observed), now)
 	current := geometry.Rect{X: observed.X, Y: observed.Y, Width: currentSize.Width, Height: currentSize.Height}
 	room, hasRoom := placement.positionBeforeGrowing(current, requested)
-	size := SizeOf(requested)
+	size := sizeOf(requested)
 	if hasRoom {
 		size.Width = swiftMin(size.Width, swiftMax(currentSize.Width, placement.screenFrame.EndX()-observed.X))
 		size.Height = swiftMin(size.Height, swiftMax(currentSize.Height, placement.screenFrame.EndY()-observed.Y))
@@ -579,7 +579,7 @@ func (e *AXWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 	if dest := st.destination; dest != nil && placement.constrainToScreen &&
 		math.Abs(requested.X-dest.X) <= 2 && math.Abs(requested.Y-dest.Y) <= 2 &&
 		requested.Width == dest.Width && requested.Height == dest.Height {
-		bounds := Inset(placement.screenFrame, placement.gap, placement.gap)
+		bounds := inset(placement.screenFrame, placement.gap, placement.gap)
 		if observed.Width > dest.Width+1 && observed.EndX() > bounds.EndX()+1 {
 			position.X = dest.X - 1
 			probe = !st.edgeProbeSent
@@ -593,7 +593,7 @@ func (e *AXWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 	if position != (Point{X: observed.X, Y: observed.Y}) {
 		if e.writeAnimationPosition(position) != AXSuccess {
 			st.needsRecovery = true
-			return NullFrame, false
+			return nullFrame, false
 		}
 		expected := position
 		st.expectedOrigin = &expected
@@ -626,7 +626,7 @@ func (e *AXWindow) setObservedAnimationFrame(requested geometry.Rect, observed g
 }
 
 // resetPolicy resets the write policy, when the motion has one.
-func (e *AXWindow) resetPolicy() {
+func (e *axWindow) resetPolicy() {
 	if e.st.policy != nil {
 		e.st.policy.reset()
 	}
@@ -634,7 +634,7 @@ func (e *AXWindow) resetPolicy() {
 
 // validSize returns size when both dimensions are finite and positive, and nil otherwise.
 func validSize(size Size) *Size {
-	if !Finite(size.Width) || !Finite(size.Height) || size.Width <= 0 || size.Height <= 0 {
+	if !finite(size.Width) || !finite(size.Height) || size.Width <= 0 || size.Height <= 0 {
 		return nil
 	}
 	return &size

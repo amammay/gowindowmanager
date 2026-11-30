@@ -56,8 +56,8 @@ type AnimatorOptions struct {
 
 // Animator owns the direct core and the element of the window it drives.
 type Animator struct {
-	core               *Direct
-	element            *AXWindow
+	core               *direct
+	element            *axWindow
 	enabled            func() bool
 	displayFrames      func() []geometry.Rect
 	frontmost          func() (int32, bool)
@@ -82,6 +82,9 @@ type Animator struct {
 // animationEpoch anchors the default clock. time.Since reads the monotonic clock.
 var animationEpoch = time.Now()
 
+// DefaultClock is the animation clock in seconds: the monotonic time since this package loaded.
+func DefaultClock() float64 { return time.Since(animationEpoch).Seconds() }
+
 // NewAnimator builds the animator with its core. The core never starts a driver.
 func NewAnimator(opts AnimatorOptions) *Animator {
 	a := &Animator{
@@ -98,19 +101,19 @@ func NewAnimator(opts AnimatorOptions) *Animator {
 		a.enabled = func() bool { return false }
 	}
 	if a.clock == nil {
-		a.clock = func() float64 { return time.Since(animationEpoch).Seconds() }
+		a.clock = DefaultClock
 	}
 	if a.frameInterval <= 0 {
 		a.frameInterval = 1.0 / 60
 	}
-	a.core = newDirect(DirectOptions{
+	a.core = newDirect(directOptions{
 		Enabled:               func() bool { return true },
 		Clock:                 a.clock,
 		AutomaticallyAdvances: false,
 		SmoothResize:          true,
 		FrameInterval:         a.frameInterval,
 		MissionControlActive:  opts.MissionControlActive,
-		ReadServerFrame: func(element Element) (geometry.Rect, bool) {
+		ReadServerFrame: func(element element) (geometry.Rect, bool) {
 			id := element.windowID()
 			if id == 0 || a.serverFrame == nil {
 				return geometry.Rect{}, false
@@ -141,7 +144,7 @@ func (a *Animator) Busy() bool {
 // elementFor returns the element for w, keeping one element per window so that the core
 // retargets a window it already drives. A different window cancels the previous motion,
 // as upstream does, and releases its element.
-func (a *Animator) elementFor(w Window, id uint32, launch float64, hasLaunch bool) *AXWindow {
+func (a *Animator) elementFor(w Window, id uint32, launch float64, hasLaunch bool) *axWindow {
 	pid := w.ProcessIdentifier()
 	if el := a.element; el != nil && el.id == id && el.hasPID && el.pidValue == int32(pid) &&
 		el.hasLaunch == hasLaunch && el.launch == launch {
@@ -154,7 +157,7 @@ func (a *Animator) elementFor(w Window, id uint32, launch float64, hasLaunch boo
 		a.element = nil
 	}
 	bundle, hasBundle := w.AppBundleID()
-	a.element = newAXWindow(w.AnimationRaw(), ElementOptions{
+	a.element = newAXWindow(w.AnimationRaw(), elementOptions{
 		pid:         int32(pid),
 		hasPID:      pid > 0,
 		bundle:      bundle,
@@ -212,7 +215,7 @@ func (a *Animator) animate(w Window, req AnimateRequest, cancelled func()) bool 
 			if err == nil || (a.constrained != nil && a.constrained(err)) {
 				return achieved
 			}
-			return NullFrame
+			return nullFrame
 		}
 	}
 	a.DismissHeldPreview()

@@ -11,7 +11,7 @@ import (
 
 // requireWinAnimActivity checks the invariant at request/tick boundaries, rather
 // than during a handoff's temporary unbound or payload-free state.
-func requireWinAnimActivity(t *testing.T, c *Direct, window Element, phase string) {
+func requireWinAnimActivity(t *testing.T, c *direct, window element, phase string) {
 	t.Helper()
 	var phases []string
 	for name, active := range map[string]bool{
@@ -33,7 +33,7 @@ func requireWinAnimActivity(t *testing.T, c *Direct, window Element, phase strin
 	require.Same(t, window, c.activity.window)
 }
 
-func TestWinAnimCancelAcrossActivityPhases(t *testing.T) {
+func TestCancelAcrossActivityPhases(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		profile         Profile
@@ -49,7 +49,7 @@ func TestWinAnimCancelAcrossActivityPhases(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			now := 0.0
 			driver := &testDriver{rate: 60}
-			c := newTestDirect(&now, func(o *DirectOptions) {
+			c := newTestDirect(&now, func(o *directOptions) {
 				o.AutomaticallyAdvances, o.Driver = true, driver
 			})
 			w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -89,7 +89,7 @@ func TestWinAnimCancelAcrossActivityPhases(t *testing.T) {
 	}
 }
 
-func TestWinAnimKeyboardSettlementRetargetKeepsAdjustmentAndDriver(t *testing.T) {
+func TestKeyboardSettlementRetargetKeepsAdjustmentAndDriver(t *testing.T) {
 	for _, sameTarget := range []bool{true, false} {
 		name := "new target"
 		if sameTarget {
@@ -98,7 +98,7 @@ func TestWinAnimKeyboardSettlementRetargetKeepsAdjustmentAndDriver(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			now := 0.0
 			driver := &testDriver{rate: 60}
-			c := newTestDirect(&now, func(o *DirectOptions) {
+			c := newTestDirect(&now, func(o *directOptions) {
 				o.AutomaticallyAdvances, o.Driver = true, driver
 			})
 			w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -138,7 +138,7 @@ func TestWinAnimKeyboardSettlementRetargetKeepsAdjustmentAndDriver(t *testing.T)
 	}
 }
 
-func TestWinAnimFinishingPreviousWindowKeepsReentrantRequest(t *testing.T) {
+func TestFinishingPreviousWindowKeepsReentrantRequest(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	first := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -166,7 +166,7 @@ func TestWinAnimFinishingPreviousWindowKeepsReentrantRequest(t *testing.T) {
 	assert.Equal(t, []geometry.Rect{target}, newestDone)
 }
 
-func TestWinAnimSettlementCompletionCanStartNewRequest(t *testing.T) {
+func TestSettlementCompletionCanStartNewRequest(t *testing.T) {
 	for _, profile := range []Profile{ProfileStandard, ProfileKeyboard} {
 		name := "frame"
 		if profile == ProfileKeyboard {
@@ -201,7 +201,7 @@ func TestWinAnimSettlementCompletionCanStartNewRequest(t *testing.T) {
 	}
 }
 
-func TestWinAnimFrameSettlementDoesNotReuseKeyboardAdjustment(t *testing.T) {
+func TestFrameSettlementDoesNotReuseKeyboardAdjustment(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})

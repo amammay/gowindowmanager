@@ -10,14 +10,14 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
-// FakeWindow is a scripted window for the direct core. Its AX frame is what
+// fakeWindow is a scripted window for the direct core. Its AX frame is what
 // frame() reports, and its WindowServer frame follows every accepted write unless
 // serverHidden is set. maxSize clamps the size, as an application that refuses a larger
 // one does. gone makes every read and write fail, as a closed window does. The
 // constrained write is simplified: it places the frame by the placement, clamped to
 // maxSize, and writes the position and then the size.
-type FakeWindow struct {
-	WindowState
+type fakeWindow struct {
+	windowState
 	id           uint32
 	processID    int32
 	bundle       string
@@ -32,9 +32,9 @@ type FakeWindow struct {
 	restores     int
 }
 
-func newFakeWindow(frame geometry.Rect) *FakeWindow {
-	return &FakeWindow{
-		WindowState: newWindowState(),
+func newFakeWindow(frame geometry.Rect) *fakeWindow {
+	return &fakeWindow{
+		windowState: newWindowState(),
 		id:          42,
 		processID:   100,
 		bundle:      "com.example.app",
@@ -42,38 +42,38 @@ func newFakeWindow(frame geometry.Rect) *FakeWindow {
 	}
 }
 
-func (w *FakeWindow) windowID() uint32                 { return w.id }
-func (w *FakeWindow) pid() (int32, bool)               { return w.processID, true }
-func (w *FakeWindow) bundleIdentifier() (string, bool) { return w.bundle, true }
-func (w *FakeWindow) isFullScreen() bool               { return w.fullScreen }
-func (w *FakeWindow) minimumSize() (Size, bool)        { return Size{}, false }
-func (w *FakeWindow) state() *WindowState              { return &w.WindowState }
+func (w *fakeWindow) windowID() uint32                 { return w.id }
+func (w *fakeWindow) pid() (int32, bool)               { return w.processID, true }
+func (w *fakeWindow) bundleIdentifier() (string, bool) { return w.bundle, true }
+func (w *fakeWindow) isFullScreen() bool               { return w.fullScreen }
+func (w *fakeWindow) minimumSize() (Size, bool)        { return Size{}, false }
+func (w *fakeWindow) state() *windowState              { return &w.windowState }
 
-func (w *FakeWindow) animationAllowsSizeRead(bool) bool { return true }
+func (w *fakeWindow) animationAllowsSizeRead(bool) bool { return true }
 
-func (w *FakeWindow) frame() geometry.Rect {
+func (w *fakeWindow) frame() geometry.Rect {
 	if w.gone {
-		return NullFrame
+		return nullFrame
 	}
 	return w.ax
 }
 
-func (w *FakeWindow) size() (Size, bool) {
+func (w *fakeWindow) size() (Size, bool) {
 	if w.gone {
 		return Size{}, false
 	}
-	return SizeOf(w.ax), true
+	return sizeOf(w.ax), true
 }
 
 // serverFrame is the WindowServer frame the injected reader reports.
-func (w *FakeWindow) serverFrame() (geometry.Rect, bool) {
+func (w *fakeWindow) serverFrame() (geometry.Rect, bool) {
 	if w.gone || w.serverHidden {
 		return geometry.Rect{}, false
 	}
 	return w.ax, true
 }
 
-func (w *FakeWindow) clampSize(size Size) Size {
+func (w *fakeWindow) clampSize(size Size) Size {
 	if w.maxSize != nil {
 		size.Width = math.Min(size.Width, w.maxSize.Width)
 		size.Height = math.Min(size.Height, w.maxSize.Height)
@@ -81,7 +81,7 @@ func (w *FakeWindow) clampSize(size Size) Size {
 	return size
 }
 
-func (w *FakeWindow) writeAnimationPosition(position Point) AXResult {
+func (w *fakeWindow) writeAnimationPosition(position Point) AXResult {
 	if w.gone {
 		return AXFailure
 	}
@@ -93,7 +93,7 @@ func (w *FakeWindow) writeAnimationPosition(position Point) AXResult {
 	return AXSuccess
 }
 
-func (w *FakeWindow) writeAnimationSize(size Size) AXResult {
+func (w *fakeWindow) writeAnimationSize(size Size) AXResult {
 	if w.gone {
 		return AXFailure
 	}
@@ -106,18 +106,18 @@ func (w *FakeWindow) writeAnimationSize(size Size) AXResult {
 	return AXSuccess
 }
 
-func (w *FakeWindow) setFrame(frame geometry.Rect, adjustSizeFirst, adjustPosition bool) {
-	if adjustSizeFirst && w.writeAnimationSize(SizeOf(frame)) != AXSuccess {
+func (w *fakeWindow) setFrame(frame geometry.Rect, adjustSizeFirst, adjustPosition bool) {
+	if adjustSizeFirst && w.writeAnimationSize(sizeOf(frame)) != AXSuccess {
 		return
 	}
 	if adjustPosition && w.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) != AXSuccess {
 		return
 	}
-	w.writeAnimationSize(SizeOf(frame))
+	w.writeAnimationSize(sizeOf(frame))
 }
 
-func (w *FakeWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) bool {
-	if w.writeAnimationSize(SizeOf(frame)) != AXSuccess {
+func (w *fakeWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) bool {
+	if w.writeAnimationSize(sizeOf(frame)) != AXSuccess {
 		return false
 	}
 	if !resizeOnly && w.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) != AXSuccess {
@@ -126,19 +126,19 @@ func (w *FakeWindow) setAnimationFrame(frame geometry.Rect, resizeOnly bool) boo
 	return true
 }
 
-func (w *FakeWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement Placement, origin geometry.Rect,
+func (w *fakeWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement Placement, origin geometry.Rect,
 	progress float64, previous *geometry.Rect, maximumCorrection float64) (geometry.Rect, bool) {
 	if w.gone {
 		return geometry.Rect{}, false
 	}
-	size := w.clampSize(SizeOf(frame))
+	size := w.clampSize(sizeOf(frame))
 	resolved := placement.frame(frame, size, origin, progress)
 	if resolved.X != w.ax.X || resolved.Y != w.ax.Y {
 		if w.writeAnimationPosition(Point{X: resolved.X, Y: resolved.Y}) != AXSuccess {
 			return geometry.Rect{}, false
 		}
 	}
-	if SizeOf(w.ax) != size {
+	if sizeOf(w.ax) != size {
 		if w.writeAnimationSize(size) != AXSuccess {
 			return geometry.Rect{}, false
 		}
@@ -146,7 +146,7 @@ func (w *FakeWindow) setConstrainedAnimationFrame(frame geometry.Rect, placement
 	return w.ax, true
 }
 
-func (w *FakeWindow) beginAnimatedAdjustment() func() {
+func (w *fakeWindow) beginAnimatedAdjustment() func() {
 	w.adjustments++
 	return func() { w.restores++ }
 }
@@ -167,11 +167,11 @@ func (d *testDriver) stop() { d.stops++ }
 
 // newTestDirect returns a core that reads its clock from *now and reads the
 // WindowServer frame of the fake windows. mutate may adjust the options.
-func newTestDirect(now *float64, mutate func(*DirectOptions)) *Direct {
-	opts := DirectOptions{
+func newTestDirect(now *float64, mutate func(*directOptions)) *direct {
+	opts := directOptions{
 		Clock: func() float64 { return *now },
-		ReadServerFrame: func(element Element) (geometry.Rect, bool) {
-			return element.(*FakeWindow).serverFrame()
+		ReadServerFrame: func(element element) (geometry.Rect, bool) {
+			return element.(*fakeWindow).serverFrame()
 		},
 	}
 	if mutate != nil {
@@ -187,7 +187,7 @@ func testPlacement() Placement {
 
 // TestRun advances c at 60 Hz, from *now, until done reports true. It fails the
 // test when the time limit passes first.
-func testRun(t *testing.T, c *Direct, now *float64, limit float64, done func() bool) {
+func testRun(t *testing.T, c *direct, now *float64, limit float64, done func() bool) {
 	t.Helper()
 	for !done() {
 		require.Falsef(t, *now >= limit, "not done by t=%.3f", limit)
@@ -199,7 +199,7 @@ func testRun(t *testing.T, c *Direct, now *float64, limit float64, done func() b
 // TestRunCurve is TestRun for a frame animation from origin to destination
 // that started at start. Each position written while the animation runs must lie on
 // the curve within one point. It returns the number of positions checked.
-func testRunCurve(t *testing.T, c *Direct, w *FakeWindow, now *float64, start float64,
+func testRunCurve(t *testing.T, c *direct, w *fakeWindow, now *float64, start float64,
 	origin, destination geometry.Rect, limit float64, done func() bool) int {
 	t.Helper()
 	checked := 0
@@ -212,7 +212,7 @@ func testRunCurve(t *testing.T, c *Direct, w *FakeWindow, now *float64, start fl
 		if !running || c.activity.animation == nil {
 			continue
 		}
-		eased := CurveValue((*now - start) / CurveDuration)
+		eased := curveValue((*now - start) / curveDuration)
 		wantX := origin.X + (destination.X-origin.X)*eased
 		wantY := origin.Y + (destination.Y-origin.Y)*eased
 		for _, p := range w.positions[before:] {
@@ -225,10 +225,10 @@ func testRunCurve(t *testing.T, c *Direct, w *FakeWindow, now *float64, start fl
 	return checked
 }
 
-// TestWinAnimDirectMoveFollowsCurveAndSettles checks a placed move: the frames follow
+// TestDirectMoveFollowsCurveAndSettles checks a placed move: the frames follow
 // the curve, the final frame lands exactly on the destination, and the settlement then
 // completes with that frame.
-func TestWinAnimDirectMoveFollowsCurveAndSettles(t *testing.T) {
+func TestDirectMoveFollowsCurveAndSettles(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -260,9 +260,9 @@ func TestWinAnimDirectMoveFollowsCurveAndSettles(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectConstrainedWindowCompletesAtAchievedFrame checks that a window that
+// TestDirectConstrainedWindowCompletesAtAchievedFrame checks that a window that
 // refuses the requested size completes at the frame it achieved.
-func TestWinAnimDirectConstrainedWindowCompletesAtAchievedFrame(t *testing.T) {
+func TestDirectConstrainedWindowCompletesAtAchievedFrame(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -286,9 +286,9 @@ func TestWinAnimDirectConstrainedWindowCompletesAtAchievedFrame(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectCancelStopsWritesWithoutStaleWrite checks that cancel stops the motion
+// TestDirectCancelStopsWritesWithoutStaleWrite checks that cancel stops the motion
 // at once: no completion, no later write, and the Enhanced UI restore runs once.
-func TestWinAnimDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
+func TestDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -328,10 +328,10 @@ func TestWinAnimDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectRapidReplacementContinuesFromCurrentFrame checks that a second request
+// TestDirectRapidReplacementContinuesFromCurrentFrame checks that a second request
 // replaces the first one mid-motion: the first never completes, and the second moves from
 // the frame the window has reached along its own curve.
-func TestWinAnimDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
+func TestDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -366,9 +366,9 @@ func TestWinAnimDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectFinishJumpsToDestination checks that finish moves an unplaced frame
+// TestDirectFinishJumpsToDestination checks that finish moves an unplaced frame
 // animation to its destination at once, and completes with that frame.
-func TestWinAnimDirectFinishJumpsToDestination(t *testing.T) {
+func TestDirectFinishJumpsToDestination(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -391,9 +391,9 @@ func TestWinAnimDirectFinishJumpsToDestination(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectWindowDisappearsFailsCleanly checks that a window whose reads and
+// TestDirectWindowDisappearsFailsCleanly checks that a window whose reads and
 // writes start failing mid-motion completes with a null frame, without writing again.
-func TestWinAnimDirectWindowDisappearsFailsCleanly(t *testing.T) {
+func TestDirectWindowDisappearsFailsCleanly(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -419,9 +419,9 @@ func TestWinAnimDirectWindowDisappearsFailsCleanly(t *testing.T) {
 	assert.Falsef(t, c.activity.window != nil || c.activity.animation != nil, "the core still holds the window after failure")
 }
 
-// TestWinAnimDirectKeyboardPathUsesKeyboardMotion checks that the keyboard profile moves
+// TestDirectKeyboardPathUsesKeyboardMotion checks that the keyboard profile moves
 // the window along the keyboard motion, and completes at the destination.
-func TestWinAnimDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
+func TestDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -454,10 +454,10 @@ func TestWinAnimDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectRepeatedKeyboardActionRetargetsSession checks that a keyboard request
+// TestDirectRepeatedKeyboardActionRetargetsSession checks that a keyboard request
 // during a keyboard motion retargets the same session: one Enhanced UI adjustment, the
 // newest completion, and the newest destination.
-func TestWinAnimDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
+func TestDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -485,10 +485,10 @@ func TestWinAnimDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectMouseDownRule checks the mouse-down rule: a running frame animation
+// TestDirectMouseDownRule checks the mouse-down rule: a running frame animation
 // is finished, a released snap that has not started is cancelled, and nothing else
 // happens when the core is idle.
-func TestWinAnimDirectMouseDownRule(t *testing.T) {
+func TestDirectMouseDownRule(t *testing.T) {
 	t.Run("running frame animation finishes", func(t *testing.T) {
 		now := 0.0
 		c := newTestDirect(&now, nil)
@@ -526,9 +526,9 @@ func TestWinAnimDirectMouseDownRule(t *testing.T) {
 	})
 }
 
-// TestWinAnimDirectCancelIfTargetDiffersByPID checks that the pid rule cancels only a
+// TestDirectCancelIfTargetDiffersByPID checks that the pid rule cancels only a
 // motion for another process, and never cancels for an unknown pid.
-func TestWinAnimDirectCancelIfTargetDiffersByPID(t *testing.T) {
+func TestDirectCancelIfTargetDiffersByPID(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -547,9 +547,9 @@ func TestWinAnimDirectCancelIfTargetDiffersByPID(t *testing.T) {
 	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "a different pid did not cancel the animation")
 }
 
-// TestWinAnimDirectReleasedSnapStartsWhenStable checks that a released snap waits for
+// TestDirectReleasedSnapStartsWhenStable checks that a released snap waits for
 // WindowServer to agree with AX and stay still, then animates from that frame.
-func TestWinAnimDirectReleasedSnapStartsWhenStable(t *testing.T) {
+func TestDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -571,9 +571,9 @@ func TestWinAnimDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
 }
 
-// TestWinAnimDirectReleasedSnapFallsBackWithoutWindowServer checks that a released snap
+// TestDirectReleasedSnapFallsBackWithoutWindowServer checks that a released snap
 // whose WindowServer frame never appears gives up after its wait, without moving the window.
-func TestWinAnimDirectReleasedSnapFallsBackWithoutWindowServer(t *testing.T) {
+func TestDirectReleasedSnapFallsBackWithoutWindowServer(t *testing.T) {
 	now := 0.0
 	c := newTestDirect(&now, nil)
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -589,12 +589,12 @@ func TestWinAnimDirectReleasedSnapFallsBackWithoutWindowServer(t *testing.T) {
 	}
 }
 
-// TestWinAnimDirectMissionControlCancelsAtNextCheck checks that Mission Control refuses
+// TestDirectMissionControlCancelsAtNextCheck checks that Mission Control refuses
 // a motion at once, and cancels a running one at the next environment check.
-func TestWinAnimDirectMissionControlCancelsAtNextCheck(t *testing.T) {
+func TestDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 	t.Run("refused when already showing", func(t *testing.T) {
 		now := 0.0
-		c := newTestDirect(&now, func(o *DirectOptions) {
+		c := newTestDirect(&now, func(o *directOptions) {
 			o.MissionControlActive = func() bool { return true }
 		})
 		w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -608,7 +608,7 @@ func TestWinAnimDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 	t.Run("running motion cancels", func(t *testing.T) {
 		now := 0.0
 		showing := false
-		c := newTestDirect(&now, func(o *DirectOptions) {
+		c := newTestDirect(&now, func(o *directOptions) {
 			o.MissionControlActive = func() bool { return showing }
 		})
 		w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -633,11 +633,11 @@ func TestWinAnimDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 	})
 }
 
-// TestWinAnimDirectDisabledCompletesWithoutWriting checks that a disabled core refuses
+// TestDirectDisabledCompletesWithoutWriting checks that a disabled core refuses
 // the motion without touching the window.
-func TestWinAnimDirectDisabledCompletesWithoutWriting(t *testing.T) {
+func TestDirectDisabledCompletesWithoutWriting(t *testing.T) {
 	now := 0.0
-	c := newTestDirect(&now, func(o *DirectOptions) {
+	c := newTestDirect(&now, func(o *directOptions) {
 		o.Enabled = func() bool { return false }
 	})
 	w := newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300})
@@ -649,13 +649,13 @@ func TestWinAnimDirectDisabledCompletesWithoutWriting(t *testing.T) {
 	assert.Falsef(t, w.adjustments != 0 || len(w.positions) != 0 || len(w.sizes) != 0, "a disabled core wrote to the window")
 }
 
-// TestWinAnimDirectDriverHooks checks the driving hooks: a driven core starts its driver
+// TestDirectDriverHooks checks the driving hooks: a driven core starts its driver
 // for the active destination, stops it on cancel, drives at the reported rate, and
 // throttles drive calls. A core that does not advance itself never calls the driver.
-func TestWinAnimDirectDriverHooks(t *testing.T) {
+func TestDirectDriverHooks(t *testing.T) {
 	now := 0.0
 	driver := &testDriver{rate: 120}
-	c := newTestDirect(&now, func(o *DirectOptions) {
+	c := newTestDirect(&now, func(o *directOptions) {
 		o.AutomaticallyAdvances = true
 		o.Driver = driver
 	})
@@ -683,7 +683,7 @@ func TestWinAnimDirectDriverHooks(t *testing.T) {
 	}
 
 	idle := &testDriver{rate: 60}
-	quiet := newTestDirect(&now, func(o *DirectOptions) { o.Driver = idle })
+	quiet := newTestDirect(&now, func(o *directOptions) { o.Driver = idle })
 	quiet.animate(newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300}),
 		AnimateRequest{To: destination, Placement: &placement})
 	if len(idle.starts) != 0 || idle.stops != 0 {
@@ -691,12 +691,12 @@ func TestWinAnimDirectDriverHooks(t *testing.T) {
 	}
 }
 
-// TestWinAnimDriverFrameRate checks the rate the driver reports is capped and defaulted.
-func TestWinAnimDriverFrameRate(t *testing.T) {
+// TestDriverFrameRate checks the rate the driver reports is capped and defaulted.
+func TestDriverFrameRate(t *testing.T) {
 	cases := map[int]int{0: 60, -1: 60, 60: 60, 120: 120, 240: 120}
 	for in, want := range cases {
 		{
-			got := DriverFrameRate(in)
+			got := driverFrameRate(in)
 			assert.Equalf(t, want, got, "DriverFrameRate(%d) = %d, want %d", in, got, want)
 		}
 	}

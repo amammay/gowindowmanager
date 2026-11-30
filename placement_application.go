@@ -121,9 +121,11 @@ func (s *actionSession) applyPlacement(p *placementPlan, write placementWrite) (
 		p.target.frame = frame
 		return placementResult{frame: frame}, err
 	}
-	if !write.fixedSize && s.animatedMove(p.context.window, p.context.action, p.context.source,
-		write.initial, p.target.frame, p.context.frame, p.context.displays, p.context.primary,
-		write.settlement.onSettlement, write.settlement.onCancelled) {
+	if !write.fixedSize && s.animatedMove(p.context.window, animatedMoveRequest{
+		action: p.context.action, source: p.context.source, initial: write.initial, target: p.target.frame,
+		frame: p.context.frame, displays: p.context.displays, primary: p.context.primary,
+		completion: write.settlement.onSettlement, cancelled: write.settlement.onCancelled,
+	}) {
 		return placementResult{frame: p.target.frame, animated: true}, nil
 	}
 	s.cancelAnimationFor(p.context.window)

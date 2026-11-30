@@ -69,6 +69,12 @@ ASCII-only name case, UTF-8-safe truncation for C buffers, and numeric-aware tit
 live in [`internal/textutil`](internal/textutil). Run `go test ./internal/textutil` to test
 them without native code.
 
+The window animation model (easing curves, pacing, placement and settlement state machines,
+the direct animator core and its window element, and the animator that owns one motion per
+window) lives in [`internal/winanim`](internal/winanim). Run `go test ./internal/winanim` to
+test it with a fake window and a manual clock. The session routing (`animation_session.go`),
+the listener wiring and the Accessibility raw in `native_darwin.go` stay in the main package.
+
 Listener actions enter through `action_session.go`. Session configuration and reloads
 live in `session_settings.go`, and per-window restore/repeat state lives in `history.go`.
 `placement_policy.go` applies session settings to geometry; `placement_pipeline.go`

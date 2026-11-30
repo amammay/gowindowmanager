@@ -19,9 +19,9 @@ func PlacementFor(zone, screen geometry.Rect) Placement {
 
 func Nearly(a, b, tolerance float64) bool { return math.Abs(a-b) <= tolerance }
 
-// TestWinAnimMinimumSizeKeepsEverySelectedEdgeAndCorner ports upstream
+// TestMinimumSizeKeepsEverySelectedEdgeAndCorner ports upstream
 // WindowAnimationPlacementTests.testMinimumSizeKeepsEverySelectedEdgeAndCorner.
-func TestWinAnimMinimumSizeKeepsEverySelectedEdgeAndCorner(t *testing.T) {
+func TestMinimumSizeKeepsEverySelectedEdgeAndCorner(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	cases := []struct {
 		zone   geometry.Rect
@@ -44,9 +44,9 @@ func TestWinAnimMinimumSizeKeepsEverySelectedEdgeAndCorner(t *testing.T) {
 	}
 }
 
-// TestWinAnimWidthLimitDoesNotReverseMotionOrJumpAtTheEnd ports
+// TestWidthLimitDoesNotReverseMotionOrJumpAtTheEnd ports
 // testWidthLimitDoesNotReverseMotionOrJumpAtTheEnd.
-func TestWinAnimWidthLimitDoesNotReverseMotionOrJumpAtTheEnd(t *testing.T) {
+func TestWidthLimitDoesNotReverseMotionOrJumpAtTheEnd(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	origin := geometry.Rect{X: 100, Y: 100, Width: 1100, Height: 650}
 	target := geometry.Rect{X: 702, Y: 29, Width: 701, Height: 869}
@@ -69,9 +69,9 @@ func TestWinAnimWidthLimitDoesNotReverseMotionOrJumpAtTheEnd(t *testing.T) {
 	assert.Truef(t, Nearly(previous.X, 490, 0.001), "final X = %v, want 490", previous.X)
 }
 
-// TestWinAnimMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter ports
+// TestMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter ports
 // testMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter.
-func TestWinAnimMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter(t *testing.T) {
+func TestMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	target := geometry.Rect{X: 702, Y: 29, Width: 701, Height: 869}
 	for _, size := range []Size{{600, 400}, {600, 450}} {
@@ -84,9 +84,9 @@ func TestWinAnimMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter(t *t
 	}
 }
 
-// TestWinAnimCenteredLayoutCentersBothConstrainedDimensions ports
+// TestCenteredLayoutCentersBothConstrainedDimensions ports
 // testCenteredLayoutCentersBothConstrainedDimensions.
-func TestWinAnimCenteredLayoutCentersBothConstrainedDimensions(t *testing.T) {
+func TestCenteredLayoutCentersBothConstrainedDimensions(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	target := geometry.Rect{X: 351, Y: 129, Width: 702, Height: 669}
 	got := PlacementFor(target, screen).frame(target, Size{913, 400}, screen, 1)
@@ -94,9 +94,9 @@ func TestWinAnimCenteredLayoutCentersBothConstrainedDimensions(t *testing.T) {
 	assert.Truef(t, Nearly(got.Y+got.Height/2, target.Y+target.Height/2, 0.5), "midY = %v, want about %v", got.Y+got.Height/2, target.Y+target.Height/2)
 }
 
-// TestWinAnimDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea ports
+// TestDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea ports
 // testDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea.
-func TestWinAnimDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea(t *testing.T) {
+func TestDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea(t *testing.T) {
 	screens := []geometry.Rect{
 		{X: 45, Y: 29, Width: 1395, Height: 869},
 		{X: 0, Y: 29, Width: 1403, Height: 869},
@@ -113,9 +113,9 @@ func TestWinAnimDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea(t 
 	}
 }
 
-// TestWinAnimInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame ports
+// TestInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame ports
 // testInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame.
-func TestWinAnimInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame(t *testing.T) {
+func TestInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	origin := geometry.Rect{X: 600, Y: 29, Width: 913, Height: 700}
 	target := geometry.Rect{X: 702, Y: 29, Width: 701, Height: 869}
@@ -130,20 +130,20 @@ func TestWinAnimInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame(t *testing
 	}
 }
 
-// TestWinAnimConstrainFrameMatchesNormalWindowBounds ports testGapCorrectionMatchesNormalWindowBounds.
+// TestConstrainFrameMatchesNormalWindowBounds ports testGapCorrectionMatchesNormalWindowBounds.
 // Upstream's CGRect.null case has no Go equivalent; a non-finite frame is returned unchanged instead.
-func TestWinAnimConstrainFrameMatchesNormalWindowBounds(t *testing.T) {
+func TestConstrainFrameMatchesNormalWindowBounds(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
-	got := ConstrainFrame(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 500}, screen, 10)
+	got := constrainFrame(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 500}, screen, 10)
 	assert.Falsef(t, got.X != 793 || got.Y != 39, "origin = (%v, %v), want (793, 39)", got.X, got.Y)
 	nonFinite := geometry.Rect{X: math.Inf(1), Y: math.Inf(1)}
 	{
-		got := ConstrainFrame(nonFinite, screen, 10)
+		got := constrainFrame(nonFinite, screen, 10)
 		assert.Equalf(t, nonFinite, got, "non-finite frame changed to %v", got)
 	}
 }
 
-func TestWinAnimSharedEdgesUseUpstreamNames(t *testing.T) {
+func TestSharedEdgesUseUpstreamNames(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	// Minimum Y is the visual top (AX minY), which upstream names .bottom.
 	got := SharedEdges(geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 434}, screen, 0)
@@ -152,23 +152,23 @@ func TestWinAnimSharedEdgesUseUpstreamNames(t *testing.T) {
 	assert.Truef(t, (SharedEdges(geometry.Rect{X: 10, Y: 40, Width: 100, Height: 100}, screen, 0)) == (Edges{}), "an interior rectangle should share no edges")
 }
 
-func TestWinAnimAlignedInZoneTolerancePinsAndCenters(t *testing.T) {
+func TestAlignedInZoneTolerancePinsAndCenters(t *testing.T) {
 	zone := geometry.Rect{X: 1000, Y: 0, Width: 1000, Height: 1200}
 	// A window a point narrow keeps its X (within alignmentTolerance).
-	narrow := AlignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 999, Height: 1200}, zone, Edges{Left: true, Right: true, Top: true, Bottom: true})
+	narrow := alignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 999, Height: 1200}, zone, Edges{Left: true, Right: true, Top: true, Bottom: true})
 	assert.Equalf(t, float64(1000), narrow.X, "narrow window X = %v, want 1000", narrow.X)
 	// A right-shared edge pins the window to the zone's maximum X.
-	pinned := AlignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 800}, zone, Edges{Right: true, Top: true})
+	pinned := alignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 800}, zone, Edges{Right: true, Top: true})
 	assert.Equalf(t, float64(1400), pinned.X, "right-pinned X = %v, want 1400", pinned.X)
 	// Top (maxY in AX space) pins the window to the bottom of the zone.
-	bottom := AlignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 1000, Height: 800}, zone, Edges{Top: true})
+	bottom := alignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 1000, Height: 800}, zone, Edges{Top: true})
 	assert.Equalf(t, float64(400), bottom.Y, "top-shared Y = %v, want 400", bottom.Y)
 	// No shared edges centers both axes with the rounding of upstream round().
-	centered := AlignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 801}, zone, Edges{})
+	centered := alignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 801}, zone, Edges{})
 	assert.Falsef(t, centered.X != 1200 || centered.Y != 200, "centered origin = (%v, %v), want (1200, 200)", centered.X, centered.Y)
 }
 
-func TestWinAnimPositionBeforeGrowing(t *testing.T) {
+func TestPositionBeforeGrowing(t *testing.T) {
 	p := Placement{screenFrame: geometry.Rect{X: 0, Y: 0, Width: 1000, Height: 800}, constrainToScreen: true}
 	previous := geometry.Rect{X: 700, Y: 100, Width: 200, Height: 200}
 	{
@@ -184,7 +184,7 @@ func TestWinAnimPositionBeforeGrowing(t *testing.T) {
 	}
 }
 
-func TestWinAnimIntermediateFrameDoesNotOvershootTrajectory(t *testing.T) {
+func TestIntermediateFrameDoesNotOvershootTrajectory(t *testing.T) {
 	p := Placement{}
 	previous := geometry.Rect{X: 100, Y: 0, Width: 300, Height: 300}
 	requested := geometry.Rect{X: 200, Y: 0, Width: 300, Height: 300}
@@ -200,7 +200,7 @@ func TestWinAnimIntermediateFrameDoesNotOvershootTrajectory(t *testing.T) {
 	}
 }
 
-func TestWinAnimCoordinatedPositionHoldsOppositeEdge(t *testing.T) {
+func TestCoordinatedPositionHoldsOppositeEdge(t *testing.T) {
 	p := Placement{}
 	previous := geometry.Rect{X: 100, Y: 0, Width: 400, Height: 300}
 	origin := geometry.Rect{X: 100, Y: 0, Width: 400, Height: 300}
@@ -216,27 +216,27 @@ func TestWinAnimCoordinatedPositionHoldsOppositeEdge(t *testing.T) {
 	}
 }
 
-func TestWinAnimAnimationSizeUsesMinimumHint(t *testing.T) {
+func TestAnimationSizeUsesMinimumHint(t *testing.T) {
 	requested := Size{300, 200}
 	origin := Size{500, 400}
 	{
-		got := AnimationSize(requested, origin, nil)
+		got := animationSize(requested, origin, nil)
 		assert.Equalf(t, requested, got, "no hint: %v, want %v", got, requested)
 	}
 	hint := Size{400, 100}
 	{
-		got := AnimationSize(requested, origin, &hint)
+		got := animationSize(requested, origin, &hint)
 		assert.Equalf(t, Size{400, 200}, got, "hint: %v, want {400 200}", got)
 	}
 	far := Size{600, 100}
 	{
-		got := AnimationSize(requested, origin, &far)
+		got := animationSize(requested, origin, &far)
 		assert.Equalf(t, float64(300), got.Width, "hint above origin+2 must be ignored, got width %v", got.Width)
 	}
 }
 
-func TestWinAnimSizeFeedbackFixedWidthAndHeight(t *testing.T) {
-	var f SizeFeedback
+func TestSizeFeedbackFixedWidthAndHeight(t *testing.T) {
+	var f sizeFeedback
 	// The application keeps 600 x 300 whatever is requested, so both axes become fixed.
 	steps := []struct {
 		requested Size
@@ -256,8 +256,8 @@ func TestWinAnimSizeFeedbackFixedWidthAndHeight(t *testing.T) {
 	}
 }
 
-func TestWinAnimSizeFeedbackAspectRatio(t *testing.T) {
-	var f SizeFeedback
+func TestSizeFeedbackAspectRatio(t *testing.T) {
+	var f sizeFeedback
 	steps := []struct {
 		requested, actual Size
 		at                float64
@@ -275,8 +275,8 @@ func TestWinAnimSizeFeedbackAspectRatio(t *testing.T) {
 	assert.Falsef(t, !Nearly(got.Width, 500*4.0/3, 1e-9) || !Nearly(got.Height, 500, 1e-9), "size = %v, want about {666.667 500}", got)
 }
 
-func TestWinAnimSizeFeedbackResetsWithoutServerAgreement(t *testing.T) {
-	var f SizeFeedback
+func TestSizeFeedbackResetsWithoutServerAgreement(t *testing.T) {
+	var f sizeFeedback
 	actual := geometry.Rect{X: 0, Y: 0, Width: 600, Height: 300}
 	f.observe(Size{640, 400}, actual, &actual, 0)
 	f.observe(Size{620, 380}, actual, nil, 0.02)

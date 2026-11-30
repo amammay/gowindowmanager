@@ -11,10 +11,10 @@ import (
 // Deliberately not ported: WindowAnimationDisplayLinkTarget, which wraps CADisplayLink
 // and is the runtime clock.
 
-// Pacing ports WindowAnimationPacing. It chooses a playback rate that divides
+// pacing ports WindowAnimationPacing. It chooses a playback rate that divides
 // the display refresh rate, halving the rate after slow frames and restoring it after
 // sustained fast ones.
-type Pacing struct {
+type pacing struct {
 	maximumRate int
 	divisor     int
 	slow, fast  int
@@ -23,8 +23,8 @@ type Pacing struct {
 
 // newPacing ports WindowAnimationPacing.init(maximumRate:initialRate:). A
 // non-positive maximumRate becomes 60. A nil initialRate prefers the maximum rate.
-func newPacing(maximumRate int, initialRate *float64) Pacing {
-	p := Pacing{divisor: 1}
+func newPacing(maximumRate int, initialRate *float64) pacing {
+	p := pacing{divisor: 1}
 	if maximumRate > 0 {
 		p.maximumRate = maximumRate
 	} else {
@@ -41,24 +41,24 @@ func newPacing(maximumRate int, initialRate *float64) Pacing {
 }
 
 // rate ports WindowAnimationPacing.rate.
-func (p Pacing) rate() float64 { return float64(p.maximumRate) / float64(p.divisor) }
+func (p pacing) rate() float64 { return float64(p.maximumRate) / float64(p.divisor) }
 
 // interval ports WindowAnimationPacing.interval. Lower rates stay aligned to whole
 // display refresh periods, including odd rates.
-func (p Pacing) interval() float64 { return float64(p.divisor) / float64(p.maximumRate) }
+func (p pacing) interval() float64 { return float64(p.divisor) / float64(p.maximumRate) }
 
-// SampleTime ports WindowAnimationPacing.sampleTime. The sample time is the
+// sampleTime ports WindowAnimationPacing.sampleTime. The sample time is the
 // current time, or the deadline when it is sooner and finite, but never more than one
 // display interval ahead and never before now.
-func SampleTime(now float64, deadline *float64, displayInterval float64) float64 {
-	if deadline == nil || !Finite(*deadline) {
+func sampleTime(now float64, deadline *float64, displayInterval float64) float64 {
+	if deadline == nil || !finite(*deadline) {
 		return now
 	}
 	return swiftMax(now, swiftMin(*deadline, now+displayInterval))
 }
 
 // observe ports WindowAnimationPacing.observe(cost:).
-func (p *Pacing) observe(cost float64) {
+func (p *pacing) observe(cost float64) {
 	p.costs = append(p.costs, cost)
 	if len(p.costs) > 8 {
 		p.costs = p.costs[1:]
@@ -93,10 +93,10 @@ func (p *Pacing) observe(cost float64) {
 	}
 }
 
-// FrameBudget ports WindowAnimationFrameBudget. It estimates the cost of an
+// frameBudget ports WindowAnimationFrameBudget. It estimates the cost of an
 // Accessibility size read and of a position write, and decides whether a size read
 // fits before the deadline.
-type FrameBudget struct {
+type frameBudget struct {
 	deadline          *float64
 	sizeReadCost      float64
 	lastSizeRead      *float64
@@ -105,12 +105,12 @@ type FrameBudget struct {
 
 // newFrameBudget returns the upstream initial state: a 0.5 ms size read and a
 // 1 ms position write.
-func newFrameBudget() FrameBudget {
-	return FrameBudget{sizeReadCost: 0.0005, positionWriteCost: 0.001}
+func newFrameBudget() frameBudget {
+	return frameBudget{sizeReadCost: 0.0005, positionWriteCost: 0.001}
 }
 
 // observeSizeRead ports WindowAnimationFrameBudget.observeSizeRead.
-func (b *FrameBudget) observeSizeRead(cost, at, frameInterval float64) {
+func (b *frameBudget) observeSizeRead(cost, at, frameInterval float64) {
 	b.sizeReadCost = swiftMax(cost, b.estimatedSizeReadCost(at, frameInterval)*0.75)
 	t := at
 	b.lastSizeRead = &t
@@ -119,7 +119,7 @@ func (b *FrameBudget) observeSizeRead(cost, at, frameInterval float64) {
 // estimatedSizeReadCost ports WindowAnimationFrameBudget.estimatedSizeReadCost. The
 // estimate halves for every two frame intervals since the last read, so one slow read
 // does not suppress feedback for the rest of the animation.
-func (b *FrameBudget) estimatedSizeReadCost(at, frameInterval float64) float64 {
+func (b *frameBudget) estimatedSizeReadCost(at, frameInterval float64) float64 {
 	if b.lastSizeRead == nil {
 		return b.sizeReadCost
 	}
@@ -128,7 +128,7 @@ func (b *FrameBudget) estimatedSizeReadCost(at, frameInterval float64) float64 {
 }
 
 // observePositionWrite ports WindowAnimationFrameBudget.observePositionWrite.
-func (b *FrameBudget) observePositionWrite(cost float64) {
+func (b *frameBudget) observePositionWrite(cost float64) {
 	b.positionWriteCost = b.positionWriteCost*0.75 + cost*0.25
 }
 
@@ -136,7 +136,7 @@ func (b *FrameBudget) observePositionWrite(cost float64) {
 // read is allowed. A cheap read is allowed shortly after the deadline, so a late display
 // callback does not block resizing. Otherwise the read must fit before the deadline with
 // room for the motion reserve when motion is being written.
-func (b *FrameBudget) allowsSizeRead(at, frameInterval, resizeCost float64, reservingMotion bool) bool {
+func (b *frameBudget) allowsSizeRead(at, frameInterval, resizeCost float64, reservingMotion bool) bool {
 	if b.deadline == nil {
 		return true
 	}
@@ -152,10 +152,10 @@ func (b *FrameBudget) allowsSizeRead(at, frameInterval, resizeCost float64, rese
 	return deadline-at >= readCost+reserve
 }
 
-// ResizeCadence ports WindowAnimationResizeCadence. It chooses how many display
+// resizeCadence ports WindowAnimationResizeCadence. It chooses how many display
 // frames to wait between resize writes, so a slow resize call is not repeated every
 // frame. The count rises after two slow observations and falls after six fast ones.
-type ResizeCadence struct {
+type resizeCadence struct {
 	frameInterval float64
 	frames        int
 	slow, fast    int
@@ -163,15 +163,15 @@ type ResizeCadence struct {
 
 // newResizeCadence ports WindowAnimationResizeCadence.init(frameInterval:cost:).
 // The initial count is the one required by cost, which defaults to zero upstream.
-func newResizeCadence(frameInterval, cost float64) ResizeCadence {
-	c := ResizeCadence{frameInterval: frameInterval, frames: 1}
+func newResizeCadence(frameInterval, cost float64) resizeCadence {
+	c := resizeCadence{frameInterval: frameInterval, frames: 1}
 	c.frames = c.requiredFrames(cost)
 	return c
 }
 
 // requiredFrames is the frame count that a resize costing cost requires. It is capped
 // at 50 ms worth of frames.
-func (c ResizeCadence) requiredFrames(cost float64) int {
+func (c resizeCadence) requiredFrames(cost float64) int {
 	limit := int(math.Ceil(0.05 / c.frameInterval))
 	if limit < 1 {
 		limit = 1
@@ -185,7 +185,7 @@ func (c ResizeCadence) requiredFrames(cost float64) int {
 
 // interval ports WindowAnimationResizeCadence.interval. It is zero when every frame
 // is used.
-func (c ResizeCadence) interval() float64 {
+func (c resizeCadence) interval() float64 {
 	if c.frames > 1 {
 		return float64(c.frames) * c.frameInterval
 	}
@@ -193,7 +193,7 @@ func (c ResizeCadence) interval() float64 {
 }
 
 // observe ports WindowAnimationResizeCadence.observe(cost:).
-func (c *ResizeCadence) observe(cost float64) {
+func (c *resizeCadence) observe(cost float64) {
 	required := c.requiredFrames(cost)
 	if required > c.frames {
 		c.slow++
@@ -216,32 +216,32 @@ func (c *ResizeCadence) observe(cost float64) {
 	}
 }
 
-// ResponseKey ports WindowAnimationResponseKey: a process, a WindowServer window
+// responseKey ports WindowAnimationResponseKey: a process, a WindowServer window
 // and the process launch time, which together identify a window across PID reuse.
-type ResponseKey struct {
+type responseKey struct {
 	pid    int32
 	window uint32
 	launch float64
 }
 
-// ResponseEntry is one remembered pacing and resize cost for a window.
-type ResponseEntry struct {
-	pacing     Pacing
+// responseEntry is one remembered pacing and resize cost for a window.
+type responseEntry struct {
+	pacing     pacing
 	resizeCost float64
 	updatedAt  float64
 }
 
-// ResponseHistory ports WindowAnimationResponseHistory. Entries expire after
+// responseHistory ports WindowAnimationResponseHistory. Entries expire after
 // 30 seconds, and at most 32 are kept, evicting the least recently updated.
-type ResponseHistory struct {
-	entries map[ResponseKey]ResponseEntry
+type responseHistory struct {
+	entries map[responseKey]responseEntry
 }
 
 // entry ports WindowAnimationResponseHistory.entry(for:at:).
-func (h ResponseHistory) entry(key ResponseKey, at float64) (ResponseEntry, bool) {
+func (h responseHistory) entry(key responseKey, at float64) (responseEntry, bool) {
 	e, ok := h.entries[key]
 	if !ok || !(at-e.updatedAt < 30) {
-		return ResponseEntry{}, false
+		return responseEntry{}, false
 	}
 	return e, true
 }
@@ -249,9 +249,9 @@ func (h ResponseHistory) entry(key ResponseKey, at float64) (ResponseEntry, bool
 // record ports WindowAnimationResponseHistory.record. Ties in updatedAt are broken by
 // the smaller key so that eviction is deterministic; upstream's dictionary order is
 // unspecified there.
-func (h *ResponseHistory) record(key ResponseKey, pacing Pacing, resizeCost, at float64) {
+func (h *responseHistory) record(key responseKey, pacing pacing, resizeCost, at float64) {
 	if h.entries == nil {
-		h.entries = map[ResponseKey]ResponseEntry{}
+		h.entries = map[responseKey]responseEntry{}
 	}
 	for k, e := range h.entries {
 		if !(at-e.updatedAt < 30) {
@@ -259,21 +259,21 @@ func (h *ResponseHistory) record(key ResponseKey, pacing Pacing, resizeCost, at 
 		}
 	}
 	if _, present := h.entries[key]; !present && len(h.entries) >= 32 {
-		var oldest ResponseKey
+		var oldest responseKey
 		found := false
 		for k, e := range h.entries {
 			if !found || e.updatedAt < h.entries[oldest].updatedAt ||
-				(e.updatedAt == h.entries[oldest].updatedAt && ResponseKeyLess(k, oldest)) {
+				(e.updatedAt == h.entries[oldest].updatedAt && responseKeyLess(k, oldest)) {
 				oldest = k
 				found = true
 			}
 		}
 		delete(h.entries, oldest)
 	}
-	h.entries[key] = ResponseEntry{pacing: pacing, resizeCost: resizeCost, updatedAt: at}
+	h.entries[key] = responseEntry{pacing: pacing, resizeCost: resizeCost, updatedAt: at}
 }
 
-func ResponseKeyLess(a, b ResponseKey) bool {
+func responseKeyLess(a, b responseKey) bool {
 	if a.pid != b.pid {
 		return a.pid < b.pid
 	}

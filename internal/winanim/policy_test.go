@@ -9,7 +9,7 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
-func TestWinAnimRequestCancelRunsOnceAndCompleteSuppressesIt(t *testing.T) {
+func TestRequestCancelRunsOnceAndCompleteSuppressesIt(t *testing.T) {
 	calls := 0
 	r := newRequest(func() { calls++ })
 	r.cancel()
@@ -24,7 +24,7 @@ func TestWinAnimRequestCancelRunsOnceAndCompleteSuppressesIt(t *testing.T) {
 	assert.Equalf(t, 0, calls, "a completed request must not run cancellation, ran %d", calls)
 }
 
-func TestWinAnimRequestGeometryChangesAreConsumed(t *testing.T) {
+func TestRequestGeometryChangesAreConsumed(t *testing.T) {
 	r := newRequest(nil)
 	assert.Falsef(t, r.consumeGeometryChange() || r.consumeResizeChange(), "a new request has no changes")
 	r.geometryChanged(false)
@@ -35,16 +35,16 @@ func TestWinAnimRequestGeometryChangesAreConsumed(t *testing.T) {
 	assert.Truef(t, r.isCurrent(), "an uncompleted request is current")
 }
 
-func TestWinAnimInterruptionPolicy(t *testing.T) {
-	assert.Truef(t, IsMissionControlElement("AXGroup", "mc"), "the mc group should be Mission Control")
-	assert.Falsef(t, IsMissionControlElement("AXGroup", "") || IsMissionControlElement("AXButton", "mc"), "an ordinary Dock group must not match")
+func TestInterruptionPolicy(t *testing.T) {
+	assert.Truef(t, isMissionControlElement("AXGroup", "mc"), "the mc group should be Mission Control")
+	assert.Falsef(t, isMissionControlElement("AXGroup", "") || isMissionControlElement("AXButton", "mc"), "an ordinary Dock group must not match")
 	pid := int32(42)
-	assert.Falsef(t, ShouldCancel(nil, 7), "no activated application must not cancel")
-	assert.Falsef(t, ShouldCancel(&pid, 42), "the target staying active must not cancel")
-	assert.Truef(t, ShouldCancel(&pid, 7), "a different activated application must cancel")
+	assert.Falsef(t, shouldCancel(nil, 7), "no activated application must not cancel")
+	assert.Falsef(t, shouldCancel(&pid, 42), "the target staying active must not cancel")
+	assert.Truef(t, shouldCancel(&pid, 7), "a different activated application must cancel")
 }
 
-func TestWinAnimWritePolicyConfirmsThenPredicts(t *testing.T) {
+func TestWritePolicyConfirmsThenPredicts(t *testing.T) {
 	p := newWritePolicy()
 	frame := geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}
 	assert.Falsef(t, p.needsVerification(), "no request means no verification")
@@ -66,7 +66,7 @@ func TestWinAnimWritePolicyConfirmsThenPredicts(t *testing.T) {
 	assert.Falsef(t, p.confirmations != 0 || p.lastRequest != nil, "a disagreeing readback must reset: %d confirmations", p.confirmations)
 }
 
-func TestWinAnimWritePolicyDoesNotPredictAMovingEdgeAtTheBoundary(t *testing.T) {
+func TestWritePolicyDoesNotPredictAMovingEdgeAtTheBoundary(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 0, Width: 1000, Height: 800}
 	placement := Placement{screenFrame: screen, constrainToScreen: true}
 	p := newWritePolicy()
@@ -83,20 +83,20 @@ func TestWinAnimWritePolicyDoesNotPredictAMovingEdgeAtTheBoundary(t *testing.T) 
 	assert.Truef(t, p.mayPredict(stationary, &stationary, placement, 0.5), "a stationary edge on the boundary is safe to predict")
 }
 
-func TestWinAnimDisplayTransition(t *testing.T) {
+func TestDisplayTransition(t *testing.T) {
 	left := geometry.Rect{X: 0, Y: 0, Width: 1000, Height: 800}
 	right := geometry.Rect{X: 1000, Y: 0, Width: 1000, Height: 800}
 	displays := []geometry.Rect{left, right}
 	{
-		d, ok := DisplayContaining(geometry.Rect{X: 950, Y: 0, Width: 200, Height: 100}, displays)
+		d, ok := displayContaining(geometry.Rect{X: 950, Y: 0, Width: 200, Height: 100}, displays)
 		assert.Falsef(t, !ok || d != right, "largest overlap should win, got %v", d)
 	}
 	{
-		d, ok := DisplayContaining(geometry.Rect{X: 900, Y: 0, Width: 200, Height: 100}, displays)
+		d, ok := displayContaining(geometry.Rect{X: 900, Y: 0, Width: 200, Height: 100}, displays)
 		assert.Falsef(t, !ok || d != left, "a tie keeps the first display, got %v", d)
 	}
 	{
-		_, ok := DisplayContaining(geometry.Rect{X: 5000, Y: 0, Width: 10, Height: 10}, displays)
+		_, ok := displayContaining(geometry.Rect{X: 5000, Y: 0, Width: 10, Height: 10}, displays)
 		assert.Falsef(t, ok, "a frame on no display has no display")
 	}
 	assert.Truef(t, CrossesDisplays(geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, geometry.Rect{X: 1100, Y: 0, Width: 100, Height: 100}, displays), "a move between displays must cross")
@@ -104,10 +104,10 @@ func TestWinAnimDisplayTransition(t *testing.T) {
 	assert.Falsef(t, CrossesDisplays(geometry.Rect{X: 5000, Y: 0, Width: 10, Height: 10}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, displays), "a frame on no display must not cross")
 }
 
-func TestWinAnimFrameAnimationFinalFrameIsAppliedBeforeCleanupOnce(t *testing.T) {
+func TestFrameAnimationFinalFrameIsAppliedBeforeCleanupOnce(t *testing.T) {
 	var events []string
 	destination := geometry.Rect{X: 700, Y: 29, Width: 700, Height: 869}
-	animation := newFrameAnimation(geometry.Rect{}, destination, 0, 0.34, FrameAnimationConfig{
+	animation := newFrameAnimation(geometry.Rect{}, destination, 0, 0.34, frameAnimationConfig{
 		write: func(geometry.Rect, float64) bool { events = append(events, "tick"); return true },
 		finalize: func(frame geometry.Rect) {
 			assert.Equalf(t, destination, frame, "finalize frame = %v, want %v", frame, destination)
@@ -126,9 +126,9 @@ func TestWinAnimFrameAnimationFinalFrameIsAppliedBeforeCleanupOnce(t *testing.T)
 	}
 }
 
-func TestWinAnimFrameAnimationCancellationDoesNotWriteTheDestination(t *testing.T) {
+func TestFrameAnimationCancellationDoesNotWriteTheDestination(t *testing.T) {
 	var events []string
-	animation := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, 0, 0.34, FrameAnimationConfig{
+	animation := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, 0, 0.34, frameAnimationConfig{
 		write:    func(geometry.Rect, float64) bool { return true },
 		finalize: func(geometry.Rect) { events = append(events, "final") },
 		cleanup:  func() { events = append(events, "cleanup") },
@@ -141,13 +141,13 @@ func TestWinAnimFrameAnimationCancellationDoesNotWriteTheDestination(t *testing.
 	assert.Falsef(t, len(events) != 1 || events[0] != "cleanup", "events = %v, want [cleanup]", events)
 }
 
-func TestWinAnimFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
+func TestFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
 	linear := func(p float64) float64 { return p }
 	var frames []geometry.Rect
 	offset := Point{X: 10, Y: 5}
 	applied := true
 	var finals []geometry.Rect
-	a := newFrameAnimation(geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, geometry.Rect{X: 100, Y: 0, Width: 200, Height: 100}, 0, 1, FrameAnimationConfig{
+	a := newFrameAnimation(geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, geometry.Rect{X: 100, Y: 0, Width: 200, Height: 100}, 0, 1, frameAnimationConfig{
 		curve:         linear,
 		offset:        func() Point { return offset },
 		didApplyFrame: func() bool { return applied },
@@ -174,9 +174,9 @@ func TestWinAnimFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
 	assert.Falsef(t, len(finals) != 1 || finals[0] != (geometry.Rect{X: 110, Y: 5, Width: 200, Height: 100}), "final = %v, want the destination offset by (10, 5)", finals)
 }
 
-func TestWinAnimFrameAnimationCapsElapsedPerTick(t *testing.T) {
+func TestFrameAnimationCapsElapsedPerTick(t *testing.T) {
 	writes := 0
-	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, FrameAnimationConfig{
+	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, frameAnimationConfig{
 		curve:                func(p float64) float64 { return p },
 		maximumFrameInterval: func() float64 { return 0.01 },
 		write:                func(geometry.Rect, float64) bool { writes++; return true },
@@ -188,10 +188,10 @@ func TestWinAnimFrameAnimationCapsElapsedPerTick(t *testing.T) {
 	}
 }
 
-func TestWinAnimFrameAnimationFinishNotBeforeDelaysFinishing(t *testing.T) {
+func TestFrameAnimationFinishNotBeforeDelaysFinishing(t *testing.T) {
 	writes := 0
 	finished := false
-	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, FrameAnimationConfig{
+	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, frameAnimationConfig{
 		curve:           func(p float64) float64 { return p },
 		finishNotBefore: func() float64 { return 2 },
 		write:           func(geometry.Rect, float64) bool { writes++; return true },
@@ -205,11 +205,11 @@ func TestWinAnimFrameAnimationFinishNotBeforeDelaysFinishing(t *testing.T) {
 	assert.Falsef(t, !a.isFinished || !finished, "the animation should finish once finishNotBefore is reached")
 }
 
-func TestWinAnimFrameAnimationMaximumDurationFinishesWithoutWriting(t *testing.T) {
+func TestFrameAnimationMaximumDurationFinishesWithoutWriting(t *testing.T) {
 	writes := 0
 	maximum := 0.5
 	finished := false
-	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, FrameAnimationConfig{
+	a := newFrameAnimation(geometry.Rect{}, geometry.Rect{X: 100, Y: 0, Width: 100, Height: 100}, 0, 1, frameAnimationConfig{
 		maximumDuration: &maximum,
 		write:           func(geometry.Rect, float64) bool { writes++; return true },
 		cleanup:         func() { finished = true },

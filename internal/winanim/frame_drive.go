@@ -9,11 +9,11 @@ import (
 // The core's frame animation: each frame's write, the final placement and the handoff
 // to the settlement. The timing model it runs on is in frame.go.
 
-// FrameRun is one frame animation of the core: the arguments of upstream
+// frameRun is one frame animation of the core: the arguments of upstream
 // DirectWindowAnimator.startAnimation and the locals its closures share.
-type FrameRun struct {
-	core        *Direct
-	element     Element
+type frameRun struct {
+	core        *direct
+	element     element
 	origin      geometry.Rect
 	destination geometry.Rect
 	resizeOnly  bool
@@ -31,8 +31,8 @@ type FrameRun struct {
 	previousFrame    geometry.Rect
 	lastSampledFrame *geometry.Rect
 	lastWriteTime    float64
-	sizeFeedback     SizeFeedback
-	resizePause      ResizePause
+	sizeFeedback     sizeFeedback
+	resizePause      resizePause
 	handoff          Handoff
 
 	reachedDestination  bool
@@ -45,24 +45,24 @@ type FrameRun struct {
 // startAnimation ports the private DirectWindowAnimator.startAnimation. It starts the
 // frame animation, which writes each frame through the element, and then the settlement
 // when the motion has a placement.
-func (c *Direct) startAnimation(element Element, from *geometry.Rect, destination geometry.Rect, duration float64,
-	resizeOnly bool, placement *Placement, profile Profile, offset func() Point,
-	curve func(float64) float64, completion func(geometry.Rect)) {
+func (c *direct) startAnimation(element element, m motionStart) {
+	from, destination, duration, resizeOnly, placement, profile, offset, curve, completion :=
+		m.from, m.destination, m.duration, m.resizeOnly, m.placement, m.profile, m.offset, m.curve, m.completion
 	origin := element.frame()
 	if from != nil {
 		origin = *from
 	}
 	if !c.enabled() || !c.environmentIsSafe() || element.isFullScreen() ||
 		!Valid(origin) || !Valid(destination) || origin == destination {
-		completion(NullFrame)
+		completion(nullFrame)
 		return
 	}
 	// Certain apps (such as IINA) apply their aspect ratio asynchronously. Resize once,
 	// then align the settled size at completion without triggering another size change.
-	nativeResize := SizeOf(origin) != SizeOf(destination) && c.isNativeResize(element)
+	nativeResize := sizeOf(origin) != sizeOf(destination) && c.isNativeResize(element)
 	restoreAccessibility := element.beginAnimatedAdjustment()
 	startedAt := c.clock()
-	r := &FrameRun{
+	r := &frameRun{
 		core:                 c,
 		element:              element,
 		origin:               origin,
@@ -83,11 +83,11 @@ func (c *Direct) startAnimation(element Element, from *geometry.Rect, destinatio
 	c.activity.window = element
 
 	frameCurve := curve
-	if c.smoothResize && SizeOf(origin) != SizeOf(destination) {
-		frameCurve = ResizeValue
+	if c.smoothResize && sizeOf(origin) != sizeOf(destination) {
+		frameCurve = resizeValue
 	}
 	maximumDuration := swiftMax(0.6, duration*2.5)
-	c.activity.animation = newFrameAnimation(origin, destination, startedAt, duration, FrameAnimationConfig{
+	c.activity.animation = newFrameAnimation(origin, destination, startedAt, duration, frameAnimationConfig{
 		offset:               offset,
 		curve:                frameCurve,
 		maximumFrameInterval: func() float64 { return 1.0 / 30 },
@@ -113,7 +113,7 @@ func (c *Direct) startAnimation(element Element, from *geometry.Rect, destinatio
 }
 
 // write applies one frame of the motion. It reports false only when an unplaced write fails.
-func (r *FrameRun) write(frame geometry.Rect, progress float64) bool {
+func (r *frameRun) write(frame geometry.Rect, progress float64) bool {
 	st := r.element.state()
 	st.motionApplied = true
 	st.intermediateStep = progress < 1
@@ -142,12 +142,12 @@ func (r *FrameRun) write(frame geometry.Rect, progress float64) bool {
 
 // writePlaced applies one frame of a motion that has a placement, holding it to the
 // placement's constraints and learning from the size the window takes.
-func (r *FrameRun) writePlaced(frame geometry.Rect, progress float64) {
+func (r *frameRun) writePlaced(frame geometry.Rect, progress float64) {
 	c, element, st := r.core, r.element, r.element.state()
 	// Intermediate AX frames use whole points. Once motion rounds to the same frame,
 	// leave it alone until the next distinct sample. Final placement uses the exact
 	// destination in the settlement.
-	sampledFrame := RoundedFrame(frame)
+	sampledFrame := roundedFrame(frame)
 	now := c.clock()
 	endingAt := now
 	if c.activity.animation != nil {
@@ -161,12 +161,12 @@ func (r *FrameRun) writePlaced(frame geometry.Rect, progress float64) {
 		r.handoff.observe(actual, c.serverFrame(element), now)
 	}
 	if r.lastSampledFrame == nil || *r.lastSampledFrame != sampledFrame ||
-		SizeOf(r.previousFrame) != SizeOf(sampledFrame) {
+		sizeOf(r.previousFrame) != sizeOf(sampledFrame) {
 		p := *r.placement
 		requested := sampledFrame
-		planned := AnimationSize(SizeOf(sampledFrame), SizeOf(r.origin), r.hint)
+		planned := animationSize(sizeOf(sampledFrame), sizeOf(r.origin), r.hint)
 		predicted := r.sizeFeedback.size(planned)
-		if predicted != SizeOf(sampledFrame) {
+		if predicted != sizeOf(sampledFrame) {
 			requested = p.frame(sampledFrame, predicted, r.origin, progress)
 		}
 		correction := r.profile.constraintCorrection(now - r.lastWriteTime)
@@ -177,8 +177,9 @@ func (r *FrameRun) writePlaced(frame geometry.Rect, progress float64) {
 		previous := r.previousFrame
 		if achieved, ok := element.setConstrainedAnimationFrame(effective, p, r.origin, progress, &previous, correction); ok {
 			if r.profile == ProfileStandard && !r.resizeOnly {
-				c.observeResizePause(&r.resizePause, element, SizeOf(sampledFrame), achieved,
-					r.previousFrame, r.lastWriteTime, r.destination, p, r.origin, now, endingAt)
+				c.observeResizePause(&r.resizePause, element,
+					resizePauseFrame{requested: sizeOf(sampledFrame), achieved: achieved, previous: r.previousFrame, previousTime: r.lastWriteTime},
+					resizePauseTarget{destination: r.destination, placement: p, origin: r.origin, endingAt: endingAt}, now)
 			}
 			r.previousFrame = achieved
 			last := sampledFrame
@@ -194,9 +195,9 @@ func (r *FrameRun) writePlaced(frame geometry.Rect, progress float64) {
 				if st.yieldRequested {
 					return
 				}
-				r.sizeFeedback.observe(SizeOf(sampledFrame), actual, c.serverFrame(element), now)
+				r.sizeFeedback.observe(sizeOf(sampledFrame), actual, c.serverFrame(element), now)
 			} else {
-				r.sizeFeedback.observe(SizeOf(sampledFrame), achieved, &achieved, now)
+				r.sizeFeedback.observe(sizeOf(sampledFrame), achieved, &achieved, now)
 			}
 		}
 	}
@@ -204,13 +205,13 @@ func (r *FrameRun) writePlaced(frame geometry.Rect, progress float64) {
 		return
 	}
 	if st.observedFrame == nil && sampledFrame == r.destination {
-		r.reachedDestination = Near(element.frame(), r.destination, 0.001) &&
+		r.reachedDestination = near(element.frame(), r.destination, 0.001) &&
 			c.serverFrameNear(element, r.destination, 0.001)
 	}
 }
 
 // finishNotBefore keeps the motion running until a held dimension has caught up.
-func (r *FrameRun) finishNotBefore() float64 {
+func (r *frameRun) finishNotBefore() float64 {
 	if r.resizePause.motion != nil {
 		return r.resizePause.motion.endsAt()
 	}
@@ -218,7 +219,7 @@ func (r *FrameRun) finishNotBefore() float64 {
 }
 
 // finalize makes the last writes of the motion at its destination frame.
-func (r *FrameRun) finalize(frame geometry.Rect) {
+func (r *frameRun) finalize(frame geometry.Rect) {
 	r.finalized = true
 	if motion := r.resizePause.motion; motion != nil {
 		if _, ok := r.core.writePausedPosition(r.element, motion.destination, r.previousFrame, true); !ok {
@@ -233,7 +234,7 @@ func (r *FrameRun) finalize(frame geometry.Rect) {
 }
 
 // finalizeNativeResize aligns the size the application settled on.
-func (r *FrameRun) finalizeNativeResize(frame geometry.Rect) {
+func (r *frameRun) finalizeNativeResize(frame geometry.Rect) {
 	if !r.nativeResizeAccepted {
 		return
 	}
@@ -253,7 +254,7 @@ func (r *FrameRun) finalizeNativeResize(frame geometry.Rect) {
 		aligned.X, aligned.Y = actual.X, actual.Y
 	}
 	if placement != nil {
-		aligned = placement.frame(frame, SizeOf(actual), r.origin, 1)
+		aligned = placement.frame(frame, sizeOf(actual), r.origin, 1)
 	}
 	if aligned.X != actual.X || aligned.Y != actual.Y {
 		if element.writeAnimationPosition(Point{X: aligned.X, Y: aligned.Y}) != AXSuccess {
@@ -269,16 +270,16 @@ func (r *FrameRun) finalizeNativeResize(frame geometry.Rect) {
 
 // finalizePlaced writes the destination size of a placed motion. The settlement
 // aligns the position and verifies the result.
-func (r *FrameRun) finalizePlaced(frame geometry.Rect) {
+func (r *frameRun) finalizePlaced(frame geometry.Rect) {
 	element := r.element
 	if observed := element.state().observedFrame; observed != nil {
 		actual := *observed
-		if Near(actual, frame, 0.5) {
+		if near(actual, frame, 0.5) {
 			r.finalResizeAccepted = true
-		} else if SizeOf(actual) == SizeOf(frame) {
+		} else if sizeOf(actual) == sizeOf(frame) {
 			r.finalResizeAccepted = true
 		} else {
-			result := element.writeAnimationSize(SizeOf(frame))
+			result := element.writeAnimationSize(sizeOf(frame))
 			// A timeout may already have applied the resize. The next settlement
 			// tick verifies it before any retry.
 			r.finalResizeAccepted = result == AXSuccess || result == AXCannotComplete
@@ -288,13 +289,13 @@ func (r *FrameRun) finalizePlaced(frame geometry.Rect) {
 	// Do not align a possibly stale size and immediately report success. The
 	// settlement verifies the achieved frame on later ticks.
 	actual := element.frame()
-	r.finalResizeAccepted = (Valid(actual) && SizeOf(actual) == SizeOf(frame)) ||
-		element.writeAnimationSize(SizeOf(frame)) == AXSuccess
+	r.finalResizeAccepted = (Valid(actual) && sizeOf(actual) == sizeOf(frame)) ||
+		element.writeAnimationSize(sizeOf(frame)) == AXSuccess
 	if r.finalResizeAccepted {
 		placed := element.frame()
 		confirmed := r.core.serverFrame(element)
 		r.handoff.observe(placed, confirmed, r.core.clock())
-		if Near(placed, frame, 0.001) && confirmed != nil && Near(*confirmed, frame, 0.001) {
+		if near(placed, frame, 0.001) && confirmed != nil && near(*confirmed, frame, 0.001) {
 			verified := placed
 			r.verifiedFinalFrame = &verified
 		}
@@ -302,7 +303,7 @@ func (r *FrameRun) finalizePlaced(frame geometry.Rect) {
 }
 
 // cleanup ends the motion. The accessibility policy stays while a settlement follows.
-func (r *FrameRun) cleanup() {
+func (r *frameRun) cleanup() {
 	r.core.clearFrameAnimation()
 	if !r.finalized || !r.needsSettlement {
 		r.restoreAccessibility()
@@ -310,7 +311,7 @@ func (r *FrameRun) cleanup() {
 }
 
 // complete hands a finished motion to the settlement, or reports its frame.
-func (r *FrameRun) complete(requested geometry.Rect) {
+func (r *frameRun) complete(requested geometry.Rect) {
 	if r.needsSettlement {
 		r.settle(requested)
 		return
@@ -321,11 +322,11 @@ func (r *FrameRun) complete(requested geometry.Rect) {
 		achieved := r.element.frame()
 		sizeMatches := math.Abs(achieved.Width-requested.Width) <= 1 && math.Abs(achieved.Height-requested.Height) <= 1
 		positionMatches := r.resizeOnly || (math.Abs(achieved.X-requested.X) <= 1 && math.Abs(achieved.Y-requested.Y) <= 1)
-		if FiniteRect(achieved) && sizeMatches && positionMatches {
+		if finiteRect(achieved) && sizeMatches && positionMatches {
 			r.finalFrame = &achieved
 		}
 	}
-	frame := NullFrame
+	frame := nullFrame
 	if r.finalFrame != nil {
 		frame = *r.finalFrame
 	}
@@ -333,10 +334,10 @@ func (r *FrameRun) complete(requested geometry.Rect) {
 }
 
 // settle starts the settlement of a placed motion whose final resize was accepted.
-func (r *FrameRun) settle(requested geometry.Rect) {
+func (r *frameRun) settle(requested geometry.Rect) {
 	if !r.finalResizeAccepted {
 		r.restoreAccessibility()
-		r.completion(NullFrame)
+		r.completion(nullFrame)
 		return
 	}
 	c, st := r.core, r.element.state()
@@ -347,11 +348,11 @@ func (r *FrameRun) settle(requested geometry.Rect) {
 		tolerance = 0.001
 		probe = true
 	}
-	c.beginSettlement(r.element, &PendingSettlement{
+	c.beginSettlement(r.element, &pendingSettlement{
 		destination: requested,
 		origin:      r.origin,
 		placement:   *r.placement,
-		stability: newSettlement(now, SettlementOptions{
+		stability: newSettlement(now, settlementOptions{
 			VerifiedFrame:            r.verifiedFinalFrame,
 			AlignmentTolerance:       tolerance,
 			Handoff:                  r.handoff.evidence(requested, now),
@@ -361,4 +362,18 @@ func (r *FrameRun) settle(requested geometry.Rect) {
 		cleanup:    r.restoreAccessibility,
 		completion: r.completion,
 	})
+}
+
+// motionStart is a motion startAnimation runs: its origin (nil reads the element's frame),
+// its destination and the shape of the motion.
+type motionStart struct {
+	from        *geometry.Rect
+	destination geometry.Rect
+	duration    float64
+	resizeOnly  bool
+	placement   *Placement
+	profile     Profile
+	offset      func() Point
+	curve       func(float64) float64
+	completion  func(geometry.Rect)
 }

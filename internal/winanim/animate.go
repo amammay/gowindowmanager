@@ -15,7 +15,7 @@ type AnimateRequest struct {
 	From *geometry.Rect
 	// To is the destination frame.
 	To geometry.Rect
-	// Duration is in seconds. Zero selects CurveDuration.
+	// Duration is in seconds. Zero selects curveDuration.
 	Duration float64
 	// ResizeOnly animates the size and leaves the position alone.
 	ResizeOnly bool
@@ -30,7 +30,7 @@ type AnimateRequest struct {
 	Profile Profile
 	// Offset is added to every frame. Nil is zero.
 	Offset func() Point
-	// Curve maps progress to eased progress. Nil is CurveValue.
+	// Curve maps progress to eased progress. Nil is curveValue.
 	Curve func(progress float64) float64
 	// Completion receives the placed frame, or a null frame when the window was not
 	// placed. It is not called when the animation is cancelled or replaced.
@@ -39,10 +39,10 @@ type AnimateRequest struct {
 	Cancelled func()
 }
 
-// PendingRelease is the released-snap wait, upstream's PendingRelease.
-type PendingRelease struct {
+// pendingRelease is the released-snap wait, upstream's pendingRelease.
+type pendingRelease struct {
 	destination geometry.Rect
-	stability   *ReleasedSnapStability
+	stability   *releasedSnapStability
 	start       func(origin geometry.Rect)
 	fallback    func()
 }
@@ -50,14 +50,14 @@ type PendingRelease struct {
 // animate ports DirectWindowAnimator.animate. It replaces the active motion of any
 // window, starting from the frame it has now, and it makes the requested window the
 // active one.
-func (c *Direct) animate(element Element, req AnimateRequest) {
+func (c *direct) animate(element element, req AnimateRequest) {
 	completion := req.Completion
 	if completion == nil {
 		completion = func(geometry.Rect) {}
 	}
 	duration := req.Duration
 	if duration == 0 {
-		duration = CurveDuration
+		duration = curveDuration
 	}
 	offset := req.Offset
 	if offset == nil {
@@ -65,7 +65,7 @@ func (c *Direct) animate(element Element, req AnimateRequest) {
 	}
 	curve := req.Curve
 	if curve == nil {
-		curve = CurveValue
+		curve = curveValue
 	}
 
 	c.generation++
@@ -103,7 +103,7 @@ func (c *Direct) animate(element Element, req AnimateRequest) {
 
 	if req.ReleasedSnap && !req.ResizeOnly {
 		fallback := func() {
-			frame := NullFrame
+			frame := nullFrame
 			if req.ReleasedSnapFallback != nil {
 				frame = req.ReleasedSnapFallback()
 			}
@@ -119,18 +119,22 @@ func (c *Direct) animate(element Element, req AnimateRequest) {
 				fallback()
 				return
 			}
-			c.startAnimation(element, &origin, req.To, duration, req.ResizeOnly, req.Placement,
-				req.Profile, offset, curve, completion)
+			c.startAnimation(element, motionStart{
+				from: &origin, destination: req.To, duration: duration, resizeOnly: req.ResizeOnly,
+				placement: req.Placement, profile: req.Profile, offset: offset, curve: curve, completion: completion,
+			})
 		}, fallback)
 		return
 	}
-	c.startAnimation(element, req.From, req.To, duration, req.ResizeOnly, req.Placement, req.Profile,
-		offset, curve, completion)
+	c.startAnimation(element, motionStart{
+		from: req.From, destination: req.To, duration: duration, resizeOnly: req.ResizeOnly,
+		placement: req.Placement, profile: req.Profile, offset: offset, curve: curve, completion: completion,
+	})
 }
 
 // advanceRelease is the released-snap step of advance: once the window is stable it
 // starts the motion from the frame it reports, or places it immediately.
-func (c *Direct) advanceRelease(at float64) {
+func (c *direct) advanceRelease(at float64) {
 	pending := c.activity.pendingRelease
 	ax := c.activity.window.frame()
 	server := c.serverFrame(c.activity.window)

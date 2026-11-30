@@ -9,11 +9,11 @@ import (
 )
 
 // animElement builds an element over a fake window and a clock.
-func animElement(frame geometry.Rect) (*AXWindow, *animAXState, *animFakeRaw) {
+func animElement(frame geometry.Rect) (*axWindow, *animAXState, *animFakeRaw) {
 	st := &animAXState{frame: frame}
 	raw := &animFakeRaw{st: st}
 	clock := &animClock{}
-	e := newAXWindow(raw, ElementOptions{pid: 4242, hasPID: true, bundle: "com.example.app", hasBundle: true,
+	e := newAXWindow(raw, elementOptions{pid: 4242, hasPID: true, bundle: "com.example.app", hasBundle: true,
 		windowID: 7, clock: clock.read, displayRate: 1.0 / 60})
 	return e, st, raw
 }
@@ -78,7 +78,7 @@ func TestElementSizeReadIsRefusedPastItsDeadline(t *testing.T) {
 
 func TestElementWritesCountAndReleaseCleansReads(t *testing.T) {
 	e, st, _ := animElement(geometry.Rect{X: 0, Y: 0, Width: 10, Height: 10})
-	reads := &ReadCache{}
+	reads := &readCache{}
 	e.st.reads = reads
 	require.True(t, (e.writeAnimationSize(Size{Width: 20, Height: 20})) == (AXSuccess), "size write failed")
 	require.False(t, reads.size != nil || reads.position != nil, "a size write left its readbacks cached")
@@ -87,11 +87,11 @@ func TestElementWritesCountAndReleaseCleansReads(t *testing.T) {
 	}
 }
 
-func launchElement(frame geometry.Rect, launch float64, launchTime func(pid int32) (float64, bool)) (*AXWindow, *animAXState) {
+func launchElement(frame geometry.Rect, launch float64, launchTime func(pid int32) (float64, bool)) (*axWindow, *animAXState) {
 	st := &animAXState{frame: frame}
 	raw := &animFakeRaw{st: st}
 	clock := &animClock{}
-	e := newAXWindow(raw, ElementOptions{pid: 4242, hasPID: true, windowID: 7,
+	e := newAXWindow(raw, elementOptions{pid: 4242, hasPID: true, windowID: 7,
 		clock: clock.read, displayRate: 1.0 / 60, launch: launch, hasLaunch: true, launchTime: launchTime})
 	return e, st
 }
@@ -131,7 +131,7 @@ func TestElementRefusesWritesWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 
 func TestElementWithoutALaunchTimeKeepsTheOldWrites(t *testing.T) {
 	st := &animAXState{frame: geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}}
-	e := newAXWindow(&animFakeRaw{st: st}, ElementOptions{pid: 4242, hasPID: true, windowID: 7})
+	e := newAXWindow(&animFakeRaw{st: st}, elementOptions{pid: 4242, hasPID: true, windowID: 7})
 	require.False(t, e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXSuccess ||
 		e.writeAnimationSize(Size{Width: 60, Height: 60}) != AXSuccess, "a nil launch time refused writes")
 	if st.positionWrites != 1 || st.sizeWrites != 1 {

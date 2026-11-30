@@ -12,13 +12,13 @@ import (
 // The upstream class holds AX and Accessibility callbacks. Here they are plain
 // function fields, so the timing and frame sequence are testable without a window.
 
-// FrameAnimationConfig holds the optional behavior of a FrameAnimation.
+// frameAnimationConfig holds the optional behavior of a frameAnimation.
 // A nil field takes upstream's default: no offset, WindowAnimationCurve.value,
 // a frame that always applies, no early finish, and finishing at any time.
-type FrameAnimationConfig struct {
+type frameAnimationConfig struct {
 	// offset is added to every frame and to the final frame. Default: zero.
 	offset func() Point
-	// curve maps progress in [0, 1] to eased progress. Default: CurveValue.
+	// curve maps progress in [0, 1] to eased progress. Default: curveValue.
 	curve func(progress float64) float64
 	// maximumFrameInterval, when set, bounds how far one tick may advance elapsed time.
 	maximumFrameInterval func() float64
@@ -45,15 +45,15 @@ type FrameAnimationConfig struct {
 	completion func(final geometry.Rect)
 }
 
-// FrameAnimation ports WindowFrameAnimation. It advances by elapsed time and
+// frameAnimation ports WindowFrameAnimation. It advances by elapsed time and
 // skips missed frames. It writes the destination exactly once, through finalize, and
 // never on cancellation.
-type FrameAnimation struct {
+type frameAnimation struct {
 	destination  geometry.Rect
 	origin       geometry.Rect
 	startTime    float64
 	duration     float64
-	cfg          FrameAnimationConfig
+	cfg          frameAnimationConfig
 	previousTime float64
 	elapsed      float64
 	isFinished   bool
@@ -61,12 +61,12 @@ type FrameAnimation struct {
 
 // newFrameAnimation ports WindowFrameAnimation.init. The animation moves from
 // origin to destination over duration seconds starting at startTime.
-func newFrameAnimation(from, to geometry.Rect, startTime, duration float64, cfg FrameAnimationConfig) *FrameAnimation {
+func newFrameAnimation(from, to geometry.Rect, startTime, duration float64, cfg frameAnimationConfig) *frameAnimation {
 	if cfg.offset == nil {
 		cfg.offset = func() Point { return Point{} }
 	}
 	if cfg.curve == nil {
-		cfg.curve = CurveValue
+		cfg.curve = curveValue
 	}
 	if cfg.didApplyFrame == nil {
 		cfg.didApplyFrame = func() bool { return true }
@@ -77,7 +77,7 @@ func newFrameAnimation(from, to geometry.Rect, startTime, duration float64, cfg 
 	if cfg.finishedEarly == nil {
 		cfg.finishedEarly = func() bool { return false }
 	}
-	return &FrameAnimation{
+	return &frameAnimation{
 		origin:       from,
 		destination:  to,
 		startTime:    startTime,
@@ -88,13 +88,13 @@ func newFrameAnimation(from, to geometry.Rect, startTime, duration float64, cfg 
 }
 
 // remainingDuration ports WindowFrameAnimation.remainingDuration.
-func (a *FrameAnimation) remainingDuration() float64 {
+func (a *frameAnimation) remainingDuration() float64 {
 	return swiftMax(0, a.duration-a.elapsed)
 }
 
 // tick ports WindowFrameAnimation.tick(at:). It advances the animation to time and
 // writes one frame, or finishes the animation when its time is up.
-func (a *FrameAnimation) tick(at float64) {
+func (a *frameAnimation) tick(at float64) {
 	if a.isFinished {
 		return
 	}
@@ -150,7 +150,7 @@ func (a *FrameAnimation) tick(at float64) {
 
 // finish ports WindowFrameAnimation.finish. It applies the final frame through
 // finalize, then runs cleanup and completion, once.
-func (a *FrameAnimation) finish() {
+func (a *frameAnimation) finish() {
 	if a.isFinished {
 		return
 	}
@@ -175,7 +175,7 @@ func (a *FrameAnimation) finish() {
 
 // cancel ports WindowFrameAnimation.cancel. It runs cleanup and never writes the
 // destination.
-func (a *FrameAnimation) cancel() {
+func (a *frameAnimation) cancel() {
 	if a.isFinished {
 		return
 	}

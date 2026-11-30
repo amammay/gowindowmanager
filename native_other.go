@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/amammay/gowindowmanager/internal/textutil"
+	"github.com/amammay/gowindowmanager/internal/winanim"
 )
 
 type unavailableHotkeys struct{}
@@ -260,7 +261,7 @@ var errSnapTapNative = errors.New("drag snapping requires macOS with cgo enabled
 
 func newSnapTapNative() snapTapNative { return unavailableSnapTap{} }
 
-func snapEventClock() float64 { return time.Since(animationEpoch).Seconds() }
+func snapEventClock() float64 { return winanim.DefaultClock() }
 
 func (unavailableSnapTap) Start(snapMissionControl) error       { return errSnapTapNative }
 func (unavailableSnapTap) Stop()                                {}

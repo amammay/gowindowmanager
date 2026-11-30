@@ -78,7 +78,9 @@ func (s *actionSession) animatableWindow(w historyWindow) (winanim.Window, bool)
 // this process's own, or the
 // move leaves its display and is not a drag to snap. A restore is animated without placement
 // and without the display check, as upstream's restore is.
-func (s *actionSession) animatedMove(w historyWindow, action string, source coop.Source, initial, target, frame Rect, ds []Display, primary int, completion func(Rect), cancelled func()) bool {
+func (s *actionSession) animatedMove(w historyWindow, m animatedMoveRequest) bool {
+	action, source, initial, target, frame, ds, primary, completion, cancelled :=
+		m.action, m.source, m.initial, m.target, m.frame, m.displays, m.primary, m.completion, m.cancelled
 	aw, ok := s.animatableWindow(w)
 	if !ok {
 		return false
@@ -114,6 +116,21 @@ func (s *actionSession) animatedMove(w historyWindow, action string, source coop
 	}
 	req.Cancelled = cancelled
 	return s.animator.Animate(aw, req)
+}
+
+// animatedMoveRequest is one placement offered to the animator: the action and its source, the
+// frame the window started from, the target and the frame it is shaped by, the displays and
+// the primary one, and the callbacks for its end.
+type animatedMoveRequest struct {
+	action     string
+	source     coop.Source
+	initial    Rect
+	target     Rect
+	frame      Rect
+	displays   []Display
+	primary    int
+	completion func(Rect)
+	cancelled  func()
 }
 
 // displayFrames returns the full frames of the displays in the flipped top-left space.

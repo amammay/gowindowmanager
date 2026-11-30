@@ -7,10 +7,10 @@ import "sync"
 // call Accessibility and proc_pidinfo. Notifications only schedule readback; they do
 // not prove a frame was displayed. No coordinates are involved.
 
-// Request ports WindowAnimationRequest. It records geometry notifications for
+// request ports WindowAnimationRequest. It records geometry notifications for
 // one animation and runs the cancellation callback at most once. Upstream guards it
 // with an NSLock, and so does this port, since notifications arrive on other threads.
-type Request struct {
+type request struct {
 	mu           sync.Mutex
 	terminated   bool
 	cancellation func()
@@ -19,12 +19,12 @@ type Request struct {
 }
 
 // newRequest ports WindowAnimationRequest.init(cancellation:). cancellation may be nil.
-func newRequest(cancellation func()) *Request {
-	return &Request{cancellation: cancellation}
+func newRequest(cancellation func()) *request {
+	return &request{cancellation: cancellation}
 }
 
 // geometryChanged ports WindowAnimationRequest.geometryChanged(resized:).
-func (r *Request) geometryChanged(resized bool) {
+func (r *request) geometryChanged(resized bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.changed = true
@@ -33,7 +33,7 @@ func (r *Request) geometryChanged(resized bool) {
 
 // consumeGeometryChange ports WindowAnimationRequest.consumeGeometryChange. It returns
 // whether a change was recorded since the last call, and clears it.
-func (r *Request) consumeGeometryChange() bool {
+func (r *request) consumeGeometryChange() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	result := r.changed
@@ -42,7 +42,7 @@ func (r *Request) consumeGeometryChange() bool {
 }
 
 // consumeResizeChange ports WindowAnimationRequest.consumeResizeChange.
-func (r *Request) consumeResizeChange() bool {
+func (r *request) consumeResizeChange() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	result := r.resized
@@ -52,7 +52,7 @@ func (r *Request) consumeResizeChange() bool {
 
 // cancel ports WindowAnimationRequest.cancel. It terminates the request and runs the
 // cancellation callback once, outside the lock.
-func (r *Request) cancel() {
+func (r *request) cancel() {
 	r.mu.Lock()
 	if r.terminated {
 		r.mu.Unlock()
@@ -69,7 +69,7 @@ func (r *Request) cancel() {
 
 // complete ports WindowAnimationRequest.complete. It terminates the request without
 // running the cancellation callback.
-func (r *Request) complete() {
+func (r *request) complete() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.terminated = true
@@ -77,7 +77,7 @@ func (r *Request) complete() {
 }
 
 // isCurrent ports WindowAnimationRequest.isCurrent.
-func (r *Request) isCurrent() bool {
+func (r *request) isCurrent() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return !r.terminated

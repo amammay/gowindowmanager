@@ -8,10 +8,9 @@ import (
 // Compatibility adapters for the cooperative planner. The implementations and
 // CoreGraphics edge/null contracts are owned and tested by internal/geometry.
 
-func (r Rect) isNull() bool                { return geometry.Rect(r).IsNull() }
-func coopNullRect() Rect                   { return Rect(geometry.NullRect()) }
-func (r Rect) intersects(o Rect) bool      { return geometry.Rect(r).Intersects(geometry.Rect(o)) }
-func (r Rect) insetBy(dx, dy float64) Rect { return Rect(geometry.Rect(r).InsetBy(dx, dy)) }
+func (r Rect) isNull() bool           { return geometry.Rect(r).IsNull() }
+func coopNullRect() Rect              { return Rect(geometry.NullRect()) }
+func (r Rect) intersects(o Rect) bool { return geometry.Rect(r).Intersects(geometry.Rect(o)) }
 
 // coopRectPtr is a pointer to the planner's copy of r, for the optional
 // discovery frame of a plan.

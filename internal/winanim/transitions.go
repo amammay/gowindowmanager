@@ -4,14 +4,14 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
-// Activity holds the window and the phase that currently owns it. At
+// activity holds the window and the phase that currently owns it. At
 // request/tick boundaries, at most one phase payload is non-nil:
 //
 //	Phase                  Next phase
 //	Released-snap wait     Frame motion, or idle after fallback
-//	Keyboard motion       Settlement, or idle after a failed final write
-//	Frame motion          Settlement, or idle after placement/failure
-//	Settlement            Idle, or keyboard motion on a keyboard retarget
+//	Keyboard motion       settlement, or idle after a failed final write
+//	Frame motion          settlement, or idle after placement/failure
+//	settlement            Idle, or keyboard motion on a keyboard retarget
 //
 // Retargeting can reuse a keyboard motion or its settlement. Resize pauses live
 // inside motion payloads and are not separate phases. There is no independent
@@ -21,21 +21,21 @@ import (
 // window bound while it writes, while frame cleanup unbinds before completion
 // installs a settlement. Cleanup must detach state before invoking callbacks,
 // since completion can synchronously submit a newer request (guarded by intent).
-type Activity struct {
-	window            Element
-	keyboard          *KeyboardSession
-	animation         *FrameAnimation
-	pendingRelease    *PendingRelease
-	pendingSettlement *PendingSettlement
+type activity struct {
+	window            element
+	keyboard          *keyboardSession
+	animation         *frameAnimation
+	pendingRelease    *pendingRelease
+	pendingSettlement *pendingSettlement
 }
 
-func (a *Activity) active() bool {
+func (a *activity) active() bool {
 	return a.keyboard != nil || a.animation != nil || a.pendingRelease != nil || a.pendingSettlement != nil
 }
 
 // destination is shared by logical-frame lookup and the frame driver. It keeps
 // their existing priority while handoffs replace the owning phase.
-func (a *Activity) destination() (geometry.Rect, bool) {
+func (a *activity) destination() (geometry.Rect, bool) {
 	switch {
 	case a.pendingRelease != nil:
 		return a.pendingRelease.destination, true
@@ -52,10 +52,10 @@ func (a *Activity) destination() (geometry.Rect, bool) {
 
 // waitForRelease binds the window until both geometry sources settle. No animated
 // accessibility adjustment starts while the release remains pending.
-func (c *Direct) waitForRelease(element Element, destination geometry.Rect, start func(geometry.Rect), fallback func()) {
+func (c *direct) waitForRelease(element element, destination geometry.Rect, start func(geometry.Rect), fallback func()) {
 	c.activity.window = element
 	c.lastEnvironmentCheck = c.clock()
-	c.activity.pendingRelease = &PendingRelease{
+	c.activity.pendingRelease = &pendingRelease{
 		destination: destination,
 		stability:   newReleasedSnapStability(c.clock()),
 		start:       start,
@@ -66,7 +66,7 @@ func (c *Direct) waitForRelease(element Element, destination geometry.Rect, star
 }
 
 // clearPendingRelease detaches the wait before its start or fallback callback.
-func (c *Direct) clearPendingRelease() {
+func (c *direct) clearPendingRelease() {
 	c.activity.pendingRelease = nil
 	c.activity.window = nil
 	c.stopDriving()
@@ -74,7 +74,7 @@ func (c *Direct) clearPendingRelease() {
 
 // takeKeyboard transfers a session to its finalizer. The window and driver stay
 // bound until settlement takes over or abandonKeyboard releases them.
-func (c *Direct) takeKeyboard() (*KeyboardSession, Element) {
+func (c *direct) takeKeyboard() (*keyboardSession, element) {
 	session, window := c.activity.keyboard, c.activity.window
 	if session == nil || window == nil {
 		return nil, nil
@@ -84,7 +84,7 @@ func (c *Direct) takeKeyboard() (*KeyboardSession, Element) {
 }
 
 // cancelKeyboard releases an active keyboard motion without invoking completion.
-func (c *Direct) cancelKeyboard() {
+func (c *direct) cancelKeyboard() {
 	if session := c.activity.keyboard; session != nil {
 		c.activity.keyboard = nil
 		c.activity.window = nil
@@ -94,16 +94,16 @@ func (c *Direct) cancelKeyboard() {
 }
 
 // abandonKeyboard releases a finalizing keyboard motion whose last write failed.
-func (c *Direct) abandonKeyboard(session *KeyboardSession) {
+func (c *direct) abandonKeyboard(session *keyboardSession) {
 	c.activity.window = nil
 	c.stopDriving()
 	session.cleanup()
-	session.completion(NullFrame)
+	session.completion(nullFrame)
 }
 
 // clearFrameAnimation runs from the frame animation's cleanup, before completion
 // can hand its accessibility adjustment over to settlement.
-func (c *Direct) clearFrameAnimation() {
+func (c *direct) clearFrameAnimation() {
 	c.stopDriving()
 	c.activity.animation = nil
 	c.activity.window = nil
@@ -111,7 +111,7 @@ func (c *Direct) clearFrameAnimation() {
 
 // beginSettlement transfers the motion's cleanup and completion to settlement.
 // Keyboard motion keeps its driver; frame cleanup stopped it, so that path rebinds.
-func (c *Direct) beginSettlement(window Element, pending *PendingSettlement) {
+func (c *direct) beginSettlement(window element, pending *pendingSettlement) {
 	c.activity.window = window
 	c.activity.pendingSettlement = pending
 	if !pending.fromKeyboard {
@@ -121,7 +121,7 @@ func (c *Direct) beginSettlement(window Element, pending *PendingSettlement) {
 
 // takeSettlement transfers ownership of cleanup to a retarget or finalizer. It
 // deliberately retains the window and driver so a keyboard retarget can reuse them.
-func (c *Direct) takeSettlement() *PendingSettlement {
+func (c *direct) takeSettlement() *pendingSettlement {
 	pending := c.activity.pendingSettlement
 	c.activity.pendingSettlement = nil
 	return pending
@@ -129,7 +129,7 @@ func (c *Direct) takeSettlement() *PendingSettlement {
 
 // clearSettlement releases state and driver before restoring accessibility. It
 // never calls completion, so cancellation cannot report a successful placement.
-func (c *Direct) clearSettlement() {
+func (c *direct) clearSettlement() {
 	pending := c.takeSettlement()
 	c.activity.window = nil
 	c.stopDriving()
@@ -140,7 +140,7 @@ func (c *Direct) clearSettlement() {
 
 // completeSettlement detaches and cleans up before invoking the completion,
 // which may synchronously start another motion.
-func (c *Direct) completeSettlement(frame geometry.Rect) {
+func (c *direct) completeSettlement(frame geometry.Rect) {
 	pending := c.activity.pendingSettlement
 	if pending == nil {
 		return

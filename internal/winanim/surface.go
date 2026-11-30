@@ -9,8 +9,8 @@ import (
 // The values the DirectWindowAnimator core exchanges with its injected window element
 // and frame-loop driver. The core is in direct.go.
 
-// NullFrame stands in for CGRect.null. Use Valid to test a frame.
-var NullFrame = geometry.Rect{X: math.Inf(1), Y: math.Inf(1)}
+// nullFrame stands in for CGRect.null. Use Valid to test a frame.
+var nullFrame = geometry.Rect{X: math.Inf(1), Y: math.Inf(1)}
 
 // AXResult is the result of an Accessibility write, with the raw AXError values.
 type AXResult int32
@@ -21,25 +21,25 @@ const (
 	AXCannotComplete AXResult = -25204
 )
 
-// ReadCache holds readbacks reused within one advance. A write clears the reads
+// readCache holds readbacks reused within one advance. A write clears the reads
 // it affects. A nil field is not read. Upstream WindowAnimationReadCache.
-type ReadCache struct {
+type readCache struct {
 	position *Point
 	size     *Size
 	server   *geometry.Rect
 }
 
 // invalidate ports WindowAnimationReadCache.invalidate.
-func (c *ReadCache) invalidate() {
+func (c *readCache) invalidate() {
 	c.position, c.size, c.server = nil, nil, nil
 }
 
-// WindowState is the per-window animation state that upstream keeps as stored
+// windowState is the per-window animation state that upstream keeps as stored
 // properties of WindowAnimationElement. The core reads and writes it, and so do the
 // element's native writes, so each element embeds one. Use newWindowState.
-type WindowState struct {
-	reads              *ReadCache
-	policy             *WritePolicy
+type windowState struct {
+	reads              *readCache
+	policy             *writePolicy
 	sizeInterval       float64
 	lastSizeWrite      float64
 	sizeDeferred       bool
@@ -55,13 +55,13 @@ type WindowState struct {
 	resizeNotified     bool
 	destination        *geometry.Rect
 	edgeProbeSent      bool
-	resizeResponse     ResizeResponse
+	resizeResponse     resizeResponse
 	motionApplied      bool
 }
 
 // newWindowState returns upstream's initial values for the stored properties.
-func newWindowState() WindowState {
-	return WindowState{
+func newWindowState() windowState {
+	return windowState{
 		lastSizeWrite:  math.Inf(-1),
 		observedAt:     math.Inf(-1),
 		resizeResponse: newResizeResponse(),
@@ -69,11 +69,11 @@ func newWindowState() WindowState {
 	}
 }
 
-// Element is the window the core drives. It mirrors the members of
+// element is the window the core drives. It mirrors the members of
 // WindowAnimationElement that DirectWindowAnimator uses. Frame reads are AX reads.
 // The writes and the constrained write are native, and their pure policy (the size
 // deferral, the observed-frame path and the probes) stays with the element.
-type Element interface {
+type element interface {
 	// windowID is the CGWindowID, or 0 when none is vended. The core does not read it.
 	windowID() uint32
 	// pid is the owning process, false when unknown. Upstream's pid_t?.
@@ -89,7 +89,7 @@ type Element interface {
 	// size is the AX size, false when it cannot be read.
 	size() (Size, bool)
 	// state is the element's animation state. It must return the same storage each time.
-	state() *WindowState
+	state() *windowState
 	// animationAllowsSizeRead reports whether a size read fits this frame's budget.
 	animationAllowsSizeRead(reservingMotion bool) bool
 	// writeAnimationPosition and writeAnimationSize clear the element's reads they affect.
@@ -112,7 +112,7 @@ type Element interface {
 
 // Driver runs the frame loop, which upstream's startDriving and stopDriving set up
 // with a display link or a timer. start is called when a motion begins, with the
-// destination of the active motion (NullFrame when there is none), and returns
+// destination of the active motion (nullFrame when there is none), and returns
 // the display's maximum frame rate, or 0 when it is unknown. The core then drives at
 // that rate, capped at 120 and 60 by default. stop ends the loop. The runtime also
 // wires the screen-change notification to finish and the left mouse-down to mouseDown,
@@ -122,8 +122,8 @@ type Driver interface {
 	stop()
 }
 
-// RoundedFrame is frame in whole points, as intermediate AX writes use.
-func RoundedFrame(frame geometry.Rect) geometry.Rect {
+// roundedFrame is frame in whole points, as intermediate AX writes use.
+func roundedFrame(frame geometry.Rect) geometry.Rect {
 	return geometry.Rect{
 		X:      math.Round(frame.X),
 		Y:      math.Round(frame.Y),

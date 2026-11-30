@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
+func TestPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 	cases := []struct {
 		name     string
 		maxRate  int
@@ -34,7 +34,7 @@ func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 	}
 }
 
-func TestWinAnimPacingSampleTime(t *testing.T) {
+func TestPacingSampleTime(t *testing.T) {
 	interval := 1.0 / 60
 	inf := new(math.Inf(1))
 	cases := []struct {
@@ -50,13 +50,13 @@ func TestWinAnimPacingSampleTime(t *testing.T) {
 	}
 	for _, c := range cases {
 		{
-			got := SampleTime(1, c.deadline, interval)
+			got := sampleTime(1, c.deadline, interval)
 			assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
-func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
+func TestPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 	p := newPacing(60, nil)
 	slow := 0.02 // above one 60 Hz interval
 	for i := 0; i < 3; i++ {
@@ -86,14 +86,14 @@ func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 	}
 }
 
-func TestWinAnimFrameBudgetInitialCostsAndDeadline(t *testing.T) {
+func TestFrameBudgetInitialCostsAndDeadline(t *testing.T) {
 	b := newFrameBudget()
 	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, true), "no deadline must allow every read")
 	b.deadline = new(0.01)
 	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, false), "a cheap read before the deadline must be allowed")
 }
 
-func TestWinAnimFrameBudgetSlowReadBlocksNearTheDeadline(t *testing.T) {
+func TestFrameBudgetSlowReadBlocksNearTheDeadline(t *testing.T) {
 	fi := 1.0 / 60
 	b := newFrameBudget()
 	b.observeSizeRead(0.02, 0, fi)
@@ -106,7 +106,7 @@ func TestWinAnimFrameBudgetSlowReadBlocksNearTheDeadline(t *testing.T) {
 	assert.Falsef(t, b.allowsSizeRead(0, fi, 0.02, true), "the motion reserve of about 9.3 ms should block the read")
 }
 
-func TestWinAnimFrameBudgetCostEstimatesDecayAndPositionWritesBlend(t *testing.T) {
+func TestFrameBudgetCostEstimatesDecayAndPositionWritesBlend(t *testing.T) {
 	fi := 1.0 / 60
 	b := newFrameBudget()
 	b.observeSizeRead(0.02, 0, fi)
@@ -122,7 +122,7 @@ func TestWinAnimFrameBudgetCostEstimatesDecayAndPositionWritesBlend(t *testing.T
 	}
 }
 
-func TestWinAnimResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testing.T) {
+func TestResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testing.T) {
 	fi := 1.0 / 60
 	c := newResizeCadence(fi, 0)
 	if c.frames != 1 || c.interval() != 0 {
@@ -144,9 +144,9 @@ func TestWinAnimResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testin
 	assert.Equalf(t, 2, c.frames, "frames after six fast observations = %d, want 2", c.frames)
 }
 
-func TestWinAnimResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
-	var h ResponseHistory
-	key := ResponseKey{pid: 1, window: 10, launch: 5}
+func TestResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
+	var h responseHistory
+	key := responseKey{pid: 1, window: 10, launch: 5}
 	pacing := newPacing(60, nil)
 	h.record(key, pacing, 0.01, 100)
 	{
@@ -158,18 +158,18 @@ func TestWinAnimResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
 		assert.Falsef(t, ok, "entry at exactly 30 s must expire")
 	}
 
-	var full ResponseHistory
+	var full responseHistory
 	for pid := int32(0); pid < 32; pid++ {
-		full.record(ResponseKey{pid: pid, window: 1, launch: 1}, pacing, 0, 100)
+		full.record(responseKey{pid: pid, window: 1, launch: 1}, pacing, 0, 100)
 	}
-	full.record(ResponseKey{pid: 99, window: 1, launch: 1}, pacing, 0, 100)
+	full.record(responseKey{pid: 99, window: 1, launch: 1}, pacing, 0, 100)
 	require.Lenf(t, full.entries, 32, "entries = %d, want 32", len(full.entries))
 	{
-		_, ok := full.entry(ResponseKey{pid: 0, window: 1, launch: 1}, 100)
+		_, ok := full.entry(responseKey{pid: 0, window: 1, launch: 1}, 100)
 		assert.Falsef(t, ok, "the smallest key among equal ages should be evicted")
 	}
 	{
-		_, ok := full.entry(ResponseKey{pid: 99, window: 1, launch: 1}, 100)
+		_, ok := full.entry(responseKey{pid: 99, window: 1, launch: 1}, 100)
 		assert.Truef(t, ok, "the new entry must be kept")
 	}
 }

@@ -10,13 +10,13 @@ import (
 // Coordinates: AX space (top-left origin, y grows downward), as the frames passed in
 // are the AX frames of the window and of WindowServer. Times are seconds.
 
-// WritePolicy ports WindowAnimationWritePolicy. It decides when a window's
+// writePolicy ports WindowAnimationWritePolicy. It decides when a window's
 // readback must be verified, and whether the next frame may be predicted instead of
 // read, after the window has confirmed the last request twice.
 //
 // Use newWritePolicy: the zero value differs from upstream, whose verifiedAt
 // starts at -infinity.
-type WritePolicy struct {
+type writePolicy struct {
 	lastRequest     *geometry.Rect
 	confirmations   int
 	verifiedAt      float64
@@ -25,14 +25,14 @@ type WritePolicy struct {
 }
 
 // newWritePolicy returns the upstream initial state.
-func newWritePolicy() WritePolicy {
-	return WritePolicy{verifiedAt: math.Inf(-1)}
+func newWritePolicy() writePolicy {
+	return writePolicy{verifiedAt: math.Inf(-1)}
 }
 
 // needsVerification ports WindowAnimationWritePolicy.needsVerification. Verification
 // is every 1/30 s until two confirmations, then every 1/20 s after a geometry change
 // notification, and every 1/12 s otherwise.
-func (p WritePolicy) needsVerification() bool {
+func (p writePolicy) needsVerification() bool {
 	interval := 1.0 / 12
 	if p.confirmations < 2 {
 		interval = 1.0 / 30
@@ -45,10 +45,10 @@ func (p WritePolicy) needsVerification() bool {
 // observe ports WindowAnimationWritePolicy.observe(ax:server:at:). A readback that
 // matches both the request and the server counts as a confirmation. Any other readback
 // resets the policy.
-func (p *WritePolicy) observe(ax geometry.Rect, server *geometry.Rect, at float64) {
+func (p *writePolicy) observe(ax geometry.Rect, server *geometry.Rect, at float64) {
 	p.now = at
 	if p.lastRequest == nil || server == nil ||
-		!Near(ax, *p.lastRequest, 1) || !Near(ax, *server, 1) {
+		!near(ax, *p.lastRequest, 1) || !near(ax, *server, 1) {
 		p.reset()
 		return
 	}
@@ -63,13 +63,13 @@ func (p *WritePolicy) observe(ax geometry.Rect, server *geometry.Rect, at float6
 // after two confirmations, while progress is below 0.9, and when the frame stays within
 // the screen. With constrainToScreen, a moving edge that approaches a screen boundary
 // still needs a readback, to detect the system clamping it.
-func (p WritePolicy) mayPredict(frame geometry.Rect, previous *geometry.Rect, placement Placement, progress float64) bool {
+func (p writePolicy) mayPredict(frame geometry.Rect, previous *geometry.Rect, placement Placement, progress float64) bool {
 	if !(p.confirmations >= 2) || p.needsVerification() || !(progress < 0.9) || previous == nil {
 		return false
 	}
 	if placement.constrainToScreen {
-		bounds := Inset(placement.screenFrame, placement.gap, placement.gap)
-		if !ContainsRect(bounds, *previous) || !ContainsRect(bounds, frame) {
+		bounds := inset(placement.screenFrame, placement.gap, placement.gap)
+		if !containsRect(bounds, *previous) || !containsRect(bounds, frame) {
 			return false
 		}
 		if _, moves := placement.positionBeforeGrowing(*previous, frame); moves {
@@ -90,13 +90,13 @@ func (p WritePolicy) mayPredict(frame geometry.Rect, previous *geometry.Rect, pl
 }
 
 // requested ports WindowAnimationWritePolicy.requested(_:).
-func (p *WritePolicy) requested(frame geometry.Rect) {
+func (p *writePolicy) requested(frame geometry.Rect) {
 	f := frame
 	p.lastRequest = &f
 }
 
 // reset ports WindowAnimationWritePolicy.reset.
-func (p *WritePolicy) reset() {
+func (p *writePolicy) reset() {
 	p.confirmations = 0
 	p.verifiedAt = p.now
 	p.lastRequest = nil

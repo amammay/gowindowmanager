@@ -2,9 +2,9 @@ package winanim
 
 // The core's frame loop: starting and stopping the injected driver, and the timer entry.
 
-// DriverFrameRate returns the rate the driver runs at: the display's maximum
+// driverFrameRate returns the rate the driver runs at: the display's maximum
 // frame rate capped at 120, or 60 when it is unknown. Upstream startDriving.
-func DriverFrameRate(maximum int) int {
+func driverFrameRate(maximum int) int {
 	if maximum <= 0 {
 		return 60
 	}
@@ -14,7 +14,7 @@ func DriverFrameRate(maximum int) int {
 // drive ports DirectWindowAnimator.drive(targetTimestamp:). The runtime's timer calls it
 // with the deadline already converted to this clock, or nil. It skips a call within
 // 90% of the drive interval.
-func (c *Direct) drive(deadline *float64) {
+func (c *direct) drive(deadline *float64) {
 	now := c.clock()
 	if c.lastDrivenAt != nil && now-*c.lastDrivenAt < c.drivingInterval*0.9 {
 		return
@@ -24,13 +24,13 @@ func (c *Direct) drive(deadline *float64) {
 	if c.activity.window != nil {
 		c.activity.window.state().resizeResponse.frameInterval = c.drivingInterval
 	}
-	presentation := SampleTime(now, deadline, c.drivingInterval)
+	presentation := sampleTime(now, deadline, c.drivingInterval)
 	c.advance(now, &presentation)
 }
 
 // stopDriving ports the private DirectWindowAnimator.stopDriving. It does nothing when
 // the core does not advance itself.
-func (c *Direct) stopDriving() {
+func (c *direct) stopDriving() {
 	if !c.automaticallyAdvances {
 		return
 	}
@@ -43,7 +43,7 @@ func (c *Direct) stopDriving() {
 // startDriving ports the private DirectWindowAnimator.startDriving. It stops the loop,
 // then starts it for the destination of the active motion, and drives at the rate the
 // driver reports. It does nothing when the core does not advance itself.
-func (c *Direct) startDriving() {
+func (c *direct) startDriving() {
 	if !c.automaticallyAdvances {
 		return
 	}
@@ -53,7 +53,7 @@ func (c *Direct) startDriving() {
 	}
 	destination, active := c.activity.destination()
 	if !active {
-		destination = NullFrame
+		destination = nullFrame
 	}
-	c.drivingInterval = 1.0 / float64(DriverFrameRate(c.driver.start(destination)))
+	c.drivingInterval = 1.0 / float64(driverFrameRate(c.driver.start(destination)))
 }

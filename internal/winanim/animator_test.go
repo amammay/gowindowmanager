@@ -29,7 +29,7 @@ type animFakeRaw struct {
 
 func (r *animFakeRaw) ApplyAchieved(target geometry.Rect) (geometry.Rect, error) {
 	r.WritePosition(Point{X: target.X, Y: target.Y})
-	r.WriteSize(SizeOf(target))
+	r.WriteSize(sizeOf(target))
 	return r.st.frame, nil
 }
 
@@ -89,7 +89,6 @@ type animTestWindow struct {
 	bundle     string
 	ax         *animAXState
 	snapshot   geometry.Rect
-	fixedSize  bool
 	applyCalls int
 	closed     int
 }
@@ -161,7 +160,7 @@ func animSameRect(a, b geometry.Rect) bool {
 	return math.Abs(a.X-b.X) <= 1 && math.Abs(a.Y-b.Y) <= 1 && math.Abs(a.Width-b.Width) <= 1 && math.Abs(a.Height-b.Height) <= 1
 }
 
-func TestWindowAnimatorMovesWindowToDestination(t *testing.T) {
+func TestAnimatorMovesWindowToDestination(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	w := r.window(7)
 	dest := geometry.Rect{X: 300, Y: 150, Width: 400, Height: 300}
@@ -184,7 +183,7 @@ func TestWindowAnimatorMovesWindowToDestination(t *testing.T) {
 	}
 }
 
-func TestWindowAnimatorRetargetsTheSameWindow(t *testing.T) {
+func TestAnimatorRetargetsTheSameWindow(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	first := r.window(7)
 	r.animator.Animate(first, AnimateRequest{To: geometry.Rect{X: 300, Y: 150, Width: 400, Height: 300}})
@@ -210,7 +209,7 @@ func TestWindowAnimatorRetargetsTheSameWindow(t *testing.T) {
 	}
 }
 
-func TestWindowAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) {
+func TestAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	first := r.window(7)
 	r.animator.Animate(first, AnimateRequest{To: geometry.Rect{X: 300, Y: 150, Width: 400, Height: 300}})
@@ -227,7 +226,7 @@ func TestWindowAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) 
 	}
 }
 
-func TestWindowAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
+func TestAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	w := r.window(7)
 	dest := geometry.Rect{X: 600, Y: 300, Width: 400, Height: 300}
@@ -246,7 +245,7 @@ func TestWindowAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
 	}
 }
 
-func TestWindowAnimatorScreenChangeCancelsAndDisableFinishes(t *testing.T) {
+func TestAnimatorScreenChangeCancelsAndDisableFinishes(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	displays := []geometry.Rect{{X: 0, Y: 0, Width: 1000, Height: 800}}
 	r.animator = NewAnimator(AnimatorOptions{
@@ -276,7 +275,7 @@ func TestWindowAnimatorScreenChangeCancelsAndDisableFinishes(t *testing.T) {
 	}
 }
 
-func TestWindowAnimatorRefusesWhenOffOrWithoutIdentity(t *testing.T) {
+func TestAnimatorRefusesWhenOffOrWithoutIdentity(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, false)
 	require.False(t, r.animator.Animate(r.window(7), AnimateRequest{To: geometry.Rect{X: 0, Y: 0, Width: 10, Height: 10}}), "Animate ran while animation is off")
 	r.enabled = true
@@ -284,7 +283,7 @@ func TestWindowAnimatorRefusesWhenOffOrWithoutIdentity(t *testing.T) {
 	require.False(t, r.animator.Busy(), "a refused Animate left a motion running")
 }
 
-func TestWindowAnimatorCancelsOnActivationOutsideBackgroundTarget(t *testing.T) {
+func TestAnimatorCancelsOnActivationOutsideBackgroundTarget(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	frontmost := int32(9999)
 	r.animator.frontmost = func() (int32, bool) { return frontmost, true }
@@ -305,7 +304,7 @@ func TestWindowAnimatorCancelsOnActivationOutsideBackgroundTarget(t *testing.T) 
 	require.False(t, r.animator.Busy(), "the motion kept running after a different application activated")
 }
 
-func TestWindowAnimatorNextDeadlineFollowsTheFrameLoop(t *testing.T) {
+func TestAnimatorNextDeadlineFollowsTheFrameLoop(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	{
 		_, ok := r.animator.NextDeadline()
@@ -319,7 +318,7 @@ func TestWindowAnimatorNextDeadlineFollowsTheFrameLoop(t *testing.T) {
 	require.Falsef(t, !ok || wait <= 0 || wait > time.Second/60, "after a frame NextDeadline = %v, %v; want a wait within one frame", wait, ok)
 }
 
-func TestWindowAnimatorLogicalFrameIsNotReadForAnotherWindow(t *testing.T) {
+func TestAnimatorLogicalFrameIsNotReadForAnotherWindow(t *testing.T) {
 	r := newAnimRig(geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, true)
 	r.animator.Animate(r.window(7), AnimateRequest{To: geometry.Rect{X: 300, Y: 150, Width: 400, Height: 300}})
 	{
@@ -343,7 +342,7 @@ func launchRig(t *testing.T, launch *float64, readable *bool) *animRig {
 	return r
 }
 
-func TestWindowAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
+func TestAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 	launch, readable := 500.0, false
 	r := launchRig(t, &launch, &readable)
 	require.False(t, r.animator.Animate(r.window(7), AnimateRequest{To: geometry.Rect{X: 300, Y: 300, Width: 200, Height: 200}}), "Animate ran with an unreadable launch time")
@@ -352,7 +351,7 @@ func TestWindowAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 	}
 }
 
-func TestWindowAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
+func TestAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
 	launch, readable := 500.0, true
 	r := launchRig(t, &launch, &readable)
 	w := r.window(7)

@@ -17,19 +17,19 @@ import (
 //	resize(0.25) = 0.0625 * (10 + 0.25 * (-20 + 0.25 * 14))        = 0.3671875
 const CurveTolerance = 1e-9
 
-func TestWinAnimCurveValuesMatchHandComputedPolynomials(t *testing.T) {
+func TestCurveValuesMatchHandComputedPolynomials(t *testing.T) {
 	cases := []struct {
 		name string
 		got  float64
 		want float64
 	}{
-		{"value(0.5)", CurveValue(0.5), 0.875},
-		{"value(0.25)", CurveValue(0.25), 0.578125},
-		{"value(0.75)", CurveValue(0.75), 0.984375},
-		{"unsnap(0.5)", UnsnapValue(0.5), 0.5},
-		{"unsnap(0.25)", UnsnapValue(0.25), 0.103515625},
-		{"resize(0.5)", ResizeValue(0.5), 0.8125},
-		{"resize(0.25)", ResizeValue(0.25), 0.3671875},
+		{"value(0.5)", curveValue(0.5), 0.875},
+		{"value(0.25)", curveValue(0.25), 0.578125},
+		{"value(0.75)", curveValue(0.75), 0.984375},
+		{"unsnap(0.5)", unsnapValue(0.5), 0.5},
+		{"unsnap(0.25)", unsnapValue(0.25), 0.103515625},
+		{"resize(0.5)", resizeValue(0.5), 0.8125},
+		{"resize(0.25)", resizeValue(0.25), 0.3671875},
 	}
 	for _, c := range cases {
 		{
@@ -39,9 +39,9 @@ func TestWinAnimCurveValuesMatchHandComputedPolynomials(t *testing.T) {
 	}
 }
 
-func TestWinAnimCurvesFixEndpointsAndClampProgress(t *testing.T) {
+func TestCurvesFixEndpointsAndClampProgress(t *testing.T) {
 	curves := map[string]func(float64) float64{
-		"value": CurveValue, "unsnap": UnsnapValue, "resize": ResizeValue,
+		"value": curveValue, "unsnap": unsnapValue, "resize": resizeValue,
 	}
 	for name, curve := range curves {
 		if curve(0) != 0 {
@@ -56,14 +56,14 @@ func TestWinAnimCurvesFixEndpointsAndClampProgress(t *testing.T) {
 	}
 }
 
-func TestWinAnimCurveTimingConstants(t *testing.T) {
-	assert.Truef(t, (CurveDuration) == (0.24), "duration = %v", CurveDuration)
-	if d := UnsnapDuration() - 0.15; d > CurveTolerance || d < -CurveTolerance {
-		assert.Failf(t, "test failure", "unsnapDuration = %.12f, want 0.15", UnsnapDuration())
+func TestCurveTimingConstants(t *testing.T) {
+	assert.Truef(t, (curveDuration) == (0.24), "duration = %v", curveDuration)
+	if d := unsnapDuration() - 0.15; d > CurveTolerance || d < -CurveTolerance {
+		assert.Failf(t, "test failure", "unsnapDuration = %.12f, want 0.15", unsnapDuration())
 	}
 }
 
-func TestWinAnimProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
+func TestProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
 	for _, profile := range []Profile{ProfileStandard, ProfileKeyboard} {
 		{
 			got := profile.constraintCorrection(-1)
@@ -80,7 +80,7 @@ func TestWinAnimProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
 	}
 }
 
-func TestWinAnimPreviewDecelerationSolvesTheBezierX(t *testing.T) {
+func TestPreviewDecelerationSolvesTheBezierX(t *testing.T) {
 	assert.Truef(t, (PreviewDecelerationDuration) == (0.20), "duration = %v", PreviewDecelerationDuration)
 	if PreviewDecelerationValue(0) != 0 || PreviewDecelerationValue(1) != 1 {
 		assert.Failf(t, "test failure", "endpoints: %v, %v", PreviewDecelerationValue(0), PreviewDecelerationValue(1))
