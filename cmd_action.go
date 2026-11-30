@@ -34,7 +34,13 @@ func performAction(action string, settings SettingsSnapshot, outcome *placementO
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
 		return performTodoOneShot(settings, func() (historyWindow, error) { return openFocused() }, displays, newTodoNative())
 	}
-	return performOneShotPlacement(action, settings, func() (historyWindow, error) { return openFocused() }, displays, cursorLocation, warpCursor, newTodoNative(), outcome)
+	return performOneShotPlacement(action, settings, oneShotPlacementDeps{
+		open:           func() (historyWindow, error) { return openFocused() },
+		displays:       displays,
+		cursorLocation: cursorLocation,
+		warpCursor:     warpCursor,
+		todoNative:     newTodoNative(),
+	}, outcome)
 }
 
 // performMultiWindowOneShot runs a multi-window action as a one-shot command. A
@@ -48,30 +54,16 @@ func performMultiWindowOneShot(action string, settings SettingsSnapshot, open fu
 	return session.arrangeMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings))
 }
 
-func performOneShotAction(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error)) error {
-	return performOneShotActionWithCursor(action, settings, open, getDisplays, cursorLocation)
-}
-
-// performOneShotActionWithCursor is performOneShotAction with the mouse-location
-// query supplied, so tests can place the cursor. The query is consulted only
-// when useCursorScreenDetection is enabled.
-func performOneShotActionWithCursor(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool)) error {
-	return performOneShotActionWithWarp(action, settings, open, getDisplays, cursor, warpCursor)
-}
-
-// performOneShotActionWithWarp is performOneShotActionWithCursor with the cursor
-// warp supplied as well. Only moveCursorAcrossDisplays can warp here, since a
-// one-shot command is not a keyboard-shortcut source. It has no Todo source, so
-// the Todo sidebar is not reserved.
-func performOneShotActionWithWarp(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool) error {
-	return performOneShotActionWithTodo(action, settings, open, getDisplays, cursor, warp, nil)
-}
-
-// performOneShotActionWithTodo is performOneShotActionWithWarp with the Todo
-// source supplied. The Todo sidebar is reserved on its display, unless the
-// focused window is the Todo window itself. A nil source reserves nothing.
-func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative) error {
-	return performOneShotPlacement(action, settings, open, getDisplays, cursor, warp, todo, nil)
+// oneShotPlacementDeps supplies the window and environment for a one-shot action.
+// open and displays are required. Nil optional collaborators disable their effects;
+// the production caller explicitly supplies native cursor and Todo implementations.
+type oneShotPlacementDeps struct {
+	open           func() (historyWindow, error)
+	displays       func() ([]Display, int, error)
+	cursorLocation func() (float64, float64, bool)
+	warpCursor     func(x, y float64) bool
+	// todoNative reserves the sidebar, except when placing the Todo window itself.
+	todoNative todoNative
 }
 
 // performOneShotPlacement places the focused window once, with no session
@@ -88,14 +80,14 @@ func performOneShotActionWithTodo(action string, settings SettingsSnapshot, open
 //     on the outcome, where writePlacementImmediately retries through Apply and
 //     records the realignment's final error;
 //   - it shows no size warning, and its cursor warp is never a keyboard one.
-func performOneShotPlacement(action string, settings SettingsSnapshot, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), cursor func() (float64, float64, bool), warp func(x, y float64) bool, todo todoNative, outcome *placementOutcome) error {
+func performOneShotPlacement(action string, settings SettingsSnapshot, deps oneShotPlacementDeps, outcome *placementOutcome) error {
 	if action == "restore" {
 		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
 	}
 	if !IsAction(action) {
 		return fmt.Errorf("invalid action: %s", action)
 	}
-	window, err := open()
+	window, err := deps.open()
 	if err != nil {
 		return err
 	}
@@ -103,14 +95,14 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, open func
 	if err := checkApplicationAllowed(window, settings.DisabledApps); err != nil {
 		return err
 	}
-	ds, primary, err := getDisplays()
+	ds, primary, err := deps.displays()
 	if err != nil {
 		return err
 	}
 	session := newActionSession(settings)
-	session.cursorLocation = cursor
-	session.warpCursor = warp
-	session.todoNative = todo
+	session.cursorLocation = deps.cursorLocation
+	session.warpCursor = deps.warpCursor
+	session.todoNative = deps.todoNative
 	session.overlapNative = newStackCycleNative()
 	gaps := screenEdgeGapsFromSettings(settings).forPlacement(isCenterAction(action))
 	gaps.Todo = session.todoReservationFor(ds, primary, window)

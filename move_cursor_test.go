@@ -213,7 +213,11 @@ func TestMoveCursorOneShot(t *testing.T) {
 		t.Helper()
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorTwoDisplays}
 		{
-			err := performOneShotActionWithWarp(action, settings, b.open, b.displays, nil, rec.warp)
+			err := performOneShotPlacement(action, settings, oneShotPlacementDeps{
+				open:       b.open,
+				displays:   b.displays,
+				warpCursor: rec.warp,
+			}, nil)
 			require.NoErrorf(t, err, "%s: %v", action, err)
 		}
 		return b.states["w"]
@@ -254,7 +258,11 @@ func TestMoveCursorOneShot(t *testing.T) {
 		b.states["w"].applyErr = errors.New("rejected")
 		settings := decodeWarpSettings(t, `{"version":1,"moveCursorAcrossDisplays":true}`)
 		{
-			err := performOneShotActionWithWarp("next-display", settings, b.open, b.displays, nil, rec.warp)
+			err := performOneShotPlacement("next-display", settings, oneShotPlacementDeps{
+				open:       b.open,
+				displays:   b.displays,
+				warpCursor: rec.warp,
+			}, nil)
 			require.Error(t, err, "one-shot succeeded; want the apply error")
 		}
 		if len(rec.calls) != 0 {
@@ -281,7 +289,11 @@ func TestMoveCursorWarpFailureIsIgnored(t *testing.T) {
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{100, 100, 300, 300})}, next: []string{"w"}, displayList: cursorTwoDisplays}
 	settings := decodeWarpSettings(t, `{"version":1,"moveCursorAcrossDisplays":true}`)
 	{
-		err := performOneShotActionWithWarp("next-display", settings, b.open, b.displays, nil, rec.warp)
+		err := performOneShotPlacement("next-display", settings, oneShotPlacementDeps{
+			open:       b.open,
+			displays:   b.displays,
+			warpCursor: rec.warp,
+		}, nil)
 		require.NoErrorf(t, err, "one-shot with failing warp: %v", err)
 	}
 }

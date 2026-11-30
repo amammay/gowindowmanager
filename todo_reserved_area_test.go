@@ -234,13 +234,24 @@ func TestTodoReservedAreaOneShotPlacementRespectsReservation(t *testing.T) {
 	displays := func() ([]Display, int, error) { return todoOneDisplay, 0, nil }
 	noCursor := func() (float64, float64, bool) { return 0, 0, false }
 	noWarp := func(x, y float64) bool { return false }
-	noErr(t, performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, native))
+	noErr(t, performOneShotPlacement("maximize", todoTestSettings(), oneShotPlacementDeps{
+		open:           open,
+		displays:       displays,
+		cursorLocation: noCursor,
+		warpCursor:     noWarp,
+		todoNative:     native,
+	}, nil))
 	if want := []Rect{{0, 0, 600, 800}}; !slices.Equal(focus.state.applied, want) {
 		assert.Failf(t, "test failure", "one-shot maximize applied %v; want %v", focus.state.applied, want)
 	}
 	// Without a Todo source, the one-shot path keeps the whole display.
 	focus.state.applied = nil
-	noErr(t, performOneShotActionWithTodo("maximize", todoTestSettings(), open, displays, noCursor, noWarp, nil))
+	noErr(t, performOneShotPlacement("maximize", todoTestSettings(), oneShotPlacementDeps{
+		open:           open,
+		displays:       displays,
+		cursorLocation: noCursor,
+		warpCursor:     noWarp,
+	}, nil))
 	if want := []Rect{{0, 0, 1000, 800}}; !slices.Equal(focus.state.applied, want) {
 		assert.Failf(t, "test failure", "one-shot maximize without a Todo source applied %v; want %v", focus.state.applied, want)
 	}

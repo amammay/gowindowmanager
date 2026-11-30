@@ -131,7 +131,12 @@ func TestOneShotWriteOrder(t *testing.T) {
 			w := &orderFake{frame: tc.frame}
 			open := func() (historyWindow, error) { return w, nil }
 			getDisplays := func() ([]Display, int, error) { return orderTestDisplays, 0, nil }
-			noErr(t, performOneShotPlacement(tc.action, DefaultSettings(), open, getDisplays, noCursor, noWarp, nil, nil))
+			noErr(t, performOneShotPlacement(tc.action, DefaultSettings(), oneShotPlacementDeps{
+				open:           open,
+				displays:       getDisplays,
+				cursorLocation: noCursor,
+				warpCursor:     noWarp,
+			}, nil))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
 				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}

@@ -158,7 +158,12 @@ func TestOneShotFixedSizeSingleWrite(t *testing.T) {
 			w := traitsWindow{&fakeWindow{state: state, snapshot: state.frame}, tc.traits}
 			outcome := &placementOutcome{Action: "left-half"}
 			open := func() (historyWindow, error) { return w, nil }
-			noErr(t, performOneShotPlacement("left-half", DefaultSettings(), open, displays, noCursor, noWarp, nil, outcome))
+			noErr(t, performOneShotPlacement("left-half", DefaultSettings(), oneShotPlacementDeps{
+				open:           open,
+				displays:       displays,
+				cursorLocation: noCursor,
+				warpCursor:     noWarp,
+			}, outcome))
 			if len(state.applied) != 1 || state.applied[0] != tc.want {
 				require.FailNowf(t, "test failure", "writes = %+v; want one write of %+v", state.applied, tc.want)
 			}
@@ -193,11 +198,12 @@ func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
 	t.Run("one-shot", func(t *testing.T) {
 		_, w := newWindow()
 		outcome := &placementOutcome{Action: "left-half"}
-		err := performOneShotPlacement("left-half", DefaultSettings(),
-			func() (historyWindow, error) { return w, nil },
-			func() ([]Display, int, error) { return displays, 0, nil },
-			func() (float64, float64, bool) { return 0, 0, false },
-			func(x, y float64) bool { return false }, nil, outcome)
+		err := performOneShotPlacement("left-half", DefaultSettings(), oneShotPlacementDeps{
+			open:           func() (historyWindow, error) { return w, nil },
+			displays:       func() ([]Display, int, error) { return displays, 0, nil },
+			cursorLocation: func() (float64, float64, bool) { return 0, 0, false },
+			warpCursor:     func(x, y float64) bool { return false },
+		}, outcome)
 		check(t, outcome, err)
 	})
 	t.Run("listener", func(t *testing.T) {

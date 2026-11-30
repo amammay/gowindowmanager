@@ -217,7 +217,10 @@ func TestOneShotRealignsConstrainedRightHalf(t *testing.T) {
 	b.queue("a")
 	a.script = []ffApply{{kind: ffConstrain, frame: Rect{600, 0, 400, 800}}}
 	{
-		err := performOneShotActionWithWarp("right-half", DefaultSettings(), b.open, b.displays, nil, nil)
+		err := performOneShotPlacement("right-half", DefaultSettings(), oneShotPlacementDeps{
+			open:     b.open,
+			displays: b.displays,
+		}, nil)
 		require.NoErrorf(t, err, "one-shot right-half err=%v; want realigned success", err)
 	}
 	wantFrame(t, a, Rect{800, 0, 400, 800})
@@ -229,7 +232,10 @@ func TestOneShotConstrainedWriteWithoutRealignReturnsError(t *testing.T) {
 	b.queue("a")
 	constrained := Rect{450, 300, 200, 200}
 	a.script = []ffApply{{kind: ffConstrain, frame: constrained}}
-	err := performOneShotActionWithWarp("center", DefaultSettings(), b.open, b.displays, nil, nil)
+	err := performOneShotPlacement("center", DefaultSettings(), oneShotPlacementDeps{
+		open:     b.open,
+		displays: b.displays,
+	}, nil)
 	var ce *constrainedPlacementError
 	require.Falsef(t, !errors.As(err, &ce) || ce.Actual != constrained, "one-shot center err=%v; want constrained error at %+v", err, constrained)
 	wantFrame(t, a, constrained)

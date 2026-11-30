@@ -176,13 +176,21 @@ func TestCombinedDisplaysHalfActionUsesUnion(t *testing.T) {
 	t.Run("combined", func(t *testing.T) {
 		withSeparateSpaces(t, false)
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: combinedSideBySide}
-		noErr(t, performOneShotActionWithCursor("left-half", on, b.open, b.displays, nil))
+		noErr(t, performOneShotPlacement("left-half", on, oneShotPlacementDeps{
+			open:       b.open,
+			displays:   b.displays,
+			warpCursor: warpCursor,
+		}, nil))
 		wantFrame(t, b.states["w"], Rect{0, 0, 1000, 800}, "left-half")
 	})
 	t.Run("off stays on window display", func(t *testing.T) {
 		withSeparateSpaces(t, false)
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: combinedSideBySide}
-		noErr(t, performOneShotActionWithCursor("left-half", DefaultSettings(), b.open, b.displays, nil))
+		noErr(t, performOneShotPlacement("left-half", DefaultSettings(), oneShotPlacementDeps{
+			open:       b.open,
+			displays:   b.displays,
+			warpCursor: warpCursor,
+		}, nil))
 		wantFrame(t, b.states["w"], Rect{1000, 0, 500, 800}, "left-half")
 	})
 }

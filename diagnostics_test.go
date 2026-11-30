@@ -98,12 +98,15 @@ func TestOneShotPlacementOutcomes(t *testing.T) {
 			var stderr, stdout bytes.Buffer
 			report := diagnosticReporter(&stderr, true)
 			err := executeWithDiagnostics([]string{tc.action}, &stdout, io.Discard, func(action string, settings SettingsSnapshot) error {
-				return performOneShotPlacement(action, settings, func() (historyWindow, error) {
-					if tc.verified {
-						return verifiedPlacementWindow{window}, nil
-					}
-					return window, nil
-				}, newFFBackend(state).displays, nil, nil, nil, outcome)
+				return performOneShotPlacement(action, settings, oneShotPlacementDeps{
+					open: func() (historyWindow, error) {
+						if tc.verified {
+							return verifiedPlacementWindow{window}, nil
+						}
+						return window, nil
+					},
+					displays: newFFBackend(state).displays,
+				}, outcome)
 			}, nil, report, outcome)
 			require.Equalf(t, tc.wantError, err != nil, "execute error = %v, wanted error = %t", err, tc.wantError)
 			reportCommandResult(&stderr, report, outcome, err)

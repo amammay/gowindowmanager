@@ -89,10 +89,15 @@ func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
 	displayCalls := 0
 	settings := DefaultSettings()
 	settings.DisabledApps = []string{"com.example.editor"}
-	err := performOneShotAction("left-half", settings, func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
-		displayCalls++
-		return singleDisplay, 0, nil
-	})
+	err := performOneShotPlacement("left-half", settings, oneShotPlacementDeps{
+		open: func() (historyWindow, error) { return window, nil },
+		displays: func() ([]Display, int, error) {
+			displayCalls++
+			return singleDisplay, 0, nil
+		},
+		cursorLocation: cursorLocation,
+		warpCursor:     warpCursor,
+	}, nil)
 	require.ErrorContains(t, err, "com.example.editor")
 	if displayCalls != 0 || state.applyCalls != 0 || state.closed != 1 {
 		require.FailNowf(t, "test failure", "excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)

@@ -133,7 +133,10 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 	open := func() (historyWindow, error) { return &coopFakeHandle{window: left}, nil }
 	displays := func() ([]Display, int, error) { return oneDisplay(), 0, nil }
 	for range 2 {
-		noErr(t, performOneShotActionWithTodo("left-half", settings, open, displays, nil, nil, nil))
+		noErr(t, performOneShotPlacement("left-half", settings, oneShotPlacementDeps{
+			open:     open,
+			displays: displays,
+		}, nil))
 	}
 	if want := (Rect{0, 0, 1280, 1600}); left.frame != want {
 		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)

@@ -124,7 +124,12 @@ func TestDisplayMoveMaximizeTakesMaximizeGaps(t *testing.T) {
 	want := Rect{610, 10, 1580, 880}
 	for _, action := range []string{"next-display", "display-two"} {
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: matchDisplays}
-		noErr(t, performOneShotAction(action, settings, b.open, b.displays))
+		noErr(t, performOneShotPlacement(action, settings, oneShotPlacementDeps{
+			open:           b.open,
+			displays:       b.displays,
+			cursorLocation: cursorLocation,
+			warpCursor:     warpCursor,
+		}, nil))
 		{
 			got := b.states["w"].frame
 			assert.Equalf(t, want, got, "one-shot %s = %+v; want gapped maximize %+v", action, got, want)

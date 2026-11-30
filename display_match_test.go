@@ -454,7 +454,13 @@ func TestDisplayMoveRectDecisions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			target, maxed, changed := displayMoveRect(tc.window, source, dest, tc.centerAcross, tc.attempt, tc.autoMax, tc.lastMax)
+			target, maxed, changed := displayMoveRect(tc.window, source, dest, displayMovePolicy{
+				centerAcross:    tc.centerAcross,
+				attemptMatch:    tc.attempt,
+				autoMaximize:    tc.autoMax,
+				lastWasMaximize: tc.lastMax,
+				tolerance:       displayMoveTolerance,
+			})
 			require.Falsef(t, changed != tc.wantChanged || maxed != tc.wantMaximized, "changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
 			require.Falsef(t, changed && target != tc.wantTarget, "target = %+v; want %+v", target, tc.wantTarget)
 		})
@@ -653,7 +659,12 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", tc.window)}, next: []string{"w"}, displayList: matchDisplays}
-			noErr(t, performOneShotAction("next-display", tc.settings, b.open, b.displays))
+			noErr(t, performOneShotPlacement("next-display", tc.settings, oneShotPlacementDeps{
+				open:           b.open,
+				displays:       b.displays,
+				cursorLocation: cursorLocation,
+				warpCursor:     warpCursor,
+			}, nil))
 			{
 				got := b.states["w"].frame
 				require.Equalf(t, tc.want, got, "one-shot next-display = %+v; want %+v", got, tc.want)
@@ -663,7 +674,12 @@ func TestDisplayMoveCenterAcrossOneShot(t *testing.T) {
 	noAuto := DefaultSettings()
 	noAuto.AutoMaximize = false
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{-400, 0, 1000, 800})}, next: []string{"w"}, displayList: matchDisplays}
-	noErr(t, performOneShotAction("next-display", noAuto, b.open, b.displays))
+	noErr(t, performOneShotPlacement("next-display", noAuto, oneShotPlacementDeps{
+		open:           b.open,
+		displays:       b.displays,
+		cursorLocation: cursorLocation,
+		warpCursor:     warpCursor,
+	}, nil))
 	{
 		got := b.states["w"].frame
 		require.Equalf(t, Rect{900, 50, 1000, 800}, got, "one-shot maximized next-display with autoMaximize off = %+v; want centered", got)
@@ -729,9 +745,4 @@ func TestDisplayMoveSettingDecoding(t *testing.T) {
 			require.False(t, zero.centerAcrossDisplays || zero.disableAutoMaximize, "zero-value session should keep centering off and auto-maximize on")
 		}
 	})
-}
-
-// displayMoveRect is displayMoveRectWithTolerance at the default edge tolerance.
-func displayMoveRect(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool) (target Rect, maximized bool, changed bool) {
-	return displayMoveRectWithTolerance(window, source, dest, centerAcross, attemptMatch, autoMaximize, lastWasMaximize, displayMoveTolerance)
 }

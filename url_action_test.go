@@ -112,7 +112,12 @@ func TestParseActionURLRestoreMatchesOneShot(t *testing.T) {
 		return nil, 0, nil
 	}
 	{
-		err := performOneShotAction(got, DefaultSettings(), noOpen, noDisplays)
+		err := performOneShotPlacement(got, DefaultSettings(), oneShotPlacementDeps{
+			open:           noOpen,
+			displays:       noDisplays,
+			cursorLocation: cursorLocation,
+			warpCursor:     warpCursor,
+		}, nil)
 		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "running listener session"), "restore via URL: got %v", err)
 	}
 }

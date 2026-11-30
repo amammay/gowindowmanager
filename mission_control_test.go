@@ -112,7 +112,10 @@ func TestMissionControlOneShotNotSuppressed(t *testing.T) {
 		require.Nil(t, s.missionControlActive, "one-shot session has a Mission Control detector")
 	}
 	getDisplays := func() ([]Display, int, error) { return cursorTwoDisplays, 0, nil }
-	noErr(t, performOneShotActionWithWarp("left-half", settings, b.open, getDisplays, nil, nil))
+	noErr(t, performOneShotPlacement("left-half", settings, oneShotPlacementDeps{
+		open:     b.open,
+		displays: getDisplays,
+	}, nil))
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "one-shot left-half")
 }
 

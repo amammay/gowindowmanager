@@ -165,7 +165,17 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 	return start <= tol && end <= tol
 }
 
-// displayMoveRectWithTolerance decides the placement of a display-transfer action whose
+// displayMovePolicy holds the settings and prior action used by a display transfer.
+// tolerance is the edge tolerance used to recognize a maximized window.
+type displayMovePolicy struct {
+	centerAcross    bool
+	attemptMatch    bool
+	autoMaximize    bool
+	lastWasMaximize bool
+	tolerance       float64
+}
+
+// displayMoveRect decides the placement of a display-transfer action whose
 // replay does not apply. changed=false means the ordinary edge-preserving
 // transfer applies unchanged. maximized reports that the result is a
 // maximize on dest, which the caller gaps and records as the window's last action.
@@ -175,27 +185,25 @@ func touchesBothEdges(pos, size, src, srcSize, tol float64) bool {
 // maximize-aware calculation with a plain centering one, so its indexed moves
 // center a maximized window whatever autoMaximize says, although its own comments
 // there ask for parity with next and previous and for autoMaximize to be followed.
-//
-// tolerance is the edge tolerance of a deemed-maximized window.
-func displayMoveRectWithTolerance(window, source, dest Rect, centerAcross, attemptMatch, autoMaximize, lastWasMaximize bool, tolerance float64) (target Rect, maximized bool, changed bool) {
+func displayMoveRect(window, source, dest Rect, policy displayMovePolicy) (target Rect, maximized bool, changed bool) {
 	if source.Width <= 0 || source.Height <= 0 || dest.Width <= 0 || dest.Height <= 0 {
 		return window, false, false
 	}
-	if centerAcross {
+	if policy.centerAcross {
 		switch {
-		case attemptMatch:
+		case policy.attemptMatch:
 			return relativeOn(window, source, dest), false, true
-		case lastWasMaximize && autoMaximize:
+		case policy.lastWasMaximize && policy.autoMaximize:
 			return dest, true, true
 		default:
 			target, maximized = centerForDisplayMove(window, dest)
 			return target, maximized, true
 		}
 	}
-	if deemedMaximized(window, source, tolerance) {
+	if deemedMaximized(window, source, policy.tolerance) {
 		// Upstream NextPrevDisplayCalculation: a window deemed maximized follows
 		// autoMaximize, maximizing on the destination or else centering.
-		if autoMaximize {
+		if policy.autoMaximize {
 			return dest, true, true
 		}
 		target, maximized = centerForDisplayMove(window, dest)
@@ -223,7 +231,7 @@ func (s *actionSession) oneShotResultingAction(frame Rect, ds []Display, primary
 }
 
 // displayMoveTarget resolves the destination of a display-transfer action and
-// applies displayMoveRectWithTolerance to it. ok is false unless a valid destination on a
+// applies displayMoveRect to it. ok is false unless a valid destination on a
 // different display exists and the rules change the placement; the caller then
 // uses the ordinary transfer or its error. It does not change state.
 func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []Display, primary int, lastWasMaximize bool) (target Rect, maximized, ok bool) {
@@ -236,7 +244,12 @@ func (s *actionSession) displayMoveTarget(d ActionDefinition, frame Rect, ds []D
 	if !ok {
 		return Rect{}, false, false
 	}
-	target, maximized, changed := displayMoveRectWithTolerance(frame, ordered[current].Visible, ordered[dest].Visible,
-		s.centerAcrossDisplays, s.attemptMatchOnNextPrevDisplay, !s.disableAutoMaximize, lastWasMaximize, s.displayTolerance())
+	target, maximized, changed := displayMoveRect(frame, ordered[current].Visible, ordered[dest].Visible, displayMovePolicy{
+		centerAcross:    s.centerAcrossDisplays,
+		attemptMatch:    s.attemptMatchOnNextPrevDisplay,
+		autoMaximize:    !s.disableAutoMaximize,
+		lastWasMaximize: lastWasMaximize,
+		tolerance:       s.displayTolerance(),
+	})
 	return target, maximized, changed
 }

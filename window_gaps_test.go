@@ -432,9 +432,14 @@ func TestGapOneShotAppliesGaps(t *testing.T) {
 		t.Helper()
 		state := fakeState("w", Rect{100, 100, 200, 200})
 		window := &fakeWindow{state: state, snapshot: state.frame}
-		noErr(t, performOneShotAction(action, settings, func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
-			return singleDisplay, 0, nil
-		}))
+		noErr(t, performOneShotPlacement(action, settings, oneShotPlacementDeps{
+			open: func() (historyWindow, error) { return window, nil },
+			displays: func() ([]Display, int, error) {
+				return singleDisplay, 0, nil
+			},
+			cursorLocation: cursorLocation,
+			warpCursor:     warpCursor,
+		}, nil))
 		return state.frame
 	}
 	{

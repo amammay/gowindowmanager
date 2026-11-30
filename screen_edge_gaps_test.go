@@ -224,16 +224,26 @@ func TestScreenEdgeGapsOneShotPlacesWithinInset(t *testing.T) {
 	display := singleDisplay
 	state := fakeState("w", Rect{100, 100, 200, 200})
 	window := &fakeWindow{state: state, snapshot: state.frame}
-	noErr(t, performOneShotAction("left-half", gapTestSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
-		return display, 0, nil
-	}))
+	noErr(t, performOneShotPlacement("left-half", gapTestSettings(), oneShotPlacementDeps{
+		open: func() (historyWindow, error) { return window, nil },
+		displays: func() ([]Display, int, error) {
+			return display, 0, nil
+		},
+		cursorLocation: cursorLocation,
+		warpCursor:     warpCursor,
+	}, nil))
 	wantFrame(t, state, Rect{30, 10, 465, 770}, "configured one-shot left-half")
 
 	state = fakeState("w", Rect{100, 100, 200, 200})
 	window = &fakeWindow{state: state, snapshot: state.frame}
-	noErr(t, performOneShotAction("left-half", DefaultSettings(), func() (historyWindow, error) { return window, nil }, func() ([]Display, int, error) {
-		return display, 0, nil
-	}))
+	noErr(t, performOneShotPlacement("left-half", DefaultSettings(), oneShotPlacementDeps{
+		open: func() (historyWindow, error) { return window, nil },
+		displays: func() ([]Display, int, error) {
+			return display, 0, nil
+		},
+		cursorLocation: cursorLocation,
+		warpCursor:     warpCursor,
+	}, nil))
 	wantFrame(t, state, Rect{0, 0, 500, 800}, "default one-shot left-half")
 }
 

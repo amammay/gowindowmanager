@@ -322,7 +322,12 @@ func TestSplitOneShotUsesConfiguredRatios(t *testing.T) {
 		t.Helper()
 		b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{100, 100, 300, 300})}, next: []string{"w"}, displayList: ds}
 		{
-			err := performOneShotAction(action, settings, b.open, b.displays)
+			err := performOneShotPlacement(action, settings, oneShotPlacementDeps{
+				open:           b.open,
+				displays:       b.displays,
+				cursorLocation: cursorLocation,
+				warpCursor:     warpCursor,
+			}, nil)
 			require.NoErrorf(t, err, "%s: %v", action, err)
 		}
 		return b.states["w"].frame

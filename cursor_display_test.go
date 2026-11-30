@@ -134,7 +134,12 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 	settings := DefaultSettings()
 	settings.UseCursorScreenDetection = true
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorThreeDisplays}
-	noErr(t, performOneShotActionWithCursor("next-display", settings, b.open, b.displays, fixedCursor(1500, 400)))
+	noErr(t, performOneShotPlacement("next-display", settings, oneShotPlacementDeps{
+		open:           b.open,
+		displays:       b.displays,
+		cursorLocation: fixedCursor(1500, 400),
+		warpCursor:     warpCursor,
+	}, nil))
 	{
 		got := b.states["w"].frame
 		require.Falsef(t, got.X < 1000 || got.X >= 2000, "one-shot next-display with cursor on B = %+v; want a frame on B", got)
@@ -358,7 +363,12 @@ func TestCursorDisplayOneShot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", window)}, next: []string{"w"}, displayList: cursorTwoDisplays}
-			noErr(t, performOneShotActionWithCursor("left-half", tc.settings, b.open, b.displays, tc.cursor))
+			noErr(t, performOneShotPlacement("left-half", tc.settings, oneShotPlacementDeps{
+				open:           b.open,
+				displays:       b.displays,
+				cursorLocation: tc.cursor,
+				warpCursor:     warpCursor,
+			}, nil))
 			{
 				got := b.states["w"].frame
 				require.Equalf(t, tc.want, got, "one-shot left-half = %+v; want %+v", got, tc.want)
