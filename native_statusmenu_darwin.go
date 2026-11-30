@@ -11,6 +11,8 @@ import (
 	"errors"
 	"time"
 	"unsafe"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // darwinMenuBar is the menu bar status item backed by the native NSStatusItem.
@@ -86,7 +88,7 @@ func setCBuffer(dst []C.char, value string) {
 	if len(dst) == 0 {
 		return
 	}
-	value = utf8Prefix(value, len(dst)-1)
+	value = textutil.UTF8Prefix(value, len(dst)-1)
 	for i := 0; i < len(value); i++ {
 		dst[i] = C.char(value[i])
 	}

@@ -1,4 +1,4 @@
-package main
+package textutil
 
 import (
 	"cmp"
@@ -6,11 +6,11 @@ import (
 	"unicode/utf8"
 )
 
-// naturalCompare orders a and b case-insensitively, comparing each run of ASCII
+// NaturalCompare orders a and b case-insensitively, comparing each run of ASCII
 // digits by its numeric value so that "Window 2" sorts before "Window 10". A digit
 // run sorts before a non-digit character at the same position. It returns -1, 0 or
 // 1, and is the fallback for localizedStandardCompare on builds without cgo.
-func naturalCompare(a, b string) int {
+func NaturalCompare(a, b string) int {
 	a, b = strings.ToLower(a), strings.ToLower(b)
 	for a != "" && b != "" {
 		digitA, digitB := isASCIIDigit(a[0]), isASCIIDigit(b[0])

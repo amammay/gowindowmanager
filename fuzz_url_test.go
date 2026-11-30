@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/textutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,10 +48,10 @@ func FuzzParseURL(f *testing.F) {
 			host = "execute-task"
 		}
 		// Case is ignored for ASCII letters only, so a look-alike letter is not the host.
-		if got := asciiLower(u.Host); got != host {
+		if got := textutil.ASCIILower(u.Host); got != host {
 			require.FailNowf(t, "test failure", "accepted host %q in %q", u.Host, raw)
 		}
-		if scheme := asciiLower(u.Scheme); scheme != urlSchemeRectangle && scheme != urlSchemeGoWindowManager {
+		if scheme := textutil.ASCIILower(u.Scheme); scheme != urlSchemeRectangle && scheme != urlSchemeGoWindowManager {
 			require.FailNowf(t, "test failure", "accepted scheme %q", u.Scheme)
 		}
 		query := url.Values{}

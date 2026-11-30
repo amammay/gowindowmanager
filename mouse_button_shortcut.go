@@ -3,6 +3,8 @@ package main
 import (
 	"strconv"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // Mouse-button shortcuts (upstream issue #8, MouseButtonShortcut.swift). A
@@ -47,7 +49,7 @@ func mouseButtonName(button int) (string, bool) {
 // its event button number. It accepts MiddleButton and Button4 through Button32.
 // Button1, Button2 and Button3 are rejected, as is anything else.
 func mouseButtonNumber(raw string) (int, bool) {
-	name := asciiUpper(strings.TrimSpace(raw))
+	name := textutil.ASCIIUpper(strings.TrimSpace(raw))
 	if name == strings.ToUpper(mouseButtonMiddleName) {
 		return mouseButtonMinNumber, true
 	}

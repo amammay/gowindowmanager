@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/url"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // openURLCommand runs the action named by a Rectangle-style action URL.
@@ -95,7 +97,7 @@ func ParseURL(raw string) (urlRequest, error) {
 		return urlRequest{}, errors.New("action URL must not specify a port")
 	}
 	var task bool
-	switch asciiLower(u.Host) {
+	switch textutil.ASCIILower(u.Host) {
 	case "execute-task":
 		task = true
 	case "execute-action":

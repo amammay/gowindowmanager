@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/textutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,8 +48,8 @@ func FuzzShortcutStrings(f *testing.F) {
 		s := out[0]
 		// A key is accepted only as its own name, ignoring ASCII case and
 		// surrounding space, or as Enter for Return.
-		typed := asciiLower(strings.TrimSpace(key))
-		require.Falsef(t, typed != asciiLower(s.Key) && !(typed == "enter" && s.Key == "Return"), "key %q was accepted as %q", key, s.Key)
+		typed := textutil.ASCIILower(strings.TrimSpace(key))
+		require.Falsef(t, typed != textutil.ASCIILower(s.Key) && !(typed == "enter" && s.Key == "Return"), "key %q was accepted as %q", key, s.Key)
 		{
 			_, ok := carbonKeys[s.Key]
 			require.Falsef(t, !ok && !isMouseButtonKey(s.Key), "unknown canonical key %q", s.Key)
@@ -59,14 +60,14 @@ func FuzzShortcutStrings(f *testing.F) {
 		}
 		require.Lenf(t, s.Modifiers, len(in.Modifiers), "modifiers %q became %v", modifiers, s.Modifiers)
 		for _, raw := range in.Modifiers {
-			name := asciiLower(strings.TrimSpace(raw))
+			name := textutil.ASCIILower(strings.TrimSpace(raw))
 			switch name {
 			case "ctrl":
 				name = "control"
 			case "cmd", "meta":
 				name = "command"
 			}
-			require.Truef(t, slices.ContainsFunc(s.Modifiers, func(m string) bool { return asciiLower(m) == name }), "modifier %q was accepted as one of %v", raw, s.Modifiers)
+			require.Truef(t, slices.ContainsFunc(s.Modifiers, func(m string) bool { return textutil.ASCIILower(m) == name }), "modifier %q was accepted as one of %v", raw, s.Modifiers)
 		}
 		if flags := rectangleExportFlags(s.Modifiers); flags != 0 {
 			{
@@ -76,7 +77,7 @@ func FuzzShortcutStrings(f *testing.F) {
 		}
 		given := shortcutActionList(in)
 		for i, name := range shortcutActionList(s) {
-			typed := asciiLower(strings.TrimSpace(given[i]))
+			typed := textutil.ASCIILower(strings.TrimSpace(given[i]))
 			def, ok := LookupAction(typed)
 			if !(ok && def.Name == name) && !(typed == "restore" && name == "restore") {
 				require.FailNowf(t, "test failure", "action %q was accepted as %q", given[i], name)
