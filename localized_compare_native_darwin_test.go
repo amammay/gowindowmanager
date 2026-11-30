@@ -5,6 +5,7 @@ package main
 import (
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/textutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,7 +35,7 @@ func TestLocalizedStandardCompareNativeIgnoresCase(t *testing.T) {
 	}
 }
 
-// Foundation and naturalCompare agree in sign on these ASCII cases. A case where
+// Foundation and textutil.NaturalCompare agree in sign on these ASCII cases. A case where
 // they differ should be reported and examined rather than forced to agree.
 func TestLocalizedStandardCompareNativeAgreesWithNaturalCompare(t *testing.T) {
 	pairs := [][2]string{
@@ -58,9 +59,9 @@ func TestLocalizedStandardCompareNativeAgreesWithNaturalCompare(t *testing.T) {
 	}
 	for _, p := range pairs {
 		native := sign(localizedStandardCompare(p[0], p[1]))
-		natural := sign(naturalCompare(p[0], p[1]))
+		natural := sign(textutil.NaturalCompare(p[0], p[1]))
 		if native != natural {
-			assert.Failf(t, "test failure", "localizedStandardCompare(%q, %q) sign %d; naturalCompare sign %d", p[0], p[1], native, natural)
+			assert.Failf(t, "test failure", "localizedStandardCompare(%q, %q) sign %d; textutil.NaturalCompare sign %d", p[0], p[1], native, natural)
 		}
 	}
 }

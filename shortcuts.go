@@ -6,6 +6,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // Shortcut is one Carbon global keyboard shortcut.
@@ -202,7 +204,7 @@ func validateShortcuts(in []Shortcut) ([]Shortcut, error) {
 // (MiddleButton, Button4 to Button32) is accepted too; see mouse_button_shortcut.go.
 // Errors use prefix.
 func shortcutKeyName(raw, prefix string) (string, error) {
-	key := asciiUpper(strings.TrimSpace(raw))
+	key := textutil.ASCIIUpper(strings.TrimSpace(raw))
 	if key == "ENTER" {
 		key = "RETURN"
 	}
@@ -223,7 +225,7 @@ func shortcutKeyName(raw, prefix string) (string, error) {
 func shortcutModifierList(raw []string, prefix string) ([]string, error) {
 	mods := map[string]bool{}
 	for _, r := range raw {
-		m := asciiLower(strings.TrimSpace(r))
+		m := textutil.ASCIILower(strings.TrimSpace(r))
 		if m == "cmd" || m == "meta" {
 			m = "command"
 		}
@@ -290,7 +292,7 @@ func normalizeShortcutActions(s Shortcut, shortcutNumber int) ([]string, error) 
 	seen := map[string]bool{}
 	actions := make([]string, len(rawActions))
 	for i, raw := range rawActions {
-		action := asciiLower(strings.TrimSpace(raw))
+		action := textutil.ASCIILower(strings.TrimSpace(raw))
 		def, ok := LookupAction(action)
 		if action == "restore" {
 			ok = true

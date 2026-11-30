@@ -628,7 +628,7 @@ func TestStackBadgeSettingsDefaultsAndParse(t *testing.T) {
 
 // Rows sort by localizedStandardCompare of their titles, then by window identifier.
 // The titles here differ only in digit runs or are identical, so Foundation and
-// naturalCompare order them the same way.
+// textutil.NaturalCompare order them the same way.
 func TestStackBadgeRowLessOrdersNumericallyThenByID(t *testing.T) {
 	rows := []stackBadgeRow{
 		{ID: 1, Title: "Window 10"},

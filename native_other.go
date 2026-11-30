@@ -5,6 +5,8 @@ package main
 import (
 	"errors"
 	"time"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 type unavailableHotkeys struct{}
@@ -26,7 +28,7 @@ func (*unavailableHotkeys) Stop() error { return nil }
 func accessibilityTrusted() bool { return true }
 
 // localizedStandardCompare stands in for Foundation's order without cgo.
-func localizedStandardCompare(a, b string) int { return naturalCompare(a, b) }
+func localizedStandardCompare(a, b string) int { return textutil.NaturalCompare(a, b) }
 
 func promptAccessibility() {}
 

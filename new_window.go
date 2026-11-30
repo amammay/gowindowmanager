@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // New window action (upstream issue #10, NewWindowActionManager.swift). While
@@ -72,7 +74,7 @@ func isDisplayActionKind(k actionKind) bool {
 // anything unknown. Aliases of this CLI are not accepted, since upstream does not
 // accept them.
 func newWindowActionName(value string) (string, bool) {
-	v := asciiLower(strings.TrimSpace(value))
+	v := textutil.ASCIILower(strings.TrimSpace(value))
 	if v == "" {
 		return "", false
 	}

@@ -1,4 +1,4 @@
-package main
+package textutil
 
 import (
 	"testing"
@@ -27,8 +27,8 @@ func TestNaturalCompareOrdersDigitRunsByValue(t *testing.T) {
 	}
 	for _, c := range cases {
 		{
-			got := naturalCompare(c.a, c.b)
-			assert.Equalf(t, c.want, got, "naturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
+			got := NaturalCompare(c.a, c.b)
+			assert.Equalf(t, c.want, got, "NaturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
 		}
 	}
 }

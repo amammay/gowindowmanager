@@ -59,6 +59,10 @@ Display selection, stable ordering, and edge-preserving transfers live in
 [`internal/displaylayout`](internal/displaylayout). Run `go test ./internal/displaylayout`
 to check layout rules independently of settings, action dispatch, and native windows.
 
+ASCII-only name case, UTF-8-safe truncation for C buffers, and numeric-aware title order
+live in [`internal/textutil`](internal/textutil). Run `go test ./internal/textutil` to test
+them without native code.
+
 Listener actions enter through `action_session.go`. Session configuration and reloads
 live in `session_settings.go`, and per-window restore/repeat state lives in `history.go`.
 `placement_policy.go` applies session settings to geometry; `placement_pipeline.go`

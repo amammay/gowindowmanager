@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/textutil"
 )
 
 // This file holds the versioned form of landscapeSnapAreas and portraitSnapAreas:
@@ -213,7 +215,7 @@ func validateSnapAreaMap(name string, m map[directional]snapAreaConfig, orientat
 		var canonical snapAreaConfig
 		switch {
 		case config.action != "":
-			def, ok := LookupAction(asciiLower(strings.TrimSpace(config.action)))
+			def, ok := LookupAction(textutil.ASCIILower(strings.TrimSpace(config.action)))
 			if !ok {
 				return nil, fmt.Errorf("%s: invalid action %q", where, config.action)
 			}

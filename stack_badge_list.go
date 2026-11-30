@@ -104,7 +104,7 @@ func stackBadgeDisplayTitle(owner, axTitle string) string {
 
 // stackBadgeRowLess orders the rows as upstream's StackBadgeListPanel does: by
 // localizedStandardCompare of the titles, which is numeric-aware and ignores case,
-// then by window identifier. Without cgo, naturalCompare stands in for it.
+// then by window identifier. Without cgo, textutil.NaturalCompare stands in for it.
 func stackBadgeRowLess(a, b stackBadgeRow) int {
 	if c := localizedStandardCompare(a.Title, b.Title); c != 0 {
 		return c
