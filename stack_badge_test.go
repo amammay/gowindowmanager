@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,21 +14,21 @@ import (
 // fakeStackBadge is the badge's natives. It records every call, so the off state
 // can be checked to make none, and it holds a queue of list events for Take.
 type fakeStackBadge struct {
-	cursor    Point
+	cursor    stackbadge.Point
 	cursorOK  bool
 	windows   []stackCycleWindow
 	windowErr error
 	screens   []Display
 	titles    map[stackWindowID][2]string
-	events    []stackBadgeEvent
+	events    []stackbadge.Event
 
 	calls      int
 	shown      bool
 	showCalls  int
 	hideCalls  int
-	rows       []stackBadgeRow
+	rows       []stackbadge.Row
 	selected   int
-	frame      Rect
+	frame      stackbadge.Rect
 	selects    []int
 	key        bool
 	makeKeys   int
@@ -40,7 +41,7 @@ func newFakeStackBadge() *fakeStackBadge {
 	return &fakeStackBadge{cursorOK: true, titles: map[stackWindowID][2]string{}}
 }
 
-func (f *fakeStackBadge) Cursor() (Point, bool) {
+func (f *fakeStackBadge) Cursor() (stackbadge.Point, bool) {
 	f.calls++
 	return f.cursor, f.cursorOK
 }
@@ -61,11 +62,11 @@ func (f *fakeStackBadge) Title(w stackCycleWindow) (string, string) {
 	return t[0], t[1]
 }
 
-func (f *fakeStackBadge) Show(rows []stackBadgeRow, selected int, frame Rect) error {
+func (f *fakeStackBadge) Show(rows []stackbadge.Row, selected int, frame stackbadge.Rect) error {
 	f.calls++
 	f.showCalls++
 	f.shown = true
-	f.rows = append([]stackBadgeRow(nil), rows...)
+	f.rows = append([]stackbadge.Row(nil), rows...)
 	f.selected = selected
 	f.frame = frame
 	return nil
@@ -93,10 +94,10 @@ func (f *fakeStackBadge) MakeKey() {
 	f.key = true
 }
 
-func (f *fakeStackBadge) Take() (stackBadgeEvent, bool) {
+func (f *fakeStackBadge) Take() (stackbadge.Event, bool) {
 	f.calls++
 	if len(f.events) == 0 {
-		return stackBadgeEvent{}, false
+		return stackbadge.Event{}, false
 	}
 	event := f.events[0]
 	f.events = f.events[1:]
@@ -137,7 +138,7 @@ func newBadgeFixture() (*stackBadgeManager, *fakeStackBadge) {
 
 // dwellAt rests the pointer at p and ticks past the dwell. The first tick sees
 // the pointer move from its origin and starts the dwell at now.
-func dwellAt(t *testing.T, m *stackBadgeManager, p Point, now float64) {
+func dwellAt(t *testing.T, m *stackBadgeManager, p stackbadge.Point, now float64) {
 	t.Helper()
 	noErr(t, m.Tick(now, p))
 	noErr(t, m.Tick(now+0.16, p))
@@ -145,7 +146,7 @@ func dwellAt(t *testing.T, m *stackBadgeManager, p Point, now float64) {
 
 func TestStackBadgeDwellShowsAfterRestingAtCorner(t *testing.T) {
 	m, f := newBadgeFixture()
-	p := Point{X: 410, Y: 410}
+	p := stackbadge.Point{X: 410, Y: 410}
 	noErr(t, m.Tick(0, p))
 	noErr(t, m.Tick(0.10, p))
 	require.Equal(t, 0, f.showCalls, "list shown before the dwell interval")
@@ -171,37 +172,37 @@ func TestStackBadgeDwellShowsAfterRestingAtCorner(t *testing.T) {
 
 func TestStackBadgeMovingResetsDwell(t *testing.T) {
 	m, f := newBadgeFixture()
-	p := Point{X: 410, Y: 410}
+	p := stackbadge.Point{X: 410, Y: 410}
 	noErr(t, m.Tick(0, p))
-	noErr(t, m.Tick(0.16, Point{X: 413, Y: 410}))
-	noErr(t, m.Tick(0.20, Point{X: 413, Y: 410}))
+	noErr(t, m.Tick(0.16, stackbadge.Point{X: 413, Y: 410}))
+	noErr(t, m.Tick(0.20, stackbadge.Point{X: 413, Y: 410}))
 	require.Equal(t, 0, f.showCalls, "a pointer that moved more than the tolerance was shown")
-	noErr(t, m.Tick(0.32, Point{X: 413, Y: 410}))
+	noErr(t, m.Tick(0.32, stackbadge.Point{X: 413, Y: 410}))
 	require.Equal(t, 1, f.showCalls, "list not shown once the pointer rested after moving")
 }
 
 func TestStackBadgeSmallDriftKeepsDwell(t *testing.T) {
 	m, f := newBadgeFixture()
-	p := Point{X: 410, Y: 410}
+	p := stackbadge.Point{X: 410, Y: 410}
 	noErr(t, m.Tick(0, p))
-	noErr(t, m.Tick(0.10, Point{X: 411.5, Y: 410}))
-	noErr(t, m.Tick(0.16, Point{X: 411.5, Y: 410}))
+	noErr(t, m.Tick(0.10, stackbadge.Point{X: 411.5, Y: 410}))
+	noErr(t, m.Tick(0.16, stackbadge.Point{X: 411.5, Y: 410}))
 	require.Equal(t, 1, f.showCalls, "a drift within the 2-point tolerance restarted the dwell")
 }
 
 func TestStackBadgeZoneHitAndMiss(t *testing.T) {
 	tests := []struct {
 		name string
-		p    Point
+		p    stackbadge.Point
 		want bool
 	}{
-		{"just inside the corner", Point{X: 400, Y: 400}, true},
-		{"slightly above and left", Point{X: 396, Y: 396}, true},
-		{"edge of the 48-point zone", Point{X: 448, Y: 448}, true},
-		{"past the zone to the right", Point{X: 449, Y: 410}, false},
-		{"past the zone below", Point{X: 410, Y: 449}, false},
-		{"left of the slack", Point{X: 395, Y: 410}, false},
-		{"above the slack", Point{X: 410, Y: 395}, false},
+		{"just inside the corner", stackbadge.Point{X: 400, Y: 400}, true},
+		{"slightly above and left", stackbadge.Point{X: 396, Y: 396}, true},
+		{"edge of the 48-point zone", stackbadge.Point{X: 448, Y: 448}, true},
+		{"past the zone to the right", stackbadge.Point{X: 449, Y: 410}, false},
+		{"past the zone below", stackbadge.Point{X: 410, Y: 449}, false},
+		{"left of the slack", stackbadge.Point{X: 395, Y: 410}, false},
+		{"above the slack", stackbadge.Point{X: 410, Y: 395}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -218,14 +219,14 @@ func TestStackBadgeZoneHitAndMiss(t *testing.T) {
 func TestStackBadgeGapWidensZone(t *testing.T) {
 	m, f := newBadgeFixture()
 	m.settings.gap = 20
-	dwellAt(t, m, Point{X: 460, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 460, Y: 410}, 0)
 	require.Equal(t, 1, f.showCalls, "a 20-point gap did not widen the hover zone past the 48-point reach")
 }
 
 func TestStackBadgeSingleWindowDoesNotShow(t *testing.T) {
 	m, f := newBadgeFixture()
 	f.windows = f.windows[:1]
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	require.Equal(t, 0, f.showCalls, "a window with nothing stacked with it showed a list")
 }
 
@@ -233,18 +234,18 @@ func TestStackBadgeSameSizeOnlyDropsOtherSizes(t *testing.T) {
 	m, f := newBadgeFixture()
 	m.settings.sameSizeOnly = true
 	f.windows[1].Frame = Rect{411, 411, 900, 700}
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	require.Equal(t, 0, f.showCalls, "a window of another size was listed in a same-size stack")
 	f.windows[1].Frame = Rect{411, 411, 310, 205}
 	m.dwellFired = false
-	dwellAt(t, m, Point{X: 410, Y: 410}, 1)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 1)
 	require.Equal(t, 1, f.showCalls, "a window within the size tolerance was dropped from the same-size stack")
 }
 
 func TestStackBadgeDismissesWhenPointerLeavesList(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	noErr(t, m.Tick(1, Point{X: 900, Y: 900}))
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
+	noErr(t, m.Tick(1, stackbadge.Point{X: 900, Y: 900}))
 	if f.shown || f.hideCalls != 1 {
 		require.FailNowf(t, "test failure", "list still shown after the pointer left: shown=%v hides=%d", f.shown, f.hideCalls)
 	}
@@ -252,39 +253,39 @@ func TestStackBadgeDismissesWhenPointerLeavesList(t *testing.T) {
 
 func TestStackBadgeStaysWhileCursorInCorridor(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	// The list starts 50 points below the stack's top edge, at x 412.
-	noErr(t, m.Tick(1, Point{X: 420, Y: 460}))
+	noErr(t, m.Tick(1, stackbadge.Point{X: 420, Y: 460}))
 	require.True(t, f.shown, "list dismissed while the pointer was on it")
 	if f.makeKeys != 1 {
 		require.FailNowf(t, "test failure", "keyboard taken %d times on entering the list; want 1", f.makeKeys)
 	}
-	noErr(t, m.Tick(1.1, Point{X: 420, Y: 460}))
+	noErr(t, m.Tick(1.1, stackbadge.Point{X: 420, Y: 460}))
 	require.Equal(t, 1, f.makeKeys, "the keyboard was taken again while the list already had it")
 }
 
 func TestStackBadgeDismissesWhenSystemHidesList(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.shown = false
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	require.False(t, len(m.visible) != 0 || m.shown, "the manager still holds a list the system hid")
 }
 
 func TestStackBadgeDismissesWhenStackLeavesScreen(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.windows = nil
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	require.False(t, f.shown, "list kept after none of its windows is on screen, as after a Space change")
 }
 
 func TestStackBadgeKeepsListWhenWindowListUnreadable(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.windowErr = errors.New("window list is unavailable")
 	{
-		err := m.Tick(1, Point{X: 410, Y: 410})
+		err := m.Tick(1, stackbadge.Point{X: 410, Y: 410})
 		require.NoErrorf(t, err, "an unreadable window list failed the tick: %v", err)
 	}
 	require.True(t, f.shown, "an unreadable window list dismissed the list")
@@ -292,14 +293,14 @@ func TestStackBadgeKeepsListWhenWindowListUnreadable(t *testing.T) {
 
 func TestStackBadgeKeysNavigateCommitAndDismiss(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	f.events = []stackBadgeEvent{
-		{kind: stackBadgeEventKey, keyCode: 0x7D},
-		{kind: stackBadgeEventKey, keyCode: 0x7D},
-		{kind: stackBadgeEventKey, keyCode: 0x7E},
-		{kind: stackBadgeEventKey, keyCode: 0x24},
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
+	f.events = []stackbadge.Event{
+		{Kind: stackbadge.EventKey, KeyCode: 0x7D},
+		{Kind: stackbadge.EventKey, KeyCode: 0x7D},
+		{Kind: stackbadge.EventKey, KeyCode: 0x7E},
+		{Kind: stackbadge.EventKey, KeyCode: 0x24},
 	}
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	if !slices.Equal(f.selects, []int{1, 0}) {
 		require.FailNowf(t, "test failure", "selects = %v; want [1 0] (down clamped at the last row)", f.selects)
 	}
@@ -308,32 +309,32 @@ func TestStackBadgeKeysNavigateCommitAndDismiss(t *testing.T) {
 	}
 	require.True(t, f.shown, "Return dismissed the list; it should stay open after a raise")
 
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x35}}
-	noErr(t, m.Tick(1.1, Point{X: 900, Y: 900}))
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x35}}
+	noErr(t, m.Tick(1.1, stackbadge.Point{X: 900, Y: 900}))
 	require.False(t, f.shown, "Escape did not dismiss the list")
 }
 
 func TestStackBadgeOtherKeyDismisses(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x00}}
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x00}}
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	require.False(t, f.shown, "a non-navigation key did not dismiss the list")
 }
 
 func TestStackBadgeModifiedNavigationKeyDismisses(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x24, modifiers: 1 << 17}}
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x24, Modifiers: 1 << 17}}
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	require.False(t, f.shown || len(f.focused) != 0, "shift-Return reached the list; it belongs to the window underneath")
 }
 
 func TestStackBadgeClickFocusesRow(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventClick, index: 1}}
-	noErr(t, m.Tick(1, Point{X: 410, Y: 410}))
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventClick, Index: 1}}
+	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
 	if !slices.Equal(f.focused, []stackWindowID{2}) || f.focusedPID[0] != 11 {
 		require.FailNowf(t, "test failure", "click raised %v (pids %v); want window 2 of pid 11", f.focused, f.focusedPID)
 	}
@@ -345,7 +346,7 @@ func TestStackBadgeClickFocusesRow(t *testing.T) {
 
 func TestStackBadgeFocusReclaimsKeyboard(t *testing.T) {
 	m, f := newBadgeFixture()
-	rest := Point{X: 410, Y: 410}
+	rest := stackbadge.Point{X: 410, Y: 410}
 	dwellAt(t, m, rest, 0)
 	if !f.key {
 		m.native.MakeKey()
@@ -353,7 +354,7 @@ func TestStackBadgeFocusReclaimsKeyboard(t *testing.T) {
 	f.makeKeys = 0
 	// A click on row 0 raises its window. The list still has the keyboard until
 	// the activation lands, so nothing is reclaimed yet.
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventClick, index: 0}}
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventClick, Index: 0}}
 	noErr(t, m.Tick(1, rest))
 	if len(f.focused) != 1 {
 		require.FailNowf(t, "test failure", "click raised %v; want one raise", f.focused)
@@ -373,128 +374,12 @@ func TestStackBadgeFocusReclaimsKeyboard(t *testing.T) {
 
 func TestStackBadgeFocusFailureIsReported(t *testing.T) {
 	m, f := newBadgeFixture()
-	dwellAt(t, m, Point{X: 410, Y: 410}, 0)
+	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.focusErr = errors.New("window has closed")
-	f.events = []stackBadgeEvent{{kind: stackBadgeEventKey, keyCode: 0x24}}
+	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x24}}
 	{
-		err := m.Tick(1, Point{X: 410, Y: 410})
+		err := m.Tick(1, stackbadge.Point{X: 410, Y: 410})
 		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "closed"), "focus failure = %v; want the native error", err)
-	}
-}
-
-func TestStackBadgeSelectionTable(t *testing.T) {
-	tests := []struct {
-		current, delta, count int
-		want                  int
-		ok                    bool
-	}{
-		{0, -1, 3, 0, true},
-		{0, 1, 3, 1, true},
-		{2, 1, 3, 2, true},
-		{1, 1, 3, 2, true},
-		{2, -5, 3, 0, true},
-		{1, 0, 1, 0, true},
-		{0, 1, 0, 0, false},
-		{0, -1, 0, 0, false},
-	}
-	for _, tt := range tests {
-		got, ok := stackBadgeSelection(tt.current, tt.delta, tt.count)
-		assert.Falsef(t, got != tt.want || ok != tt.ok, "selection(%d, %d, %d) = %d, %v; want %d, %v", tt.current, tt.delta, tt.count, got, ok, tt.want, tt.ok)
-	}
-}
-
-func TestStackBadgeRowsThatFitTable(t *testing.T) {
-	tests := []struct {
-		top, bottom float64
-		want        int
-	}{
-		{100, 400, 13}, // 292 / 22 = 13.27
-		{100, 130, 1},  // 22 / 22
-		{100, 129, 0},  // 21 / 22
-		{100, 100, 0},  // no room for the padding
-		{100, 50, 0},   // list below the screen edge
-		{100, 100 + 8 + 22*5, 5},
-	}
-	for _, tt := range tests {
-		{
-			got := stackBadgeRowsThatFit(tt.top, tt.bottom)
-			assert.Equalf(t, tt.want, got, "rowsThatFit(%v, %v) = %d; want %d", tt.top, tt.bottom, got, tt.want)
-		}
-	}
-}
-
-func TestStackBadgeNavigationKeyTable(t *testing.T) {
-	const (
-		shift    = 1 << 17
-		control  = 1 << 18
-		option   = 1 << 19
-		command  = 1 << 20
-		function = 1 << 23
-		numPad   = 1 << 21
-	)
-	tests := []struct {
-		name      string
-		key       int
-		modifiers uint64
-		want      int
-		ok        bool
-	}{
-		{"up", 0x7E, 0, stackBadgeKeyUp, true},
-		{"down", 0x7D, 0, stackBadgeKeyDown, true},
-		{"return", 0x24, 0, stackBadgeKeyCommit, true},
-		{"keypad enter", 0x4C, 0, stackBadgeKeyCommit, true},
-		{"escape", 0x35, 0, stackBadgeKeyEscape, true},
-		{"up with function flag", 0x7E, function | numPad, stackBadgeKeyUp, true},
-		{"shift up", 0x7E, shift, 0, false},
-		{"option return", 0x24, option, 0, false},
-		{"command escape", 0x35, command, 0, false},
-		{"control down", 0x7D, control, 0, false},
-		{"letter a", 0x00, 0, 0, false},
-		{"caps lock is not a modifier", 0x24, 1 << 16, stackBadgeKeyCommit, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := stackBadgeNavigationKey(tt.key, tt.modifiers)
-			require.Falsef(t, got != tt.want || ok != tt.ok, "navigationKey(%#x, %#x) = %d, %v; want %d, %v", tt.key, tt.modifiers, got, ok, tt.want, tt.ok)
-		})
-	}
-}
-
-func TestStackBadgeCornerGeometry(t *testing.T) {
-	corners := stackBadgeCornerPoints(badgeScreen.Visible)
-	for _, want := range []Point{{0, 0}, {600, 600}, {400, 400}, {800, 1200 - 400}} {
-		assert.Truef(t, slices.Contains(corners, want), "corners lack %v", want)
-	}
-	{
-		got := len(stackBadgeCornerPoints(Rect{}))
-		assert.Equalf(t, 0, got, "empty screen has %d corners", got)
-	}
-	{
-		got, ok := stackBadgeCorner(Point{X: 410, Y: 410}, corners, 48)
-		assert.Falsef(t, !ok || got != (Point{X: 400, Y: 400}), "corner near (410, 410) = %v, %v; want (400, 400)", got, ok)
-	}
-	{
-		_, ok := stackBadgeCorner(Point{X: 500, Y: 500}, corners, 48)
-		assert.False(t, ok, "a point between corners matched a corner")
-	}
-}
-
-func TestStackBadgeDisplayTitle(t *testing.T) {
-	tests := []struct {
-		owner, title, want string
-	}{
-		{"Editor", "Editor - notes.md", "notes.md"},
-		{"Editor", "Editor — notes.md", "notes.md"},
-		{"Editor", "Editor: notes.md", "notes.md"},
-		{"Editor", "Notes", "Notes"},
-		{"Editor", "", "Editor"},
-		{"", "", ""},
-	}
-	for _, tt := range tests {
-		{
-			got := stackBadgeDisplayTitle(tt.owner, tt.title)
-			assert.Equalf(t, tt.want, got, "displayTitle(%q, %q) = %q; want %q", tt.owner, tt.title, got, tt.want)
-		}
 	}
 }
 
@@ -517,7 +402,7 @@ func TestStackBadgeToggleFlipsSessionAndStopsList(t *testing.T) {
 	c := newStackBadgeController(f, DefaultSettings(), func() float64 { return now })
 	noErr(t, c.Toggle())
 	require.True(t, c.enabled, "toggle did not turn the badge on")
-	f.cursor = Point{X: 410, Y: 410}
+	f.cursor = stackbadge.Point{X: 410, Y: 410}
 	noErr(t, c.Poll())
 	now = 0.2
 	noErr(t, c.Poll())
@@ -622,24 +507,6 @@ func TestStackBadgeSettingsDefaultsAndParse(t *testing.T) {
 		{
 			_, err := decodeStackSettings(t, body)
 			assert.Errorf(t, err, "decode accepted %s", body)
-		}
-	}
-}
-
-// Rows sort by localizedStandardCompare of their titles, then by window identifier.
-// The titles here differ only in digit runs or are identical, so Foundation and
-// textutil.NaturalCompare order them the same way.
-func TestStackBadgeRowLessOrdersNumericallyThenByID(t *testing.T) {
-	rows := []stackBadgeRow{
-		{ID: 1, Title: "Window 10"},
-		{ID: 3, Title: "Window 2"},
-		{ID: 2, Title: "Window 2"},
-	}
-	slices.SortStableFunc(rows, stackBadgeRowLess)
-	want := []stackWindowID{2, 3, 1}
-	for i, row := range rows {
-		if row.ID != want[i] {
-			require.FailNowf(t, "test failure", "row %d = %+v; want window %d (order %v)", i, row, want[i], rows)
 		}
 	}
 }

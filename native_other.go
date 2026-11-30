@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
 	"time"
 
 	"github.com/amammay/gowindowmanager/internal/textutil"
@@ -310,20 +311,22 @@ var errStackBadgeNative = errors.New("the stacked window badge requires macOS wi
 
 func newStackBadgeNative() stackBadgeNative { return unavailableStackBadge{} }
 
-func (unavailableStackBadge) Cursor() (Point, bool)                { return Point{}, false }
+func (unavailableStackBadge) Cursor() (stackbadge.Point, bool)     { return stackbadge.Point{}, false }
 func (unavailableStackBadge) Windows() ([]stackCycleWindow, error) { return nil, errStackBadgeNative }
 func (unavailableStackBadge) Screens() ([]Display, error)          { return nil, errStackBadgeNative }
 func (unavailableStackBadge) Title(stackCycleWindow) (string, string) {
 	return "", ""
 }
-func (unavailableStackBadge) Show([]stackBadgeRow, int, Rect) error { return errStackBadgeNative }
-func (unavailableStackBadge) Select(int)                            {}
-func (unavailableStackBadge) Hide()                                 {}
-func (unavailableStackBadge) Visible() bool                         { return false }
-func (unavailableStackBadge) IsKey() bool                           { return false }
-func (unavailableStackBadge) MakeKey()                              {}
-func (unavailableStackBadge) Take() (stackBadgeEvent, bool)         { return stackBadgeEvent{}, false }
-func (unavailableStackBadge) Focus(int, stackWindowID) error        { return errStackBadgeNative }
+func (unavailableStackBadge) Show([]stackbadge.Row, int, stackbadge.Rect) error {
+	return errStackBadgeNative
+}
+func (unavailableStackBadge) Select(int)                     {}
+func (unavailableStackBadge) Hide()                          {}
+func (unavailableStackBadge) Visible() bool                  { return false }
+func (unavailableStackBadge) IsKey() bool                    { return false }
+func (unavailableStackBadge) MakeKey()                       {}
+func (unavailableStackBadge) Take() (stackbadge.Event, bool) { return stackbadge.Event{}, false }
+func (unavailableStackBadge) Focus(int, stackWindowID) error { return errStackBadgeNative }
 
 // unavailableSizeWarning is the minimum window size notice without macOS. No
 // placement reaches the post-write check here, so the notice is never shown.

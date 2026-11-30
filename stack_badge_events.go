@@ -1,6 +1,10 @@
 package main
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
+)
 
 // drainEvents handles every queued list event.
 func (m *stackBadgeManager) drainEvents() error {
@@ -18,33 +22,33 @@ func (m *stackBadgeManager) drainEvents() error {
 // arrow moves the selection, Return raises the selected window, Escape and any
 // other key dismiss, and a click selects the row and raises it. The list stays
 // open after a raise, so Return reads as "show me this one".
-func (m *stackBadgeManager) handleEvent(event stackBadgeEvent) error {
+func (m *stackBadgeManager) handleEvent(event stackbadge.Event) error {
 	if !m.shown {
 		return nil
 	}
-	switch event.kind {
-	case stackBadgeEventKey:
-		return m.handleKey(event.keyCode, event.modifiers)
-	case stackBadgeEventClick:
-		return m.handleClick(event.index)
+	switch event.Kind {
+	case stackbadge.EventKey:
+		return m.handleKey(event.KeyCode, event.Modifiers)
+	case stackbadge.EventClick:
+		return m.handleClick(event.Index)
 	}
 	return nil
 }
 
 func (m *stackBadgeManager) handleKey(keyCode int, modifiers uint64) error {
-	key, ok := stackBadgeNavigationKey(keyCode, modifiers)
+	key, ok := stackbadge.NavigationKey(keyCode, modifiers)
 	if !ok {
 		m.dismiss()
 		return nil
 	}
 	switch key {
-	case stackBadgeKeyUp:
+	case stackbadge.KeyUp:
 		m.moveSelection(-1)
-	case stackBadgeKeyDown:
+	case stackbadge.KeyDown:
 		m.moveSelection(1)
-	case stackBadgeKeyCommit:
+	case stackbadge.KeyCommit:
 		return m.focusRow(m.selected)
-	case stackBadgeKeyEscape:
+	case stackbadge.KeyEscape:
 		m.dismiss()
 	}
 	return nil
@@ -60,7 +64,7 @@ func (m *stackBadgeManager) handleClick(index int) error {
 
 // moveSelection moves the selected row by delta, stopping at either end.
 func (m *stackBadgeManager) moveSelection(delta int) {
-	if next, ok := stackBadgeSelection(m.selected, delta, len(m.rows)); ok && next != m.selected {
+	if next, ok := stackbadge.Selection(m.selected, delta, len(m.rows)); ok && next != m.selected {
 		m.selectRow(next)
 	}
 }
@@ -78,5 +82,5 @@ func (m *stackBadgeManager) focusRow(index int) error {
 	}
 	row := m.rows[index]
 	m.awaitingKey = true
-	return m.native.Focus(row.PID, row.ID)
+	return m.native.Focus(row.PID, stackWindowID(row.ID))
 }

@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
 	"math"
 	"os"
 	"slices"
@@ -579,8 +580,8 @@ func onlyPanelsQuiet(r *recorder, label string, numbers ...uint32) {
 func stackBadgeCase(r *recorder, visible Rect) {
 	native := darwinStackBadge{}
 	pid := os.Getpid()
-	rows := []stackBadgeRow{{ID: 1, PID: pid, Title: "Panel smoke 1"}, {ID: 2, PID: pid, Title: "Panel smoke 2"}, {ID: 3, PID: pid, Title: "Panel smoke 3"}}
-	frame := stackBadgeListFrame(Point{X: visible.X + 120, Y: visible.Y + 120}, len(rows), visible)
+	rows := []stackbadge.Row{{ID: 1, PID: pid, Title: "Panel smoke 1"}, {ID: 2, PID: pid, Title: "Panel smoke 2"}, {ID: 3, PID: pid, Title: "Panel smoke 3"}}
+	frame := stackbadge.ListFrame(stackbadge.Point{X: visible.X + 120, Y: visible.Y + 120}, len(rows), stackbadge.Rect(visible))
 	if err := native.Show(rows, 0, frame); err != nil {
 		r.Errorf("show: %v", err)
 		return
@@ -597,7 +598,7 @@ func stackBadgeCase(r *recorder, visible Rect) {
 		r.Errorf("list: key %v, can become key %v, level %d, rows %d; want not key, can become key, %d, %d", native.IsKey(), probe.CanBecomeKey, probe.Level, probe.Rows, panelLevelFloating, len(rows))
 	}
 	if own := onlyPanels(r, "list", probe.WindowNumber); len(own) == 1 {
-		checkPanelWindow(r, "list", own[0], frame, panelLevelFloating)
+		checkPanelWindow(r, "list", own[0], Rect(frame), panelLevelFloating)
 	}
 	if event, ok := native.Take(); ok {
 		r.Errorf("list: an event was queued with no input: %+v", event)
@@ -612,8 +613,8 @@ func stackBadgeCase(r *recorder, visible Rect) {
 // cut inside a character. Without the native guards AppKit raises on the nil string
 // and the process aborts.
 func invalidUTF8TextCase(r *recorder, visible Rect) {
-	rows := []stackBadgeRow{{ID: 1, PID: os.Getpid(), Title: "cut\xe7\xaa"}}
-	if err := (darwinStackBadge{}).Show(rows, 0, Rect{X: visible.X + 40, Y: visible.Y + 40, Width: 240, Height: 30}); err != nil {
+	rows := []stackbadge.Row{{ID: 1, PID: os.Getpid(), Title: "cut\xe7\xaa"}}
+	if err := (darwinStackBadge{}).Show(rows, 0, stackbadge.Rect{X: visible.X + 40, Y: visible.Y + 40, Width: 240, Height: 30}); err != nil {
 		r.Errorf("stack badge: %v", err)
 	}
 	showSizeWarningText(visible, "cut\xe7\xaa")
