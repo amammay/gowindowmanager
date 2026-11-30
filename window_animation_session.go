@@ -1,6 +1,9 @@
 package main
 
-import "os"
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+	"os"
+)
 
 // The session's side of the window animator: the gate that upstream's WindowAnimator.enabled
 // and WindowManager.execute apply, and the routing of one placement to the animator.
@@ -8,7 +11,7 @@ import "os"
 // resizableWindow is a window that reports whether its size can change. A fixed-size
 // window is never animated, as upstream's isFixedSize is.
 type resizableWindow interface {
-	traits() coopWindowTraits
+	traits() coop.WindowTraits
 }
 
 // animationEnabled ports WindowAnimator.enabled over the settings the session holds: the
@@ -54,7 +57,7 @@ func (s *actionSession) animatableWindow(w historyWindow) (animationWindow, bool
 	if !ok {
 		return nil, false
 	}
-	if r, ok := w.(resizableWindow); ok && !r.traits().resizable {
+	if r, ok := w.(resizableWindow); ok && !r.traits().Resizable {
 		return nil, false
 	}
 	if aw.ProcessIdentifier() == os.Getpid() {
@@ -72,24 +75,24 @@ func (s *actionSession) animatableWindow(w historyWindow) (animationWindow, bool
 // this process's own, or the
 // move leaves its display and is not a drag to snap. A restore is animated without placement
 // and without the display check, as upstream's restore is.
-func (s *actionSession) animatedMove(w historyWindow, action string, source coopSource, initial, target, frame Rect, ds []Display, primary int, completion func(Rect), cancelled func()) bool {
+func (s *actionSession) animatedMove(w historyWindow, action string, source coop.Source, initial, target, frame Rect, ds []Display, primary int, completion func(Rect), cancelled func()) bool {
 	aw, ok := s.animatableWindow(w)
 	if !ok {
 		return false
 	}
 	restore := action == "restore"
-	if !restore && source != coopSourceDragToSnap && len(ds) > 0 {
+	if !restore && source != coop.SourceDragToSnap && len(ds) > 0 {
 		if winAnimCrossesDisplays(frame, target, displayFrames(ds)) {
 			return false
 		}
 	}
 	req := winAnimAnimateRequest{
 		To:           target,
-		ReleasedSnap: source == coopSourceDragToSnap,
+		ReleasedSnap: source == coop.SourceDragToSnap,
 		Profile:      winAnimProfileStandard,
 		Completion:   completion,
 	}
-	if source == coopSourceKeyboardShortcut {
+	if source == coop.SourceKeyboardShortcut {
 		req.Profile = winAnimProfileKeyboard
 	}
 	if !restore && len(ds) > 0 {

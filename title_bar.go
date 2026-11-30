@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"time"
 )
 
@@ -341,20 +342,20 @@ func (s *actionSession) performTitleBarAction(w historyWindow, action string, re
 	if d, ok := LookupAction(action); ok && d.kind == kindMultiWindow {
 		w.Close()
 		if s.activeAppArrangement == nil {
-			return s.recordNonWindowAction(action, coopSourceTitleBar, nil, func() error { return fmt.Errorf("%s is unavailable in this session", action) })
+			return s.recordNonWindowAction(action, coop.SourceTitleBar, nil, func() error { return fmt.Errorf("%s is unavailable in this session", action) })
 		}
-		return s.recordNonWindowAction(action, coopSourceTitleBar, nil, func() error {
+		return s.recordNonWindowAction(action, coop.SourceTitleBar, nil, func() error {
 			return s.activeAppArrangement(action, s.disabledApps, s.cascadeDelta, s.edgeGaps)
 		})
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindStackCycle {
-		return s.recordNonWindowAction(action, coopSourceTitleBar, w, func() error { return s.cycleStackedFrom(w, d.direction == "forward") })
+		return s.recordNonWindowAction(action, coop.SourceTitleBar, w, func() error { return s.cycleStackedFrom(w, d.direction == "forward") })
 	}
 	if d, ok := LookupAction(action); ok && d.kind == kindTodo {
-		return s.reflowTodoFrom(w, true, coopSourceTitleBar)
+		return s.reflowTodoFrom(w, true, coop.SourceTitleBar)
 	}
 	resolved := s.resolveTitleBarAction(w, action, restoreEnabled)
-	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)
+	return s.performWindow(w, resolved, nil, "", coop.SourceTitleBar)
 }
 
 const (

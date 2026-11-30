@@ -59,6 +59,12 @@ Display selection, stable ordering, and edge-preserving transfers live in
 [`internal/displaylayout`](internal/displaylayout). Run `go test ./internal/displaylayout`
 to check layout rules independently of settings, action dispatch, and native windows.
 
+The pure cooperative corner-resize planner and its geometry live in
+[`internal/coop`](internal/coop). Run `go test ./internal/coop` to check the neighbour
+classification, cleanup selection and settling pass without window or session state.
+The coordinator that finds, writes and records windows stays in the main package
+(`cooperative_*.go`).
+
 ASCII-only name case, UTF-8-safe truncation for C buffers, and numeric-aware title order
 live in [`internal/textutil`](internal/textutil). Run `go test ./internal/textutil` to test
 them without native code.

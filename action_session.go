@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 )
 
@@ -107,7 +108,7 @@ func (s *actionSession) gridOptions() gridTilingOptions {
 }
 
 func (s *actionSession) Perform(action string) error {
-	return s.perform(action, nil, "", coopSourceKeyboardShortcut)
+	return s.perform(action, nil, "", coop.SourceKeyboardShortcut)
 }
 
 // PerformMenu runs one action chosen from the status menu. It is a non-keyboard
@@ -115,7 +116,7 @@ func (s *actionSession) Perform(action string) error {
 // the Mission Control suppression, which applies to shortcuts alone. It still
 // checks disabledApps through performWindow.
 func (s *actionSession) PerformMenu(action string) error {
-	return s.perform(action, nil, "", coopSourceMenuItem)
+	return s.perform(action, nil, "", coop.SourceMenuItem)
 }
 
 // PerformURL runs one action named by a rectangle:// URL that the listener
@@ -124,7 +125,7 @@ func (s *actionSession) PerformMenu(action string) error {
 // suppression, and it does not resize cooperating neighbours. It keeps the
 // session's placement history, which a one-shot URL action does not have.
 func (s *actionSession) PerformURL(action string) error {
-	return s.perform(action, nil, "", coopSourceURL)
+	return s.perform(action, nil, "", coop.SourceURL)
 }
 
 // PerformShortcut executes one configured shortcut. A shortcut may contain a
@@ -143,15 +144,15 @@ func (s *actionSession) PerformShortcut(shortcut Shortcut) error {
 		return nil
 	}
 	if len(actions) == 1 {
-		return s.perform(actions[0], nil, "", coopSourceKeyboardShortcut)
+		return s.perform(actions[0], nil, "", coop.SourceKeyboardShortcut)
 	}
 	identity := strings.Join(shortcut.Modifiers, "+") + "+" + shortcut.Key
-	return s.perform(actions[0], actions, identity, coopSourceKeyboardShortcut)
+	return s.perform(actions[0], actions, identity, coop.SourceKeyboardShortcut)
 }
 
 // perform dispatches session actions before opening a window for placements.
 // performWindow takes source as the origin of a single-window action.
-func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, source coopSource) error {
+func (s *actionSession) perform(action string, actionGroup []string, shortcutGroup string, source coop.Source) error {
 	s.hideSizeWarning()
 	d, ok := LookupAction(action)
 	if !ok && action != "restore" {
@@ -192,7 +193,7 @@ func (s *actionSession) perform(action string, actionGroup []string, shortcutGro
 //
 // Resolution and target calculation are in placement_pipeline.go. Application,
 // settlement and history commitment are in placement_application.go.
-func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coopSource) (result error) {
+func (s *actionSession) performWindow(w historyWindow, action string, actionGroup []string, shortcutGroup string, source coop.Source) (result error) {
 	p := &placementPlan{context: placementContext{
 		window: w, action: action, source: source, shortcutGroup: shortcutGroup,
 	}}
@@ -235,8 +236,8 @@ type bundleIdentifierWindow interface {
 
 // Drag snapping evaluates exclusions in its event controller, including
 // ignoreDragSnapToo and fullIgnoreBundleIds.
-func (s *actionSession) checkPlacementApplication(w historyWindow, source coopSource) error {
-	if source == coopSourceDragToSnap {
+func (s *actionSession) checkPlacementApplication(w historyWindow, source coop.Source) error {
+	if source == coop.SourceDragToSnap {
 		return nil
 	}
 	return checkApplicationAllowed(w, s.disabledApps)

@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"os"
 	"reflect"
 	"strings"
@@ -288,7 +289,7 @@ func TestPerformURLKeepsPlacementHistory(t *testing.T) {
 }
 
 func TestURLSourceIsNotCooperative(t *testing.T) {
-	require.False(t, coopAllowsResize(coopSourceURL), "a URL action must not resize neighbouring windows, as upstream's url source")
+	require.False(t, coop.AllowsResize(coop.SourceURL), "a URL action must not resize neighbouring windows, as upstream's url source")
 }
 
 // bundleTemplatePlist returns the Info.plist template that scripts/build_app.sh

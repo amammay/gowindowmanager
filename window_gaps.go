@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+	"math"
+)
 
 // gapSharedEdgeTolerance is how far, in points, an edge of a target may sit
 // from the matching edge of its usable frame and still count as on the screen
@@ -16,9 +19,7 @@ const minimumGappedSize = 1.0
 
 // gapEdges records which edges of a target are shared with a neighbouring
 // window and therefore receive half of the gap rather than the full gap.
-type gapEdges struct {
-	top, bottom, left, right bool
-}
+type gapEdges = coop.GapEdges
 
 // gapAxes records which dimensions gaps apply to.
 type gapAxes struct {
@@ -30,10 +31,10 @@ type gapAxes struct {
 // gapSharedEdgeTolerance points from the corresponding edge of bounds.
 func sharedGapEdges(target, bounds Rect) gapEdges {
 	return gapEdges{
-		top:    math.Abs(target.Y-bounds.Y) > gapSharedEdgeTolerance,
-		bottom: math.Abs(bounds.maxY()-target.maxY()) > gapSharedEdgeTolerance,
-		left:   math.Abs(target.X-bounds.X) > gapSharedEdgeTolerance,
-		right:  math.Abs(bounds.maxX()-target.maxX()) > gapSharedEdgeTolerance,
+		Top:    math.Abs(target.Y-bounds.Y) > gapSharedEdgeTolerance,
+		Bottom: math.Abs(bounds.maxY()-target.maxY()) > gapSharedEdgeTolerance,
+		Left:   math.Abs(target.X-bounds.X) > gapSharedEdgeTolerance,
+		Right:  math.Abs(bounds.maxX()-target.maxX()) > gapSharedEdgeTolerance,
 	}
 }
 
@@ -53,25 +54,25 @@ func applyWindowGaps(target Rect, axes gapAxes, shared gapEdges, gap float64, sk
 	if axes.horizontal {
 		r.X += gap
 		r.Width -= 2 * gap
-		if shared.left {
+		if shared.Left {
 			r.X -= half
 			r.Width += half
 		}
-		if shared.right {
+		if shared.Right {
 			r.Width += half
 		}
 	}
 	if axes.vertical {
 		r.Y += gap
 		r.Height -= 2 * gap
-		if shared.top {
+		if shared.Top {
 			r.Y -= half
 			r.Height += half
 		}
-		if shared.bottom {
+		if shared.Bottom {
 			r.Height += half
 		}
-		if skipTop && !shared.top {
+		if skipTop && !shared.Top {
 			r.Y -= gap
 			r.Height += gap
 		}

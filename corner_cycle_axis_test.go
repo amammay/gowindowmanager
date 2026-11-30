@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 	"testing"
 
@@ -322,8 +323,8 @@ func TestCornerCycleExpansionModeResolvesAxis(t *testing.T) {
 		{cornerCycleExpansionDisplayOrientation, square, cornerCycleExpansionVertical},
 	} {
 		{
-			got := cornerCycleAxisFor(tc.mode, tc.screen)
-			assert.Equalf(t, tc.want, got, "cornerCycleAxisFor(%d, %v) = %d; want %d", tc.mode, tc.screen, got, tc.want)
+			got := coop.CornerCycleAxisFor(tc.mode, coop.Rect(tc.screen))
+			assert.Equalf(t, tc.want, got, "coop.CornerCycleAxisFor(%d, coop.Rect(%v)) = %d; want %d", tc.mode, tc.screen, got, tc.want)
 		}
 	}
 	require.False(t, cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2, "corner cycle expansion mode values changed")
@@ -338,15 +339,15 @@ func TestCornerWriteOrderFollowsDisplayOrientation(t *testing.T) {
 	landscape := []Display{{Frame: Rect{0, 0, 1200, 900}, Visible: Rect{0, 0, 1200, 900}}}
 	portrait := []Display{{Frame: Rect{0, 0, 900, 1200}, Visible: Rect{0, 0, 900, 1200}}}
 	{
-		got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), true
+		got, want := preferSizeFirstFor("bottom-left", coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(landscape[0].Visible))), true
 		assert.Equalf(t, want, got, "landscape bottom-left prefers size first = %v; want %v", got, want)
 	}
 	{
-		got, want := preferSizeFirstFor("bottom-left", cornerCycleAxisFor(s.cornerCycleExpansionAxis, portrait[0].Visible)), false
+		got, want := preferSizeFirstFor("bottom-left", coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(portrait[0].Visible))), false
 		assert.Equalf(t, want, got, "portrait bottom-left prefers size first = %v; want %v", got, want)
 	}
 	{
-		got, want := preferSizeFirstFor("top-right", cornerCycleAxisFor(s.cornerCycleExpansionAxis, landscape[0].Visible)), false
+		got, want := preferSizeFirstFor("top-right", coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(landscape[0].Visible))), false
 		assert.Equalf(t, want, got, "landscape top-right prefers size first = %v; want %v", got, want)
 	}
 }

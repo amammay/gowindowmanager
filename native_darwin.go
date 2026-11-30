@@ -12,6 +12,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"runtime"
 	"sync"
 	"time"
@@ -319,12 +320,12 @@ func onScreenSpaceRecords() []spaceWindowRecord {
 
 // traits reads the resizability, minimum size and system-dialog role of the
 // window. A failed read counts the window as resizable, as upstream does.
-func (w *focusedWindow) traits() coopWindowTraits {
+func (w *focusedWindow) traits() coop.WindowTraits {
 	var t C.RGWindowTraits
 	rc := C.rg_window_traits(w.handle, &t)
 	runtime.KeepAlive(w)
 	if rc != 0 {
-		return coopWindowTraits{resizable: true}
+		return coop.WindowTraits{Resizable: true}
 	}
 	return nativeWindowTraits(t)
 }
@@ -334,13 +335,13 @@ func (w *focusedWindow) traits() coopWindowTraits {
 // failed read counts the window as resizable and not a dialog.
 func (w *focusedWindow) WindowTraits() windowTraits {
 	t := w.traits()
-	return windowTraits{resizable: t.resizable, systemDialog: t.systemDialog}
+	return windowTraits{resizable: t.Resizable, systemDialog: t.SystemDialog}
 }
 
-func nativeWindowTraits(t C.RGWindowTraits) coopWindowTraits {
-	out := coopWindowTraits{resizable: bool(t.resizable), systemDialog: bool(t.systemDialog)}
+func nativeWindowTraits(t C.RGWindowTraits) coop.WindowTraits {
+	out := coop.WindowTraits{Resizable: bool(t.resizable), SystemDialog: bool(t.systemDialog)}
 	if bool(t.hasMinimumSize) {
-		out.minimumSize = &coopSize{Width: float64(t.minWidth), Height: float64(t.minHeight)}
+		out.MinimumSize = &coop.Size{Width: float64(t.minWidth), Height: float64(t.minHeight)}
 	}
 	return out
 }
@@ -370,8 +371,8 @@ func (darwinCooperativeWindows) Windows() ([]coopLiveWindow, error) {
 		out[i] = coopLiveWindow{
 			ID:          uint32(record.windowID),
 			Frame:       frame,
-			Resizable:   traits.resizable,
-			MinimumSize: traits.minimumSize,
+			Resizable:   traits.Resizable,
+			MinimumSize: traits.MinimumSize,
 			Window: &focusedWindow{
 				handle:    handle,
 				frame:     frame,

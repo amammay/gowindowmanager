@@ -51,11 +51,11 @@ func TestSharedGapEdgesDerivedFromBounds(t *testing.T) {
 		want   gapEdges
 	}{
 		{"full usable frame shares nothing", Rect{0, 0, 1000, 800}, gapEdges{}},
-		{"left half shares only its right edge", Rect{0, 0, 500, 800}, gapEdges{right: true}},
-		{"interior cell shares all four", Rect{20, 20, 480, 760}, gapEdges{top: true, bottom: true, left: true, right: true}},
-		{"3 points short of the top and left edges is still on the screen edge", Rect{3, 3, 494, 794}, gapEdges{right: true}},
+		{"left half shares only its right edge", Rect{0, 0, 500, 800}, gapEdges{Right: true}},
+		{"interior cell shares all four", Rect{20, 20, 480, 760}, gapEdges{Top: true, Bottom: true, Left: true, Right: true}},
+		{"3 points short of the top and left edges is still on the screen edge", Rect{3, 3, 494, 794}, gapEdges{Right: true}},
 		{"3 points short of the right edge is still on the screen edge", Rect{0, 0, 997, 800}, gapEdges{}},
-		{"20 points short of the right edge is shared", Rect{0, 0, 980, 800}, gapEdges{right: true}},
+		{"20 points short of the right edge is shared", Rect{0, 0, 980, 800}, gapEdges{Right: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			{
@@ -82,16 +82,16 @@ func TestApplyWindowGapsPureGeometry(t *testing.T) {
 		// Maximize-like: no shared edges, so the full gap goes on all four sides.
 		{"no shared edges inset all round", Rect{0, 0, 1000, 800}, both, gapEdges{}, 10, false, Rect{10, 10, 980, 780}},
 		// Left half of 1000x800: X+10, width 500-10-5, Y+10, height 800-20.
-		{"left half with shared right edge", Rect{0, 0, 500, 800}, both, gapEdges{right: true}, 10, false, Rect{10, 10, 485, 780}},
+		{"left half with shared right edge", Rect{0, 0, 500, 800}, both, gapEdges{Right: true}, 10, false, Rect{10, 10, 485, 780}},
 		// Center third of 900x800: both horizontal edges shared.
-		{"center third with both horizontal edges shared", Rect{300, 0, 300, 800}, both, gapEdges{left: true, right: true}, 10, false, Rect{305, 10, 290, 780}},
+		{"center third with both horizontal edges shared", Rect{300, 0, 300, 800}, both, gapEdges{Left: true, Right: true}, 10, false, Rect{305, 10, 290, 780}},
 		// Middle grid cell: all four edges shared.
-		{"middle grid cell with all edges shared", Rect{300, 200, 300, 200}, both, gapEdges{top: true, bottom: true, left: true, right: true}, 10, false, Rect{305, 205, 290, 190}},
-		{"horizontal only leaves the vertical axis", Rect{0, 0, 500, 800}, horizontal, gapEdges{right: true}, 10, false, Rect{10, 0, 485, 800}},
+		{"middle grid cell with all edges shared", Rect{300, 200, 300, 200}, both, gapEdges{Top: true, Bottom: true, Left: true, Right: true}, 10, false, Rect{305, 205, 290, 190}},
+		{"horizontal only leaves the vertical axis", Rect{0, 0, 500, 800}, horizontal, gapEdges{Right: true}, 10, false, Rect{10, 0, 485, 800}},
 		{"vertical only leaves the horizontal axis", Rect{0, 0, 500, 800}, vertical, gapEdges{}, 10, false, Rect{0, 10, 500, 780}},
 		{"skipTop with top not shared returns top flush", Rect{0, 0, 500, 800}, vertical, gapEdges{}, 10, true, Rect{0, 0, 500, 790}},
-		{"skipTop with top shared keeps the half gap", Rect{300, 200, 300, 200}, vertical, gapEdges{top: true}, 10, true, Rect{300, 205, 300, 185}},
-		{"non-zero origin bounds", Rect{-1000, 50, 500, 800}, both, gapEdges{right: true}, 10, false, Rect{-990, 60, 485, 780}},
+		{"skipTop with top shared keeps the half gap", Rect{300, 200, 300, 200}, vertical, gapEdges{Top: true}, 10, true, Rect{300, 205, 300, 185}},
+		{"non-zero origin bounds", Rect{-1000, 50, 500, 800}, both, gapEdges{Right: true}, 10, false, Rect{-990, 60, 485, 780}},
 		// Guard: a result narrower than 1 point keeps the ungapped target.
 		{"guard returns target when width would drop below 1", Rect{0, 0, 15, 15}, both, gapEdges{}, 10, false, Rect{0, 0, 15, 15}},
 		{"guard allows exactly 1 point", Rect{0, 0, 21, 500}, both, gapEdges{}, 10, false, Rect{10, 10, 1, 480}},
@@ -109,7 +109,7 @@ func TestApplyWindowGapsNonPositiveGapIsIdentity(t *testing.T) {
 	target := Rect{0, 0, 500, 800}
 	for _, gap := range []float64{0, -10} {
 		{
-			got := applyWindowGaps(target, gapAxes{true, true}, gapEdges{right: true}, gap, true)
+			got := applyWindowGaps(target, gapAxes{true, true}, gapEdges{Right: true}, gap, true)
 			require.Equalf(t, target, got, "gap %v changed target to %+v", gap, got)
 		}
 	}

@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+	"math"
+)
 
 // This file ports the repeated-cycle selection of upstream Rectangle's
 // CooperativeCornerResize/CooperativeResizeCycle.swift, which
@@ -182,7 +185,7 @@ func (s *actionSession) repeatCycleStep(current, bounds Rect, fractions []float6
 	if !s.cooperativeCornerResize {
 		return nextCycleSize(fractions, last)
 	}
-	match := cycleFrameMatch{action: action, axis: cornerCycleAxisFor(s.cornerCycleExpansionAxis, bounds), gapSize: s.gapSize, gapped: gapped}
+	match := cycleFrameMatch{action: action, axis: coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(bounds)), gapSize: s.gapSize, gapped: gapped}
 	fraction, next := cooperativeCycleStep(current, fractions, last, half, sizeRect, match)
 	return fraction, next, true
 }

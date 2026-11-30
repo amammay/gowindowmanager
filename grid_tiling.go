@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"math"
 	"sort"
 )
@@ -140,16 +141,16 @@ func (b gridBounds) rect() Rect {
 // minimum size, rounded up, and grow to the bounds. Without a minimum it may
 // shrink to zero. A minimum above the bounds gives an inverted range, which
 // GridTiling treats as infeasible rather than failing.
-func gridConstraintsFor(traits coopWindowTraits, frame Rect, bounds gridBounds) gridWindowConstraints {
-	if !traits.resizable {
+func gridConstraintsFor(traits coop.WindowTraits, frame Rect, bounds gridBounds) gridWindowConstraints {
+	if !traits.Resizable {
 		return gridWindowConstraints{
 			width:  fixedGridConstraint(max(0, roundPoints(frame.Width))),
 			height: fixedGridConstraint(max(0, roundPoints(frame.Height))),
 		}
 	}
-	var minimum coopSize
-	if traits.minimumSize != nil {
-		minimum = *traits.minimumSize
+	var minimum coop.Size
+	if traits.MinimumSize != nil {
+		minimum = *traits.MinimumSize
 	}
 	return gridWindowConstraints{
 		width:  resizableGridConstraint(ceilPoints(minimum.Width), bounds.extent(gridColumns)),

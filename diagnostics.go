@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"io"
 	"time"
 )
@@ -207,21 +208,21 @@ func unreportedDiagnosticError(err error) error {
 
 var errUnverifiedAnimation = errors.New("animation ended without a verified frame")
 
-func listenerPlacementOutcome(action string, source coopSource) *placementOutcome {
+func listenerPlacementOutcome(action string, source coop.Source) *placementOutcome {
 	outcome := newPlacementOutcome("")
 	outcome.setAction(action)
 	switch source {
-	case coopSourceKeyboardShortcut:
+	case coop.SourceKeyboardShortcut:
 		outcome.Source = "shortcut"
-	case coopSourceMenuItem:
+	case coop.SourceMenuItem:
 		outcome.Source = "menu"
-	case coopSourceURL:
+	case coop.SourceURL:
 		outcome.Source = "url"
-	case coopSourceDragToSnap:
+	case coop.SourceDragToSnap:
 		outcome.Source = "drag_snap"
-	case coopSourceTitleBar:
+	case coop.SourceTitleBar:
 		outcome.Source = "title_bar"
-	case coopSourceNewWindow:
+	case coop.SourceNewWindow:
 		outcome.Source = "new_window"
 	}
 	return outcome

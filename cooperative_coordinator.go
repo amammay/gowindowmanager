@@ -1,10 +1,14 @@
 package main
 
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
+
 // This file ports the runtime half of upstream Rectangle's
 // CooperativeCornerResize/CooperativeResizeCoordinator.swift: finding the windows
 // that cooperate in a move, writing their frames, recording their history, and
-// tidying the layout a window leaves behind. The geometry is in
-// cooperative_coordinator_geometry.go and cooperative_resize_plan.go.
+// tidying the layout a window leaves behind. The pure geometry and planning are
+// in internal/coop (geometry.go and resize_plan.go, among its other files).
 //
 // This file holds the types and the planning of a move. The writes are in
 // cooperative_placement.go, the cleanup in cooperative_cleanup.go and the session
@@ -16,7 +20,7 @@ package main
 // substitute fakes for both.
 //
 // Coordinate spaces follow upstream. The planner works in y-up Cocoa space, so
-// window frames and display visible frames are flipped with coopFlip (primaryTop
+// window frames and display visible frames are flipped with coop.Flip (primaryTop
 // is the primary display's height) on the way in, and flipped back before a write
 // or a history record. History frames are top-left, as the rest of the session
 // stores them.
@@ -40,15 +44,7 @@ type coopElement interface {
 	windowID() (uint32, bool)
 	// traits reports whether the window can be resized, its minimum size and
 	// whether it is a system dialog.
-	traits() coopWindowTraits
-}
-
-// coopWindowTraits is what the coordinator reads from a window's Accessibility
-// attributes. A nil minimumSize is a window that reports none.
-type coopWindowTraits struct {
-	resizable    bool
-	minimumSize  *coopSize
-	systemDialog bool
+	traits() coop.WindowTraits
 }
 
 // coopLiveWindow is one enumerated window. Frame is the top-left frame when the
@@ -58,7 +54,7 @@ type coopLiveWindow struct {
 	ID          uint32
 	Frame       Rect
 	Resizable   bool
-	MinimumSize *coopSize
+	MinimumSize *coop.Size
 	Window      coopElement
 }
 
@@ -94,9 +90,9 @@ type coopMoveRequest struct {
 	focused              coopElement
 	focusedID            uint32
 	focusedFixed         bool
-	focusedMinimum       *coopSize
+	focusedMinimum       *coop.Size
 	action               string
-	source               coopSource
+	source               coop.Source
 	current              Rect
 	target               Rect
 	screen               Rect
@@ -107,10 +103,10 @@ type coopMoveRequest struct {
 // coopRuntime holds what a move needs from the configuration and the display.
 type coopRuntime struct {
 	source      coopWindowSource
-	cfg         coopGeometryConfig
+	cfg         coop.GeometryConfig
 	switchSides bool
 	primaryTop  float64
-	minimum     coopSize
+	minimum     coop.Size
 }
 
 // coopApplicationAdjustment is CooperativeCornerWindowAdjustment: a planned frame
@@ -119,19 +115,19 @@ type coopApplicationAdjustment struct {
 	id       uint32
 	window   coopElement
 	newFrame Rect
-	kind     coopAdjustmentKind
+	kind     coop.AdjustmentKind
 }
 
 // coopApplicationPlan is CooperativeCornerApplicationPlan. The frames are y-up.
 type coopApplicationPlan struct {
 	oldFocused, requested, focused, screen Rect
-	candidates                             []coopCandidate
+	candidates                             []coop.Candidate
 	axis                                   int
 	tolerance, captureTolerance            float64
-	minimum                                coopSize
-	focusedMinimum                         *coopSize
+	minimum                                coop.Size
+	focusedMinimum                         *coop.Size
 	gap                                    float64
-	movedEdge                              coopMovedEdge
+	movedEdge                              coop.MovedEdge
 	action                                 string
 	discovery                              Rect
 	description                            string
@@ -167,7 +163,7 @@ type coopMove struct {
 }
 
 // flip converts between top-left and y-up frames. It is its own inverse.
-func (r *coopRuntime) flip(f Rect) Rect { return coopFlip(f, r.primaryTop) }
+func (r *coopRuntime) flip(f Rect) Rect { return Rect(coop.Flip(coop.Rect(f), r.primaryTop)) }
 
 // windowsOn enumerates the windows and keeps those upstream's Candidates filter
 // keeps: an identified, resizable window with a readable frame that intersects
@@ -197,13 +193,13 @@ func (m *coopMove) windowsOn(screen Rect) []coopLiveWindow {
 }
 
 // candidate is a live window as the planner takes it, in y-up space.
-func (r *coopRuntime) candidate(w coopLiveWindow) coopCandidate {
-	return coopCandidate{ID: w.ID, Frame: r.flip(w.Frame), MinimumSize: w.MinimumSize}
+func (r *coopRuntime) candidate(w coopLiveWindow) coop.Candidate {
+	return coop.Candidate{ID: w.ID, Frame: coop.Rect(r.flip(w.Frame)), MinimumSize: w.MinimumSize}
 }
 
 // neighbours splits enumerated windows into the planner's candidates, with their
 // handles by identifier, and the focused window, nil when it was not enumerated.
-func (r *coopRuntime) neighbours(live []coopLiveWindow, focusedID uint32) (candidates []coopCandidate,
+func (r *coopRuntime) neighbours(live []coopLiveWindow, focusedID uint32) (candidates []coop.Candidate,
 	byID map[uint32]coopElement, focused *coopLiveWindow) {
 	byID = map[uint32]coopElement{}
 	for i, w := range live {
@@ -238,23 +234,23 @@ func (m *coopMove) freshYUp(w coopElement) Rect {
 // are not ported; the split is recorded from the achieved frame.
 func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	m := &coopMove{rt: r, req: req, liveFrames: map[uint32]Rect{}}
-	if !coopAllowsResize(req.source) || req.focusedID == 0 || req.focusedFixed || !req.destinationIsCurrent {
+	if !coop.AllowsResize(req.source) || req.focusedID == 0 || req.focusedFixed || !req.destinationIsCurrent {
 		return m
 	}
-	axis, ok := coopAxisFor(req.action, r.cfg, req.screen)
+	axis, ok := coop.AxisFor(req.action, r.cfg, coop.Rect(req.screen))
 	if !ok {
 		return m
 	}
-	movedEdge, ok := coopMovedEdgeFor(req.action, axis)
+	movedEdge, ok := coop.MovedEdgeFor(req.action, axis)
 	if !ok {
 		return m
 	}
 	gap := r.cfg.GapSize
-	tolerance := coopDetectionTolerance(req.screen, gap)
-	captureTolerance := coopCaptureTolerance(req.screen, axis)
+	tolerance := coop.DetectionTolerance(coop.Rect(req.screen), gap)
+	captureTolerance := coop.CaptureTolerance(coop.Rect(req.screen), axis)
 	isRepeated := req.last != nil && req.last.action == req.action
-	if isRepeated && !coopIsCornerAction(req.action) && r.switchSides &&
-		coopIsSideSwitch(req.current, req.target, axis, tolerance) {
+	if isRepeated && !coop.IsCornerAction(req.action) && r.switchSides &&
+		coop.IsSideSwitch(coop.Rect(req.current), coop.Rect(req.target), axis, tolerance) {
 		// A repeated half action that switched sides is a move, not a resize.
 		return m
 	}
@@ -267,25 +263,27 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	candidates, byID, _ := r.neighbours(m.windowsOn(m.screenTL), req.focusedID)
 
 	requested := req.target
-	if !isRepeated && coopIsCornerAction(req.action) {
-		requested = coopFocusedFrameResolvingRealizedCornerBoundary(requested, req.screen, candidates, axis, movedEdge, tolerance, gap)
+	if !isRepeated && coop.IsCornerAction(req.action) {
+		requested = Rect(coop.FocusedFrameResolvingRealizedCornerBoundary(coop.Rect(requested), coop.Rect(req.screen), candidates, axis, movedEdge, tolerance, gap))
 	}
 	if isRepeated {
-		if look, ok := coopCycleLookAheadTargetForMinimumRestrictedAdjacent(r.cfg, req.action, req.current, requested,
-			req.screen, candidates, axis, movedEdge, tolerance); ok {
-			requested = look.gappedFrame
+		if look, ok := coop.CycleLookAheadTargetForMinimumRestrictedAdjacent(coop.LookAheadRequest{
+			Config: r.cfg, Action: req.action, OldFocused: coop.Rect(req.current), Requested: coop.Rect(requested),
+			Screen: coop.Rect(req.screen), Candidates: candidates, Axis: axis, MovedEdge: movedEdge, Tolerance: tolerance,
+		}); ok {
+			requested = Rect(look.GappedFrame)
 		}
 	}
 	discovery := requested
 	if isRepeated {
 		discovery = req.current
 	}
-	plan := coopPlan(req.current, requested, req.screen, candidates, axis, tolerance, r.minimum, coopPlanOptions{
+	plan := coop.Plan(coop.Rect(req.current), coop.Rect(requested), coop.Rect(req.screen), candidates, axis, tolerance, r.minimum, coop.PlanOptions{
 		FocusedMinimumSize:      req.focusedMinimum,
 		GapSize:                 gap,
 		CaptureTolerance:        &captureTolerance,
 		MovedEdgeOverride:       &movedEdge,
-		CandidateDiscoveryFrame: &discovery,
+		CandidateDiscoveryFrame: coopRectPtr(discovery),
 		ActionDescription:       description,
 	})
 	if plan == nil {
@@ -298,7 +296,7 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	application := &coopApplicationPlan{
 		oldFocused:       req.current,
 		requested:        requested,
-		focused:          plan.FocusedFrame,
+		focused:          Rect(plan.FocusedFrame),
 		screen:           req.screen,
 		candidates:       candidates,
 		axis:             axis,

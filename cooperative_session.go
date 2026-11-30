@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+	"math"
+)
 
 // Session glue between performWindow and a cooperative move: starting it, releasing
 // its window handles and storing the neighbours' history.
@@ -9,7 +12,7 @@ import "math"
 // target, or returns nil when cooperative corner resize cannot run here: the
 // window is not an Accessibility window, or no window source is configured. The
 // returned move is never nil in that case, so the caller can always release it.
-func (s *actionSession) beginCooperativeMove(w historyWindow, action string, source coopSource, frame, target Rect,
+func (s *actionSession) beginCooperativeMove(w historyWindow, action string, source coop.Source, frame, target Rect,
 	ds []Display, primary int, last *coopLastAction) *coopMove {
 	element, ok := w.(coopElement)
 	if !ok || s.cooperativeWindows == nil || primary < 0 || primary >= len(ds) {
@@ -25,8 +28,8 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 	traits := element.traits()
 	rt := &coopRuntime{
 		source: s.cooperativeWindows,
-		cfg: coopGeometryConfig{
-			Split:             s.splitFor(visible),
+		cfg: coop.GeometryConfig{
+			Split:             s.splitFor(visible).coopSplit(),
 			CycleFractions:    cycleSizeFractions(s.selectedCycleSizes),
 			CornerAxis:        s.cornerCycleExpansionAxis,
 			GapSize:           max(0, s.gapSize),
@@ -35,7 +38,7 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 		},
 		switchSides: s.subsequentExecutionMode == SubsequentSwitchSides,
 		primaryTop:  ds[primary].Frame.Height,
-		minimum: coopSize{
+		minimum: coop.Size{
 			Width:  math.Max(1, s.minimumWindowWidth),
 			Height: math.Max(1, s.minimumWindowHeight),
 		},
@@ -43,8 +46,8 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 	m := rt.beginMove(coopMoveRequest{
 		focused:              element,
 		focusedID:            focusedID,
-		focusedFixed:         !traits.resizable || traits.systemDialog,
-		focusedMinimum:       traits.minimumSize,
+		focusedFixed:         !traits.Resizable || traits.SystemDialog,
+		focusedMinimum:       traits.MinimumSize,
 		action:               action,
 		source:               source,
 		current:              rt.flip(frame),

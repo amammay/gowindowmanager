@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -303,7 +304,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
-			noErr(t, c.session.performWindow(other, "center", nil, "", coopSourceMenuItem))
+			noErr(t, c.session.performWindow(other, "center", nil, "", coop.SourceMenuItem))
 			require.False(t, c.footprintHeld || !r.animator.busy(), "new action did not dismiss the preview while the old animation continued")
 			r.settle(t)
 		}, false},

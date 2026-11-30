@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 )
 
@@ -206,7 +207,7 @@ func (s *actionSession) performShortcutOnWindow(w historyWindow, shortcut Shortc
 	actions := shortcutActionList(validated[0])
 	if len(actions) > 1 {
 		identity := strings.Join(validated[0].Modifiers, "+") + "+" + validated[0].Key
-		return s.performWindow(w, actions[0], actions, identity, coopSourceKeyboardShortcut)
+		return s.performWindow(w, actions[0], actions, identity, coop.SourceKeyboardShortcut)
 	}
 	action := actions[0]
 	if d, ok := LookupAction(action); ok {
@@ -214,18 +215,18 @@ func (s *actionSession) performShortcutOnWindow(w historyWindow, shortcut Shortc
 		case kindMultiWindow:
 			w.Close()
 			if s.activeAppArrangement == nil {
-				return s.recordNonWindowAction(d.Name, coopSourceKeyboardShortcut, nil, func() error { return fmt.Errorf("%s is unavailable in this session", d.Name) })
+				return s.recordNonWindowAction(d.Name, coop.SourceKeyboardShortcut, nil, func() error { return fmt.Errorf("%s is unavailable in this session", d.Name) })
 			}
-			return s.recordNonWindowAction(d.Name, coopSourceKeyboardShortcut, nil, func() error {
+			return s.recordNonWindowAction(d.Name, coop.SourceKeyboardShortcut, nil, func() error {
 				return s.activeAppArrangement(d.Name, s.disabledApps, s.cascadeDelta, s.edgeGaps)
 			})
 		case kindStackCycle:
 			// The window under the pointer is not focused, so the front window of
 			// its stack stands in for the focus, as upstream's preservesFocus does.
-			return s.recordNonWindowAction(d.Name, coopSourceKeyboardShortcut, w, func() error { return s.cycleStackedWindowFrom(w, d.direction == "forward", false) })
+			return s.recordNonWindowAction(d.Name, coop.SourceKeyboardShortcut, w, func() error { return s.cycleStackedWindowFrom(w, d.direction == "forward", false) })
 		case kindTodo:
-			return s.reflowTodoFrom(w, true, coopSourceKeyboardShortcut)
+			return s.reflowTodoFrom(w, true, coop.SourceKeyboardShortcut)
 		}
 	}
-	return s.performWindow(w, action, nil, "", coopSourceKeyboardShortcut)
+	return s.performWindow(w, action, nil, "", coop.SourceKeyboardShortcut)
 }

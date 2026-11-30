@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
 
 // Carrying out a planned move: the order of the writes, the settling pass and the
 // neighbour history it gathers.
@@ -8,14 +11,14 @@ import "errors"
 // needsWrites reports whether the focused window or a cooperating one is off its
 // planned frame, as upstream's needsApplication does.
 func (m *coopMove) needsWrites(p *coopApplicationPlan) bool {
-	return coopFrameNeedsApplication(m.req.current, p.focused, p.screen, coopLayoutTolerance) ||
+	return coop.FrameNeedsApplication(coop.Rect(m.req.current), coop.Rect(p.focused), coop.Rect(p.screen), coopLayoutTolerance) ||
 		m.anyNeedsWrite(p.adjustments, p.screen)
 }
 
 // anyNeedsWrite reports whether a planned window, read now, is off its frame.
 func (m *coopMove) anyNeedsWrite(adjustments []coopApplicationAdjustment, screen Rect) bool {
 	for _, a := range adjustments {
-		if coopFrameNeedsApplication(m.freshYUp(a.window), a.newFrame, screen, coopLayoutTolerance) {
+		if coop.FrameNeedsApplication(coop.Rect(m.freshYUp(a.window)), coop.Rect(a.newFrame), coop.Rect(screen), coopLayoutTolerance) {
 			return true
 		}
 	}
@@ -32,7 +35,7 @@ func (m *coopMove) run() (Rect, error) {
 		return m.rt.flip(m.req.current), nil
 	}
 	p := m.plan
-	if coopFocusedWindowIsExpanding(m.req.current, p.focused, p.axis) {
+	if coop.FocusedWindowIsExpanding(coop.Rect(m.req.current), coop.Rect(p.focused), p.axis) {
 		m.applyBoth(p.adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
 		if corrected, ok := m.correctionAfterCooperating(p); ok {
 			p = corrected
@@ -69,7 +72,7 @@ func (m *coopMove) focusedNow() Rect {
 // constrained write is not an error: the caller reads back the frame the window
 // took, as upstream's moveWindow result is ignored.
 func (m *coopMove) placeFocused(frame, screen Rect) error {
-	if !coopFrameNeedsApplication(m.freshYUp(m.req.focused), frame, screen, coopLayoutTolerance) {
+	if !coop.FrameNeedsApplication(coop.Rect(m.freshYUp(m.req.focused)), coop.Rect(frame), coop.Rect(screen), coopLayoutTolerance) {
 		return nil
 	}
 	err := m.req.focused.Apply(m.rt.flip(frame))
@@ -85,8 +88,12 @@ func (m *coopMove) placeFocused(frame, screen Rect) error {
 // planned frame, may call for a different plan.
 func (m *coopMove) correctionAfterCooperating(p *coopApplicationPlan) (*coopApplicationPlan, bool) {
 	actual := m.actualFrames(p.adjustments)
-	correction := coopCorrectionPlan(p.oldFocused, p.requested, p.geometry(), p.screen, p.candidates,
-		p.focused, actual, p.axis, p.tolerance, coopLayoutTolerance, p.minimum, p.options())
+	correction := coop.CorrectionPlan(coop.CorrectionRequest{
+		OldFocusedFrame: coop.Rect(p.oldFocused), RequestedFocusedFrame: coop.Rect(p.requested), PlannedPlan: p.geometry(),
+		ScreenFrame: coop.Rect(p.screen), Candidates: p.candidates, ActualFocusedFrame: coop.Rect(p.focused),
+		ActualCandidateFramesByID: actual, Axis: p.axis, Tolerance: p.tolerance, LayoutTolerance: coopLayoutTolerance,
+		MinimumSize: p.minimum, Options: p.options(),
+	})
 	if correction == nil {
 		return nil, false
 	}
@@ -99,17 +106,21 @@ func (m *coopMove) correctionAfterCooperating(p *coopApplicationPlan) (*coopAppl
 // written in the same order as the plan.
 func (m *coopMove) settle(p *coopApplicationPlan) error {
 	actualFocused := m.freshYUp(m.req.focused)
-	correction := coopCorrectionPlan(p.oldFocused, p.requested, p.geometry(), p.screen, p.candidates,
-		actualFocused, m.actualFrames(p.adjustments), p.axis, p.tolerance, coopLayoutTolerance, p.minimum, p.options())
+	correction := coop.CorrectionPlan(coop.CorrectionRequest{
+		OldFocusedFrame: coop.Rect(p.oldFocused), RequestedFocusedFrame: coop.Rect(p.requested), PlannedPlan: p.geometry(),
+		ScreenFrame: coop.Rect(p.screen), Candidates: p.candidates, ActualFocusedFrame: coop.Rect(actualFocused),
+		ActualCandidateFramesByID: m.actualFrames(p.adjustments), Axis: p.axis, Tolerance: p.tolerance,
+		LayoutTolerance: coopLayoutTolerance, MinimumSize: p.minimum, Options: p.options(),
+	})
 	if correction == nil {
 		return nil
 	}
 	adjustments := adjustmentsFor(correction.Adjustments, adjustmentWindows(p.adjustments))
-	if coopFocusedWindowIsExpanding(p.oldFocused, correction.FocusedFrame, p.axis) {
+	if coop.FocusedWindowIsExpanding(coop.Rect(p.oldFocused), correction.FocusedFrame, p.axis) {
 		m.applyBoth(adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
-		return m.placeFocused(correction.FocusedFrame, p.screen)
+		return m.placeFocused(Rect(correction.FocusedFrame), p.screen)
 	}
-	if err := m.placeFocused(correction.FocusedFrame, p.screen); err != nil {
+	if err := m.placeFocused(Rect(correction.FocusedFrame), p.screen); err != nil {
 		return err
 	}
 	m.applyBoth(adjustments, false, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
@@ -117,10 +128,10 @@ func (m *coopMove) settle(p *coopApplicationPlan) error {
 }
 
 // actualFrames reads the planned windows now, y-up, keyed by identifier.
-func (m *coopMove) actualFrames(adjustments []coopApplicationAdjustment) map[uint32]Rect {
-	actual := make(map[uint32]Rect, len(adjustments))
+func (m *coopMove) actualFrames(adjustments []coopApplicationAdjustment) map[uint32]coop.Rect {
+	actual := make(map[uint32]coop.Rect, len(adjustments))
 	for _, a := range adjustments {
-		actual[a.id] = m.freshYUp(a.window)
+		actual[a.id] = coop.Rect(m.freshYUp(a.window))
 	}
 	return actual
 }
@@ -129,8 +140,8 @@ func (m *coopMove) actualFrames(adjustments []coopApplicationAdjustment) map[uin
 // the focused window is expanding, so that they give up room before it is taken,
 // and the matching windows first otherwise.
 func (m *coopMove) applyBoth(adjustments []coopApplicationAdjustment, expanding bool, screen Rect,
-	sourceAction string, edge coopMovedEdge, history coopHistoryUpdate) {
-	first, second := coopKindMatchingFocusedFrame, coopKindAdjacent
+	sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
+	first, second := coop.KindMatchingFocusedFrame, coop.KindAdjacent
 	if expanding {
 		first, second = second, first
 	}
@@ -141,13 +152,13 @@ func (m *coopMove) applyBoth(adjustments []coopApplicationAdjustment, expanding 
 // apply ports CooperativeResizeCoordinator.apply: every adjustment of the given
 // kind is written when its window is off the solved frame, and then recorded.
 // Write errors are ignored, as upstream's setFrame ignores them.
-func (m *coopMove) apply(adjustments []coopApplicationAdjustment, kind coopAdjustmentKind, screen Rect,
-	sourceAction string, edge coopMovedEdge, history coopHistoryUpdate) {
+func (m *coopMove) apply(adjustments []coopApplicationAdjustment, kind coop.AdjustmentKind, screen Rect,
+	sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
 	for _, a := range adjustments {
 		if a.kind != kind {
 			continue
 		}
-		if coopFrameNeedsApplication(m.freshYUp(a.window), a.newFrame, screen, coopLayoutTolerance) {
+		if coop.FrameNeedsApplication(coop.Rect(m.freshYUp(a.window)), coop.Rect(a.newFrame), coop.Rect(screen), coopLayoutTolerance) {
 			_ = a.window.writeFrame(m.rt.flip(a.newFrame))
 		}
 		m.record(a, sourceAction, edge, history)
@@ -157,7 +168,7 @@ func (m *coopMove) apply(adjustments []coopApplicationAdjustment, kind coopAdjus
 // record ports recordCooperativeHistory. The focused window's own history is
 // recorded by the session when the move ends, which overrides this entry, so it
 // is skipped here.
-func (m *coopMove) record(a coopApplicationAdjustment, sourceAction string, edge coopMovedEdge, history coopHistoryUpdate) {
+func (m *coopMove) record(a coopApplicationAdjustment, sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
 	if history == coopHistoryNone || a.id == m.req.focusedID {
 		return
 	}
@@ -185,23 +196,23 @@ func (m *coopMove) record(a coopApplicationAdjustment, sourceAction string, edge
 // coopHistoryActionFor ports cooperativeHistoryAction: a matching window takes the
 // source action, and an adjacent one the action on its far side. ok is false when
 // no such action exists.
-func coopHistoryActionFor(kind coopAdjustmentKind, sourceAction string, edge coopMovedEdge) (string, bool) {
-	if kind == coopKindMatchingFocusedFrame {
+func coopHistoryActionFor(kind coop.AdjustmentKind, sourceAction string, edge coop.MovedEdge) (string, bool) {
+	if kind == coop.KindMatchingFocusedFrame {
 		return sourceAction, true
 	}
-	return coopAdjacentCycleAction(sourceAction, edge)
+	return coop.AdjacentCycleAction(sourceAction, edge)
 }
 
 // adjustmentsFor maps planned adjustments onto their windows. A planned window
 // without a handle is dropped, as upstream's compactMap drops it.
-func adjustmentsFor(planned []coopAdjustment, windows map[uint32]coopElement) []coopApplicationAdjustment {
+func adjustmentsFor(planned []coop.Adjustment, windows map[uint32]coopElement) []coopApplicationAdjustment {
 	out := make([]coopApplicationAdjustment, 0, len(planned))
 	for _, a := range planned {
 		w, ok := windows[a.ID]
 		if !ok {
 			continue
 		}
-		out = append(out, coopApplicationAdjustment{id: a.ID, window: w, newFrame: a.NewFrame, kind: a.Kind})
+		out = append(out, coopApplicationAdjustment{id: a.ID, window: w, newFrame: Rect(a.NewFrame), kind: a.Kind})
 	}
 	return out
 }
@@ -216,38 +227,38 @@ func adjustmentWindows(adjustments []coopApplicationAdjustment) map[uint32]coopE
 }
 
 // geometry is the plan as the planner's correction takes it.
-func (p *coopApplicationPlan) geometry() *coopResizePlan {
-	adjustments := make([]coopAdjustment, 0, len(p.adjustments))
+func (p *coopApplicationPlan) geometry() *coop.ResizePlan {
+	adjustments := make([]coop.Adjustment, 0, len(p.adjustments))
 	for _, a := range p.adjustments {
-		adjustments = append(adjustments, coopAdjustment{ID: a.id, NewFrame: a.newFrame, Kind: a.kind})
+		adjustments = append(adjustments, coop.Adjustment{ID: a.id, NewFrame: coop.Rect(a.newFrame), Kind: a.kind})
 	}
-	return &coopResizePlan{FocusedFrame: p.focused, Adjustments: adjustments}
+	return &coop.ResizePlan{FocusedFrame: coop.Rect(p.focused), Adjustments: adjustments}
 }
 
 // options are the planner options a plan was made with.
-func (p *coopApplicationPlan) options() coopPlanOptions {
+func (p *coopApplicationPlan) options() coop.PlanOptions {
 	captureTolerance := p.captureTolerance
 	movedEdge := p.movedEdge
 	discovery := p.discovery
-	return coopPlanOptions{
+	return coop.PlanOptions{
 		FocusedMinimumSize:      p.focusedMinimum,
 		GapSize:                 p.gap,
 		CaptureTolerance:        &captureTolerance,
 		MovedEdgeOverride:       &movedEdge,
-		CandidateDiscoveryFrame: &discovery,
+		CandidateDiscoveryFrame: coopRectPtr(discovery),
 		ActionDescription:       p.description,
 	}
 }
 
 // replacingGeometry ports CooperativeCornerApplicationPlan.replacingGeometry. It
 // returns nil when no planned window remains.
-func (p *coopApplicationPlan) replacingGeometry(correction *coopResizePlan) *coopApplicationPlan {
+func (p *coopApplicationPlan) replacingGeometry(correction *coop.ResizePlan) *coopApplicationPlan {
 	adjustments := adjustmentsFor(correction.Adjustments, adjustmentWindows(p.adjustments))
 	if len(adjustments) == 0 {
 		return nil
 	}
 	next := *p
-	next.focused = correction.FocusedFrame
+	next.focused = Rect(correction.FocusedFrame)
 	next.adjustments = adjustments
 	return &next
 }

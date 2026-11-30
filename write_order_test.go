@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -113,7 +114,7 @@ func TestListenerWriteOrder(t *testing.T) {
 			}
 			defer s.Close()
 			w := &orderFake{frame: tc.frame}
-			noErr(t, s.performWindow(w, tc.action, nil, "", coopSourceKeyboardShortcut))
+			noErr(t, s.performWindow(w, tc.action, nil, "", coop.SourceKeyboardShortcut))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
 				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}

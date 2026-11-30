@@ -1,5 +1,9 @@
 package main
 
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
+
 // Commit runs the snap of area on the dragged window. The handle moves to the
 // session, which closes it or keeps it in history. The machine's window ID and
 // its ID flag are not needed, since the session finds history by the handle.
@@ -54,7 +58,7 @@ func (c *snapDragController) settleHeldPreview(animator *windowAnimator, motion 
 // replace it with the frame at release, is undone here.
 func (s *actionSession) performSnap(w historyWindow, area snapArea) error {
 	if d, ok := LookupAction(area.Action); ok && d.kind == kindTodo {
-		return s.reflowTodoFrom(w, true, coopSourceDragToSnap)
+		return s.reflowTodoFrom(w, true, coop.SourceDragToSnap)
 	}
 	prevDisplay, prevSet := s.forcedDisplay, s.forcedDisplaySet
 	s.forcedDisplay, s.forcedDisplaySet = area.Screen, true
@@ -64,7 +68,7 @@ func (s *actionSession) performSnap(w historyWindow, area snapArea) error {
 	if idx >= 0 {
 		keep = s.states[idx].restoreFrame
 	}
-	err := s.performWindow(w, area.Action, nil, "", coopSourceDragToSnap)
+	err := s.performWindow(w, area.Action, nil, "", coop.SourceDragToSnap)
 	if err == nil && idx >= 0 && idx < len(s.states) {
 		s.states[idx].restoreFrame = keep
 	}

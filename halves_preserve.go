@@ -62,17 +62,17 @@ func halvesGappedExtent(visible Rect, horizontal bool, side int, start, size, ga
 		target.X, target.Width = start, size
 		axes.horizontal = true
 		if side == 0 {
-			edges.right = true
+			edges.Right = true
 		} else {
-			edges.left = true
+			edges.Left = true
 		}
 	} else {
 		target.Y, target.Height = start, size
 		axes.vertical = true
 		if side == 0 {
-			edges.bottom = true
+			edges.Bottom = true
 		} else {
-			edges.top = true
+			edges.Top = true
 		}
 	}
 	gapped := applyWindowGaps(target, axes, edges, gap, skipTop)

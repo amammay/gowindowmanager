@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 	"testing"
 	"time"
@@ -64,11 +65,11 @@ func TestEverySourceProducesOneRecord(t *testing.T) {
 		}},
 		{"drag_snap", func(s *actionSession) error {
 			w, _ := s.open()
-			return s.performWindow(w, "left-half", nil, "", coopSourceDragToSnap)
+			return s.performWindow(w, "left-half", nil, "", coop.SourceDragToSnap)
 		}},
 		{"new_window", func(s *actionSession) error {
 			w, _ := s.open()
-			return s.performWindow(w, "left-half", nil, "", coopSourceNewWindow)
+			return s.performWindow(w, "left-half", nil, "", coop.SourceNewWindow)
 		}},
 	} {
 		t.Run(tc.source, func(t *testing.T) {

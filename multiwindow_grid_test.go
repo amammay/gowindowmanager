@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 	"testing"
 
@@ -310,13 +311,13 @@ func TestTileRowsAndColumnsAreCatalogueMultiWindowActions(t *testing.T) {
 // backend reads them from Accessibility.
 type traitGridWindow struct {
 	*fakeWindow
-	reading coopWindowTraits
+	reading coop.WindowTraits
 }
 
-func (w *traitGridWindow) traits() coopWindowTraits { return w.reading }
+func (w *traitGridWindow) traits() coop.WindowTraits { return w.reading }
 
 // withTraits replaces the window at index with one that reports reading.
-func withTraits(focus *fakeWindow, index int, reading coopWindowTraits) {
+func withTraits(focus *fakeWindow, index int, reading coop.WindowTraits) {
 	state := focus.allWindows[index].(*fakeWindow).state
 	focus.allWindows[index] = &traitGridWindow{fakeWindow: &fakeWindow{state: state, snapshot: state.frame}, reading: reading}
 }
@@ -324,7 +325,7 @@ func withTraits(focus *fakeWindow, index int, reading coopWindowTraits) {
 func TestGridSeedsMinimumWidthFromTraitsOnFirstWrite(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	// Window c is the third in column order; it may not go below 120 points.
-	withTraits(focus, 2, coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 120, Height: 0}})
+	withTraits(focus, 2, coop.WindowTraits{Resizable: true, MinimumSize: &coop.Size{Width: 120, Height: 0}})
 	noErr(t, runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	require.True(t, (len(states[2].applied)) != (0), "window c was not placed")
 	{
@@ -336,7 +337,7 @@ func TestGridSeedsMinimumWidthFromTraitsOnFirstWrite(t *testing.T) {
 func TestGridSeedsFixedWindowFromTraitsOnFirstWrite(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	// Window b is the middle row and cannot be resized; its 50-point height is kept.
-	withTraits(focus, 1, coopWindowTraits{resizable: false})
+	withTraits(focus, 1, coop.WindowTraits{Resizable: false})
 	noErr(t, runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
 	require.True(t, (len(states[1].applied)) != (0), "window b was not placed")
 	{
@@ -347,7 +348,7 @@ func TestGridSeedsFixedWindowFromTraitsOnFirstWrite(t *testing.T) {
 
 func TestGridMinimumAboveDisplayPlacesEveryWindow(t *testing.T) {
 	focus, displays, states := gridFixture(t)
-	withTraits(focus, 0, coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 500, Height: 500}})
+	withTraits(focus, 0, coop.WindowTraits{Resizable: true, MinimumSize: &coop.Size{Width: 500, Height: 500}})
 	{
 		err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
 		require.NoErrorf(t, err, "an impossible minimum failed the action: %v", err)

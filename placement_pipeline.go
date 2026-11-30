@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
 
 // placementPlan holds the resolved context, speculative history changes, and
 // calculated target for a listener placement. Application and animation settlement
@@ -19,7 +22,7 @@ type placementContext struct {
 	action        string
 	definition    ActionDefinition
 	known         bool // includes restore when selected by an action group
-	source        coopSource
+	source        coop.Source
 	shortcutGroup string
 	groupAction   string // the action an action group chose, or ""
 	frame         Rect   // the window's frame before the action
@@ -62,7 +65,7 @@ func (s *actionSession) resolvePlacement(p *placementPlan, actionGroup []string)
 	if err := s.checkPlacementApplication(p.context.window, p.context.source); err != nil {
 		return err
 	}
-	if s.animator != nil && p.context.source != coopSourceDragToSnap {
+	if s.animator != nil && p.context.source != coop.SourceDragToSnap {
 		s.animator.dismissHeldPreview()
 	}
 	s.loadPlacementState(p)
@@ -388,7 +391,7 @@ func (s *actionSession) planCornerResizeRepeat(p *placementPlan) {
 	split := s.splitFor(bounds)
 	gapped := func(r Rect) Rect { return s.gapTarget(r, ds, primary, action) }
 	// The base corner is the split ratio; a cycled 1/2 entry is the same base.
-	axis := cornerCycleAxisFor(s.cornerCycleExpansionAxis, bounds)
+	axis := coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(bounds))
 	fraction, next, _ := s.repeatCycleStep(frame, bounds, p.history.fractions, p.history.state.cornerCycleIndex, false, action,
 		func(f float64) Rect {
 			return cornerCycleTarget(frame, bounds, action, f, axis, split)

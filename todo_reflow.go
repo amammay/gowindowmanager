@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"os"
 )
 
@@ -43,20 +44,20 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 	}
 	focused, err := s.open()
 	if err != nil {
-		return s.recordNonWindowAction("reflow-todo", coopSourceMenuItem, nil, func() error { return err })
+		return s.recordNonWindowAction("reflow-todo", coop.SourceMenuItem, nil, func() error { return err })
 	}
-	return s.reflowTodoFrom(focused, bringToFront, coopSourceMenuItem)
+	return s.reflowTodoFrom(focused, bringToFront, coop.SourceMenuItem)
 }
 
 // reflowTodoFrom runs the Todo reflow with focused, which the session takes
 // ownership of. The source determines the application exclusion policy, and its
 // all-application enumeration supplies the other windows. The Todo window is
 // brought to the front last, as bringWindowToFront does, when bringToFront is set.
-func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coopSource) error {
+func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coop.Source) error {
 	return s.recordNonWindowAction("reflow-todo", source, focused, func() error { return s.reflowTodoNow(focused, bringToFront, source) })
 }
 
-func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, source coopSource) error {
+func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, source coop.Source) error {
 	defer focused.Close()
 	if s.todoApplication == "" {
 		return errTodoApplicationUnset
@@ -67,7 +68,7 @@ func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, 
 	if err := s.checkPlacementApplication(focused, source); err != nil {
 		return err
 	}
-	if s.animator != nil && source != coopSourceDragToSnap {
+	if s.animator != nil && source != coop.SourceDragToSnap {
 		s.animator.dismissHeldPreview()
 	}
 	provider, ok := focused.(allWindowsProvider)

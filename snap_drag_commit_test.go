@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -122,7 +123,7 @@ func TestSnapControllerCommitsOnlyWhenDragPolicyAllows(t *testing.T) {
 			}
 			w := &fakeWindow{state: st, snapshot: st.frame}
 			{
-				err := s.performWindow(w, "left-half", nil, "", coopSourceKeyboardShortcut)
+				err := s.performWindow(w, "left-half", nil, "", coop.SourceKeyboardShortcut)
 				require.Error(t, err, "keyboard placement accepted the disabled application")
 			}
 		})
