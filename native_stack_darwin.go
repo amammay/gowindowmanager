@@ -10,6 +10,8 @@ import "C"
 import (
 	"fmt"
 	"unsafe"
+
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
 )
 
 // darwinStackCycle is the window list and raise source of cycle-stacked-windows.
@@ -112,9 +114,9 @@ type darwinStackBadge struct{}
 func newStackBadgeNative() stackBadgeNative { return darwinStackBadge{} }
 
 // Cursor returns the pointer location in flipped coordinates.
-func (darwinStackBadge) Cursor() (Point, bool) {
+func (darwinStackBadge) Cursor() (stackbadge.Point, bool) {
 	x, y, ok := cursorLocation()
-	return Point{X: x, Y: y}, ok
+	return stackbadge.Point{X: x, Y: y}, ok
 }
 
 // Windows lists the on-screen normal windows of the other applications, front to back.
@@ -147,7 +149,7 @@ func nativeUTF8PrefixForTest(text string, size int) string {
 }
 
 // Show shows the list with rows, the selected row highlighted, in frame.
-func (darwinStackBadge) Show(rows []stackBadgeRow, selected int, frame Rect) error {
+func (darwinStackBadge) Show(rows []stackbadge.Row, selected int, frame stackbadge.Rect) error {
 	cRows := make([]C.RGStackBadgeRow, len(rows))
 	for i, row := range rows {
 		cRows[i].windowID = C.uint32_t(row.ID)
@@ -183,12 +185,12 @@ func (darwinStackBadge) IsKey() bool { return C.rg_stack_badge_is_key() != 0 }
 func (darwinStackBadge) MakeKey() { C.rg_stack_badge_make_key() }
 
 // Take pops the oldest queued key press or row click.
-func (darwinStackBadge) Take() (stackBadgeEvent, bool) {
+func (darwinStackBadge) Take() (stackbadge.Event, bool) {
 	var event C.RGStackBadgeEvent
 	if C.rg_stack_badge_take(&event) == 0 {
-		return stackBadgeEvent{}, false
+		return stackbadge.Event{}, false
 	}
-	return stackBadgeEvent{kind: int(event.kind), index: int(event.index), keyCode: int(event.keyCode), modifiers: uint64(event.modifiers)}, true
+	return stackbadge.Event{Kind: stackbadge.EventKind(event.kind), Index: int(event.index), KeyCode: int(event.keyCode), Modifiers: uint64(event.modifiers)}, true
 }
 
 // Focus raises the window and activates its application.

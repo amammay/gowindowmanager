@@ -1,10 +1,12 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/stackbadge"
+
 // stackBadgeNative is the window list, pointer, screens and list panel the badge
 // uses. The darwin implementation is in native_stack_darwin.go.
 type stackBadgeNative interface {
 	// Cursor returns the pointer location in flipped coordinates.
-	Cursor() (Point, bool)
+	Cursor() (stackbadge.Point, bool)
 	// Windows lists the on-screen normal windows, front to back.
 	Windows() ([]stackCycleWindow, error)
 	// Screens returns the displays, with Visible as the usable frame.
@@ -13,7 +15,7 @@ type stackBadgeNative interface {
 	// application, either of which may be empty.
 	Title(w stackCycleWindow) (title, owner string)
 	// Show shows the list with the rows and selected row in frame.
-	Show(rows []stackBadgeRow, selected int, frame Rect) error
+	Show(rows []stackbadge.Row, selected int, frame stackbadge.Rect) error
 	// Select highlights row index.
 	Select(index int)
 	// Hide orders the list out.
@@ -25,7 +27,7 @@ type stackBadgeNative interface {
 	// MakeKey gives the list the keyboard without activating the application.
 	MakeKey()
 	// Take pops the oldest queued list event.
-	Take() (stackBadgeEvent, bool)
+	Take() (stackbadge.Event, bool)
 	// Focus raises the window and activates its application.
 	Focus(pid int, id stackWindowID) error
 }

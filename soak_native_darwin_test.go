@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/stackbadge"
 	"os"
 	"slices"
 	"strconv"
@@ -334,14 +335,14 @@ func soakSizeWarning(i int, visible Rect) {
 func soakStackBadge(r *recorder, i int, visible Rect) {
 	native := darwinStackBadge{}
 	pid := os.Getpid()
-	rows := make([]stackBadgeRow, 1+i%5)
+	rows := make([]stackbadge.Row, 1+i%5)
 	for j := range rows {
-		rows[j] = stackBadgeRow{ID: stackWindowID(j + 1), PID: pid, Title: fmt.Sprintf("Soak %d.%d", i, j)}
+		rows[j] = stackbadge.Row{ID: stackbadge.WindowID(j + 1), PID: pid, Title: fmt.Sprintf("Soak %d.%d", i, j)}
 	}
 	if i%6 == 0 {
 		rows[0].Title = soakInvalid
 	}
-	frame := stackBadgeListFrame(Point{X: visible.X + 120, Y: visible.Y + 120}, len(rows), visible)
+	frame := stackbadge.ListFrame(stackbadge.Point{X: visible.X + 120, Y: visible.Y + 120}, len(rows), stackbadge.Rect(visible))
 	if err := native.Show(rows, 0, frame); err != nil {
 		r.Errorf("iteration %d: %v", i, err)
 		return
