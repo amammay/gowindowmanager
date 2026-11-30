@@ -7,6 +7,10 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/amammay/gowindowmanager/internal/winanim"
+
+	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
 // listenerRuntime is the wiring of one running listener: the controllers it polls
@@ -188,18 +192,21 @@ func (l *listenerRuntime) startSession(config listenerConfig, outcomeSink io.Wri
 }
 
 // newListenerAnimator is the window animator over the native window queries.
-func newListenerAnimator(session *actionSession) *windowAnimator {
-	return newWindowAnimator(windowAnimatorOptions{
+func newListenerAnimator(session *actionSession) *winanim.Animator {
+	return winanim.NewAnimator(winanim.AnimatorOptions{
 		Enabled: session.animationEnabled,
 		Clock:   snapEventClock,
-		DisplayFrames: func() []Rect {
+		DisplayFrames: func() []geometry.Rect {
 			ds, _, err := displays()
 			if err != nil {
 				return nil
 			}
 			return displayFrames(ds)
 		},
-		ServerFrame: windowServerFrame,
+		ServerFrame: func(id uint32) (geometry.Rect, bool) {
+			frame, ok := windowServerFrame(id)
+			return geometry.Rect(frame), ok
+		},
 		LaunchTime: func(pid int32) (float64, bool) {
 			return processLaunchTime(int(pid))
 		},

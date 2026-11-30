@@ -2,6 +2,8 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+
+	"github.com/amammay/gowindowmanager/internal/winanim"
 )
 
 // Commit runs the snap of area on the dragged window. The handle moves to the
@@ -20,7 +22,7 @@ func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint
 	animator := c.session.animator
 	var motion uint64
 	if animator != nil {
-		motion = animator.motionGeneration
+		motion = animator.MotionGeneration()
 	}
 	err := c.session.performSnap(w, area)
 	c.settleHeldPreview(animator, motion, err)
@@ -32,12 +34,12 @@ func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint
 // settleHeldPreview keeps a held preview until the motion that the commit
 // started ends. It hides the preview now when the placement failed or started no
 // motion. motion is the animator's generation before the placement.
-func (c *snapDragController) settleHeldPreview(animator *windowAnimator, motion uint64, placementErr error) {
+func (c *snapDragController) settleHeldPreview(animator *winanim.Animator, motion uint64, placementErr error) {
 	if !c.footprintHeld {
 		return
 	}
 	generation := c.footprintGeneration
-	if placementErr != nil || !animator.holdPreviewForNewMotion(motion, func() {
+	if placementErr != nil || !animator.HoldPreviewForNewMotion(motion, func() {
 		if c.footprintHeld && generation == c.footprintGeneration {
 			c.HidePreview()
 		}

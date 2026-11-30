@@ -66,7 +66,7 @@ func (s *actionSession) resolvePlacement(p *placementPlan, actionGroup []string)
 		return err
 	}
 	if s.animator != nil && p.context.source != coop.SourceDragToSnap {
-		s.animator.dismissHeldPreview()
+		s.animator.DismissHeldPreview()
 	}
 	s.loadPlacementState(p)
 	if err := p.resolveShortcutGroup(actionGroup); err != nil {

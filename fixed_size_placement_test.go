@@ -129,7 +129,7 @@ func TestFixedSizeWindowIsNotAnimated(t *testing.T) {
 	if last.applyCalls != 1 {
 		require.FailNowf(t, "test failure", "applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
 	}
-	require.False(t, r.animator.busy(), "a fixed-size window started an animation")
+	require.False(t, r.animator.Busy(), "a fixed-size window started an animation")
 	if want := (Rect{0, 300, 200, 200}); !animSameRect(r.ax.frame, want) {
 		require.FailNowf(t, "test failure", "window at %+v; want %+v", r.ax.frame, want)
 	}

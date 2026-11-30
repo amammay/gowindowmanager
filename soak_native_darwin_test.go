@@ -411,13 +411,13 @@ func soakOwnAccessibility(r *recorder, i int, visible Rect) {
 		if fw, ok := w.Window.(*focusedWindow); ok {
 			_, _ = fw.freshFrame()
 			_ = fw.traits()
-			if raw, ok := fw.animationRaw().(*darwinWindowRaw); ok {
-				_, _ = raw.position()
-				_, _ = raw.size()
-				_, _ = raw.geometry()
-				_, _ = raw.fullScreen()
-				_, _ = raw.minimumSize()
-				raw.release()
+			if raw, ok := fw.AnimationRaw().(*darwinWindowRaw); ok {
+				_, _ = raw.Position()
+				_, _ = raw.Size()
+				_, _ = raw.Geometry()
+				_, _ = raw.FullScreen()
+				_, _ = raw.MinimumSize()
+				raw.Release()
 			}
 		}
 		w.Window.Close()
