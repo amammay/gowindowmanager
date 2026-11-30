@@ -59,6 +59,11 @@ Display selection, stable ordering, and edge-preserving transfers live in
 [`internal/displaylayout`](internal/displaylayout). Run `go test ./internal/displaylayout`
 to check layout rules independently of settings, action dispatch, and native windows.
 
+Listener actions enter through `action_session.go`. Session configuration and reloads
+live in `session_settings.go`, and per-window restore/repeat state lives in `history.go`.
+`placement_policy.go` applies session settings to geometry; `placement_pipeline.go`
+plans placements, and `placement_application.go` writes and records their results.
+
 ## Static analysis
 
 `scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build and staticcheck, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI does not run it.
