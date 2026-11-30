@@ -50,6 +50,11 @@ window actions and frame checks. Assertions should preserve exact geometry and
 existing tolerances. Use `assert` rather than `require` in worker goroutines,
 since `require` stops the calling goroutine.
 
+Shared rectangle and point primitives live in [`internal/geometry`](internal/geometry).
+Run `go test ./internal/geometry` to test their arithmetic and coordinate contracts
+without native window code. The application's local `Rect` type forwards primitive
+operations to that package while preserving existing placement call sites.
+
 ## Static analysis
 
 `scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build and staticcheck, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI does not run it.

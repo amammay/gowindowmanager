@@ -3,6 +3,8 @@ package main
 import (
 	"math"
 	"slices"
+
+	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
 // Overlap offset (upstream issue #12, cyclingOverlapOffset). A placement that
@@ -48,7 +50,7 @@ type overlapWindow struct {
 // AppKit's bottom-left space, given the height of the primary display. The
 // conversion is its own inverse.
 func flipOverlapRect(r Rect, primaryHeight float64) Rect {
-	return Rect{X: r.X, Y: primaryHeight - r.maxY(), Width: r.Width, Height: r.Height}
+	return Rect(geometry.Rect(r).FlipY(primaryHeight))
 }
 
 // overlapTopLeft returns the top-left corner of r in AppKit space, which is the

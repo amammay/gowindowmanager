@@ -80,30 +80,6 @@ func TestWindowDragGeometryClassification(t *testing.T) {
 	}
 }
 
-func TestNumSharedEdges(t *testing.T) {
-	base := Rect{X: 100, Y: 100, Width: 400, Height: 300}
-	tests := []struct {
-		name string
-		b    Rect
-		want int
-	}{
-		{"identical", base, 4},
-		{"same origin, narrower", Rect{X: 100, Y: 100, Width: 200, Height: 300}, 3},
-		{"same origin and size shifted by one", Rect{X: 101, Y: 100, Width: 400, Height: 300}, 2},
-		{"disjoint", Rect{X: 0, Y: 0, Width: 10, Height: 10}, 0},
-		{"negative width normalizes to the same edges", Rect{X: 500, Y: 100, Width: -400, Height: 300}, 4},
-		{"exact equality, not a tolerance", Rect{X: 100 + 1e-12, Y: 100, Width: 400, Height: 300}, 2},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := numSharedEdges(base, tt.b)
-				require.Equalf(t, tt.want, got, "numSharedEdges = %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestReleasedMovement(t *testing.T) {
 	at := func(x, y float64) Rect { return Rect{X: x, Y: y, Width: 400, Height: 300} }
 	server := func(r Rect) *Rect { return &r }

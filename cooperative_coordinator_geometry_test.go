@@ -41,15 +41,6 @@ func coopGeomCorner(t *testing.T, name string, got Rect, ok bool, want Rect) {
 	coopExpectRect(t, name, got, want)
 }
 
-func TestCoopFlipIsItsOwnInverse(t *testing.T) {
-	// A top-left rect at y 25 with height 200 on a 900 point primary display
-	// spans y 25..225 from the top, which is y 675..875 from the bottom.
-	r := Rect{0, 25, 100, 200}
-	flipped := coopFlip(r, 900)
-	coopExpectRect(t, "flip", flipped, Rect{0, 675, 100, 200})
-	coopExpectRect(t, "flip twice", coopFlip(flipped, 900), r)
-}
-
 func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 	type row struct {
 		action     string

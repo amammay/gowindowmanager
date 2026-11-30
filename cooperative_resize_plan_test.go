@@ -234,64 +234,6 @@ func TestCoopFocusedWindowIsExpanding(t *testing.T) {
 	}
 }
 
-// --- CGRect helpers --------------------------------------------------------
-
-func TestCoopRectHelpers(t *testing.T) {
-	a := Rect{0, 0, 10, 10}
-	t.Run("intersection of overlapping rects", func(t *testing.T) {
-		coopExpectRect(t, "intersection", a.intersection(Rect{5, 5, 10, 10}), Rect{5, 5, 5, 5})
-		assert.True(t, a.intersects(Rect{5, 5, 10, 10}), "overlapping rects should intersect")
-	})
-	t.Run("edge-touching rects share no area", func(t *testing.T) {
-		// CoreGraphics returns the zero-width shared edge, not null.
-		coopExpectRect(t, "edge-touching intersection", a.intersection(Rect{10, 0, 10, 10}), Rect{10, 0, 0, 10})
-		coopExpectRect(t, "corner-touching intersection", a.intersection(Rect{10, 10, 10, 10}), Rect{10, 10, 0, 0})
-		assert.True(t, a.intersects(Rect{5, 2, 0, 5}), "a zero-width rect inside should intersect, as CGRect.intersects does")
-		assert.False(t, a.intersects(Rect{10, 0, 10, 10}), "edge-touching rects should not intersect")
-	})
-	t.Run("corner-touching rects share no area", func(t *testing.T) {
-		assert.False(t, a.intersects(Rect{10, 10, 10, 10}), "corner-touching rects should not intersect")
-	})
-	t.Run("disjoint rects give null", func(t *testing.T) {
-		{
-			got := a.intersection(Rect{20, 20, 5, 5})
-			assert.Truef(t, got.isNull(), "disjoint intersection = %+v, want null", got)
-		}
-	})
-	t.Run("null rect intersects nothing", func(t *testing.T) {
-		assert.False(t, !coopNullRect().intersection(a).isNull() || coopNullRect().intersects(a) || a.intersects(coopNullRect()), "null rect should intersect nothing")
-	})
-	t.Run("negative width standardizes", func(t *testing.T) {
-		neg := Rect{10, 0, -5, 10}
-		if neg.stdMinX() != 5 || neg.stdMaxX() != 10 {
-			assert.Failf(t, "test failure", "stdMinX/stdMaxX = %v/%v, want 5/10", neg.stdMinX(), neg.stdMaxX())
-		}
-		coopExpectRect(t, "standardized", neg.standardized(), Rect{5, 0, 5, 10})
-		coopExpectRect(t, "intersection uses standardized rect", neg.intersection(Rect{0, 0, 7, 10}), Rect{5, 0, 2, 10})
-	})
-	t.Run("insetBy shrinks and grows", func(t *testing.T) {
-		r := Rect{0, 0, 100, 50}
-		coopExpectRect(t, "inset 10", r.insetBy(10, 10), Rect{10, 10, 80, 30})
-		coopExpectRect(t, "grow 10", r.insetBy(-10, -10), Rect{-10, -10, 120, 70})
-		{
-			got := coopNullRect().insetBy(-10, -10)
-			assert.Truef(t, got.isNull(), "insetBy of null = %+v, want null", got)
-		}
-	})
-	t.Run("contains includes edges", func(t *testing.T) {
-		outer := Rect{0, 0, 100, 100}
-		assert.False(t, !outer.contains(Rect{10, 10, 20, 20}) || !outer.contains(outer), "rect inside and rect equal to the container should be contained")
-		assert.False(t, outer.contains(Rect{90, 0, 20, 10}), "rect crossing the right edge should not be contained")
-		assert.False(t, outer.contains(coopNullRect()) || coopNullRect().contains(outer), "null rects should not contain or be contained")
-	})
-	t.Run("stdMin and stdMax are the same for positive sizes", func(t *testing.T) {
-		r := Rect{3, 4, 5, 6}
-		if r.stdMinX() != 3 || r.stdMaxX() != 8 || r.stdMinY() != 4 || r.stdMaxY() != 10 {
-			assert.Failf(t, "test failure", "std edges of %+v = %v %v %v %v", r, r.stdMinX(), r.stdMaxX(), r.stdMinY(), r.stdMaxY())
-		}
-	})
-}
-
 // --- Clamp, rounding and gap helpers ---------------------------------------
 
 func TestCoopClampFollowsUpstreamForInvertedRange(t *testing.T) {

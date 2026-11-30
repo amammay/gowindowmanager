@@ -183,18 +183,6 @@ func TestOverlapOffsetFullScreenWindowsAreSkippedUnlessPlacementCoversScreen(t *
 	}
 }
 
-func TestOverlapOffsetFlipIsItsOwnInverse(t *testing.T) {
-	r := Rect{12, 34, 56, 78}
-	{
-		got := flipOverlapRect(flipOverlapRect(r, 900), 900)
-		require.Equalf(t, r, got, "flip twice = %+v, want %+v", got, r)
-	}
-	{
-		got := flipOverlapRect(r, 900)
-		require.Equalf(t, Rect{12, 788, 56, 78}, got, "flip = %+v", got)
-	}
-}
-
 // fakeOverlapNative is the window list and focused identifier of an overlap test.
 type fakeOverlapNative struct {
 	windows    []stackCycleWindow

@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/geometry"
+
 // resolve is the machine's zone lookup. It converts the flipped location and the
 // display frames to Cocoa space and runs the zone resolver. Its area.Screen indexes
 // the session's displays, in the same order.
@@ -37,5 +39,5 @@ func snapScreenFrames(ds []Display, primary int) ([]snapFrame, float64) {
 // snapFlippedToCocoa converts a flipped point to Cocoa space, using the top edge
 // from snapScreenFrames.
 func snapFlippedToCocoa(p snapPoint, top float64) snapPoint {
-	return snapPoint{X: p.X, Y: top - p.Y}
+	return snapPoint(geometry.Point(p).FlipY(top))
 }

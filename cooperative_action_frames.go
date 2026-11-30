@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+
+	"github.com/amammay/gowindowmanager/internal/geometry"
+)
 
 // The configured and cycle frames of the half and corner actions, with their gaps,
 // in the y-up space of cooperative_coordinator_geometry.go.
@@ -11,7 +15,7 @@ import "math"
 // conversion is its own inverse. In y-up the frame's top is minY+height, so the
 // new origin is primaryTop minus the old top.
 func coopFlip(r Rect, primaryTop float64) Rect {
-	return Rect{r.X, primaryTop - (r.Y + r.Height), r.Width, r.Height}
+	return Rect(geometry.Rect(r).FlipY(primaryTop))
 }
 
 // coopFloorDimension ports HalfSplitFrameCalculation.floorDimension, which

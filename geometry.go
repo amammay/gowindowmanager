@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/geometry"
+
 // Rect primitives shared by the placement calculations. Coordinates are
 // top-left origin points, as the Accessibility API reports them. The action
 // catalogue is in geometry_actions.go, display selection and transfer in
@@ -7,7 +9,9 @@ package main
 // size-change actions in geometry_resize.go and the fixed-shape calculations in
 // geometry_shapes.go.
 
-type Rect struct{ X, Y, Width, Height float64 }
+// Rect keeps the application's local type and positional literals stable while
+// the pure geometry package owns its representation and primitive operations.
+type Rect geometry.Rect
 
 // Display is one screen. TopInset is the top safe-area inset in points, which
 // is non-zero only for a display with a notch (and always zero where macOS
@@ -17,17 +21,14 @@ type Display struct {
 	TopInset       float64
 }
 
-func (r Rect) maxX() float64 { return r.X + r.Width }
-func (r Rect) maxY() float64 { return r.Y + r.Height }
-func (r Rect) area() float64 { return max(0, r.Width) * max(0, r.Height) }
+// These adapters preserve existing call sites and the distinction between raw
+// endpoints and standardized edges; no geometry is implemented in this layer.
+func (r Rect) maxX() float64 { return geometry.Rect(r).EndX() }
+func (r Rect) maxY() float64 { return geometry.Rect(r).EndY() }
+func (r Rect) area() float64 { return geometry.Rect(r).Area() }
 
 func overlapArea(a, b Rect) float64 {
-	w := min(a.maxX(), b.maxX()) - max(a.X, b.X)
-	h := min(a.maxY(), b.maxY()) - max(a.Y, b.Y)
-	if w <= 0 || h <= 0 {
-		return 0
-	}
-	return w * h
+	return geometry.Rect(a).OverlapArea(geometry.Rect(b))
 }
 
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
