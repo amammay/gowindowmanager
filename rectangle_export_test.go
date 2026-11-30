@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"io"
 	"math"
 	"os"
@@ -758,7 +759,7 @@ func TestRectangleExportSnapping(t *testing.T) {
 	s.SnapEdgeMarginBottom = 4.5
 	s.CornerSnapAreaSize = 30
 	s.SnapBeforeReachingEdges = 2.5
-	s.IgnoredSnapAreas = int(snapOptTop | snapOptBottom)
+	s.IgnoredSnapAreas = int(snaparea.OptTop | snaparea.OptBottom)
 	s.SixthsSnapArea = true
 	s.SnapModifiers = 0x60000
 	s.UnsnapRestoreFromSizeChange = false
@@ -794,7 +795,7 @@ func TestRectangleExportSnappingRoundTrip(t *testing.T) {
 	settings.CornerSnapAreaSize = 40
 	settings.ShortEdgeSnapAreaSize = 0
 	settings.SnapBeforeReachingEdges = 9
-	settings.IgnoredSnapAreas = int(snapOptTop | snapOptBottomLeftShort)
+	settings.IgnoredSnapAreas = int(snaparea.OptTop | snaparea.OptBottomLeftShort)
 	settings.SixthsSnapArea = true
 	settings.SnapModifiers = 0x60000
 	settings.UnsnapRestore = false

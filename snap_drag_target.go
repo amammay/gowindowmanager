@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 )
 
@@ -9,7 +10,7 @@ import (
 // checks, and the effects sent to the sink.
 
 // commitSnap posts the snap. A sink can keep a blurred preview through the placement.
-func (m *snapDragMachine) commitSnap(area snapArea) {
+func (m *snapDragMachine) commitSnap(area snaparea.Area) {
 	// A commit hands the window to the session, so no size restore may follow
 	// it. Upstream's restore is cleared by a snap posted from the zone branch,
 	// and the same holds for the moved-without-resizing branch here.
@@ -30,7 +31,7 @@ func (m *snapDragMachine) haptic() {
 	}
 }
 
-func (m *snapDragMachine) showPreview(area snapArea, current Rect) {
+func (m *snapDragMachine) showPreview(area snaparea.Area, current Rect) {
 	m.previewShown = true
 	m.sink.ShowPreview(area, m.windowElement, current)
 }
@@ -54,14 +55,14 @@ func (m *snapDragMachine) canSnap(ev snapdrag.Event) bool {
 }
 
 // cursorFor is the release or drag location, or the cursor when the event has none.
-func (m *snapDragMachine) cursorFor(ev snapdrag.Event) snapPoint {
+func (m *snapDragMachine) cursorFor(ev snapdrag.Event) snaparea.Point {
 	if ev.HasLocation {
-		return snapPoint(ev.Location)
+		return snaparea.Point(ev.Location)
 	}
 	return m.native.CursorLocation()
 }
 
-func (m *snapDragMachine) snapAreaForNativeRelease(ev snapdrag.Event, prior *snapArea) *snapArea {
+func (m *snapDragMachine) snapAreaForNativeRelease(ev snapdrag.Event, prior *snaparea.Area) *snaparea.Area {
 	if m.nativeGesture.Cancelled || !m.canSnap(ev) {
 		return nil
 	}
@@ -71,7 +72,7 @@ func (m *snapDragMachine) snapAreaForNativeRelease(ev snapdrag.Event, prior *sna
 // windowUnderCursor is the window lookup for the mouse-down location and the
 // event's target window. It returns nil when no window is found.
 func (m *snapDragMachine) windowUnderCursor() snapDragWindow {
-	var loc snapPoint
+	var loc snaparea.Point
 	if m.initialCursorLocation != nil {
 		loc = *m.initialCursorLocation
 	}

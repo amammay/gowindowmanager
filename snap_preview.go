@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snaparea"
+
 // This file computes the drag-snap preview footprint. It ports the target of
 // upstream SnappingManager.getBoxRect: the rectangle the zone's action would
 // place a window in on the zone's display, with no repeat or cycle state (the
@@ -19,7 +21,7 @@ package main
 // when the target cannot be computed (no displays, an unknown action, a zone
 // whose display does not exist, or no Todo application for a Todo action), and
 // the caller then shows no preview.
-func (s *actionSession) snapPreviewRect(frame Rect, area snapArea, isTodoWindow bool) (Rect, bool) {
+func (s *actionSession) snapPreviewRect(frame Rect, area snaparea.Area, isTodoWindow bool) (Rect, bool) {
 	if s.displays == nil {
 		return Rect{}, false
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"io"
 	"math"
 	"reflect"
@@ -185,7 +186,7 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 			return rectangleStringOrUnset(v), nil
 		}
 	case rectSnapAreas:
-		if v, ok := field.(map[directional]snapAreaConfig); ok {
+		if v, ok := field.(map[snaparea.Directional]snaparea.Config); ok {
 			return encodeRectangleSnapAreas(v)
 		}
 	case rectFootprintColor:
@@ -252,7 +253,7 @@ func rectangleStringOrUnset(v string) map[string]any {
 
 // encodeRectangleSnapAreas encodes the snap area map as upstream's JSON text. An
 // unconfigured map is unset, which Rectangle encodes as an empty object.
-func encodeRectangleSnapAreas(v map[directional]snapAreaConfig) (map[string]any, error) {
+func encodeRectangleSnapAreas(v map[snaparea.Directional]snaparea.Config) (map[string]any, error) {
 	if v == nil {
 		return map[string]any{}, nil
 	}

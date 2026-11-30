@@ -1,6 +1,9 @@
 package main
 
-import "github.com/amammay/gowindowmanager/internal/snapdrag"
+import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
+)
 
 // The machine's inputs and the interfaces of its collaborators. The event,
 // configuration and gesture types are in internal/snapdrag.
@@ -24,11 +27,11 @@ func snapDragConfigFrom(s SettingsSnapshot) snapdrag.Config {
 type snapDragNative interface {
 	// WindowUnderCursor is AccessibilityElement.getWindowElementUnderCursor.
 	// It returns false when no window is found.
-	WindowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool)
+	WindowUnderCursor(loc snaparea.Point, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool)
 	// ServerFrame is the WindowServer bounds of a window.
 	ServerFrame(id uint32) (Rect, bool)
 	// CursorLocation is NSEvent.mouseLocation, used when an event has no location.
-	CursorLocation() snapPoint
+	CursorLocation() snaparea.Point
 }
 
 // snapDragWindow is one window's Accessibility element.
@@ -60,17 +63,17 @@ type snapDragSink interface {
 	// ShowPreview replaces getBoxRect and showSnapPreview. current is the
 	// window's frame as the machine read it. The box geometry belongs to a
 	// later slice.
-	ShowPreview(area snapArea, window snapDragWindow, current Rect)
+	ShowPreview(area snaparea.Area, window snapDragWindow, current Rect)
 	// HidePreview is box?.orderOut.
 	HidePreview()
 	// Commit is action.postSnap. window and the id may be absent.
-	Commit(area snapArea, window snapDragWindow, id uint32, hasID bool)
+	Commit(area snaparea.Area, window snapDragWindow, id uint32, hasID bool)
 }
 
 // snapDragPreviewHandoff lets the native sink retain a visible blurred
 // preview for the identified window until the placement completes.
 type snapDragPreviewHandoff interface {
-	HoldPreview(snapArea, snapDragWindow, uint32) bool
+	HoldPreview(snaparea.Area, snapDragWindow, uint32) bool
 }
 
 // snapDragHaptics is an optional sink method. The machine calls it when
@@ -86,7 +89,7 @@ type snapDragDeps struct {
 	Native  snapDragNative
 	History snapDragHistory
 	Sink    snapDragSink
-	Resolve func(loc snapPoint, prior *snapArea) *snapArea
+	Resolve func(loc snaparea.Point, prior *snaparea.Area) *snaparea.Area
 	// Screens returns the displays, flipped, for the size restores.
 	Screens func() []snapDragScreen
 }

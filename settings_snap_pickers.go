@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"strings"
 )
 
@@ -16,39 +17,39 @@ import (
 // picture of a display; here they are rows titled by their directional.
 
 // settingsSnapCompoundOrder is upstream's CompoundSnapArea.all.
-var settingsSnapCompoundOrder = []compoundSnapArea{
-	compoundLeftTopBottomHalf, compoundRightTopBottomHalf, compoundThirds, compoundPortraitThirdsSide,
-	compoundHalves, compoundTopSixths, compoundBottomSixths, compoundFourths,
-	compoundPortraitTopBottomHalves, compoundTopEighths, compoundBottomEighths,
+var settingsSnapCompoundOrder = []snaparea.CompoundArea{
+	snaparea.CompoundLeftTopBottomHalf, snaparea.CompoundRightTopBottomHalf, snaparea.CompoundThirds, snaparea.CompoundPortraitThirdsSide,
+	snaparea.CompoundHalves, snaparea.CompoundTopSixths, snaparea.CompoundBottomSixths, snaparea.CompoundFourths,
+	snaparea.CompoundPortraitTopBottomHalves, snaparea.CompoundTopEighths, snaparea.CompoundBottomEighths,
 }
 
 // settingsSnapCompoundTitles is upstream's CompoundSnapArea.displayName.
-var settingsSnapCompoundTitles = map[compoundSnapArea]string{
-	compoundLeftTopBottomHalf:       "Left side, top/bottom side near corners",
-	compoundRightTopBottomHalf:      "Right side, top/bottom side near corners",
-	compoundThirds:                  "Thirds, drag toward center for two thirds",
-	compoundPortraitThirdsSide:      "Thirds, top/bottom side near corners",
-	compoundHalves:                  "Left or right side",
-	compoundTopSixths:               "Top sixths from corners; maximize",
-	compoundBottomSixths:            "Bottom sixths from corners; thirds",
-	compoundFourths:                 "Fourths columns",
-	compoundPortraitTopBottomHalves: "Top/bottoms",
-	compoundTopEighths:              "Top eighths from corners; maximize",
-	compoundBottomEighths:           "Bottom eighths from corners; thirds",
+var settingsSnapCompoundTitles = map[snaparea.CompoundArea]string{
+	snaparea.CompoundLeftTopBottomHalf:       "Left side, top/bottom side near corners",
+	snaparea.CompoundRightTopBottomHalf:      "Right side, top/bottom side near corners",
+	snaparea.CompoundThirds:                  "Thirds, drag toward center for two thirds",
+	snaparea.CompoundPortraitThirdsSide:      "Thirds, top/bottom side near corners",
+	snaparea.CompoundHalves:                  "Left or right side",
+	snaparea.CompoundTopSixths:               "Top sixths from corners; maximize",
+	snaparea.CompoundBottomSixths:            "Bottom sixths from corners; thirds",
+	snaparea.CompoundFourths:                 "Fourths columns",
+	snaparea.CompoundPortraitTopBottomHalves: "Top/bottoms",
+	snaparea.CompoundTopEighths:              "Top eighths from corners; maximize",
+	snaparea.CompoundBottomEighths:           "Bottom eighths from corners; thirds",
 }
 
 // settingsSnapDirectionalTitles are the row titles, upstream's menu titles of the
 // matching halves and corners.
-var settingsSnapDirectionalTitles = map[directional]string{
-	dirTopLeft: "Top Left", dirTop: "Top", dirTopRight: "Top Right",
-	dirLeft: "Left", dirRight: "Right",
-	dirBottomLeft: "Bottom Left", dirBottom: "Bottom", dirBottomRight: "Bottom Right",
+var settingsSnapDirectionalTitles = map[snaparea.Directional]string{
+	snaparea.DirTopLeft: "Top Left", snaparea.DirTop: "Top", snaparea.DirTopRight: "Top Right",
+	snaparea.DirLeft: "Left", snaparea.DirRight: "Right",
+	snaparea.DirBottomLeft: "Bottom Left", snaparea.DirBottom: "Bottom", snaparea.DirBottomRight: "Bottom Right",
 }
 
 // settingsSnapOrientations names the orientations in control IDs.
-var settingsSnapOrientations = map[string]displayOrientation{
-	"landscape": orientationLandscape,
-	"portrait":  orientationPortrait,
+var settingsSnapOrientations = map[string]snaparea.Orientation{
+	"landscape": snaparea.OrientationLandscape,
+	"portrait":  snaparea.OrientationPortrait,
 }
 
 // settingsSnapAreaActions are the drag-snappable actions upstream's picker lists:
@@ -68,24 +69,24 @@ var settingsSnapAreaActions = func() []string {
 	return out
 }()
 
-func settingsSnapValue(config snapAreaConfig, ok bool) string {
+func settingsSnapValue(config snaparea.Config, ok bool) string {
 	switch {
 	case !ok:
 		return ""
-	case config.action != "":
-		return "action:" + config.action
-	case config.compound != 0:
-		return "compound:" + snapCompoundKeys[config.compound]
+	case config.Action != "":
+		return "action:" + config.Action
+	case config.Compound != 0:
+		return "compound:" + snapCompoundKeys[config.Compound]
 	}
 	return ""
 }
 
 // settingsSnapAreaPicker is the popup of one directional.
-func settingsSnapAreaPicker(orientationKey string, current map[directional]snapAreaConfig, d directional, editable bool) settingsControl {
+func settingsSnapAreaPicker(orientationKey string, current map[snaparea.Directional]snaparea.Config, d snaparea.Directional, editable bool) settingsControl {
 	orientation := settingsSnapOrientations[orientationKey]
 	options := []settingsOption{{Value: "", Title: "-"}}
 	for _, c := range settingsSnapCompoundOrder {
-		if containsDirectional(c.compatibleDirectionals(), d) && containsOrientation(c.compatibleOrientations(), orientation) {
+		if containsDirectional(c.CompatibleDirectionals(), d) && containsOrientation(c.CompatibleOrientations(), orientation) {
 			options = append(options, settingsOption{Value: "compound:" + snapCompoundKeys[c], Title: localize(settingsSnapCompoundTitles[c])})
 		}
 	}
@@ -96,7 +97,7 @@ func settingsSnapAreaPicker(orientationKey string, current map[directional]snapA
 	selected := settingsSnapValue(config, ok)
 	if !containsOptionValue(options, selected) {
 		// A configured action upstream's picker does not list stays shown as itself.
-		options = append(options, settingsOption{Value: selected, Title: config.action, Disabled: true})
+		options = append(options, settingsOption{Value: selected, Title: config.Action, Disabled: true})
 	}
 	return settingsControl{
 		ID: settingsSnapAreaPrefix + orientationKey + ":" + snapDirectionalKeys[d], Kind: settingsControlPopup,
@@ -143,41 +144,41 @@ func applySettingsSnapAreaChange(settings *SettingsSnapshot, rest, value string)
 	}
 	effective := snapAreaOptionsFor(*settings)
 	current := effective.Landscape
-	if orientation == orientationPortrait {
+	if orientation == snaparea.OrientationPortrait {
 		current = effective.Portrait
 	}
 	before, had := current[d]
 	if settingsSnapValue(before, had) == value {
 		return false, nil
 	}
-	next := cloneSnapMap(current)
+	next := snaparea.CloneMap(current)
 	if next == nil {
-		next = map[directional]snapAreaConfig{}
+		next = map[snaparea.Directional]snaparea.Config{}
 	}
 	kind, name, _ := strings.Cut(value, ":")
 	switch {
 	case value == "":
 		delete(next, d)
 	case kind == "action":
-		next[d] = snapAreaConfig{action: name}
+		next[d] = snaparea.Config{Action: name}
 	case kind == "compound":
 		c, ok := snapCompoundNames[name]
 		if !ok {
 			return false, fmt.Errorf("settings window: unknown compound snap area %q", name)
 		}
-		next[d] = snapAreaConfig{compound: c}
+		next[d] = snaparea.Config{Compound: c}
 	default:
 		return false, fmt.Errorf("settings window: unknown snap area choice %q", value)
 	}
 	field := "landscapeSnapAreas"
-	if orientation == orientationPortrait {
+	if orientation == snaparea.OrientationPortrait {
 		field = "portraitSnapAreas"
 	}
 	validated, err := validateSnapAreaMap(field, next, orientation)
 	if err != nil {
 		return false, err
 	}
-	if orientation == orientationPortrait {
+	if orientation == snaparea.OrientationPortrait {
 		settings.PortraitSnapAreas = validated
 	} else {
 		settings.LandscapeSnapAreas = validated
@@ -190,7 +191,7 @@ func applySettingsSnapAreaChange(settings *SettingsSnapshot, rest, value string)
 // NSScreen.portraitDisplayConnected. Snap areas pick their map the same way.
 func portraitDisplayConnected(displays []Display) bool {
 	for _, d := range displays {
-		if !(snapFrame{W: d.Frame.Width, H: d.Frame.Height}).isLandscape() {
+		if !(snaparea.Frame{W: d.Frame.Width, H: d.Frame.Height}).IsLandscape() {
 			return true
 		}
 	}

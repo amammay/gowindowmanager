@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
@@ -20,7 +21,7 @@ type fakeSnapTap struct {
 	lastStart snapMissionControl
 	ids       map[string]uint32
 	servers   map[uint32]Rect
-	cursor    snapPoint
+	cursor    snaparea.Point
 	retains   int
 	sets      []Rect
 	// fullScreen and fullFrame are the focused window's full-screen read. fullFail
@@ -61,7 +62,7 @@ func (f *fakeSnapTap) Take() []snapdrag.Event {
 	return out
 }
 
-func (f *fakeSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
+func (f *fakeSnapTap) Hit(snaparea.Point, uint32, cursorLookupOptions) (historyWindow, bool) {
 	f.hits++
 	if f.hit == nil {
 		return nil, false
@@ -69,7 +70,7 @@ func (f *fakeSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow
 	return f.hit, true
 }
 
-func (f *fakeSnapTap) CursorLocation() (snapPoint, bool) { return f.cursor, true }
+func (f *fakeSnapTap) CursorLocation() (snaparea.Point, bool) { return f.cursor, true }
 
 func (f *fakeSnapTap) ServerFrame(id uint32) (Rect, bool) {
 	r, ok := f.servers[id]

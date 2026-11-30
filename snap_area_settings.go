@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"strings"
 
 	"github.com/amammay/gowindowmanager/internal/textutil"
@@ -16,25 +17,25 @@ import (
 
 // snapDirectionalOrder lists the eight directionals that a snap-area map may
 // configure, in upstream raw-value order. Center is never configured.
-var snapDirectionalOrder = []directional{
-	dirTopLeft, dirTop, dirTopRight, dirLeft, dirRight, dirBottomLeft, dirBottom, dirBottomRight,
+var snapDirectionalOrder = []snaparea.Directional{
+	snaparea.DirTopLeft, snaparea.DirTop, snaparea.DirTopRight, snaparea.DirLeft, snaparea.DirRight, snaparea.DirBottomLeft, snaparea.DirBottom, snaparea.DirBottomRight,
 }
 
 // snapDirectionalNames maps the keys of a snap-area map to directionals.
-var snapDirectionalNames = map[string]directional{
-	"top-left":     dirTopLeft,
-	"top":          dirTop,
-	"top-right":    dirTopRight,
-	"left":         dirLeft,
-	"right":        dirRight,
-	"bottom-left":  dirBottomLeft,
-	"bottom":       dirBottom,
-	"bottom-right": dirBottomRight,
+var snapDirectionalNames = map[string]snaparea.Directional{
+	"top-left":     snaparea.DirTopLeft,
+	"top":          snaparea.DirTop,
+	"top-right":    snaparea.DirTopRight,
+	"left":         snaparea.DirLeft,
+	"right":        snaparea.DirRight,
+	"bottom-left":  snaparea.DirBottomLeft,
+	"bottom":       snaparea.DirBottom,
+	"bottom-right": snaparea.DirBottomRight,
 }
 
 // snapDirectionalKeys is the inverse of snapDirectionalNames.
-var snapDirectionalKeys = func() map[directional]string {
-	m := make(map[directional]string, len(snapDirectionalNames))
+var snapDirectionalKeys = func() map[snaparea.Directional]string {
+	m := make(map[snaparea.Directional]string, len(snapDirectionalNames))
 	for name, d := range snapDirectionalNames {
 		m[d] = name
 	}
@@ -43,23 +44,23 @@ var snapDirectionalKeys = func() map[directional]string {
 
 // snapCompoundNames maps the kebab-case names of the eleven compound snap areas
 // to their values.
-var snapCompoundNames = map[string]compoundSnapArea{
-	"left-top-bottom-half":       compoundLeftTopBottomHalf,
-	"right-top-bottom-half":      compoundRightTopBottomHalf,
-	"thirds":                     compoundThirds,
-	"portrait-thirds-side":       compoundPortraitThirdsSide,
-	"halves":                     compoundHalves,
-	"top-sixths":                 compoundTopSixths,
-	"bottom-sixths":              compoundBottomSixths,
-	"fourths":                    compoundFourths,
-	"portrait-top-bottom-halves": compoundPortraitTopBottomHalves,
-	"top-eighths":                compoundTopEighths,
-	"bottom-eighths":             compoundBottomEighths,
+var snapCompoundNames = map[string]snaparea.CompoundArea{
+	"left-top-bottom-half":       snaparea.CompoundLeftTopBottomHalf,
+	"right-top-bottom-half":      snaparea.CompoundRightTopBottomHalf,
+	"thirds":                     snaparea.CompoundThirds,
+	"portrait-thirds-side":       snaparea.CompoundPortraitThirdsSide,
+	"halves":                     snaparea.CompoundHalves,
+	"top-sixths":                 snaparea.CompoundTopSixths,
+	"bottom-sixths":              snaparea.CompoundBottomSixths,
+	"fourths":                    snaparea.CompoundFourths,
+	"portrait-top-bottom-halves": snaparea.CompoundPortraitTopBottomHalves,
+	"top-eighths":                snaparea.CompoundTopEighths,
+	"bottom-eighths":             snaparea.CompoundBottomEighths,
 }
 
 // snapCompoundKeys is the inverse of snapCompoundNames.
-var snapCompoundKeys = func() map[compoundSnapArea]string {
-	m := make(map[compoundSnapArea]string, len(snapCompoundNames))
+var snapCompoundKeys = func() map[snaparea.CompoundArea]string {
+	m := make(map[snaparea.CompoundArea]string, len(snapCompoundNames))
 	for name, c := range snapCompoundNames {
 		m[c] = name
 	}
@@ -111,7 +112,7 @@ type snapAreaConfigDocument struct {
 // null is rejected, as is an unknown directional key. An empty object is a
 // configured map with no areas, which means nothing snaps. The result is not
 // yet validated; validateSnapAreaMap checks the actions and compounds.
-func decodeSnapAreaMap(name string, raw json.RawMessage) (map[directional]snapAreaConfig, error) {
+func decodeSnapAreaMap(name string, raw json.RawMessage) (map[snaparea.Directional]snaparea.Config, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, fmt.Errorf("%s must be an object", name)
 	}
@@ -122,7 +123,7 @@ func decodeSnapAreaMap(name string, raw json.RawMessage) (map[directional]snapAr
 	if entries == nil {
 		return nil, fmt.Errorf("%s must be an object", name)
 	}
-	out := make(map[directional]snapAreaConfig, len(entries))
+	out := make(map[snaparea.Directional]snaparea.Config, len(entries))
 	for _, key := range sortedRawKeys(entries) {
 		d, ok := snapDirectionalNames[key]
 		if !ok {
@@ -139,9 +140,9 @@ func decodeSnapAreaMap(name string, raw json.RawMessage) (map[directional]snapAr
 
 // decodeSnapAreaConfig decodes one snap area object with optional action and
 // compound string members. Unknown fields and explicit null members are rejected.
-func decodeSnapAreaConfig(what string, raw json.RawMessage) (snapAreaConfig, error) {
+func decodeSnapAreaConfig(what string, raw json.RawMessage) (snaparea.Config, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return snapAreaConfig{}, fmt.Errorf("%s must be an object", what)
+		return snaparea.Config{}, fmt.Errorf("%s must be an object", what)
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -150,36 +151,36 @@ func decodeSnapAreaConfig(what string, raw json.RawMessage) (snapAreaConfig, err
 		Compound json.RawMessage `json:"compound"`
 	}
 	if err := dec.Decode(&fields); err != nil {
-		return snapAreaConfig{}, fmt.Errorf("invalid %s: %w", what, err)
+		return snaparea.Config{}, fmt.Errorf("invalid %s: %w", what, err)
 	}
 	if err := ensureJSONEOF(dec); err != nil {
-		return snapAreaConfig{}, err
+		return snaparea.Config{}, err
 	}
-	var config snapAreaConfig
+	var config snaparea.Config
 	if len(fields.Action) > 0 {
 		if bytes.Equal(bytes.TrimSpace(fields.Action), []byte("null")) {
-			return snapAreaConfig{}, fmt.Errorf("%s.action must be a string", what)
+			return snaparea.Config{}, fmt.Errorf("%s.action must be a string", what)
 		}
-		if err := json.Unmarshal(fields.Action, &config.action); err != nil {
-			return snapAreaConfig{}, fmt.Errorf("invalid %s.action: %w", what, err)
+		if err := json.Unmarshal(fields.Action, &config.Action); err != nil {
+			return snaparea.Config{}, fmt.Errorf("invalid %s.action: %w", what, err)
 		}
-		if strings.TrimSpace(config.action) == "" {
-			return snapAreaConfig{}, fmt.Errorf("%s.action must not be empty; omit the action or use {} for no snap", what)
+		if strings.TrimSpace(config.Action) == "" {
+			return snaparea.Config{}, fmt.Errorf("%s.action must not be empty; omit the action or use {} for no snap", what)
 		}
 	}
 	if len(fields.Compound) > 0 {
 		if bytes.Equal(bytes.TrimSpace(fields.Compound), []byte("null")) {
-			return snapAreaConfig{}, fmt.Errorf("%s.compound must be a string", what)
+			return snaparea.Config{}, fmt.Errorf("%s.compound must be a string", what)
 		}
 		var name string
 		if err := json.Unmarshal(fields.Compound, &name); err != nil {
-			return snapAreaConfig{}, fmt.Errorf("invalid %s.compound: %w", what, err)
+			return snaparea.Config{}, fmt.Errorf("invalid %s.compound: %w", what, err)
 		}
 		c, ok := snapCompoundNames[name]
 		if !ok {
-			return snapAreaConfig{}, fmt.Errorf("%s.compound %q is not a compound snap area", what, name)
+			return snaparea.Config{}, fmt.Errorf("%s.compound %q is not a compound snap area", what, name)
 		}
-		config.compound = c
+		config.Compound = c
 	}
 	return config, nil
 }
@@ -193,7 +194,7 @@ func decodeSnapAreaConfig(what string, raw json.RawMessage) (snapAreaConfig, err
 // settings picker offers only those. Upstream does not check this when it reads
 // the map, so the check here is what keeps the resolver from computing an area
 // that the picker could never have produced.
-func validateSnapAreaMap(name string, m map[directional]snapAreaConfig, orientation displayOrientation) (map[directional]snapAreaConfig, error) {
+func validateSnapAreaMap(name string, m map[snaparea.Directional]snaparea.Config, orientation snaparea.Orientation) (map[snaparea.Directional]snaparea.Config, error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -202,32 +203,32 @@ func validateSnapAreaMap(name string, m map[directional]snapAreaConfig, orientat
 			return nil, fmt.Errorf("%s has directional %d, which is not a snap area", name, int(d))
 		}
 	}
-	out := make(map[directional]snapAreaConfig, len(m))
+	out := make(map[snaparea.Directional]snaparea.Config, len(m))
 	for _, d := range snapDirectionalOrder {
 		config, ok := m[d]
 		if !ok {
 			continue
 		}
 		where := name + "." + snapDirectionalKeys[d]
-		if config.action != "" && config.compound != 0 {
+		if config.Action != "" && config.Compound != 0 {
 			return nil, fmt.Errorf("%s: set either action or compound, not both", where)
 		}
-		var canonical snapAreaConfig
+		var canonical snaparea.Config
 		switch {
-		case config.action != "":
-			def, ok := LookupAction(textutil.ASCIILower(strings.TrimSpace(config.action)))
+		case config.Action != "":
+			def, ok := LookupAction(textutil.ASCIILower(strings.TrimSpace(config.Action)))
 			if !ok {
-				return nil, fmt.Errorf("%s: invalid action %q", where, config.action)
+				return nil, fmt.Errorf("%s: invalid action %q", where, config.Action)
 			}
 			if snapDragExcludedActions[def.Name] {
 				return nil, fmt.Errorf("%s: action %q cannot be used for drag snapping", where, def.Name)
 			}
-			canonical.action = def.Name
-		case config.compound != 0:
-			if err := checkSnapCompound(where, config.compound, d, orientation); err != nil {
+			canonical.Action = def.Name
+		case config.Compound != 0:
+			if err := checkSnapCompound(where, config.Compound, d, orientation); err != nil {
 				return nil, err
 			}
-			canonical.compound = config.compound
+			canonical.Compound = config.Compound
 		}
 		out[d] = canonical
 	}
@@ -235,23 +236,23 @@ func validateSnapAreaMap(name string, m map[directional]snapAreaConfig, orientat
 }
 
 // checkSnapCompound reports whether compound may be configured for d in the
-// orientation, as upstream's CompoundSnapArea.compatibleDirectionals and
+// orientation, as upstream's CompoundSnapArea.CompatibleDirectionals and
 // compatibleOrientation describe.
-func checkSnapCompound(where string, c compoundSnapArea, d directional, orientation displayOrientation) error {
+func checkSnapCompound(where string, c snaparea.CompoundArea, d snaparea.Directional, orientation snaparea.Orientation) error {
 	key, ok := snapCompoundKeys[c]
 	if !ok {
 		return fmt.Errorf("%s: unknown compound %d", where, int(c))
 	}
-	if !containsDirectional(c.compatibleDirectionals(), d) {
+	if !containsDirectional(c.CompatibleDirectionals(), d) {
 		return fmt.Errorf("%s: compound %q cannot be used for this snap area", where, key)
 	}
-	if !containsOrientation(c.compatibleOrientations(), orientation) {
+	if !containsOrientation(c.CompatibleOrientations(), orientation) {
 		return fmt.Errorf("%s: compound %q cannot be used for %s displays", where, key, orientationName(orientation))
 	}
 	return nil
 }
 
-func containsDirectional(list []directional, d directional) bool {
+func containsDirectional(list []snaparea.Directional, d snaparea.Directional) bool {
 	for _, x := range list {
 		if x == d {
 			return true
@@ -260,7 +261,7 @@ func containsDirectional(list []directional, d directional) bool {
 	return false
 }
 
-func containsOrientation(list []displayOrientation, o displayOrientation) bool {
+func containsOrientation(list []snaparea.Orientation, o snaparea.Orientation) bool {
 	for _, x := range list {
 		if x == o {
 			return true
@@ -269,8 +270,8 @@ func containsOrientation(list []displayOrientation, o displayOrientation) bool {
 	return false
 }
 
-func orientationName(o displayOrientation) string {
-	if o == orientationPortrait {
+func orientationName(o snaparea.Orientation) string {
+	if o == snaparea.OrientationPortrait {
 		return "portrait"
 	}
 	return "landscape"
@@ -279,15 +280,15 @@ func orientationName(o displayOrientation) string {
 // snapAreaMapJSON returns the versioned document form of a configured map. A nil
 // map is unconfigured and returns nil, so the caller omits the key. The map must
 // already be validated.
-func snapAreaMapJSON(m map[directional]snapAreaConfig) (json.RawMessage, error) {
+func snapAreaMapJSON(m map[snaparea.Directional]snaparea.Config) (json.RawMessage, error) {
 	if m == nil {
 		return nil, nil
 	}
 	doc := make(map[string]snapAreaConfigDocument, len(m))
 	for d, config := range m {
 		doc[snapDirectionalKeys[d]] = snapAreaConfigDocument{
-			Action:   config.action,
-			Compound: snapCompoundKeys[config.compound],
+			Action:   config.Action,
+			Compound: snapCompoundKeys[config.Compound],
 		}
 	}
 	data, err := json.Marshal(doc)

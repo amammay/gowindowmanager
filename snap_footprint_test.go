@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
@@ -95,7 +96,7 @@ func TestSnapFootprintAnimationSettingsReachShow(t *testing.T) {
 		x.FootprintAnimationDurationMultiplier = 1.5
 		x.FootprintBlur = true
 	})))
-	area := snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}
+	area := snaparea.Area{Screen: 0, Directional: snaparea.DirRight, Action: "right-half"}
 	current := Rect{100, 100, 300, 300}
 	c.ShowPreview(area, nil, current)
 	if fp.style.AnimationSeconds != 0.4 || fp.style.AnimationStart != (Rect{999, 400, 1, 1}) || !fp.style.UsesBlur || !fp.style.Fades {
@@ -134,7 +135,7 @@ func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintColor = nil })))
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	{
 		fill := fp.style.Fill[footprintLight]
 		require.Equalf(t, footprintRGBA{Alpha: 1}, fill, "fill %+v, want black at tint 1 when the color is unset", fill)
@@ -144,7 +145,7 @@ func TestSnapFootprintUnsetColorFillsBlack(t *testing.T) {
 func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	calls := len(fp.calls)
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintAlpha = footprintFloat(0.9) })))
 	if len(fp.calls) != calls {
@@ -153,7 +154,7 @@ func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 	if fp.style.Alpha != 0.3 {
 		require.FailNowf(t, "test failure", "the shown overlay changed to alpha %v before the next show", fp.style.Alpha)
 	}
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.style.Alpha != 0.9 {
 		require.FailNowf(t, "test failure", "next show alpha %v, want 0.9", fp.style.Alpha)
 	}
@@ -237,9 +238,9 @@ func TestSnapFootprintHideWithNothingShownMakesNoNativeCall(t *testing.T) {
 func TestSnapFootprintUnavailableTargetHides(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	require.True(t, fp.shown, "a computable target must show the footprint")
-	c.ShowPreview(snapArea{Screen: 4, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 4, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.shown || fp.calls[len(fp.calls)-1] != "hide" {
 		require.FailNowf(t, "test failure", "calls = %v, want a zone with no display to hide the footprint", fp.calls)
 	}
@@ -248,7 +249,7 @@ func TestSnapFootprintUnavailableTargetHides(t *testing.T) {
 func TestSnapFootprintStopClosesOverlay(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	c.Stop()
 	if fp.closes != 1 || fp.shown {
 		require.FailNowf(t, "test failure", "closes = %d shown %v, want the overlay closed once and not shown", fp.closes, fp.shown)
@@ -265,14 +266,14 @@ func TestSnapFootprintBlurAndAccessibilityReachShow(t *testing.T) {
 	c, s, _, _, fp := footprintEnvironment(t)
 	defer s.Close()
 	noErr(t, c.Sync(snapSettings(func(x *SettingsSnapshot) { x.FootprintBlur = true })))
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if !fp.style.UsesBlur || fp.style.Alpha != 1 || fp.style.Fill[footprintLight].Alpha != 0 {
 		require.FailNowf(t, "test failure", "blur style %+v, want the blurred window with a tint of the unset alpha 0", fp.style)
 	}
 
 	// Reduce transparency is read at each show, and turns the blur off.
 	fp.access = footprintAccessibility{ReduceTransparency: true}
-	c.ShowPreview(snapArea{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
+	c.ShowPreview(snaparea.Area{Screen: 0, Action: "left-half"}, nil, Rect{100, 100, 300, 300})
 	if fp.style.UsesBlur || fp.style.Alpha != 0.3 || fp.style.Fades {
 		require.FailNowf(t, "test failure", "reduce transparency style %+v, want the flat fill at the default alpha without fades", fp.style)
 	}
@@ -310,7 +311,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			r.settle(t)
 		}, false},
 		{"replacement snap", func(t *testing.T, r *animRig, c *snapDragController) {
-			area := snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}
+			area := snaparea.Area{Screen: 0, Directional: snaparea.DirRight, Action: "right-half"}
 			id := uint32(7)
 			c.machine.windowElement = &snapDragWindowAdapter{native: c.native, w: r.window(id), owned: true}
 			c.machine.windowId = &id
@@ -320,7 +321,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			r.settle(t)
 		}, false},
 		{"new preview", func(t *testing.T, r *animRig, c *snapDragController) {
-			c.ShowPreview(snapArea{Screen: 0, Directional: dirRight, Action: "right-half"}, nil, r.ax.frame)
+			c.ShowPreview(snaparea.Area{Screen: 0, Directional: snaparea.DirRight, Action: "right-half"}, nil, r.ax.frame)
 			r.settle(t)
 		}, true},
 	}
@@ -339,7 +340,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			noErr(t, c.Sync(settings))
 			defer c.Stop()
 			id := uint32(7)
-			area := snapArea{Screen: 0, Directional: dirLeft, Action: "left-half"}
+			area := snaparea.Area{Screen: 0, Directional: snaparea.DirLeft, Action: "left-half"}
 			c.machine.windowElement = &snapDragWindowAdapter{native: tap, w: r.window(id), owned: true}
 			c.machine.windowId = &id
 			c.machine.showPreview(area, initial)

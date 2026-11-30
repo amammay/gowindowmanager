@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"io/fs"
 	"math"
 	"os"
@@ -800,7 +801,7 @@ func TestSnapSettingsEncodeRoundTrip(t *testing.T) {
 	s.CornerSnapAreaSize = 40
 	s.ShortEdgeSnapAreaSize = 0
 	s.SnapBeforeReachingEdges = 9
-	s.IgnoredSnapAreas = int(snapOptTop | snapOptBottomLeftShort)
+	s.IgnoredSnapAreas = int(snaparea.OptTop | snaparea.OptBottomLeftShort)
 	s.SixthsSnapArea = true
 	s.SnapModifiers = 0x60000 // Shift and Control
 	s.UnsnapRestore = false

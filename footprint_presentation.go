@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/winanim"
 )
 
@@ -129,26 +130,26 @@ func footprintAnimationFrame(from, target Rect, elapsed float64) Rect {
 
 // footprintAnimationStart places the first logical point inside the target at
 // the edge or corner that triggered the preview. Rect uses a top-left origin.
-func footprintAnimationStart(target Rect, direction directional) Rect {
+func footprintAnimationStart(target Rect, direction snaparea.Directional) Rect {
 	x, y := target.X, target.Y
 	width, height := min(1, target.Width), min(1, target.Height)
 	switch direction {
-	case dirTopLeft:
-	case dirTop:
+	case snaparea.DirTopLeft:
+	case snaparea.DirTop:
 		x += target.Width / 2
-	case dirTopRight:
+	case snaparea.DirTopRight:
 		x += target.Width
-	case dirLeft:
+	case snaparea.DirLeft:
 		y += target.Height / 2
-	case dirRight:
+	case snaparea.DirRight:
 		x += target.Width
 		y += target.Height / 2
-	case dirBottomLeft:
+	case snaparea.DirBottomLeft:
 		y += target.Height
-	case dirBottom:
+	case snaparea.DirBottom:
 		x += target.Width / 2
 		y += target.Height
-	case dirBottomRight:
+	case snaparea.DirBottomRight:
 		x += target.Width
 		y += target.Height
 	default:

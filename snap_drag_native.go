@@ -1,6 +1,9 @@
 package main
 
-import "github.com/amammay/gowindowmanager/internal/snapdrag"
+import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
+)
 
 // This file and its siblings wire the drag-to-snap machine (snap_drag.go) to the
 // listener. A native tap queues mouse and key events, and Poll feeds them to the
@@ -64,9 +67,9 @@ type snapTapNative interface {
 	// Hit returns the window under the point, as upstream's window-under-cursor
 	// lookup finds it: eventWindowID is the window the mouse-down names, 0 when none,
 	// and opts are the system-wide settings. The handle is retained for the caller.
-	Hit(at snapPoint, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool)
+	Hit(at snaparea.Point, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool)
 	// CursorLocation is the mouse position in the flipped global space.
-	CursorLocation() (snapPoint, bool)
+	CursorLocation() (snaparea.Point, bool)
 	// ServerFrame is the WindowServer bounds of the window with the identifier.
 	ServerFrame(id uint32) (Rect, bool)
 	// WindowID is the CGWindowID of a window handle.

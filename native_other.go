@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"github.com/amammay/gowindowmanager/internal/stackbadge"
 	"time"
@@ -269,10 +270,10 @@ func (unavailableSnapTap) Start(snapMissionControl) error       { return errSnap
 func (unavailableSnapTap) Stop()                                {}
 func (unavailableSnapTap) SetMissionControl(snapMissionControl) {}
 func (unavailableSnapTap) Take() []snapdrag.Event               { return nil }
-func (unavailableSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
+func (unavailableSnapTap) Hit(snaparea.Point, uint32, cursorLookupOptions) (historyWindow, bool) {
 	return nil, false
 }
-func (unavailableSnapTap) CursorLocation() (snapPoint, bool)           { return snapPoint{}, false }
+func (unavailableSnapTap) CursorLocation() (snaparea.Point, bool)      { return snaparea.Point{}, false }
 func (unavailableSnapTap) ServerFrame(uint32) (Rect, bool)             { return Rect{}, false }
 func (unavailableSnapTap) WindowID(historyWindow) (uint32, bool)       { return 0, false }
 func (unavailableSnapTap) CurrentFrame(historyWindow) (Rect, bool)     { return Rect{}, false }

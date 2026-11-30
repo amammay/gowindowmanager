@@ -1,6 +1,9 @@
 package main
 
-import "github.com/amammay/gowindowmanager/internal/snapdrag"
+import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
+)
 
 // This file and its siblings port the drag-to-snap state machine of upstream
 // SnappingManager: handle(event:) and the helpers it calls, and the pure geometry
@@ -18,11 +21,11 @@ import "github.com/amammay/gowindowmanager/internal/snapdrag"
 // restore and size-restore math, the fullscreen gate, the zone-space conversion and
 // the policy checks) are in internal/snapdrag, which uses geometry.Rect. This
 // package converts at the boundary: its Rect is a local defined type over
-// geometry.Rect, and its snapPoint is one too.
+// geometry.Rect, and its snaparea.Point is one too.
 //
 // Coordinates are flipped (top-left origin, y down), as Rect and AX frames are.
 // The zone lookup is injected as resolve. The controller's resolve converts the
-// cursor to Cocoa coordinates and calls snapAreaContainingCursor with the options
+// cursor to Cocoa coordinates and calls snaparea.ResolveAt with the options
 // of snapAreaOptionsFor.
 //
 // The released size restore runs from RunDeferred, which the controller calls
@@ -43,7 +46,7 @@ type snapDragMachine struct {
 	native  snapDragNative
 	history snapDragHistory
 	sink    snapDragSink
-	resolve func(loc snapPoint, prior *snapArea) *snapArea
+	resolve func(loc snaparea.Point, prior *snaparea.Area) *snaparea.Area
 	// stageStrip reports whether a window is in a Stage Manager strip group, which
 	// cannot be snapped. Nil reports none.
 	stageStrip func(id uint32) bool
@@ -60,9 +63,9 @@ type snapDragMachine struct {
 	lastWindowIdAttempt     *float64
 	initialWindowRect       *Rect
 	initialWindowServerRect *Rect
-	initialCursorLocation   *snapPoint
+	initialCursorLocation   *snaparea.Point
 	initialEventWindowID    uint32 // 0 when the event named no window
-	currentSnapArea         *snapArea
+	currentSnapArea         *snaparea.Area
 	nativeSizeRestore       *snapDragNativeSizeRestore
 	// releasedRestore is the size restore that runs after mouse-up. It keeps
 	// its window handle until RunDeferred consumes it.
@@ -144,7 +147,7 @@ func (m *snapDragMachine) mouseDown(ev snapdrag.Event) {
 	}
 	m.beginNativeDrag()
 	// TODO: WindowAnimator.shared.finishForNewDrag().
-	m.initialCursorLocation = (*snapPoint)(ev.LocationPtr())
+	m.initialCursorLocation = (*snaparea.Point)(ev.LocationPtr())
 	// The event's original target is kept for every window-ID retry.
 	m.initialEventWindowID = ev.EventWindowID
 	if m.cfg.ObtainWindowOnClick {
@@ -196,7 +199,7 @@ func (m *snapDragMachine) snapFastDrag(ev snapdrag.Event) {
 	}
 	// Displayed bounds may still have the old size just after finish().
 	if !m.windowMoving && m.windowId != nil {
-		m.unsnapRestore(*m.windowId, Rect(geometry.CurrentFrame), (*snapPoint)(ev.LocationPtr()))
+		m.unsnapRestore(*m.windowId, Rect(geometry.CurrentFrame), (*snaparea.Point)(ev.LocationPtr()))
 	}
 	area := m.resolve(m.cursorFor(ev), m.currentSnapArea)
 	if area == nil {
@@ -228,7 +231,7 @@ func (m *snapDragMachine) mouseDragged(ev snapdrag.Event) {
 	if !m.windowMoving {
 		return
 	}
-	m.retryNativeSizeRestore((*snapPoint)(ev.LocationPtr()))
+	m.retryNativeSizeRestore((*snaparea.Point)(ev.LocationPtr()))
 	m.updateSnapArea(ev, currentRect)
 }
 
@@ -264,7 +267,7 @@ func (m *snapDragMachine) detectMovement(ev snapdrag.Event) (*Rect, bool) {
 	if geometry.IsMoving() {
 		m.windowMoving = true
 		if m.windowId != nil {
-			m.unsnapRestore(*m.windowId, current, (*snapPoint)(ev.LocationPtr()))
+			m.unsnapRestore(*m.windowId, current, (*snaparea.Point)(ev.LocationPtr()))
 		}
 	} else if geometry.IsResizing() && m.windowId != nil {
 		m.history.ForgetLastAction(*m.windowId)
