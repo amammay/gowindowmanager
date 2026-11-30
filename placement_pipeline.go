@@ -274,12 +274,29 @@ func (s *actionSession) planLayoutTarget(p *placementPlan) error {
 }
 
 // planRepeatTarget applies the first subsequent-execution mode that matches the
-// action, and reports whether one did.
+// action, and reports whether one did. The cases form one ordered chain, split
+// into phases that run in sequence; the first case to match wins, so the phase
+// order is significant.
 func (s *actionSession) planRepeatTarget(p *placementPlan) (bool, error) {
-	frame, ds, primary, action, d, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.context.definition, p.history.state
-	mode, repeated := s.subsequentExecutionMode, p.history.repeated
-	enabled := subsequentModeEnabled(mode)
-	bounds := func() Rect { return s.selectedVisibleFrame(frame, ds, primary) }
+	if handled, err := s.planRepeatHalfPhase(p); handled || err != nil {
+		return true, err
+	}
+	if handled, err := s.planRepeatMonitorPhase(p); handled || err != nil {
+		return true, err
+	}
+	if handled, err := s.planRepeatSubPositionPhase(p); handled || err != nil {
+		return true, err
+	}
+	if handled, err := s.planRepeatTrackedPhase(p); handled || err != nil {
+		return true, err
+	}
+	return s.planRepeatMovePhase(p)
+}
+
+// planRepeatHalfPhase handles a repeated half or corner half: switching sides,
+// resizing, and cycling quadrants.
+func (s *actionSession) planRepeatHalfPhase(p *placementPlan) (bool, error) {
+	mode, repeated, action := s.subsequentExecutionMode, p.history.repeated, p.context.action
 	switch {
 	case mode == SubsequentSwitchSides && repeated && oppositeHalf(action) != "":
 		return true, s.planSwitchSides(p)
@@ -289,14 +306,51 @@ func (s *actionSession) planRepeatTarget(p *placementPlan) (bool, error) {
 		s.planCornerResizeRepeat(p)
 	case mode == SubsequentResizeAndCycleQuadrants && isCornerHalf(action):
 		s.planQuadrantCycle(p)
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// planRepeatMonitorPhase handles repeats that move a half or a cycle between
+// displays.
+func (s *actionSession) planRepeatMonitorPhase(p *placementPlan) (bool, error) {
+	frame, ds, primary, action, d, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.context.definition, p.history.state
+	mode, repeated := s.subsequentExecutionMode, p.history.repeated
+	switch {
 	case s.traverseSingleScreen && mode == SubsequentAcrossMonitor && repeated && len(ds) == 1 && (action == "left-half" || action == "right-half"):
 		// As upstream ScreenDetection, a lone display is its own adjacent display.
 		p.target.action = oppositeHalf(action)
 		p.target.frame = placeOnSplit(frame, ds[0].Visible, mustAction(p.target.action), s.splitFor(ds[0].Visible))
 	case (mode == SubsequentAcrossMonitor || mode == SubsequentAcrossAndResize) && repeated && isHalf(action):
-		p.target.frame, p.target.action = planAcrossHalf(frame, ds, s.currentDisplay(frame, ds, primary), action, mode, s.screensOrderedByX, state, p.history.fractions, cycleEnv{split: s.splitFor, cooperative: s.cooperativeCornerResize})
+		p.target.frame, p.target.action = planAcrossHalf(acrossHalfRequest{
+			Window:       frame,
+			Displays:     ds,
+			CurrentIndex: s.currentDisplay(frame, ds, primary),
+			Action:       action,
+			Mode:         mode,
+			Ordering:     s.screensOrderedByX,
+			State:        state,
+			Fractions:    p.history.fractions,
+			Env:          cycleEnv{split: s.splitFor, cooperative: s.cooperativeCornerResize},
+		})
 	case mode == SubsequentCycleMonitor && repeated && (len(ds) > 1 || s.traverseSingleScreen) && cycleMonitorEligible(d):
 		s.planCycleMonitor(p)
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// planRepeatSubPositionPhase handles the tracked sub-position cycles: vertical
+// sixths, vertical bands and thirds, and the grid cells. Each one applies only
+// when its mode is enabled.
+func (s *actionSession) planRepeatSubPositionPhase(p *placementPlan) (bool, error) {
+	frame, ds, primary, action, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.history.state
+	repeated := p.history.repeated
+	enabled := subsequentModeEnabled(s.subsequentExecutionMode)
+	bounds := func() Rect { return s.selectedVisibleFrame(frame, ds, primary) }
+	switch {
 	case enabled && s.verticalSixthsCycleTwelfths && isVerticalSixthAction(action):
 		p.target.frame, p.target.positionAction = verticalSixthCyclePlacement(action, state.lastSubPosition, repeated, frame, bounds())
 		p.target.subPositionApplied = true
@@ -328,6 +382,20 @@ func (s *actionSession) planRepeatTarget(p *placementPlan) (bool, error) {
 	case enabled && isTrackedGridAction(gridSixteenthRepeatOrder, action):
 		p.target.frame, p.target.positionAction = gridSixteenthPlacement(action, state.lastSubPosition, repeated, frame, bounds())
 		p.target.subPositionApplied = true
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// planRepeatTrackedPhase handles the corner, center and third/fourth cycles, plus
+// first/last-edge thirds and fourths that cross displays.
+func (s *actionSession) planRepeatTrackedPhase(p *placementPlan) (bool, error) {
+	frame, ds, primary, action, d, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.context.definition, p.history.state
+	mode, repeated := s.subsequentExecutionMode, p.history.repeated
+	enabled := subsequentModeEnabled(mode)
+	bounds := func() Rect { return s.selectedVisibleFrame(frame, ds, primary) }
+	switch {
 	case s.thirdsAndFourthsAcrossDisplays && mode == SubsequentAcrossMonitor && len(ds) > 1 && isAcrossEdgeThirdFourthAction(action):
 		if repeated {
 			p.target.frame, p.target.action = planAcrossThirdFourth(frame, ds, s.currentDisplay(frame, ds, primary), action, s.screensOrderedByX)
@@ -351,8 +419,23 @@ func (s *actionSession) planRepeatTarget(p *placementPlan) (bool, error) {
 		} else if lastSub == "bottom-vertical-two-thirds" {
 			lastSub = "two-end"
 		}
-		p.target.frame, p.target.positionAction = thirdFourthPlacement(action, state.lastAction, lastSub, p.sameAsLastFrame(), frame, bounds())
-	case (mode == SubsequentAcrossMonitor || mode == SubsequentAcrossAndResize) && repeated && len(ds) > 1 && (action == "move-left" || action == "move-right"):
+		p.target.frame, p.target.positionAction = thirdFourthPlacement(action, thirdFourthHistory{
+			Action:      state.lastAction,
+			SubPosition: lastSub,
+			Valid:       p.sameAsLastFrame(),
+		}, frame, bounds())
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// planRepeatMovePhase handles repeated directional moves across displays, moves
+// that resize, and the repeated center half.
+func (s *actionSession) planRepeatMovePhase(p *placementPlan) (bool, error) {
+	mode, repeated, action, d := s.subsequentExecutionMode, p.history.repeated, p.context.action, p.context.definition
+	switch {
+	case (mode == SubsequentAcrossMonitor || mode == SubsequentAcrossAndResize) && repeated && len(p.context.displays) > 1 && (action == "move-left" || action == "move-right"):
 		s.planAcrossMoveRepeat(p)
 	case s.resizeOnDirectionalMove && d.kind == kindMove:
 		s.planResizingMove(p)

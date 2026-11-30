@@ -247,7 +247,7 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 		{"smaller free window ignores settings", Rect{300, 200, 400, 300}, "smaller", false, true, Rect{315, 215, 370, 270}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, 0, tc.curtain, tc.shrinkMax)
+			got := curtainResize(tc.window, bounds, tc.action, 30, 30, .25, .25, 0, tc.curtain, tc.shrinkMax)
 			require.Equalf(t, tc.want, got, "%s on %+v (curtain=%v, shrinkMax=%v) = %+v; want %+v", tc.action, tc.window, tc.curtain, tc.shrinkMax, got, tc.want)
 		})
 	}
@@ -255,7 +255,7 @@ func TestResizePlacementWithCurtain(t *testing.T) {
 		for _, w := range []Rect{{300, 200, 400, 300}, {0, 0, 400, 800}, {500, 100, 500, 400}} {
 			want := resizePlacement(w, bounds, action)
 			{
-				got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, false)
+				got := curtainResize(w, bounds, action, 30, 30, .25, .25, 0, true, false)
 				require.Equalf(t, want, got, "%s on %+v with curtain defaults = %+v; want %+v", action, w, got, want)
 			}
 		}
@@ -295,7 +295,7 @@ func TestResizePlacementWithCurtainGap(t *testing.T) {
 		{"gap 10 maximized within gap smaller shrinks both axes", Rect{5, 5, 990, 790}, "smaller", 10, Rect{20, 20, 960, 760}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resizePlacementWithCurtain(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.gap, true, false)
+			got := curtainResize(tc.window, bounds, tc.action, 30, 30, .25, .25, tc.gap, true, false)
 			require.Equalf(t, tc.want, got, "%s on %+v (gap=%v) = %+v; want %+v", tc.action, tc.window, tc.gap, got, tc.want)
 		})
 	}
@@ -314,16 +314,27 @@ func TestResizePlacementWithCurtainNegativeGapIsZero(t *testing.T) {
 	for _, action := range []string{"larger", "smaller", "larger-width", "smaller-width", "larger-height", "smaller-height"} {
 		for _, w := range windows {
 			for _, shrinkMax := range []bool{false, true} {
-				zero := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, 0, true, shrinkMax)
+				zero := curtainResize(w, bounds, action, 30, 30, .25, .25, 0, true, shrinkMax)
 				{
-					got := resizePlacementWithCurtain(w, bounds, action, 30, 30, .25, .25, -10, true, shrinkMax)
+					got := curtainResize(w, bounds, action, 30, 30, .25, .25, -10, true, shrinkMax)
 					require.Equalf(t, zero, got, "%s on %+v with gap -10 (shrinkMax=%v) = %+v; want gap 0 result %+v", action, w, shrinkMax, got, zero)
 				}
 			}
 		}
 	}
 	{
-		got := resizePlacementWithCurtain(Rect{5, 100, 990, 400}, bounds, "larger-width", 30, 30, .25, .25, -10, true, false)
+		got := curtainResize(Rect{5, 100, 990, 400}, bounds, "larger-width", 30, 30, .25, .25, -10, true, false)
 		require.Equalf(t, Rect{0, 100, 1000, 400}, got, "larger-width both edges with gap -10 = %+v; want {0 100 1000 400}", got)
 	}
+}
+
+// curtainResize calls resizePlacementWithCurtain with the positional arguments
+// the curtain tests were written against.
+func curtainResize(w, bounds Rect, action string, sizeStep, widthStep, minWidthFraction, minHeightFraction, gap float64, curtain, smallerShrinksMaximizedHeight bool) Rect {
+	return resizePlacementWithCurtain(resizeRequest{
+		Window: w, Bounds: bounds, Action: action,
+		SizeStep: sizeStep, WidthStep: widthStep,
+		MinWidthFraction: minWidthFraction, MinHeightFraction: minHeightFraction,
+		Gap: gap, Curtain: curtain, SmallerShrinksMaximizedHeight: smallerShrinksMaximizedHeight,
+	})
 }

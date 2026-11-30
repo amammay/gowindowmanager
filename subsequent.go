@@ -10,90 +10,155 @@ func subsequentModeEnabled(mode SubsequentExecutionMode) bool {
 	return mode != "" && mode != SubsequentNone
 }
 
+// thirdFourthHistory is the previous placement a third/fourth sub-position rule
+// reads: its action and sub-position, and whether it is still valid (the window
+// has not moved since).
+type thirdFourthHistory struct {
+	Action, SubPosition string
+	Valid               bool
+}
+
 // thirdFourthPlacement applies the supported third/fourth sub-position rules.
 // The returned layout action determines the sub-position recorded on success.
-func thirdFourthPlacement(action, lastAction, lastSub string, historyValid bool, window, bounds Rect) (Rect, string) {
-	next := action
-	switch action {
-	case "first-third":
-		if historyValid && lastAction == "first-third" {
-			switch lastSub {
-			case "third-start":
-				next = "center-third"
-			case "third-middle":
-				next = "last-third"
-			}
-		} else if historyValid && lastAction == "last-third" && lastSub == "third-start" {
-			next = "center-third"
-		}
-	case "last-third":
-		if historyValid && lastAction == "last-third" {
-			switch lastSub {
-			case "third-end":
-				next = "center-third"
-			case "third-middle":
-				next = "first-third"
-			}
-		} else if historyValid && lastAction == "first-third" && lastSub == "third-end" {
-			next = "center-third"
-		}
-	case "first-fourth":
-		if historyValid && lastAction == "first-fourth" {
-			switch lastSub {
-			case "fourth-start":
-				next = "second-fourth"
-			case "fourth-second":
-				next = "third-fourth"
-			case "fourth-third":
-				next = "last-fourth"
-			}
-		} else if historyValid && lastAction == "last-fourth" && lastSub == "fourth-start" {
-			next = "second-fourth"
-		}
-	case "last-fourth":
-		if historyValid && lastAction == "last-fourth" {
-			switch lastSub {
-			case "fourth-end":
-				next = "third-fourth"
-			case "fourth-third":
-				next = "second-fourth"
-			case "fourth-second":
-				next = "first-fourth"
-			}
-		} else if historyValid && lastAction == "first-fourth" && lastSub == "fourth-end" {
-			next = "third-fourth"
-		}
-	case "second-fourth":
-		if historyValid && lastAction == "second-fourth" && lastSub == "fourth-second" {
-			next = "last-three-fourths"
-		} else if historyValid && lastAction == "second-fourth" && lastSub == "three-end" {
-			next = "center-half"
-		}
-	case "third-fourth":
-		if historyValid && lastAction == "third-fourth" && lastSub == "fourth-third" {
-			next = "first-three-fourths"
-		} else if historyValid && lastAction == "third-fourth" && lastSub == "three-start" {
-			next = "center-half"
-		}
-	case "first-two-thirds":
-		if historyValid && lastSub == "two-start" {
-			next = "last-two-thirds"
-		}
-	case "last-two-thirds":
-		if historyValid && lastSub == "two-end" {
-			next = "first-two-thirds"
-		}
-	case "first-three-fourths":
-		if historyValid && lastSub == "three-start" {
-			next = "last-three-fourths"
-		}
-	case "last-three-fourths":
-		if historyValid && lastSub == "three-end" {
-			next = "first-three-fourths"
-		}
-	}
+func thirdFourthPlacement(action string, h thirdFourthHistory, window, bounds Rect) (Rect, string) {
+	next := nextThirdFourthAction(action, h)
 	d, _ := LookupAction(next)
 	return placeOn(window, bounds, d), next
+}
+
+// nextThirdFourthAction picks the layout action after action, given the history.
+// Unmatched cases return action itself. Each family below cycles through its
+// cells in the order the sub-position rules define.
+func nextThirdFourthAction(action string, h thirdFourthHistory) string {
+	switch action {
+	case "first-third":
+		return nextFirstThird(h)
+	case "last-third":
+		return nextLastThird(h)
+	case "first-fourth":
+		return nextFirstFourth(h)
+	case "last-fourth":
+		return nextLastFourth(h)
+	case "second-fourth":
+		return nextSecondFourth(h)
+	case "third-fourth":
+		return nextThirdFourth(h)
+	case "first-two-thirds":
+		if h.Valid && h.SubPosition == "two-start" {
+			return "last-two-thirds"
+		}
+	case "last-two-thirds":
+		if h.Valid && h.SubPosition == "two-end" {
+			return "first-two-thirds"
+		}
+	case "first-three-fourths":
+		if h.Valid && h.SubPosition == "three-start" {
+			return "last-three-fourths"
+		}
+	case "last-three-fourths":
+		if h.Valid && h.SubPosition == "three-end" {
+			return "first-three-fourths"
+		}
+	}
+	return action
+}
+
+// nextFirstThird steps first-third to center-third, then last-third, and steps
+// back to center-third from last-third's start.
+func nextFirstThird(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "first-third" {
+		switch h.SubPosition {
+		case "third-start":
+			return "center-third"
+		case "third-middle":
+			return "last-third"
+		}
+	} else if h.Valid && h.Action == "last-third" && h.SubPosition == "third-start" {
+		return "center-third"
+	}
+	return "first-third"
+}
+
+// nextLastThird steps last-third to center-third, then first-third, and steps
+// back to center-third from first-third's end.
+func nextLastThird(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "last-third" {
+		switch h.SubPosition {
+		case "third-end":
+			return "center-third"
+		case "third-middle":
+			return "first-third"
+		}
+	} else if h.Valid && h.Action == "first-third" && h.SubPosition == "third-end" {
+		return "center-third"
+	}
+	return "last-third"
+}
+
+// nextFirstFourth walks first-fourth through the fourths from the start edge:
+// second-fourth, third-fourth, then last-fourth. A last-fourth start jumps to
+// second-fourth.
+func nextFirstFourth(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "first-fourth" {
+		switch h.SubPosition {
+		case "fourth-start":
+			return "second-fourth"
+		case "fourth-second":
+			return "third-fourth"
+		case "fourth-third":
+			return "last-fourth"
+		}
+	} else if h.Valid && h.Action == "last-fourth" && h.SubPosition == "fourth-start" {
+		return "second-fourth"
+	}
+	return "first-fourth"
+}
+
+// nextLastFourth walks last-fourth through the fourths from the end edge:
+// third-fourth, second-fourth, then first-fourth. A first-fourth end jumps to
+// third-fourth.
+func nextLastFourth(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "last-fourth" {
+		switch h.SubPosition {
+		case "fourth-end":
+			return "third-fourth"
+		case "fourth-third":
+			return "second-fourth"
+		case "fourth-second":
+			return "first-fourth"
+		}
+	} else if h.Valid && h.Action == "first-fourth" && h.SubPosition == "fourth-end" {
+		return "third-fourth"
+	}
+	return "last-fourth"
+}
+
+// nextSecondFourth moves second-fourth on to last-three-fourths, or to
+// center-half once the three-fourths band has ended.
+func nextSecondFourth(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "second-fourth" {
+		switch h.SubPosition {
+		case "fourth-second":
+			return "last-three-fourths"
+		case "three-end":
+			return "center-half"
+		}
+	}
+	return "second-fourth"
+}
+
+// nextThirdFourth moves third-fourth on to first-three-fourths, or to center-half
+// once the three-fourths band has started.
+func nextThirdFourth(h thirdFourthHistory) string {
+	if h.Valid && h.Action == "third-fourth" {
+		switch h.SubPosition {
+		case "fourth-third":
+			return "first-three-fourths"
+		case "three-start":
+			return "center-half"
+		}
+	}
+	return "third-fourth"
 }
 
 func isTrackedThirdFourthAction(action string) bool {
