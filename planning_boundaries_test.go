@@ -9,33 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A half or top half carried between a landscape and a portrait display keeps
-// its size and is centered along the edge it was against, as upstream
-// DisplayTransfer does; a window too long for the destination still spans it.
-func TestTransferRectOrientationChange(t *testing.T) {
-	landscape := Rect{0, 0, 2000, 1000}
-	portrait := Rect{2000, 0, 1000, 2000}
-	for _, tc := range []struct {
-		name                string
-		window, source, dst Rect
-		want                Rect
-	}{
-		{"top half to landscape is centered", Rect{2000, 0, 1000, 1000}, portrait, landscape, Rect{500, 0, 1000, 1000}},
-		{"top half too wide spans", Rect{0, 0, 2000, 500}, landscape, portrait, Rect{2000, 0, 1000, 500}},
-		{"left half to portrait", Rect{0, 0, 1000, 1000}, landscape, portrait, Rect{2000, 500, 1000, 1000}},
-		{"left half to landscape", Rect{2000, 0, 500, 2000}, portrait, landscape, Rect{0, 0, 500, 1000}},
-		{"maximized still spans", landscape, landscape, portrait, portrait},
-		{"square destination keeps spanning", Rect{0, 0, 1000, 1000}, landscape, Rect{0, 0, 900, 900}, Rect{0, 0, 900, 900}},
-		{"empty source", Rect{1, 2, 3, 4}, Rect{}, landscape, Rect{1, 2, 3, 4}},
-		{"empty destination", Rect{1, 2, 3, 4}, landscape, Rect{}, Rect{1, 2, 3, 4}},
-	} {
-		{
-			got := transferRect(tc.window, tc.source, tc.dst, 4)
-			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
-		}
-	}
-}
-
 func TestDisplayLookupBoundaries(t *testing.T) {
 	left := Display{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}
 	right := Display{Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 0, 1000, 800}}

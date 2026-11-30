@@ -55,6 +55,10 @@ Run `go test ./internal/geometry` to test their arithmetic and coordinate contra
 without native window code. The application's local `Rect` type forwards primitive
 operations to that package while preserving existing placement call sites.
 
+Display selection, stable ordering, and edge-preserving transfers live in
+[`internal/displaylayout`](internal/displaylayout). Run `go test ./internal/displaylayout`
+to check layout rules independently of settings, action dispatch, and native windows.
+
 ## Static analysis
 
 `scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build and staticcheck, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI does not run it.

@@ -1,28 +1,17 @@
 package main
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestBestDisplayOverlapAndPrimaryTie(t *testing.T) {
-	ds := []Display{{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 0, 100, 100}}, {Frame: Rect{100, 0, 100, 100}, Visible: Rect{100, 0, 100, 100}}}
-	// As upstream screenContaining, an exact overlap tie goes to the first ordered display.
-	{
-		got := BestDisplay(Rect{90, 0, 20, 100}, ds, 1)
-		require.Equalf(t, 0, got, "tie chose %d, want first ordered 0", got)
-	}
-	{
-		got := BestDisplay(Rect{500, 0, 20, 100}, ds, 1)
-		require.Equalf(t, 1, got, "no overlap chose %d, want primary 1", got)
-	}
-	{
-		got := BestDisplay(Rect{10, 0, 120, 100}, ds, 1)
-		require.Equalf(t, 0, got, "largest overlap chose %d, want 0", got)
-	}
+func TestOrderedDisplaysUsesVerticalBandDefault(t *testing.T) {
+	left := Display{Frame: Rect{X: 0, Y: 100, Width: 100, Height: 100}}
+	wide := Display{Frame: Rect{X: 40, Y: 100, Width: 400, Height: 100}}
+	above := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
+	require.Equal(t, []Display{above, left, wide}, OrderedDisplays([]Display{left, wide, above}))
 }
 
 func TestDisplayOrderingTransfersAndSpecificDisplay(t *testing.T) {
@@ -51,38 +40,6 @@ func TestDisplayOrderingTransfersAndSpecificDisplay(t *testing.T) {
 	portrait := Rect{X: 2440, Y: 0, Width: 900, Height: 1440}
 	got = transferRect(Rect{X: 0, Y: 0, Width: 720, Height: 900}, Rect{X: 0, Y: 0, Width: 1440, Height: 900}, portrait, 4)
 	require.Falsef(t, got.Y != 270 || got.Height != 900, "orientation transfer: %#v", got)
-}
-
-func TestDisplayOrderingValuesAndStableTies(t *testing.T) {
-	// The same three screens deliberately produce a different first destination
-	// for each Rectangle ordering mode.
-	a := Display{Frame: Rect{X: 0, Y: 100, Width: 100, Height: 100}, Visible: Rect{X: 0, Y: 100, Width: 100, Height: 100}}
-	b := Display{Frame: Rect{X: 40, Y: 100, Width: 400, Height: 100}, Visible: Rect{X: 40, Y: 100, Width: 400, Height: 100}}
-	c := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}, Visible: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
-	displays := []Display{a, b, c}
-	for _, tc := range []struct {
-		ordering int
-		want     []Display
-	}{{screenOrderingMidX, []Display{a, c, b}}, {screenOrderingMinX, []Display{a, b, c}}, {screenOrderingYThenMinX, []Display{c, a, b}}} {
-		got := OrderedDisplaysByX(displays, tc.ordering)
-		for i := range tc.want {
-			if got[i].Frame != tc.want[i].Frame {
-				assert.Failf(t, "test failure", "ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
-			}
-		}
-	}
-	{
-		got, want := OrderedDisplays(displays), OrderedDisplaysByX(displays, screenOrderingYThenMinX)
-		require.Equalf(t, want, got, "default ordering = %+v, want yThenMinX %+v", got, want)
-	}
-
-	for _, tc := range []struct {
-		ordering int
-		tied     []Display
-	}{{screenOrderingMidX, []Display{{Frame: Rect{X: 25, Width: 50, Height: 100}}, {Frame: Rect{Width: 100, Height: 100}}}}, {screenOrderingMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}, {screenOrderingYThenMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}} {
-		got := OrderedDisplaysByX(tc.tied, tc.ordering)
-		assert.Falsef(t, got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame, "ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
-	}
 }
 
 func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
@@ -127,51 +84,5 @@ func TestDisplayOrderingPicksFirstOrderedContainingDisplay(t *testing.T) {
 			want := (Rect{0, 10, 50, 90})
 			assert.Equalf(t, want, got, "ordering %d selected %+v; want %+v", order, got, want)
 		}
-	}
-}
-
-func TestOrderedDisplayIndexDistinguishesMatchingFrames(t *testing.T) {
-	displays := []Display{
-		{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 0, 100, 100}},
-		{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 10, 100, 90}},
-	}
-	ordered := OrderedDisplaysByX(displays, screenOrderingMinX)
-	{
-		got := orderedDisplayIndex(displays, ordered, 1)
-		require.Equalf(t, 1, got, "index of second display = %d; want 1", got)
-	}
-}
-
-// TestOrderedDisplaysYThenMinXBands ports upstream 2.0.5 ScreenOrderingTests
-// (edb511e), flipped to top-left coordinates.
-func TestOrderedDisplaysYThenMinXBands(t *testing.T) {
-	d := func(x, y float64) Display { r := Rect{x, y, 1000, 1000}; return Display{Frame: r, Visible: r} }
-	frames := func(ds []Display) []Rect {
-		var out []Rect
-		for _, d := range ds {
-			out = append(out, d.Frame)
-		}
-		return out
-	}
-	// A staircase: a overlaps b vertically and b overlaps c, but a and c are
-	// disjoint. Upstream's a (bottom) is c's mirror here: a is at the top.
-	a, b, c := d(0, 1000), d(1000, 500), d(2000, 0)
-	want := frames([]Display{a, b, c})
-	for _, in := range [][]Display{{a, b, c}, {c, b, a}, {b, a, c}, {c, a, b}, {a, c, b}, {b, c, a}} {
-		if got := frames(OrderedDisplaysByX(in, screenOrderingYThenMinX)); !reflect.DeepEqual(got, want) {
-			require.FailNowf(t, "test failure", "staircase %v ordered %v; want %v", frames(in), got, want)
-		}
-	}
-	// A 2x2 grid still reads top to bottom, left to right.
-	tl, tr, bl, br := d(0, 0), d(1000, 0), d(0, 1000), d(1000, 1000)
-	{
-		got, want := frames(OrderedDisplaysByX([]Display{br, tl, bl, tr}, screenOrderingYThenMinX)), frames([]Display{tl, tr, bl, br})
-		require.Equalf(t, want, got, "grid ordered %v; want %v", got, want)
-	}
-	// A column reads top to bottom.
-	top, bottom := d(0, -1000), d(200, 0)
-	{
-		got, want := frames(OrderedDisplaysByX([]Display{bottom, top}, screenOrderingYThenMinX)), frames([]Display{top, bottom})
-		require.Equalf(t, want, got, "column ordered %v; want %v", got, want)
 	}
 }
