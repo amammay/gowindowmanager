@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"math"
 	"os"
 	"testing"
@@ -100,8 +101,8 @@ func (w *animTestWindow) windowID() (uint32, bool)    { return w.id, w.id != 0 }
 func (w *animTestWindow) animationRaw() winAnimWindowRaw {
 	return &animFakeRaw{st: w.ax}
 }
-func (w *animTestWindow) traits() coopWindowTraits {
-	return coopWindowTraits{resizable: !w.fixedSize}
+func (w *animTestWindow) traits() coop.WindowTraits {
+	return coop.WindowTraits{Resizable: !w.fixedSize}
 }
 func (w *animTestWindow) WindowTraits() windowTraits {
 	return windowTraits{resizable: !w.fixedSize}

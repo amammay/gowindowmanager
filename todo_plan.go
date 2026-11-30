@@ -71,7 +71,7 @@ func todoWindowTarget(visibleIgnoringTodo Rect, sidebarWidth float64, side todoS
 	}
 	rect.Width = sidebarWidth
 	if gapSize > 0 {
-		shared := gapEdges{left: side == todoSideRight, right: side == todoSideLeft}
+		shared := gapEdges{Left: side == todoSideRight, Right: side == todoSideLeft}
 		rect = applyWindowGaps(rect, gapAxes{horizontal: true, vertical: true}, shared, gapSize, false)
 	}
 	return rect

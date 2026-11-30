@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"os"
 	"strings"
 	"time"
@@ -458,7 +459,7 @@ func (c *newWindowController) apply(w historyWindow) {
 		return
 	}
 	c.log("applying %s to a new window of %s", c.action, newWindowLabel(w))
-	if err := c.session.performWindow(w, c.action, nil, "", coopSourceNewWindow); err != nil {
+	if err := c.session.performWindow(w, c.action, nil, "", coop.SourceNewWindow); err != nil {
 		c.log("new window action failed: %v", err)
 	}
 }

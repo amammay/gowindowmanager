@@ -89,18 +89,18 @@ func TestHalfPlacementsReportOnlyTheEdgesTheyShareWithNeighbours(t *testing.T) {
 	portrait := Rect{20, 40, 600, 803}
 	for i, action := range verticalSixthRepeatOrder {
 		first, last := i == 0, i == len(verticalSixthRepeatOrder)-1
-		column := gapEdges{left: !first, right: !last}
+		column := gapEdges{Left: !first, Right: !last}
 		top, bottom := column, column
-		top.bottom, bottom.top = true, true
+		top.Bottom, bottom.Top = true, true
 		for j, r := range sixthFrames(t, landscape, true, SubsequentResize, repeatAction(action, 3)...) {
 			{
 				got, want := sharedGapEdges(r, landscape), []gapEdges{column, top, bottom}[j]
 				assert.Equalf(t, want, got, "%s column step %d shared edges = %+v; want %+v", action, j+1, got, want)
 			}
 		}
-		row := gapEdges{top: !first, bottom: !last}
+		row := gapEdges{Top: !first, Bottom: !last}
 		left, right := row, row
-		left.right, right.left = true, true
+		left.Right, right.Left = true, true
 		for j, r := range sixthFrames(t, portrait, true, SubsequentResize, repeatAction(action, 3)...) {
 			{
 				got, want := sharedGapEdges(r, portrait), []gapEdges{row, left, right}[j]

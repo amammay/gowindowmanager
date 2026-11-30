@@ -1,5 +1,9 @@
 package main
 
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
+
 // Green button override (upstream issue #10, GreenButtonManager.swift). When
 // greenButtonOverride is on, a click on a window's full-screen button is consumed
 // by the native tap, so the application never enters native full screen. The
@@ -26,7 +30,7 @@ type greenButtonNative interface {
 // applies. disabledApps is enforced by performWindow.
 func (s *actionSession) performGreenButtonAction(w historyWindow) error {
 	resolved := s.resolveTitleBarAction(w, "maximize", true)
-	return s.performWindow(w, resolved, nil, "", coopSourceTitleBar)
+	return s.performWindow(w, resolved, nil, "", coop.SourceTitleBar)
 }
 
 // greenButtonController runs the green button source for one listener session.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"math"
 	"testing"
 
@@ -13,7 +14,7 @@ type coopFakeWindow struct {
 	id           uint32
 	frame        Rect
 	resizable    bool
-	minimum      *coopSize
+	minimum      *coop.Size
 	systemDialog bool
 	// writes are the frames requested of the window, in order.
 	writes []Rect
@@ -59,8 +60,8 @@ func (h *coopFakeHandle) writeFrame(frame Rect) error {
 	return nil
 }
 func (h *coopFakeHandle) windowID() (uint32, bool) { return h.window.id, true }
-func (h *coopFakeHandle) traits() coopWindowTraits {
-	return coopWindowTraits{resizable: h.window.resizable, minimumSize: h.window.minimum, systemDialog: h.window.systemDialog}
+func (h *coopFakeHandle) traits() coop.WindowTraits {
+	return coop.WindowTraits{Resizable: h.window.resizable, MinimumSize: h.window.minimum, SystemDialog: h.window.systemDialog}
 }
 
 // coopFakeSource enumerates every window of the fake desktop, with a fresh handle
@@ -181,7 +182,7 @@ func TestCooperativeKeyboardRepeatKeepsGapsBetweenWindows(t *testing.T) {
 // so the neighbour keeps its minimum, and the neighbour is not squeezed past it.
 func TestCooperativeNeighbourMinimumClampsFocusedWindow(t *testing.T) {
 	left, right := sideBySide(true, true)
-	right.minimum = &coopSize{Width: 1000, Height: 0}
+	right.minimum = &coop.Size{Width: 1000, Height: 0}
 	d := newCoopFakeDesktop(t, oneDisplay(), SubsequentResize, 0, left, right)
 	defer d.close()
 
@@ -282,8 +283,8 @@ func TestCooperativeDragSnapResizesNeighbour(t *testing.T) {
 	d := newCoopFakeDesktop(t, oneDisplay(), SubsequentResize, 0, left, right)
 	defer d.close()
 
-	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap))
-	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coopSourceDragToSnap))
+	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coop.SourceDragToSnap))
+	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coop.SourceDragToSnap))
 
 	if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
 		require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v after a drag snap", right.frame, want)

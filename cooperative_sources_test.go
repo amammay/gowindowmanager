@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -32,7 +33,7 @@ func coopEntries() []coopEntry {
 			noErr(t, d.session.performShortcutOnWindow(&coopFakeHandle{window: w}, Shortcut{Key: "left", Modifiers: []string{"ctrl", "option"}, Action: action}))
 		}},
 		{"drag to snap", true, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
-			noErr(t, d.session.performWindow(&coopFakeHandle{window: w}, action, nil, "", coopSourceDragToSnap))
+			noErr(t, d.session.performWindow(&coopFakeHandle{window: w}, action, nil, "", coop.SourceDragToSnap))
 		}},
 		{"menu item", false, func(t *testing.T, d *coopFakeDesktop, w *coopFakeWindow, action string) {
 			d.focused = w

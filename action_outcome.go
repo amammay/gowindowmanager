@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"os"
 	"strconv"
 	"strings"
@@ -119,7 +120,7 @@ func (o *placementOutcome) finish() {
 // (multi-window, stack cycle, Todo), and reports one outcome for it when the
 // session reports placements. A failure is marked reported, so the listener
 // does not print it twice.
-func (s *actionSession) recordNonWindowAction(action string, source coopSource, w any, fn func() error) error {
+func (s *actionSession) recordNonWindowAction(action string, source coop.Source, w any, fn func() error) error {
 	if s.reportPlacement == nil {
 		return fn()
 	}

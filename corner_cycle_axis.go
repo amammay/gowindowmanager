@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
 
 // Values of the cornerCycleExpansionAxis setting. They match Rectangle's
 // CornerCycleExpansionMode enum (WindowCalculation/CycleSize.swift). The
@@ -8,27 +12,10 @@ import "math"
 // expansion runs along; display orientation is a mode only, resolved to an axis
 // by cornerCycleAxisFor.
 const (
-	cornerCycleExpansionHorizontal         = 0
-	cornerCycleExpansionVertical           = 1
-	cornerCycleExpansionDisplayOrientation = 2
+	cornerCycleExpansionHorizontal         = coop.ExpansionHorizontal
+	cornerCycleExpansionVertical           = coop.ExpansionVertical
+	cornerCycleExpansionDisplayOrientation = coop.ExpansionDisplayOrientation
 )
-
-// cornerCycleAxisFor ports CornerCycleExpansionMode.axis(for:): the display
-// orientation mode expands horizontally on a landscape screen frame (wider than
-// tall) and vertically otherwise; the other modes are their own axis.
-func cornerCycleAxisFor(mode int, screen Rect) int {
-	switch mode {
-	case cornerCycleExpansionVertical:
-		return cornerCycleExpansionVertical
-	case cornerCycleExpansionDisplayOrientation:
-		if screen.Width > screen.Height {
-			return cornerCycleExpansionHorizontal
-		}
-		return cornerCycleExpansionVertical
-	default:
-		return cornerCycleExpansionHorizontal
-	}
-}
 
 // cornerCycleAxisPlacementSplit ports upstream
 // CornerCycleExpansionCalculation.calculateFractionalRect with the configured

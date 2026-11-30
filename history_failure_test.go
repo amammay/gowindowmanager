@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestFFInvalidActionGroupClosesNewHandleWithoutTracking(t *testing.T) {
 	s := ffSession(b, false, SubsequentNone)
 	h, err := b.open()
 	require.NoError(t, err)
-	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coopSourceKeyboardShortcut)
+	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coop.SourceKeyboardShortcut)
 	require.Error(t, err)
 	require.Empty(t, s.states)
 	ffAssertCloses(t, b, []int{1})
@@ -48,7 +49,7 @@ func TestFFInvalidActionGroupClosesEquivalentIncomingHandle(t *testing.T) {
 	before := ffSnapshot(s)
 	h, err := b.open()
 	require.NoError(t, err)
-	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coopSourceKeyboardShortcut)
+	err = s.performWindow(h, "left-half", []string{"not-an-action"}, "cmd+x", coop.SourceKeyboardShortcut)
 	require.Error(t, err)
 	ffAssertStates(t, s, before)
 	ffAssertCloses(t, b, []int{0, 1})

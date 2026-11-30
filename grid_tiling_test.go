@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"math"
 	"reflect"
 	"testing"
@@ -238,21 +239,21 @@ func TestGridPerformRepeatToleratesPointOffFrames(t *testing.T) {
 
 func TestGridConstraintsFor(t *testing.T) {
 	frame := Rect{X: 0, Y: 0, Width: 33.6, Height: 45.4}
-	minimum := func(width, height float64) *coopSize { return &coopSize{Width: width, Height: height} }
+	minimum := func(width, height float64) *coop.Size { return &coop.Size{Width: width, Height: height} }
 	tests := []struct {
 		name   string
-		traits coopWindowTraits
+		traits coop.WindowTraits
 		want   gridWindowConstraints
 	}{
-		{"resizable without minimum", coopWindowTraits{resizable: true}, gridWindowConstraints{
+		{"resizable without minimum", coop.WindowTraits{Resizable: true}, gridWindowConstraints{
 			width: resizableGridConstraint(0, 100), height: resizableGridConstraint(0, 90)}},
-		{"resizable fractional minimum rounds up", coopWindowTraits{resizable: true, minimumSize: minimum(20.2, 0.5)}, gridWindowConstraints{
+		{"resizable fractional minimum rounds up", coop.WindowTraits{Resizable: true, MinimumSize: minimum(20.2, 0.5)}, gridWindowConstraints{
 			width: resizableGridConstraint(21, 100), height: resizableGridConstraint(1, 90)}},
-		{"resizable negative minimum is zero", coopWindowTraits{resizable: true, minimumSize: minimum(-4, -0.5)}, gridWindowConstraints{
+		{"resizable negative minimum is zero", coop.WindowTraits{Resizable: true, MinimumSize: minimum(-4, -0.5)}, gridWindowConstraints{
 			width: resizableGridConstraint(0, 100), height: resizableGridConstraint(0, 90)}},
-		{"non-resizable is fixed at rounded frame size and ignores minimum", coopWindowTraits{resizable: false, minimumSize: minimum(50, 60)}, gridWindowConstraints{
+		{"non-resizable is fixed at rounded frame size and ignores minimum", coop.WindowTraits{Resizable: false, MinimumSize: minimum(50, 60)}, gridWindowConstraints{
 			width: fixedGridConstraint(34), height: fixedGridConstraint(45)}},
-		{"minimum above bounds gives an inverted range", coopWindowTraits{resizable: true, minimumSize: minimum(150.5, 120)}, gridWindowConstraints{
+		{"minimum above bounds gives an inverted range", coop.WindowTraits{Resizable: true, MinimumSize: minimum(150.5, 120)}, gridWindowConstraints{
 			width: resizableGridConstraint(151, 100), height: resizableGridConstraint(120, 90)}},
 	}
 	for _, tc := range tests {
@@ -267,7 +268,7 @@ func TestGridConstraintsFor(t *testing.T) {
 
 func TestGridPerformWithMinimumAboveBoundsDoesNotPanic(t *testing.T) {
 	constraints := []gridWindowConstraints{
-		gridConstraintsFor(coopWindowTraits{resizable: true, minimumSize: &coopSize{Width: 150, Height: 120}}, Rect{Width: 10, Height: 10}, gridTestBounds),
+		gridConstraintsFor(coop.WindowTraits{Resizable: true, MinimumSize: &coop.Size{Width: 150, Height: 120}}, Rect{Width: 10, Height: 10}, gridTestBounds),
 		resizableAll(100, 90),
 	}
 	observed := []Rect{{}, {}}

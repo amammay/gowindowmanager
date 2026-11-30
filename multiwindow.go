@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"sort"
 )
 
@@ -333,7 +334,7 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 // the unconstrained range. Application clamps are still learned from achieved
 // frames by apply.
 func gridConstraintsOf(window historyWindow, bounds gridBounds) gridWindowConstraints {
-	traits := coopWindowTraits{resizable: true}
+	traits := coop.WindowTraits{Resizable: true}
 	if r, ok := window.(resizableWindow); ok {
 		traits = r.traits()
 	}

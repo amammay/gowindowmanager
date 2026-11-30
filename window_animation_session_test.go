@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 	"time"
 
@@ -169,7 +170,7 @@ func TestAnimatedSizeWarningSuppressesObsoleteCompletions(t *testing.T) {
 
 		other := newAnimRig(Rect{100, 100, 250, 200}, true).window(8)
 		other.fixedSize = true
-		noErr(t, s.performWindow(other, "center", nil, "", coopSourceKeyboardShortcut))
+		noErr(t, s.performWindow(other, "center", nil, "", coop.SourceKeyboardShortcut))
 		require.True(t, r.animator.busy(), "the earlier animation must still be running")
 		r.settle(t)
 		if len(warning.shows) != 0 {
@@ -422,7 +423,7 @@ func TestReleasedSnapFallsBackToImmediatePlacement(t *testing.T) {
 			if tc.serverUnread {
 				action, target = "left-half", Rect{0, 0, 500, 800}
 			}
-			noErr(t, s.performWindow(r.window(7), action, nil, "", coopSourceDragToSnap))
+			noErr(t, s.performWindow(r.window(7), action, nil, "", coop.SourceDragToSnap))
 			require.True(t, r.animator.busy(), "released snap did not wait for the window frame")
 			if tc.cancel {
 				r.animator.MouseDown(r.clock.now)

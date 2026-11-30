@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"github.com/amammay/gowindowmanager/internal/coop"
+	"math"
+)
 
 // immediateSizeFirst ports upstream ImmediateFrameOrder.sizeFirst from Rectangle's
 // WindowMover/StandardWindowMover.swift to top-left origin coordinates. It reports
@@ -59,5 +62,5 @@ func (s *actionSession) immediateWriteSizeFirst(action string, frame, target Rec
 	targetDisplay := BestDisplay(target, ds, primary)
 	currentDisplay := s.currentDisplay(frame, ds, primary)
 	return immediateSizeFirst(frame, target, ds[targetDisplay].Visible, currentDisplay != targetDisplay,
-		preferSizeFirstFor(action, cornerCycleAxisFor(s.cornerCycleExpansionAxis, ds[targetDisplay].Visible)))
+		preferSizeFirstFor(action, coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(ds[targetDisplay].Visible))))
 }

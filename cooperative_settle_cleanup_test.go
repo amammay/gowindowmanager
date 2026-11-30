@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,7 +53,7 @@ func TestCooperativeFocusedRefusalSettlesNeighbour(t *testing.T) {
 func TestCooperativeCleanUpAfterDeparture(t *testing.T) {
 	screen := Rect{0, 0, 2560, 1600}
 	type setup struct {
-		source    coopSource
+		source    coop.Source
 		action    string
 		last      *coopLastAction
 		focusedID uint32
@@ -61,7 +62,7 @@ func TestCooperativeCleanUpAfterDeparture(t *testing.T) {
 	}
 	base := func() setup {
 		return setup{
-			source:    coopSourceKeyboardShortcut,
+			source:    coop.SourceKeyboardShortcut,
 			action:    "right-half",
 			last:      &coopLastAction{action: "left-half", count: 1},
 			focusedID: 1,
@@ -75,9 +76,9 @@ func TestCooperativeCleanUpAfterDeparture(t *testing.T) {
 		clean  bool
 	}{
 		{"keyboard move to the adjacent side", func(*setup) {}, true},
-		{"drag snap", func(s *setup) { s.source = coopSourceDragToSnap }, true},
-		{"menu source", func(s *setup) { s.source = coopSourceMenuItem }, false},
-		{"url source", func(s *setup) { s.source = coopSourceURL }, false},
+		{"drag snap", func(s *setup) { s.source = coop.SourceDragToSnap }, true},
+		{"menu source", func(s *setup) { s.source = coop.SourceMenuItem }, false},
+		{"url source", func(s *setup) { s.source = coop.SourceURL }, false},
 		{"no previous action", func(s *setup) { s.last = nil }, false},
 		{"same action repeated", func(s *setup) { s.action = "left-half" }, false},
 		{"previous action does not cooperate", func(s *setup) { s.last.action = "maximize" }, false},
@@ -95,15 +96,15 @@ func TestCooperativeCleanUpAfterDeparture(t *testing.T) {
 			under := &coopFakeWindow{id: 2, frame: Rect{0, 0, s.oldWidth, 1600}, resizable: true}
 			rt := &coopRuntime{
 				source: &coopFakeSource{windows: []*coopFakeWindow{focused, under}},
-				cfg: coopGeometryConfig{
-					Split:             coopGeomEven,
+				cfg: coop.GeometryConfig{
+					Split:             coop.Split{Horizontal: 0.5, Vertical: 0.5},
 					CycleFractions:    cycleSizeFractions(defaultCycleSizeBits),
 					CornerAxis:        cornerCycleExpansionHorizontal,
 					SubsequentResizes: true,
 				},
 				// y-up and top-left agree for a full-height frame on one display.
 				primaryTop: screen.Height,
-				minimum:    coopSize{Width: 1, Height: 1},
+				minimum:    coop.Size{Width: 1, Height: 1},
 			}
 			move := &coopMove{
 				rt:         rt,

@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"github.com/amammay/gowindowmanager/internal/coop"
+)
 
 // placementWrite is the adjusted target's application policy. initial is the
 // ungapped target; requested is the gapped target before cooperative/fixed-size
@@ -151,7 +154,7 @@ func (s *actionSession) recordPlacementResult(p *placementPlan, write placementW
 	}
 	s.applyCooperativeRecords(write.cooperative)
 	if !p.target.stayedPut {
-		keyboard := p.context.source == coopSourceKeyboardShortcut
+		keyboard := p.context.source == coop.SourceKeyboardShortcut
 		s.warpCursorAfterFor(p.history.state, p.context.frame, p.target.frame, p.context.displays, p.context.primary, keyboard)
 	}
 	return retained
