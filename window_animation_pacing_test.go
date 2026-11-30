@@ -19,7 +19,7 @@ func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 		{"120 Hz stays at 120", 120, nil, 120},
 		{"240 Hz halves to 120", 240, nil, 120},
 		{"144 Hz halves to 72", 144, nil, 72},
-		{"a preferred 30 halves 60 to 30", 60, winAnimPtr(30), 30},
+		{"a preferred 30 halves 60 to 30", 60, new(float64(30)), 30},
 		{"zero means 60", 0, nil, 60},
 	}
 	for _, c := range cases {
@@ -36,7 +36,7 @@ func TestWinAnimPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 
 func TestWinAnimPacingSampleTime(t *testing.T) {
 	interval := 1.0 / 60
-	inf := winAnimPtr(math.Inf(1))
+	inf := new(math.Inf(1))
 	cases := []struct {
 		name     string
 		deadline *float64
@@ -44,9 +44,9 @@ func TestWinAnimPacingSampleTime(t *testing.T) {
 	}{
 		{"no deadline", nil, 1},
 		{"infinite deadline", inf, 1},
-		{"deadline in the past", winAnimPtr(0.5), 1},
-		{"deadline within one interval", winAnimPtr(1.005), 1.005},
-		{"deadline beyond one interval", winAnimPtr(1.5), 1 + interval},
+		{"deadline in the past", new(0.5), 1},
+		{"deadline within one interval", new(1.005), 1.005},
+		{"deadline beyond one interval", new(1.5), 1 + interval},
 	}
 	for _, c := range cases {
 		{
@@ -73,7 +73,7 @@ func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 		require.FailNowf(t, "test failure", "rate fell below 30: %v", p.rate())
 	}
 
-	q := newWinAnimPacing(60, winAnimPtr(30))
+	q := newWinAnimPacing(60, new(float64(30)))
 	for i := 1; i <= 12; i++ {
 		q.observe(0.001)
 		want := 30.0
@@ -89,7 +89,7 @@ func TestWinAnimPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 func TestWinAnimFrameBudgetInitialCostsAndDeadline(t *testing.T) {
 	b := newWinAnimFrameBudget()
 	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, true), "no deadline must allow every read")
-	b.deadline = winAnimPtr(0.01)
+	b.deadline = new(0.01)
 	assert.Truef(t, b.allowsSizeRead(0, 1.0/60, 0, false), "a cheap read before the deadline must be allowed")
 }
 
@@ -98,9 +98,9 @@ func TestWinAnimFrameBudgetSlowReadBlocksNearTheDeadline(t *testing.T) {
 	b := newWinAnimFrameBudget()
 	b.observeSizeRead(0.02, 0, fi)
 	require.Equalf(t, float64(0.02), b.sizeReadCost, "sizeReadCost = %v, want 0.02", b.sizeReadCost)
-	b.deadline = winAnimPtr(0.01)
+	b.deadline = new(0.01)
 	assert.Falsef(t, b.allowsSizeRead(0, fi, 0, false), "a 20 ms read cannot fit in 10 ms")
-	b.deadline = winAnimPtr(0.025)
+	b.deadline = new(0.025)
 	assert.Truef(t, b.allowsSizeRead(0, fi, 0, false), "a 20 ms read fits in 25 ms without motion reserve")
 	// The motion reserve is positionWriteCost + min(resizeCost, fi/2) = 0.001 + fi/2 when resize costs 20 ms.
 	assert.Falsef(t, b.allowsSizeRead(0, fi, 0.02, true), "the motion reserve of about 9.3 ms should block the read")

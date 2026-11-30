@@ -174,9 +174,6 @@ func winAnimConstrainFrame(frame, screen Rect, gap float64) Rect {
 	return result
 }
 
-// winAnimPtr returns a pointer to a copy of v, for optional CGFloat fields.
-func winAnimPtr(v float64) *float64 { return &v }
-
 // winAnimOptionalEqual compares two optional CGFloat values as Swift's == does.
 func winAnimOptionalEqual(a, b *float64) bool {
 	if a == nil || b == nil {
@@ -356,16 +353,16 @@ func (f *winAnimSizeFeedback) observe(requested winAnimSize, actual Rect, server
 	}
 	f.fixedWidth = nil
 	if math.Abs(first.requested.Width-requested.Width) > 2 && allWidth {
-		f.fixedWidth = winAnimPtr(actual.Width)
+		f.fixedWidth = new(actual.Width)
 	}
 	f.fixedHeight = nil
 	if math.Abs(first.requested.Height-requested.Height) > 2 && allHeight {
-		f.fixedHeight = winAnimPtr(actual.Height)
+		f.fixedHeight = new(actual.Height)
 	}
 	f.aspectRatio = nil
 	if f.fixedWidth == nil && f.fixedHeight == nil &&
 		math.Abs(first.actual.Width-actual.Width) > 2 && math.Abs(first.actual.Height-actual.Height) > 2 && allRatio {
-		f.aspectRatio = winAnimPtr(ratio)
+		f.aspectRatio = new(ratio)
 	}
 }
 

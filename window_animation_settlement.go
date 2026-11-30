@@ -95,15 +95,12 @@ func newWinAnimSettlement(startedAt float64, opts winAnimSettlementOptions) *win
 		s.sizeRetries = 1
 	}
 	if opts.VerifiedFrame != nil {
-		s.completionCandidate = winAnimRectPtr(*opts.VerifiedFrame)
-		s.previous = winAnimRectPtr(*opts.VerifiedFrame)
-		s.stableSince = winAnimPtr(startedAt)
+		s.completionCandidate = new(*opts.VerifiedFrame)
+		s.previous = new(*opts.VerifiedFrame)
+		s.stableSince = new(startedAt)
 	}
 	return s
 }
-
-// winAnimRectPtr returns a pointer to a copy of r.
-func winAnimRectPtr(r Rect) *Rect { return &r }
 
 // winAnimSizeOf returns the size of r, as CGRect.size.
 func winAnimSizeOf(r Rect) winAnimSize { return winAnimSize{Width: r.Width, Height: r.Height} }
@@ -165,13 +162,13 @@ func (s *winAnimSettlement) observe(ax Rect, server *Rect, destination Rect,
 		if ev.destination == destination && now >= ev.sampledAt && now-ev.sampledAt <= 1.0/30 &&
 			winAnimNear(ax, ev.frame, 1) && sameDirection {
 			s.reusedHandoff = true
-			s.previous = winAnimRectPtr(ax)
+			s.previous = new(ax)
 			// Earlier intermediate sizes cannot prove that the final
 			// resize has finished responding. Keep its full grace period.
 			if sizeDiffers {
-				s.stableSince = winAnimPtr(winAnimMax(s.startedAt, ev.stableSince))
+				s.stableSince = new(winAnimMax(s.startedAt, ev.stableSince))
 			} else {
-				s.stableSince = winAnimPtr(ev.stableSince)
+				s.stableSince = new(ev.stableSince)
 			}
 			if !sizeDiffers {
 				continuingVelocity = winAnimPoint{X: 0, Y: 0}
@@ -213,7 +210,7 @@ func (s *winAnimSettlement) observe(ax Rect, server *Rect, destination Rect,
 		}
 		s.resetObservation(now)
 		if t >= 1 && !sizeDiffers {
-			s.completionCandidate = winAnimRectPtr(next)
+			s.completionCandidate = new(next)
 		}
 		return s.requestAlignment(next, ax)
 	}
@@ -239,13 +236,13 @@ func (s *winAnimSettlement) observe(ax Rect, server *Rect, destination Rect,
 	}
 	if sizeDiffers {
 		if !(s.previous != nil && winAnimNear(*s.previous, ax, 1)) {
-			s.previous = winAnimRectPtr(ax)
-			s.stableSince = winAnimPtr(now)
+			s.previous = new(ax)
+			s.stableSince = new(now)
 			return winAnimDecision(winAnimSettlementWaiting)
 		}
 	} else if s.stableSince == nil {
-		s.previous = winAnimRectPtr(ax)
-		s.stableSince = winAnimPtr(now)
+		s.previous = new(ax)
+		s.stableSince = new(now)
 	}
 	// Allow a short in-flight resize response to arrive before issuing
 	// another size write or aligning to a temporarily stale width.
@@ -311,7 +308,7 @@ func (s *winAnimSettlement) observe(ax Rect, server *Rect, destination Rect,
 		// may round back to the same pixel and create an idle tail.
 		s.resetObservation(now)
 		if !sizeDiffers {
-			s.completionCandidate = winAnimRectPtr(aligned)
+			s.completionCandidate = new(aligned)
 		}
 		return s.requestAlignment(aligned, ax)
 	}
@@ -345,7 +342,7 @@ func (s *winAnimSettlement) observe(ax Rect, server *Rect, destination Rect,
 		m.expected = next
 		if m.elapsed >= m.duration {
 			s.alignment = nil
-			s.completionCandidate = winAnimRectPtr(next)
+			s.completionCandidate = new(next)
 		}
 		return s.requestAlignment(next, ax)
 	}
@@ -442,9 +439,9 @@ func (s *winAnimReleasedSnapStability) observe(ax Rect, server *Rect, now float6
 				return winAnimReleasedSnapReady
 			}
 		} else {
-			s.stableSince = winAnimPtr(now)
+			s.stableSince = new(now)
 		}
-		s.previous = winAnimRectPtr(*server)
+		s.previous = new(*server)
 	} else {
 		s.previous = nil
 		s.stableSince = nil
@@ -491,7 +488,7 @@ func (h *winAnimHandoff) shouldSample(now, end float64) bool {
 		return false
 	}
 	h.attempts++
-	h.lastAttempt = winAnimPtr(now)
+	h.lastAttempt = new(now)
 	return true
 }
 
