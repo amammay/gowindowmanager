@@ -130,8 +130,22 @@ func rectangleExportFields(s SettingsSnapshot) map[string]any {
 	return fields
 }
 
+// Rectangle's codes for an optional bool default, read back by
+// convertRectangleOptionalBool.
+const (
+	rectangleOptionalUnset = 0
+	rectangleOptionalTrue  = 1
+	rectangleOptionalFalse = 2
+)
+
+// rectangleTitleBarOff is the doubleClickTitleBar code for no action. Each
+// action is coded as its index plus one, so the codes of actions start at 1.
+const rectangleTitleBarOff = 0
+
 // encodeRectangleDefault wraps one value in the single-member object that
-// convertRectangleDefault reads for the same kind.
+// convertRectangleDefault reads for the same kind. A kind's field has a fixed Go
+// type; a field of another type is an error, as is a value Rectangle cannot
+// represent. A nil result means the value is unset and is left out.
 func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any, error) {
 	switch kind {
 	case rectBool:
@@ -139,21 +153,8 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 			return map[string]any{"bool": v}, nil
 		}
 	case rectOptionalBool:
-		if v, ok := field.(bool); ok {
-			if v {
-				return map[string]any{"int": 1}, nil
-			}
-			return map[string]any{"int": 2}, nil
-		}
-		if v, ok := field.(*bool); ok {
-			// Nil is notSet, which Rectangle exports as 0 and reads back as unset.
-			switch {
-			case v == nil:
-				return map[string]any{"int": 0}, nil
-			case *v:
-				return map[string]any{"int": 1}, nil
-			}
-			return map[string]any{"int": 2}, nil
+		if code, ok := rectangleOptionalBoolCode(field); ok {
+			return map[string]any{"int": code}, nil
 		}
 	case rectFloat:
 		if v, ok := field.(float64); ok {
@@ -169,70 +170,115 @@ func encodeRectangleDefault(kind rectangleValueKind, field any) (map[string]any,
 		}
 	case rectSubsequentMode:
 		if v, ok := field.(SubsequentExecutionMode); ok {
-			n, found := rectangleSubsequentNumbers[v]
-			if !found {
-				return nil, fmt.Errorf("unknown subsequentExecutionMode %q", v)
-			}
-			return map[string]any{"int": n}, nil
+			return encodeRectangleSubsequentMode(v)
 		}
 	case rectBundleIDList:
 		if v, ok := field.([]string); ok {
-			encoded, err := compactRectangleArray(v)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"string": encoded}, nil
+			return rectangleStringDefault(compactRectangleArray(v))
 		}
 	case rectDisabledApps:
 		if v, ok := field.([]string); ok {
-			encoded, err := compactRectangleStrings(v)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"string": encoded}, nil
+			return rectangleStringDefault(compactRectangleStrings(v))
 		}
 	case rectNewWindowAction, rectString:
 		if v, ok := field.(string); ok {
-			if v == "" {
-				return map[string]any{}, nil // Rectangle's unset string encodes as {}.
-			}
-			return map[string]any{"string": v}, nil
+			return rectangleStringOrUnset(v), nil
 		}
 	case rectSnapAreas:
 		if v, ok := field.(map[directional]snapAreaConfig); ok {
-			if v == nil {
-				return map[string]any{}, nil // Unconfigured: Rectangle encodes the unset string as {}.
-			}
-			encoded, err := rectangleSnapAreaJSON(v)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"string": encoded}, nil
+			return encodeRectangleSnapAreas(v)
 		}
 	case rectFootprintColor:
 		if v, ok := field.(*footprintColor); ok {
-			if v == nil {
-				return map[string]any{}, nil // Unset: Rectangle encodes the unset string as {}.
-			}
-			encoded, err := rectangleFootprintColorJSON(*v)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"string": encoded}, nil
+			return encodeRectangleFootprintColor(v)
 		}
 	case rectTitleBarAction:
 		if v, ok := field.(string); ok {
-			if v == "" {
-				return map[string]any{"int": 0}, nil
-			}
-			raw, found := titleBarRawForAction(v)
-			if !found {
-				return nil, fmt.Errorf("doubleClickTitleBar %q has no Rectangle action", v)
-			}
-			return map[string]any{"int": raw + 1}, nil
+			return encodeRectangleTitleBarAction(v)
 		}
 	}
 	return nil, fmt.Errorf("no export conversion for kind %d and value %T", kind, field)
+}
+
+// rectangleOptionalBoolCode returns Rectangle's code for an optional bool. A
+// plain bool is true or false. A nil pointer is notSet, which Rectangle exports
+// as 0 and reads back as unset. The second result is false for any other type.
+func rectangleOptionalBoolCode(field any) (int, bool) {
+	switch v := field.(type) {
+	case bool:
+		if v {
+			return rectangleOptionalTrue, true
+		}
+		return rectangleOptionalFalse, true
+	case *bool:
+		switch {
+		case v == nil:
+			return rectangleOptionalUnset, true
+		case *v:
+			return rectangleOptionalTrue, true
+		}
+		return rectangleOptionalFalse, true
+	}
+	return 0, false
+}
+
+// encodeRectangleSubsequentMode returns the number Rectangle uses for a
+// subsequent execution mode. It is the inverse of rectangleSubsequentModes.
+func encodeRectangleSubsequentMode(mode SubsequentExecutionMode) (map[string]any, error) {
+	n, found := rectangleSubsequentNumbers[mode]
+	if !found {
+		return nil, fmt.Errorf("unknown subsequentExecutionMode %q", mode)
+	}
+	return map[string]any{"int": n}, nil
+}
+
+// rectangleStringDefault wraps the JSON text of a string-valued default, or
+// returns the error from encoding it.
+func rectangleStringDefault(encoded string, err error) (map[string]any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"string": encoded}, nil
+}
+
+// rectangleStringOrUnset wraps a string default. An empty string is unset, which
+// Rectangle encodes as an empty object.
+func rectangleStringOrUnset(v string) map[string]any {
+	if v == "" {
+		return map[string]any{}
+	}
+	return map[string]any{"string": v}
+}
+
+// encodeRectangleSnapAreas encodes the snap area map as upstream's JSON text. An
+// unconfigured map is unset, which Rectangle encodes as an empty object.
+func encodeRectangleSnapAreas(v map[directional]snapAreaConfig) (map[string]any, error) {
+	if v == nil {
+		return map[string]any{}, nil
+	}
+	return rectangleStringDefault(rectangleSnapAreaJSON(v))
+}
+
+// encodeRectangleFootprintColor encodes the footprint color as upstream's
+// CodableColor JSON text. An unset color is an empty object.
+func encodeRectangleFootprintColor(v *footprintColor) (map[string]any, error) {
+	if v == nil {
+		return map[string]any{}, nil
+	}
+	return rectangleStringDefault(rectangleFootprintColorJSON(*v))
+}
+
+// encodeRectangleTitleBarAction returns the doubleClickTitleBar code of an
+// action name, or the off code for the empty name.
+func encodeRectangleTitleBarAction(action string) (map[string]any, error) {
+	if action == "" {
+		return map[string]any{"int": rectangleTitleBarOff}, nil
+	}
+	raw, found := titleBarRawForAction(action)
+	if !found {
+		return nil, fmt.Errorf("doubleClickTitleBar %q has no Rectangle action", action)
+	}
+	return map[string]any{"int": raw + 1}, nil
 }
 
 // rectangleFootprintColorJSON encodes a footprint color as upstream's

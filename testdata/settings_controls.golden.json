@@ -1,0 +1,6661 @@
+[
+  {
+    "case": "default-editable",
+    "shortcuts": [
+      {
+        "id": "shortcut:left-half",
+        "kind": "shortcut",
+        "title": "Left",
+        "enabled": true,
+        "text": "⌃⌥←",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-half",
+        "kind": "shortcut",
+        "title": "Right",
+        "enabled": true,
+        "text": "⌃⌥→",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-half",
+        "kind": "shortcut",
+        "title": "Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-half",
+        "kind": "shortcut",
+        "title": "Top",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-half",
+        "kind": "shortcut",
+        "title": "Bottom",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.1",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left",
+        "kind": "shortcut",
+        "title": "Top Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right",
+        "kind": "shortcut",
+        "title": "Top Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left",
+        "kind": "shortcut",
+        "title": "Bottom Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right",
+        "kind": "shortcut",
+        "title": "Bottom Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.2",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:maximize",
+        "kind": "shortcut",
+        "title": "Maximize",
+        "enabled": true,
+        "text": "⌃⌥↩",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:almost-maximize",
+        "kind": "shortcut",
+        "title": "Almost Maximize",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:maximize-height",
+        "kind": "shortcut",
+        "title": "Maximize Height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:larger",
+        "kind": "shortcut",
+        "title": "Make Larger",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller",
+        "kind": "shortcut",
+        "title": "Make Smaller",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center",
+        "kind": "shortcut",
+        "title": "Move to Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:restore",
+        "kind": "shortcut",
+        "title": "Restore",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.3",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:next-display",
+        "kind": "shortcut",
+        "title": "Next Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:previous-display",
+        "kind": "shortcut",
+        "title": "Previous Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.more",
+        "kind": "section",
+        "title": "⋯",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-third",
+        "kind": "shortcut",
+        "title": "First Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-third",
+        "kind": "shortcut",
+        "title": "Center Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-third",
+        "kind": "shortcut",
+        "title": "Last Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-two-thirds",
+        "kind": "shortcut",
+        "title": "First Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-two-thirds",
+        "kind": "shortcut",
+        "title": "Center Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-two-thirds",
+        "kind": "shortcut",
+        "title": "Last Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.4",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-fourth",
+        "kind": "shortcut",
+        "title": "First Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-fourth",
+        "kind": "shortcut",
+        "title": "Second Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-fourth",
+        "kind": "shortcut",
+        "title": "Third Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-fourth",
+        "kind": "shortcut",
+        "title": "Last Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-three-fourths",
+        "kind": "shortcut",
+        "title": "First Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-three-fourths",
+        "kind": "shortcut",
+        "title": "Center Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-three-fourths",
+        "kind": "shortcut",
+        "title": "Last Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.5",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-sixth",
+        "kind": "shortcut",
+        "title": "Top Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-sixth",
+        "kind": "shortcut",
+        "title": "Top Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixth",
+        "kind": "shortcut",
+        "title": "Top Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.6",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:move-left",
+        "kind": "shortcut",
+        "title": "Move Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-right",
+        "kind": "shortcut",
+        "title": "Move Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-up",
+        "kind": "shortcut",
+        "title": "Move Up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-down",
+        "kind": "shortcut",
+        "title": "Move Down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.extra",
+        "kind": "section",
+        "title": "Extra",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:tile-rows",
+        "kind": "shortcut",
+        "title": "Tile in Rows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-columns",
+        "kind": "shortcut",
+        "title": "Tile in Columns",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "tileRowsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per row",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "tileColumnsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per column",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "shortcuts.separator.7",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-width",
+        "kind": "shortcut",
+        "title": "Larger Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-width",
+        "kind": "shortcut",
+        "title": "Smaller Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "widthStepSize",
+        "kind": "number",
+        "title": "Width Step (px)",
+        "enabled": true,
+        "min": 1,
+        "max": 10000,
+        "number": 30
+      },
+      {
+        "id": "shortcuts.separator.8",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-vertical-third",
+        "kind": "shortcut",
+        "title": "Top Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-vertical-third",
+        "kind": "shortcut",
+        "title": "Middle Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-third",
+        "kind": "shortcut",
+        "title": "Bottom Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Top Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Bottom Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.9",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-vertical-sixth",
+        "kind": "shortcut",
+        "title": "First Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Second Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Third Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Last Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.10",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.11",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-ninth",
+        "kind": "shortcut",
+        "title": "Ninths (3x3)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-twelfth",
+        "kind": "shortcut",
+        "title": "Twelfths (3x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Sixteenths (4x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.other",
+        "kind": "section",
+        "title": "Other Actions",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-height",
+        "kind": "shortcut",
+        "title": "larger-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-height",
+        "kind": "shortcut",
+        "title": "smaller-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-prominently",
+        "kind": "shortcut",
+        "title": "center-prominently",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:specified",
+        "kind": "shortcut",
+        "title": "specified",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:reverse-all",
+        "kind": "shortcut",
+        "title": "reverse-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-third",
+        "kind": "shortcut",
+        "title": "top-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-third",
+        "kind": "shortcut",
+        "title": "top-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-third",
+        "kind": "shortcut",
+        "title": "bottom-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-third",
+        "kind": "shortcut",
+        "title": "bottom-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-vertical-eighth",
+        "kind": "shortcut",
+        "title": "First Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Second Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Third Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:sixth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Sixth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:seventh-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Seventh Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Last Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-ninth",
+        "kind": "shortcut",
+        "title": "Top Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-ninth",
+        "kind": "shortcut",
+        "title": "Top Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-ninth",
+        "kind": "shortcut",
+        "title": "Middle Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-ninth",
+        "kind": "shortcut",
+        "title": "Middle Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-ninth",
+        "kind": "shortcut",
+        "title": "Middle Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-up",
+        "kind": "shortcut",
+        "title": "double-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-down",
+        "kind": "shortcut",
+        "title": "double-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-left",
+        "kind": "shortcut",
+        "title": "double-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-right",
+        "kind": "shortcut",
+        "title": "double-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-up",
+        "kind": "shortcut",
+        "title": "halve-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-down",
+        "kind": "shortcut",
+        "title": "halve-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-left",
+        "kind": "shortcut",
+        "title": "halve-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-right",
+        "kind": "shortcut",
+        "title": "halve-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-all",
+        "kind": "shortcut",
+        "title": "tile-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-all",
+        "kind": "shortcut",
+        "title": "cascade-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:left-todo",
+        "kind": "shortcut",
+        "title": "left-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-todo",
+        "kind": "shortcut",
+        "title": "right-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-active-app",
+        "kind": "shortcut",
+        "title": "cascade-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-active-app",
+        "kind": "shortcut",
+        "title": "tile-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-one",
+        "kind": "shortcut",
+        "title": "display-one",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-two",
+        "kind": "shortcut",
+        "title": "display-two",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-three",
+        "kind": "shortcut",
+        "title": "display-three",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-four",
+        "kind": "shortcut",
+        "title": "display-four",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-five",
+        "kind": "shortcut",
+        "title": "display-five",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-six",
+        "kind": "shortcut",
+        "title": "display-six",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-seven",
+        "kind": "shortcut",
+        "title": "display-seven",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-eight",
+        "kind": "shortcut",
+        "title": "display-eight",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-nine",
+        "kind": "shortcut",
+        "title": "display-nine",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.restore",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "restoreDefaultShortcuts",
+        "kind": "button",
+        "title": "Restore Default Shortcuts",
+        "enabled": true,
+        "confirm": {
+          "message": "Default Shortcuts",
+          "info": "Every shortcut is replaced by the defaults of the selected set.",
+          "ok": "Restore",
+          "cancel": "Cancel"
+        }
+      }
+    ],
+    "behavior": [
+      {
+        "id": "subsequentExecutionMode",
+        "kind": "popup",
+        "title": "Repeated commands",
+        "enabled": true,
+        "options": [
+          {
+            "value": "none",
+            "title": "do nothing"
+          },
+          {
+            "value": "cycle-monitor",
+            "title": "cycle through displays"
+          },
+          {
+            "value": "resize",
+            "title": "cycle sizes on side actions"
+          },
+          {
+            "value": "across-monitor",
+            "title": "move to adjacent display on side actions"
+          },
+          {
+            "value": "across-and-resize",
+            "title": "move to adjacent display on side actions and cycle size at final edge"
+          },
+          {
+            "value": "resize-and-cycle-quadrants",
+            "title": "cycle positions on quadrants, cycle sizes on side"
+          },
+          {
+            "value": "switch-sides",
+            "title": "Switch to the opposite side on half actions"
+          }
+        ],
+        "selected": "none"
+      },
+      {
+        "id": "selectedCycleSizes",
+        "kind": "choices",
+        "title": "Cycle sizes",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "½"
+          },
+          {
+            "value": "1",
+            "title": "⅔"
+          },
+          {
+            "value": "16",
+            "title": "¾"
+          },
+          {
+            "value": "8",
+            "title": "¼"
+          },
+          {
+            "value": "4",
+            "title": "⅓"
+          }
+        ],
+        "values": [
+          "2",
+          "1",
+          "4"
+        ],
+        "hidden": true
+      },
+      {
+        "id": "cornerCycleExpansionAxis",
+        "kind": "popup",
+        "title": "Cyclic corner shortcuts expand",
+        "enabled": true,
+        "options": [
+          {
+            "value": "0",
+            "title": "horizontally"
+          },
+          {
+            "value": "1",
+            "title": "vertically"
+          },
+          {
+            "value": "2",
+            "title": "based on display orientation"
+          }
+        ],
+        "selected": "0",
+        "hidden": true
+      },
+      {
+        "id": "cooperativeCornerResize",
+        "kind": "toggle",
+        "title": "Resize adjacent windows when cycling side or corner shortcuts",
+        "enabled": true,
+        "hidden": true
+      },
+      {
+        "id": "gapSize",
+        "kind": "slider",
+        "title": "Gaps between windows",
+        "enabled": true,
+        "max": 100,
+        "unit": "px"
+      },
+      {
+        "id": "skipGapTopEdge",
+        "kind": "toggle",
+        "title": "Remove top gap when snapping to top edge",
+        "enabled": true,
+        "hidden": true
+      },
+      {
+        "id": "behavior.maximize",
+        "kind": "section",
+        "title": "Maximize Settings",
+        "enabled": true,
+        "symbol": "arrow.up.left.and.arrow.down.right"
+      },
+      {
+        "id": "doubleClickTitleBar",
+        "kind": "toggle",
+        "title": "Double-click window title bar to maximize/restore",
+        "enabled": true
+      },
+      {
+        "id": "repeatedMaximizeRestoresPrevious",
+        "kind": "toggle",
+        "title": "Repeated maximize restores the previous size and position",
+        "enabled": true
+      },
+      {
+        "id": "greenButtonOverride",
+        "kind": "toggle",
+        "title": "Green stoplight button maximizes instead of Full Screen",
+        "enabled": true,
+        "note": "Hold any modifier key or use the window menu for default macOS behavior"
+      },
+      {
+        "id": "behavior.acrossDisplays",
+        "kind": "section",
+        "title": "Across Display Settings",
+        "enabled": true,
+        "symbol": "display.2"
+      },
+      {
+        "id": "useCursorScreenDetection",
+        "kind": "toggle",
+        "title": "Move window to display where cursor is",
+        "enabled": true,
+        "note": "Commands use the display containing the cursor instead of the window."
+      },
+      {
+        "id": "moveCursorAcrossDisplays",
+        "kind": "toggle",
+        "title": "Move cursor along with window across displays",
+        "enabled": true
+      },
+      {
+        "id": "autoMaximize",
+        "kind": "toggle",
+        "title": "Preserve maximize state when moving across displays",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "centerAcrossDisplays",
+        "kind": "toggle",
+        "title": "Center windows when moving across displays",
+        "enabled": true,
+        "note": "When off, window-to-screen edges are preserved where applicable."
+      },
+      {
+        "id": "behavior.stacked",
+        "kind": "section",
+        "title": "Stacked Windows",
+        "enabled": true,
+        "symbol": "square.on.square"
+      },
+      {
+        "id": "cyclingOverlapOffset",
+        "kind": "toggle",
+        "title": "Offset window position on overlap",
+        "enabled": true,
+        "note": "This leaves a little space showing the window below and is best with gaps between windows"
+      },
+      {
+        "id": "stackSameSizeOnly",
+        "kind": "toggle",
+        "title": "Only stack windows of the same size",
+        "enabled": true,
+        "note": "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"
+      },
+      {
+        "id": "stackBadge",
+        "kind": "toggle",
+        "title": "Show stacked window list on hover",
+        "enabled": true,
+        "note": "Hover cursor near the top left corner of a window to show the list"
+      },
+      {
+        "id": "appShortcut:toggleStackBadge",
+        "kind": "shortcut",
+        "title": "Toggle window list",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows-backward",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows backward",
+        "enabled": true,
+        "note": "Bring forward the windows snapped to the same area as the focused window, one at a time",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.splitRatio",
+        "kind": "section",
+        "title": "Side Split Ratio",
+        "enabled": true,
+        "symbol": "rectangle.split.2x1"
+      },
+      {
+        "id": "horizontalSplitRatio",
+        "kind": "number",
+        "title": "Horizontal (L/R, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "verticalSplitRatio",
+        "kind": "number",
+        "title": "Vertical (T/B, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "behavior.todo",
+        "kind": "section",
+        "title": "Todo Mode",
+        "enabled": true,
+        "symbol": "list.bullet.rectangle.portrait"
+      },
+      {
+        "id": "todo",
+        "kind": "toggle",
+        "title": "Show Todo Mode in menu",
+        "enabled": true
+      },
+      {
+        "id": "todoSidebarWidth",
+        "kind": "number",
+        "title": "Todo app width",
+        "enabled": true,
+        "max": 10000,
+        "number": 400,
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarWidthUnit",
+        "kind": "popup",
+        "title": "Todo width unit",
+        "enabled": true,
+        "options": [
+          {
+            "value": "1",
+            "title": "px"
+          },
+          {
+            "value": "2",
+            "title": "%"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarSide",
+        "kind": "popup",
+        "title": "Todo side",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "Left"
+          },
+          {
+            "value": "1",
+            "title": "Right"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "appShortcut:toggleTodo",
+        "kind": "shortcut",
+        "title": "Toggle Todo",
+        "enabled": true,
+        "text": "⌃⌥B",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "appShortcut:reflowTodo",
+        "kind": "shortcut",
+        "title": "Reflow Todo",
+        "enabled": true,
+        "text": "⌃⌥N",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.stage",
+        "kind": "section",
+        "title": "Stage Manager",
+        "enabled": true,
+        "symbol": "squares.leading.rectangle"
+      },
+      {
+        "id": "stageSize",
+        "kind": "slider",
+        "title": "Recent apps area",
+        "enabled": true,
+        "note": "If the area is too small, recent apps will be hidden",
+        "max": 400,
+        "number": 190,
+        "unit": "px"
+      },
+      {
+        "id": "behavior.extras",
+        "kind": "section",
+        "title": "Extras",
+        "enabled": true,
+        "symbol": "ellipsis.viewfinder"
+      },
+      {
+        "id": "experimentalWindowAnimations",
+        "kind": "toggle",
+        "title": "Animate windows",
+        "enabled": true
+      },
+      {
+        "id": "halvesPreserveOtherAxisSize",
+        "kind": "toggle",
+        "title": "Preserve side axis size for half actions, similar to Windows",
+        "enabled": true
+      },
+      {
+        "id": "showMinimumWindowSizeWarning",
+        "kind": "toggle",
+        "title": "Show warning when windows cannot be resized small enough",
+        "enabled": true
+      },
+      {
+        "id": "showAdditionalSizesInMenu",
+        "kind": "toggle",
+        "title": "Show Extra shortcuts in menu",
+        "enabled": true
+      },
+      {
+        "id": "mouseButtonShortcutsUseWindowUnderCursor",
+        "kind": "toggle",
+        "title": "Mouse button shortcuts act on the window under the pointer",
+        "enabled": true,
+        "note": "Keyboard shortcuts always act on the focused window"
+      },
+      {
+        "id": "combinedDisplayMode",
+        "kind": "toggle",
+        "title": "Treat multiple displays as one",
+        "enabled": true,
+        "note": "When using multiple displays, treats them as a single display. Requires System Settings \u003e Desktop \u0026 Dock \u003e Displays have separate Spaces to be OFF.",
+        "hidden": true
+      }
+    ]
+  },
+  {
+    "case": "default-read-only",
+    "shortcuts": [
+      {
+        "id": "shortcut:left-half",
+        "kind": "shortcut",
+        "title": "Left",
+        "enabled": false,
+        "text": "⌃⌥←",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-half",
+        "kind": "shortcut",
+        "title": "Right",
+        "enabled": false,
+        "text": "⌃⌥→",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-half",
+        "kind": "shortcut",
+        "title": "Center",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-half",
+        "kind": "shortcut",
+        "title": "Top",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-half",
+        "kind": "shortcut",
+        "title": "Bottom",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.1",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left",
+        "kind": "shortcut",
+        "title": "Top Left",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right",
+        "kind": "shortcut",
+        "title": "Top Right",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left",
+        "kind": "shortcut",
+        "title": "Bottom Left",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right",
+        "kind": "shortcut",
+        "title": "Bottom Right",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.2",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:maximize",
+        "kind": "shortcut",
+        "title": "Maximize",
+        "enabled": false,
+        "text": "⌃⌥↩",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:almost-maximize",
+        "kind": "shortcut",
+        "title": "Almost Maximize",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:maximize-height",
+        "kind": "shortcut",
+        "title": "Maximize Height",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:larger",
+        "kind": "shortcut",
+        "title": "Make Larger",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller",
+        "kind": "shortcut",
+        "title": "Make Smaller",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center",
+        "kind": "shortcut",
+        "title": "Move to Center",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:restore",
+        "kind": "shortcut",
+        "title": "Restore",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.3",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:next-display",
+        "kind": "shortcut",
+        "title": "Next Display",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:previous-display",
+        "kind": "shortcut",
+        "title": "Previous Display",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.more",
+        "kind": "section",
+        "title": "⋯",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-third",
+        "kind": "shortcut",
+        "title": "First Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-third",
+        "kind": "shortcut",
+        "title": "Center Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-third",
+        "kind": "shortcut",
+        "title": "Last Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-two-thirds",
+        "kind": "shortcut",
+        "title": "First Two Thirds",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-two-thirds",
+        "kind": "shortcut",
+        "title": "Center Two Thirds",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-two-thirds",
+        "kind": "shortcut",
+        "title": "Last Two Thirds",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.4",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-fourth",
+        "kind": "shortcut",
+        "title": "First Fourth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-fourth",
+        "kind": "shortcut",
+        "title": "Second Fourth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-fourth",
+        "kind": "shortcut",
+        "title": "Third Fourth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-fourth",
+        "kind": "shortcut",
+        "title": "Last Fourth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-three-fourths",
+        "kind": "shortcut",
+        "title": "First Three Fourths",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-three-fourths",
+        "kind": "shortcut",
+        "title": "Center Three Fourths",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-three-fourths",
+        "kind": "shortcut",
+        "title": "Last Three Fourths",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.5",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-sixth",
+        "kind": "shortcut",
+        "title": "Top Left Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-sixth",
+        "kind": "shortcut",
+        "title": "Top Center Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixth",
+        "kind": "shortcut",
+        "title": "Top Right Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Center Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.6",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:move-left",
+        "kind": "shortcut",
+        "title": "Move Left",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-right",
+        "kind": "shortcut",
+        "title": "Move Right",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-up",
+        "kind": "shortcut",
+        "title": "Move Up",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-down",
+        "kind": "shortcut",
+        "title": "Move Down",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.extra",
+        "kind": "section",
+        "title": "Extra",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:tile-rows",
+        "kind": "shortcut",
+        "title": "Tile in Rows",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-columns",
+        "kind": "shortcut",
+        "title": "Tile in Columns",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "tileRowsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per row",
+        "enabled": false,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "tileColumnsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per column",
+        "enabled": false,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "shortcuts.separator.7",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-width",
+        "kind": "shortcut",
+        "title": "Larger Width",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-width",
+        "kind": "shortcut",
+        "title": "Smaller Width",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "widthStepSize",
+        "kind": "number",
+        "title": "Width Step (px)",
+        "enabled": false,
+        "min": 1,
+        "max": 10000,
+        "number": 30
+      },
+      {
+        "id": "shortcuts.separator.8",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-vertical-third",
+        "kind": "shortcut",
+        "title": "Top Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-vertical-third",
+        "kind": "shortcut",
+        "title": "Middle Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-third",
+        "kind": "shortcut",
+        "title": "Bottom Third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Top Two Thirds",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Bottom Two Thirds",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.9",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-vertical-sixth",
+        "kind": "shortcut",
+        "title": "First Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Second Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Third Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Last Vertical Sixth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.10",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Left 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Left 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Right 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Right 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Left 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Right 8th",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.11",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-ninth",
+        "kind": "shortcut",
+        "title": "Ninths (3x3)",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-twelfth",
+        "kind": "shortcut",
+        "title": "Twelfths (3x4)",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Sixteenths (4x4)",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.other",
+        "kind": "section",
+        "title": "Other Actions",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-height",
+        "kind": "shortcut",
+        "title": "larger-height",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-height",
+        "kind": "shortcut",
+        "title": "smaller-height",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-prominently",
+        "kind": "shortcut",
+        "title": "center-prominently",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:specified",
+        "kind": "shortcut",
+        "title": "specified",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:reverse-all",
+        "kind": "shortcut",
+        "title": "reverse-all",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-third",
+        "kind": "shortcut",
+        "title": "top-left-third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-third",
+        "kind": "shortcut",
+        "title": "top-right-third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-third",
+        "kind": "shortcut",
+        "title": "bottom-left-third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-third",
+        "kind": "shortcut",
+        "title": "bottom-right-third",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-vertical-eighth",
+        "kind": "shortcut",
+        "title": "First Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Second Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Third Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:sixth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Sixth Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:seventh-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Seventh Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Last Vertical Eighth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-ninth",
+        "kind": "shortcut",
+        "title": "Top Center Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-ninth",
+        "kind": "shortcut",
+        "title": "Top Right Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-ninth",
+        "kind": "shortcut",
+        "title": "Middle Left Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-ninth",
+        "kind": "shortcut",
+        "title": "Middle Center Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-ninth",
+        "kind": "shortcut",
+        "title": "Middle Right Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Left Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Center Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Right Ninth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Left Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Left Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Left Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Left Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Right Twelfth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixteenth",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-up",
+        "kind": "shortcut",
+        "title": "double-height-up",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-down",
+        "kind": "shortcut",
+        "title": "double-height-down",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-left",
+        "kind": "shortcut",
+        "title": "double-width-left",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-right",
+        "kind": "shortcut",
+        "title": "double-width-right",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-up",
+        "kind": "shortcut",
+        "title": "halve-height-up",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-down",
+        "kind": "shortcut",
+        "title": "halve-height-down",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-left",
+        "kind": "shortcut",
+        "title": "halve-width-left",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-right",
+        "kind": "shortcut",
+        "title": "halve-width-right",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-all",
+        "kind": "shortcut",
+        "title": "tile-all",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-all",
+        "kind": "shortcut",
+        "title": "cascade-all",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:left-todo",
+        "kind": "shortcut",
+        "title": "left-todo",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-todo",
+        "kind": "shortcut",
+        "title": "right-todo",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-active-app",
+        "kind": "shortcut",
+        "title": "cascade-active-app",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-active-app",
+        "kind": "shortcut",
+        "title": "tile-active-app",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-one",
+        "kind": "shortcut",
+        "title": "display-one",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-two",
+        "kind": "shortcut",
+        "title": "display-two",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-three",
+        "kind": "shortcut",
+        "title": "display-three",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-four",
+        "kind": "shortcut",
+        "title": "display-four",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-five",
+        "kind": "shortcut",
+        "title": "display-five",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-six",
+        "kind": "shortcut",
+        "title": "display-six",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-seven",
+        "kind": "shortcut",
+        "title": "display-seven",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-eight",
+        "kind": "shortcut",
+        "title": "display-eight",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-nine",
+        "kind": "shortcut",
+        "title": "display-nine",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.restore",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "restoreDefaultShortcuts",
+        "kind": "button",
+        "title": "Restore Default Shortcuts",
+        "enabled": false,
+        "confirm": {
+          "message": "Default Shortcuts",
+          "info": "Every shortcut is replaced by the defaults of the selected set.",
+          "ok": "Restore",
+          "cancel": "Cancel"
+        }
+      }
+    ],
+    "behavior": [
+      {
+        "id": "subsequentExecutionMode",
+        "kind": "popup",
+        "title": "Repeated commands",
+        "enabled": false,
+        "options": [
+          {
+            "value": "none",
+            "title": "do nothing"
+          },
+          {
+            "value": "cycle-monitor",
+            "title": "cycle through displays"
+          },
+          {
+            "value": "resize",
+            "title": "cycle sizes on side actions"
+          },
+          {
+            "value": "across-monitor",
+            "title": "move to adjacent display on side actions"
+          },
+          {
+            "value": "across-and-resize",
+            "title": "move to adjacent display on side actions and cycle size at final edge"
+          },
+          {
+            "value": "resize-and-cycle-quadrants",
+            "title": "cycle positions on quadrants, cycle sizes on side"
+          },
+          {
+            "value": "switch-sides",
+            "title": "Switch to the opposite side on half actions"
+          }
+        ],
+        "selected": "none"
+      },
+      {
+        "id": "selectedCycleSizes",
+        "kind": "choices",
+        "title": "Cycle sizes",
+        "enabled": false,
+        "options": [
+          {
+            "value": "2",
+            "title": "½"
+          },
+          {
+            "value": "1",
+            "title": "⅔"
+          },
+          {
+            "value": "16",
+            "title": "¾"
+          },
+          {
+            "value": "8",
+            "title": "¼"
+          },
+          {
+            "value": "4",
+            "title": "⅓"
+          }
+        ],
+        "values": [
+          "2",
+          "1",
+          "4"
+        ],
+        "hidden": true
+      },
+      {
+        "id": "cornerCycleExpansionAxis",
+        "kind": "popup",
+        "title": "Cyclic corner shortcuts expand",
+        "enabled": false,
+        "options": [
+          {
+            "value": "0",
+            "title": "horizontally"
+          },
+          {
+            "value": "1",
+            "title": "vertically"
+          },
+          {
+            "value": "2",
+            "title": "based on display orientation"
+          }
+        ],
+        "selected": "0",
+        "hidden": true
+      },
+      {
+        "id": "cooperativeCornerResize",
+        "kind": "toggle",
+        "title": "Resize adjacent windows when cycling side or corner shortcuts",
+        "enabled": false,
+        "hidden": true
+      },
+      {
+        "id": "gapSize",
+        "kind": "slider",
+        "title": "Gaps between windows",
+        "enabled": false,
+        "max": 100,
+        "unit": "px"
+      },
+      {
+        "id": "skipGapTopEdge",
+        "kind": "toggle",
+        "title": "Remove top gap when snapping to top edge",
+        "enabled": false,
+        "hidden": true
+      },
+      {
+        "id": "behavior.maximize",
+        "kind": "section",
+        "title": "Maximize Settings",
+        "enabled": true,
+        "symbol": "arrow.up.left.and.arrow.down.right"
+      },
+      {
+        "id": "doubleClickTitleBar",
+        "kind": "toggle",
+        "title": "Double-click window title bar to maximize/restore",
+        "enabled": false
+      },
+      {
+        "id": "repeatedMaximizeRestoresPrevious",
+        "kind": "toggle",
+        "title": "Repeated maximize restores the previous size and position",
+        "enabled": false
+      },
+      {
+        "id": "greenButtonOverride",
+        "kind": "toggle",
+        "title": "Green stoplight button maximizes instead of Full Screen",
+        "enabled": false,
+        "note": "Hold any modifier key or use the window menu for default macOS behavior"
+      },
+      {
+        "id": "behavior.acrossDisplays",
+        "kind": "section",
+        "title": "Across Display Settings",
+        "enabled": true,
+        "symbol": "display.2"
+      },
+      {
+        "id": "useCursorScreenDetection",
+        "kind": "toggle",
+        "title": "Move window to display where cursor is",
+        "enabled": false,
+        "note": "Commands use the display containing the cursor instead of the window."
+      },
+      {
+        "id": "moveCursorAcrossDisplays",
+        "kind": "toggle",
+        "title": "Move cursor along with window across displays",
+        "enabled": false
+      },
+      {
+        "id": "autoMaximize",
+        "kind": "toggle",
+        "title": "Preserve maximize state when moving across displays",
+        "enabled": false,
+        "on": true
+      },
+      {
+        "id": "centerAcrossDisplays",
+        "kind": "toggle",
+        "title": "Center windows when moving across displays",
+        "enabled": false,
+        "note": "When off, window-to-screen edges are preserved where applicable."
+      },
+      {
+        "id": "behavior.stacked",
+        "kind": "section",
+        "title": "Stacked Windows",
+        "enabled": true,
+        "symbol": "square.on.square"
+      },
+      {
+        "id": "cyclingOverlapOffset",
+        "kind": "toggle",
+        "title": "Offset window position on overlap",
+        "enabled": false,
+        "note": "This leaves a little space showing the window below and is best with gaps between windows"
+      },
+      {
+        "id": "stackSameSizeOnly",
+        "kind": "toggle",
+        "title": "Only stack windows of the same size",
+        "enabled": false,
+        "note": "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"
+      },
+      {
+        "id": "stackBadge",
+        "kind": "toggle",
+        "title": "Show stacked window list on hover",
+        "enabled": false,
+        "note": "Hover cursor near the top left corner of a window to show the list"
+      },
+      {
+        "id": "appShortcut:toggleStackBadge",
+        "kind": "shortcut",
+        "title": "Toggle window list",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows",
+        "enabled": false,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows-backward",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows backward",
+        "enabled": false,
+        "note": "Bring forward the windows snapped to the same area as the focused window, one at a time",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.splitRatio",
+        "kind": "section",
+        "title": "Side Split Ratio",
+        "enabled": true,
+        "symbol": "rectangle.split.2x1"
+      },
+      {
+        "id": "horizontalSplitRatio",
+        "kind": "number",
+        "title": "Horizontal (L/R, %)",
+        "enabled": false,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "verticalSplitRatio",
+        "kind": "number",
+        "title": "Vertical (T/B, %)",
+        "enabled": false,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "behavior.todo",
+        "kind": "section",
+        "title": "Todo Mode",
+        "enabled": true,
+        "symbol": "list.bullet.rectangle.portrait"
+      },
+      {
+        "id": "todo",
+        "kind": "toggle",
+        "title": "Show Todo Mode in menu",
+        "enabled": false
+      },
+      {
+        "id": "todoSidebarWidth",
+        "kind": "number",
+        "title": "Todo app width",
+        "enabled": false,
+        "max": 10000,
+        "number": 400,
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarWidthUnit",
+        "kind": "popup",
+        "title": "Todo width unit",
+        "enabled": false,
+        "options": [
+          {
+            "value": "1",
+            "title": "px"
+          },
+          {
+            "value": "2",
+            "title": "%"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarSide",
+        "kind": "popup",
+        "title": "Todo side",
+        "enabled": false,
+        "options": [
+          {
+            "value": "2",
+            "title": "Left"
+          },
+          {
+            "value": "1",
+            "title": "Right"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "appShortcut:toggleTodo",
+        "kind": "shortcut",
+        "title": "Toggle Todo",
+        "enabled": false,
+        "text": "⌃⌥B",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "appShortcut:reflowTodo",
+        "kind": "shortcut",
+        "title": "Reflow Todo",
+        "enabled": false,
+        "text": "⌃⌥N",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.stage",
+        "kind": "section",
+        "title": "Stage Manager",
+        "enabled": true,
+        "symbol": "squares.leading.rectangle"
+      },
+      {
+        "id": "stageSize",
+        "kind": "slider",
+        "title": "Recent apps area",
+        "enabled": false,
+        "note": "If the area is too small, recent apps will be hidden",
+        "max": 400,
+        "number": 190,
+        "unit": "px"
+      },
+      {
+        "id": "behavior.extras",
+        "kind": "section",
+        "title": "Extras",
+        "enabled": true,
+        "symbol": "ellipsis.viewfinder"
+      },
+      {
+        "id": "experimentalWindowAnimations",
+        "kind": "toggle",
+        "title": "Animate windows",
+        "enabled": false
+      },
+      {
+        "id": "halvesPreserveOtherAxisSize",
+        "kind": "toggle",
+        "title": "Preserve side axis size for half actions, similar to Windows",
+        "enabled": false
+      },
+      {
+        "id": "showMinimumWindowSizeWarning",
+        "kind": "toggle",
+        "title": "Show warning when windows cannot be resized small enough",
+        "enabled": false
+      },
+      {
+        "id": "showAdditionalSizesInMenu",
+        "kind": "toggle",
+        "title": "Show Extra shortcuts in menu",
+        "enabled": false
+      },
+      {
+        "id": "mouseButtonShortcutsUseWindowUnderCursor",
+        "kind": "toggle",
+        "title": "Mouse button shortcuts act on the window under the pointer",
+        "enabled": false,
+        "note": "Keyboard shortcuts always act on the focused window"
+      },
+      {
+        "id": "combinedDisplayMode",
+        "kind": "toggle",
+        "title": "Treat multiple displays as one",
+        "enabled": false,
+        "note": "When using multiple displays, treats them as a single display. Requires System Settings \u003e Desktop \u0026 Dock \u003e Displays have separate Spaces to be OFF."
+      }
+    ]
+  },
+  {
+    "case": "todo-and-cycles",
+    "shortcuts": [
+      {
+        "id": "shortcut:left-half",
+        "kind": "shortcut",
+        "title": "Left",
+        "enabled": true,
+        "text": "⌃⌥←",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-half",
+        "kind": "shortcut",
+        "title": "Right",
+        "enabled": true,
+        "text": "⌃⌥→",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-half",
+        "kind": "shortcut",
+        "title": "Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-half",
+        "kind": "shortcut",
+        "title": "Top",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-half",
+        "kind": "shortcut",
+        "title": "Bottom",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.1",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left",
+        "kind": "shortcut",
+        "title": "Top Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right",
+        "kind": "shortcut",
+        "title": "Top Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left",
+        "kind": "shortcut",
+        "title": "Bottom Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right",
+        "kind": "shortcut",
+        "title": "Bottom Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.2",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:maximize",
+        "kind": "shortcut",
+        "title": "Maximize",
+        "enabled": true,
+        "text": "⌃⌥↩",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:almost-maximize",
+        "kind": "shortcut",
+        "title": "Almost Maximize",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:maximize-height",
+        "kind": "shortcut",
+        "title": "Maximize Height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:larger",
+        "kind": "shortcut",
+        "title": "Make Larger",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller",
+        "kind": "shortcut",
+        "title": "Make Smaller",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center",
+        "kind": "shortcut",
+        "title": "Move to Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:restore",
+        "kind": "shortcut",
+        "title": "Restore",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.3",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:next-display",
+        "kind": "shortcut",
+        "title": "Next Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:previous-display",
+        "kind": "shortcut",
+        "title": "Previous Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.more",
+        "kind": "section",
+        "title": "⋯",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-third",
+        "kind": "shortcut",
+        "title": "First Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-third",
+        "kind": "shortcut",
+        "title": "Center Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-third",
+        "kind": "shortcut",
+        "title": "Last Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-two-thirds",
+        "kind": "shortcut",
+        "title": "First Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-two-thirds",
+        "kind": "shortcut",
+        "title": "Center Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-two-thirds",
+        "kind": "shortcut",
+        "title": "Last Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.4",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-fourth",
+        "kind": "shortcut",
+        "title": "First Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-fourth",
+        "kind": "shortcut",
+        "title": "Second Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-fourth",
+        "kind": "shortcut",
+        "title": "Third Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-fourth",
+        "kind": "shortcut",
+        "title": "Last Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-three-fourths",
+        "kind": "shortcut",
+        "title": "First Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-three-fourths",
+        "kind": "shortcut",
+        "title": "Center Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-three-fourths",
+        "kind": "shortcut",
+        "title": "Last Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.5",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-sixth",
+        "kind": "shortcut",
+        "title": "Top Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-sixth",
+        "kind": "shortcut",
+        "title": "Top Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixth",
+        "kind": "shortcut",
+        "title": "Top Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.6",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:move-left",
+        "kind": "shortcut",
+        "title": "Move Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-right",
+        "kind": "shortcut",
+        "title": "Move Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-up",
+        "kind": "shortcut",
+        "title": "Move Up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-down",
+        "kind": "shortcut",
+        "title": "Move Down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.extra",
+        "kind": "section",
+        "title": "Extra",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:tile-rows",
+        "kind": "shortcut",
+        "title": "Tile in Rows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-columns",
+        "kind": "shortcut",
+        "title": "Tile in Columns",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "tileRowsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per row",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "tileColumnsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per column",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "shortcuts.separator.7",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-width",
+        "kind": "shortcut",
+        "title": "Larger Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-width",
+        "kind": "shortcut",
+        "title": "Smaller Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "widthStepSize",
+        "kind": "number",
+        "title": "Width Step (px)",
+        "enabled": true,
+        "min": 1,
+        "max": 10000,
+        "number": 30
+      },
+      {
+        "id": "shortcuts.separator.8",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-vertical-third",
+        "kind": "shortcut",
+        "title": "Top Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-vertical-third",
+        "kind": "shortcut",
+        "title": "Middle Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-third",
+        "kind": "shortcut",
+        "title": "Bottom Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Top Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Bottom Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.9",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-vertical-sixth",
+        "kind": "shortcut",
+        "title": "First Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Second Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Third Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Last Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.10",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.11",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-ninth",
+        "kind": "shortcut",
+        "title": "Ninths (3x3)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-twelfth",
+        "kind": "shortcut",
+        "title": "Twelfths (3x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Sixteenths (4x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.other",
+        "kind": "section",
+        "title": "Other Actions",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-height",
+        "kind": "shortcut",
+        "title": "larger-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-height",
+        "kind": "shortcut",
+        "title": "smaller-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-prominently",
+        "kind": "shortcut",
+        "title": "center-prominently",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:specified",
+        "kind": "shortcut",
+        "title": "specified",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:reverse-all",
+        "kind": "shortcut",
+        "title": "reverse-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-third",
+        "kind": "shortcut",
+        "title": "top-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-third",
+        "kind": "shortcut",
+        "title": "top-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-third",
+        "kind": "shortcut",
+        "title": "bottom-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-third",
+        "kind": "shortcut",
+        "title": "bottom-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-vertical-eighth",
+        "kind": "shortcut",
+        "title": "First Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Second Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Third Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:sixth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Sixth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:seventh-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Seventh Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Last Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-ninth",
+        "kind": "shortcut",
+        "title": "Top Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-ninth",
+        "kind": "shortcut",
+        "title": "Top Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-ninth",
+        "kind": "shortcut",
+        "title": "Middle Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-ninth",
+        "kind": "shortcut",
+        "title": "Middle Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-ninth",
+        "kind": "shortcut",
+        "title": "Middle Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-up",
+        "kind": "shortcut",
+        "title": "double-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-down",
+        "kind": "shortcut",
+        "title": "double-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-left",
+        "kind": "shortcut",
+        "title": "double-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-right",
+        "kind": "shortcut",
+        "title": "double-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-up",
+        "kind": "shortcut",
+        "title": "halve-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-down",
+        "kind": "shortcut",
+        "title": "halve-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-left",
+        "kind": "shortcut",
+        "title": "halve-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-right",
+        "kind": "shortcut",
+        "title": "halve-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-all",
+        "kind": "shortcut",
+        "title": "tile-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-all",
+        "kind": "shortcut",
+        "title": "cascade-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:left-todo",
+        "kind": "shortcut",
+        "title": "left-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-todo",
+        "kind": "shortcut",
+        "title": "right-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-active-app",
+        "kind": "shortcut",
+        "title": "cascade-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-active-app",
+        "kind": "shortcut",
+        "title": "tile-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-one",
+        "kind": "shortcut",
+        "title": "display-one",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-two",
+        "kind": "shortcut",
+        "title": "display-two",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-three",
+        "kind": "shortcut",
+        "title": "display-three",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-four",
+        "kind": "shortcut",
+        "title": "display-four",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-five",
+        "kind": "shortcut",
+        "title": "display-five",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-six",
+        "kind": "shortcut",
+        "title": "display-six",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-seven",
+        "kind": "shortcut",
+        "title": "display-seven",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-eight",
+        "kind": "shortcut",
+        "title": "display-eight",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-nine",
+        "kind": "shortcut",
+        "title": "display-nine",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.cycles",
+        "kind": "section",
+        "title": "Action Cycles",
+        "enabled": true,
+        "note": "Action cycles are edited in the configuration file."
+      },
+      {
+        "id": "shortcuts.cycle.1",
+        "kind": "label",
+        "title": "Left → Right → Maximize",
+        "enabled": true,
+        "text": "f"
+      },
+      {
+        "id": "shortcuts.restore",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "restoreDefaultShortcuts",
+        "kind": "button",
+        "title": "Restore Default Shortcuts",
+        "enabled": true,
+        "confirm": {
+          "message": "Default Shortcuts",
+          "info": "Every shortcut is replaced by the defaults of the selected set.",
+          "ok": "Restore",
+          "cancel": "Cancel"
+        }
+      }
+    ],
+    "behavior": [
+      {
+        "id": "subsequentExecutionMode",
+        "kind": "popup",
+        "title": "Repeated commands",
+        "enabled": true,
+        "options": [
+          {
+            "value": "none",
+            "title": "do nothing"
+          },
+          {
+            "value": "cycle-monitor",
+            "title": "cycle through displays"
+          },
+          {
+            "value": "resize",
+            "title": "cycle sizes on side actions"
+          },
+          {
+            "value": "across-monitor",
+            "title": "move to adjacent display on side actions"
+          },
+          {
+            "value": "across-and-resize",
+            "title": "move to adjacent display on side actions and cycle size at final edge"
+          },
+          {
+            "value": "resize-and-cycle-quadrants",
+            "title": "cycle positions on quadrants, cycle sizes on side"
+          },
+          {
+            "value": "switch-sides",
+            "title": "Switch to the opposite side on half actions"
+          }
+        ],
+        "selected": "resize"
+      },
+      {
+        "id": "selectedCycleSizes",
+        "kind": "choices",
+        "title": "Cycle sizes",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "½"
+          },
+          {
+            "value": "1",
+            "title": "⅔"
+          },
+          {
+            "value": "16",
+            "title": "¾"
+          },
+          {
+            "value": "8",
+            "title": "¼"
+          },
+          {
+            "value": "4",
+            "title": "⅓"
+          }
+        ]
+      },
+      {
+        "id": "cornerCycleExpansionAxis",
+        "kind": "popup",
+        "title": "Cyclic corner shortcuts expand",
+        "enabled": true,
+        "options": [
+          {
+            "value": "0",
+            "title": "horizontally"
+          },
+          {
+            "value": "1",
+            "title": "vertically"
+          },
+          {
+            "value": "2",
+            "title": "based on display orientation"
+          }
+        ],
+        "selected": "0"
+      },
+      {
+        "id": "cooperativeCornerResize",
+        "kind": "toggle",
+        "title": "Resize adjacent windows when cycling side or corner shortcuts",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "gapSize",
+        "kind": "slider",
+        "title": "Gaps between windows",
+        "enabled": true,
+        "max": 100,
+        "unit": "px"
+      },
+      {
+        "id": "skipGapTopEdge",
+        "kind": "toggle",
+        "title": "Remove top gap when snapping to top edge",
+        "enabled": true,
+        "hidden": true
+      },
+      {
+        "id": "behavior.maximize",
+        "kind": "section",
+        "title": "Maximize Settings",
+        "enabled": true,
+        "symbol": "arrow.up.left.and.arrow.down.right"
+      },
+      {
+        "id": "doubleClickTitleBar",
+        "kind": "toggle",
+        "title": "Double-click window title bar to maximize/restore",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "repeatedMaximizeRestoresPrevious",
+        "kind": "toggle",
+        "title": "Repeated maximize restores the previous size and position",
+        "enabled": true
+      },
+      {
+        "id": "greenButtonOverride",
+        "kind": "toggle",
+        "title": "Green stoplight button maximizes instead of Full Screen",
+        "enabled": true,
+        "note": "Hold any modifier key or use the window menu for default macOS behavior"
+      },
+      {
+        "id": "behavior.acrossDisplays",
+        "kind": "section",
+        "title": "Across Display Settings",
+        "enabled": true,
+        "symbol": "display.2"
+      },
+      {
+        "id": "useCursorScreenDetection",
+        "kind": "toggle",
+        "title": "Move window to display where cursor is",
+        "enabled": true,
+        "note": "Commands use the display containing the cursor instead of the window."
+      },
+      {
+        "id": "moveCursorAcrossDisplays",
+        "kind": "toggle",
+        "title": "Move cursor along with window across displays",
+        "enabled": true
+      },
+      {
+        "id": "autoMaximize",
+        "kind": "toggle",
+        "title": "Preserve maximize state when moving across displays",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "centerAcrossDisplays",
+        "kind": "toggle",
+        "title": "Center windows when moving across displays",
+        "enabled": true,
+        "note": "When off, window-to-screen edges are preserved where applicable."
+      },
+      {
+        "id": "behavior.stacked",
+        "kind": "section",
+        "title": "Stacked Windows",
+        "enabled": true,
+        "symbol": "square.on.square"
+      },
+      {
+        "id": "cyclingOverlapOffset",
+        "kind": "toggle",
+        "title": "Offset window position on overlap",
+        "enabled": true,
+        "note": "This leaves a little space showing the window below and is best with gaps between windows"
+      },
+      {
+        "id": "stackSameSizeOnly",
+        "kind": "toggle",
+        "title": "Only stack windows of the same size",
+        "enabled": true,
+        "note": "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"
+      },
+      {
+        "id": "stackBadge",
+        "kind": "toggle",
+        "title": "Show stacked window list on hover",
+        "enabled": true,
+        "note": "Hover cursor near the top left corner of a window to show the list"
+      },
+      {
+        "id": "appShortcut:toggleStackBadge",
+        "kind": "shortcut",
+        "title": "Toggle window list",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows-backward",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows backward",
+        "enabled": true,
+        "note": "Bring forward the windows snapped to the same area as the focused window, one at a time",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.splitRatio",
+        "kind": "section",
+        "title": "Side Split Ratio",
+        "enabled": true,
+        "symbol": "rectangle.split.2x1"
+      },
+      {
+        "id": "horizontalSplitRatio",
+        "kind": "number",
+        "title": "Horizontal (L/R, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "verticalSplitRatio",
+        "kind": "number",
+        "title": "Vertical (T/B, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "behavior.todo",
+        "kind": "section",
+        "title": "Todo Mode",
+        "enabled": true,
+        "symbol": "list.bullet.rectangle.portrait"
+      },
+      {
+        "id": "todo",
+        "kind": "toggle",
+        "title": "Show Todo Mode in menu",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "todoSidebarWidth",
+        "kind": "number",
+        "title": "Todo app width",
+        "enabled": true,
+        "max": 10000,
+        "number": 400
+      },
+      {
+        "id": "todoSidebarWidthUnit",
+        "kind": "popup",
+        "title": "Todo width unit",
+        "enabled": true,
+        "options": [
+          {
+            "value": "1",
+            "title": "px"
+          },
+          {
+            "value": "2",
+            "title": "%"
+          }
+        ],
+        "selected": "2"
+      },
+      {
+        "id": "todoSidebarSide",
+        "kind": "popup",
+        "title": "Todo side",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "Left"
+          },
+          {
+            "value": "1",
+            "title": "Right"
+          }
+        ],
+        "selected": "1"
+      },
+      {
+        "id": "appShortcut:toggleTodo",
+        "kind": "shortcut",
+        "title": "Toggle Todo",
+        "enabled": true,
+        "text": "⌃⌥B",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "appShortcut:reflowTodo",
+        "kind": "shortcut",
+        "title": "Reflow Todo",
+        "enabled": true,
+        "text": "⌃⌥N",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.stage",
+        "kind": "section",
+        "title": "Stage Manager",
+        "enabled": true,
+        "symbol": "squares.leading.rectangle"
+      },
+      {
+        "id": "stageSize",
+        "kind": "slider",
+        "title": "Recent apps area",
+        "enabled": true,
+        "note": "If the area is too small, recent apps will be hidden",
+        "max": 400,
+        "number": 190,
+        "unit": "px"
+      },
+      {
+        "id": "behavior.extras",
+        "kind": "section",
+        "title": "Extras",
+        "enabled": true,
+        "symbol": "ellipsis.viewfinder"
+      },
+      {
+        "id": "experimentalWindowAnimations",
+        "kind": "toggle",
+        "title": "Animate windows",
+        "enabled": true
+      },
+      {
+        "id": "halvesPreserveOtherAxisSize",
+        "kind": "toggle",
+        "title": "Preserve side axis size for half actions, similar to Windows",
+        "enabled": true
+      },
+      {
+        "id": "showMinimumWindowSizeWarning",
+        "kind": "toggle",
+        "title": "Show warning when windows cannot be resized small enough",
+        "enabled": true
+      },
+      {
+        "id": "showAdditionalSizesInMenu",
+        "kind": "toggle",
+        "title": "Show Extra shortcuts in menu",
+        "enabled": true
+      },
+      {
+        "id": "mouseButtonShortcutsUseWindowUnderCursor",
+        "kind": "toggle",
+        "title": "Mouse button shortcuts act on the window under the pointer",
+        "enabled": true,
+        "note": "Keyboard shortcuts always act on the focused window"
+      },
+      {
+        "id": "combinedDisplayMode",
+        "kind": "toggle",
+        "title": "Treat multiple displays as one",
+        "enabled": true,
+        "note": "When using multiple displays, treats them as a single display. Requires System Settings \u003e Desktop \u0026 Dock \u003e Displays have separate Spaces to be OFF."
+      }
+    ]
+  },
+  {
+    "case": "unknown-mode",
+    "shortcuts": [
+      {
+        "id": "shortcut:left-half",
+        "kind": "shortcut",
+        "title": "Left",
+        "enabled": true,
+        "text": "⌃⌥←",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-half",
+        "kind": "shortcut",
+        "title": "Right",
+        "enabled": true,
+        "text": "⌃⌥→",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-half",
+        "kind": "shortcut",
+        "title": "Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-half",
+        "kind": "shortcut",
+        "title": "Top",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-half",
+        "kind": "shortcut",
+        "title": "Bottom",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.1",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left",
+        "kind": "shortcut",
+        "title": "Top Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right",
+        "kind": "shortcut",
+        "title": "Top Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left",
+        "kind": "shortcut",
+        "title": "Bottom Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right",
+        "kind": "shortcut",
+        "title": "Bottom Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.2",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:maximize",
+        "kind": "shortcut",
+        "title": "Maximize",
+        "enabled": true,
+        "text": "⌃⌥↩",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:almost-maximize",
+        "kind": "shortcut",
+        "title": "Almost Maximize",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:maximize-height",
+        "kind": "shortcut",
+        "title": "Maximize Height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:larger",
+        "kind": "shortcut",
+        "title": "Make Larger",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller",
+        "kind": "shortcut",
+        "title": "Make Smaller",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center",
+        "kind": "shortcut",
+        "title": "Move to Center",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:restore",
+        "kind": "shortcut",
+        "title": "Restore",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.3",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:next-display",
+        "kind": "shortcut",
+        "title": "Next Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:previous-display",
+        "kind": "shortcut",
+        "title": "Previous Display",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.more",
+        "kind": "section",
+        "title": "⋯",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-third",
+        "kind": "shortcut",
+        "title": "First Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-third",
+        "kind": "shortcut",
+        "title": "Center Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-third",
+        "kind": "shortcut",
+        "title": "Last Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-two-thirds",
+        "kind": "shortcut",
+        "title": "First Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-two-thirds",
+        "kind": "shortcut",
+        "title": "Center Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-two-thirds",
+        "kind": "shortcut",
+        "title": "Last Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.4",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-fourth",
+        "kind": "shortcut",
+        "title": "First Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-fourth",
+        "kind": "shortcut",
+        "title": "Second Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-fourth",
+        "kind": "shortcut",
+        "title": "Third Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-fourth",
+        "kind": "shortcut",
+        "title": "Last Fourth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-three-fourths",
+        "kind": "shortcut",
+        "title": "First Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-three-fourths",
+        "kind": "shortcut",
+        "title": "Center Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-three-fourths",
+        "kind": "shortcut",
+        "title": "Last Three Fourths",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.5",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-sixth",
+        "kind": "shortcut",
+        "title": "Top Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-sixth",
+        "kind": "shortcut",
+        "title": "Top Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixth",
+        "kind": "shortcut",
+        "title": "Top Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Center Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.6",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:move-left",
+        "kind": "shortcut",
+        "title": "Move Left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-right",
+        "kind": "shortcut",
+        "title": "Move Right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-up",
+        "kind": "shortcut",
+        "title": "Move Up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:move-down",
+        "kind": "shortcut",
+        "title": "Move Down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.extra",
+        "kind": "section",
+        "title": "Extra",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:tile-rows",
+        "kind": "shortcut",
+        "title": "Tile in Rows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-columns",
+        "kind": "shortcut",
+        "title": "Tile in Columns",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "tileRowsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per row",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "tileColumnsMaxWindows",
+        "kind": "number",
+        "title": "Maximum windows per column",
+        "enabled": true,
+        "min": 1,
+        "max": 100,
+        "number": 3
+      },
+      {
+        "id": "shortcuts.separator.7",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-width",
+        "kind": "shortcut",
+        "title": "Larger Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-width",
+        "kind": "shortcut",
+        "title": "Smaller Width",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "widthStepSize",
+        "kind": "number",
+        "title": "Width Step (px)",
+        "enabled": true,
+        "min": 1,
+        "max": 10000,
+        "number": 30
+      },
+      {
+        "id": "shortcuts.separator.8",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-vertical-third",
+        "kind": "shortcut",
+        "title": "Top Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-vertical-third",
+        "kind": "shortcut",
+        "title": "Middle Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-third",
+        "kind": "shortcut",
+        "title": "Bottom Third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Top Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-vertical-two-thirds",
+        "kind": "shortcut",
+        "title": "Bottom Two Thirds",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.9",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:first-vertical-sixth",
+        "kind": "shortcut",
+        "title": "First Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Second Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Third Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-sixth",
+        "kind": "shortcut",
+        "title": "Last Vertical Sixth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.10",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-eighth",
+        "kind": "shortcut",
+        "title": "Top Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-eighth",
+        "kind": "shortcut",
+        "title": "Bottom Right 8th",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.separator.11",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:top-left-ninth",
+        "kind": "shortcut",
+        "title": "Ninths (3x3)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-twelfth",
+        "kind": "shortcut",
+        "title": "Twelfths (3x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Sixteenths (4x4)",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.other",
+        "kind": "section",
+        "title": "Other Actions",
+        "enabled": true
+      },
+      {
+        "id": "shortcut:larger-height",
+        "kind": "shortcut",
+        "title": "larger-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:smaller-height",
+        "kind": "shortcut",
+        "title": "smaller-height",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:center-prominently",
+        "kind": "shortcut",
+        "title": "center-prominently",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:specified",
+        "kind": "shortcut",
+        "title": "specified",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:reverse-all",
+        "kind": "shortcut",
+        "title": "reverse-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-left-third",
+        "kind": "shortcut",
+        "title": "top-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-third",
+        "kind": "shortcut",
+        "title": "top-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-third",
+        "kind": "shortcut",
+        "title": "bottom-left-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-third",
+        "kind": "shortcut",
+        "title": "bottom-right-third",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:first-vertical-eighth",
+        "kind": "shortcut",
+        "title": "First Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:second-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Second Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:third-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Third Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fourth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fourth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:fifth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Fifth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:sixth-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Sixth Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:seventh-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Seventh Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:last-vertical-eighth",
+        "kind": "shortcut",
+        "title": "Last Vertical Eighth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-ninth",
+        "kind": "shortcut",
+        "title": "Top Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-ninth",
+        "kind": "shortcut",
+        "title": "Top Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-ninth",
+        "kind": "shortcut",
+        "title": "Middle Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-ninth",
+        "kind": "shortcut",
+        "title": "Middle Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-ninth",
+        "kind": "shortcut",
+        "title": "Middle Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Left Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Center Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-ninth",
+        "kind": "shortcut",
+        "title": "Bottom Right Ninth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-twelfth",
+        "kind": "shortcut",
+        "title": "Top Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:middle-right-twelfth",
+        "kind": "shortcut",
+        "title": "Middle Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-twelfth",
+        "kind": "shortcut",
+        "title": "Bottom Right Twelfth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:top-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Top Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:upper-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Upper Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:lower-middle-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Lower Middle Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-left-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Left Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-center-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Center Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:bottom-right-sixteenth",
+        "kind": "shortcut",
+        "title": "Bottom Right Sixteenth",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-up",
+        "kind": "shortcut",
+        "title": "double-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-height-down",
+        "kind": "shortcut",
+        "title": "double-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-left",
+        "kind": "shortcut",
+        "title": "double-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:double-width-right",
+        "kind": "shortcut",
+        "title": "double-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-up",
+        "kind": "shortcut",
+        "title": "halve-height-up",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-height-down",
+        "kind": "shortcut",
+        "title": "halve-height-down",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-left",
+        "kind": "shortcut",
+        "title": "halve-width-left",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:halve-width-right",
+        "kind": "shortcut",
+        "title": "halve-width-right",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-all",
+        "kind": "shortcut",
+        "title": "tile-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-all",
+        "kind": "shortcut",
+        "title": "cascade-all",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:left-todo",
+        "kind": "shortcut",
+        "title": "left-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:right-todo",
+        "kind": "shortcut",
+        "title": "right-todo",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cascade-active-app",
+        "kind": "shortcut",
+        "title": "cascade-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:tile-active-app",
+        "kind": "shortcut",
+        "title": "tile-active-app",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-one",
+        "kind": "shortcut",
+        "title": "display-one",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-two",
+        "kind": "shortcut",
+        "title": "display-two",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-three",
+        "kind": "shortcut",
+        "title": "display-three",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-four",
+        "kind": "shortcut",
+        "title": "display-four",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-five",
+        "kind": "shortcut",
+        "title": "display-five",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-six",
+        "kind": "shortcut",
+        "title": "display-six",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-seven",
+        "kind": "shortcut",
+        "title": "display-seven",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-eight",
+        "kind": "shortcut",
+        "title": "display-eight",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:display-nine",
+        "kind": "shortcut",
+        "title": "display-nine",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcuts.restore",
+        "kind": "section",
+        "title": "",
+        "enabled": true
+      },
+      {
+        "id": "restoreDefaultShortcuts",
+        "kind": "button",
+        "title": "Restore Default Shortcuts",
+        "enabled": true,
+        "confirm": {
+          "message": "Default Shortcuts",
+          "info": "Every shortcut is replaced by the defaults of the selected set.",
+          "ok": "Restore",
+          "cancel": "Cancel"
+        }
+      }
+    ],
+    "behavior": [
+      {
+        "id": "subsequentExecutionMode",
+        "kind": "popup",
+        "title": "Repeated commands",
+        "enabled": true,
+        "options": [
+          {
+            "value": "none",
+            "title": "do nothing"
+          },
+          {
+            "value": "cycle-monitor",
+            "title": "cycle through displays"
+          },
+          {
+            "value": "resize",
+            "title": "cycle sizes on side actions"
+          },
+          {
+            "value": "across-monitor",
+            "title": "move to adjacent display on side actions"
+          },
+          {
+            "value": "across-and-resize",
+            "title": "move to adjacent display on side actions and cycle size at final edge"
+          },
+          {
+            "value": "resize-and-cycle-quadrants",
+            "title": "cycle positions on quadrants, cycle sizes on side"
+          },
+          {
+            "value": "switch-sides",
+            "title": "Switch to the opposite side on half actions"
+          },
+          {
+            "value": "not-a-mode",
+            "title": "not-a-mode",
+            "disabled": true
+          }
+        ],
+        "selected": "not-a-mode"
+      },
+      {
+        "id": "selectedCycleSizes",
+        "kind": "choices",
+        "title": "Cycle sizes",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "½"
+          },
+          {
+            "value": "1",
+            "title": "⅔"
+          },
+          {
+            "value": "16",
+            "title": "¾"
+          },
+          {
+            "value": "8",
+            "title": "¼"
+          },
+          {
+            "value": "4",
+            "title": "⅓"
+          }
+        ],
+        "values": [
+          "2",
+          "1",
+          "4"
+        ],
+        "hidden": true
+      },
+      {
+        "id": "cornerCycleExpansionAxis",
+        "kind": "popup",
+        "title": "Cyclic corner shortcuts expand",
+        "enabled": true,
+        "options": [
+          {
+            "value": "0",
+            "title": "horizontally"
+          },
+          {
+            "value": "1",
+            "title": "vertically"
+          },
+          {
+            "value": "2",
+            "title": "based on display orientation"
+          }
+        ],
+        "selected": "0",
+        "hidden": true
+      },
+      {
+        "id": "cooperativeCornerResize",
+        "kind": "toggle",
+        "title": "Resize adjacent windows when cycling side or corner shortcuts",
+        "enabled": true,
+        "hidden": true
+      },
+      {
+        "id": "gapSize",
+        "kind": "slider",
+        "title": "Gaps between windows",
+        "enabled": true,
+        "max": 100,
+        "unit": "px"
+      },
+      {
+        "id": "skipGapTopEdge",
+        "kind": "toggle",
+        "title": "Remove top gap when snapping to top edge",
+        "enabled": true,
+        "hidden": true
+      },
+      {
+        "id": "behavior.maximize",
+        "kind": "section",
+        "title": "Maximize Settings",
+        "enabled": true,
+        "symbol": "arrow.up.left.and.arrow.down.right"
+      },
+      {
+        "id": "doubleClickTitleBar",
+        "kind": "toggle",
+        "title": "Double-click window title bar to maximize/restore",
+        "enabled": true
+      },
+      {
+        "id": "repeatedMaximizeRestoresPrevious",
+        "kind": "toggle",
+        "title": "Repeated maximize restores the previous size and position",
+        "enabled": true
+      },
+      {
+        "id": "greenButtonOverride",
+        "kind": "toggle",
+        "title": "Green stoplight button maximizes instead of Full Screen",
+        "enabled": true,
+        "note": "Hold any modifier key or use the window menu for default macOS behavior"
+      },
+      {
+        "id": "behavior.acrossDisplays",
+        "kind": "section",
+        "title": "Across Display Settings",
+        "enabled": true,
+        "symbol": "display.2"
+      },
+      {
+        "id": "useCursorScreenDetection",
+        "kind": "toggle",
+        "title": "Move window to display where cursor is",
+        "enabled": true,
+        "note": "Commands use the display containing the cursor instead of the window."
+      },
+      {
+        "id": "moveCursorAcrossDisplays",
+        "kind": "toggle",
+        "title": "Move cursor along with window across displays",
+        "enabled": true
+      },
+      {
+        "id": "autoMaximize",
+        "kind": "toggle",
+        "title": "Preserve maximize state when moving across displays",
+        "enabled": true,
+        "on": true
+      },
+      {
+        "id": "centerAcrossDisplays",
+        "kind": "toggle",
+        "title": "Center windows when moving across displays",
+        "enabled": true,
+        "note": "When off, window-to-screen edges are preserved where applicable."
+      },
+      {
+        "id": "behavior.stacked",
+        "kind": "section",
+        "title": "Stacked Windows",
+        "enabled": true,
+        "symbol": "square.on.square"
+      },
+      {
+        "id": "cyclingOverlapOffset",
+        "kind": "toggle",
+        "title": "Offset window position on overlap",
+        "enabled": true,
+        "note": "This leaves a little space showing the window below and is best with gaps between windows"
+      },
+      {
+        "id": "stackSameSizeOnly",
+        "kind": "toggle",
+        "title": "Only stack windows of the same size",
+        "enabled": true,
+        "note": "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"
+      },
+      {
+        "id": "stackBadge",
+        "kind": "toggle",
+        "title": "Show stacked window list on hover",
+        "enabled": true,
+        "note": "Hover cursor near the top left corner of a window to show the list"
+      },
+      {
+        "id": "appShortcut:toggleStackBadge",
+        "kind": "shortcut",
+        "title": "Toggle window list",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows",
+        "enabled": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "shortcut:cycle-stacked-windows-backward",
+        "kind": "shortcut",
+        "title": "Cycle stacked windows backward",
+        "enabled": true,
+        "note": "Bring forward the windows snapped to the same area as the focused window, one at a time",
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.splitRatio",
+        "kind": "section",
+        "title": "Side Split Ratio",
+        "enabled": true,
+        "symbol": "rectangle.split.2x1"
+      },
+      {
+        "id": "horizontalSplitRatio",
+        "kind": "number",
+        "title": "Horizontal (L/R, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "verticalSplitRatio",
+        "kind": "number",
+        "title": "Vertical (T/B, %)",
+        "enabled": true,
+        "min": 1,
+        "max": 99,
+        "number": 50,
+        "unit": "%"
+      },
+      {
+        "id": "behavior.todo",
+        "kind": "section",
+        "title": "Todo Mode",
+        "enabled": true,
+        "symbol": "list.bullet.rectangle.portrait"
+      },
+      {
+        "id": "todo",
+        "kind": "toggle",
+        "title": "Show Todo Mode in menu",
+        "enabled": true
+      },
+      {
+        "id": "todoSidebarWidth",
+        "kind": "number",
+        "title": "Todo app width",
+        "enabled": true,
+        "max": 10000,
+        "number": 400,
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarWidthUnit",
+        "kind": "popup",
+        "title": "Todo width unit",
+        "enabled": true,
+        "options": [
+          {
+            "value": "1",
+            "title": "px"
+          },
+          {
+            "value": "2",
+            "title": "%"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "todoSidebarSide",
+        "kind": "popup",
+        "title": "Todo side",
+        "enabled": true,
+        "options": [
+          {
+            "value": "2",
+            "title": "Left"
+          },
+          {
+            "value": "1",
+            "title": "Right"
+          }
+        ],
+        "selected": "1",
+        "hidden": true
+      },
+      {
+        "id": "appShortcut:toggleTodo",
+        "kind": "shortcut",
+        "title": "Toggle Todo",
+        "enabled": true,
+        "text": "⌃⌥B",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "appShortcut:reflowTodo",
+        "kind": "shortcut",
+        "title": "Reflow Todo",
+        "enabled": true,
+        "text": "⌃⌥N",
+        "hidden": true,
+        "placeholder": "Record Shortcut",
+        "prompt": "Type Shortcut"
+      },
+      {
+        "id": "behavior.stage",
+        "kind": "section",
+        "title": "Stage Manager",
+        "enabled": true,
+        "symbol": "squares.leading.rectangle"
+      },
+      {
+        "id": "stageSize",
+        "kind": "slider",
+        "title": "Recent apps area",
+        "enabled": true,
+        "note": "If the area is too small, recent apps will be hidden",
+        "max": 400,
+        "number": 190,
+        "unit": "px"
+      },
+      {
+        "id": "behavior.extras",
+        "kind": "section",
+        "title": "Extras",
+        "enabled": true,
+        "symbol": "ellipsis.viewfinder"
+      },
+      {
+        "id": "experimentalWindowAnimations",
+        "kind": "toggle",
+        "title": "Animate windows",
+        "enabled": true
+      },
+      {
+        "id": "halvesPreserveOtherAxisSize",
+        "kind": "toggle",
+        "title": "Preserve side axis size for half actions, similar to Windows",
+        "enabled": true
+      },
+      {
+        "id": "showMinimumWindowSizeWarning",
+        "kind": "toggle",
+        "title": "Show warning when windows cannot be resized small enough",
+        "enabled": true
+      },
+      {
+        "id": "showAdditionalSizesInMenu",
+        "kind": "toggle",
+        "title": "Show Extra shortcuts in menu",
+        "enabled": true
+      },
+      {
+        "id": "mouseButtonShortcutsUseWindowUnderCursor",
+        "kind": "toggle",
+        "title": "Mouse button shortcuts act on the window under the pointer",
+        "enabled": true,
+        "note": "Keyboard shortcuts always act on the focused window"
+      },
+      {
+        "id": "combinedDisplayMode",
+        "kind": "toggle",
+        "title": "Treat multiple displays as one",
+        "enabled": true,
+        "note": "When using multiple displays, treats them as a single display. Requires System Settings \u003e Desktop \u0026 Dock \u003e Displays have separate Spaces to be OFF.",
+        "hidden": true
+      }
+    ]
+  }
+]
