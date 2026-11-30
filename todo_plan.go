@@ -11,6 +11,16 @@ const (
 	todoWidthPercent todoWidthUnit = 2
 )
 
+const (
+	// todoFractionLimit is the largest width that upstream reads as a fraction
+	// of the visible width.
+	todoFractionLimit = 1
+	// todoPercentScale is the number of percent in a whole visible width.
+	todoPercentScale = 100
+	// todoFractionPerPercent is one percent as a fraction of the visible width.
+	todoFractionPerPercent = 0.01
+)
+
 // todoSide is upstream's TodoSidebarSide. The raw values match upstream:
 // todoSideRight (1, the default) and todoSideLeft (2).
 type todoSide int
@@ -30,7 +40,7 @@ const (
 // zero and at most one is a fraction of the visible width. Otherwise a percent
 // width is converted to pixels, and any other width is taken as pixels.
 func todoSidebarWidthFor(width float64, unit todoWidthUnit, visibleWidth float64) float64 {
-	if width > 0 && width <= 1 {
+	if width > 0 && width <= todoFractionLimit {
 		return width * visibleWidth
 	}
 	if unit == todoWidthPercent {
@@ -43,9 +53,9 @@ func todoSidebarWidthFor(width float64, unit todoWidthUnit, visibleWidth float64
 // units; math.Round rounds halves away from zero, as Swift's .rounded() does.
 func todoConvertWidth(width float64, toUnit todoWidthUnit, visibleWidth float64) float64 {
 	if toUnit == todoWidthPixels {
-		return math.Round((width * 0.01) * visibleWidth)
+		return math.Round((width * todoFractionPerPercent) * visibleWidth)
 	}
-	return math.Round((width / visibleWidth) * 100)
+	return math.Round((width / visibleWidth) * todoPercentScale)
 }
 
 // todoReservedVisible mirrors the Todo block of ScreenDetection's

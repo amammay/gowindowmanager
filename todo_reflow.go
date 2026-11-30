@@ -44,7 +44,7 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 	}
 	focused, err := s.open()
 	if err != nil {
-		return s.recordNonWindowAction("reflow-todo", coop.SourceMenuItem, nil, func() error { return err })
+		return s.recordNonWindowAction(todoReflowAction, coop.SourceMenuItem, nil, func() error { return err })
 	}
 	return s.reflowTodoFrom(focused, bringToFront, coop.SourceMenuItem)
 }
@@ -54,48 +54,52 @@ func (s *actionSession) reflowTodo(bringToFront bool) error {
 // all-application enumeration supplies the other windows. The Todo window is
 // brought to the front last, as bringWindowToFront does, when bringToFront is set.
 func (s *actionSession) reflowTodoFrom(focused historyWindow, bringToFront bool, source coop.Source) error {
-	return s.recordNonWindowAction("reflow-todo", source, focused, func() error { return s.reflowTodoNow(focused, bringToFront, source) })
+	return s.recordNonWindowAction(todoReflowAction, source, focused, func() error {
+		return todoReflower{session: s}.run(focused, bringToFront, source)
+	})
 }
 
-func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, source coop.Source) error {
+// todoReflowAction is the action name the Todo reflow records its outcome under.
+const todoReflowAction = "reflow-todo"
+
+// todoReflower runs one Todo reflow for a session. It keeps a pointer back to
+// the session rather than copies of its fields, because the remembered Todo
+// window, which a reflow can change, is shared with the menu and other actions.
+type todoReflower struct {
+	session *actionSession
+}
+
+// todoReflowPlan is the geometry a reflow works from. It is computed before any
+// window moves, so every phase reads the same displays and sidebar.
+type todoReflowPlan struct {
+	displays   []Display
+	primary    int
+	todoScreen int
+	side       todoSide
+	// reserved is the usable frame of todoScreen with the sidebar reserved. The
+	// windows that reach into the strip are shifted off this frame.
+	reserved Rect
+}
+
+// run performs the reflow in upstream's order. Each phase is a method below. The
+// deferred closes run last in, first out, as the windows they close were opened.
+func (r todoReflower) run(focused historyWindow, bringToFront bool, source coop.Source) error {
 	defer focused.Close()
-	if s.todoApplication == "" {
-		return errTodoApplicationUnset
-	}
-	if s.todoNative == nil {
-		return errTodoUnavailable
-	}
-	if err := s.checkPlacementApplication(focused, source); err != nil {
-		return err
-	}
-	if s.animator != nil && source != coop.SourceDragToSnap {
-		s.animator.DismissHeldPreview()
-	}
-	provider, ok := focused.(allWindowsProvider)
-	if !ok {
-		return fmt.Errorf("todo reflow requires all-application window enumeration")
-	}
-	if s.displays == nil {
-		return errNoDisplays
-	}
-	displays, primary, err := s.displays()
+	provider, err := r.checkReady(focused, source)
 	if err != nil {
 		return err
 	}
-	if len(displays) == 0 {
-		return errNoDisplays
+	displays, primary, err := r.displaysForReflow()
+	if err != nil {
+		return err
 	}
-	todoWin, todoWindows, err := s.findTodoWindow()
+	todoWin, todoWindows, err := r.session.findTodoWindow()
 	if err != nil {
 		return err
 	}
 	defer closeHistoryWindows(todoWindows)
 
-	todoScreen := BestDisplay(todoWin.Frame(), displays, primary)
-	active := s.todoEnabled && s.todoModeOn
-	reserved := applyScreenEdgeGaps(displays, primary, s.todoGaps(active, todoScreen))[todoScreen].Visible
-	side := s.todoSidebarSide
-
+	plan := r.planFor(todoWin, displays, primary)
 	windows, err := provider.AllWindows()
 	if err != nil {
 		closeHistoryWindows(windows)
@@ -103,15 +107,87 @@ func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, 
 	}
 	defer closeHistoryWindows(windows)
 
+	failures := r.shiftWindowsOffSidebar(windows, todoWin, plan)
+	failures = append(failures, r.placeTodoWindow(todoWin, plan)...)
+	if bringToFront {
+		bringWindowToFront(todoWin)
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("todo placement failures: %w", errors.Join(failures...))
+	}
+	return nil
+}
+
+// checkReady rejects a reflow that cannot run. It then dismisses the held snap
+// preview, unless the reflow comes from a drag-to-snap, which owns that preview.
+// It returns the all-application enumeration of focused.
+func (r todoReflower) checkReady(focused historyWindow, source coop.Source) (allWindowsProvider, error) {
+	s := r.session
+	if s.todoApplication == "" {
+		return nil, errTodoApplicationUnset
+	}
+	if s.todoNative == nil {
+		return nil, errTodoUnavailable
+	}
+	if err := s.checkPlacementApplication(focused, source); err != nil {
+		return nil, err
+	}
+	if s.animator != nil && source != coop.SourceDragToSnap {
+		s.animator.DismissHeldPreview()
+	}
+	provider, ok := focused.(allWindowsProvider)
+	if !ok {
+		return nil, fmt.Errorf("todo reflow requires all-application window enumeration")
+	}
+	return provider, nil
+}
+
+// displaysForReflow returns the displays and the primary display index, and it
+// fails when there are none.
+func (r todoReflower) displaysForReflow() ([]Display, int, error) {
+	s := r.session
+	if s.displays == nil {
+		return nil, 0, errNoDisplays
+	}
+	displays, primary, err := s.displays()
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(displays) == 0 {
+		return nil, 0, errNoDisplays
+	}
+	return displays, primary, nil
+}
+
+// planFor works out the Todo display and the usable frame with the sidebar
+// reserved, which the other windows are shifted off.
+func (r todoReflower) planFor(todoWin historyWindow, displays []Display, primary int) todoReflowPlan {
+	s := r.session
+	todoScreen := BestDisplay(todoWin.Frame(), displays, primary)
+	active := s.todoEnabled && s.todoModeOn
+	reserved := applyScreenEdgeGaps(displays, primary, s.todoGaps(active, todoScreen))[todoScreen].Visible
+	return todoReflowPlan{
+		displays:   displays,
+		primary:    primary,
+		todoScreen: todoScreen,
+		side:       s.todoSidebarSide,
+		reserved:   reserved,
+	}
+}
+
+// shiftWindowsOffSidebar moves the other windows of the Todo display off the
+// sidebar and returns the failures. Only the windows on the Todo display are
+// shifted, and never the Todo window. As upstream, the shift always runs: with
+// Todo mode off the frame is not reserved, so only windows reaching past the
+// usable frame move.
+func (r todoReflower) shiftWindowsOffSidebar(windows []historyWindow, todoWin historyWindow, plan todoReflowPlan) []error {
+	s := r.session
 	var failures []error
-	// Only the windows on the Todo display are shifted, and never the Todo window.
-	// As upstream, the shift always runs: with Todo mode off the frame is not
-	// reserved, so only windows reaching past the usable frame move.
-	for index, w := range eligibleWindowsOnDisplay(windows, displays, primary, todoScreen) {
+	for index, w := range eligibleWindowsOnDisplay(windows, plan.displays, plan.primary, plan.todoScreen) {
 		if isOwnProcess(w) || w.Same(todoWin) || s.isTodoWindowID(w) {
 			continue
 		}
-		frame, ok := todoShiftOffSidebar(w.Frame(), reserved, side, s.gapSize)
+		frame, ok := todoShiftOffSidebar(w.Frame(), plan.reserved, plan.side, s.gapSize)
 		if !ok {
 			continue
 		}
@@ -120,34 +196,37 @@ func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, 
 			failures = append(failures, fmt.Errorf("window %d: %w", index+1, err))
 		}
 	}
+	return failures
+}
 
-	// The strip is placed within the usable frame that ignores the Todo sidebar,
-	// with the sidebar width measured against that frame.
-	ignoring := applyScreenEdgeGaps(displays, primary, s.todoGaps(false, todoScreen))[todoScreen].Visible
-	target := todoWindowTarget(ignoring, todoSidebarWidthFor(s.todoSidebarWidth, s.todoWidthUnit, ignoring.Width), side, s.gapSize)
-	// A window that the application constrains keeps the size it accepted. As
-	// upstream's keepOnScreen does, it is then aligned with the outer edge of its
-	// zone and kept on screen. A successful write is not re-read: Frame is a
-	// snapshot from enumeration, so the target is taken as achieved, which needs
-	// no correction.
+// placeTodoWindow places the Todo strip and returns its failures. The strip is
+// placed within the usable frame that ignores the Todo sidebar, with the sidebar
+// width measured against that frame.
+//
+// A window that the application constrains keeps the size it accepted. As
+// upstream's keepOnScreen does, it is then aligned with the outer edge of its
+// zone and kept on screen. A successful write is not re-read: Frame is a
+// snapshot from enumeration, so the target is taken as achieved, which needs
+// no correction.
+func (r todoReflower) placeTodoWindow(todoWin historyWindow, plan todoReflowPlan) []error {
+	s := r.session
+	ignoring := applyScreenEdgeGaps(plan.displays, plan.primary, s.todoGaps(false, plan.todoScreen))[plan.todoScreen].Visible
+	target := todoWindowTarget(ignoring, todoSidebarWidthFor(s.todoSidebarWidth, s.todoWidthUnit, ignoring.Width), plan.side, s.gapSize)
 	s.cancelAnimationFor(todoWin)
 	if err := todoWin.Apply(target); err != nil {
 		var constrained *constrainedPlacementError
 		if !errors.As(err, &constrained) {
-			failures = append(failures, fmt.Errorf("todo window: %w", err))
-		} else if corrected, ok := todoKeepOnScreen(constrained.Actual, target, ignoring, side == todoSideRight, s.gapSize); ok {
-			// A constrained second write is accepted, as the first one is.
-			var again *constrainedPlacementError
-			if err := todoWin.Apply(corrected); err != nil && !errors.As(err, &again) {
-				failures = append(failures, fmt.Errorf("todo window kept on screen: %w", err))
-			}
+			return []error{fmt.Errorf("todo window: %w", err)}
 		}
-	}
-	if bringToFront {
-		bringWindowToFront(todoWin)
-	}
-	if len(failures) > 0 {
-		return fmt.Errorf("todo placement failures: %w", errors.Join(failures...))
+		corrected, ok := todoKeepOnScreen(constrained.Actual, target, ignoring, plan.side == todoSideRight, s.gapSize)
+		if !ok {
+			return nil
+		}
+		// A constrained second write is accepted, as the first one is.
+		var again *constrainedPlacementError
+		if err := todoWin.Apply(corrected); err != nil && !errors.As(err, &again) {
+			return []error{fmt.Errorf("todo window kept on screen: %w", err)}
+		}
 	}
 	return nil
 }
