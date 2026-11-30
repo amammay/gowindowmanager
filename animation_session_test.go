@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/amammay/gowindowmanager/internal/coop"
 	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"os"
 	"testing"
 	"time"
@@ -93,7 +94,7 @@ func TestClickSourcesRestorePendingAnimation(t *testing.T) {
 
 			click := func() {
 				t.Helper()
-				tap.events = []snapDragEvent{{Kind: snapDragDown, Timestamp: r.clock.now}}
+				tap.events = []snapdrag.Event{{Kind: snapdrag.KindDown, Timestamp: r.clock.now}}
 				r.clock.now += 0.01
 				noErr(t, source.run(s, r.window(7)))
 				// The shared tap is drained after the action source in the listener.

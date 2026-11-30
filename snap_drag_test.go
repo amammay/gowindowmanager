@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -98,10 +99,10 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	// Other keys are ignored. Escape hides the preview and cancels the gesture.
 	f.send(dragKey(0, 1.05))
 	f.expect(t)
-	f.send(dragKey(snapDragEscapeKeyCode, 1.06))
+	f.send(dragKey(snapdrag.EscapeKeyCode, 1.06))
 	f.expect(t, "hide")
-	if f.m.currentSnapArea != nil || !f.m.nativeGesture.cancelled {
-		require.FailNowf(t, "test failure", "after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.cancelled)
+	if f.m.currentSnapArea != nil || !f.m.nativeGesture.Cancelled {
+		require.FailNowf(t, "test failure", "after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.Cancelled)
 	}
 
 	// Later drags and the release do nothing.
@@ -112,8 +113,8 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	// The next mouse-down starts a new gesture.
 	f.send(dragDown(150, 110, 2.00))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.nativeGesture.cancelled || !f.m.nativeGesture.held {
-		require.FailNowf(t, "test failure", "new gesture: cancelled=%v held=%v", f.m.nativeGesture.cancelled, f.m.nativeGesture.held)
+	if f.m.nativeGesture.Cancelled || !f.m.nativeGesture.Held {
+		require.FailNowf(t, "test failure", "new gesture: cancelled=%v held=%v", f.m.nativeGesture.Cancelled, f.m.nativeGesture.Held)
 	}
 }
 
@@ -137,7 +138,7 @@ func TestSnapDragResizeIsNotAMove(t *testing.T) {
 }
 
 func TestSnapDragModifiersMismatchHidesAndPreventsCommit(t *testing.T) {
-	cfg := snapDragConfig{SnapModifiers: 0x100000, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
+	cfg := snapdrag.Config{SnapModifiers: 0x100000, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 	const cmd = uint64(0x100000)
 	f := newDragFixture(cfg)
 	f.send(withMods(dragDown(150, 110, 1.00), cmd))

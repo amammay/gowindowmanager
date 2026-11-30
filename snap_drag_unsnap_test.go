@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -92,7 +93,7 @@ func TestSnapDragUnsnapRestoreDisabledDoesNothing(t *testing.T) {
 }
 
 func TestSnapDragSizeChangeSuppressesRestoreOnlyForSizeActions(t *testing.T) {
-	cfg := snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: false, ObtainWindowOnClick: true}
+	cfg := snapdrag.Config{UnsnapRestore: true, UnsnapRestoreFromSizeChange: false, ObtainWindowOnClick: true}
 
 	t.Run("size action", func(t *testing.T) {
 		f := newDragFixture(cfg)
@@ -130,7 +131,7 @@ func TestSnapDragAchievedSizeMismatchKeepsNativeSizeRestorePending(t *testing.T)
 	f.expect(t, "setframe 200,150,800,600 pos=false", "forget 7", "resolve 300,160 prior=none")
 
 	pending := f.m.nativeSizeRestore
-	require.Falsef(t, pending == nil || pending.windowID != 7 || pending.size != (snapDragSize{Width: 800, Height: 600}) ||
+	require.Falsef(t, pending == nil || pending.windowID != 7 || pending.size != (snapdrag.Size{Width: 800, Height: 600}) ||
 		pending.lastAttemptOrigin != (snapPoint{X: 200, Y: 150}), "nativeSizeRestore = %+v, want window 7 at 800x600 from 200,150", pending)
 
 	// The window is now 600x600, so the release is not a movement without
@@ -140,7 +141,7 @@ func TestSnapDragAchievedSizeMismatchKeepsNativeSizeRestorePending(t *testing.T)
 	f.expect(t)
 	require.Nilf(t, f.m.nativeSizeRestore, "nativeSizeRestore not cleared on release")
 	rr := f.m.releasedRestore
-	require.Falsef(t, rr == nil || rr.windowID != 7 || rr.size != (snapDragSize{Width: 800, Height: 600}), "releasedRestore = %+v, want window 7 at 800x600", rr)
+	require.Falsef(t, rr == nil || rr.windowID != 7 || rr.size != (snapdrag.Size{Width: 800, Height: 600}), "releasedRestore = %+v, want window 7 at 800x600", rr)
 
 	// The next mouse-down starts a fresh gesture and clears the released restore.
 	f.send(dragDown(150, 110, 2.00))

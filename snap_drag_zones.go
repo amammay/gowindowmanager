@@ -1,6 +1,9 @@
 package main
 
-import "github.com/amammay/gowindowmanager/internal/geometry"
+import (
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
+)
 
 // resolve is the machine's zone lookup. It converts the flipped location and the
 // display frames to Cocoa space and runs the zone resolver. Its area.Screen indexes
@@ -20,18 +23,17 @@ func (c *snapDragController) resolve(loc snapPoint, prior *snapArea) *snapArea {
 
 // snapScreenFrames converts display frames from the flipped, top-left space to
 // Cocoa's bottom-left space, and returns the flipped top edge that the conversion
-// uses. The primary display is the one at the origin of Cocoa space, which
-// rg_displays reports as NSScreen.screens[0]. Its flipped maxY is the top edge,
-// so a Cocoa Y is top minus a flipped maxY. The frames keep the order of ds.
+// uses. The conversion is snapdrag.ScreenFramesToCocoa; this keeps the zone
+// resolver's snapFrame type. The frames keep the order of ds.
 func snapScreenFrames(ds []Display, primary int) ([]snapFrame, float64) {
-	if primary < 0 || primary >= len(ds) {
-		primary = 0
-	}
-	top := ds[primary].Frame.EndY()
-	frames := make([]snapFrame, len(ds))
+	flipped := make([]geometry.Rect, len(ds))
 	for i, d := range ds {
-		f := d.Frame
-		frames[i] = snapFrame{X: f.X, Y: top - f.EndY(), W: f.Width, H: f.Height}
+		flipped[i] = geometry.Rect(d.Frame)
+	}
+	cocoa, top := snapdrag.ScreenFramesToCocoa(flipped, primary)
+	frames := make([]snapFrame, len(cocoa))
+	for i, f := range cocoa {
+		frames[i] = snapFrame{X: f.X, Y: f.Y, W: f.Width, H: f.Height}
 	}
 	return frames, top
 }

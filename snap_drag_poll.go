@@ -1,7 +1,8 @@
 package main
 
 import (
-	"strings"
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 )
 
 // Poll feeds the queued events to the machine. It first runs the size restore
@@ -26,18 +27,18 @@ func (c *snapDragController) Poll() {
 		c.dropEvents(events)
 		return
 	}
-	if hasSnapDragDown(events) {
+	if snapdrag.HasDown(events) {
 		c.refreshFullScreenGate()
-		if c.machine.fullScreenGate.suspendsListening {
+		if c.machine.fullScreenGate.SuspendsListening {
 			c.dropEvents(events)
 			return
 		}
 	}
-	for _, ev := range coalesceSnapDragEvents(events) {
-		if ev.Kind == snapDragDown && c.onMouseDown != nil {
+	for _, ev := range snapdrag.CoalesceEvents(events) {
+		if ev.Kind == snapdrag.KindDown && c.onMouseDown != nil {
 			c.onMouseDown(ev.Timestamp)
 		}
-		if ev.Kind == snapDragKeyDown {
+		if ev.Kind == snapdrag.KindKeyDown {
 			// Any key press ends a preview that waits for the placement, as
 			// upstream's keyDown does with box.waitingForPlacement. The motion
 			// continues, and the held preview's later cleanup does nothing.
@@ -50,18 +51,18 @@ func (c *snapDragController) Poll() {
 
 // dropEvents discards a batch that the machine must not see: it reports the
 // mouse-downs, resets the gesture and releases its handles.
-func (c *snapDragController) dropEvents(events []snapDragEvent) {
+func (c *snapDragController) dropEvents(events []snapdrag.Event) {
 	c.notifyMouseDowns(events)
 	c.machine.Reset()
 	c.releaseUnreferenced()
 }
 
-func (c *snapDragController) notifyMouseDowns(events []snapDragEvent) {
+func (c *snapDragController) notifyMouseDowns(events []snapdrag.Event) {
 	if c.onMouseDown == nil {
 		return
 	}
 	for _, ev := range events {
-		if ev.Kind == snapDragDown {
+		if ev.Kind == snapdrag.KindDown {
 			c.onMouseDown(ev.Timestamp)
 		}
 	}
@@ -83,33 +84,7 @@ func (c *snapDragController) suppressed() bool {
 	if c.ignoreDragSnapToo {
 		return true
 	}
-	return bundleIDHasPrefix(bundleID, available, c.fullIgnoreBundleIds)
-}
-
-// bundleIDHasPrefix reports whether the bundle identifier is available and starts
-// with one of the prefixes. Upstream's starts(with:) matches an empty prefix too,
-// but settings reject empty entries, so an empty prefix never reaches here.
-func bundleIDHasPrefix(bundleID string, available bool, prefixes []string) bool {
-	if !available {
-		return false
-	}
-	for _, prefix := range prefixes {
-		if strings.HasPrefix(bundleID, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
-// hasSnapDragDown reports whether a batch holds a mouse-down, the only event
-// that the fullscreen gate decides on.
-func hasSnapDragDown(events []snapDragEvent) bool {
-	for _, ev := range events {
-		if ev.Kind == snapDragDown {
-			return true
-		}
-	}
-	return false
+	return snapdrag.BundleIDHasPrefix(bundleID, available, c.fullIgnoreBundleIds)
 }
 
 // refreshFullScreenGate reads the focused window's fullscreen state and the
@@ -119,15 +94,15 @@ func hasSnapDragDown(events []snapDragEvent) bool {
 func (c *snapDragController) refreshFullScreenGate() {
 	fullScreen, frame, ok := c.native.FocusedWindowFullScreen()
 	fullScreen = fullScreen && ok
-	var windowFrame *Rect
+	var windowFrame *geometry.Rect
 	if fullScreen {
-		windowFrame = &frame
+		windowFrame = (*geometry.Rect)(&frame)
 	}
-	var displayFrames []Rect
+	var displayFrames []geometry.Rect
 	for _, screen := range c.screenList() {
-		displayFrames = append(displayFrames, screen.Frame)
+		displayFrames = append(displayFrames, geometry.Rect(screen.Frame))
 	}
-	c.machine.SetFullScreenGate(newFullScreenSnapGate(fullScreen, windowFrame, displayFrames))
+	c.machine.SetFullScreenGate(snapdrag.NewFullScreenGate(fullScreen, windowFrame, displayFrames))
 }
 
 // screenList returns the session's displays, flipped, for the size restores and
@@ -176,18 +151,4 @@ func (c *snapDragController) releaseUnreferenced() {
 		c.live[i] = nil
 	}
 	c.live = kept
-}
-
-// coalesceSnapDragEvents keeps every event except a dragged event that is
-// followed directly by another dragged event. So each run of dragged events is
-// reduced to its last event, which keeps that event's modifiers and timestamp.
-func coalesceSnapDragEvents(events []snapDragEvent) []snapDragEvent {
-	out := make([]snapDragEvent, 0, len(events))
-	for i, ev := range events {
-		if ev.Kind == snapDragDragged && i+1 < len(events) && events[i+1].Kind == snapDragDragged {
-			continue
-		}
-		out = append(out, ev)
-	}
-	return out
 }

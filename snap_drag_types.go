@@ -1,66 +1,17 @@
 package main
 
-// The machine's inputs and the interfaces of its collaborators.
+import "github.com/amammay/gowindowmanager/internal/snapdrag"
 
-type snapDragEventKind int
-
-const (
-	snapDragDown snapDragEventKind = iota
-	snapDragUp
-	snapDragDragged
-	snapDragKeyDown
-)
-
-// snapDragEvent is the part of an NSEvent that the machine reads.
-type snapDragEvent struct {
-	Kind        snapDragEventKind
-	Location    snapPoint // flipped; read only when HasLocation
-	HasLocation bool
-	Modifiers   uint64  // NSEvent modifier flags
-	KeyCode     int     // keyDown only
-	Timestamp   float64 // seconds, as NSEvent.timestamp
-	// EventWindowID is the window the event targets, 0 when it names none.
-	EventWindowID uint32
-}
-
-func (ev snapDragEvent) locationPtr() *snapPoint {
-	if !ev.HasLocation {
-		return nil
-	}
-	p := ev.Location
-	return &p
-}
-
-const (
-	snapDragEscapeKeyCode         = 53
-	snapDragDeviceIndependentMask = uint64(0xffff0000)
-	snapDragWindowIDAttemptLimit  = 20
-	snapDragWindowIDRetryInterval = 0.1
-	snapDragSizeTolerance         = 1.0
-)
-
-// snapDragConfig holds the settings the machine reads on every event.
-type snapDragConfig struct {
-	// SnapModifiers is upstream's snapModifiers. Zero requires no modifiers.
-	SnapModifiers               uint64
-	UnsnapRestore               bool
-	UnsnapRestoreFromSizeChange bool
-	// ObtainWindowOnClick looks up the window at mouse-down, as upstream's
-	// obtainWindowOnClick does. When it is false, the lookup happens on the
-	// first drag, through the window-ID retry path.
-	ObtainWindowOnClick bool
-	// HapticFeedbackOnSnap plays the alignment haptic when a drag enters a new
-	// snap zone.
-	HapticFeedbackOnSnap bool
-}
+// The machine's inputs and the interfaces of its collaborators. The event,
+// configuration and gesture types are in internal/snapdrag.
 
 // snapDragConfigFrom reads the drag settings from a snapshot.
-func snapDragConfigFrom(s SettingsSnapshot) snapDragConfig {
+func snapDragConfigFrom(s SettingsSnapshot) snapdrag.Config {
 	var mods uint64
 	if s.SnapModifiers > 0 {
 		mods = uint64(s.SnapModifiers)
 	}
-	return snapDragConfig{
+	return snapdrag.Config{
 		SnapModifiers:               mods,
 		UnsnapRestore:               s.UnsnapRestore,
 		UnsnapRestoreFromSizeChange: s.UnsnapRestoreFromSizeChange,

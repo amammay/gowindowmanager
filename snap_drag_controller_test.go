@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -49,7 +50,7 @@ func TestSnapControllerDeliversAnimationMouseDownWithSnappingOff(t *testing.T) {
 		err := c.Sync(settings)
 		require.NoError(t, err)
 	}
-	tap.events = []snapDragEvent{{Kind: snapDragDown}}
+	tap.events = []snapdrag.Event{{Kind: snapdrag.KindDown}}
 	c.Poll()
 	if tap.starts != 1 || tap.lastStart.Filter || downs != 1 || tap.hits != 0 {
 		require.FailNowf(t, "test failure", "starts=%d filter=%v downs=%d drag lookups=%d", tap.starts, tap.lastStart.Filter, downs, tap.hits)
@@ -82,7 +83,7 @@ func TestSnapControllerObtainWindowOnClickSyncsLookup(t *testing.T) {
 			err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.ObtainWindowOnClick = obtain }))
 			require.NoError(t, err)
 		}
-		tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+		tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 		c.Poll()
 		return tap.hits
 	}

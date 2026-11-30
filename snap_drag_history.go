@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snapdrag"
+
 // snapDragHistoryEnv is the machine's view of the session history, keyed by
 // CGWindowID. It uses the same states as the keyboard and title bar actions.
 type snapDragHistoryEnv struct{ c *snapDragController }
@@ -12,7 +14,7 @@ func (h snapDragHistoryEnv) LastAction(id uint32) (Rect, bool, bool) {
 	if state == nil || state.lastAction == "" {
 		return Rect{}, false, false
 	}
-	return state.lastFrame, snapSizeAction(state.lastAction), true
+	return state.lastFrame, snapdrag.IsSizeAction(state.lastAction), true
 }
 
 // ForgetLastAction clears the last action and the frame it left, as removing
@@ -75,22 +77,6 @@ func (c *snapDragController) setRestoreRect(id uint32, r Rect) {
 	}
 	c.session.trackWindow(&historyState{window: kept, restoreFrame: r, cycleSizes: c.session.selectedCycleSizes})
 }
-
-// snapSizeActions are the actions whose upstream category is .size, the ones
-// that unsnap restoration can be suppressed for.
-var snapSizeActions = map[string]bool{
-	"almost-maximize": true,
-	"maximize-height": true,
-	"larger":          true,
-	"smaller":         true,
-	"larger-width":    true,
-	"smaller-width":   true,
-	"larger-height":   true,
-	"smaller-height":  true,
-}
-
-// snapSizeAction reports whether the action is one of the .size actions.
-func snapSizeAction(name string) bool { return snapSizeActions[name] }
 
 // trackWindow adds a window to the session's history, closing the oldest
 // tracked window when the limit is exceeded, as performWindow does.

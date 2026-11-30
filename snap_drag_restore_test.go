@@ -1,7 +1,7 @@
 package main
 
 import (
-	"math"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,11 +17,11 @@ func twoScreens() []snapDragScreen {
 
 func oneScreen() []snapDragScreen { return twoScreens()[:1] }
 
-var restoreTarget = snapDragSize{Width: 800, Height: 600}
+var restoreTarget = snapdrag.Size{Width: 800, Height: 600}
 
 // restoreFixture is a machine after a mouse-down on window 7, which is at
 // dragInitialFrame. The screens are the displays the restores see.
-func restoreFixture(t *testing.T, cfg snapDragConfig, screens []snapDragScreen) *dragFixture {
+func restoreFixture(t *testing.T, cfg snapdrag.Config, screens []snapDragScreen) *dragFixture {
 	t.Helper()
 	f := newDragFixture(cfg)
 	f.m.screens = func() []snapDragScreen { return screens }
@@ -186,7 +186,7 @@ func TestRunDeferredSkipsWhenGuardsFail(t *testing.T) {
 			f.moveTo(Rect{X: 600, Y: 100, Width: 800, Height: 600})
 		}},
 		{"the gesture is held", func(f *dragFixture, t *testing.T) {
-			f.m.nativeGesture.begin()
+			f.m.nativeGesture.Begin()
 		}},
 		{"listening was reset", func(f *dragFixture, t *testing.T) {
 			f.m.Reset()
@@ -206,40 +206,5 @@ func TestRunDeferredSkipsWhenGuardsFail(t *testing.T) {
 			f.rec.calls = nil
 			require.Nil(t, f.m.releasedRestore, "a skipped restore must still be consumed")
 		})
-	}
-}
-
-func TestConstrainFrameToBounds(t *testing.T) {
-	// The bounds run from y 25 to y 800, as a visible frame below a menu bar.
-	bounds := Rect{X: 0, Y: 25, Width: 1000, Height: 775}
-	cases := []struct {
-		name  string
-		frame Rect
-		gap   float64
-		want  Rect
-	}{
-		{"inside is unchanged", Rect{X: 100, Y: 100, Width: 200, Height: 200}, 0, Rect{X: 100, Y: 100, Width: 200, Height: 200}},
-		{"left overflow moves to the left edge", Rect{X: -50, Y: 100, Width: 200, Height: 200}, 0, Rect{X: 0, Y: 100, Width: 200, Height: 200}},
-		{"left overflow ignores the gap", Rect{X: -50, Y: 100, Width: 200, Height: 200}, 10, Rect{X: 0, Y: 100, Width: 200, Height: 200}},
-		{"right overflow moves inside", Rect{X: 900, Y: 100, Width: 200, Height: 200}, 0, Rect{X: 800, Y: 100, Width: 200, Height: 200}},
-		{"right overflow keeps the gap", Rect{X: 900, Y: 100, Width: 200, Height: 200}, 10, Rect{X: 790, Y: 100, Width: 200, Height: 200}},
-		{"bottom overflow moves up and ignores the gap", Rect{X: 100, Y: 700, Width: 200, Height: 200}, 10, Rect{X: 100, Y: 600, Width: 200, Height: 200}},
-		{"top overflow uses the gap", Rect{X: 100, Y: 0, Width: 200, Height: 200}, 10, Rect{X: 100, Y: 35, Width: 200, Height: 200}},
-		{"top overflow without a gap", Rect{X: 100, Y: 0, Width: 200, Height: 200}, 0, Rect{X: 100, Y: 25, Width: 200, Height: 200}},
-		{"both edges overflow", Rect{X: 950, Y: 760, Width: 200, Height: 200}, 5, Rect{X: 795, Y: 600, Width: 200, Height: 200}},
-		{"a window wider than the bounds favours the far right edge", Rect{X: 50, Y: 100, Width: 1200, Height: 100}, 0, Rect{X: -200, Y: 100, Width: 1200, Height: 100}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := constrainFrameToBounds(tc.frame, bounds, tc.gap)
-				require.Equalf(t, tc.want, got, "constrained = %+v, want %+v", got, tc.want)
-			}
-		})
-	}
-	nonFinite := Rect{X: math.Inf(1), Y: 1, Width: 100, Height: 100}
-	{
-		got := constrainFrameToBounds(nonFinite, bounds, 0)
-		require.Equalf(t, nonFinite, got, "a non-finite frame must be returned unchanged, got %+v", got)
 	}
 }

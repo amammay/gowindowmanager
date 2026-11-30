@@ -1,6 +1,8 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"reflect"
 	"strings"
 	"testing"
@@ -52,10 +54,10 @@ func TestSnapMouseDownForwardsToTheAnimator(t *testing.T) {
 	noErr(t, c.Sync(DefaultSettings()))
 	downs := 0
 	c.onMouseDown = func(float64) { downs++ }
-	tap.events = []snapDragEvent{{Kind: snapDragDown, Location: snapPoint{X: 5, Y: 5}, HasLocation: true}}
+	tap.events = []snapdrag.Event{{Kind: snapdrag.KindDown, Location: geometry.Point{X: 5, Y: 5}, HasLocation: true}}
 	c.Poll()
 	require.Equalf(t, 1, downs, "mouse-down forwarded %d times, want 1", downs)
-	tap.events = []snapDragEvent{{Kind: snapDragDragged, Location: snapPoint{X: 6, Y: 6}, HasLocation: true}}
+	tap.events = []snapdrag.Event{{Kind: snapdrag.KindDragged, Location: geometry.Point{X: 6, Y: 6}, HasLocation: true}}
 	c.Poll()
 	require.Equalf(t, 1, downs, "a drag was forwarded as a mouse-down: %d", downs)
 }
