@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
@@ -30,7 +31,7 @@ func restoreFixture(t *testing.T, cfg snapdrag.Config, screens []snapDragScreen)
 	return f
 }
 
-func setPendingRestore(f *dragFixture, origin snapPoint) {
+func setPendingRestore(f *dragFixture, origin snaparea.Point) {
 	f.m.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 7, size: restoreTarget, lastAttemptOrigin: origin}
 }
 
@@ -39,8 +40,8 @@ func TestRetryNativeSizeRestoreRules(t *testing.T) {
 		name       string
 		screens    []snapDragScreen
 		frame      Rect
-		origin     snapPoint
-		cursor     *snapPoint
+		origin     snaparea.Point
+		cursor     *snaparea.Point
 		clampWidth float64
 		want       []string
 		pending    bool
@@ -48,55 +49,55 @@ func TestRetryNativeSizeRestoreRules(t *testing.T) {
 		{
 			name:    "origin moved applies the size and clears when achieved",
 			screens: oneScreen(), frame: Rect{X: 200, Y: 150, Width: 400, Height: 300},
-			origin: snapPoint{X: 100, Y: 100},
+			origin: snaparea.Point{X: 100, Y: 100},
 			want:   []string{"setframe 200,150,800,600 pos=false"},
 		},
 		{
 			name: "origin unchanged since the last attempt skips", screens: oneScreen(),
-			frame: Rect{X: 200, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 200, Y: 150},
+			frame: Rect{X: 200, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 200, Y: 150},
 			pending: true,
 		},
 		{
 			name: "width growth that cannot fit at the origin skips", screens: oneScreen(),
-			frame: Rect{X: 300, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
+			frame: Rect{X: 300, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
 			pending: true,
 		},
 		{
 			name: "height growth that cannot fit at the origin skips", screens: oneScreen(),
-			frame: Rect{X: 100, Y: 400, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
+			frame: Rect{X: 100, Y: 400, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
 			pending: true,
 		},
 		{
 			// The width is already past the saved one, so only height is checked,
 			// and height fits from y 100.
 			name: "an axis already larger than requested is not checked", screens: oneScreen(),
-			frame: Rect{X: 100, Y: 100, Width: 900, Height: 300}, origin: snapPoint{X: 0, Y: 0},
+			frame: Rect{X: 100, Y: 100, Width: 900, Height: 300}, origin: snaparea.Point{X: 0, Y: 0},
 			want: []string{"setframe 100,100,800,600 pos=false"},
 		},
 		{
 			name: "a size the window cannot reach stays pending", screens: oneScreen(),
-			frame: Rect{X: 200, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
+			frame: Rect{X: 200, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
 			clampWidth: 600, want: []string{"setframe 200,150,800,600 pos=false"}, pending: true,
 		},
 		{
 			name: "the cursor's display decides the fit, which passes", screens: twoScreens(),
-			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
-			cursor: &snapPoint{X: 1500, Y: 400},
+			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
+			cursor: &snaparea.Point{X: 1500, Y: 400},
 			want:   []string{"setframe 900,150,800,600 pos=false"},
 		},
 		{
 			name: "the cursor's display decides the fit, which fails", screens: twoScreens(),
-			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
-			cursor: &snapPoint{X: 500, Y: 400}, pending: true,
+			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
+			cursor: &snaparea.Point{X: 500, Y: 400}, pending: true,
 		},
 		{
 			name: "no display holds the point, so the fit is not checked", screens: nil,
-			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snapPoint{X: 100, Y: 100},
+			frame: Rect{X: 900, Y: 150, Width: 400, Height: 300}, origin: snaparea.Point{X: 100, Y: 100},
 			want: []string{"setframe 900,150,800,600 pos=false"},
 		},
 		{
 			name: "a size already matching clears the record", screens: oneScreen(),
-			frame: Rect{X: 200, Y: 150, Width: 800, Height: 600}, origin: snapPoint{X: 100, Y: 100},
+			frame: Rect{X: 200, Y: 150, Width: 800, Height: 600}, origin: snaparea.Point{X: 100, Y: 100},
 		},
 	}
 	for _, tc := range cases {
@@ -118,7 +119,7 @@ func TestRetryNativeSizeRestoreGuards(t *testing.T) {
 	t.Run("unsnap restore off", func(t *testing.T) {
 		f := restoreFixture(t, previewOnly, oneScreen())
 		f.moveTo(Rect{X: 200, Y: 150, Width: 400, Height: 300})
-		setPendingRestore(f, snapPoint{X: 100, Y: 100})
+		setPendingRestore(f, snaparea.Point{X: 100, Y: 100})
 		f.m.retryNativeSizeRestore(nil)
 		f.expect(t)
 		require.NotNil(t, f.m.nativeSizeRestore, "the record must stay pending when unsnap restore is off")
@@ -126,7 +127,7 @@ func TestRetryNativeSizeRestoreGuards(t *testing.T) {
 	t.Run("another window", func(t *testing.T) {
 		f := restoreFixture(t, restoreOn, oneScreen())
 		f.moveTo(Rect{X: 200, Y: 150, Width: 400, Height: 300})
-		f.m.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 8, size: restoreTarget, lastAttemptOrigin: snapPoint{X: 100, Y: 100}}
+		f.m.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 8, size: restoreTarget, lastAttemptOrigin: snaparea.Point{X: 100, Y: 100}}
 		f.m.retryNativeSizeRestore(nil)
 		f.expect(t)
 	})
@@ -144,7 +145,7 @@ func TestRetryNativeSizeRestoreGuards(t *testing.T) {
 func releasedFixture(t *testing.T, screens []snapDragScreen) *dragFixture {
 	t.Helper()
 	f := restoreFixture(t, restoreOn, screens)
-	setPendingRestore(f, snapPoint{X: 100, Y: 100})
+	setPendingRestore(f, snaparea.Point{X: 100, Y: 100})
 	f.send(dragUp(150, 110, 1.10))
 	f.expect(t)
 	if f.m.nativeSizeRestore != nil || f.m.releasedRestore == nil {

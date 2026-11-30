@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 )
 
@@ -14,7 +15,7 @@ import (
 type snapDragNativeSizeRestore struct {
 	windowID          uint32
 	size              snapdrag.Size
-	lastAttemptOrigin snapPoint
+	lastAttemptOrigin snaparea.Point
 }
 
 // snapDragScreen is one display for the size restores: its flipped frame, which
@@ -34,7 +35,7 @@ type snapDragReleasedRestore struct {
 // unsnapRestore restores a window's saved size when a drag moves it away from
 // its snap, and forgets that snap. A window that Rectangle did not place has
 // its pre-drag frame recorded instead.
-func (m *snapDragMachine) unsnapRestore(id uint32, current Rect, cursor *snapPoint) {
+func (m *snapDragMachine) unsnapRestore(id uint32, current Rect, cursor *snaparea.Point) {
 	if !m.cfg.UnsnapRestore {
 		return
 	}
@@ -48,7 +49,7 @@ func (m *snapDragMachine) unsnapRestore(id uint32, current Rect, cursor *snapPoi
 	}
 	if m.windowElement != nil {
 		// cursorLoc ?? NSEvent.mouseLocation: the cursor is read only without an event location.
-		var fallback snapPoint
+		var fallback snaparea.Point
 		if cursor != nil {
 			fallback = *cursor
 		} else {
@@ -66,7 +67,7 @@ func (m *snapDragMachine) unsnapRestore(id uint32, current Rect, cursor *snapPoi
 			m.nativeSizeRestore = &snapDragNativeSizeRestore{
 				windowID:          id,
 				size:              snapdrag.SizeOf(geometry.Rect(restore)),
-				lastAttemptOrigin: snapPoint{X: current.X, Y: current.Y},
+				lastAttemptOrigin: snaparea.Point{X: current.X, Y: current.Y},
 			}
 		}
 	}
@@ -126,7 +127,7 @@ func (m *snapDragMachine) getRestoreRect(id uint32) (Rect, bool) {
 
 // screenContaining is the first display whose flipped frame holds the point,
 // as upstream's NSScreen.screens.first(where:) finds it.
-func (m *snapDragMachine) screenContaining(p snapPoint) (snapDragScreen, bool) {
+func (m *snapDragMachine) screenContaining(p snaparea.Point) (snapDragScreen, bool) {
 	if m.screens == nil {
 		return snapDragScreen{}, false
 	}
@@ -143,7 +144,7 @@ func (m *snapDragMachine) screenContaining(p snapPoint) (snapDragScreen, bool) {
 // the window has moved since the last attempt, unless the growth cannot fit at
 // the current origin on the display under the cursor. Position stays with the
 // app, so only the size is written.
-func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
+func (m *snapDragMachine) retryNativeSizeRestore(cursor *snaparea.Point) {
 	pending := m.nativeSizeRestore
 	if pending == nil || m.windowId == nil || pending.windowID != *m.windowId ||
 		m.windowElement == nil || !m.cfg.UnsnapRestore {
@@ -160,7 +161,7 @@ func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
 	if current.X == pending.lastAttemptOrigin.X && current.Y == pending.lastAttemptOrigin.Y {
 		return
 	}
-	point := snapPoint{X: current.X + current.Width/2, Y: current.Y + current.Height/2}
+	point := snaparea.Point{X: current.X + current.Width/2, Y: current.Y + current.Height/2}
 	if cursor != nil {
 		point = *cursor
 	}
@@ -169,7 +170,7 @@ func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
 	if screen, ok := m.screenContaining(point); ok && !snapdrag.GrowthFits(geometry.Rect(current), pending.size, geometry.Rect(screen.Visible)) {
 		return
 	}
-	pending.lastAttemptOrigin = snapPoint{X: current.X, Y: current.Y}
+	pending.lastAttemptOrigin = snaparea.Point{X: current.X, Y: current.Y}
 	_ = m.windowElement.SetFrame(Rect(snapdrag.WithSize(geometry.Rect(current), pending.size)), false)
 	if !snapdrag.NeedsNativeSizeRestore(achievedSize(m.windowElement), pending.size) {
 		m.nativeSizeRestore = nil
@@ -223,7 +224,7 @@ func (m *snapDragMachine) RunDeferred() {
 		return
 	}
 	target := Rect(snapdrag.WithSize(geometry.Rect(current), rr.size))
-	if screen, ok := m.screenContaining(snapPoint{X: current.X, Y: current.Y}); ok {
+	if screen, ok := m.screenContaining(snaparea.Point{X: current.X, Y: current.Y}); ok {
 		target = Rect(snapdrag.ConstrainFrameToBounds(geometry.Rect(target), geometry.Rect(screen.Visible), 0))
 	}
 	_ = rr.element.SetFrame(target, true)

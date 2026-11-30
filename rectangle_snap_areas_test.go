@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"os"
 	"regexp"
 	"strconv"
@@ -27,12 +28,12 @@ func snapAreaRectangleString(text string) string {
 
 func TestRectangleImportSnapAreasFromSwiftEncoding(t *testing.T) {
 	settings, notes := importRectangleString(t, rectangleExport("", `"landscapeSnapAreas":`+snapAreaRectangleString(swiftEncodedSnapAreas)))
-	want := map[directional]snapAreaConfig{
-		dirBottomLeft: {},
-		dirTop:        {action: actMaximize},
-		dirBottom:     {compound: compoundThirds},
-		dirTopLeft:    {action: actTopLeft},
-		dirLeft:       {compound: compoundLeftTopBottomHalf},
+	want := map[snaparea.Directional]snaparea.Config{
+		snaparea.DirBottomLeft: {},
+		snaparea.DirTop:        {Action: snaparea.ActMaximize},
+		snaparea.DirBottom:     {Compound: snaparea.CompoundThirds},
+		snaparea.DirTopLeft:    {Action: snaparea.ActTopLeft},
+		snaparea.DirLeft:       {Compound: snaparea.CompoundLeftTopBottomHalf},
 	}
 	require.Equalf(t, want, settings.LandscapeSnapAreas, "landscape = %+v; want %+v", settings.LandscapeSnapAreas, want)
 	require.Nilf(t, settings.PortraitSnapAreas, "an absent portrait map must stay unconfigured: %+v", settings.PortraitSnapAreas)
@@ -94,13 +95,13 @@ func TestRectangleImportSnapAreasSkipsUnrepresentableMaps(t *testing.T) {
 
 func TestRectangleExportSnapAreasFormat(t *testing.T) {
 	s := DefaultSettings()
-	s.LandscapeSnapAreas = map[directional]snapAreaConfig{
-		dirBottom:  {},
-		dirLeft:    {compound: compoundLeftTopBottomHalf},
-		dirTop:     {action: actMaximize},
-		dirTopLeft: {action: actTopLeft},
+	s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{
+		snaparea.DirBottom:  {},
+		snaparea.DirLeft:    {Compound: snaparea.CompoundLeftTopBottomHalf},
+		snaparea.DirTop:     {Action: snaparea.ActMaximize},
+		snaparea.DirTopLeft: {Action: snaparea.ActTopLeft},
 	}
-	s.PortraitSnapAreas = map[directional]snapAreaConfig{}
+	s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{}
 	defaults := exportedRectangleDefaults(t, s)
 
 	stringOf := func(key string) string {
@@ -133,7 +134,7 @@ func TestRectangleExportSnapAreasRejectsActionWithoutRectangleCase(t *testing.T)
 	// Validation admits only snap-eligible catalogue actions, and every one of
 	// them has a Rectangle case, so an unknown name reaches the encoder only when
 	// called directly. The encoder must report it rather than write a guess.
-	_, err := rectangleSnapAreaJSON(map[directional]snapAreaConfig{dirTop: {action: "no-such-action"}})
+	_, err := rectangleSnapAreaJSON(map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "no-such-action"}})
 	require.ErrorIsf(t, err, errRectangleNotExportable, "err = %v; want errRectangleNotExportable", err)
 	// Every snap-eligible catalogue action must have a Rectangle case, or the
 	// export would drop a configured map.
@@ -150,20 +151,20 @@ func TestRectangleExportSnapAreasRejectsActionWithoutRectangleCase(t *testing.T)
 
 func TestRectangleSnapAreasRoundTrip(t *testing.T) {
 	s := DefaultSettings()
-	s.LandscapeSnapAreas = map[directional]snapAreaConfig{
-		dirTopLeft:     {action: actTopLeft},
-		dirTop:         {action: actMaximize},
-		dirTopRight:    {action: actTopRight},
-		dirLeft:        {compound: compoundLeftTopBottomHalf},
-		dirRight:       {compound: compoundRightTopBottomHalf},
-		dirBottomLeft:  {},
-		dirBottom:      {compound: compoundBottomEighths},
-		dirBottomRight: {action: actLeftTodo},
+	s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{
+		snaparea.DirTopLeft:     {Action: snaparea.ActTopLeft},
+		snaparea.DirTop:         {Action: snaparea.ActMaximize},
+		snaparea.DirTopRight:    {Action: snaparea.ActTopRight},
+		snaparea.DirLeft:        {Compound: snaparea.CompoundLeftTopBottomHalf},
+		snaparea.DirRight:       {Compound: snaparea.CompoundRightTopBottomHalf},
+		snaparea.DirBottomLeft:  {},
+		snaparea.DirBottom:      {Compound: snaparea.CompoundBottomEighths},
+		snaparea.DirBottomRight: {Action: snaparea.ActLeftTodo},
 	}
-	s.PortraitSnapAreas = map[directional]snapAreaConfig{
-		dirLeft:   {compound: compoundPortraitThirdsSide},
-		dirRight:  {compound: compoundPortraitThirdsSide},
-		dirBottom: {compound: compoundHalves},
+	s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{
+		snaparea.DirLeft:   {Compound: snaparea.CompoundPortraitThirdsSide},
+		snaparea.DirRight:  {Compound: snaparea.CompoundPortraitThirdsSide},
+		snaparea.DirBottom: {Compound: snaparea.CompoundHalves},
 	}
 	data, _, err := ExportRectangleConfig(s)
 	require.NoError(t, err)

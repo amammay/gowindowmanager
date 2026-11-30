@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 )
 
 // errRectangleNotExportable marks a setting that has no Rectangle equivalent. The
@@ -12,15 +13,15 @@ var errRectangleNotExportable = errors.New("no Rectangle equivalent")
 
 // rectangleDirectionalNames maps upstream Directional raw values to the keys of
 // a snap-area map. Upstream's center (9) is never configured, so it has no name.
-var rectangleDirectionalNames = map[int]directional{
-	1: dirTopLeft,
-	2: dirTop,
-	3: dirTopRight,
-	4: dirLeft,
-	5: dirRight,
-	6: dirBottomLeft,
-	7: dirBottom,
-	8: dirBottomRight,
+var rectangleDirectionalNames = map[int]snaparea.Directional{
+	1: snaparea.DirTopLeft,
+	2: snaparea.DirTop,
+	3: snaparea.DirTopRight,
+	4: snaparea.DirLeft,
+	5: snaparea.DirRight,
+	6: snaparea.DirBottomLeft,
+	7: snaparea.DirBottom,
+	8: snaparea.DirBottomRight,
 }
 
 // rectangleSnapAreaDocument converts the JSON text of an upstream
@@ -77,7 +78,7 @@ func rectangleSnapAreaDocument(encoded string) (map[string]snapAreaConfigDocumen
 			entry.Action = action
 		}
 		if value.Compound != nil {
-			key, ok := snapCompoundKeys[compoundSnapArea(*value.Compound)]
+			key, ok := snapCompoundKeys[snaparea.CompoundArea(*value.Compound)]
 			if !ok {
 				return nil, fmt.Errorf("compound %d is not a Rectangle compound snap area", *value.Compound)
 			}
@@ -92,7 +93,7 @@ func rectangleSnapAreaDocument(encoded string) (map[string]snapAreaConfigDocumen
 // the compact JSON text of upstream's dictionary for m, with the directionals in
 // ascending raw-value order so identical input gives identical text. An action
 // with no Rectangle case name returns errRectangleNotExportable.
-func rectangleSnapAreaJSON(m map[directional]snapAreaConfig) (string, error) {
+func rectangleSnapAreaJSON(m map[snaparea.Directional]snaparea.Config) (string, error) {
 	items := []any{}
 	for _, d := range snapDirectionalOrder {
 		config, ok := m[d]
@@ -101,14 +102,14 @@ func rectangleSnapAreaJSON(m map[directional]snapAreaConfig) (string, error) {
 		}
 		value := map[string]any{}
 		switch {
-		case config.action != "":
-			raw, found := rectangleWindowActionRaw[rectangleUpstreamName(config.action)]
+		case config.Action != "":
+			raw, found := rectangleWindowActionRaw[rectangleUpstreamName(config.Action)]
 			if !found {
-				return "", fmt.Errorf("action %q: %w", config.action, errRectangleNotExportable)
+				return "", fmt.Errorf("action %q: %w", config.Action, errRectangleNotExportable)
 			}
 			value["action"] = raw
-		case config.compound != 0:
-			value["compound"] = int(config.compound)
+		case config.Compound != 0:
+			value["compound"] = int(config.Compound)
 		}
 		items = append(items, int(d), value)
 	}

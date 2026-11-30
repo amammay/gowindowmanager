@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 
 	"github.com/amammay/gowindowmanager/internal/winanim"
 )
@@ -9,7 +10,7 @@ import (
 // Commit runs the snap of area on the dragged window. The handle moves to the
 // session, which closes it or keeps it in history. The machine's window ID and
 // its ID flag are not needed, since the session finds history by the handle.
-func (c *snapDragController) Commit(area snapArea, window snapDragWindow, _ uint32, _ bool) {
+func (c *snapDragController) Commit(area snaparea.Area, window snapDragWindow, _ uint32, _ bool) {
 	a, ok := window.(*snapDragWindowAdapter)
 	if !ok || !a.owned {
 		c.HidePreview()
@@ -58,7 +59,7 @@ func (c *snapDragController) settleHeldPreview(animator *winanim.Animator, motio
 // restore rect only for keyboard and title bar actions, so the frame saved
 // before the drag stays, and performWindow's displacement rule, which would
 // replace it with the frame at release, is undone here.
-func (s *actionSession) performSnap(w historyWindow, area snapArea) error {
+func (s *actionSession) performSnap(w historyWindow, area snaparea.Area) error {
 	if d, ok := LookupAction(area.Action); ok && d.kind == kindTodo {
 		return s.reflowTodoFrom(w, true, coop.SourceDragToSnap)
 	}

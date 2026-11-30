@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snaparea"
+
 // snapFootprintNative is the preview overlay's native surface. Tests substitute a
 // fake. The native implementation is in native_footprint_darwin.go, and native_other.go has
 // a stub.
@@ -24,7 +26,7 @@ type snapFootprintNative interface {
 // zone changes, so a zone change re-shows the overlay at the new target.
 // TODO: upstream's showSnapPreview recreates the window when the screen changes.
 // The frame move covers the same case here, since the panel is not tied to a screen.
-func (c *snapDragController) ShowPreview(area snapArea, _ snapDragWindow, current Rect) {
+func (c *snapDragController) ShowPreview(area snaparea.Area, _ snapDragWindow, current Rect) {
 	if c.footprintHeld {
 		c.HidePreview()
 	}
@@ -57,7 +59,7 @@ func (c *snapDragController) HidePreview() {
 
 // HoldPreview keeps a blurred preview only when this release still targets that
 // zone and the window can animate. Other releases hide before committing.
-func (c *snapDragController) HoldPreview(area snapArea, window snapDragWindow, id uint32) bool {
+func (c *snapDragController) HoldPreview(area snaparea.Area, window snapDragWindow, id uint32) bool {
 	if !c.footprintShown || !c.footprintBlurred || area != c.footprintArea {
 		return false
 	}

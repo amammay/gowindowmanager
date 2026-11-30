@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"os"
 	"slices"
 	"strings"
@@ -270,8 +271,8 @@ func TestApplySettingsAppShortcutChange(t *testing.T) {
 func TestApplySettingsRestoreDefaults(t *testing.T) {
 	s := DefaultSettings()
 	s.ShortcutPreset = shortcutPresetSpectacle
-	s.LandscapeSnapAreas = map[directional]snapAreaConfig{dirTop: {action: "left-half"}}
-	s.PortraitSnapAreas = map[directional]snapAreaConfig{}
+	s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "left-half"}}
+	s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{}
 	keep := s
 	changed, err := applySettingsWindowChange(&s, settingsWindowChange{settingsIDRestoreShortcuts, ""})
 	spectacle, _ := shortcutPresetShortcuts(shortcutPresetSpectacle)
@@ -366,8 +367,8 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 	changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:landscape:top", "action:left-half"})
 	require.Falsef(t, err != nil || !changed, "set top: changed=%v err=%v", changed, err)
 	// The whole map in effect is written, with top changed.
-	want := defaultSnapLandscape()
-	want[dirTop] = snapAreaConfig{action: "left-half"}
+	want := snaparea.DefaultLandscape()
+	want[snaparea.DirTop] = snaparea.Config{Action: "left-half"}
 	require.Falsef(t, fmt.Sprint(s.LandscapeSnapAreas) != fmt.Sprint(want) || s.PortraitSnapAreas != nil, "landscape = %v portrait = %v", s.LandscapeSnapAreas, s.PortraitSnapAreas)
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:landscape:top", "action:left-half"})
@@ -378,12 +379,12 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 		require.Falsef(t, !changed || err != nil, "none: changed=%v err=%v", changed, err)
 	}
 	{
-		_, ok := s.LandscapeSnapAreas[dirBottomLeft]
+		_, ok := s.LandscapeSnapAreas[snaparea.DirBottomLeft]
 		require.False(t, ok, "bottom-left still configured after choosing none")
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:portrait:right", "compound:portrait-top-bottom-halves"})
-		require.Falsef(t, !changed || err != nil || s.PortraitSnapAreas[dirRight].compound != compoundPortraitTopBottomHalves, "portrait right: changed=%v err=%v %v", changed, err, s.PortraitSnapAreas)
+		require.Falsef(t, !changed || err != nil || s.PortraitSnapAreas[snaparea.DirRight].Compound != snaparea.CompoundPortraitTopBottomHalves, "portrait right: changed=%v err=%v %v", changed, err, s.PortraitSnapAreas)
 	}
 	before := fmt.Sprint(s.LandscapeSnapAreas, s.PortraitSnapAreas)
 	for _, change := range []settingsWindowChange{
@@ -409,7 +410,7 @@ func TestPortraitDisplayConnected(t *testing.T) {
 	portrait := Display{Frame: Rect{X: 1920, Width: 1080, Height: 1920}}
 	require.False(t, portraitDisplayConnected([]Display{landscape}) || !portraitDisplayConnected([]Display{landscape, portrait}), "portrait detection")
 	// Upstream's test is !frame.isLandscape, and the snap areas of a square display
-	// use the portrait map (snapFrame.isLandscape), so its pickers must show.
+	// use the portrait map (snaparea.Frame.IsLandscape), so its pickers must show.
 	square := Display{Frame: Rect{Width: 1920, Height: 1920}}
 	require.True(t, portraitDisplayConnected([]Display{landscape, square}), "a square display does not show the portrait pickers that apply to it")
 }
@@ -467,7 +468,7 @@ func TestMenuBarSettingsSnapPickerWritesFile(t *testing.T) {
 	window.changes = []settingsWindowChange{{"snapArea:portrait:top", "action:top-half"}}
 	noErr(t, r.c.Poll())
 	file := r.fileSettings(t)
-	require.Falsef(t, file.PortraitSnapAreas[dirTop].action != "top-half" || len(file.PortraitSnapAreas) != 8 || file.LandscapeSnapAreas != nil, "file portrait=%v landscape=%v", file.PortraitSnapAreas, file.LandscapeSnapAreas)
+	require.Falsef(t, file.PortraitSnapAreas[snaparea.DirTop].Action != "top-half" || len(file.PortraitSnapAreas) != 8 || file.LandscapeSnapAreas != nil, "file portrait=%v landscape=%v", file.PortraitSnapAreas, file.LandscapeSnapAreas)
 	r.c.Sync(file)
 	model := window.last(t)
 	{

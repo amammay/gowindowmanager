@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snaparea"
+
 const CurrentSettingsVersion = 1
 
 // SettingsSnapshot is the validated configuration shared by the listener,
@@ -337,7 +339,7 @@ type SettingsSnapshot struct {
 	// defaults to 0 and must be finite and non-negative. It is versioned-only.
 	SnapBeforeReachingEdges float64 `json:"snapBeforeReachingEdges"`
 	// IgnoredSnapAreas is upstream's ignoredSnapAreas bitmask of the twelve
-	// snap areas listed by snapAreaOption. Bits outside those twelve are
+	// snap areas listed by snaparea.Option. Bits outside those twelve are
 	// rejected. It defaults to 0 (none ignored) and is versioned-only.
 	IgnoredSnapAreas int `json:"ignoredSnapAreas"`
 	// MissionControlDragging is upstream's missionControlDragging. Upstream reads
@@ -429,8 +431,8 @@ type SettingsSnapshot struct {
 	// migration that snapAreaOptionsFor performs. A non-nil map is complete, as
 	// upstream reads it: a directional it does not name does not snap, and an empty
 	// map means nothing snaps. They are versioned-only.
-	LandscapeSnapAreas map[directional]snapAreaConfig `json:"landscapeSnapAreas"`
-	PortraitSnapAreas  map[directional]snapAreaConfig `json:"portraitSnapAreas"`
+	LandscapeSnapAreas map[snaparea.Directional]snaparea.Config `json:"landscapeSnapAreas"`
+	PortraitSnapAreas  map[snaparea.Directional]snaparea.Config `json:"portraitSnapAreas"`
 	// FootprintAlpha, FootprintBorderWidth and FootprintColor are upstream's
 	// footprintAlpha, footprintBorderWidth and footprintColor, which style the
 	// drag-snap preview. FootprintAlpha is the window alpha, from 0 to 1, and

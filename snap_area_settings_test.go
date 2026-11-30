@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"os"
 	"reflect"
 	"regexp"
@@ -38,25 +39,25 @@ func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 		}},
 		{"mixed landscape map", `{"version":1,"landscapeSnapAreas":{"top-left":{"action":"top-left"},"top":{"action":"maximize"},"left":{"compound":"left-top-bottom-half"},"bottom":{}}}`, func(s SettingsSnapshot) bool {
 			m := s.LandscapeSnapAreas
-			return len(m) == 4 && m[dirTopLeft] == (snapAreaConfig{action: "top-left"}) &&
-				m[dirTop] == (snapAreaConfig{action: "maximize"}) &&
-				m[dirLeft] == (snapAreaConfig{compound: compoundLeftTopBottomHalf}) &&
-				m[dirBottom] == (snapAreaConfig{})
+			return len(m) == 4 && m[snaparea.DirTopLeft] == (snaparea.Config{Action: "top-left"}) &&
+				m[snaparea.DirTop] == (snaparea.Config{Action: "maximize"}) &&
+				m[snaparea.DirLeft] == (snaparea.Config{Compound: snaparea.CompoundLeftTopBottomHalf}) &&
+				m[snaparea.DirBottom] == (snaparea.Config{})
 		}},
 		{"alias canonicalized", snapAreaDocument("landscapeSnapAreas", `{"top":{"action":"max"},"left":{"action":"left"},"right":{"action":"Right"}}`), func(s SettingsSnapshot) bool {
 			m := s.LandscapeSnapAreas
-			return m[dirTop].action == "maximize" && m[dirLeft].action == "left-half" && m[dirRight].action == "right-half"
+			return m[snaparea.DirTop].Action == "maximize" && m[snaparea.DirLeft].Action == "left-half" && m[snaparea.DirRight].Action == "right-half"
 		}},
 		{"portrait compounds", `{"version":1,"portraitSnapAreas":{"left":{"compound":"portrait-thirds-side"},"right":{"compound":"portrait-thirds-side"},"bottom":{"compound":"halves"}}}`, func(s SettingsSnapshot) bool {
 			m := s.PortraitSnapAreas
-			return m[dirLeft].compound == compoundPortraitThirdsSide && m[dirRight].compound == compoundPortraitThirdsSide && m[dirBottom].compound == compoundHalves
+			return m[snaparea.DirLeft].Compound == snaparea.CompoundPortraitThirdsSide && m[snaparea.DirRight].Compound == snaparea.CompoundPortraitThirdsSide && m[snaparea.DirBottom].Compound == snaparea.CompoundHalves
 		}},
 		{"every landscape compound on its directional", `{"version":1,"landscapeSnapAreas":{"top":{"compound":"top-sixths"},"bottom":{"compound":"fourths"},"right":{"compound":"right-top-bottom-half"}}}`, func(s SettingsSnapshot) bool {
 			m := s.LandscapeSnapAreas
-			return m[dirTop].compound == compoundTopSixths && m[dirBottom].compound == compoundFourths && m[dirRight].compound == compoundRightTopBottomHalf
+			return m[snaparea.DirTop].Compound == snaparea.CompoundTopSixths && m[snaparea.DirBottom].Compound == snaparea.CompoundFourths && m[snaparea.DirRight].Compound == snaparea.CompoundRightTopBottomHalf
 		}},
 		{"todo action", snapAreaDocument("landscapeSnapAreas", `{"left":{"action":"left-todo"}}`), func(s SettingsSnapshot) bool {
-			return s.LandscapeSnapAreas[dirLeft].action == "left-todo"
+			return s.LandscapeSnapAreas[snaparea.DirLeft].Action == "left-todo"
 		}},
 	}
 	for _, tc := range ok {
@@ -120,8 +121,8 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	// A configured empty map is written as {} and loads back as configured, which
 	// means nothing snaps. It is not the same as an absent map.
 	empty := DefaultSettings()
-	empty.LandscapeSnapAreas = map[directional]snapAreaConfig{}
-	empty.PortraitSnapAreas = map[directional]snapAreaConfig{}
+	empty.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{}
+	empty.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{}
 	data := mustEncode(t, empty)
 	for _, want := range []string{`"landscapeSnapAreas": {}`, `"portraitSnapAreas": {}`} {
 		require.Truef(t, bytes.Contains(data, []byte(want)), "encoded document lacks %s:\n%s", want, data)
@@ -132,18 +133,18 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 	}
 
 	configured := DefaultSettings()
-	configured.LandscapeSnapAreas = map[directional]snapAreaConfig{
-		dirTopLeft:    {action: actTopLeft},
-		dirTop:        {action: actMaximize},
-		dirLeft:       {compound: compoundLeftTopBottomHalf},
-		dirBottomLeft: {},
-		dirBottom:     {compound: compoundBottomSixths},
+	configured.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{
+		snaparea.DirTopLeft:    {Action: snaparea.ActTopLeft},
+		snaparea.DirTop:        {Action: snaparea.ActMaximize},
+		snaparea.DirLeft:       {Compound: snaparea.CompoundLeftTopBottomHalf},
+		snaparea.DirBottomLeft: {},
+		snaparea.DirBottom:     {Compound: snaparea.CompoundBottomSixths},
 	}
-	configured.PortraitSnapAreas = map[directional]snapAreaConfig{
-		dirLeft:   {compound: compoundPortraitThirdsSide},
-		dirRight:  {compound: compoundPortraitThirdsSide},
-		dirBottom: {compound: compoundHalves},
-		dirTop:    {action: actLeftTodo},
+	configured.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{
+		snaparea.DirLeft:   {Compound: snaparea.CompoundPortraitThirdsSide},
+		snaparea.DirRight:  {Compound: snaparea.CompoundPortraitThirdsSide},
+		snaparea.DirBottom: {Compound: snaparea.CompoundHalves},
+		snaparea.DirTop:    {Action: snaparea.ActLeftTodo},
 	}
 	data = mustEncode(t, configured)
 	{
@@ -153,10 +154,10 @@ func TestSnapAreaMapEncodeRoundTrip(t *testing.T) {
 
 	// Aliases are stored under their canonical names, and the file keeps sorted keys.
 	aliased := DefaultSettings()
-	aliased.LandscapeSnapAreas = map[directional]snapAreaConfig{dirTop: {action: "max"}}
+	aliased.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "max"}}
 	{
 		got := decodeBytes(t, mustEncode(t, aliased))
-		require.Equalf(t, string("maximize"), got.LandscapeSnapAreas[dirTop].action, "alias not canonicalized: %+v", got.LandscapeSnapAreas)
+		require.Equalf(t, string("maximize"), got.LandscapeSnapAreas[snaparea.DirTop].Action, "alias not canonicalized: %+v", got.LandscapeSnapAreas)
 	}
 	var doc struct {
 		Landscape map[string]json.RawMessage `json:"landscapeSnapAreas"`
@@ -174,19 +175,21 @@ func TestSnapAreaMapValidateRejectsInvalidSnapshots(t *testing.T) {
 		mutate func(*SettingsSnapshot)
 		key    string
 	}{
-		{"center key", func(s *SettingsSnapshot) { s.LandscapeSnapAreas = map[directional]snapAreaConfig{dirCenter: {}} }, "landscapeSnapAreas"},
-		{"invalid directional", func(s *SettingsSnapshot) { s.PortraitSnapAreas = map[directional]snapAreaConfig{42: {}} }, "portraitSnapAreas"},
+		{"center key", func(s *SettingsSnapshot) {
+			s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirCenter: {}}
+		}, "landscapeSnapAreas"},
+		{"invalid directional", func(s *SettingsSnapshot) { s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{42: {}} }, "portraitSnapAreas"},
 		{"both set", func(s *SettingsSnapshot) {
-			s.LandscapeSnapAreas = map[directional]snapAreaConfig{dirTop: {action: "maximize", compound: compoundHalves}}
+			s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "maximize", Compound: snaparea.CompoundHalves}}
 		}, "landscapeSnapAreas.top"},
 		{"unknown compound value", func(s *SettingsSnapshot) {
-			s.LandscapeSnapAreas = map[directional]snapAreaConfig{dirTop: {compound: 99}}
+			s.LandscapeSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Compound: 99}}
 		}, "landscapeSnapAreas.top"},
 		{"unknown action", func(s *SettingsSnapshot) {
-			s.PortraitSnapAreas = map[directional]snapAreaConfig{dirTop: {action: "nope"}}
+			s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "nope"}}
 		}, "portraitSnapAreas.top"},
 		{"incompatible compound", func(s *SettingsSnapshot) {
-			s.PortraitSnapAreas = map[directional]snapAreaConfig{dirTop: {compound: compoundHalves}, dirLeft: {compound: compoundThirds}}
+			s.PortraitSnapAreas = map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Compound: snaparea.CompoundHalves}, snaparea.DirLeft: {Compound: snaparea.CompoundThirds}}
 		}, "portraitSnapAreas"},
 	}
 	for _, tc := range cases {
@@ -201,10 +204,10 @@ func TestSnapAreaMapValidateRejectsInvalidSnapshots(t *testing.T) {
 	}
 
 	// Validation returns a copy, so the caller's map keeps its alias.
-	in := map[directional]snapAreaConfig{dirTop: {action: "max"}}
-	out, err := validateSnapAreaMap("landscapeSnapAreas", in, orientationLandscape)
+	in := map[snaparea.Directional]snaparea.Config{snaparea.DirTop: {Action: "max"}}
+	out, err := validateSnapAreaMap("landscapeSnapAreas", in, snaparea.OrientationLandscape)
 	require.NoError(t, err)
-	require.Falsef(t, in[dirTop].action != "max" || out[dirTop].action != "maximize", "validation mutated its input: in=%+v out=%+v", in, out)
+	require.Falsef(t, in[snaparea.DirTop].Action != "max" || out[snaparea.DirTop].Action != "maximize", "validation mutated its input: in=%+v out=%+v", in, out)
 }
 
 // Every catalogue action that upstream's isDragSnappable rejects must be excluded

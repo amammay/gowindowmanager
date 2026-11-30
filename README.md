@@ -81,6 +81,13 @@ geometry, restore and size-restore math, fullscreen gate, zone-space conversion 
 checks without native code. The drag state machine, its collaborator interfaces, the
 controller and the native tap stay in the main package (`snap_drag*.go`).
 
+The pure snap-area model lives in [`internal/snaparea`](internal/snaparea): the area
+definitions, the compound and grid areas, the options, the default and migrated maps, and
+the resolution of the area under a point. Run `go test ./internal/snaparea` to test it
+without native code. Building the options from the settings snapshot
+(`snap_area_options.go`) and the settings encoding (`snap_area_settings.go`) stay in the
+main package.
+
 Listener actions enter through `action_session.go`. Session configuration and reloads
 live in `session_settings.go`, and per-window restore/repeat state lives in `history.go`.
 `placement_policy.go` applies session settings to geometry; `placement_pipeline.go`

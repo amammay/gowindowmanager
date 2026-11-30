@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snaparea"
+
 // snapDragController runs drag snapping for one listener session. It starts the
 // native tap while windowSnapping is on, and it feeds the queued events to the
 // machine on every Poll.
@@ -16,7 +18,7 @@ type snapDragController struct {
 
 	// opts are the resolver inputs from the settings, and ignoreDragSnapToo is
 	// the setting that pauses listening for a disabled frontmost application.
-	opts              snapAreaOptions
+	opts              snaparea.Options
 	ignoreDragSnapToo bool
 	// fullIgnoreBundleIds are the prefixes that pause listening for a disabled
 	// frontmost application when ignoreDragSnapToo is off.
@@ -34,7 +36,7 @@ type snapDragController struct {
 	// ordered in, so that a hide with nothing shown makes no native call.
 	footprint           snapFootprintNative
 	footprintShown      bool
-	footprintArea       snapArea
+	footprintArea       snaparea.Area
 	footprintBlurred    bool
 	footprintHeld       bool
 	footprintGeneration uint64
@@ -57,7 +59,7 @@ func newSnapDragController(native snapTapNative, session *actionSession, frontmo
 		session:           session,
 		frontmost:         frontmost,
 		logf:              logf,
-		opts:              defaultSnapAreaOptions(),
+		opts:              snaparea.DefaultOptions(),
 		footprint:         newSnapFootprintNative(),
 		footprintSettings: DefaultSettings(),
 		haptic:            hapticAlignment,

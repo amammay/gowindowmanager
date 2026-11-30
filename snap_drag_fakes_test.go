@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ func (r *dragRecorder) add(format string, args ...any) {
 	r.calls = append(r.calls, fmt.Sprintf(format, args...))
 }
 
-func fmtPoint(p snapPoint) string { return fmt.Sprintf("%g,%g", p.X, p.Y) }
+func fmtPoint(p snaparea.Point) string { return fmt.Sprintf("%g,%g", p.X, p.Y) }
 
 func fmtRect(r Rect) string { return fmt.Sprintf("%g,%g,%g,%g", r.X, r.Y, r.Width, r.Height) }
 
@@ -27,10 +28,10 @@ type fakeDragNative struct {
 	rec    *dragRecorder
 	under  *fakeDragWindow
 	server map[uint32]Rect
-	cursor snapPoint
+	cursor snaparea.Point
 }
 
-func (n *fakeDragNative) WindowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
+func (n *fakeDragNative) WindowUnderCursor(loc snaparea.Point, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
 	name := "none"
 	if hasLoc {
 		name = fmtPoint(loc)
@@ -47,7 +48,7 @@ func (n *fakeDragNative) ServerFrame(id uint32) (Rect, bool) {
 	return r, ok
 }
 
-func (n *fakeDragNative) CursorLocation() snapPoint { return n.cursor }
+func (n *fakeDragNative) CursorLocation() snaparea.Point { return n.cursor }
 
 type fakeDragWindow struct {
 	native     *fakeDragNative
@@ -110,13 +111,13 @@ func (h *fakeDragHistory) ClearRestoreRect(id uint32) {
 
 type fakeDragSink struct{ rec *dragRecorder }
 
-func (s *fakeDragSink) ShowPreview(area snapArea, _ snapDragWindow, _ Rect) {
+func (s *fakeDragSink) ShowPreview(area snaparea.Area, _ snapDragWindow, _ Rect) {
 	s.rec.add("show %s", area.Action)
 }
 
 func (s *fakeDragSink) HidePreview() { s.rec.add("hide") }
 
-func (s *fakeDragSink) Commit(area snapArea, _ snapDragWindow, id uint32, hasID bool) {
+func (s *fakeDragSink) Commit(area snaparea.Area, _ snapDragWindow, id uint32, hasID bool) {
 	if !hasID {
 		s.rec.add("commit %s id=none", area.Action)
 		return
@@ -132,20 +133,20 @@ const (
 // testZones is the injected zone lookup. The top band (y <= 10) maximizes,
 // and the right side (x >= 500) is a right half. Each call is logged with the
 // prior zone.
-func testZones(rec *dragRecorder) func(snapPoint, *snapArea) *snapArea {
-	return func(loc snapPoint, prior *snapArea) *snapArea {
+func testZones(rec *dragRecorder) func(snaparea.Point, *snaparea.Area) *snaparea.Area {
+	return func(loc snaparea.Point, prior *snaparea.Area) *snaparea.Area {
 		rec.add("resolve %s prior=%s", fmtPoint(loc), priorZoneName(prior))
 		switch {
 		case loc.Y <= 10:
-			return &snapArea{Screen: 0, Directional: dirTop, Action: testMaximize}
+			return &snaparea.Area{Screen: 0, Directional: snaparea.DirTop, Action: testMaximize}
 		case loc.X >= 500:
-			return &snapArea{Screen: 0, Directional: dirRight, Action: testRightHalf}
+			return &snaparea.Area{Screen: 0, Directional: snaparea.DirRight, Action: testRightHalf}
 		}
 		return nil
 	}
 }
 
-func priorZoneName(prior *snapArea) string {
+func priorZoneName(prior *snaparea.Area) string {
 	if prior == nil {
 		return "none"
 	}

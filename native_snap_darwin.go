@@ -9,6 +9,7 @@ import "C"
 import (
 	"fmt"
 	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"runtime"
 )
@@ -99,13 +100,13 @@ func snapDragEventFromNative(e C.RGSnapEvent) snapdrag.Event {
 
 // Hit returns the window under at, through windowUnderCursor with the event's
 // window identifier. The handle is retained and the caller closes it.
-func (darwinSnapTap) Hit(at snapPoint, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool) {
+func (darwinSnapTap) Hit(at snaparea.Point, eventWindowID uint32, opts cursorLookupOptions) (historyWindow, bool) {
 	return windowUnderCursor(darwinCursorSource{}, opts, Point(at), eventWindowID)
 }
 
-func (darwinSnapTap) CursorLocation() (snapPoint, bool) {
+func (darwinSnapTap) CursorLocation() (snaparea.Point, bool) {
 	x, y, ok := cursorLocation()
-	return snapPoint{X: x, Y: y}, ok
+	return snaparea.Point{X: x, Y: y}, ok
 }
 
 func (darwinSnapTap) ServerFrame(id uint32) (Rect, bool) {

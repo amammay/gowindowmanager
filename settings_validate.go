@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"math"
 )
 
@@ -156,8 +157,8 @@ func validateSnapSettings(settings *SettingsSnapshot) error {
 			}
 		}
 	}
-	// Only the twelve snap areas named by snapAreaOption may be ignored.
-	if settings.IgnoredSnapAreas < 0 || snapAreaOption(settings.IgnoredSnapAreas)&^allSnapAreaOptions != 0 {
+	// Only the twelve snap areas named by snaparea.Option may be ignored.
+	if settings.IgnoredSnapAreas < 0 || snaparea.Option(settings.IgnoredSnapAreas)&^snaparea.AllOptions != 0 {
 		return fmt.Errorf("ignoredSnapAreas must be a bitmask of the twelve snap areas (bits 0 through 11); got %d", settings.IgnoredSnapAreas)
 	}
 	// Zero means no modifiers are required. Otherwise the flags must be a subset
@@ -167,9 +168,9 @@ func validateSnapSettings(settings *SettingsSnapshot) error {
 	}
 	for _, area := range []struct {
 		key         string
-		orientation displayOrientation
-	}{{"landscapeSnapAreas", orientationLandscape}, {"portraitSnapAreas", orientationPortrait}} {
-		areas := settingsField(settings, area.key).(*map[directional]snapAreaConfig)
+		orientation snaparea.Orientation
+	}{{"landscapeSnapAreas", snaparea.OrientationLandscape}, {"portraitSnapAreas", snaparea.OrientationPortrait}} {
+		areas := settingsField(settings, area.key).(*map[snaparea.Directional]snaparea.Config)
 		valid, err := validateSnapAreaMap(area.key, *areas, area.orientation)
 		if err != nil {
 			return err

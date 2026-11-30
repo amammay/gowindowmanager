@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestSnapPerformSnapUsesAreaScreen(t *testing.T) {
 	// The window is on display 1, but the zone is on display 0.
 	w, _ := backend.open()
 	{
-		err := s.performSnap(w, snapArea{Screen: 0, Action: "left-half"})
+		err := s.performSnap(w, snaparea.Area{Screen: 0, Action: "left-half"})
 		require.NoError(t, err)
 	}
 	{
@@ -41,7 +42,7 @@ func TestSnapPerformSnapKeepsTrackedRestoreFrame(t *testing.T) {
 	// displacement that would otherwise replace the restore frame.
 	st.frame = Rect{300, 300, 400, 300}
 	{
-		err := s.performSnap(w, snapArea{Screen: 0, Action: "left-half"})
+		err := s.performSnap(w, snaparea.Area{Screen: 0, Action: "left-half"})
 		require.NoError(t, err)
 	}
 	if len(s.states) != 1 || s.states[0].restoreFrame != saved {
@@ -61,7 +62,7 @@ func TestSnapPerformSnapOverridesCursorDetection(t *testing.T) {
 	s.cursorLocation = func() (float64, float64, bool) { return 1500, 100, true }
 	w, _ := backend.open()
 	{
-		err := s.performSnap(w, snapArea{Screen: 0, Action: "right-half"})
+		err := s.performSnap(w, snaparea.Area{Screen: 0, Action: "right-half"})
 		require.NoError(t, err)
 	}
 	{
@@ -76,7 +77,7 @@ func TestSnapPerformSnapRoutesTodoToReflow(t *testing.T) {
 	s := newFakeSession(backend, false)
 	defer s.Close()
 	w := &fakeWindow{state: st, snapshot: st.frame}
-	err := s.performSnap(w, snapArea{Screen: 0, Action: "left-todo"})
+	err := s.performSnap(w, snaparea.Area{Screen: 0, Action: "left-todo"})
 	require.ErrorIsf(t, err, errTodoApplicationUnset, "err = %v, want the todo reflow's unset error", err)
 	if st.closed != 1 {
 		require.FailNowf(t, "test failure", "the reflow owns and closes the window, closed = %d", st.closed)
@@ -144,7 +145,7 @@ func TestSnapTodoUsesDragApplicationPolicy(t *testing.T) {
 	w, err := r.s.open()
 	require.NoError(t, err)
 	{
-		err := r.s.performSnap(w, snapArea{Screen: 0, Action: "right-todo"})
+		err := r.s.performSnap(w, snaparea.Area{Screen: 0, Action: "right-todo"})
 		require.NoError(t, err)
 	}
 	if len(todo.state.applied) != 1 {
@@ -224,7 +225,7 @@ func releasedController(t *testing.T) (*snapDragController, *actionSession, *fak
 	c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
 	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
-	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snapPoint{X: 0, Y: 0}}
+	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snaparea.Point{X: 0, Y: 0}}
 	tap.events = []snapdrag.Event{dragUp(300, 250, 1.5)}
 	c.Poll()
 	if c.machine.releasedRestore == nil || len(c.live) != 1 || st.closed != 0 {
@@ -279,7 +280,7 @@ func TestSnapControllerCommitClearsSizeRestoreAndTransfersHandle(t *testing.T) {
 	}
 	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
-	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snapPoint{X: 0, Y: 0}}
+	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snaparea.Point{X: 0, Y: 0}}
 	// The window moved without a drag event showing it, so the release commits
 	// through the zone at the release point.
 	st.frame = Rect{X: 260, Y: 220, Width: 400, Height: 300}

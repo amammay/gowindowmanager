@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 )
 
 var errSnapWindowNotHeld = errors.New("drag snap window is no longer held")
@@ -54,7 +55,7 @@ func (a *snapDragWindowAdapter) transfer() historyWindow {
 // windowUnderCursor is the machine's window lookup, upstream's
 // getWindowElementUnderCursor with the mouse-down's event window identifier. The
 // handle is recorded so that releaseUnreferenced can close it.
-func (c *snapDragController) windowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
+func (c *snapDragController) windowUnderCursor(loc snaparea.Point, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
 	c.draggedTodo = false
 	at := loc
 	if !hasLoc {
@@ -93,13 +94,13 @@ func (c *snapDragController) isTodoWindow(w *snapDragWindowAdapter) bool {
 // snapDragEnv is the machine's native surface, backed by the controller.
 type snapDragEnv struct{ c *snapDragController }
 
-func (e snapDragEnv) WindowUnderCursor(loc snapPoint, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
+func (e snapDragEnv) WindowUnderCursor(loc snaparea.Point, hasLoc bool, eventWindowID uint32) (snapDragWindow, bool) {
 	return e.c.windowUnderCursor(loc, hasLoc, eventWindowID)
 }
 
 func (e snapDragEnv) ServerFrame(id uint32) (Rect, bool) { return e.c.native.ServerFrame(id) }
 
-func (e snapDragEnv) CursorLocation() snapPoint {
+func (e snapDragEnv) CursorLocation() snaparea.Point {
 	p, _ := e.c.native.CursorLocation()
 	return p
 }

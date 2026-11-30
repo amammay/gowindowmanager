@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 )
 
 // decodeSettingsField decodes the raw value of key into the field that target
@@ -32,7 +33,7 @@ func decodeSettingsField(key string, raw json.RawMessage, target any) (err error
 		*p, err = decodeFootprintColor(key, raw)
 	case **Shortcut:
 		*p, err = decodeTodoShortcut(key, raw)
-	case *map[directional]snapAreaConfig:
+	case *map[snaparea.Directional]snaparea.Config:
 		*p, err = decodeSnapAreaMap(key, raw)
 	default:
 		err = fmt.Errorf("%s has no decoder for %T", key, target)

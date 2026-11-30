@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
@@ -132,7 +133,7 @@ func TestSnapDragAchievedSizeMismatchKeepsNativeSizeRestorePending(t *testing.T)
 
 	pending := f.m.nativeSizeRestore
 	require.Falsef(t, pending == nil || pending.windowID != 7 || pending.size != (snapdrag.Size{Width: 800, Height: 600}) ||
-		pending.lastAttemptOrigin != (snapPoint{X: 200, Y: 150}), "nativeSizeRestore = %+v, want window 7 at 800x600 from 200,150", pending)
+		pending.lastAttemptOrigin != (snaparea.Point{X: 200, Y: 150}), "nativeSizeRestore = %+v, want window 7 at 800x600 from 200,150", pending)
 
 	// The window is now 600x600, so the release is not a movement without
 	// resizing and does not look up a zone. Mouse-up moves the pending size to

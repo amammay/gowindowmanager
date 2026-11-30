@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"math"
 	"testing"
 
@@ -34,18 +35,18 @@ func TestFootprintAnimationFrame(t *testing.T) {
 func TestFootprintAnimationStart(t *testing.T) {
 	target := Rect{X: -600, Y: -300, Width: 600, Height: 400}
 	for _, tc := range []struct {
-		direction directional
+		direction snaparea.Directional
 		want      Rect
 	}{
-		{dirTopLeft, Rect{-600, -300, 1, 1}},
-		{dirTop, Rect{-300, -300, 1, 1}},
-		{dirTopRight, Rect{-1, -300, 1, 1}},
-		{dirLeft, Rect{-600, -100, 1, 1}},
-		{dirRight, Rect{-1, -100, 1, 1}},
-		{dirBottomLeft, Rect{-600, 99, 1, 1}},
-		{dirBottom, Rect{-300, 99, 1, 1}},
-		{dirBottomRight, Rect{-1, 99, 1, 1}},
-		{dirCenter, Rect{}},
+		{snaparea.DirTopLeft, Rect{-600, -300, 1, 1}},
+		{snaparea.DirTop, Rect{-300, -300, 1, 1}},
+		{snaparea.DirTopRight, Rect{-1, -300, 1, 1}},
+		{snaparea.DirLeft, Rect{-600, -100, 1, 1}},
+		{snaparea.DirRight, Rect{-1, -100, 1, 1}},
+		{snaparea.DirBottomLeft, Rect{-600, 99, 1, 1}},
+		{snaparea.DirBottom, Rect{-300, 99, 1, 1}},
+		{snaparea.DirBottomRight, Rect{-1, 99, 1, 1}},
+		{snaparea.DirCenter, Rect{}},
 	} {
 		{
 			got := footprintAnimationStart(target, tc.direction)
@@ -54,7 +55,7 @@ func TestFootprintAnimationStart(t *testing.T) {
 	}
 	tiny := Rect{X: 10, Y: 20, Width: 0.5, Height: 0.5}
 	{
-		got := footprintAnimationStart(tiny, dirBottomRight)
+		got := footprintAnimationStart(tiny, snaparea.DirBottomRight)
 		assert.Equalf(t, tiny, got, "initial frame for a sub-point target = %+v, want %+v", got, tiny)
 	}
 }

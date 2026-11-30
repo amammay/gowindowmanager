@@ -1,6 +1,9 @@
 package main
 
-import "math"
+import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
+	"math"
+)
 
 // todoWidthUnit is upstream's TodoSidebarWidthUnit. The raw values match
 // upstream: todoWidthPixels (1, the default) and todoWidthPercent (2).
@@ -21,13 +24,14 @@ const (
 	todoFractionPerPercent = 0.01
 )
 
-// todoSide is upstream's TodoSidebarSide. The raw values match upstream:
-// todoSideRight (1, the default) and todoSideLeft (2).
-type todoSide int
+// todoSide is upstream's TodoSidebarSide. The type and its raw values live in
+// internal/snaparea, which the snap-area model reads; these names are the
+// main-package spelling of the same values.
+type todoSide = snaparea.TodoSide
 
 const (
-	todoSideRight todoSide = 1
-	todoSideLeft  todoSide = 2
+	todoSideRight = snaparea.TodoSideRight
+	todoSideLeft  = snaparea.TodoSideLeft
 )
 
 // The planners below mirror TodoManager.swift and ScreenDetection.swift. They

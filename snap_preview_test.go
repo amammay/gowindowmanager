@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,7 +25,7 @@ func previewGapSettings(s *actionSession) {
 
 // committedTarget runs the snap of area on a fresh window at frame and returns
 // the frame the window was placed at.
-func committedTarget(t *testing.T, displays []Display, frame Rect, area snapArea, configure func(*actionSession)) Rect {
+func committedTarget(t *testing.T, displays []Display, frame Rect, area snaparea.Area, configure func(*actionSession)) Rect {
 	t.Helper()
 	st := &fakeWindowState{id: "w", frame: frame}
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": st}, next: []string{"w"}, displayList: displays}
@@ -46,7 +47,7 @@ func committedTarget(t *testing.T, displays []Display, frame Rect, area snapArea
 }
 
 // previewTarget is snapPreviewRect for the same inputs.
-func previewTarget(t *testing.T, displays []Display, frame Rect, area snapArea, configure func(*actionSession)) (Rect, bool) {
+func previewTarget(t *testing.T, displays []Display, frame Rect, area snaparea.Area, configure func(*actionSession)) (Rect, bool) {
 	t.Helper()
 	backend := &fakeHistoryBackend{states: map[string]*fakeWindowState{}, displayList: displays}
 	s := newFakeSession(backend, false)
@@ -83,7 +84,7 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 	for _, c := range cases {
 		for _, screen := range []int{0, 1} {
 			for _, action := range actions {
-				area := snapArea{Screen: screen, Action: action}
+				area := snaparea.Area{Screen: screen, Action: action}
 				{
 					_, ok := LookupAction(action)
 					require.Truef(t, ok, "sample action %s is not in the catalogue", action)
@@ -102,7 +103,7 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 
 func TestSnapPreviewUsesZoneDisplay(t *testing.T) {
 	// The window is on display 0 and the zone is on display 1.
-	got, ok := previewTarget(t, previewDisplays(), Rect{100, 100, 300, 300}, snapArea{Screen: 1, Action: "left-half"}, nil)
+	got, ok := previewTarget(t, previewDisplays(), Rect{100, 100, 300, 300}, snaparea.Area{Screen: 1, Action: "left-half"}, nil)
 	require.Falsef(t, !ok || got != (Rect{1000, 0, 500, 800}), "preview = %+v ok %v, want the left half of display 1", got, ok)
 }
 
@@ -112,7 +113,7 @@ func TestSnapPreviewIgnoresCursorDisplay(t *testing.T) {
 	defer s.Close()
 	s.useCursorScreenDetection = true
 	s.cursorLocation = func() (float64, float64, bool) { return 1500, 100, true }
-	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snapArea{Screen: 0, Action: "right-half"}, false)
+	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snaparea.Area{Screen: 0, Action: "right-half"}, false)
 	require.Falsef(t, !ok || got != (Rect{500, 0, 500, 800}), "preview = %+v ok %v, want the right half of display 0", got, ok)
 	require.False(t, s.cursorResolved, "the preview must restore the cursor display record")
 	require.False(t, s.forcedDisplaySet, "the preview must end with the display override cleared")
@@ -126,11 +127,11 @@ func TestSnapPreviewTodoStripOnZoneDisplay(t *testing.T) {
 	s.todoSidebarWidth = 200
 	s.todoWidthUnit = todoWidthPixels
 	s.todoSidebarSide = todoSideRight
-	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snapArea{Screen: 1, Action: "right-todo"}, false)
+	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snaparea.Area{Screen: 1, Action: "right-todo"}, false)
 	require.Falsef(t, !ok || got != (Rect{1800, 0, 200, 800}), "preview = %+v ok %v, want the right strip of display 1", got, ok)
 	s.todoApplication = ""
 	{
-		_, ok := s.snapPreviewRect(Rect{}, snapArea{Screen: 1, Action: "right-todo"}, false)
+		_, ok := s.snapPreviewRect(Rect{}, snaparea.Area{Screen: 1, Action: "right-todo"}, false)
 		require.False(t, ok, "a todo preview without a todo application must not be shown")
 	}
 }
@@ -141,21 +142,21 @@ func TestSnapPreviewUnavailableCases(t *testing.T) {
 	defer s.Close()
 	frame := Rect{100, 100, 300, 300}
 	{
-		_, ok := s.snapPreviewRect(frame, snapArea{Screen: 0, Action: "no-such-action"}, false)
+		_, ok := s.snapPreviewRect(frame, snaparea.Area{Screen: 0, Action: "no-such-action"}, false)
 		require.False(t, ok, "an unknown action must not produce a preview")
 	}
 	{
-		_, ok := s.snapPreviewRect(frame, snapArea{Screen: 3, Action: "left-half"}, false)
+		_, ok := s.snapPreviewRect(frame, snaparea.Area{Screen: 3, Action: "left-half"}, false)
 		require.False(t, ok, "a zone on a missing display must not produce a preview")
 	}
 	empty := newFakeSession(&fakeHistoryBackend{states: map[string]*fakeWindowState{}, emptyDisplays: true}, false)
 	{
-		_, ok := empty.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false)
+		_, ok := empty.snapPreviewRect(frame, snaparea.Area{Screen: 0, Action: "left-half"}, false)
 		require.False(t, ok, "no displays must not produce a preview")
 	}
 	noDisplays := &actionSession{}
 	{
-		_, ok := noDisplays.snapPreviewRect(frame, snapArea{Screen: 0, Action: "left-half"}, false)
+		_, ok := noDisplays.snapPreviewRect(frame, snaparea.Area{Screen: 0, Action: "left-half"}, false)
 		require.False(t, ok, "a session without displays must not produce a preview")
 	}
 }

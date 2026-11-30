@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -178,7 +179,7 @@ func fillSettingsDocument(doc *versionedSettingsDocument, settings SettingsSnaps
 		switch v := value.Interface().(type) {
 		case *Shortcut:
 			value = reflect.ValueOf(todoShortcutJSON(v))
-		case map[directional]snapAreaConfig:
+		case map[snaparea.Directional]snaparea.Config:
 			raw, err := snapAreaMapJSON(v)
 			if err != nil {
 				return err
