@@ -44,9 +44,13 @@ func winAnimSharedEdges(r, other Rect, tolerance float64) winAnimEdges {
 	return e
 }
 
-// winAnimMin and winAnimMax follow Swift's min and max: min returns x unless y < x,
-// and max returns y when y >= x. Upstream relies on these for NaN inputs, which Go's
-// builtins propagate instead.
+// winAnimMin and winAnimMax mirror Swift's min and max, which the upstream animation
+// code calls. They are kept rather than replaced by Go's builtins, because the two
+// differ on ties and NaN. min(x, y) returns y only when y < x, and max(x, y) returns
+// y only when y >= x. So a NaN y is ignored and x is returned, while a NaN x is
+// returned unchanged. Go's builtins return NaN for either argument. On a tie, min keeps
+// x and max takes y, which decides the sign of a zero. Go's builtins pick the signed
+// zero differently. Do not swap these for min and max without re-checking those cases.
 func winAnimMin(x, y float64) float64 {
 	if y < x {
 		return y
