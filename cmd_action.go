@@ -81,11 +81,8 @@ type oneShotPlacementDeps struct {
 //     records the realignment's final error;
 //   - it shows no size warning, and its cursor warp is never a keyboard one.
 func performOneShotPlacement(action string, settings SettingsSnapshot, deps oneShotPlacementDeps, outcome *placementOutcome) error {
-	if action == "restore" {
-		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
-	}
-	if !IsAction(action) {
-		return fmt.Errorf("invalid action: %s", action)
+	if err := checkOneShotAction(action); err != nil {
+		return err
 	}
 	window, err := deps.open()
 	if err != nil {
@@ -99,62 +96,136 @@ func performOneShotPlacement(action string, settings SettingsSnapshot, deps oneS
 	if err != nil {
 		return err
 	}
+	session := newOneShotSession(settings, deps)
+	ds = session.oneShotDisplays(settings, action, window, ds, primary)
+	p := &oneShotPlacement{
+		session: session,
+		window:  window,
+		action:  action,
+		ds:      ds,
+		primary: primary,
+		before:  window.Frame(),
+		outcome: outcome,
+	}
+	if err := p.planTarget(); err != nil {
+		return err
+	}
+	if outcome != nil {
+		outcome.RequestedFrame = placementFrameFrom(p.target)
+	}
+	fixedSize := p.fitFixedSize()
+	if err := p.writeTarget(fixedSize); err != nil {
+		return err
+	}
+	session.warpCursorAfter(p.before, p.target, p.ds, p.primary, false)
+	return nil
+}
+
+// checkOneShotAction rejects an action a one-shot command cannot run. restore needs
+// the listener's placement history, and an unknown name is not an action.
+func checkOneShotAction(action string) error {
+	if action == "restore" {
+		return fmt.Errorf("restore requires a configured shortcut during a running listener session; one-shot commands have no placement history")
+	}
+	if !IsAction(action) {
+		return fmt.Errorf("invalid action: %s", action)
+	}
+	return nil
+}
+
+// newOneShotSession is the action session a one-shot placement plans with, wired
+// to the native collaborators the deps supply.
+func newOneShotSession(settings SettingsSnapshot, deps oneShotPlacementDeps) *actionSession {
 	session := newActionSession(settings)
 	session.cursorLocation = deps.cursorLocation
 	session.warpCursor = deps.warpCursor
 	session.todoNative = deps.todoNative
 	session.overlapNative = newStackCycleNative()
+	return session
+}
+
+// oneShotDisplays gives the one-shot placement its displays. The screen-edge gaps
+// are applied to them, with the Todo reservation taken for the window, and the
+// cursor display is resolved. A display action counts from the window's display,
+// as upstream 2.0.5 ScreenSelector does.
+func (s *actionSession) oneShotDisplays(settings SettingsSnapshot, action string, window historyWindow, ds []Display, primary int) []Display {
 	gaps := screenEdgeGapsFromSettings(settings).forPlacement(isCenterAction(action))
-	gaps.Todo = session.todoReservationFor(ds, primary, window)
+	gaps.Todo = s.todoReservationFor(ds, primary, window)
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
-	session.resolveCursorDisplay(ds)
+	s.resolveCursorDisplay(ds)
 	if d, ok := LookupAction(action); ok && displayActionKind(d.kind) {
-		// Display actions count from the window's display, as upstream 2.0.5 ScreenSelector.
-		session.cursorResolved = false
+		s.cursorResolved = false
 	}
-	before := window.Frame()
-	target, err := session.staticPlacement(before, ds, primary, action)
+	return ds
+}
+
+// oneShotPlacement is one one-shot placement in flight: the window, the session
+// that plans it, the displays it lands on and the frames it moves between.
+type oneShotPlacement struct {
+	session *actionSession
+	window  historyWindow
+	action  string
+	ds      []Display
+	primary int
+	before  Rect
+	// initial is the static target, before the resulting-action and fixed-size
+	// adjustments. The realigned retry aligns inside the zone it names.
+	initial Rect
+	target  Rect
+	outcome *placementOutcome
+}
+
+// planTarget sets the static target and then applies the finished placement
+// target, which carries the gaps and the resulting action.
+func (p *oneShotPlacement) planTarget() error {
+	target, err := p.session.staticPlacement(p.before, p.ds, p.primary, p.action)
 	if err != nil {
 		return err
 	}
-	initial := target
-	target = session.finishPlacementTarget(window, action, session.oneShotResultingAction(before, ds, primary, action), target, ds, primary)
-	if outcome != nil {
-		outcome.RequestedFrame = placementFrameFrom(target)
-	}
-	// A window that cannot resize, or a system dialog, takes upstream's fixed-size
-	// mover in a single write, as in the listener: it keeps its size and is aligned
-	// inside the requested zone before the write.
-	target, fixedSize := session.fixedSizeTarget(window, action, initial, target, before, ds, primary)
-	// The first write takes the order upstream's ImmediateFrameOrder picks from the
-	// window's frame before the write. A realigned retry keeps size first.
-	sizeFirst := session.immediateWriteSizeFirst(action, before, target, ds, primary)
-	write := func(frame Rect, sizeFirst bool) error {
-		achieved, err := writeAchievedFrameOrdered(window, frame, sizeFirst)
-		if outcome != nil {
-			_, verifiesFrame := window.(achievedWriter)
-			outcome.ObservedFrame = nil
-			if verifiesFrame && err == nil {
-				outcome.ObservedFrame = placementFrameFrom(achieved)
-			}
-			outcome.recordConstraint(err)
-		}
-		return err
-	}
-	writeErr := write(target, sizeFirst)
+	p.initial = target
+	p.target = p.session.finishPlacementTarget(p.window, p.action, p.session.oneShotResultingAction(p.before, p.ds, p.primary, p.action), target, p.ds, p.primary)
+	return nil
+}
+
+// fitFixedSize aligns the target for a window that cannot resize, or a system
+// dialog, as upstream's fixed-size mover does: the window keeps its size and sits
+// inside the requested zone before the write. It reports whether that applied.
+func (p *oneShotPlacement) fitFixedSize() bool {
+	target, fixedSize := p.session.fixedSizeTarget(p.window, p.action, p.initial, p.target, p.before, p.ds, p.primary)
+	p.target = target
+	return fixedSize
+}
+
+// writeTarget writes the target in the order upstream's ImmediateFrameOrder picks
+// from the window's frame before the write. A realigned retry keeps size first.
+// It records the fixed-size outcome when the window took that mover.
+func (p *oneShotPlacement) writeTarget(fixedSize bool) error {
+	sizeFirst := p.session.immediateWriteSizeFirst(p.action, p.before, p.target, p.ds, p.primary)
+	writeErr := p.write(p.target, sizeFirst)
 	if writeErr != nil {
-		realignWrite := func(frame Rect) error { return write(frame, true) }
+		realignWrite := func(frame Rect) error { return p.write(frame, true) }
 		var realigned Rect
-		if realigned, writeErr = session.realignConstrained(realignWrite, writeErr, action, initial, target, ds, primary); writeErr == nil {
-			target = realigned
+		if realigned, writeErr = p.session.realignConstrained(realignWrite, writeErr, p.action, p.initial, p.target, p.ds, p.primary); writeErr == nil {
+			p.target = realigned
 		}
 	}
 	if fixedSize {
-		outcome.recordFixedSize(writeErr)
+		p.outcome.recordFixedSize(writeErr)
 	}
-	if writeErr != nil {
-		return writeErr
+	return writeErr
+}
+
+// write writes one frame in the given order and records the frame it achieved and
+// the constraint it hit on the outcome.
+func (p *oneShotPlacement) write(frame Rect, sizeFirst bool) error {
+	achieved, err := writeAchievedFrameOrdered(p.window, frame, sizeFirst)
+	if p.outcome != nil {
+		_, verifiesFrame := p.window.(achievedWriter)
+		p.outcome.ObservedFrame = nil
+		if verifiesFrame && err == nil {
+			p.outcome.ObservedFrame = placementFrameFrom(achieved)
+		}
+		p.outcome.recordConstraint(err)
 	}
-	session.warpCursorAfter(before, target, ds, primary, false)
-	return nil
+	return err
 }

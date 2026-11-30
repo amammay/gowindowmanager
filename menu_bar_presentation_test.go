@@ -268,3 +268,45 @@ func TestPresentMenuTodoItemEnablement(t *testing.T) {
 		require.Falsef(t, item.Enabled || item.State != 1, "Use as Todo App for the Todo app = %+v", item)
 	}
 }
+
+// TestPresentMenuRootItemsSnapshot pins every root item in menu order, with its
+// tag, visibility, enablement, check state and title, for a frontmost application
+// that is not the Todo app, and for the Todo app with a selectable window.
+func TestPresentMenuRootItemsSnapshot(t *testing.T) {
+	entries := presentationEntries()
+
+	other := presentMenu(entries, presentationState(), presentationInput("com.example.app"))
+	require.Equal(t, menuPresentation{
+		ActionEnabled:      true,
+		ShowKeyEquivalents: true,
+		Items: []menuItemState{
+			{Tag: menuTagIgnoreApp, Enabled: true, State: 0, Title: "Ignore Example", HasTitle: true, BundleID: "com.example.app", HasBundleID: true},
+			{Tag: menuTagSeparatorIgnore, Enabled: true, State: -1},
+			{Tag: menuTagTodoMode, Enabled: true, State: 0},
+			{Tag: menuTagUseTodoApp, Enabled: true, State: 0, Title: "Use Example as Todo App", HasTitle: true, BundleID: "com.example.app", HasBundleID: true},
+			{Tag: menuTagUseTodoWindow, Hidden: true, Enabled: true, State: -1, BundleID: "com.example.app"},
+			{Tag: menuTagReflowTodo, Enabled: false, State: -1},
+			{Tag: menuTagSeparatorTodo, Enabled: true, State: -1},
+			{Tag: menuTagLaunchAtLogin, Enabled: true, State: 0},
+		},
+	}, other)
+
+	todoState := presentationState()
+	todoState.TodoMode = true
+	todoState.TodoApplication = "com.todo"
+	todo := presentMenu(entries, todoState, presentationInput("com.todo"))
+	require.Equal(t, menuPresentation{
+		ActionEnabled:      true,
+		ShowKeyEquivalents: true,
+		Items: []menuItemState{
+			{Tag: menuTagIgnoreApp, Enabled: true, State: 0, Title: "Ignore Example", HasTitle: true, BundleID: "com.todo", HasBundleID: true},
+			{Tag: menuTagSeparatorIgnore, Enabled: true, State: -1},
+			{Tag: menuTagTodoMode, Enabled: true, State: 1},
+			{Tag: menuTagUseTodoApp, Enabled: false, State: 1, Title: "Use Example as Todo App", HasTitle: true, BundleID: "com.todo", HasBundleID: true},
+			{Tag: menuTagUseTodoWindow, Enabled: true, State: -1, BundleID: "com.todo", HasBundleID: true, WindowID: 7},
+			{Tag: menuTagReflowTodo, Enabled: true, State: -1},
+			{Tag: menuTagSeparatorTodo, Enabled: true, State: -1},
+			{Tag: menuTagLaunchAtLogin, Enabled: true, State: 0},
+		},
+	}, todo)
+}

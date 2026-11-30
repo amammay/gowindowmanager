@@ -322,7 +322,7 @@ func TestPlanStackCycleCyclesThreeCascadedWindows(t *testing.T) {
 	// Each press raises its target, so the target becomes front for the next.
 	wantTargets := []stackWindowID{3, 2, 1}
 	for press, want := range wantTargets {
-		next, target, pids, ok := planStackCycle(true, order, focused, true, 11, 3, false, previous, false)
+		next, target, pids, ok := planStackCycle(stackCyclePlanRequest{Forward: true, Windows: order, Focused: focused, WindowIsFocused: true, Shape: stackCycleShape{OffsetSize: 11, MaxCascade: 3}, Previous: previous})
 		require.Truef(t, ok, "press %d: ok = false", press+1)
 		assert.Equalf(t, want, target.ID, "press %d: target = %d, want %d", press+1, target.ID, want)
 		assert.Equalf(t, []int{10, 20}, pids, "press %d: ringPIDs = %v, want [10 20]", press+1, pids)
@@ -347,7 +347,7 @@ func TestPlanStackCycleFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			next, _, _, ok := planStackCycle(true, tt.windows, tt.focused, true, 11, 3, false, nil, false)
+			next, _, _, ok := planStackCycle(stackCyclePlanRequest{Forward: true, Windows: tt.windows, Focused: tt.focused, WindowIsFocused: true, Shape: stackCycleShape{OffsetSize: 11, MaxCascade: 3}})
 			assert.Falsef(t, ok || next != nil, "ok = %v, next = %+v; want false, nil", ok, next)
 		})
 	}
@@ -371,7 +371,7 @@ func TestPlanStackCycleSameSizeOnlyExcludesOtherSizes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, target, _, ok := planStackCycle(true, windows, 1, true, 11, 3, tt.sameSize, nil, false)
+			_, target, _, ok := planStackCycle(stackCyclePlanRequest{Forward: true, Windows: windows, Focused: 1, WindowIsFocused: true, Shape: stackCycleShape{OffsetSize: 11, MaxCascade: 3, SameSizeOnly: tt.sameSize}})
 			assert.Falsef(t, !ok || target.ID != tt.wantTarget, "target = %d, ok = %v; want %d", target.ID, ok, tt.wantTarget)
 		})
 	}

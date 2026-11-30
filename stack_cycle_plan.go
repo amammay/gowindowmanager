@@ -268,11 +268,34 @@ func stackNextSession(focused stackWindowID, freshAnchor Rect, previous *stackCy
 	return &stackCycleSession{Anchor: freshAnchor, Ring: ring, Cursor: target}
 }
 
+// stackCycleShape is the stack settings that decide which windows form a stack:
+// the cascade offset and depth, and whether a stack holds only same-size windows.
+type stackCycleShape struct {
+	OffsetSize   float64
+	MaxCascade   int
+	SameSizeOnly bool
+}
+
+// stackCyclePlanRequest is one planStackCycle call: the windows the cycle may
+// raise, the focused window, the stack settings and the walk that the previous
+// press left, if any.
+type stackCyclePlanRequest struct {
+	Forward bool
+	// Windows is front to back and already filtered to the windows a cycle may raise.
+	Windows []stackCycleWindow
+	Focused stackWindowID
+	// WindowIsFocused is false when the focused window is the window under the
+	// pointer, which then picks the stack in place of the focused window.
+	WindowIsFocused bool
+	Shape           stackCycleShape
+	// Previous is the walk the previous press left, or nil for a fresh walk.
+	Previous      *stackCycleSession
+	RaiseInFlight bool
+}
+
 // planStackCycle composes the stack pieces the way StackCycleManager.cycle does
-// once it has the window list; the caller supplies the native data.
-// windows is front to back and already filtered to the windows a cycle may
-// raise. The focused window picks the stack, unless windowIsFocused is false,
-// as for the window under the pointer.
+// once it has the window list; the caller supplies the native data. The focused
+// window picks the stack, unless the request's WindowIsFocused is false.
 //
 // It returns the session to remember for the next press, the window to raise,
 // and the sorted, deduplicated PIDs of the windows in the ring, which the caller
@@ -283,10 +306,11 @@ func stackNextSession(focused stackWindowID, freshAnchor Rect, previous *stackCy
 // The upstream sessionSameSizeOnly reset is not handled here. When the
 // same-size setting changes, the caller must clear its previous session before
 // passing it in.
-func planStackCycle(forward bool, windows []stackCycleWindow, focused stackWindowID, windowIsFocused bool, offsetSize float64, maxCascade int, sameSizeOnly bool, previous *stackCycleSession, raiseInFlight bool) (*stackCycleSession, stackCycleWindow, []int, bool) {
-	cascadeRange := stackCascadeRange(offsetSize, maxCascade, stackCycleTolerance)
+func planStackCycle(req stackCyclePlanRequest) (*stackCycleSession, stackCycleWindow, []int, bool) {
+	windows := req.Windows
+	cascadeRange := stackCascadeRange(req.Shape.OffsetSize, req.Shape.MaxCascade, stackCycleTolerance)
 	var sizeTolerance *float64
-	if sameSizeOnly {
+	if req.Shape.SameSizeOnly {
 		size := float64(stackSizeTolerance)
 		sizeTolerance = &size
 	}
@@ -305,7 +329,7 @@ func planStackCycle(forward bool, windows []stackCycleWindow, focused stackWindo
 	}
 
 	// Only a window the cycle could raise can anchor a stack.
-	focusedIndex := slices.IndexFunc(windows, func(window stackCycleWindow) bool { return window.ID == focused })
+	focusedIndex := slices.IndexFunc(windows, func(window stackCycleWindow) bool { return window.ID == req.Focused })
 	if focusedIndex < 0 {
 		return nil, stackCycleWindow{}, nil, false
 	}
@@ -313,11 +337,11 @@ func planStackCycle(forward bool, windows []stackCycleWindow, focused stackWindo
 	if !ok {
 		return nil, stackCycleWindow{}, nil, false
 	}
-	focus, ok := stackSessionFocus(focused, windowIsFocused, func() []stackWindowID { return stackFor(anchor) })
+	focus, ok := stackSessionFocus(req.Focused, req.WindowIsFocused, func() []stackWindowID { return stackFor(anchor) })
 	if !ok {
 		return nil, stackCycleWindow{}, nil, false
 	}
-	next := stackNextSession(focus, anchor, previous, forward, raiseInFlight, stackFor)
+	next := stackNextSession(focus, anchor, req.Previous, req.Forward, req.RaiseInFlight, stackFor)
 	if next == nil {
 		return nil, stackCycleWindow{}, nil, false
 	}
@@ -326,14 +350,17 @@ func planStackCycle(forward bool, windows []stackCycleWindow, focused stackWindo
 	if targetIndex < 0 {
 		return nil, stackCycleWindow{}, nil, false
 	}
+	return next, windows[targetIndex], stackRingPIDs(windows, next.Ring), true
+}
 
-	var ringPIDs []int
+// stackRingPIDs is the sorted, deduplicated PIDs of the windows in ring.
+func stackRingPIDs(windows []stackCycleWindow, ring []stackWindowID) []int {
+	var pids []int
 	for _, window := range windows {
-		if slices.Contains(next.Ring, window.ID) && !slices.Contains(ringPIDs, window.PID) {
-			ringPIDs = append(ringPIDs, window.PID)
+		if slices.Contains(ring, window.ID) && !slices.Contains(pids, window.PID) {
+			pids = append(pids, window.PID)
 		}
 	}
-	slices.Sort(ringPIDs)
-
-	return next, windows[targetIndex], ringPIDs, true
+	slices.Sort(pids)
+	return pids
 }

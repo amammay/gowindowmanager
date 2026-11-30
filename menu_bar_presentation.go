@@ -30,8 +30,15 @@ type menuOpenInput struct {
 	ScreenCount int
 }
 
+// Item check states. menuItemStateKeep leaves the item's check state as it is.
+const (
+	menuItemStateKeep = -1
+	menuItemStateOff  = 0
+	menuItemStateOn   = 1
+)
+
 // menuItemState is how one fixed root item shows when the menu opens. State is
-// -1 to keep the item's check state, 0 for off and 1 for on.
+// menuItemStateKeep, menuItemStateOff or menuItemStateOn.
 type menuItemState struct {
 	Tag         int
 	Hidden      bool
@@ -65,27 +72,32 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 		HideDisplayMoves:   input.ScreenCount <= 1 || state.CombinedDisplay,
 		ShowKeyEquivalents: state.ShowKeyEquivalents,
 	}
-	if !input.Root {
-		return presentation
+	if input.Root {
+		presentation.Items = presentRootItems(entries, state, input)
 	}
-	name := input.AppName
-	if name == "" {
-		name = input.BundleID
-	}
+	return presentation
+}
+
+// presentRootItems is the root menu's fixed items in menu order: the Ignore
+// section, the Todo section, then Launch at Login.
+func presentRootItems(entries []menuEntry, state menuBarState, input menuOpenInput) []menuItemState {
+	items := presentIgnoreSection(entries, state, input)
+	items = append(items, presentTodoSection(entries, state, input)...)
+	return append(items, presentLaunchAtLoginItem(state))
+}
+
+// presentIgnoreSection is the Ignore item, checked while the frontmost application
+// is in the disabled list, and the separator after it. Both are hidden when the
+// frontmost application is unknown.
+func presentIgnoreSection(entries []menuEntry, state menuBarState, input menuOpenInput) []menuItemState {
 	ignored := input.BundleIDAvailable && slices.Contains(state.DisabledApps, input.BundleID)
-	// The Todo window item names the frontmost application's focused window when
-	// that window is not the Todo window and the application is the Todo app.
-	canSelectWindow := state.TodoEnabled && input.Focused && input.FocusedWindowID != 0 &&
-		input.BundleIDAvailable && input.BundleID == state.TodoApplication &&
-		input.FocusedWindowID != uint32(state.TodoWindowID)
-	todoAppActive := input.BundleIDAvailable && input.BundleID == state.TodoApplication
-	presentation.Items = []menuItemState{
+	return []menuItemState{
 		{
 			Tag:         menuTagIgnoreApp,
 			Hidden:      !input.BundleIDAvailable,
 			Enabled:     state.HasConfig,
 			State:       boolState(ignored),
-			Title:       menuFrontmostTitle(menuEntryTitle(entries, menuTagIgnoreApp), name),
+			Title:       menuFrontmostTitle(menuEntryTitle(entries, menuTagIgnoreApp), menuFrontmostName(input)),
 			HasTitle:    true,
 			BundleID:    input.BundleID,
 			HasBundleID: input.BundleIDAvailable,
@@ -94,8 +106,17 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			Tag:     menuTagSeparatorIgnore,
 			Hidden:  !input.BundleIDAvailable,
 			Enabled: true,
-			State:   -1,
+			State:   menuItemStateKeep,
 		},
+	}
+}
+
+// presentTodoSection is the Todo items, from Todo mode to the separator after
+// Reflow Todo. The Todo items are hidden while Todo is off.
+func presentTodoSection(entries []menuEntry, state menuBarState, input menuOpenInput) []menuItemState {
+	todoAppActive := input.BundleIDAvailable && input.BundleID == state.TodoApplication
+	canSelectWindow := selectableTodoWindow(state, input)
+	return []menuItemState{
 		{
 			Tag:     menuTagTodoMode,
 			Hidden:  !state.TodoEnabled,
@@ -109,7 +130,7 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			// disabled while the frontmost application already is the Todo app.
 			Enabled:     state.HasConfig && !todoAppActive,
 			State:       boolState(todoAppActive),
-			Title:       menuFrontmostTitle(menuEntryTitle(entries, menuTagUseTodoApp), name),
+			Title:       menuFrontmostTitle(menuEntryTitle(entries, menuTagUseTodoApp), menuFrontmostName(input)),
 			HasTitle:    true,
 			BundleID:    input.BundleID,
 			HasBundleID: input.BundleIDAvailable,
@@ -118,7 +139,7 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			Tag:         menuTagUseTodoWindow,
 			Hidden:      !canSelectWindow,
 			Enabled:     true,
-			State:       -1,
+			State:       menuItemStateKeep,
 			BundleID:    input.BundleID,
 			HasBundleID: canSelectWindow,
 			WindowID:    selectWindowID(canSelectWindow, input.FocusedWindowID),
@@ -128,29 +149,52 @@ func presentMenu(entries []menuEntry, state menuBarState, input menuOpenInput) m
 			Hidden: !state.TodoEnabled,
 			// Upstream enables Reflow Todo only while Todo mode is on.
 			Enabled: state.TodoMode,
-			State:   -1,
+			State:   menuItemStateKeep,
 		},
 		{
 			Tag:     menuTagSeparatorTodo,
 			Hidden:  !state.TodoEnabled,
 			Enabled: true,
-			State:   -1,
-		},
-		{
-			Tag:     menuTagLaunchAtLogin,
-			Enabled: state.HasConfig,
-			State:   boolState(state.LaunchAtLogin),
+			State:   menuItemStateKeep,
 		},
 	}
-	return presentation
 }
 
-// boolState is an item check state, which is 1 when on and 0 when off.
+// selectableTodoWindow is whether the Use as Todo Window item can name the focused
+// window: Todo is on, the frontmost application is the Todo app, and the focused
+// window is not already the Todo window.
+func selectableTodoWindow(state menuBarState, input menuOpenInput) bool {
+	return state.TodoEnabled && input.Focused && input.FocusedWindowID != 0 &&
+		input.BundleIDAvailable && input.BundleID == state.TodoApplication &&
+		input.FocusedWindowID != uint32(state.TodoWindowID)
+}
+
+// presentLaunchAtLoginItem is the Launch at Login item, which is checked while
+// launch at login is installed.
+func presentLaunchAtLoginItem(state menuBarState) menuItemState {
+	return menuItemState{
+		Tag:     menuTagLaunchAtLogin,
+		Enabled: state.HasConfig,
+		State:   boolState(state.LaunchAtLogin),
+	}
+}
+
+// menuFrontmostName is the name the frontmost placeholder of a title takes: the
+// application's display name, or its bundle identifier when it has none.
+func menuFrontmostName(input menuOpenInput) string {
+	if input.AppName != "" {
+		return input.AppName
+	}
+	return input.BundleID
+}
+
+// boolState is an item check state, which is menuItemStateOn when on and
+// menuItemStateOff when off.
 func boolState(on bool) int {
 	if on {
-		return 1
+		return menuItemStateOn
 	}
-	return 0
+	return menuItemStateOff
 }
 
 // selectWindowID is the window a selectable Todo window item names, or 0 when the
