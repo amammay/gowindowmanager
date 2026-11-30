@@ -117,7 +117,7 @@ func TestGridPerformFreshLayoutChoosesStageOne(t *testing.T) {
 	observed := []Rect{{10, 10, 50, 50}, {100, 20, 50, 50}, {20, 60, 50, 30}}
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	var calls []Rect
-	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
+	state := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
 		calls = append(calls, target)
 		return target, true
 	})
@@ -132,7 +132,7 @@ func TestGridPerformRepeatAdvancesAndWraps(t *testing.T) {
 	var previous *gridState
 	var stages []int
 	for call := 0; call < 4; call++ {
-		state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, setFrame)
+		state := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, setFrame)
 		stages = append(stages, state.subdivision)
 		observed = state.frames
 		previous = &state
@@ -144,7 +144,7 @@ func TestGridPerformChangedWindowCountReappliesActiveStage(t *testing.T) {
 	previous := &gridState{direction: gridRows, subdivision: 2, bounds: gridTestBounds, frames: []Rect{{0, 0, 100, 45}, {0, 45, 100, 45}, {0, 90, 100, 0}}}
 	observed := []Rect{{0, 0, 100, 45}, {0, 45, 100, 45}, {0, 90, 100, 0}, {0, 90, 100, 0}}
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
-	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
+	state := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
 	require.Equalf(t, 2, state.subdivision, "subdivision = %d after a changed window count; want the active stage 2 reapplied", state.subdivision)
@@ -154,7 +154,7 @@ func TestGridPerformOneShotMatchingStageAdvances(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	// The layout a previous run produced at stage 2 is already present.
 	observed := []Rect{{0, 0, 50, 45}, {50, 0, 50, 45}, {0, 45, 100, 45}}
-	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
+	state := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
 	require.Equalf(t, 3, state.subdivision, "one-shot on stage 2 chose %d; want 3", state.subdivision)
@@ -164,7 +164,7 @@ func TestGridPerformDirectionChangeIsTreatedAsOneShot(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	previous := &gridState{direction: gridColumns, subdivision: 3, bounds: gridTestBounds, frames: []Rect{{0, 0, 34, 90}, {34, 0, 33, 90}, {67, 0, 33, 90}}}
 	observed := []Rect{{0, 0, 100, 30}, {0, 30, 100, 30}, {0, 60, 100, 30}}
-	state := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
+	state := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, previous, func(_ int, target Rect) (Rect, bool) {
 		return target, true
 	})
 	require.Falsef(t, state.direction != gridRows || state.subdivision != 2, "rows after columns state: direction=%v subdivision=%d; want rows stage 2 (rows layout advanced from stage 1)", state.direction, state.subdivision)
@@ -222,18 +222,18 @@ func TestGridPerformRepeatToleratesPointOffFrames(t *testing.T) {
 	constraints := []gridWindowConstraints{resizableAll(100, 90), resizableAll(100, 90), resizableAll(100, 90)}
 	setFrame := func(_ int, target Rect) (Rect, bool) { return target, true }
 	observed := []Rect{{10, 10, 50, 50}, {100, 20, 50, 50}, {20, 60, 50, 30}}
-	first := gridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, setFrame)
+	first := runGridPerform(observed, gridTestBounds, gridRows, 3, constraints, nil, setFrame)
 	// The app left each window within the native 2-point verification tolerance.
 	nudged := make([]Rect, len(first.frames))
 	for i, f := range first.frames {
 		nudged[i] = Rect{f.X + 1, f.Y, f.Width, f.Height - 2}
 	}
-	second := gridPerform(nudged, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
+	second := runGridPerform(nudged, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
 	require.Equalf(t, 2, second.subdivision, "subdivision = %d; a repeat a point off the recorded frames should advance to stage 2", second.subdivision)
 	// Three points off is a user edit: the active stage is reapplied.
 	moved := append([]Rect(nil), first.frames...)
 	moved[0].X += 3
-	third := gridPerform(moved, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
+	third := runGridPerform(moved, gridTestBounds, gridRows, 3, constraints, &first, setFrame)
 	require.Equalf(t, 1, third.subdivision, "subdivision = %d; a window moved 3 points should reapply stage 1", third.subdivision)
 }
 
@@ -273,9 +273,23 @@ func TestGridPerformWithMinimumAboveBoundsDoesNotPanic(t *testing.T) {
 	}
 	observed := []Rect{{}, {}}
 	var applied []Rect
-	state := gridPerform(observed, gridTestBounds, gridColumns, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
+	state := runGridPerform(observed, gridTestBounds, gridColumns, 3, constraints, nil, func(_ int, target Rect) (Rect, bool) {
 		applied = append(applied, target)
 		return target, true
 	})
 	require.Falsef(t, len(state.frames) != 2 || len(applied) != 2, "frames %+v applied %+v; want one frame per window", state.frames, applied)
+}
+
+// runGridPerform takes the positional arguments the grid tests read naturally and
+// forwards them as one gridPerformRequest.
+func runGridPerform(observed []Rect, bounds gridBounds, direction gridDirection, limit int, constraints []gridWindowConstraints, previous *gridState, setFrame func(int, Rect) (Rect, bool)) gridState {
+	return gridPerform(gridPerformRequest{
+		observed:    observed,
+		bounds:      bounds,
+		direction:   direction,
+		limit:       limit,
+		constraints: constraints,
+		previous:    previous,
+		setFrame:    setFrame,
+	})
 }

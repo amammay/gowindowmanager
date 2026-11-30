@@ -134,7 +134,7 @@ func TestCascadeAllBringToFrontFailureDoesNotFailPlacement(t *testing.T) {
 	state := fakeState("solo", Rect{50, 50, 40, 40})
 	window := &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: "solo", log: &log, bringErr: errors.New("bring refused")}
 	{
-		err := arrangeApplicationWindows("cascade-all", []historyWindow{window}, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil)
+		err := arrangeApplicationWindows(applicationArrangement{action: "cascade-all", windows: []historyWindow{window}, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30})
 		require.NoErrorf(t, err, "bring-to-front failure failed the action: %v", err)
 	}
 	if state.applied[0] != (Rect{0, 0, 40, 40}) || state.closed != 1 {
@@ -322,7 +322,7 @@ func TestCascadeActiveAppBringsEachWindowToFrontInRotatedOrder(t *testing.T) {
 		state := fakeState(name, Rect{10, 10, 100, 100})
 		windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
 	}
-	noErr(t, arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil))
+	noErr(t, arrangeApplicationWindows(applicationArrangement{action: "cascade-active-app", windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30}))
 	// The first AX window is rotated to the end of the plan, so it is brought to
 	// the front last and ends up frontmost.
 	want := []string{"apply:second", "bring:second", "apply:third", "bring:third", "apply:first", "bring:first"}
@@ -354,7 +354,7 @@ func TestCascadeBringsWindowToFrontWhenPlacementFails(t *testing.T) {
 				windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
 			}
 			record := func(w historyWindow, _ Rect) { applied = append(applied, w.(*logWindow).name) }
-			err := arrangeApplicationWindows(tc.action, windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, record)
+			err := arrangeApplicationWindows(applicationArrangement{action: tc.action, windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30, applied: record})
 			require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), "disappeared"), "expected placement failure naming %s, got %v", tc.wantErr, err)
 			require.Equalf(t, tc.wantLog, log, "operation order %v; want %v", log, tc.wantLog)
 			{
@@ -378,7 +378,7 @@ func TestTileAndReverseNeverBringWindowsToFront(t *testing.T) {
 			windows = append(windows, &logWindow{historyWindow: &fakeWindow{state: state, snapshot: state.frame}, name: name, log: &log})
 		}
 		{
-			err := arrangeApplicationWindows(action, windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, nil)
+			err := arrangeApplicationWindows(applicationArrangement{action: action, windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30})
 			require.NoErrorf(t, err, "%s: %v", action, err)
 		}
 		for _, entry := range log {
@@ -403,7 +403,7 @@ func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
 	exclude := func(w historyWindow) bool { return w.(*fakeWindow).state == todo }
 	get := func() ([]Display, int, error) { return displays, 0, nil }
 	open := func() (historyWindow, error) { return focus, nil }
-	err := performMultiWindowActionExcluding("reverse-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, exclude)
+	err := performMultiWindowActionExcluding(multiWindowRequest{action: "reverse-all", cascadeDelta: defaultCascadeDelta, open: open, getDisplays: get, exclude: exclude})
 	require.NoError(t, err)
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 0 {
 		require.FailNowf(t, "test failure", "reverse-all enumeration unfiltered=%d all=%d", focus.unfilteredCalls, focus.allWindowsCalls)
@@ -418,7 +418,7 @@ func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
 	if todo.closed != 1 {
 		assert.Failf(t, "test failure", "excluded window closed %d times; want 1", todo.closed)
 	}
-	noErr(t, performMultiWindowActionExcluding("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil, gridTilingOptions{}, nil))
+	noErr(t, performMultiWindowActionExcluding(multiWindowRequest{action: "tile-all", cascadeDelta: defaultCascadeDelta, open: open, getDisplays: get}))
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 1 || minimized.applyCalls != 1 {
 		assert.Failf(t, "test failure", "tile-all must use the eligible set: unfiltered=%d all=%d minimizedApplies=%d", focus.unfilteredCalls, focus.allWindowsCalls, minimized.applyCalls)
 	}

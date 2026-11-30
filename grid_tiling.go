@@ -366,55 +366,91 @@ type gridState struct {
 	frames      []Rect
 }
 
+// gridPerformRequest is one gridPerform call. observed holds the windows'
+// current frames in window order, limit caps the subdivision as gridSubdivisions
+// does, and previous is the display's last stage, or nil when it has none.
+type gridPerformRequest struct {
+	observed    []Rect
+	bounds      gridBounds
+	direction   gridDirection
+	limit       int
+	constraints []gridWindowConstraints
+	previous    *gridState
+	setFrame    func(int, Rect) (Rect, bool)
+}
+
 // gridPerform chooses and applies one stage. Layout recognition uses
 // gridMatchTolerance rather than upstream's exact backing-pixel equality,
 // because a successful write records the requested frame, not a re-read one.
-// A repeat of the last result, or an
-// observed layout that is already the intended one, advances to the next stage;
-// otherwise the active stage is reapplied. With no previous state, an observed
-// layout that matches exactly one feasible stage advances from that stage,
-// and any other layout starts at stage 1.
-func gridPerform(observed []Rect, bounds gridBounds, direction gridDirection, limit int, constraints []gridWindowConstraints, previous *gridState, setFrame func(int, Rect) (Rect, bool)) gridState {
+// A repeat of the last result, or an observed layout that is already the
+// intended one, advances to the next stage; otherwise the active stage is
+// reapplied. With no previous state, an observed layout that matches exactly
+// one feasible stage advances from that stage, and any other layout starts at
+// stage 1.
+func gridPerform(req gridPerformRequest) gridState {
+	observed, bounds, direction := req.observed, req.bounds, req.direction
 	count := len(observed)
 	if count == 0 {
 		return gridState{direction: direction, subdivision: 1, bounds: bounds}
 	}
-	stages := gridSubdivisions(count, limit)
-	maximum := min(count, max(1, limit))
-	var active int
-	advance := false
-	if previous != nil && previous.direction == direction {
-		active = min(previous.subdivision, maximum)
-		sameResult := previous.bounds == bounds && previous.subdivision <= maximum &&
-			len(previous.frames) == count && framesNear(previous.frames, observed)
-		intended := gridLayoutFor(bounds, direction, active, constraints)
-		advance = sameResult || framesNear(intended.frames, observed)
-	} else {
-		var matches []int
-		for _, stage := range stages {
-			candidate := gridLayoutFor(bounds, direction, stage, constraints)
-			if candidate.feasible && framesNear(candidate.frames, observed) {
-				matches = append(matches, stage)
-			}
-		}
-		if len(matches) == 1 {
-			active = matches[0]
-			advance = true
-		} else {
-			active = 1
-		}
-	}
+	stages := gridSubdivisions(count, req.limit)
+	active, advance := gridPriorStage(req, stages)
+	candidates := gridCandidates(stages, gridGroupingIndex(stages, count, active), active, advance)
 
-	groupCount := 1 + (count-1)/active
-	index := 0
-	for i, stage := range stages {
-		if 1+(count-1)/stage == groupCount {
-			index = i
+	achieved := observed
+	chosen := active
+	for _, stage := range candidates {
+		achieved = gridApply(achieved, bounds, direction, stage, req.constraints, req.setFrame)
+		chosen = stage
+		if !framesEqual(achieved, observed) {
 			break
 		}
 	}
-	// Keep the actual subdivision across a changed set, even when it currently
-	// has the same grouping as an earlier candidate.
+	return gridState{direction: direction, subdivision: chosen, bounds: bounds, frames: achieved}
+}
+
+// gridPriorStage returns the active stage and whether the layout has advanced
+// past it. It is the part of gridPerform that reads the previous result.
+func gridPriorStage(req gridPerformRequest, stages []int) (active int, advance bool) {
+	count := len(req.observed)
+	if req.previous != nil && req.previous.direction == req.direction {
+		maximum := min(count, max(1, req.limit))
+		active = min(req.previous.subdivision, maximum)
+		sameResult := req.previous.bounds == req.bounds && req.previous.subdivision <= maximum &&
+			len(req.previous.frames) == count && framesNear(req.previous.frames, req.observed)
+		intended := gridLayoutFor(req.bounds, req.direction, active, req.constraints)
+		return active, sameResult || framesNear(intended.frames, req.observed)
+	}
+	var matches []int
+	for _, stage := range stages {
+		candidate := gridLayoutFor(req.bounds, req.direction, stage, req.constraints)
+		if candidate.feasible && framesNear(candidate.frames, req.observed) {
+			matches = append(matches, stage)
+		}
+	}
+	if len(matches) == 1 {
+		return matches[0], true
+	}
+	return 1, false
+}
+
+// gridGroupingIndex returns the index in stages of the first stage that groups
+// count windows the same way as the active stage does, or 0 if none does.
+func gridGroupingIndex(stages []int, count, active int) int {
+	groupCount := 1 + (count-1)/active
+	for i, stage := range stages {
+		if 1+(count-1)/stage == groupCount {
+			return i
+		}
+	}
+	return 0
+}
+
+// gridCandidates lists the stages to try, in order. Keep the actual subdivision
+// across a changed set, even when it currently has the same grouping as an
+// earlier candidate. Without advance the first candidate is the active stage;
+// with advance the cycle starts one stage past the grouping index.
+func gridCandidates(stages []int, index, active int, advance bool) []int {
 	candidates := make([]int, len(stages))
 	for step := range candidates {
 		if step == 0 && !advance {
@@ -427,18 +463,13 @@ func gridPerform(observed []Rect, bounds gridBounds, direction gridDirection, li
 		}
 		candidates[step] = stages[(index+offset)%len(stages)]
 	}
-
-	achieved := observed
-	chosen := active
-	for _, stage := range candidates {
-		achieved = gridApply(achieved, bounds, direction, stage, constraints, setFrame)
-		chosen = stage
-		if !framesEqual(achieved, observed) {
-			break
-		}
-	}
-	return gridState{direction: direction, subdivision: chosen, bounds: bounds, frames: achieved}
+	return candidates
 }
+
+// gridPassesPerWindow bounds gridApply's redistribution passes per window. Each
+// pass can learn a window's size limits, so the bound leaves room for a few
+// learned changes per window before the stage is accepted as it stands.
+const gridPassesPerWindow = 4
 
 // gridApply places one stage, then redistributes space after the application
 // accepts a size other than the one requested. setFrame returns the achieved
@@ -451,7 +482,7 @@ func gridApply(observed []Rect, bounds gridBounds, direction gridDirection, subd
 	requested := make([]bool, len(constraints))
 
 	// Bound the retries for applications whose size rules depend on position.
-	for pass := 0; pass < 4*len(constraints)+1; pass++ {
+	for pass := 0; pass < gridPassesPerWindow*len(constraints)+1; pass++ {
 		allocation := gridLayoutFor(bounds, direction, subdivision, constraints)
 		learned := false
 		infeasible := false

@@ -11,9 +11,10 @@ type applicationWindowProvider interface {
 	ApplicationWindows() ([]historyWindow, error)
 }
 
-// allWindowsProvider enumerates the eligible windows of every application that owns
-// an on-screen window, except Dock, WindowManager and Notification Center. The result is stably sorted by process ID descending, which keeps
-// each application's Accessibility order intact.
+// allWindowsProvider enumerates the eligible windows of every application that
+// owns an on-screen window, except Dock, WindowManager and Notification Center.
+// The result is stably sorted by process ID descending, which keeps each
+// application's Accessibility order intact.
 type allWindowsProvider interface {
 	AllWindows() ([]historyWindow, error)
 }
@@ -63,11 +64,25 @@ func (o gridTilingOptions) limit(direction gridDirection) int {
 	return o.columnsLimit
 }
 
-// performMultiWindowAction routes the multi-window actions: tile-all,
-// cascade-all and reverse-all use the windows of every application that owns an
-// on-screen window, tile-rows and tile-columns use them with grid stages retained in grid,
-// and the active-app
-// actions use the focused application only.
+// multiWindowRequest is one multi-window action with everything it needs. The
+// grid options are read only by tile-rows and tile-columns, and exclude only by
+// the actions that enumerate candidate windows.
+type multiWindowRequest struct {
+	action       string
+	disabledApps []string
+	cascadeDelta float64
+	gaps         screenEdgeGaps
+	open         func() (historyWindow, error)
+	getDisplays  func() ([]Display, int, error)
+	applied      func(historyWindow, Rect)
+	grid         gridTilingOptions
+	exclude      windowExclusion
+}
+
+// performMultiWindowAction routes the multi-window actions: tile-all, cascade-all
+// and reverse-all use the windows of every application that owns an on-screen
+// window; tile-rows and tile-columns use them with grid stages retained in grid;
+// and the active-app actions use the focused application only.
 func performMultiWindowAction(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
 	return performMultiWindowActionWithGrid(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, gridTilingOptions{})
 }
@@ -76,7 +91,16 @@ func performMultiWindowAction(action string, disabledApps []string, cascadeDelta
 // tiling options supplied. The options are consulted only by tile-rows and
 // tile-columns.
 func performMultiWindowActionWithGrid(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), grid gridTilingOptions) error {
-	return performMultiWindowActionExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, grid, nil)
+	return performMultiWindowActionExcluding(multiWindowRequest{
+		action:       action,
+		disabledApps: disabledApps,
+		cascadeDelta: cascadeDelta,
+		gaps:         gaps,
+		open:         open,
+		getDisplays:  getDisplays,
+		applied:      applied,
+		grid:         grid,
+	})
 }
 
 // windowExclusion reports a window that a multi-window or stacked-window action
@@ -102,17 +126,17 @@ func excludeWindows(windows []historyWindow, exclude windowExclusion) []historyW
 	return kept
 }
 
-// performMultiWindowActionExcluding is performMultiWindowActionWithGrid with the
-// candidate exclusion supplied. The exclusion applies to every multi-window
-// action's candidate windows, the focused application's included.
-func performMultiWindowActionExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), grid gridTilingOptions, exclude windowExclusion) error {
-	switch action {
+// performMultiWindowActionExcluding runs a multi-window request, routing it by
+// action. The exclusion applies to every multi-window action's candidate
+// windows, the focused application's included.
+func performMultiWindowActionExcluding(req multiWindowRequest) error {
+	switch req.action {
 	case "tile-all", "cascade-all", "reverse-all":
-		return performAllWindowsMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, exclude)
+		return performAllWindowsMultiWindowExcluding(req)
 	case "tile-rows", "tile-columns":
-		return performGridTiling(action, disabledApps, gaps, open, getDisplays, grid, applied, exclude)
+		return performGridTiling(req)
 	default:
-		return performActiveAppMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, exclude)
+		return performActiveAppMultiWindowExcluding(req)
 	}
 }
 
@@ -121,7 +145,16 @@ func performTileActiveApp(disabledApps []string, gaps screenEdgeGaps, open func(
 }
 
 func tileApplicationWindows(windows []historyWindow, displays []Display, primary, selected int, bounds Rect, applied func(historyWindow, Rect)) error {
-	return arrangeApplicationWindows("tile-active-app", windows, displays, primary, selected, bounds, defaultCascadeDelta, applied)
+	return arrangeApplicationWindows(applicationArrangement{
+		action:       "tile-active-app",
+		windows:      windows,
+		displays:     displays,
+		primary:      primary,
+		selected:     selected,
+		bounds:       bounds,
+		cascadeDelta: defaultCascadeDelta,
+		applied:      applied,
+	})
 }
 
 // performActiveAppMultiWindow owns the focused identity and every enumerated handle.
@@ -130,29 +163,37 @@ func tileApplicationWindows(windows []historyWindow, displays []Display, primary
 // cascadeDelta is the cascade-active-app offset in points (see cascadeDelta).
 // gaps insets each display's usable frame before the layout is planned.
 func performActiveAppMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
-	return performActiveAppMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, nil)
+	return performActiveAppMultiWindowExcluding(multiWindowRequest{
+		action:       action,
+		disabledApps: disabledApps,
+		cascadeDelta: cascadeDelta,
+		gaps:         gaps,
+		open:         open,
+		getDisplays:  getDisplays,
+		applied:      applied,
+	})
 }
 
-// performActiveAppMultiWindowExcluding is performActiveAppMultiWindow with the
-// candidate exclusion supplied.
-func performActiveAppMultiWindowExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), exclude windowExclusion) error {
-	focused, err := open()
+// performActiveAppMultiWindowExcluding is performActiveAppMultiWindow for a
+// request, with the candidate exclusion applied.
+func performActiveAppMultiWindowExcluding(req multiWindowRequest) error {
+	focused, err := req.open()
 	if err != nil {
 		return err
 	}
 	defer focused.Close()
-	if err := checkApplicationAllowed(focused, disabledApps); err != nil {
+	if err := checkApplicationAllowed(focused, req.disabledApps); err != nil {
 		return err
 	}
 	provider, ok := focused.(applicationWindowProvider)
 	if !ok {
-		return fmt.Errorf("%s requires focused application window enumeration", action)
+		return fmt.Errorf("%s requires focused application window enumeration", req.action)
 	}
-	displays, primary, err := getDisplays()
+	displays, primary, err := req.getDisplays()
 	if err != nil {
 		return err
 	}
-	displays = applyScreenEdgeGaps(displays, primary, gaps)
+	displays = applyScreenEdgeGaps(displays, primary, req.gaps)
 	if len(displays) == 0 {
 		return errNoDisplays
 	}
@@ -162,8 +203,17 @@ func performActiveAppMultiWindowExcluding(action string, disabledApps []string, 
 		closeHistoryWindows(windows)
 		return err
 	}
-	windows = excludeWindows(windows, exclude)
-	return arrangeApplicationWindows(action, windows, displays, primary, selectedDisplay, displays[selectedDisplay].Visible, cascadeDelta, applied)
+	windows = excludeWindows(windows, req.exclude)
+	return arrangeApplicationWindows(applicationArrangement{
+		action:       req.action,
+		windows:      windows,
+		displays:     displays,
+		primary:      primary,
+		selected:     selectedDisplay,
+		bounds:       displays[selectedDisplay].Visible,
+		cascadeDelta: req.cascadeDelta,
+		applied:      req.applied,
+	})
 }
 
 // performAllWindowsMultiWindow implements tile-all, cascade-all and reverse-all. The focused
@@ -171,19 +221,27 @@ func performActiveAppMultiWindowExcluding(action string, disabledApps []string, 
 // applies; windows of other applications are not filtered by disabledApps.
 // Enumeration is not limited to the focused application or to the current Space.
 func performAllWindowsMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
-	return performAllWindowsMultiWindowExcluding(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, nil)
+	return performAllWindowsMultiWindowExcluding(multiWindowRequest{
+		action:       action,
+		disabledApps: disabledApps,
+		cascadeDelta: cascadeDelta,
+		gaps:         gaps,
+		open:         open,
+		getDisplays:  getDisplays,
+		applied:      applied,
+	})
 }
 
-// performAllWindowsMultiWindowExcluding is performAllWindowsMultiWindow with the
-// candidate exclusion supplied.
-func performAllWindowsMultiWindowExcluding(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect), exclude windowExclusion) error {
-	ctx, err := openAllWindowsContext(action, disabledApps, gaps, open, getDisplays)
+// performAllWindowsMultiWindowExcluding is performAllWindowsMultiWindow for a
+// request, with the candidate exclusion applied.
+func performAllWindowsMultiWindowExcluding(req multiWindowRequest) error {
+	ctx, err := openAllWindowsContext(req.action, req.disabledApps, req.gaps, req.open, req.getDisplays)
 	if err != nil {
 		return err
 	}
 	defer ctx.focused.Close()
 	enumerate := ctx.provider.AllWindows
-	if action == "reverse-all" {
+	if req.action == "reverse-all" {
 		if p, ok := ctx.focused.(unfilteredWindowsProvider); ok {
 			enumerate = p.AllWindowsUnfiltered
 		}
@@ -193,8 +251,17 @@ func performAllWindowsMultiWindowExcluding(action string, disabledApps []string,
 		closeHistoryWindows(windows)
 		return err
 	}
-	windows = excludeWindows(windows, exclude)
-	return arrangeApplicationWindows(action, windows, ctx.displays, ctx.primary, ctx.selected, ctx.displays[ctx.selected].Visible, cascadeDelta, applied)
+	windows = excludeWindows(windows, req.exclude)
+	return arrangeApplicationWindows(applicationArrangement{
+		action:       req.action,
+		windows:      windows,
+		displays:     ctx.displays,
+		primary:      ctx.primary,
+		selected:     ctx.selected,
+		bounds:       ctx.displays[ctx.selected].Visible,
+		cascadeDelta: req.cascadeDelta,
+		applied:      req.applied,
+	})
 }
 
 // allWindowsContext is the focused-window prelude shared by the all-application
@@ -239,17 +306,15 @@ func openAllWindowsContext(action string, disabledApps []string, gaps screenEdge
 
 // performGridTiling implements tile-rows and tile-columns. It uses the same
 // windows as tile-all, arranged in the grid of GridTiling. Each display keeps
-// its last stage in options.states, so repeats cycle through the stages.
+// its last stage in req.grid.states, so repeats cycle through the stages.
 // Constrained placements are learned from, not reported as failures; other
 // placement errors are reported after every window has been attempted.
-func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), options gridTilingOptions, applied func(historyWindow, Rect), exclude windowExclusion) error {
-	direction := gridRows
-	if action == "tile-columns" {
-		direction = gridColumns
-	} else if action != "tile-rows" {
-		return fmt.Errorf("unsupported grid tiling action: %s", action)
+func performGridTiling(req multiWindowRequest) error {
+	direction, err := gridDirectionForAction(req.action)
+	if err != nil {
+		return err
 	}
-	ctx, err := openAllWindowsContext(action, disabledApps, gaps, open, getDisplays)
+	ctx, err := openAllWindowsContext(req.action, req.disabledApps, req.gaps, req.open, req.getDisplays)
 	if err != nil {
 		return err
 	}
@@ -259,42 +324,20 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		closeHistoryWindows(windows)
 		return err
 	}
-	windows = excludeWindows(windows, exclude)
+	windows = excludeWindows(windows, req.exclude)
 	defer closeHistoryWindows(windows)
-	var eligible []historyWindow
-	if gaps.CombinedDisplays {
-		eligible = windowsOnAnyDisplay(windows, ctx.displays)
-	} else {
-		eligible = eligibleWindowsOnDisplay(windows, ctx.displays, ctx.primary, ctx.selected)
-	}
-	// The CG list is read after the Accessibility enumeration, not in the same
-	// instant as upstream's forced refresh. Windows dropped here are still in
-	// windows, so the deferred close above releases them.
-	if lister, ok := ctx.provider.(visibleWindowLister); ok {
-		if visible, ok := lister.VisibleWindowRecords(); ok {
-			eligible = windowsOnCurrentSpace(eligible, ctx.focused, visible)
-		}
-	}
-	if len(eligible) == 0 {
-		if gaps.CombinedDisplays {
-			return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on any display", action))
-		}
-		return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", action))
+	eligible, err := gridEligibleWindows(req.action, ctx, windows, req.gaps.CombinedDisplays)
+	if err != nil {
+		return err
 	}
 	bounds := boundsOf(ctx.displays[ctx.selected].Visible)
 	if bounds.extent(gridRows) <= 0 || bounds.extent(gridColumns) <= 0 {
-		return fmt.Errorf("%s requires a focused display with positive dimensions", action)
+		return fmt.Errorf("%s requires a focused display with positive dimensions", req.action)
 	}
 	gridOrder(eligible, historyWindow.Frame, direction)
 
-	observed := make([]Rect, len(eligible))
-	constraints := make([]gridWindowConstraints, len(eligible))
-	for index, window := range eligible {
-		observed[index] = boundsOf(window.Frame()).rect()
-		constraints[index] = gridConstraintsOf(window, bounds)
-	}
-
-	states := options.states
+	observed, constraints := gridObservedLayout(eligible, bounds)
+	states := req.grid.states
 	if states == nil {
 		states = map[int]gridState{}
 	}
@@ -303,7 +346,79 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		previous = &state
 	}
 	var failures []error
-	setFrame := func(index int, target Rect) (Rect, bool) {
+	state := gridPerform(gridPerformRequest{
+		observed:    observed,
+		bounds:      bounds,
+		direction:   direction,
+		limit:       req.grid.limit(direction),
+		constraints: constraints,
+		previous:    previous,
+		setFrame:    gridFrameSetter(eligible, &failures),
+	})
+	states[ctx.selected] = state
+	reportGridApplied(eligible, state, req.applied)
+	if len(failures) > 0 {
+		return fmt.Errorf("%s placement failures: %w", req.action, errors.Join(failures...))
+	}
+	return nil
+}
+
+// gridDirectionForAction maps a grid tiling action to its band direction. Only
+// tile-rows and tile-columns are grid actions.
+func gridDirectionForAction(action string) (gridDirection, error) {
+	switch action {
+	case "tile-rows":
+		return gridRows, nil
+	case "tile-columns":
+		return gridColumns, nil
+	}
+	return gridRows, fmt.Errorf("unsupported grid tiling action: %s", action)
+}
+
+// gridEligibleWindows keeps the windows a grid tiling action arranges: those on
+// any display when combined is set, otherwise those on the focused display. When
+// the CG visible-window list is available, the windows are narrowed to the
+// current Space. The CG list is read after the Accessibility enumeration, not in
+// the same instant as upstream's forced refresh. Windows dropped here are still
+// in windows, so the caller's deferred close releases them.
+func gridEligibleWindows(action string, ctx allWindowsContext, windows []historyWindow, combined bool) ([]historyWindow, error) {
+	var eligible []historyWindow
+	if combined {
+		eligible = windowsOnAnyDisplay(windows, ctx.displays)
+	} else {
+		eligible = eligibleWindowsOnDisplay(windows, ctx.displays, ctx.primary, ctx.selected)
+	}
+	if lister, ok := ctx.provider.(visibleWindowLister); ok {
+		if visible, ok := lister.VisibleWindowRecords(); ok {
+			eligible = windowsOnCurrentSpace(eligible, ctx.focused, visible)
+		}
+	}
+	if len(eligible) == 0 {
+		if combined {
+			return nil, skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on any display", action))
+		}
+		return nil, skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", action))
+	}
+	return eligible, nil
+}
+
+// gridObservedLayout reads each window's current frame and seeds its grid
+// constraints, in window order.
+func gridObservedLayout(eligible []historyWindow, bounds gridBounds) ([]Rect, []gridWindowConstraints) {
+	observed := make([]Rect, len(eligible))
+	constraints := make([]gridWindowConstraints, len(eligible))
+	for index, window := range eligible {
+		observed[index] = boundsOf(window.Frame()).rect()
+		constraints[index] = gridConstraintsOf(window, bounds)
+	}
+	return observed, constraints
+}
+
+// gridFrameSetter returns the placement callback for gridPerform. A constrained
+// placement reports the frame the application achieved; any other failure is
+// appended to failures and reported as an unknown frame.
+func gridFrameSetter(eligible []historyWindow, failures *[]error) func(int, Rect) (Rect, bool) {
+	return func(index int, target Rect) (Rect, bool) {
 		err := eligible[index].Apply(target)
 		if err == nil {
 			return target, true
@@ -312,20 +427,18 @@ func performGridTiling(action string, disabledApps []string, gaps screenEdgeGaps
 		if errors.As(err, &constrained) {
 			return boundsOf(constrained.Actual).rect(), true
 		}
-		failures = append(failures, fmt.Errorf("window %d: %w", index+1, err))
+		*failures = append(*failures, fmt.Errorf("window %d: %w", index+1, err))
 		return unknownFrame(), false
 	}
-	state := gridPerform(observed, bounds, direction, options.limit(direction), constraints, previous, setFrame)
-	states[ctx.selected] = state
+}
+
+// reportGridApplied hands each window whose placement was read back to applied.
+func reportGridApplied(eligible []historyWindow, state gridState, applied func(historyWindow, Rect)) {
 	for index, window := range eligible {
 		if frame := state.frames[index]; !isUnknownFrame(frame) && applied != nil {
 			applied(window, frame)
 		}
 	}
-	if len(failures) > 0 {
-		return fmt.Errorf("%s placement failures: %w", action, errors.Join(failures...))
-	}
-	return nil
 }
 
 // gridConstraintsOf reads a window's resizability and minimum size, as upstream
@@ -374,47 +487,76 @@ func sortByPIDDescending[T any](items []T, pid func(T) int) {
 	sort.SliceStable(items, func(i, j int) bool { return pid(items[i]) > pid(items[j]) })
 }
 
+// applicationArrangement is one arrangement over windows the caller has already
+// enumerated. The windows are the arrangement's owned handles. cascadeDelta is
+// used only by the cascade actions.
+type applicationArrangement struct {
+	action       string
+	windows      []historyWindow
+	displays     []Display
+	primary      int
+	selected     int
+	bounds       Rect
+	cascadeDelta float64
+	applied      func(historyWindow, Rect)
+}
+
 // arrangeApplicationWindows preserves native AX order while filtering to the
 // selected display, then attempts every planned frame. It owns all handles.
-// cascadeDelta is used only by the cascade actions.
-func arrangeApplicationWindows(action string, windows []historyWindow, displays []Display, primary, selected int, bounds Rect, cascadeDelta float64, applied func(historyWindow, Rect)) error {
-	defer closeHistoryWindows(windows)
-	if len(displays) == 0 || selected < 0 || selected >= len(displays) {
+func arrangeApplicationWindows(a applicationArrangement) error {
+	defer closeHistoryWindows(a.windows)
+	if len(a.displays) == 0 || a.selected < 0 || a.selected >= len(a.displays) {
 		return errNoDisplays
 	}
-	eligible := eligibleWindowsOnDisplay(windows, displays, primary, selected)
+	eligible := eligibleWindowsOnDisplay(a.windows, a.displays, a.primary, a.selected)
 	if len(eligible) == 0 {
-		return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", action))
+		return skipped(skipNoEligibleWindow, fmt.Errorf("%s found no eligible windows on the focused display", a.action))
 	}
-	var frames []Rect
-	var err error
+	frames, err := planArrangedFrames(a, eligible)
+	if err != nil {
+		return err
+	}
+	eligible = cascadePlannedOrder(a.action, eligible)
+	return applyArrangedFrames(a.action, eligible, frames, a.applied)
+}
+
+// planArrangedFrames computes the target frame for each eligible window, in
+// eligible order, from the action's layout policy.
+func planArrangedFrames(a applicationArrangement, eligible []historyWindow) ([]Rect, error) {
 	inputFrames := make([]Rect, len(eligible))
 	for i, window := range eligible {
 		inputFrames[i] = window.Frame()
 	}
-	switch action {
+	switch a.action {
 	case "tile-active-app", "tile-all":
-		frames, err = PlanWindowFrames(bounds, len(eligible))
+		return PlanWindowFrames(a.bounds, len(eligible))
 	case "cascade-active-app":
-		frames, err = PlanCascadeActiveAppFrames(bounds, inputFrames, cascadeDelta)
+		return PlanCascadeActiveAppFrames(a.bounds, inputFrames, a.cascadeDelta)
 	case "cascade-all":
-		frames, err = PlanCascadeAllFrames(bounds, inputFrames, cascadeDelta)
+		return PlanCascadeAllFrames(a.bounds, inputFrames, a.cascadeDelta)
 	case "reverse-all":
-		frames, err = PlanReverseAllFrames(bounds, inputFrames)
+		return PlanReverseAllFrames(a.bounds, inputFrames)
 	default:
-		return fmt.Errorf("unsupported active-app arrangement: %s", action)
+		return nil, fmt.Errorf("unsupported active-app arrangement: %s", a.action)
 	}
-	if err != nil {
-		return err
-	}
-	// Cascade rotates the first window to the end, matching Rectangle's stack
-	// policy. Carry handles in that same planned order for per-window effects.
+}
+
+// cascadePlannedOrder rotates the first window to the end for cascade-active-app,
+// matching Rectangle's stack policy, so the handles are carried in planned order.
+// Other actions keep their order.
+func cascadePlannedOrder(action string, eligible []historyWindow) []historyWindow {
 	if action == "cascade-active-app" && len(eligible) > 1 {
-		eligible = append(append([]historyWindow{}, eligible[1:]...), eligible[0])
+		return append(append([]historyWindow{}, eligible[1:]...), eligible[0])
 	}
-	// Both cascades bring each window to the front after its write attempt, as
-	// upstream's cascadeWindow does whether or not setFrame succeeded. The planned
-	// order runs last, so the last window placed ends up frontmost.
+	return eligible
+}
+
+// applyArrangedFrames writes each planned frame to its window and reports the
+// windows that accepted one. Both cascades bring each window to the front after
+// its write attempt, as upstream's cascadeWindow does whether or not setFrame
+// succeeded. The planned order runs last, so the last window placed ends up
+// frontmost. Failures are collected and reported after every window is attempted.
+func applyArrangedFrames(action string, eligible []historyWindow, frames []Rect, applied func(historyWindow, Rect)) error {
 	bringsToFront := action == "cascade-all" || action == "cascade-active-app"
 	var failures []error
 	for i, window := range eligible {
