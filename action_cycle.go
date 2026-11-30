@@ -62,48 +62,91 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 	}
 }
 
-// planAcrossHalf plans a half action across the ordered displays. currentIndex
-// is the window's display as an index into displays. Each placement uses the
+// acrossHalfRequest is one planAcrossHalf call.
+type acrossHalfRequest struct {
+	// Window is the window's current frame.
+	Window Rect
+	// Displays are the usable displays, in their unordered form.
+	Displays []Display
+	// CurrentIndex is the window's display as an index into Displays.
+	CurrentIndex int
+	// Action is the half action being repeated.
+	Action string
+	// Mode is the repeat mode; across-and-resize cycles the size at a display edge.
+	Mode SubsequentExecutionMode
+	// Ordering orders the displays along the across-monitor ring.
+	Ordering int
+	// State holds the half cycle index that a size cycle advances.
+	State *historyState
+	// Fractions are the configured cycle fractions.
+	Fractions []float64
+	// Env supplies the split of each display and whether cooperative cycling is on.
+	Env cycleEnv
+}
+
+// planAcrossHalf plans a half action across the ordered displays and returns the
+// target frame and the action the window records on it. Each placement uses the
 // split of the display it lands on.
-func planAcrossHalf(window Rect, displays []Display, currentIndex int, action string, mode SubsequentExecutionMode, ordering int, state *historyState, fractions []float64, env cycleEnv) (Rect, string) {
-	ordered := OrderedDisplaysByX(displays, ordering)
-	current := orderedDisplayIndex(displays, ordered, currentIndex)
-	if action == "left-half" || action == "right-half" {
-		if len(ordered) == 1 {
-			if mode == SubsequentAcrossAndResize {
-				return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, env), action
-			}
-			return placeOnSplit(window, ordered[current].Visible, mustAction(action), env.split(ordered[current].Visible)), action
-		}
-		if mode == SubsequentAcrossAndResize && ((action == "left-half" && current == 0) || (action == "right-half" && current == len(ordered)-1)) {
-			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, env), action
-		}
-		next := current + 1
-		if action == "left-half" {
-			next = current - 1
-		}
-		if next < 0 {
-			next = len(ordered) - 1
-		}
-		if next >= len(ordered) {
-			next = 0
-		}
-		opposite := oppositeHalf(action)
-		return placeOnSplit(window, ordered[next].Visible, mustAction(opposite), env.split(ordered[next].Visible)), opposite
+func planAcrossHalf(q acrossHalfRequest) (Rect, string) {
+	ordered := OrderedDisplaysByX(q.Displays, q.Ordering)
+	current := orderedDisplayIndex(q.Displays, ordered, q.CurrentIndex)
+	switch q.Action {
+	case "left-half", "right-half":
+		return planAcrossSideHalf(q, ordered, current)
+	case "top-half", "bottom-half":
+		return planAcrossVerticalHalf(q, ordered, current)
 	}
-	if action == "top-half" || action == "bottom-half" {
-		above := action == "top-half"
-		neighbor, ok := verticalNeighborIndex(ordered, current, above, mode == SubsequentAcrossMonitor)
-		if ok {
-			opposite := oppositeHalf(action)
-			return placeOnSplit(window, ordered[neighbor].Visible, mustAction(opposite), env.split(ordered[neighbor].Visible)), opposite
+	return q.Window, q.Action
+}
+
+// planAcrossSideHalf plans left-half or right-half across the ordered displays.
+// A lone display stays put, and a size cycle takes over at the end of the ring
+// in across-and-resize mode. Otherwise the half moves to the adjacent display,
+// wrapping at both ends, and records the opposite side.
+func planAcrossSideHalf(q acrossHalfRequest, ordered []Display, current int) (Rect, string) {
+	if len(ordered) == 1 {
+		if q.Mode == SubsequentAcrossAndResize {
+			return cycleHalfSize(q.Window, ordered[current].Visible, q.Action, q.State, q.Fractions, q.Env), q.Action
 		}
-		if mode == SubsequentAcrossAndResize {
-			return cycleHalfSize(window, ordered[current].Visible, action, state, fractions, env), action
-		}
-		return placeOnSplit(window, ordered[current].Visible, mustAction(action), env.split(ordered[current].Visible)), action
+		return placeHalfOn(q, ordered[current].Visible, q.Action), q.Action
 	}
-	return window, action
+	atRingEnd := (q.Action == "left-half" && current == 0) || (q.Action == "right-half" && current == len(ordered)-1)
+	if q.Mode == SubsequentAcrossAndResize && atRingEnd {
+		return cycleHalfSize(q.Window, ordered[current].Visible, q.Action, q.State, q.Fractions, q.Env), q.Action
+	}
+	next := current + 1
+	if q.Action == "left-half" {
+		next = current - 1
+	}
+	if next < 0 {
+		next = len(ordered) - 1
+	}
+	if next >= len(ordered) {
+		next = 0
+	}
+	opposite := oppositeHalf(q.Action)
+	return placeHalfOn(q, ordered[next].Visible, opposite), opposite
+}
+
+// planAcrossVerticalHalf plans top-half or bottom-half. The half moves to the
+// neighbor display above or below when there is one, and otherwise stays on the
+// current display, or cycles its size in across-and-resize mode.
+func planAcrossVerticalHalf(q acrossHalfRequest, ordered []Display, current int) (Rect, string) {
+	above := q.Action == "top-half"
+	neighbor, ok := verticalNeighborIndex(ordered, current, above, q.Mode == SubsequentAcrossMonitor)
+	if ok {
+		opposite := oppositeHalf(q.Action)
+		return placeHalfOn(q, ordered[neighbor].Visible, opposite), opposite
+	}
+	if q.Mode == SubsequentAcrossAndResize {
+		return cycleHalfSize(q.Window, ordered[current].Visible, q.Action, q.State, q.Fractions, q.Env), q.Action
+	}
+	return placeHalfOn(q, ordered[current].Visible, q.Action), q.Action
+}
+
+// placeHalfOn places the half action on bounds, using the split of that display.
+func placeHalfOn(q acrossHalfRequest, bounds Rect, action string) Rect {
+	return placeOnSplit(q.Window, bounds, mustAction(action), q.Env.split(bounds))
 }
 
 // planAcrossMove plans a repeated move-left or move-right across the displays,
