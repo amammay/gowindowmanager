@@ -44,9 +44,13 @@ func winAnimSharedEdges(r, other Rect, tolerance float64) winAnimEdges {
 	return e
 }
 
-// winAnimMin and winAnimMax follow Swift's min and max: min returns x unless y < x,
-// and max returns y when y >= x. Upstream relies on these for NaN inputs, which Go's
-// builtins propagate instead.
+// winAnimMin and winAnimMax mirror Swift's min and max, which the upstream animation
+// code calls. They are kept rather than replaced by Go's builtins, because the two
+// differ on ties and NaN. min(x, y) returns y only when y < x, and max(x, y) returns
+// y only when y >= x. So a NaN y is ignored and x is returned, while a NaN x is
+// returned unchanged. Go's builtins return NaN for either argument. On a tie, min keeps
+// x and max takes y, which decides the sign of a zero. Go's builtins pick the signed
+// zero differently. Do not swap these for min and max without re-checking those cases.
 func winAnimMin(x, y float64) float64 {
 	if y < x {
 		return y
@@ -173,9 +177,6 @@ func winAnimConstrainFrame(frame, screen Rect, gap float64) Rect {
 	}
 	return result
 }
-
-// winAnimPtr returns a pointer to a copy of v, for optional CGFloat fields.
-func winAnimPtr(v float64) *float64 { return &v }
 
 // winAnimOptionalEqual compares two optional CGFloat values as Swift's == does.
 func winAnimOptionalEqual(a, b *float64) bool {
@@ -356,16 +357,16 @@ func (f *winAnimSizeFeedback) observe(requested winAnimSize, actual Rect, server
 	}
 	f.fixedWidth = nil
 	if math.Abs(first.requested.Width-requested.Width) > 2 && allWidth {
-		f.fixedWidth = winAnimPtr(actual.Width)
+		f.fixedWidth = new(actual.Width)
 	}
 	f.fixedHeight = nil
 	if math.Abs(first.requested.Height-requested.Height) > 2 && allHeight {
-		f.fixedHeight = winAnimPtr(actual.Height)
+		f.fixedHeight = new(actual.Height)
 	}
 	f.aspectRatio = nil
 	if f.fixedWidth == nil && f.fixedHeight == nil &&
 		math.Abs(first.actual.Width-actual.Width) > 2 && math.Abs(first.actual.Height-actual.Height) > 2 && allRatio {
-		f.aspectRatio = winAnimPtr(ratio)
+		f.aspectRatio = new(ratio)
 	}
 }
 

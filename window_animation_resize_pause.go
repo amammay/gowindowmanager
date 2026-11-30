@@ -52,12 +52,12 @@ func (m winAnimResizeMotion) sample(requested Rect, at float64) (Rect, [4]*float
 	}
 	var velocity [4]*float64
 	if m.width != nil {
-		velocity[0] = winAnimPtr(xVel)
-		velocity[2] = winAnimPtr(0)
+		velocity[0] = new(xVel)
+		velocity[2] = new(float64(0))
 	}
 	if m.height != nil {
-		velocity[1] = winAnimPtr(yVel)
-		velocity[3] = winAnimPtr(0)
+		velocity[1] = new(yVel)
+		velocity[3] = new(float64(0))
 	}
 	return frame, velocity
 }
@@ -87,10 +87,10 @@ func (p *winAnimResizePause) observe(requested winAnimSize, actual Rect, server 
 	var retainedWidth, retainedHeight *float64
 	if m := p.motion; m != nil {
 		if m.width != nil && widthAgrees && math.Abs(actual.Width-*m.width) <= 1 && requested.Width < *m.width-1 {
-			retainedWidth = winAnimPtr(*m.width)
+			retainedWidth = new(*m.width)
 		}
 		if m.height != nil && heightAgrees && math.Abs(actual.Height-*m.height) <= 1 && requested.Height < *m.height-1 {
-			retainedHeight = winAnimPtr(*m.height)
+			retainedHeight = new(*m.height)
 		}
 	}
 	if !widthAgrees {
@@ -110,11 +110,11 @@ func (p *winAnimResizePause) observe(requested winAnimSize, actual Rect, server 
 	canStart := endingAt > now
 	heldWidth := retainedWidth
 	if heldWidth == nil && canStart && blockedWidth {
-		heldWidth = winAnimPtr(actual.Width)
+		heldWidth = new(actual.Width)
 	}
 	heldHeight := retainedHeight
 	if heldHeight == nil && canStart && blockedHeight {
-		heldHeight = winAnimPtr(actual.Height)
+		heldHeight = new(actual.Height)
 	}
 	if heldWidth == nil && heldHeight == nil {
 		p.motion = nil
