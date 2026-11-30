@@ -174,3 +174,24 @@ func TestValidityDistinguishesEmptyNullAndNonFinite(t *testing.T) {
 		})
 	}
 }
+
+func TestSameOriginAndSizeCompareExactly(t *testing.T) {
+	base := Rect{10, 20, 300, 200}
+	tests := []struct {
+		name         string
+		other        Rect
+		origin, size bool
+	}{
+		{"identical", Rect{10, 20, 300, 200}, true, true},
+		{"moved", Rect{11, 20, 300, 200}, false, true},
+		{"resized", Rect{10, 20, 300, 201}, true, false},
+		{"one ulp apart is not equal", Rect{math.Nextafter(10, 11), 20, 300, 200}, false, true},
+		{"negative size is compared as stored", Rect{10, 20, -300, -200}, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.origin, base.SameOrigin(tt.other))
+			assert.Equal(t, tt.size, base.SameSize(tt.other))
+		})
+	}
+}

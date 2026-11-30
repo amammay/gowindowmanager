@@ -3,8 +3,6 @@ package main
 import (
 	"math"
 	"slices"
-
-	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
 // Overlap offset (upstream issue #12, cyclingOverlapOffset). A placement that
@@ -50,13 +48,13 @@ type overlapWindow struct {
 // AppKit's bottom-left space, given the height of the primary display. The
 // conversion is its own inverse.
 func flipOverlapRect(r Rect, primaryHeight float64) Rect {
-	return Rect(geometry.Rect(r).FlipY(primaryHeight))
+	return r.FlipY(primaryHeight)
 }
 
 // overlapTopLeft returns the top-left corner of r in AppKit space, which is the
 // point that identifies a window for overlap purposes.
 func overlapTopLeft(r Rect) Point {
-	return Point{X: r.X, Y: r.maxY()}
+	return Point{X: r.X, Y: r.EndY()}
 }
 
 // overlapCoversScreen reports whether r is large enough to count as covering
@@ -68,8 +66,8 @@ func overlapCoversScreen(r, screen Rect) bool {
 // overlapIntersects reports whether a and b share an area, as CGRect's
 // intersects does: rects that only touch along an edge do not intersect.
 func overlapIntersects(a, b Rect) bool {
-	return math.Max(a.X, b.X) < math.Min(a.maxX(), b.maxX()) &&
-		math.Max(a.Y, b.Y) < math.Min(a.maxY(), b.maxY())
+	return math.Max(a.X, b.X) < math.Min(a.EndX(), b.EndX()) &&
+		math.Max(a.Y, b.Y) < math.Min(a.EndY(), b.EndY())
 }
 
 // overlapStep is how far r can shift on each axis without crossing the far edge
@@ -77,10 +75,10 @@ func overlapIntersects(a, b Rect) bool {
 // window flush against that edge.
 func overlapStep(r, screen Rect, offset float64) Point {
 	var step Point
-	if r.maxX()+offset <= screen.maxX() {
+	if r.EndX()+offset <= screen.EndX() {
 		step.X = offset
 	}
-	if r.maxY()+offset <= screen.maxY() {
+	if r.EndY()+offset <= screen.EndY() {
 		step.Y = offset
 	}
 	return step

@@ -37,14 +37,14 @@ func TestCenterThirdsRect(t *testing.T) {
 	center := rect("center-third")
 	wholePixels("center-third", center)
 	first, last := rect("first-third"), rect("last-third")
-	near("center third left edge", center.X, first.maxX())
-	near("center third right edge", center.maxX(), last.X)
+	near("center third left edge", center.X, first.EndX())
+	near("center third right edge", center.EndX(), last.X)
 
 	twoThirds := rect("center-two-thirds")
 	wholePixels("center-two-thirds", twoThirds)
-	near("center two thirds right margin", screen.maxX()-twoThirds.maxX(), twoThirds.X-screen.X)
+	near("center two thirds right margin", screen.EndX()-twoThirds.EndX(), twoThirds.X-screen.X)
 
 	middle := rect("middle-vertical-third")
 	wholePixels("middle-vertical-third", middle)
-	near("middle vertical third bottom margin", screen.maxY()-middle.maxY(), middle.Y-screen.Y)
+	near("middle vertical third bottom margin", screen.EndY()-middle.EndY(), middle.Y-screen.Y)
 }

@@ -175,8 +175,8 @@ func stackBadgeStack(windows []stackCycleWindow, corner Point, cascadeRange, gap
 func stackBadgeListFrame(listTop Point, count int, screen Rect) Rect {
 	height := float64(count)*stackBadgeRowHeight + stackBadgeListPadding*2
 	frame := Rect{X: listTop.X, Y: listTop.Y, Width: stackBadgeListWidth, Height: height}
-	if frame.maxX() > screen.maxX() {
-		frame.X = screen.maxX() - frame.Width
+	if frame.EndX() > screen.EndX() {
+		frame.X = screen.EndX() - frame.Width
 	}
 	return frame
 }
@@ -184,7 +184,7 @@ func stackBadgeListFrame(listTop Point, count int, screen Rect) Rect {
 // stackBadgeContains matches CGRect.contains: the minimum edges are inside and the
 // maximum edges are not.
 func stackBadgeContains(r Rect, p Point) bool {
-	return p.X >= r.X && p.X < r.maxX() && p.Y >= r.Y && p.Y < r.maxY()
+	return p.X >= r.X && p.X < r.EndX() && p.Y >= r.Y && p.Y < r.EndY()
 }
 
 // stackBadgeInsideVisible reports whether p is inside any of the visible UI
@@ -217,7 +217,7 @@ func stackBadgeAnchor(stacked []stackCycleWindow) Point {
 // pointer can sit outside the list's width.
 func stackBadgeCorridor(list Rect, anchor, cursor Point) Rect {
 	minX := min(list.X, anchor.X, cursor.X)
-	maxX := max(list.maxX(), anchor.X, cursor.X)
+	maxX := max(list.EndX(), anchor.X, cursor.X)
 	top := min(anchor.Y, cursor.Y)
 	return Rect{X: minX, Y: top, Width: maxX - minX, Height: max(0, list.Y-top)}
 }

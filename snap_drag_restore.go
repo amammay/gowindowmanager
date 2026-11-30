@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/geometry"
 	"math"
 )
 
@@ -10,10 +11,10 @@ import (
 // snapDragSize is a CGSize.
 type snapDragSize struct{ Width, Height float64 }
 
-func (r Rect) dragSize() snapDragSize { return snapDragSize{Width: r.Width, Height: r.Height} }
+func dragSizeOf(r Rect) snapDragSize { return snapDragSize{Width: r.Width, Height: r.Height} }
 
 // withDragSize is r at its origin with the given size.
-func (r Rect) withDragSize(s snapDragSize) Rect {
+func withDragSize(r Rect, s snapDragSize) Rect {
 	return Rect{X: r.X, Y: r.Y, Width: s.Width, Height: s.Height}
 }
 
@@ -65,16 +66,16 @@ func (m *snapDragMachine) unsnapRestore(id uint32, current Rect, cursor *snapPoi
 		}
 		// Pair the displayed frame with its native grab point, not a newer mouse sample.
 		initialCursor := dragReferenceCursor(current, m.initialWindowRect, m.initialCursorLocation, fallback)
-		newRect := dragRestoreFrame(current, restore.dragSize(), &initialCursor)
+		newRect := dragRestoreFrame(current, dragSizeOf(restore), &initialCursor)
 		// Native drag restoration applies the saved size immediately.
 		_ = m.windowElement.SetFrame(newRect, newRect.X != current.X || newRect.Y != current.Y)
 		// AX can report success while the Dock limits only the width. Keep the
 		// unachieved size after consuming snap history so the native drag can
 		// make room for it on a later event.
-		if needsNativeSizeRestore(achievedSize(m.windowElement), restore.dragSize()) {
+		if needsNativeSizeRestore(achievedSize(m.windowElement), dragSizeOf(restore)) {
 			m.nativeSizeRestore = &snapDragNativeSizeRestore{
 				windowID:          id,
-				size:              restore.dragSize(),
+				size:              dragSizeOf(restore),
 				lastAttemptOrigin: snapPoint{X: current.X, Y: current.Y},
 			}
 		}
@@ -89,7 +90,7 @@ func achievedSize(w snapDragWindow) snapDragSize {
 	if !ok {
 		return snapDragSize{}
 	}
-	return frame.dragSize()
+	return dragSizeOf(frame)
 }
 
 // setOrClearRestoreRect is restoreRects[id] = initialWindowRect.
@@ -147,7 +148,7 @@ func (m *snapDragMachine) screenContaining(p snapPoint) (snapDragScreen, bool) {
 		return snapDragScreen{}, false
 	}
 	for _, screen := range m.screens() {
-		if rectContainsPoint(screen.Frame, p) {
+		if screen.Frame.ContainsPoint(geometry.Point(p)) {
 			return screen, true
 		}
 	}
@@ -166,10 +167,10 @@ func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
 		return
 	}
 	current, ok := m.windowElement.Frame()
-	if !ok || !animationRectValid(current) {
+	if !ok || !current.IsValid() {
 		return
 	}
-	if !needsNativeSizeRestore(current.dragSize(), pending.size) {
+	if !needsNativeSizeRestore(dragSizeOf(current), pending.size) {
 		m.nativeSizeRestore = nil
 		return
 	}
@@ -186,7 +187,7 @@ func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
 		return
 	}
 	pending.lastAttemptOrigin = snapPoint{X: current.X, Y: current.Y}
-	_ = m.windowElement.SetFrame(current.withDragSize(pending.size), false)
+	_ = m.windowElement.SetFrame(withDragSize(current, pending.size), false)
 	if !needsNativeSizeRestore(achievedSize(m.windowElement), pending.size) {
 		m.nativeSizeRestore = nil
 	}
@@ -195,8 +196,8 @@ func (m *snapDragMachine) retryNativeSizeRestore(cursor *snapPoint) {
 // growthFits reports whether every dimension of current that has to grow toward
 // size stays inside the visible frame's far edges from the current origin.
 func growthFits(current Rect, size snapDragSize, visible Rect) bool {
-	wideBlocked := current.Width < size.Width-1 && current.X+size.Width > visible.maxX()
-	tallBlocked := current.Height < size.Height-1 && current.Y+size.Height > visible.maxY()
+	wideBlocked := current.Width < size.Width-1 && current.X+size.Width > visible.EndX()
+	tallBlocked := current.Height < size.Height-1 && current.Y+size.Height > visible.EndY()
 	return !wideBlocked && !tallBlocked
 }
 
@@ -243,10 +244,10 @@ func (m *snapDragMachine) RunDeferred() {
 		return
 	}
 	current, ok := rr.element.Frame()
-	if !ok || !animationRectValid(current) || !needsNativeSizeRestore(current.dragSize(), rr.size) {
+	if !ok || !current.IsValid() || !needsNativeSizeRestore(dragSizeOf(current), rr.size) {
 		return
 	}
-	target := current.withDragSize(rr.size)
+	target := withDragSize(current, rr.size)
 	if screen, ok := m.screenContaining(snapPoint{X: current.X, Y: current.Y}); ok {
 		target = constrainFrameToBounds(target, screen.Visible, 0)
 	}
@@ -258,18 +259,18 @@ func (m *snapDragMachine) RunDeferred() {
 // gap, the bottom edge is kept inside by the gap, and the left and top edges
 // use no gap at all.
 func constrainFrameToBounds(frame, bounds Rect, gap float64) Rect {
-	if !rectFinite(frame) || !rectFinite(bounds) {
+	if !frame.IsFinite() || !bounds.IsFinite() {
 		return frame
 	}
 	result := frame
 	if result.X < bounds.X {
 		result.X = bounds.X
-	} else if result.maxX() > bounds.maxX() {
-		result.X = bounds.maxX() - result.Width - gap
+	} else if result.EndX() > bounds.EndX() {
+		result.X = bounds.EndX() - result.Width - gap
 	}
 	// Window coordinates grow downwards; the bottom-first correction is kept.
-	if result.maxY() > bounds.maxY() {
-		result.Y = bounds.maxY() - result.Height
+	if result.EndY() > bounds.EndY() {
+		result.Y = bounds.EndY() - result.Height
 	} else if result.Y < bounds.Y {
 		result.Y = bounds.Y + gap
 	}

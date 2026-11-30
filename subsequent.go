@@ -263,12 +263,12 @@ func twoSixthsRect(name string, bounds Rect) Rect {
 	r := Rect{X: bounds.X, Y: bounds.Y, Width: width, Height: height}
 	switch name {
 	case "top-right-two-sixths":
-		r.X = bounds.maxX() - width
+		r.X = bounds.EndX() - width
 	case "bottom-left-two-sixths":
-		r.Y = bounds.maxY() - height
+		r.Y = bounds.EndY() - height
 	case "bottom-right-two-sixths":
-		r.X = bounds.maxX() - width
-		r.Y = bounds.maxY() - height
+		r.X = bounds.EndX() - width
+		r.Y = bounds.EndY() - height
 	}
 	return r
 }

@@ -29,7 +29,7 @@ func (m *stackBadgeManager) show(stacked []stackCycleWindow, screen Rect, cursor
 	rows := stackBadgeRows(stacked, m.native.Title)
 
 	listTop := Point{X: anchor.X + stackBadgeListInset, Y: anchor.Y + stackBadgeTitleBarClearance}
-	fit := stackBadgeRowsThatFit(listTop.Y, screen.maxY())
+	fit := stackBadgeRowsThatFit(listTop.Y, screen.EndY())
 	listed := rows[:min(fit, len(rows))]
 	m.dismiss()
 	if len(listed) == 0 {

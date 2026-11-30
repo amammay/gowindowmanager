@@ -27,13 +27,13 @@ func immediateSizeFirst(current, target, bounds Rect, acrossScreens, preferSizeF
 
 // rectContainsRect reports whether inner lies wholly inside outer, edges included.
 func rectContainsRect(outer, inner Rect) bool {
-	return inner.X >= outer.X && inner.Y >= outer.Y && inner.maxX() <= outer.maxX() && inner.maxY() <= outer.maxY()
+	return inner.X >= outer.X && inner.Y >= outer.Y && inner.EndX() <= outer.EndX() && inner.EndY() <= outer.EndY()
 }
 
 // rectOverflow is how far frame sticks out of bounds, summed over the four sides.
 func rectOverflow(bounds, frame Rect) float64 {
-	return math.Max(0, bounds.X-frame.X) + math.Max(0, frame.maxX()-bounds.maxX()) +
-		math.Max(0, bounds.Y-frame.Y) + math.Max(0, frame.maxY()-bounds.maxY())
+	return math.Max(0, bounds.X-frame.X) + math.Max(0, frame.EndX()-bounds.EndX()) +
+		math.Max(0, bounds.Y-frame.Y) + math.Max(0, frame.EndY()-bounds.EndY())
 }
 
 // preferSizeFirstFor ports upstream StandardWindowMover.shouldAdjustSizeFirst. The

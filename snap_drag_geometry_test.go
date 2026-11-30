@@ -149,7 +149,7 @@ func TestDragRestorePlacement(t *testing.T) {
 
 // animationRectNear is WindowAnimationGeometry.near with a tolerance.
 func animationRectNear(a, b Rect, tolerance float64) bool {
-	return animationRectValid(a) && animationRectValid(b) &&
+	return a.IsValid() && b.IsValid() &&
 		math.Abs(a.X-b.X) <= tolerance && math.Abs(a.Y-b.Y) <= tolerance &&
 		math.Abs(a.Width-b.Width) <= tolerance && math.Abs(a.Height-b.Height) <= tolerance
 }

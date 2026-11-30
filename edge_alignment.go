@@ -45,9 +45,9 @@ type alignmentEdges struct {
 func sharedAlignmentEdges(initial, bounds Rect) alignmentEdges {
 	return alignmentEdges{
 		top:    initial.Y == bounds.Y,
-		bottom: initial.maxY() == bounds.maxY(),
+		bottom: initial.EndY() == bounds.EndY(),
 		left:   initial.X == bounds.X,
-		right:  initial.maxX() == bounds.maxX(),
+		right:  initial.EndX() == bounds.EndX(),
 	}
 }
 
@@ -92,7 +92,7 @@ func alignConstrainedFrame(actual, zone, initial, bounds Rect, mode edgeAlignmen
 			case edges.left && !edges.right:
 				result.X = zone.X
 			case edges.right && !edges.left:
-				result.X = zone.maxX() - actual.Width
+				result.X = zone.EndX() - actual.Width
 			default:
 				result.X = math.Round((zone.Width-actual.Width)/2) + zone.X
 			}
@@ -102,7 +102,7 @@ func alignConstrainedFrame(actual, zone, initial, bounds Rect, mode edgeAlignmen
 			case edges.top && !edges.bottom:
 				result.Y = zone.Y
 			case edges.bottom && !edges.top:
-				result.Y = zone.maxY() - actual.Height
+				result.Y = zone.EndY() - actual.Height
 			default:
 				result.Y = math.Round((zone.Height-actual.Height)/2) + zone.Y
 			}
@@ -121,11 +121,11 @@ func clampFrameToBounds(frame, bounds Rect, gap float64) Rect {
 	r := frame
 	if r.X < bounds.X {
 		r.X = bounds.X
-	} else if r.maxX() > bounds.maxX() {
-		r.X = bounds.maxX() - r.Width - gap
+	} else if r.EndX() > bounds.EndX() {
+		r.X = bounds.EndX() - r.Width - gap
 	}
-	if r.maxY() > bounds.maxY() {
-		r.Y = bounds.maxY() - r.Height
+	if r.EndY() > bounds.EndY() {
+		r.Y = bounds.EndY() - r.Height
 	} else if r.Y < bounds.Y {
 		r.Y = bounds.Y + gap
 	}

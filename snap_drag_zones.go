@@ -27,11 +27,11 @@ func snapScreenFrames(ds []Display, primary int) ([]snapFrame, float64) {
 	if primary < 0 || primary >= len(ds) {
 		primary = 0
 	}
-	top := ds[primary].Frame.maxY()
+	top := ds[primary].Frame.EndY()
 	frames := make([]snapFrame, len(ds))
 	for i, d := range ds {
 		f := d.Frame
-		frames[i] = snapFrame{X: f.X, Y: top - f.maxY(), W: f.Width, H: f.Height}
+		frames[i] = snapFrame{X: f.X, Y: top - f.EndY(), W: f.Width, H: f.Height}
 	}
 	return frames, top
 }

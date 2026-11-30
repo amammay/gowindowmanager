@@ -74,14 +74,14 @@ func halfSplitRect(f Rect, side int, vertical bool, r sideSplit) Rect {
 		w := splitExtent(f.Width, r.fraction(true, side))
 		x := f.X
 		if side == 1 {
-			x = f.maxX() - w
+			x = f.EndX() - w
 		}
 		return Rect{x, f.Y, w, f.Height}
 	}
 	h := splitExtent(f.Height, r.fraction(false, side))
 	y := f.Y
 	if side == 1 {
-		y = f.maxY() - h
+		y = f.EndY() - h
 	}
 	return Rect{f.X, y, f.Width, h}
 }
@@ -134,10 +134,10 @@ func cornerSplitRect(f Rect, xside, yside int, r sideSplit) Rect {
 	h := splitExtent(f.Height, r.fraction(false, yside))
 	x, y := f.X, f.Y
 	if xside == 1 {
-		x = f.maxX() - w
+		x = f.EndX() - w
 	}
 	if yside == 1 {
-		y = f.maxY() - h
+		y = f.EndY() - h
 	}
 	return Rect{x, y, w, h}
 }

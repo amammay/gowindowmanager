@@ -262,14 +262,14 @@ func titleBarSettingsFrom(s SettingsSnapshot) titleBarSettings {
 // unionRect returns the smallest rectangle containing a and b.
 func unionRect(a, b Rect) Rect {
 	minX, minY := min(a.X, b.X), min(a.Y, b.Y)
-	maxX, maxY := max(a.maxX(), b.maxX()), max(a.maxY(), b.maxY())
+	maxX, maxY := max(a.EndX(), b.EndX()), max(a.EndY(), b.EndY())
 	return Rect{minX, minY, maxX - minX, maxY - minY}
 }
 
 // containsPoint reports whether p lies in r, with the right and bottom edges
 // excluded as in CGRect.contains.
-func (r Rect) containsPoint(p Point) bool {
-	return p.X >= r.X && p.X < r.maxX() && p.Y >= r.Y && p.Y < r.maxY()
+func frameContainsPoint(r Rect, p Point) bool {
+	return p.X >= r.X && p.X < r.EndX() && p.Y >= r.Y && p.Y < r.EndY()
 }
 
 func containsBundleID(ids []string, id string) bool {
@@ -297,7 +297,7 @@ func titleBarClickAccepted(hit titleBarHit, at Point, s titleBarSettings) bool {
 	if hit.HasToolbar && !(hit.BundleIDAvailable && containsBundleID(s.ToolbarIgnoredApps, hit.BundleID)) {
 		frame = unionRect(frame, hit.Toolbar)
 	}
-	if !frame.containsPoint(at) {
+	if !frameContainsPoint(frame, at) {
 		return false
 	}
 	if !(hit.IsWindow || hit.IsToolbar || hit.IsGroup || hit.IsTabGroup || hit.IsStaticText || hit.IsTitleBarSpacer) {

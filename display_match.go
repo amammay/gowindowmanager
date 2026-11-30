@@ -137,14 +137,14 @@ func relativeOn(window, source, dest Rect) Rect {
 	y := dest.Y + (window.Y-source.Y)/source.Height*dest.Height
 	w := window.Width / source.Width * dest.Width
 	h := window.Height / source.Height * dest.Height
-	if x+w > dest.maxX() {
-		x = dest.maxX() - w
+	if x+w > dest.EndX() {
+		x = dest.EndX() - w
 	}
 	if x < dest.X {
 		x = dest.X
 	}
-	if y+h > dest.maxY() {
-		y = dest.maxY() - h
+	if y+h > dest.EndY() {
+		y = dest.EndY() - h
 	}
 	if y < dest.Y {
 		y = dest.Y

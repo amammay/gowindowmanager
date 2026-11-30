@@ -50,13 +50,13 @@ func halfCyclePlacement(window, bounds Rect, action string, fraction float64) Re
 		return Rect{bounds.X, bounds.Y, w, bounds.Height}
 	case "right-half":
 		w := math.Floor(bounds.Width * fraction)
-		return Rect{bounds.maxX() - w, bounds.Y, w, bounds.Height}
+		return Rect{bounds.EndX() - w, bounds.Y, w, bounds.Height}
 	case "top-half":
 		h := math.Floor(bounds.Height * fraction)
 		return Rect{bounds.X, bounds.Y, bounds.Width, h}
 	case "bottom-half":
 		h := math.Floor(bounds.Height * fraction)
-		return Rect{bounds.X, bounds.maxY() - h, bounds.Width, h}
+		return Rect{bounds.X, bounds.EndY() - h, bounds.Width, h}
 	default:
 		return window
 	}
@@ -210,21 +210,21 @@ func verticalNeighborIndex(displays []Display, current int, above, wrap bool) (i
 			continue
 		}
 		f := d.Frame
-		overlap := min(source.maxX(), f.maxX()) - max(source.X, f.X)
+		overlap := min(source.EndX(), f.EndX()) - max(source.X, f.X)
 		if overlap <= 0 {
 			continue
 		}
 		if above {
-			dist := source.Y - f.maxY()
-			c := candidate{i, dist, overlap, f.Y >= source.maxY()}
+			dist := source.Y - f.EndY()
+			c := candidate{i, dist, overlap, f.Y >= source.EndY()}
 			if dist >= 0 {
 				directional = append(directional, c)
 			} else if c.opposite {
 				opposites = append(opposites, c)
 			}
 		} else {
-			dist := f.Y - source.maxY()
-			c := candidate{i, dist, overlap, f.maxY() <= source.Y}
+			dist := f.Y - source.EndY()
+			c := candidate{i, dist, overlap, f.EndY() <= source.Y}
 			if dist >= 0 {
 				directional = append(directional, c)
 			} else if c.opposite {

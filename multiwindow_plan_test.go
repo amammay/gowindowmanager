@@ -89,7 +89,7 @@ func TestPlanCascadeActiveAppLeftTopSingletonAndSmallBounds(t *testing.T) {
 	got, err = PlanCascadeActiveAppFrames(tiny, []Rect{{X: 0, Y: 0, Width: 30, Height: 30}, {X: 0, Y: 0, Width: 20, Height: 20}, {X: 0, Y: 0, Width: 20, Height: 20}}, 30)
 	require.NoError(t, err)
 	for i, frame := range got {
-		assert.Falsef(t, frame.X < tiny.X || frame.Y < tiny.Y || frame.maxX() > tiny.maxX()+1e-9 || frame.maxY() > tiny.maxY()+1e-9 || frame.Width <= 0 || frame.Height <= 0, "frame %d outside tiny bounds: %+v", i, frame)
+		assert.Falsef(t, frame.X < tiny.X || frame.Y < tiny.Y || frame.EndX() > tiny.EndX()+1e-9 || frame.EndY() > tiny.EndY()+1e-9 || frame.Width <= 0 || frame.Height <= 0, "frame %d outside tiny bounds: %+v", i, frame)
 	}
 }
 

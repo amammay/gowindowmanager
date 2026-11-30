@@ -142,5 +142,5 @@ func (s *actionSession) overlapOffsetTarget(w historyWindow, target Rect, ds []D
 		windows[i] = overlapWindow{ID: window.ID, Frame: window.Frame}
 	}
 	screen := ds[BestDisplay(target, ds, primary)].Visible
-	return applyOverlapOffset(target, id, true, screen, windows, ds[primary].Frame.maxY(), s.stackOffsetSize, s.stackMaxCascade)
+	return applyOverlapOffset(target, id, true, screen, windows, ds[primary].Frame.EndY(), s.stackOffsetSize, s.stackMaxCascade)
 }

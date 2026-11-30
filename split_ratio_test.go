@@ -58,14 +58,14 @@ func legacyHalf(f Rect, side int, vertical bool) Rect {
 		h := math.Floor(f.Height / 2)
 		y := f.Y
 		if side == 1 {
-			y = f.maxY() - h
+			y = f.EndY() - h
 		}
 		return Rect{f.X, y, f.Width, h}
 	}
 	w := math.Floor(f.Width / 2)
 	x := f.X
 	if side == 1 {
-		x = f.maxX() - w
+		x = f.EndX() - w
 	}
 	return Rect{x, f.Y, w, f.Height}
 }
@@ -75,10 +75,10 @@ func legacyCorner(f Rect, xside, yside int) Rect {
 	w, h := math.Floor(f.Width*.5), math.Floor(f.Height*.5)
 	x, y := f.X, f.Y
 	if xside == 1 {
-		x = f.maxX() - w
+		x = f.EndX() - w
 	}
 	if yside == 1 {
-		y = f.maxY() - h
+		y = f.EndY() - h
 	}
 	return Rect{x, y, w, h}
 }

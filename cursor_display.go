@@ -12,7 +12,7 @@ func cursorDisplayIndex(x, y float64, displays []Display) (int, bool) {
 	}
 	for i, d := range displays {
 		f := d.Frame
-		if x >= f.X && x < f.maxX() && y >= f.Y && y < f.maxY() {
+		if x >= f.X && x < f.EndX() && y >= f.Y && y < f.EndY() {
 			return i, true
 		}
 	}

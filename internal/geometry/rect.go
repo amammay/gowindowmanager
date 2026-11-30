@@ -161,3 +161,9 @@ func (r Rect) Overlap(o Rect) (Rect, bool) {
 	}
 	return Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}, true
 }
+
+// SameOrigin reports whether r and o have exactly equal origins, with no tolerance.
+func (r Rect) SameOrigin(o Rect) bool { return r.X == o.X && r.Y == o.Y }
+
+// SameSize reports whether r and o have exactly equal stored dimensions, with no tolerance.
+func (r Rect) SameSize(o Rect) bool { return r.Width == o.Width && r.Height == o.Height }

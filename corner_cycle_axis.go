@@ -37,10 +37,10 @@ func cornerCycleAxisPlacementSplit(bounds Rect, action string, fraction float64,
 	}
 	x, y := bounds.X, bounds.Y
 	if xside == 1 {
-		x = bounds.maxX() - w
+		x = bounds.EndX() - w
 	}
 	if yside == 1 {
-		y = bounds.maxY() - h
+		y = bounds.EndY() - h
 	}
 	return Rect{x, y, w, h}
 }

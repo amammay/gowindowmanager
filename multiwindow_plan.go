@@ -70,10 +70,10 @@ func PlanCascadeActiveAppFrames(bounds Rect, input []Rect, delta float64) ([]Rec
 		x := bounds.X + delta*float64(index)
 		y := bounds.Y + delta*float64(index)
 		if right {
-			x = bounds.maxX() - width - delta*float64(index)
+			x = bounds.EndX() - width - delta*float64(index)
 		}
 		if bottom {
-			y = bounds.maxY() - height - delta*float64(len(input)-1-index)
+			y = bounds.EndY() - height - delta*float64(len(input)-1-index)
 		}
 		frames[index] = Rect{X: x, Y: y, Width: width, Height: height}
 	}
@@ -128,7 +128,7 @@ func PlanReverseAllFrames(bounds Rect, input []Rect) ([]Rect, error) {
 	}
 	frames := make([]Rect, len(input))
 	for index, window := range input {
-		x := bounds.maxX() - (window.X - bounds.X) - window.Width
+		x := bounds.EndX() - (window.X - bounds.X) - window.Width
 		frames[index] = Rect{X: x, Y: window.Y, Width: window.Width, Height: window.Height}
 	}
 	return frames, nil

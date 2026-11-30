@@ -124,21 +124,21 @@ func (m cycleFrameMatch) matchesFixedEdge(current, expected Rect, tolerance floa
 		if yside == 0 {
 			return math.Abs(current.Y-expected.Y) <= tolerance
 		}
-		return math.Abs(current.maxY()-expected.maxY()) <= tolerance
+		return math.Abs(current.EndY()-expected.EndY()) <= tolerance
 	}
 	if xside == 0 {
 		return math.Abs(current.X-expected.X) <= tolerance
 	}
-	return math.Abs(current.maxX()-expected.maxX()) <= tolerance
+	return math.Abs(current.EndX()-expected.EndX()) <= tolerance
 }
 
 // matchesCycleSpan reports whether current spans the same extent as expected
 // across the axis that does not expand.
 func matchesCycleSpan(current, expected Rect, axis int, tolerance float64) bool {
 	if axis == cornerCycleExpansionVertical {
-		return math.Abs(current.X-expected.X) <= tolerance && math.Abs(current.maxX()-expected.maxX()) <= tolerance
+		return math.Abs(current.X-expected.X) <= tolerance && math.Abs(current.EndX()-expected.EndX()) <= tolerance
 	}
-	return math.Abs(current.Y-expected.Y) <= tolerance && math.Abs(current.maxY()-expected.maxY()) <= tolerance
+	return math.Abs(current.Y-expected.Y) <= tolerance && math.Abs(current.EndY()-expected.EndY()) <= tolerance
 }
 
 // axisLength is the window's extent along the cycle's expanding axis.
