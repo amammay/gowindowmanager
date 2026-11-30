@@ -5,42 +5,21 @@ package main
 
 // winAnimPendingSettlement is the settlement after a motion, upstream's PendingSettlement.
 type winAnimPendingSettlement struct {
-	destination Rect
-	origin      Rect
-	placement   winAnimPlacement
-	stability   *winAnimSettlement
-	cleanup     func()
-	completion  func(Rect)
-}
-
-// clearSettlement ports the private DirectWindowAnimator.clearSettlement. It runs the
-// cleanup of the settlement, and never its completion.
-func (c *winAnimDirect) clearSettlement() {
-	pending := c.pendingSettlement
-	c.pendingSettlement = nil
-	c.settlementIsKeyboard = false
-	c.window = nil
-	c.stopDriving()
-	if pending != nil {
-		pending.cleanup()
-	}
-}
-
-// completeSettlement ports the private DirectWindowAnimator.completeSettlement. It
-// clears the settlement, then runs its completion with frame.
-func (c *winAnimDirect) completeSettlement(frame Rect) {
-	pending := c.pendingSettlement
-	if pending == nil {
-		return
-	}
-	c.clearSettlement()
-	pending.completion(frame)
+	// fromKeyboard keeps the current driver and accessibility adjustment when
+	// another keyboard request retargets this settlement.
+	fromKeyboard bool
+	destination  Rect
+	origin       Rect
+	placement    winAnimPlacement
+	stability    *winAnimSettlement
+	cleanup      func()
+	completion   func(Rect)
 }
 
 // advanceSettlement is the settlement step of advance: it reads the window and carries
 // out the settlement's next decision.
 func (c *winAnimDirect) advanceSettlement() {
-	pending, window := c.pendingSettlement, c.window
+	pending, window := c.activity.pendingSettlement, c.activity.window
 	actual := window.frame()
 	server := c.serverFrame(window)
 	decision := pending.stability.observe(actual, server, pending.destination, pending.placement,

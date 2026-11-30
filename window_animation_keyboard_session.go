@@ -59,23 +59,21 @@ func (c *winAnimDirect) animateKeyboard(element winAnimElement, destination Rect
 	}
 	now := c.clock()
 
-	if c.isWindow(element) && c.keyboard != nil {
+	if c.isWindow(element) && c.activity.keyboard != nil {
 		c.retargetKeyboard(element, destination, p, now, completion)
 		return
 	}
 
 	var restoreAccessibility func()
 	rebindDriver := true
-	if c.isWindow(element) && c.settlementIsKeyboard && c.pendingSettlement != nil {
-		pending := c.pendingSettlement
+	if pending := c.activity.pendingSettlement; c.isWindow(element) && pending != nil && pending.fromKeyboard {
 		if pending.destination == destination && winAnimPlacementEqual(pending.placement, p) {
 			pending.completion = completion
 			return
 		}
 		restoreAccessibility = pending.cleanup
 		rebindDriver = pending.placement.screenFrame != p.screenFrame
-		c.pendingSettlement = nil
-		c.settlementIsKeyboard = false
+		c.takeSettlement()
 	} else if c.isWindow(element) {
 		c.cancel()
 	} else {
@@ -97,7 +95,7 @@ func (c *winAnimDirect) animateKeyboard(element winAnimElement, destination Rect
 		if restoreAccessibility != nil {
 			restoreAccessibility()
 		}
-		c.window = nil
+		c.activity.window = nil
 		c.stopDriving()
 		completion(winAnimNullFrame)
 		return
@@ -106,9 +104,9 @@ func (c *winAnimDirect) animateKeyboard(element winAnimElement, destination Rect
 	if cleanup == nil {
 		cleanup = element.beginAnimatedAdjustment()
 	}
-	c.keyboard = newWinAnimKeyboardSession(origin, destination, p, now, cleanup, completion)
-	c.keyboard.minimumHint = c.minimumHint(element)
-	c.window = element
+	c.activity.keyboard = newWinAnimKeyboardSession(origin, destination, p, now, cleanup, completion)
+	c.activity.keyboard.minimumHint = c.minimumHint(element)
+	c.activity.window = element
 	c.lastEnvironmentCheck = now
 	if rebindDriver {
 		c.startDriving()
@@ -119,7 +117,7 @@ func (c *winAnimDirect) animateKeyboard(element winAnimElement, destination Rect
 // the velocity that the recent writes confirm.
 func (c *winAnimDirect) retargetKeyboard(element winAnimElement, destination Rect, p winAnimPlacement,
 	now float64, completion func(Rect)) {
-	session := c.keyboard
+	session := c.activity.keyboard
 	session.completion = completion
 	if session.motion.destination == destination && winAnimPlacementEqual(session.placement, p) {
 		return

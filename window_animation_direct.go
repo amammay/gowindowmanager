@@ -5,7 +5,8 @@ package main
 // keyboard motion, the released-snap wait, the resize pause and the settlement, and
 // the handoffs between them.
 //
-// This file holds the core's state, construction, cancel and finish. The rest of the
+// This file holds the core's construction, cancel and finish. Active state and
+// handoffs are in window_animation_transitions.go. The rest of the
 // core is split by concern: window_animation_surface.go (the element and driver
 // interfaces), _advance.go and _readback.go (each frame and its window reads),
 // _driving.go (the frame loop), _animate.go (request routing and the released snap),
@@ -60,12 +61,7 @@ type winAnimDirectOptions struct {
 // winAnimDirect ports DirectWindowAnimator. Use newWinAnimDirect. It is not safe for
 // concurrent use: the owner calls it from one worker.
 type winAnimDirect struct {
-	window               winAnimElement
-	keyboard             *winAnimKeyboardSession
-	settlementIsKeyboard bool
-	animation            *winAnimFrameAnimation
-	pendingRelease       *winAnimPendingRelease
-	pendingSettlement    *winAnimPendingSettlement
+	activity             winAnimActivity
 	lastDrivenAt         *float64
 	drivingInterval      float64
 	advancing            bool
@@ -125,7 +121,7 @@ func winAnimPlacementEqual(a, b winAnimPlacement) bool {
 
 // isWindow reports whether element is the window the core is driving. Upstream's window == element.
 func (c *winAnimDirect) isWindow(element winAnimElement) bool {
-	return c.window != nil && c.window == element
+	return c.activity.window != nil && c.activity.window == element
 }
 
 // environmentIsSafe ports the environment check of upstream: no Mission Control.
@@ -156,19 +152,7 @@ func (c *winAnimDirect) destination(element winAnimElement) (Rect, bool) {
 	if !c.isWindow(element) {
 		return Rect{}, false
 	}
-	if c.pendingRelease != nil {
-		return c.pendingRelease.destination, true
-	}
-	if c.pendingSettlement != nil {
-		return c.pendingSettlement.destination, true
-	}
-	if c.keyboard != nil {
-		return c.keyboard.motion.destination, true
-	}
-	if c.animation != nil {
-		return c.animation.destination, true
-	}
-	return Rect{}, false
+	return c.activity.destination()
 }
 
 // cancelFor ports DirectWindowAnimator.cancel(for:).
@@ -181,30 +165,25 @@ func (c *winAnimDirect) cancelFor(element winAnimElement) {
 // cancel ports DirectWindowAnimator.cancel(). It runs the cleanup of the active motion
 // and never calls its completion.
 func (c *winAnimDirect) cancel() {
-	if s := c.keyboard; s != nil {
-		c.keyboard = nil
-		c.window = nil
-		c.stopDriving()
-		s.cleanup()
-	}
-	if c.pendingRelease != nil {
+	c.cancelKeyboard()
+	if c.activity.pendingRelease != nil {
 		c.clearPendingRelease()
 	}
-	if c.pendingSettlement != nil {
+	if c.activity.pendingSettlement != nil {
 		c.clearSettlement()
 	}
-	if c.animation != nil {
-		c.animation.cancel()
+	if c.activity.animation != nil {
+		c.activity.animation.cancel()
 	}
 }
 
 // cancelIfTargetDiffers ports DirectWindowAnimator.cancelIfTargetDiffers(from:). A nil
 // pid, or a window whose pid is unknown, never cancels.
 func (c *winAnimDirect) cancelIfTargetDiffers(pid *int32) {
-	if pid == nil || c.window == nil {
+	if pid == nil || c.activity.window == nil {
 		return
 	}
-	if targetPID, ok := c.window.pid(); ok && *pid != targetPID {
+	if targetPID, ok := c.activity.window.pid(); ok && *pid != targetPID {
 		c.cancel()
 	}
 }
@@ -212,22 +191,22 @@ func (c *winAnimDirect) cancelIfTargetDiffers(pid *int32) {
 // finish ports DirectWindowAnimator.finish(). It jumps the active motion to its
 // destination, or completes the pending settlement without a frame.
 func (c *winAnimDirect) finish() {
-	if c.keyboard != nil {
+	if c.activity.keyboard != nil {
 		c.finishKeyboard()
-		if c.pendingSettlement != nil {
+		if c.activity.pendingSettlement != nil {
 			c.completeSettlement(winAnimNullFrame)
 		}
 		return
 	}
-	if pending := c.pendingRelease; pending != nil {
+	if pending := c.activity.pendingRelease; pending != nil {
 		c.clearPendingRelease()
 		pending.fallback()
-	} else if c.pendingSettlement != nil {
+	} else if c.activity.pendingSettlement != nil {
 		c.completeSettlement(winAnimNullFrame)
-	} else if c.animation != nil {
-		c.animation.finish()
+	} else if c.activity.animation != nil {
+		c.activity.animation.finish()
 		// An explicit finish must not leave a newly created settlement attached to the next window's animation.
-		if c.pendingSettlement != nil {
+		if c.activity.pendingSettlement != nil {
 			c.completeSettlement(winAnimNullFrame)
 		}
 	}
@@ -236,7 +215,7 @@ func (c *winAnimDirect) finish() {
 // mouseDown ports DirectWindowAnimator.mouseDown(). A new grab cancels a motion that
 // has not written yet, and finishes a running frame animation.
 func (c *winAnimDirect) mouseDown() {
-	if c.keyboard != nil || c.pendingRelease != nil || c.pendingSettlement != nil {
+	if c.activity.keyboard != nil || c.activity.pendingRelease != nil || c.activity.pendingSettlement != nil {
 		c.cancel()
 	} else {
 		c.finish()

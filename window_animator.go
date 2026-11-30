@@ -129,8 +129,7 @@ func (a *windowAnimator) displayRects() []Rect {
 
 // busy reports whether a motion is running on the element.
 func (a *windowAnimator) busy() bool {
-	c := a.core
-	return a.element != nil && (c.keyboard != nil || c.pendingRelease != nil || c.pendingSettlement != nil || c.animation != nil)
+	return a.element != nil && a.core.activity.active()
 }
 
 // elementFor returns the element for w, keeping one element per window so that the core

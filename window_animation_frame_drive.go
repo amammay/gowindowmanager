@@ -76,14 +76,14 @@ func (c *winAnimDirect) startAnimation(element winAnimElement, from *Rect, desti
 	r.hint = c.minimumHint(element)
 	st := element.state()
 	c.lastEnvironmentCheck = c.clock()
-	c.window = element
+	c.activity.window = element
 
 	frameCurve := curve
 	if c.smoothResize && winAnimSizeOf(origin) != winAnimSizeOf(destination) {
 		frameCurve = winAnimResizeValue
 	}
 	maximumDuration := winAnimMax(0.6, duration*2.5)
-	c.animation = newWinAnimFrameAnimation(origin, destination, startedAt, duration, winAnimFrameAnimationConfig{
+	c.activity.animation = newWinAnimFrameAnimation(origin, destination, startedAt, duration, winAnimFrameAnimationConfig{
 		offset:               offset,
 		curve:                frameCurve,
 		maximumFrameInterval: func() float64 { return 1.0 / 30 },
@@ -146,8 +146,8 @@ func (r *winAnimFrameRun) writePlaced(frame Rect, progress float64) {
 	sampledFrame := winAnimRoundedFrame(frame)
 	now := c.clock()
 	endingAt := now
-	if c.animation != nil {
-		endingAt += c.animation.remainingDuration()
+	if c.activity.animation != nil {
+		endingAt += c.activity.animation.remainingDuration()
 	}
 	if st.observedFrame == nil && r.handoff.shouldSample(now, endingAt) {
 		actual := element.frame()
@@ -299,9 +299,7 @@ func (r *winAnimFrameRun) finalizePlaced(frame Rect) {
 
 // cleanup ends the motion. The accessibility policy stays while a settlement follows.
 func (r *winAnimFrameRun) cleanup() {
-	r.core.stopDriving()
-	r.core.animation = nil
-	r.core.window = nil
+	r.core.clearFrameAnimation()
 	if !r.finalized || !r.needsSettlement {
 		r.restoreAccessibility()
 	}
@@ -338,7 +336,6 @@ func (r *winAnimFrameRun) settle(requested Rect) {
 		return
 	}
 	c, st := r.core, r.element.state()
-	c.window = r.element
 	now := c.clock()
 	tolerance := 1.0
 	probe := false
@@ -346,7 +343,7 @@ func (r *winAnimFrameRun) settle(requested Rect) {
 		tolerance = 0.001
 		probe = true
 	}
-	c.pendingSettlement = &winAnimPendingSettlement{
+	c.beginSettlement(r.element, &winAnimPendingSettlement{
 		destination: requested,
 		origin:      r.origin,
 		placement:   *r.placement,
@@ -359,6 +356,5 @@ func (r *winAnimFrameRun) settle(requested Rect) {
 		}),
 		cleanup:    r.restoreAccessibility,
 		completion: r.completion,
-	}
-	c.startDriving()
+	})
 }

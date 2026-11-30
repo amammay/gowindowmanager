@@ -21,8 +21,8 @@ func (c *winAnimDirect) drive(deadline *float64) {
 	}
 	last := now
 	c.lastDrivenAt = &last
-	if c.window != nil {
-		c.window.state().resizeResponse.frameInterval = c.drivingInterval
+	if c.activity.window != nil {
+		c.activity.window.state().resizeResponse.frameInterval = c.drivingInterval
 	}
 	presentation := winAnimSampleTime(now, deadline, c.drivingInterval)
 	c.advance(now, &presentation)
@@ -51,16 +51,9 @@ func (c *winAnimDirect) startDriving() {
 	if c.driver == nil {
 		return
 	}
-	destination := winAnimNullFrame
-	switch {
-	case c.pendingRelease != nil:
-		destination = c.pendingRelease.destination
-	case c.pendingSettlement != nil:
-		destination = c.pendingSettlement.destination
-	case c.keyboard != nil:
-		destination = c.keyboard.motion.destination
-	case c.animation != nil:
-		destination = c.animation.destination
+	destination, active := c.activity.destination()
+	if !active {
+		destination = winAnimNullFrame
 	}
 	c.drivingInterval = 1.0 / float64(winAnimDriverFrameRate(c.driver.start(destination)))
 }

@@ -8,8 +8,8 @@ import "math"
 // the keyboard motion at the visual time, writes the rounded frame when it changed, and
 // finishes when the motion ends or the window reaches the destination.
 func (c *winAnimDirect) advanceKeyboard(at, presentationTime float64) {
-	session := c.keyboard
-	window := c.window
+	session := c.activity.keyboard
+	window := c.activity.window
 	if session == nil || window == nil {
 		return
 	}
@@ -104,24 +104,13 @@ func (c *winAnimDirect) advanceKeyboard(at, presentationTime float64) {
 	}
 }
 
-// abandonKeyboard ends a keyboard motion whose final write failed: it releases the
-// window and reports that it was not placed.
-func (c *winAnimDirect) abandonKeyboard(session *winAnimKeyboardSession) {
-	c.window = nil
-	c.stopDriving()
-	session.cleanup()
-	session.completion(winAnimNullFrame)
-}
-
 // finishKeyboard ports the private DirectWindowAnimator.finishKeyboard. It writes the
 // destination size and position once, then hands the motion to the settlement.
 func (c *winAnimDirect) finishKeyboard() {
-	session := c.keyboard
-	window := c.window
+	session, window := c.takeKeyboard()
 	if session == nil || window == nil {
 		return
 	}
-	c.keyboard = nil
 	destination := session.motion.destination
 	if observed := window.state().observedFrame; observed != nil {
 		c.finishKeyboardObserved(session, window, *observed)
@@ -186,13 +175,13 @@ func (c *winAnimDirect) finishKeyboardObserved(session *winAnimKeyboardSession, 
 
 // settleKeyboard hands a finished keyboard motion to the settlement.
 func (c *winAnimDirect) settleKeyboard(session *winAnimKeyboardSession, now float64, options winAnimSettlementOptions) {
-	c.pendingSettlement = &winAnimPendingSettlement{
-		destination: session.motion.destination,
-		origin:      session.motion.origin,
-		placement:   session.placement,
-		stability:   newWinAnimSettlement(now, options),
-		cleanup:     session.cleanup,
-		completion:  session.completion,
-	}
-	c.settlementIsKeyboard = true
+	c.beginSettlement(c.activity.window, &winAnimPendingSettlement{
+		fromKeyboard: true,
+		destination:  session.motion.destination,
+		origin:       session.motion.origin,
+		placement:    session.placement,
+		stability:    newWinAnimSettlement(now, options),
+		cleanup:      session.cleanup,
+		completion:   session.completion,
+	})
 }

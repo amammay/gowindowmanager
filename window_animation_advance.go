@@ -11,13 +11,13 @@ func (c *winAnimDirect) advance(at float64, presentationTime *float64) {
 		return
 	}
 	c.advancing = true
-	observed := c.window
+	observed := c.activity.window
 	var st *winAnimWindowState
 	var deferredResize *winAnimSize
 	if observed != nil {
 		st = observed.state()
 		st.reads = &winAnimReadCache{}
-		st.intermediateStep = c.animation != nil || c.keyboard != nil
+		st.intermediateStep = c.activity.animation != nil || c.activity.keyboard != nil
 	}
 	defer func() {
 		if observed != nil && c.isWindow(observed) && deferredResize != nil {
@@ -59,13 +59,13 @@ func (c *winAnimDirect) advance(at float64, presentationTime *float64) {
 	}
 
 	switch {
-	case c.pendingSettlement != nil && c.window != nil:
+	case c.activity.pendingSettlement != nil && c.activity.window != nil:
 		c.advanceSettlement()
-	case c.pendingRelease != nil && c.window != nil:
+	case c.activity.pendingRelease != nil && c.activity.window != nil:
 		c.advanceRelease(at)
-	case c.keyboard != nil:
+	case c.activity.keyboard != nil:
 		c.advanceKeyboard(at, presentation)
-	case c.animation != nil:
-		c.animation.tick(presentation)
+	case c.activity.animation != nil:
+		c.activity.animation.tick(presentation)
 	}
 }

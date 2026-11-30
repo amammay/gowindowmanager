@@ -203,11 +203,11 @@ func winAnimTestRunCurve(t *testing.T, c *winAnimDirect, w *winAnimFakeWindow, n
 	checked := 0
 	for !done() {
 		require.Falsef(t, *now >= limit, "not done by t=%.3f", limit)
-		running := c.animation != nil
+		running := c.activity.animation != nil
 		before := len(w.positions)
 		*now += 1.0 / 60
 		c.advance(*now, nil)
-		if !running || c.animation == nil {
+		if !running || c.activity.animation == nil {
 			continue
 		}
 		eased := winAnimCurveValue((*now - start) / winAnimCurveDuration)
@@ -251,7 +251,7 @@ func TestWinAnimDirectMoveFollowsCurveAndSettles(t *testing.T) {
 	}
 	{
 		_, ok := c.destination(w)
-		assert.Falsef(t, ok || c.window != nil, "the core still holds the window after completion")
+		assert.Falsef(t, ok || c.activity.window != nil, "the core still holds the window after completion")
 	}
 	if w.adjustments != 1 || w.restores != 1 {
 		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
@@ -300,9 +300,9 @@ func TestWinAnimDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 		c.advance(now, nil)
 	}
 	c.cancelFor(newWinAnimFakeWindow(Rect{X: 0, Y: 0, Width: 100, Height: 100}))
-	require.NotNilf(t, c.animation, "cancelling another window stopped this animation")
+	require.NotNilf(t, c.activity.animation, "cancelling another window stopped this animation")
 	c.cancelFor(w)
-	require.Falsef(t, c.animation != nil || c.window != nil, "cancel left the animation or the window attached")
+	require.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "cancel left the animation or the window attached")
 	writes := len(w.positions) + len(w.sizes)
 	frozen := w.ax
 	for range 30 {
@@ -383,7 +383,7 @@ func TestWinAnimDirectFinishJumpsToDestination(t *testing.T) {
 	if w.ax != destination {
 		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, destination)
 	}
-	assert.Falsef(t, c.animation != nil || c.window != nil, "finish left the animation attached")
+	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "finish left the animation attached")
 	if w.adjustments != 1 || w.restores != 1 {
 		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
@@ -414,7 +414,7 @@ func TestWinAnimDirectWindowDisappearsFailsCleanly(t *testing.T) {
 	if w.restores != 1 {
 		assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
 	}
-	assert.Falsef(t, c.window != nil || c.animation != nil, "the core still holds the window after failure")
+	assert.Falsef(t, c.activity.window != nil || c.activity.animation != nil, "the core still holds the window after failure")
 }
 
 // TestWinAnimDirectKeyboardPathUsesKeyboardMotion checks that the keyboard profile moves
@@ -429,7 +429,7 @@ func TestWinAnimDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	var got []Rect
 	c.animate(w, winAnimAnimateRequest{To: destination, Placement: &placement, Profile: winAnimProfileKeyboard,
 		Completion: func(r Rect) { got = append(got, r) }})
-	require.Falsef(t, c.keyboard == nil || c.animation != nil, "the keyboard profile did not start a keyboard session")
+	require.Falsef(t, c.activity.keyboard == nil || c.activity.animation != nil, "the keyboard profile did not start a keyboard session")
 	now += 1.0 / 60
 	c.advance(now, nil)
 	sample := newWinAnimKeyboardMotion(origin, destination, [4]float64{}, 0, [4]float64{2, 2, 2, 2}).sample(1.0 / 60)
@@ -446,7 +446,7 @@ func TestWinAnimDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	if w.ax != destination {
 		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, destination)
 	}
-	assert.Falsef(t, c.keyboard != nil || c.window != nil, "the keyboard session is still attached after completion")
+	assert.Falsef(t, c.activity.keyboard != nil || c.activity.window != nil, "the keyboard session is still attached after completion")
 	if w.adjustments != 1 || w.restores != 1 {
 		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
@@ -474,7 +474,7 @@ func TestWinAnimDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	if w.adjustments != 1 {
 		assert.Failf(t, "test failure", "adjustments = %d, want 1: a retarget must not begin another adjustment", w.adjustments)
 	}
-	require.Falsef(t, c.keyboard == nil || c.keyboard.motion.destination != secondDestination, "keyboard session did not retarget to %+v", secondDestination)
+	require.Falsef(t, c.activity.keyboard == nil || c.activity.keyboard.motion.destination != secondDestination, "keyboard session did not retarget to %+v", secondDestination)
 	winAnimTestRun(t, c, &now, 5, func() bool { return len(secondDone) > 0 })
 	assert.Lenf(t, firstDone, 0, "the superseded completion ran: %+v", firstDone)
 	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != secondDestination, "completion = %+v, want one at %+v", secondDone, secondDestination)
@@ -508,9 +508,9 @@ func TestWinAnimDirectMouseDownRule(t *testing.T) {
 		var got []Rect
 		c.animate(w, winAnimAnimateRequest{To: Rect{X: 500, Y: 200, Width: 600, Height: 400}, Placement: &placement,
 			ReleasedSnap: true, Completion: func(r Rect) { got = append(got, r) }})
-		require.NotNilf(t, c.pendingRelease, "released snap did not wait")
+		require.NotNilf(t, c.activity.pendingRelease, "released snap did not wait")
 		c.mouseDown()
-		assert.Falsef(t, c.pendingRelease != nil || c.window != nil, "mouse down left the released snap pending")
+		assert.Falsef(t, c.activity.pendingRelease != nil || c.activity.window != nil, "mouse down left the released snap pending")
 		assert.Lenf(t, got, 0, "cancelled released snap completed: %+v", got)
 		if w.adjustments != 0 {
 			assert.Failf(t, "test failure", "adjustments = %d, want none before the snap starts", w.adjustments)
@@ -520,7 +520,7 @@ func TestWinAnimDirectMouseDownRule(t *testing.T) {
 		now := 0.0
 		c := newWinAnimTestDirect(&now, nil)
 		c.mouseDown()
-		assert.Falsef(t, c.animation != nil || c.window != nil, "idle mouse down attached state")
+		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "idle mouse down attached state")
 	})
 }
 
@@ -540,9 +540,9 @@ func TestWinAnimDirectCancelIfTargetDiffersByPID(t *testing.T) {
 	same := int32(100)
 	c.cancelIfTargetDiffers(nil)
 	c.cancelIfTargetDiffers(&same)
-	require.NotNilf(t, c.animation, "a matching or unknown pid cancelled the animation")
+	require.NotNilf(t, c.activity.animation, "a matching or unknown pid cancelled the animation")
 	c.cancelIfTargetDiffers(&other)
-	assert.Falsef(t, c.animation != nil || c.window != nil, "a different pid did not cancel the animation")
+	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "a different pid did not cancel the animation")
 }
 
 // TestWinAnimDirectReleasedSnapStartsWhenStable checks that a released snap waits for
@@ -557,9 +557,9 @@ func TestWinAnimDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	var got []Rect
 	c.animate(w, winAnimAnimateRequest{To: destination, Placement: &placement, ReleasedSnap: true,
 		Completion: func(r Rect) { got = append(got, r) }})
-	require.Falsef(t, c.pendingRelease == nil || w.adjustments != 0, "released snap started before WindowServer settled")
+	require.Falsef(t, c.activity.pendingRelease == nil || w.adjustments != 0, "released snap started before WindowServer settled")
 	// The motion starts when the snap is ready, so the curve clock starts there.
-	for c.animation == nil {
+	for c.activity.animation == nil {
 		require.Falsef(t, now >= 5, "released snap never started")
 		now += 1.0 / 60
 		c.advance(now, nil)
@@ -623,7 +623,7 @@ func TestWinAnimDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 			now += 1.0 / 60
 			c.advance(now, nil)
 		}
-		assert.Falsef(t, c.animation != nil || c.window != nil, "Mission Control did not cancel the running motion")
+		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "Mission Control did not cancel the running motion")
 		assert.Lenf(t, got, 0, "a cancelled motion completed: %+v", got)
 		if w.restores != 1 {
 			assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)

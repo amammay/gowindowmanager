@@ -103,47 +103,31 @@ func (c *winAnimDirect) animate(element winAnimElement, req winAnimAnimateReques
 			}
 			completion(frame)
 		}
-		c.window = element
-		c.lastEnvironmentCheck = c.clock()
-		c.pendingRelease = &winAnimPendingRelease{
-			destination: req.To,
-			stability:   newWinAnimReleasedSnapStability(c.clock()),
-			start: func(origin Rect) {
-				if c.intent != generation {
-					return
-				}
-				// Native display adjustments can replay old geometry during direct
-				// motion. Let the caller place a cross-display snap normally.
-				if c.crossesDisplays != nil && c.crossesDisplays(origin, req.To) {
-					fallback()
-					return
-				}
-				c.startAnimation(element, &origin, req.To, duration, req.ResizeOnly, req.Placement,
-					req.Profile, offset, curve, completion)
-			},
-			fallback: fallback,
-		}
-		c.startDriving()
-		c.advance(c.clock(), nil)
+		c.waitForRelease(element, req.To, func(origin Rect) {
+			if c.intent != generation {
+				return
+			}
+			// Native display adjustments can replay old geometry during direct
+			// motion. Let the caller place a cross-display snap normally.
+			if c.crossesDisplays != nil && c.crossesDisplays(origin, req.To) {
+				fallback()
+				return
+			}
+			c.startAnimation(element, &origin, req.To, duration, req.ResizeOnly, req.Placement,
+				req.Profile, offset, curve, completion)
+		}, fallback)
 		return
 	}
 	c.startAnimation(element, req.From, req.To, duration, req.ResizeOnly, req.Placement, req.Profile,
 		offset, curve, completion)
 }
 
-// clearPendingRelease ports the private DirectWindowAnimator.clearPendingRelease.
-func (c *winAnimDirect) clearPendingRelease() {
-	c.pendingRelease = nil
-	c.window = nil
-	c.stopDriving()
-}
-
 // advanceRelease is the released-snap step of advance: once the window is stable it
 // starts the motion from the frame it reports, or places it immediately.
 func (c *winAnimDirect) advanceRelease(at float64) {
-	pending := c.pendingRelease
-	ax := c.window.frame()
-	server := c.serverFrame(c.window)
+	pending := c.activity.pendingRelease
+	ax := c.activity.window.frame()
+	server := c.serverFrame(c.activity.window)
 	decision := pending.stability.observe(ax, server, at)
 	if decision == winAnimReleasedSnapWaiting {
 		return
