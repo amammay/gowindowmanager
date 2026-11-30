@@ -306,3 +306,72 @@ func TestSelectCurrentSpaceWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestUnclaimedRecords(t *testing.T) {
+	shared := Rect{10, 20, 200, 200}
+	visible := []spaceWindowRecord{
+		spaceRec(101, 42, shared),
+		spaceRec(201, 42, shared),
+		spaceRec(201, 42, shared),
+		spaceRec(202, 42, shared),
+	}
+	got := unclaimedRecords(visible, map[uint32]bool{101: true})
+	require.Equal(t, []spaceWindowRecord{spaceRec(201, 42, shared), spaceRec(202, 42, shared)}, got)
+}
+
+func TestIdlessCandidateIndices(t *testing.T) {
+	shared := Rect{10, 20, 200, 200}
+	candidates := []spaceCandidate{
+		spaceIDCand(101, 42, shared),
+		spacePIDCand(42, shared),
+		{frame: shared},
+		spaceFocused(spacePIDCand(42, shared)),
+	}
+	require.Equal(t, []int{1, 3}, idlessCandidateIndices(candidates))
+}
+
+func TestMaximumMatchingReroutesEarlierPair(t *testing.T) {
+	// Candidate 0 first takes record 0. Candidate 1 can only use record 0, so
+	// candidate 0 is moved to record 1 along an augmenting path.
+	matches := [][]int{{0, 1}, {0}}
+	matchedCGForAX, matchedAXForCG := maximumMatching(matches, 2)
+	require.Equal(t, []int{1, 0}, matchedCGForAX)
+	require.Equal(t, []int{1, 0}, matchedAXForCG)
+}
+
+func TestMaximumMatchingLeavesSurplusUnpaired(t *testing.T) {
+	matches := [][]int{{0}, {0}}
+	matchedCGForAX, matchedAXForCG := maximumMatching(matches, 1)
+	require.Equal(t, []int{0, noPartner}, matchedCGForAX)
+	require.Equal(t, []int{0}, matchedAXForCG)
+}
+
+func TestOptionalMatches(t *testing.T) {
+	cases := []struct {
+		name    string
+		matches [][]int
+		cgForAX []int
+		axForCG []int
+		want    []bool
+	}{
+		{
+			name:    "fully paired candidates are all established",
+			matches: [][]int{{0, 1}, {0}},
+			cgForAX: []int{1, 0},
+			axForCG: []int{1, 0},
+			want:    []bool{false, false},
+		},
+		{
+			name:    "unpaired candidate and the one it competes with are both optional",
+			matches: [][]int{{0}, {0}},
+			cgForAX: []int{0, noPartner},
+			axForCG: []int{0},
+			want:    []bool{true, true},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, optionalMatches(tc.matches, tc.cgForAX, tc.axForCG))
+		})
+	}
+}

@@ -26,6 +26,9 @@ type spaceWindowRecord struct {
 // This project does not read the backing scale, so it uses one point.
 const spaceFrameTolerance = 1.0
 
+// noPartner marks a window or record that a matching leaves unpaired.
+const noPartner = -1
+
 // visibleWindowLister is implemented by the provider when it can list the
 // on-screen windows. ok is false when the list is unavailable, in which case no
 // Space filtering is applied.
@@ -42,18 +45,46 @@ type visibleWindowLister interface {
 // tolerance) uses it, and no other maximum matching could leave it unmatched.
 // Duplicate CG IDs count once. A negative tolerance is treated as zero.
 func selectCurrentSpaceWindows(candidates []spaceCandidate, visible []spaceWindowRecord, tolerance float64) []int {
-	visibleIDs := make(map[uint32]bool, len(visible))
-	for _, record := range visible {
-		visibleIDs[record.id] = true
+	visibleIDs := visibleWindowIDs(visible)
+	identified := identifiedWindowIDs(candidates, visibleIDs)
+	unmatched := unclaimedRecords(visible, identified)
+
+	idless := idlessCandidateIndices(candidates)
+	matches := idlessCandidateMatches(candidates, idless, unmatched, tolerance)
+	matchedCGForAX, matchedAXForCG := maximumMatching(matches, len(unmatched))
+	optional := optionalMatches(matches, matchedCGForAX, matchedAXForCG)
+
+	established := make([]bool, len(candidates))
+	for ax, index := range idless {
+		established[index] = matchedCGForAX[ax] != noPartner && !optional[ax]
 	}
+	return keepOnCurrentSpace(candidates, visibleIDs, established)
+}
+
+// visibleWindowIDs returns the set of window IDs in the CG records.
+func visibleWindowIDs(visible []spaceWindowRecord) map[uint32]bool {
+	ids := make(map[uint32]bool, len(visible))
+	for _, record := range visible {
+		ids[record.id] = true
+	}
+	return ids
+}
+
+// identifiedWindowIDs returns the IDs of the candidates that carry an ID that is
+// on screen. These IDs claim their CG records, so no ID-less window may match them.
+func identifiedWindowIDs(candidates []spaceCandidate, visibleIDs map[uint32]bool) map[uint32]bool {
 	identified := make(map[uint32]bool)
 	for _, candidate := range candidates {
 		if candidate.hasID && visibleIDs[candidate.windowID] {
 			identified[candidate.windowID] = true
 		}
 	}
+	return identified
+}
 
-	// unmatched holds the CG records no identified window claims, one per ID.
+// unclaimedRecords returns the CG records that no identified window claims, with
+// one record kept per ID, in their original order.
+func unclaimedRecords(visible []spaceWindowRecord, identified map[uint32]bool) []spaceWindowRecord {
 	var unmatched []spaceWindowRecord
 	seen := make(map[uint32]bool)
 	for _, record := range visible {
@@ -63,14 +94,24 @@ func selectCurrentSpaceWindows(candidates []spaceCandidate, visible []spaceWindo
 		seen[record.id] = true
 		unmatched = append(unmatched, record)
 	}
+	return unmatched
+}
 
-	// idless holds the candidate indices that have a PID but no ID.
+// idlessCandidateIndices returns the indices of the candidates that have a
+// process ID but no window ID, in their original order.
+func idlessCandidateIndices(candidates []spaceCandidate) []int {
 	var idless []int
 	for index, candidate := range candidates {
 		if !candidate.hasID && candidate.hasPID {
 			idless = append(idless, index)
 		}
 	}
+	return idless
+}
+
+// idlessCandidateMatches lists, for each ID-less candidate (by its position in
+// idless), the positions in unmatched whose process ID and frame agree with it.
+func idlessCandidateMatches(candidates []spaceCandidate, idless []int, unmatched []spaceWindowRecord, tolerance float64) [][]int {
 	matches := make([][]int, len(idless))
 	for ax, index := range idless {
 		candidate := candidates[index]
@@ -80,48 +121,60 @@ func selectCurrentSpaceWindows(candidates []spaceCandidate, visible []spaceWindo
 			}
 		}
 	}
+	return matches
+}
 
-	// Maximum bipartite matching by augmenting paths. -1 marks a CG record
-	// with no partner.
-	matchedAXForCG := make([]int, len(unmatched))
+// maximumMatching pairs ID-less candidates with CG records so that as many
+// pairs as possible are formed, using augmenting paths. It returns the record
+// paired with each candidate and the candidate paired with each record, with
+// noPartner marking an unpaired entry.
+func maximumMatching(matches [][]int, recordCount int) (matchedCGForAX, matchedAXForCG []int) {
+	matchedAXForCG = make([]int, recordCount)
 	for cg := range matchedAXForCG {
-		matchedAXForCG[cg] = -1
-	}
-	var augment func(ax int, seenCG []bool) bool
-	augment = func(ax int, seenCG []bool) bool {
-		for _, cg := range matches[ax] {
-			if seenCG[cg] {
-				continue
-			}
-			seenCG[cg] = true
-			previousAX := matchedAXForCG[cg]
-			if previousAX == -1 || augment(previousAX, seenCG) {
-				matchedAXForCG[cg] = ax
-				return true
-			}
-		}
-		return false
+		matchedAXForCG[cg] = noPartner
 	}
 	for ax := range matches {
-		augment(ax, make([]bool, len(unmatched)))
+		augmentMatch(matches, matchedAXForCG, ax, make([]bool, recordCount))
 	}
 
-	matchedCGForAX := make([]int, len(matches))
+	matchedCGForAX = make([]int, len(matches))
 	for ax := range matchedCGForAX {
-		matchedCGForAX[ax] = -1
+		matchedCGForAX[ax] = noPartner
 	}
 	for cg, ax := range matchedAXForCG {
-		if ax >= 0 {
+		if ax != noPartner {
 			matchedCGForAX[ax] = cg
 		}
 	}
+	return matchedCGForAX, matchedAXForCG
+}
 
-	// An AX window is optional when an alternating path from an unmatched AX
-	// window reaches it, so another maximum matching could leave it unmatched.
+// augmentMatch tries to pair candidate ax with one of its records, rerouting
+// earlier pairs along an augmenting path when needed. seenCG marks the records
+// already visited on this search.
+func augmentMatch(matches [][]int, matchedAXForCG []int, ax int, seenCG []bool) bool {
+	for _, cg := range matches[ax] {
+		if seenCG[cg] {
+			continue
+		}
+		seenCG[cg] = true
+		previousAX := matchedAXForCG[cg]
+		if previousAX == noPartner || augmentMatch(matches, matchedAXForCG, previousAX, seenCG) {
+			matchedAXForCG[cg] = ax
+			return true
+		}
+	}
+	return false
+}
+
+// optionalMatches reports, for each ID-less candidate, whether it could be left
+// unpaired by another maximum matching. An alternating path from an unpaired
+// candidate that reaches it makes it optional.
+func optionalMatches(matches [][]int, matchedCGForAX, matchedAXForCG []int) []bool {
 	optional := make([]bool, len(matches))
 	var queue []int
 	for ax := range matches {
-		if matchedCGForAX[ax] == -1 {
+		if matchedCGForAX[ax] == noPartner {
 			optional[ax] = true
 			queue = append(queue, ax)
 		}
@@ -132,18 +185,19 @@ func selectCurrentSpaceWindows(candidates []spaceCandidate, visible []spaceWindo
 			if cg == matchedCGForAX[ax] {
 				continue
 			}
-			if otherAX := matchedAXForCG[cg]; otherAX >= 0 && !optional[otherAX] {
+			if otherAX := matchedAXForCG[cg]; otherAX != noPartner && !optional[otherAX] {
 				optional[otherAX] = true
 				queue = append(queue, otherAX)
 			}
 		}
 	}
+	return optional
+}
 
-	established := make([]bool, len(candidates))
-	for ax, index := range idless {
-		established[index] = matchedCGForAX[ax] >= 0 && !optional[ax]
-	}
-
+// keepOnCurrentSpace returns, in order, the candidates that stay on the current
+// Space. The focused window is always kept, an identified window is kept when
+// its ID is on screen, and an ID-less window is kept when established reports it.
+func keepOnCurrentSpace(candidates []spaceCandidate, visibleIDs map[uint32]bool, established []bool) []int {
 	keep := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
 		switch {
