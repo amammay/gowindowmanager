@@ -186,7 +186,7 @@ func cycleHalfSize(window, bounds Rect, action string, state *historyState, frac
 	sizeRect := func(f float64) Rect { return halfCycleRect(window, bounds, action, f, split) }
 	fraction, next := .5, -1
 	if env.cooperative {
-		fraction, next = cooperativeCycleStep(window, fractions, state.halfCycleIndex, true, sizeRect, cycleFrameMatch{})
+		fraction, next = cooperativeCycleStep(window, cycleTable{fractions: fractions, last: state.halfCycleIndex, sizeRect: sizeRect}, true, cycleFrameMatch{})
 	} else {
 		fraction, next, _ = nextCycleSize(fractions, state.halfCycleIndex)
 	}

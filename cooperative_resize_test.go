@@ -57,15 +57,15 @@ func TestCooperativeCycleAdvancesFromManualTwoThirdsFrame(t *testing.T) {
 	require.Equalf(t, Rect{0, 0, 600, 300}, manual, "2/3 corner frame = %+v; want {0 0 600 300}", manual)
 	match := cycleFrameMatch{action: "top-left", axis: cornerCycleExpansionHorizontal, gapped: coopIdentityGap}
 
-	fraction, next := cooperativeCycleStep(manual, coopFractions, 0, false, sizeRect, match)
+	fraction, next := cooperativeCycleStep(manual, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
 	require.Falsef(t, fraction != 1.0/3 || next != 2, "cooperative step from manual 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
 
 	s := &actionSession{cooperativeCornerResize: true, cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
-	fraction, next, ok := s.repeatCycleStep(manual, Rect{0, 0, 1600, 900}, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
+	fraction, next, ok := s.repeatCycleStep(repeatCycleRequest{current: manual, bounds: Rect{0, 0, 1600, 900}, table: cycleTable{fractions: coopFractions, sizeRect: sizeRect}, action: "top-left", gapped: coopIdentityGap})
 	require.Falsef(t, !ok || fraction != 1.0/3 || next != 2, "session repeatCycleStep on = (%v, %d, %v); want (1/3, 2, true)", fraction, next, ok)
 
 	off := &actionSession{cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
-	fraction, next, ok = off.repeatCycleStep(manual, Rect{0, 0, 1600, 900}, coopFractions, 0, false, "top-left", sizeRect, coopIdentityGap)
+	fraction, next, ok = off.repeatCycleStep(repeatCycleRequest{current: manual, bounds: Rect{0, 0, 1600, 900}, table: cycleTable{fractions: coopFractions, sizeRect: sizeRect}, action: "top-left", gapped: coopIdentityGap})
 	require.Falsef(t, !ok || fraction != 2.0/3 || next != 1, "repeatCycleStep off = (%v, %d, %v); want the stored-index step (2/3, 1, true)", fraction, next, ok)
 }
 
@@ -90,7 +90,7 @@ func TestCooperativeCycleMatchesGapAndTolerance(t *testing.T) {
 		{"width outside tolerance falls back to stored index", Rect{0, 0, 620, 300}, 0, 2.0 / 3, 1},
 		{"larger gap widens the tolerance", Rect{0, 0, 620, 300}, 20, 1.0 / 3, 2},
 	} {
-		fraction, next := cooperativeCycleStep(tc.current, coopFractions, 0, false, sizeRect, match(tc.gapSize))
+		fraction, next := cooperativeCycleStep(tc.current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match(tc.gapSize))
 		assert.Falsef(t, fraction != tc.fraction || next != tc.next, "%s: got (%v, %d); want (%v, %d)", tc.name, fraction, next, tc.fraction, tc.next)
 	}
 }
@@ -103,12 +103,12 @@ func TestCooperativeCycleNonCornerMatchesOnlyExactFrames(t *testing.T) {
 	match := cycleFrameMatch{action: "center-half", gapped: coopIdentityGap}
 
 	{
-		fraction, next := cooperativeCycleStep(exact, coopFractions, 0, false, sizeRect, match)
+		fraction, next := cooperativeCycleStep(exact, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
 		require.Falsef(t, fraction != 1.0/3 || next != 2, "exact center 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
 	}
 	off := Rect{151, 0, 600, 600}
 	{
-		fraction, next := cooperativeCycleStep(off, coopFractions, 0, false, sizeRect, match)
+		fraction, next := cooperativeCycleStep(off, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
 		require.Falsef(t, fraction != 2.0/3 || next != 1, "off-by-one center frame = (%v, %d); want stored-index fallback (2/3, 1)", fraction, next)
 	}
 }
@@ -118,17 +118,17 @@ func TestCooperativeCycleHalfSkipsSizeTheWindowAlreadyHas(t *testing.T) {
 	sizeRect := func(f float64) Rect { return halfCycleRect(Rect{}, bounds, "left-half", f, defaultSideSplit) }
 	current := sizeRect(2.0 / 3)
 
-	fraction, next := cooperativeCycleStep(current, coopFractions, 0, true, sizeRect, cycleFrameMatch{})
+	fraction, next := cooperativeCycleStep(current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, true, cycleFrameMatch{})
 	require.Falsef(t, fraction != 1.0/3 || next != 2, "half past a window already at 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
 	// Every size equal to the current frame falls back to the 1/2 base.
-	fraction, next = cooperativeCycleStep(sizeRect(.5), []float64{.5}, 0, true, sizeRect, cycleFrameMatch{})
+	fraction, next = cooperativeCycleStep(sizeRect(.5), cycleTable{fractions: []float64{.5}, sizeRect: sizeRect}, true, cycleFrameMatch{})
 	require.Falsef(t, fraction != .5 || next != 0, "all sizes equal = (%v, %d); want the 1/2 base (.5, 0)", fraction, next)
 }
 
 func TestCooperativeCycleEmptySizesAndInvalidIndex(t *testing.T) {
 	sizeRect := func(f float64) Rect { return Rect{} }
 	{
-		fraction, next := cooperativeCycleStep(Rect{}, nil, 0, true, sizeRect, cycleFrameMatch{})
+		fraction, next := cooperativeCycleStep(Rect{}, cycleTable{sizeRect: sizeRect}, true, cycleFrameMatch{})
 		require.Falsef(t, fraction != .5 || next != -1, "empty sizes = (%v, %d); want (.5, -1)", fraction, next)
 	}
 	for _, tc := range []struct{ last, n, want int }{{-1, 3, 0}, {3, 3, 0}, {0, 3, 1}, {2, 3, 0}, {1, 1, 0}} {

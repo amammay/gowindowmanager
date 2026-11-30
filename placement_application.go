@@ -49,8 +49,16 @@ func (s *actionSession) preparePlacementWrite(p *placementPlan) placementWrite {
 			p.target.frame, p.context.displays, p.context.primary)
 	}
 	if s.cooperativeCornerResize && layout && len(p.context.displays) > 0 {
-		write.cooperative = s.beginCooperativeMove(p.context.window, p.context.action, p.context.source,
-			p.context.frame, p.target.frame, p.context.displays, p.context.primary, p.history.cooperativeLast)
+		write.cooperative = s.beginCooperativeMove(cooperativeMoveStart{
+			window:   p.context.window,
+			action:   p.context.action,
+			source:   p.context.source,
+			frame:    p.context.frame,
+			target:   p.target.frame,
+			displays: p.context.displays,
+			primary:  p.context.primary,
+			last:     p.history.cooperativeLast,
+		})
 	}
 	write.requested = p.target.frame
 	if write.cooperative.planned() {

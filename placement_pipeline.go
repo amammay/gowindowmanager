@@ -461,8 +461,17 @@ func (s *actionSession) planHalfResizeRepeat(p *placementPlan) {
 	bounds := s.selectedVisibleFrame(frame, p.context.displays, p.context.primary)
 	split := s.splitFor(bounds)
 	// The base half is the split ratio; a cycled 1/2 entry is the same base.
-	fraction, next, _ := s.repeatCycleStep(frame, bounds, p.history.fractions, p.history.state.halfCycleIndex, true, action,
-		func(f float64) Rect { return halfCycleRect(frame, bounds, action, f, split) }, nil)
+	fraction, next, _ := s.repeatCycleStep(repeatCycleRequest{
+		current: frame,
+		bounds:  bounds,
+		table: cycleTable{
+			fractions: p.history.fractions,
+			last:      p.history.state.halfCycleIndex,
+			sizeRect:  func(f float64) Rect { return halfCycleRect(frame, bounds, action, f, split) },
+		},
+		half:   true,
+		action: action,
+	})
 	p.history.state.halfCycleIndex = next
 	p.target.frame = halfCycleRect(frame, bounds, action, fraction, split)
 }
@@ -475,10 +484,19 @@ func (s *actionSession) planCornerResizeRepeat(p *placementPlan) {
 	gapped := func(r Rect) Rect { return s.gapTarget(r, ds, primary, action) }
 	// The base corner is the split ratio; a cycled 1/2 entry is the same base.
 	axis := coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(bounds))
-	fraction, next, _ := s.repeatCycleStep(frame, bounds, p.history.fractions, p.history.state.cornerCycleIndex, false, action,
-		func(f float64) Rect {
-			return cornerCycleTarget(frame, bounds, action, f, axis, split)
-		}, gapped)
+	fraction, next, _ := s.repeatCycleStep(repeatCycleRequest{
+		current: frame,
+		bounds:  bounds,
+		table: cycleTable{
+			fractions: p.history.fractions,
+			last:      p.history.state.cornerCycleIndex,
+			sizeRect: func(f float64) Rect {
+				return cornerCycleTarget(frame, bounds, action, f, axis, split)
+			},
+		},
+		action: action,
+		gapped: gapped,
+	})
 	p.history.state.cornerCycleIndex = next
 	p.target.frame = cornerCycleTarget(frame, bounds, action, fraction, axis, split)
 }
@@ -538,10 +556,18 @@ func (s *actionSession) planResizingMove(p *placementPlan) {
 	fraction := .5
 	if p.history.repeated {
 		var ok bool
-		fraction, state.moveCycleIndex, ok = s.repeatCycleStep(frame, bounds, p.history.fractions, state.moveCycleIndex, false, action,
-			func(f float64) Rect {
-				return moveWindowResized(frame, bounds, d.direction, f, !s.uncenteredDirectionalMove)
-			}, nil)
+		fraction, state.moveCycleIndex, ok = s.repeatCycleStep(repeatCycleRequest{
+			current: frame,
+			bounds:  bounds,
+			table: cycleTable{
+				fractions: p.history.fractions,
+				last:      state.moveCycleIndex,
+				sizeRect: func(f float64) Rect {
+					return moveWindowResized(frame, bounds, d.direction, f, !s.uncenteredDirectionalMove)
+				},
+			},
+			action: action,
+		})
 		if !ok {
 			fraction = .5
 		}
@@ -560,8 +586,16 @@ func (s *actionSession) planCenterHalfCycle(p *placementPlan) {
 	fraction := .5
 	if p.history.repeated {
 		var ok bool
-		fraction, state.centerHalfCycleIndex, ok = s.repeatCycleStep(frame, bounds, p.history.fractions, state.centerHalfCycleIndex, false, action,
-			func(f float64) Rect { return centerHalfCycleRect(bounds, f) }, nil)
+		fraction, state.centerHalfCycleIndex, ok = s.repeatCycleStep(repeatCycleRequest{
+			current: frame,
+			bounds:  bounds,
+			table: cycleTable{
+				fractions: p.history.fractions,
+				last:      state.centerHalfCycleIndex,
+				sizeRect:  func(f float64) Rect { return centerHalfCycleRect(bounds, f) },
+			},
+			action: action,
+		})
 		if !ok {
 			fraction = .5
 		}

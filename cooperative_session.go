@@ -16,22 +16,36 @@ const (
 	coopMinimumDimension = 1
 )
 
-// beginCooperativeMove starts the cooperative bookkeeping of a placement of w to
-// target, or returns nil when cooperative corner resize cannot run here: the
-// window is not an Accessibility window, or no window source is configured. The
-// returned move is never nil in that case, so the caller can always release it.
-func (s *actionSession) beginCooperativeMove(w historyWindow, action string, source coop.Source, frame, target Rect,
-	ds []Display, primary int, last *coopLastAction) *coopMove {
-	element, ok := w.(coopElement)
-	if !ok || s.cooperativeWindows == nil || primary < 0 || primary >= len(ds) {
+// cooperativeMoveStart is one placement's input to beginCooperativeMove: the
+// window and action being placed, the source of its window list, the frame it
+// starts from and the target it moves to, the displays with the primary
+// display's index, and the last cooperative action the history recorded.
+type cooperativeMoveStart struct {
+	window        historyWindow
+	action        string
+	source        coop.Source
+	frame, target Rect
+	displays      []Display
+	primary       int
+	last          *coopLastAction
+}
+
+// beginCooperativeMove starts the cooperative bookkeeping of a placement of
+// req.window to req.target, or returns nil when cooperative corner resize cannot
+// run here: the window is not an Accessibility window, or no window source is
+// configured. The returned move is never nil in that case, so the caller can
+// always release it.
+func (s *actionSession) beginCooperativeMove(req cooperativeMoveStart) *coopMove {
+	element, ok := req.window.(coopElement)
+	if !ok || s.cooperativeWindows == nil || req.primary < 0 || req.primary >= len(req.displays) {
 		return nil
 	}
-	dest := BestDisplay(target, ds, primary)
+	dest := BestDisplay(req.target, req.displays, req.primary)
 	if dest < 0 {
 		return nil
 	}
-	current := s.currentDisplay(frame, ds, primary)
-	visible := ds[dest].Visible
+	current := s.currentDisplay(req.frame, req.displays, req.primary)
+	visible := req.displays[dest].Visible
 	focusedID, _ := element.windowID()
 	traits := element.traits()
 	rt := &coopRuntime{
@@ -45,7 +59,7 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 			SubsequentResizes: subsequentModeResizes(s.subsequentExecutionMode),
 		},
 		switchSides: s.subsequentExecutionMode == SubsequentSwitchSides,
-		primaryTop:  ds[primary].Frame.Height,
+		primaryTop:  req.displays[req.primary].Frame.Height,
 		minimum: coop.Size{
 			Width:  math.Max(coopMinimumDimension, s.minimumWindowWidth),
 			Height: math.Max(coopMinimumDimension, s.minimumWindowHeight),
@@ -56,13 +70,13 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 		focusedID:            focusedID,
 		focusedFixed:         !traits.Resizable || traits.SystemDialog,
 		focusedMinimum:       traits.MinimumSize,
-		action:               action,
-		source:               source,
-		current:              rt.flip(frame),
-		target:               rt.flip(target),
+		action:               req.action,
+		source:               req.source,
+		current:              rt.flip(req.frame),
+		target:               rt.flip(req.target),
 		screen:               rt.flip(visible),
 		destinationIsCurrent: dest == current,
-		last:                 last,
+		last:                 req.last,
 	})
 	m.screenTL = visible
 	return m
