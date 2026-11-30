@@ -8,6 +8,14 @@ import (
 // Session glue between performWindow and a cooperative move: starting it, releasing
 // its window handles and storing the neighbours' history.
 
+// firstActionCount is the action count of a window's first recorded action, and
+// coopMinimumDimension the least width or height, in points, a cooperative window
+// is planned with.
+const (
+	firstActionCount     = 1
+	coopMinimumDimension = 1
+)
+
 // beginCooperativeMove starts the cooperative bookkeeping of a placement of w to
 // target, or returns nil when cooperative corner resize cannot run here: the
 // window is not an Accessibility window, or no window source is configured. The
@@ -39,8 +47,8 @@ func (s *actionSession) beginCooperativeMove(w historyWindow, action string, sou
 		switchSides: s.subsequentExecutionMode == SubsequentSwitchSides,
 		primaryTop:  ds[primary].Frame.Height,
 		minimum: coop.Size{
-			Width:  math.Max(1, s.minimumWindowWidth),
-			Height: math.Max(1, s.minimumWindowHeight),
+			Width:  math.Max(coopMinimumDimension, s.minimumWindowWidth),
+			Height: math.Max(coopMinimumDimension, s.minimumWindowHeight),
 		},
 	}
 	m := rt.beginMove(coopMoveRequest{
@@ -116,7 +124,7 @@ func (s *actionSession) applyCooperativeRecords(m *coopMove) {
 	for _, rec := range m.records {
 		if idx := s.find(rec.window); idx >= 0 {
 			state := s.states[idx]
-			count := 1
+			count := firstActionCount
 			if state.lastAction == rec.action {
 				count = state.actionCount
 				if rec.advance {
@@ -135,7 +143,7 @@ func (s *actionSession) applyCooperativeRecords(m *coopMove) {
 			cycleSizes:   s.selectedCycleSizes,
 			lastFrame:    rec.frame,
 			lastAction:   rec.action,
-			actionCount:  1,
+			actionCount:  firstActionCount,
 		}
 		state.resetCycles(base)
 		s.trackWindow(state)
