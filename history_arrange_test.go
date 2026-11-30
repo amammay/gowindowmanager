@@ -180,7 +180,7 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 	}
 	session := newActionSession(DefaultSettings())
 	session.states = tracked
-	err := arrangeApplicationWindows("cascade-active-app", windows, []Display{{Frame: bounds, Visible: bounds}}, 0, 0, bounds, 30, session.recordBatchPlacement)
+	err := arrangeApplicationWindows(applicationArrangement{action: "cascade-active-app", windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30, applied: session.recordBatchPlacement})
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected second cascade write failure, got %v", err)
 	// The first AX window is placed last. The middle entry fails, while the
 	// final planned entry still runs; all targets use first AX window's size.
@@ -284,7 +284,7 @@ func TestCascadeActiveAppDeltaOffsets(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			states, windows := cascadeTestWindows()
-			noErr(t, arrangeApplicationWindows("cascade-active-app", windows, displays, 0, 0, bounds, tc.delta, nil))
+			noErr(t, arrangeApplicationWindows(applicationArrangement{action: "cascade-active-app", windows: windows, displays: displays, bounds: bounds, cascadeDelta: tc.delta}))
 			assertCascadeOffset(t, states, tc.delta)
 		})
 	}

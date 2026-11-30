@@ -97,7 +97,17 @@ func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string,
 			}
 		}
 	}
-	return performMultiWindowActionExcluding(action, disabledApps, cascadeDelta, gaps, s.open, getDisplays, s.recordBatchPlacement, s.gridOptions(), exclude)
+	return performMultiWindowActionExcluding(multiWindowRequest{
+		action:       action,
+		disabledApps: disabledApps,
+		cascadeDelta: cascadeDelta,
+		gaps:         gaps,
+		open:         s.open,
+		getDisplays:  getDisplays,
+		applied:      s.recordBatchPlacement,
+		grid:         s.gridOptions(),
+		exclude:      exclude,
+	})
 }
 
 // gridOptions returns the grid limits and the session's retained stage map,
