@@ -149,6 +149,27 @@ func axisLength(frame Rect, axis int) float64 {
 	return frame.Width
 }
 
+// cycleTable is the size cycle a repeated action steps through: the selected
+// fractions in cycle order, the stored index of the size the previous repeat
+// applied, and the rect each fraction makes from the frame being cycled.
+type cycleTable struct {
+	fractions []float64
+	last      int
+	sizeRect  cycleSizeRect
+}
+
+// repeatCycleRequest is one step of a repeated cycle action. current is the frame
+// being cycled and bounds the visible frame the action places in. table is the
+// size cycle, half selects a half action's rule, action names the action for
+// corner matching, and gapped applies that action's gaps (nil for other actions).
+type repeatCycleRequest struct {
+	current, bounds Rect
+	table           cycleTable
+	half            bool
+	action          string
+	gapped          func(Rect) Rect
+}
+
 // cooperativeCycleStep ports CooperativeResizeCycle.nextRect for a repeated
 // cycle action. It returns the fraction of the next cycle size and the index the
 // history counter stores for it.
@@ -159,7 +180,8 @@ func axisLength(frame Rect, axis int) float64 {
 // it, the result is the 1/2 base, as upstream's calculateFirstRect. Any other
 // action takes the size after the first one that match matches, or the size
 // after last when none does.
-func cooperativeCycleStep(current Rect, fractions []float64, last int, half bool, sizeRect cycleSizeRect, match cycleFrameMatch) (float64, int) {
+func cooperativeCycleStep(current Rect, table cycleTable, half bool, match cycleFrameMatch) (float64, int) {
+	fractions, last, sizeRect := table.fractions, table.last, table.sizeRect
 	base := firstCycleSizeIndex(fractions)
 	n := len(fractions)
 	if n == 0 {
@@ -188,16 +210,14 @@ func cooperativeCycleStep(current Rect, fractions []float64, last int, half bool
 // repeatCycleStep chooses the next cycle size of a repeated cycle action and
 // reports whether a size was chosen. Without cooperative resize it is
 // nextCycleSize on the stored index. With it, the window's current frame
-// decides, as upstream's cooperative cycle does. gapped applies the action's
-// gaps for corner matching and may be nil for other actions.
+// decides, as upstream's cooperative cycle does.
 //
-// bounds is the visible frame the action places in; with the display
-// orientation corner mode its orientation picks the axis corner frames match on.
-func (s *actionSession) repeatCycleStep(current, bounds Rect, fractions []float64, last int, half bool, action string, sizeRect cycleSizeRect, gapped func(Rect) Rect) (float64, int, bool) {
+// The bounds' orientation, in corner mode, picks the axis corner frames match on.
+func (s *actionSession) repeatCycleStep(req repeatCycleRequest) (float64, int, bool) {
 	if !s.cooperativeCornerResize {
-		return nextCycleSize(fractions, last)
+		return nextCycleSize(req.table.fractions, req.table.last)
 	}
-	match := cycleFrameMatch{action: action, axis: coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(bounds)), gapSize: s.gapSize, gapped: gapped}
-	fraction, next := cooperativeCycleStep(current, fractions, last, half, sizeRect, match)
+	match := cycleFrameMatch{action: req.action, axis: coop.CornerCycleAxisFor(s.cornerCycleExpansionAxis, coop.Rect(req.bounds)), gapSize: s.gapSize, gapped: req.gapped}
+	fraction, next := cooperativeCycleStep(req.current, req.table, req.half, match)
 	return fraction, next, true
 }
