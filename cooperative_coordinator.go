@@ -224,10 +224,60 @@ func (m *coopMove) freshYUp(w coopElement) Rect {
 	return m.rt.flip(f)
 }
 
+// moveGeometry is the axis, moved edge and tolerances that plan a move of one
+// action on one screen. All of them follow from the action and the screen alone.
+type moveGeometry struct {
+	axis             int
+	movedEdge        coop.MovedEdge
+	gap              float64
+	tolerance        float64
+	captureTolerance float64
+}
+
+// geometryFor reads the geometry of action on screen, given in y-up space. ok is
+// false when the action has no axis or no moved edge, so there is nothing to plan.
+func (r *coopRuntime) geometryFor(action string, screen Rect) (moveGeometry, bool) {
+	axis, ok := coop.AxisFor(action, r.cfg, coop.Rect(screen))
+	if !ok {
+		return moveGeometry{}, false
+	}
+	movedEdge, ok := coop.MovedEdgeFor(action, axis)
+	if !ok {
+		return moveGeometry{}, false
+	}
+	gap := r.cfg.GapSize
+	return moveGeometry{
+		axis:             axis,
+		movedEdge:        movedEdge,
+		gap:              gap,
+		tolerance:        coop.DetectionTolerance(coop.Rect(screen), gap),
+		captureTolerance: coop.CaptureTolerance(coop.Rect(screen), axis),
+	}, true
+}
+
+// planOptions are the planner options for a plan on this geometry. The planner
+// receives pointers to copies, so it cannot change the geometry.
+func (g moveGeometry) planOptions(focusedMinimum *coop.Size, discovery Rect, description string) coop.PlanOptions {
+	captureTolerance := g.captureTolerance
+	movedEdge := g.movedEdge
+	return coop.PlanOptions{
+		FocusedMinimumSize:      focusedMinimum,
+		GapSize:                 g.gap,
+		CaptureTolerance:        &captureTolerance,
+		MovedEdgeOverride:       &movedEdge,
+		CandidateDiscoveryFrame: coopRectPtr(discovery),
+		ActionDescription:       description,
+	}
+}
+
 // beginMove starts a move, planning for other windows to cooperate in it where
 // they can. It ports CooperativeResizeCoordinator.beginMove together with its
 // cooperativeCornerResizePlan, and it returns the move whether or not a plan was
 // made, so that cleanUp can run after either.
+//
+// The phases are: gate the move, read its geometry, decide whether it is a resize
+// or a move, enumerate the neighbours, choose the frames to plan toward, plan, and
+// keep the planned windows.
 //
 // Deviation: upstream's sideSplitRecordingFrame from a cycle look-ahead is not
 // kept. It only shapes the initial rect of an animated placement, and animations
@@ -237,21 +287,12 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	if !coop.AllowsResize(req.source) || req.focusedID == 0 || req.focusedFixed || !req.destinationIsCurrent {
 		return m
 	}
-	axis, ok := coop.AxisFor(req.action, r.cfg, coop.Rect(req.screen))
+	geo, ok := r.geometryFor(req.action, req.screen)
 	if !ok {
 		return m
 	}
-	movedEdge, ok := coop.MovedEdgeFor(req.action, axis)
-	if !ok {
-		return m
-	}
-	gap := r.cfg.GapSize
-	tolerance := coop.DetectionTolerance(coop.Rect(req.screen), gap)
-	captureTolerance := coop.CaptureTolerance(coop.Rect(req.screen), axis)
 	isRepeated := req.last != nil && req.last.action == req.action
-	if isRepeated && !coop.IsCornerAction(req.action) && r.switchSides &&
-		coop.IsSideSwitch(coop.Rect(req.current), coop.Rect(req.target), axis, tolerance) {
-		// A repeated half action that switched sides is a move, not a resize.
+	if r.isSideSwitchRepeat(req, geo, isRepeated) {
 		return m
 	}
 	description := "initial corner/side cooperative placement"
@@ -262,30 +303,9 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	m.screenTL = r.flip(req.screen)
 	candidates, byID, _ := r.neighbours(m.windowsOn(m.screenTL), req.focusedID)
 
-	requested := req.target
-	if !isRepeated && coop.IsCornerAction(req.action) {
-		requested = Rect(coop.FocusedFrameResolvingRealizedCornerBoundary(coop.Rect(requested), coop.Rect(req.screen), candidates, axis, movedEdge, tolerance, gap))
-	}
-	if isRepeated {
-		if look, ok := coop.CycleLookAheadTargetForMinimumRestrictedAdjacent(coop.LookAheadRequest{
-			Config: r.cfg, Action: req.action, OldFocused: coop.Rect(req.current), Requested: coop.Rect(requested),
-			Screen: coop.Rect(req.screen), Candidates: candidates, Axis: axis, MovedEdge: movedEdge, Tolerance: tolerance,
-		}); ok {
-			requested = Rect(look.GappedFrame)
-		}
-	}
-	discovery := requested
-	if isRepeated {
-		discovery = req.current
-	}
-	plan := coop.Plan(coop.Rect(req.current), coop.Rect(requested), coop.Rect(req.screen), candidates, axis, tolerance, r.minimum, coop.PlanOptions{
-		FocusedMinimumSize:      req.focusedMinimum,
-		GapSize:                 gap,
-		CaptureTolerance:        &captureTolerance,
-		MovedEdgeOverride:       &movedEdge,
-		CandidateDiscoveryFrame: coopRectPtr(discovery),
-		ActionDescription:       description,
-	})
+	requested, discovery := r.plannedTargets(req, geo, candidates, isRepeated)
+	plan := coop.Plan(coop.Rect(req.current), coop.Rect(requested), coop.Rect(req.screen), candidates, geo.axis, geo.tolerance, r.minimum,
+		geo.planOptions(req.focusedMinimum, discovery, description))
 	if plan == nil {
 		return m
 	}
@@ -293,25 +313,56 @@ func (r *coopRuntime) beginMove(req coopMoveRequest) *coopMove {
 	if len(adjustments) == 0 {
 		return m
 	}
-	application := &coopApplicationPlan{
+	m.plan = &coopApplicationPlan{
 		oldFocused:       req.current,
 		requested:        requested,
 		focused:          Rect(plan.FocusedFrame),
 		screen:           req.screen,
 		candidates:       candidates,
-		axis:             axis,
-		tolerance:        tolerance,
-		captureTolerance: captureTolerance,
+		axis:             geo.axis,
+		tolerance:        geo.tolerance,
+		captureTolerance: geo.captureTolerance,
 		minimum:          r.minimum,
 		focusedMinimum:   req.focusedMinimum,
-		gap:              gap,
-		movedEdge:        movedEdge,
+		gap:              geo.gap,
+		movedEdge:        geo.movedEdge,
 		action:           req.action,
 		discovery:        discovery,
 		description:      description,
 		adjustments:      adjustments,
 	}
-	m.plan = application
-	m.achieved = !m.needsWrites(application)
+	m.achieved = !m.needsWrites(m.plan)
 	return m
+}
+
+// isSideSwitchRepeat reports whether a repeated half action switched sides, which
+// is a move rather than a resize. Only a runtime that switches sides on subsequent
+// resizes treats it so.
+func (r *coopRuntime) isSideSwitchRepeat(req coopMoveRequest, geo moveGeometry, isRepeated bool) bool {
+	return isRepeated && !coop.IsCornerAction(req.action) && r.switchSides &&
+		coop.IsSideSwitch(coop.Rect(req.current), coop.Rect(req.target), geo.axis, geo.tolerance)
+}
+
+// plannedTargets returns the frame the move is planned toward, and the frame the
+// planner discovers cooperating windows from. A first corner placement resolves
+// the boundary the target realizes against the candidates. A repeated move looks
+// ahead to the cycle's next gapped frame, and discovers from the current frame.
+func (r *coopRuntime) plannedTargets(req coopMoveRequest, geo moveGeometry, candidates []coop.Candidate, isRepeated bool) (requested, discovery Rect) {
+	requested = req.target
+	if !isRepeated && coop.IsCornerAction(req.action) {
+		requested = Rect(coop.FocusedFrameResolvingRealizedCornerBoundary(coop.Rect(requested), coop.Rect(req.screen), candidates, geo.axis, geo.movedEdge, geo.tolerance, geo.gap))
+	}
+	if isRepeated {
+		if look, ok := coop.CycleLookAheadTargetForMinimumRestrictedAdjacent(coop.LookAheadRequest{
+			Config: r.cfg, Action: req.action, OldFocused: coop.Rect(req.current), Requested: coop.Rect(requested),
+			Screen: coop.Rect(req.screen), Candidates: candidates, Axis: geo.axis, MovedEdge: geo.movedEdge, Tolerance: geo.tolerance,
+		}); ok {
+			requested = Rect(look.GappedFrame)
+		}
+	}
+	discovery = requested
+	if isRepeated {
+		discovery = req.current
+	}
+	return requested, discovery
 }

@@ -24,6 +24,18 @@ import (
 // including one without 1/2, so the stored index stays the counter that the
 // next repeat uses.
 
+// cycleHalfFraction is the fraction of the 1/2 cycle entry, the base size every
+// cycle starts from.
+const cycleHalfFraction = .5
+
+// cycleFrameBaseTolerance is the least distance, in points, within which a window
+// edge or span counts as matching a cycle frame. The tolerance grows with the gap
+// by cycleFrameGapScale times the gap.
+const (
+	cycleFrameBaseTolerance = 4
+	cycleFrameGapScale      = 2
+)
+
 // cycleSizeRect places the window at a cycle size with the given fraction.
 type cycleSizeRect func(fraction float64) Rect
 
@@ -43,7 +55,7 @@ func fixedSplit(r sideSplit) func(Rect) sideSplit {
 // configured split, so a window cycled back to 1/2 gets the same half as the
 // first placement.
 func halfCycleRect(window, bounds Rect, action string, fraction float64, r sideSplit) Rect {
-	if fraction == .5 {
+	if fraction == cycleHalfFraction {
 		return halfSplitPlacement(window, bounds, action, r)
 	}
 	return halfCyclePlacement(window, bounds, action, fraction)
@@ -52,7 +64,7 @@ func halfCycleRect(window, bounds Rect, action string, fraction float64, r sideS
 // cornerCycleTarget places a basic corner at a cycle fraction, with the same
 // convention for 1/2 as halfCycleRect.
 func cornerCycleTarget(window, bounds Rect, action string, fraction float64, axis int, r sideSplit) Rect {
-	if fraction == .5 {
+	if fraction == cycleHalfFraction {
 		return cornerSplitPlacement(window, bounds, action, r)
 	}
 	return cornerCycleAxisPlacementSplit(bounds, action, fraction, axis, r)
@@ -90,7 +102,7 @@ func (m cycleFrameMatch) matches(current, cycle Rect) bool {
 	if current == gapped {
 		return true
 	}
-	tolerance := math.Max(4, m.gapSize*2+4)
+	tolerance := math.Max(cycleFrameBaseTolerance, m.gapSize*cycleFrameGapScale+cycleFrameBaseTolerance)
 	currentSize := axisLength(current, m.axis)
 	if math.Abs(currentSize-axisLength(cycle, m.axis)) > tolerance &&
 		math.Abs(currentSize-axisLength(gapped, m.axis)) > tolerance {
@@ -151,7 +163,7 @@ func cooperativeCycleStep(current Rect, fractions []float64, last int, half bool
 	base := firstCycleSizeIndex(fractions)
 	n := len(fractions)
 	if n == 0 {
-		return .5, base
+		return cycleHalfFraction, base
 	}
 	if half {
 		position := cycleNextIndex(last, n)
@@ -161,7 +173,7 @@ func cooperativeCycleStep(current Rect, fractions []float64, last int, half bool
 			}
 			position = (position + 1) % n
 		}
-		return .5, base
+		return cycleHalfFraction, base
 	}
 	for i, fraction := range fractions {
 		if match.matches(current, sizeRect(fraction)) {

@@ -8,6 +8,21 @@ import (
 // Carrying out a planned move: the order of the writes, the settling pass and the
 // neighbour history it gathers.
 
+// coopWritePass is one pass of writes. screen is the visible frame the frames are
+// compared on, sourceAction and edge name the neighbours' history, and history is
+// the update each recorded neighbour takes.
+type coopWritePass struct {
+	screen       Rect
+	sourceAction string
+	edge         coop.MovedEdge
+	history      coopHistoryUpdate
+}
+
+// writes is the write pass of a planned move under the given history update.
+func (p *coopApplicationPlan) writes(history coopHistoryUpdate) coopWritePass {
+	return coopWritePass{screen: p.screen, sourceAction: p.action, edge: p.movedEdge, history: history}
+}
+
 // needsWrites reports whether the focused window or a cooperating one is off its
 // planned frame, as upstream's needsApplication does.
 func (m *coopMove) needsWrites(p *coopApplicationPlan) bool {
@@ -36,10 +51,10 @@ func (m *coopMove) run() (Rect, error) {
 	}
 	p := m.plan
 	if coop.FocusedWindowIsExpanding(coop.Rect(m.req.current), coop.Rect(p.focused), p.axis) {
-		m.applyBoth(p.adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
+		m.applyBoth(p.adjustments, true, p.writes(coopHistoryAdvance))
 		if corrected, ok := m.correctionAfterCooperating(p); ok {
 			p = corrected
-			m.applyBoth(p.adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+			m.applyBoth(p.adjustments, true, p.writes(coopHistoryPreserve))
 		}
 		if err := m.placeFocused(p.focused, p.screen); err != nil {
 			return Rect{}, err
@@ -48,7 +63,7 @@ func (m *coopMove) run() (Rect, error) {
 		if err := m.placeFocused(p.focused, p.screen); err != nil {
 			return Rect{}, err
 		}
-		m.applyBoth(p.adjustments, false, p.screen, p.action, p.movedEdge, coopHistoryAdvance)
+		m.applyBoth(p.adjustments, false, p.writes(coopHistoryAdvance))
 	}
 	if err := m.settle(p); err != nil {
 		return Rect{}, err
@@ -117,13 +132,13 @@ func (m *coopMove) settle(p *coopApplicationPlan) error {
 	}
 	adjustments := adjustmentsFor(correction.Adjustments, adjustmentWindows(p.adjustments))
 	if coop.FocusedWindowIsExpanding(coop.Rect(p.oldFocused), correction.FocusedFrame, p.axis) {
-		m.applyBoth(adjustments, true, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+		m.applyBoth(adjustments, true, p.writes(coopHistoryPreserve))
 		return m.placeFocused(Rect(correction.FocusedFrame), p.screen)
 	}
 	if err := m.placeFocused(Rect(correction.FocusedFrame), p.screen); err != nil {
 		return err
 	}
-	m.applyBoth(adjustments, false, p.screen, p.action, p.movedEdge, coopHistoryPreserve)
+	m.applyBoth(adjustments, false, p.writes(coopHistoryPreserve))
 	return nil
 }
 
@@ -139,40 +154,38 @@ func (m *coopMove) actualFrames(adjustments []coopApplicationAdjustment) map[uin
 // applyBoth applies the adjustments of both kinds: the adjacent windows first when
 // the focused window is expanding, so that they give up room before it is taken,
 // and the matching windows first otherwise.
-func (m *coopMove) applyBoth(adjustments []coopApplicationAdjustment, expanding bool, screen Rect,
-	sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
+func (m *coopMove) applyBoth(adjustments []coopApplicationAdjustment, expanding bool, pass coopWritePass) {
 	first, second := coop.KindMatchingFocusedFrame, coop.KindAdjacent
 	if expanding {
 		first, second = second, first
 	}
-	m.apply(adjustments, first, screen, sourceAction, edge, history)
-	m.apply(adjustments, second, screen, sourceAction, edge, history)
+	m.apply(adjustments, first, pass)
+	m.apply(adjustments, second, pass)
 }
 
 // apply ports CooperativeResizeCoordinator.apply: every adjustment of the given
 // kind is written when its window is off the solved frame, and then recorded.
 // Write errors are ignored, as upstream's setFrame ignores them.
-func (m *coopMove) apply(adjustments []coopApplicationAdjustment, kind coop.AdjustmentKind, screen Rect,
-	sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
+func (m *coopMove) apply(adjustments []coopApplicationAdjustment, kind coop.AdjustmentKind, pass coopWritePass) {
 	for _, a := range adjustments {
 		if a.kind != kind {
 			continue
 		}
-		if coop.FrameNeedsApplication(coop.Rect(m.freshYUp(a.window)), coop.Rect(a.newFrame), coop.Rect(screen), coopLayoutTolerance) {
+		if coop.FrameNeedsApplication(coop.Rect(m.freshYUp(a.window)), coop.Rect(a.newFrame), coop.Rect(pass.screen), coopLayoutTolerance) {
 			_ = a.window.writeFrame(m.rt.flip(a.newFrame))
 		}
-		m.record(a, sourceAction, edge, history)
+		m.record(a, pass)
 	}
 }
 
 // record ports recordCooperativeHistory. The focused window's own history is
 // recorded by the session when the move ends, which overrides this entry, so it
 // is skipped here.
-func (m *coopMove) record(a coopApplicationAdjustment, sourceAction string, edge coop.MovedEdge, history coopHistoryUpdate) {
-	if history == coopHistoryNone || a.id == m.req.focusedID {
+func (m *coopMove) record(a coopApplicationAdjustment, pass coopWritePass) {
+	if pass.history == coopHistoryNone || a.id == m.req.focusedID {
 		return
 	}
-	action, ok := coopHistoryActionFor(a.kind, sourceAction, edge)
+	action, ok := coopHistoryActionFor(a.kind, pass.sourceAction, pass.edge)
 	if !ok {
 		return
 	}
@@ -189,7 +202,7 @@ func (m *coopMove) record(a coopApplicationAdjustment, sourceAction string, edge
 		frame:   frame,
 		restore: restore,
 		action:  action,
-		advance: history == coopHistoryAdvance,
+		advance: pass.history == coopHistoryAdvance,
 	})
 }
 
