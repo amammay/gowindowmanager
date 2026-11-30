@@ -85,7 +85,14 @@ func (s *actionSession) cycleStackedWindowFrom(w historyWindow, forward, isFocus
 	if s.stackSessionSameSizeOnly != s.stackSameSizeOnly {
 		s.stackSession = nil
 	}
-	next, target, ringPIDs, ok := planStackCycle(forward, windows, focused, isFocused, s.stackOffsetSize, s.stackMaxCascade, s.stackSameSizeOnly, s.stackSession, false)
+	next, target, ringPIDs, ok := planStackCycle(stackCyclePlanRequest{
+		Forward:         forward,
+		Windows:         windows,
+		Focused:         focused,
+		WindowIsFocused: isFocused,
+		Shape:           stackCycleShape{OffsetSize: s.stackOffsetSize, MaxCascade: s.stackMaxCascade, SameSizeOnly: s.stackSameSizeOnly},
+		Previous:        s.stackSession,
+	})
 	if !ok {
 		s.stackSession = nil
 		return errNoStackedWindows

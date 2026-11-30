@@ -16,6 +16,13 @@ type halvesPreserveOptions struct {
 	cycleSizes []float64 // selected cycle fractions in upstream cycling order
 }
 
+// Sides along an axis, as halvesAxis.side: the leading edge is the left or the top,
+// and the trailing edge is the right or the bottom.
+const (
+	halvesLeadingSide  = 0
+	halvesTrailingSide = 1
+)
+
 // halvesAxis describes where a window sits along one axis of the visible frame.
 // When docked is true, start and size are the canonical docked extent, not the
 // window's own numbers.
@@ -145,21 +152,8 @@ func halvesPreserveOtherAxisRect(window, visible Rect, action string, resizes bo
 // order, wrapping, and start from the first selected size when the current size is
 // not selected; with no selected sizes the window is left as it is.
 func halvesPreserveOtherAxisRectSplit(window, visible Rect, action string, opts halvesPreserveOptions) (Rect, string, bool) {
-	var onHorizontal bool
-	var side int
-	switch action {
-	case "left-half":
-		onHorizontal, side = true, 0
-	case "right-half":
-		onHorizontal, side = true, 1
-	case "top-half":
-		onHorizontal, side = false, 0
-	case "bottom-half":
-		onHorizontal, side = false, 1
-	default:
-		return Rect{}, "", false
-	}
-	if visible.Width <= 0 || visible.Height <= 0 {
+	onHorizontal, side, ok := halvesActionAxis(action)
+	if !ok || visible.Width <= 0 || visible.Height <= 0 {
 		return Rect{}, "", false
 	}
 
@@ -171,37 +165,9 @@ func halvesPreserveOtherAxisRectSplit(window, visible Rect, action string, opts 
 		own, other = horizontal, vertical
 		ownStart, ownLength = visible.X, visible.Width
 	}
-	base := opts.split.fraction(onHorizontal, side)
-
-	var newOwn halvesAxis
-	switch {
-	case !own.docked:
-		if !other.docked {
-			return Rect{}, "", false
-		}
-		start, size := halvesBaseExtent(ownStart, ownLength, side, base)
-		newOwn = halvesAxis{docked: true, side: side, start: start, size: size}
-	case own.side == side:
-		if !other.docked {
-			return Rect{}, "", false
-		}
-		newOwn = own
-		if opts.resizes && len(opts.cycleSizes) > 0 {
-			// Upstream nextCycleSize: step past the selected size matching the
-			// current docked extent, or restart at the first selected size.
-			next := opts.cycleSizes[0]
-			for i, fraction := range opts.cycleSizes {
-				start, size := halvesExtent(ownStart, ownLength, side, fraction)
-				if halvesMatches(start, size, own.start, own.size) {
-					next = opts.cycleSizes[(i+1)%len(opts.cycleSizes)]
-					break
-				}
-			}
-			start, size := halvesExtent(ownStart, ownLength, side, next)
-			newOwn = halvesAxis{docked: true, side: side, start: start, size: size}
-		}
-	default:
-		newOwn = halvesAxis{}
+	newOwn, ok := halvesDockOwnAxis(own, other, ownStart, ownLength, side, opts.split.fraction(onHorizontal, side), opts)
+	if !ok {
+		return Rect{}, "", false
 	}
 
 	if onHorizontal {
@@ -209,7 +175,69 @@ func halvesPreserveOtherAxisRectSplit(window, visible Rect, action string, opts 
 	} else {
 		vertical = newOwn
 	}
+	return halvesComposeRect(visible, horizontal, vertical), halvesResultAction(horizontal, vertical), true
+}
 
+// halvesActionAxis maps a half action to the axis it changes and its side along
+// that axis. ok is false for any action that is not a half.
+func halvesActionAxis(action string) (onHorizontal bool, side int, ok bool) {
+	switch action {
+	case "left-half":
+		return true, halvesLeadingSide, true
+	case "right-half":
+		return true, halvesTrailingSide, true
+	case "top-half":
+		return false, halvesLeadingSide, true
+	case "bottom-half":
+		return false, halvesTrailingSide, true
+	}
+	return false, 0, false
+}
+
+// halvesDockOwnAxis is the state the half action gives its own axis. A window not
+// docked on that axis docks to the action's side at the configured split, when the
+// other axis is tiled. A window docked to the same side resizes through the cycle
+// sizes when the repeat mode allows. A window docked to the opposite side expands
+// to the whole axis. ok is false when the action must behave as it does without
+// the feature.
+func halvesDockOwnAxis(own, other halvesAxis, ownStart, ownLength float64, side int, base float64, opts halvesPreserveOptions) (halvesAxis, bool) {
+	switch {
+	case !own.docked:
+		if !other.docked {
+			return halvesAxis{}, false
+		}
+		start, size := halvesBaseExtent(ownStart, ownLength, side, base)
+		return halvesAxis{docked: true, side: side, start: start, size: size}, true
+	case own.side == side:
+		if !other.docked {
+			return halvesAxis{}, false
+		}
+		if !opts.resizes || len(opts.cycleSizes) == 0 {
+			return own, true
+		}
+		next := halvesNextCycleSize(own, ownStart, ownLength, side, opts.cycleSizes)
+		start, size := halvesExtent(ownStart, ownLength, side, next)
+		return halvesAxis{docked: true, side: side, start: start, size: size}, true
+	}
+	return halvesAxis{}, true
+}
+
+// halvesNextCycleSize is the cycle size after the one matching the current docked
+// extent, wrapping at the end, as upstream nextCycleSize. When no selected size
+// matches, it is the first selected size. cycleSizes must not be empty.
+func halvesNextCycleSize(own halvesAxis, ownStart, ownLength float64, side int, cycleSizes []float64) float64 {
+	for i, fraction := range cycleSizes {
+		start, size := halvesExtent(ownStart, ownLength, side, fraction)
+		if halvesMatches(start, size, own.start, own.size) {
+			return cycleSizes[(i+1)%len(cycleSizes)]
+		}
+	}
+	return cycleSizes[0]
+}
+
+// halvesComposeRect applies the docked axes to visible. An axis that is not docked
+// keeps the visible frame's extent.
+func halvesComposeRect(visible Rect, horizontal, vertical halvesAxis) Rect {
 	rect := visible
 	if horizontal.docked {
 		rect.X = horizontal.start
@@ -219,7 +247,7 @@ func halvesPreserveOtherAxisRectSplit(window, visible Rect, action string, opts 
 		rect.Y = vertical.start
 		rect.Height = vertical.size
 	}
-	return rect, halvesResultAction(horizontal, vertical), true
+	return rect
 }
 
 // halvesResultAction names the half, quarter or maximize action that produces the rect.
