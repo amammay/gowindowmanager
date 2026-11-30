@@ -80,7 +80,7 @@ var settingsShortcutGroups = []settingsShortcutGroup{
 		{"maximize", "almostMaximize", "maximizeHeight", "larger", "smaller", "center", "restore"},
 		{"nextDisplay", "previousDisplay"},
 	}},
-	{id: "more", title: "⋯", categories: [][]string{
+	{id: "more", title: settingsShortcutEllipsisTitle, categories: [][]string{
 		{"firstThird", "centerThird", "lastThird", "firstTwoThirds", "centerTwoThirds", "lastTwoThirds"},
 		{"firstFourth", "secondFourth", "thirdFourth", "lastFourth", "firstThreeFourths", "centerThreeFourths", "lastThreeFourths"},
 		{"topLeftSixth", "topCenterSixth", "topRightSixth", "bottomLeftSixth", "bottomCenterSixth", "bottomRightSixth"},
@@ -211,31 +211,43 @@ func settingsShortcutRow(settings SettingsSnapshot, action, title string, editab
 	return settingsShortcutRecorder(settingsShortcutPrefix+action, title, singleActionShortcuts(settings.Shortcuts, action), editable)
 }
 
-// settingsShortcutControls is the Shortcuts tab: upstream's groups, then every
-// other action this port has, then the action cycles, then Restore Defaults.
+// settingsShortcutEllipsisTitle is the title of upstream's ⋯ group. It is a
+// symbol, so it is shown as it is rather than localized.
+const settingsShortcutEllipsisTitle = "⋯"
+
+// settingsActionCycleSeparator joins the action titles of an action cycle.
+const settingsActionCycleSeparator = " → "
+
+// settingsMinCount is the smallest value a count or step field accepts.
+const settingsMinCount = 1
+
+// settingsShortcutControls builds the Shortcuts tab in upstream's order: the
+// category groups, the other actions, the action cycles and the restore button.
 func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settingsControl {
-	var controls []settingsControl
 	listed := map[string]bool{}
 	for _, name := range settingsBehaviorShortcutActions {
 		listed[name] = true
 	}
+	controls := settingsShortcutGroupControls(settings, editable, listed)
+	controls = append(controls, settingsOtherShortcutControls(settings, editable, listed)...)
+	controls = append(controls, settingsActionCycleControls(settings)...)
+	return append(controls, settingsRestoreShortcutControls(editable)...)
+}
+
+// settingsShortcutGroupControls lists the category groups: each group's title,
+// its rows, and a separator between its categories. Every action it lists is
+// marked in listed, so the other-actions section leaves it out.
+func settingsShortcutGroupControls(settings SettingsSnapshot, editable bool, listed map[string]bool) []settingsControl {
+	var controls []settingsControl
 	separators := 0
-	separator := func() {
-		separators++
-		controls = append(controls, settingsSection(fmt.Sprintf("shortcuts.separator.%d", separators), "", ""))
-	}
 	for _, group := range settingsShortcutGroups {
 		if group.title != "" {
-			title := group.title
-			if title != "⋯" {
-				// The ellipsis is a symbol, not words to translate.
-				title = localize(title)
-			}
-			controls = append(controls, settingsControl{ID: "shortcuts." + group.id, Kind: settingsControlSection, Title: title, Enabled: true})
+			controls = append(controls, settingsControl{ID: "shortcuts." + group.id, Kind: settingsControlSection, Title: settingsShortcutGroupTitle(group.title), Enabled: true})
 		}
 		for i, category := range group.categories {
 			if i > 0 {
-				separator()
+				separators++
+				controls = append(controls, settingsSection(fmt.Sprintf("shortcuts.separator.%d", separators), "", ""))
 			}
 			for _, upstream := range category {
 				name, _, _, ok := rectangleActionFor(upstream)
@@ -248,22 +260,42 @@ func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settin
 				}
 				listed[name] = true
 				controls = append(controls, settingsShortcutRow(settings, name, title, editable))
-				// Upstream's gear popovers on these rows hold the tile and width settings.
-				switch name {
-				case "tile-columns":
-					controls = append(controls,
-						settingsControl{ID: settingsIDTileRowsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per row"), Enabled: editable, Min: 1, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileRowsMaxWindows)},
-						settingsControl{ID: settingsIDTileColumnsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per column"), Enabled: editable, Min: 1, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileColumnsMaxWindows)},
-					)
-				case "smaller-width":
-					controls = append(controls, settingsControl{ID: settingsIDWidthStepSize, Kind: settingsControlNumber, Title: localize("Width Step (px)"), Enabled: editable, Min: 1, Max: settingsWidthStepMax, Number: settings.WidthStepSize})
-				}
+				controls = append(controls, settingsShortcutCompanionControls(settings, name, editable)...)
 			}
 		}
 	}
+	return controls
+}
 
-	// Every other action, in upstream's WindowAction order where upstream has the
-	// action, then this port's own actions by name.
+// settingsShortcutGroupTitle returns the localized title of a group, except the
+// ellipsis, which is a symbol.
+func settingsShortcutGroupTitle(title string) string {
+	if title == settingsShortcutEllipsisTitle {
+		return title
+	}
+	return localize(title)
+}
+
+// settingsShortcutCompanionControls returns the number fields upstream's gear
+// popover on a shortcut row holds: the tile limits on tile-columns and the step
+// size on smaller-width. Other rows have none.
+func settingsShortcutCompanionControls(settings SettingsSnapshot, name string, editable bool) []settingsControl {
+	switch name {
+	case "tile-columns":
+		return []settingsControl{
+			{ID: settingsIDTileRowsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per row"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileRowsMaxWindows)},
+			{ID: settingsIDTileColumnsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per column"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileColumnsMaxWindows)},
+		}
+	case "smaller-width":
+		return []settingsControl{{ID: settingsIDWidthStepSize, Kind: settingsControlNumber, Title: localize("Width Step (px)"), Enabled: editable, Min: settingsMinCount, Max: settingsWidthStepMax, Number: settings.WidthStepSize}}
+	}
+	return nil
+}
+
+// settingsOtherShortcutControls lists the actions no group shows. They follow
+// upstream's WindowAction order where upstream has the action, then this port's
+// own actions by name.
+func settingsOtherShortcutControls(settings SettingsSnapshot, editable bool, listed map[string]bool) []settingsControl {
 	var others []string
 	for _, row := range windowMenuActionRows {
 		if name, _, _, ok := rectangleActionFor(row.upstream); ok && !listed[name] && !slices.Contains(others, name) {
@@ -275,11 +307,18 @@ func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settin
 			others = append(others, def.Name)
 		}
 	}
-	controls = append(controls, settingsSection("shortcuts.other", "Other Actions", ""))
+	controls := []settingsControl{settingsSection("shortcuts.other", "Other Actions", "")}
 	for _, name := range others {
 		controls = append(controls, settingsShortcutRow(settings, name, settingsActionTitle(name), editable))
 	}
+	return controls
+}
 
+// settingsActionCycleControls lists each shortcut with two or more actions as a
+// read-only row. A heading with a note, which says cycles are edited in the file,
+// comes before the first one.
+func settingsActionCycleControls(settings SettingsSnapshot) []settingsControl {
+	var controls []settingsControl
 	cycles := 0
 	for _, s := range settings.Shortcuts {
 		if len(s.Actions) < 2 {
@@ -295,13 +334,18 @@ func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settin
 		}
 		controls = append(controls, settingsControl{
 			ID: fmt.Sprintf("shortcuts.cycle.%d", cycles), Kind: settingsControlLabel, Enabled: true,
-			Title: strings.Join(titles, " → "), Text: shortcutDisplay(s.Key, s.Modifiers),
+			Title: strings.Join(titles, settingsActionCycleSeparator), Text: shortcutDisplay(s.Key, s.Modifiers),
 		})
 	}
+	return controls
+}
 
-	controls = append(controls,
+// settingsRestoreShortcutControls is the closing section: the restore button,
+// which confirms before every shortcut is replaced by the defaults.
+func settingsRestoreShortcutControls(editable bool) []settingsControl {
+	return []settingsControl{
 		settingsSection("shortcuts.restore", "", ""),
-		settingsControl{
+		{
 			ID: settingsIDRestoreShortcuts, Kind: settingsControlButton, Title: localize("Restore Default Shortcuts"), Enabled: editable,
 			Confirm: &settingsConfirm{
 				Message: localize("Default Shortcuts"),
@@ -310,8 +354,7 @@ func settingsShortcutControls(settings SettingsSnapshot, editable bool) []settin
 				Cancel:  localize("Cancel"),
 			},
 		},
-	)
-	return controls
+	}
 }
 
 // settingsAppShortcut returns the settings field of an internal binding.

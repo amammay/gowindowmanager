@@ -91,7 +91,34 @@ func settingsSnapAreaControls(settings SettingsSnapshot, editable bool) []settin
 // settingsBehaviorControls mirrors upstream's BehaviorSettingsView. The disclosure
 // groups are section headings here.
 func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	controls := settingsRepeatedCommandControls(settings, env)
+	controls = append(controls, settingsGapControls(settings, env)...)
+	controls = append(controls, settingsMaximizeControls(settings, env)...)
+	controls = append(controls, settingsAcrossDisplaysControls(settings, env)...)
+	controls = append(controls, settingsStackedControls(settings, env)...)
+	controls = append(controls, settingsSplitRatioControls(settings, env)...)
+	controls = append(controls, settingsTodoModeControls(settings, env)...)
+	controls = append(controls, settingsStageManagerControls(settings, env)...)
+	return append(controls, settingsExtrasControls(settings, env)...)
+}
+
+// settingsRepeatedCommandControls are the repeated-command controls. The cycle
+// sizes and corner axis appear only when the chosen mode resizes windows.
+func settingsRepeatedCommandControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
 	editable := env.HasConfig
+	resizes := subsequentModeResizes(settings.SubsequentExecutionMode)
+	return []settingsControl{
+		settingsSubsequentModeControl(settings, editable),
+		hiddenUnless(settingsCycleSizesControl(settings, editable), resizes),
+		hiddenUnless(settingsCornerAxisControl(settings, editable), resizes),
+		// Upstream shows this toggle only while it is on.
+		hiddenUnless(settingsBoolToggle(settings, settingsIDCooperativeCornerResize, "Resize adjacent windows when cycling side or corner shortcuts", editable), resizes && settings.CooperativeCornerResize),
+	}
+}
+
+// settingsSubsequentModeControl is the Repeated commands popup. A mode the
+// settings hold but this window does not know stays shown as itself, disabled.
+func settingsSubsequentModeControl(settings SettingsSnapshot, editable bool) settingsControl {
 	modes := make([]settingsOption, 0, len(settingsSubsequentModes))
 	for _, m := range settingsSubsequentModes {
 		modes = append(modes, settingsOption{Value: string(m.mode), Title: localize(m.title)})
@@ -101,8 +128,12 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 		// An unknown mode stays shown as itself rather than as another choice.
 		modes = append(modes, settingsOption{Value: selectedMode, Title: selectedMode, Disabled: true})
 	}
-	resizes := subsequentModeResizes(settings.SubsequentExecutionMode)
+	return settingsControl{ID: settingsIDSubsequentExecutionMode, Kind: settingsControlPopup, Title: localize("Repeated commands"), Enabled: editable, Options: modes, Selected: selectedMode}
+}
 
+// settingsCycleSizesControl is the checkbox list of cycle sizes, with a value for
+// each size that is selected.
+func settingsCycleSizesControl(settings SettingsSnapshot, editable bool) settingsControl {
 	sizes := settingsControl{ID: settingsIDSelectedCycleSizes, Kind: settingsControlChoices, Enabled: editable, Title: localize("Cycle sizes")}
 	for _, size := range settingsCycleSizes {
 		value := strconv.Itoa(size.bit)
@@ -111,48 +142,63 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 			sizes.Values = append(sizes.Values, value)
 		}
 	}
-	axis := settingsControl{
+	return sizes
+}
+
+// settingsCornerAxisControl is the popup for the axis a repeated corner shortcut
+// expands along.
+func settingsCornerAxisControl(settings SettingsSnapshot, editable bool) settingsControl {
+	return settingsControl{
 		ID: settingsIDCornerCycleExpansionAxis, Kind: settingsControlPopup, Title: localize("Cyclic corner shortcuts expand"), Enabled: editable,
-		Options: []settingsOption{{Value: "0", Title: localize("horizontally")}, {Value: "1", Title: localize("vertically")},
-			{Value: "2", Title: localize("based on display orientation")}},
+		Options: []settingsOption{
+			{Value: strconv.Itoa(cornerCycleExpansionHorizontal), Title: localize("horizontally")},
+			{Value: strconv.Itoa(cornerCycleExpansionVertical), Title: localize("vertically")},
+			{Value: strconv.Itoa(cornerCycleExpansionDisplayOrientation), Title: localize("based on display orientation")},
+		},
 		Selected: strconv.Itoa(settings.CornerCycleExpansionAxis),
 	}
-	split := func(id, title string, value float64) settingsControl {
-		return settingsControl{ID: id, Kind: settingsControlNumber, Title: localize(title), Enabled: editable, Min: settingsSplitRatioMin, Max: settingsSplitRatioMax, Number: value, Unit: "%"}
-	}
-	todoWidth := settingsControl{ID: settingsIDTodoSidebarWidth, Kind: settingsControlNumber, Title: localize("Todo app width"), Enabled: editable, Min: 0, Max: settingsTodoWidthMax, Number: settings.TodoSidebarWidth}
-	todoUnit := settingsControl{
-		ID: settingsIDTodoSidebarWidthUnit, Kind: settingsControlPopup, Title: localize("Todo width unit"), Enabled: editable,
-		Options:  []settingsOption{{Value: strconv.Itoa(int(todoWidthPixels)), Title: localize("px")}, {Value: strconv.Itoa(int(todoWidthPercent)), Title: localize("%")}},
-		Selected: strconv.Itoa(int(settings.TodoSidebarWidthUnit)),
-	}
-	todoSideControl := settingsControl{
-		ID: settingsIDTodoSidebarSide, Kind: settingsControlPopup, Title: localize("Todo side"), Enabled: editable,
-		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize("Todo Side Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize("Todo Side Right")}},
-		Selected: strconv.Itoa(int(settings.TodoSidebarSide)),
-	}
+}
 
+// settingsGapControls are the gap slider and, while there is a gap, its top
+// edge toggle.
+func settingsGapControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
 	return []settingsControl{
-		{ID: settingsIDSubsequentExecutionMode, Kind: settingsControlPopup, Title: localize("Repeated commands"), Enabled: editable, Options: modes, Selected: selectedMode},
-		hiddenUnless(sizes, resizes),
-		hiddenUnless(axis, resizes),
-		// Upstream shows this toggle only while it is on.
-		hiddenUnless(settingsBoolToggle(settings, settingsIDCooperativeCornerResize, "Resize adjacent windows when cycling side or corner shortcuts", editable), resizes && settings.CooperativeCornerResize),
 		{ID: settingsIDGapSize, Kind: settingsControlSlider, Title: localize("Gaps between windows"), Enabled: editable, Min: 0, Max: settingsGapSizeMax, Number: settings.GapSize, Unit: localize("px")},
 		hiddenUnless(settingsBoolToggle(settings, settingsIDSkipGapTopEdge, "Remove top gap when snapping to top edge", editable), settings.GapSize > 0),
+	}
+}
 
+// settingsMaximizeControls are the double-click and repeated-maximize settings.
+func settingsMaximizeControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
+	return []settingsControl{
 		settingsSection("behavior.maximize", "Maximize Settings", "arrow.up.left.and.arrow.down.right"),
 		settingsToggle(settingsIDDoubleClickTitleBar, "Double-click window title bar to maximize/restore", settings.DoubleClickTitleBar != "", editable),
 		settingsBoolToggle(settings, settingsIDRepeatedMaximizeRestoresPrevious, "Repeated maximize restores the previous size and position", editable),
 		withNote(settingsBoolToggle(settings, settingsIDGreenButtonOverride, "Green stoplight button maximizes instead of Full Screen", editable), "Hold any modifier key or use the window menu for default macOS behavior"),
+	}
+}
 
+// settingsAcrossDisplaysControls are the settings for moving windows between
+// displays.
+func settingsAcrossDisplaysControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
+	return []settingsControl{
 		settingsSection("behavior.acrossDisplays", "Across Display Settings", "display.2"),
 		// Upstream 2.0.5 (1e13c27, 5729395) shows cursor screen detection here, always.
 		withNote(settingsBoolToggle(settings, settingsIDUseCursorScreenDetection, "Move window to display where cursor is", editable), "Commands use the display containing the cursor instead of the window."),
 		settingsBoolToggle(settings, settingsIDMoveCursorAcrossDisplays, "Move cursor along with window across displays", editable),
 		settingsBoolToggle(settings, settingsIDAutoMaximize, "Preserve maximize state when moving across displays", editable),
 		withNote(settingsBoolToggle(settings, settingsIDCenterAcrossDisplays, "Center windows when moving across displays", editable), "When off, window-to-screen edges are preserved where applicable."),
+	}
+}
 
+// settingsStackedControls are the stacked-window settings, the window list
+// shortcut and the cycle shortcuts for stacked windows.
+func settingsStackedControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
+	return []settingsControl{
 		settingsSection("behavior.stacked", "Stacked Windows", "square.on.square"),
 		withNote(settingsBoolToggle(settings, settingsIDCyclingOverlapOffset, "Offset window position on overlap", editable), "This leaves a little space showing the window below and is best with gaps between windows"),
 		withNote(settingsBoolToggle(settings, settingsIDStackSameSizeOnly, "Only stack windows of the same size", editable), "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"),
@@ -160,22 +206,63 @@ func settingsBehaviorControls(settings SettingsSnapshot, env settingsWindowEnv) 
 		settingsAppShortcutRow(settings, settingsAppShortcutToggleStackBadge, "Toggle window list", editable),
 		settingsShortcutRow(settings, "cycle-stacked-windows", localize("Cycle stacked windows"), editable),
 		withNote(settingsShortcutRow(settings, "cycle-stacked-windows-backward", localize("Cycle stacked windows backward"), editable), "Bring forward the windows snapped to the same area as the focused window, one at a time"),
+	}
+}
 
+// settingsSplitRatioControls are the horizontal and vertical side split ratios.
+func settingsSplitRatioControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	return []settingsControl{
 		settingsSection("behavior.splitRatio", "Side Split Ratio", "rectangle.split.2x1"),
-		split(settingsIDHorizontalSplitRatio, "Horizontal (L/R, %)", settings.HorizontalSplitRatio),
-		split(settingsIDVerticalSplitRatio, "Vertical (T/B, %)", settings.VerticalSplitRatio),
+		settingsSplitRatioControl(settingsIDHorizontalSplitRatio, "Horizontal (L/R, %)", settings.HorizontalSplitRatio, env.HasConfig),
+		settingsSplitRatioControl(settingsIDVerticalSplitRatio, "Vertical (T/B, %)", settings.VerticalSplitRatio, env.HasConfig),
+	}
+}
 
+// settingsSplitRatioControl is one split ratio, a percentage in the range
+// settingsSplitRatioMin to settingsSplitRatioMax.
+func settingsSplitRatioControl(id, title string, value float64, editable bool) settingsControl {
+	return settingsControl{ID: id, Kind: settingsControlNumber, Title: localize(title), Enabled: editable, Min: settingsSplitRatioMin, Max: settingsSplitRatioMax, Number: value, Unit: "%"}
+}
+
+// settingsTodoModeControls are the Todo Mode toggle and, while Todo is on, its
+// width, unit, side and shortcuts.
+func settingsTodoModeControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
+	todoWidth := settingsControl{ID: settingsIDTodoSidebarWidth, Kind: settingsControlNumber, Title: localize("Todo app width"), Enabled: editable, Min: 0, Max: settingsTodoWidthMax, Number: settings.TodoSidebarWidth}
+	todoUnit := settingsControl{
+		ID: settingsIDTodoSidebarWidthUnit, Kind: settingsControlPopup, Title: localize("Todo width unit"), Enabled: editable,
+		Options:  []settingsOption{{Value: strconv.Itoa(int(todoWidthPixels)), Title: localize("px")}, {Value: strconv.Itoa(int(todoWidthPercent)), Title: localize("%")}},
+		Selected: strconv.Itoa(int(settings.TodoSidebarWidthUnit)),
+	}
+	todoSide := settingsControl{
+		ID: settingsIDTodoSidebarSide, Kind: settingsControlPopup, Title: localize("Todo side"), Enabled: editable,
+		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize("Todo Side Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize("Todo Side Right")}},
+		Selected: strconv.Itoa(int(settings.TodoSidebarSide)),
+	}
+	return []settingsControl{
 		settingsSection("behavior.todo", "Todo Mode", "list.bullet.rectangle.portrait"),
 		settingsBoolToggle(settings, settingsIDTodo, "Show Todo Mode in menu", editable),
 		hiddenUnless(todoWidth, settings.Todo),
 		hiddenUnless(todoUnit, settings.Todo),
-		hiddenUnless(todoSideControl, settings.Todo),
+		hiddenUnless(todoSide, settings.Todo),
 		hiddenUnless(settingsAppShortcutRow(settings, settingsAppShortcutToggleTodo, "Toggle Todo", editable), settings.Todo),
 		hiddenUnless(settingsAppShortcutRow(settings, settingsAppShortcutReflowTodo, "Reflow Todo", editable), settings.Todo),
+	}
+}
 
+// settingsStageManagerControls is the recent apps area size.
+func settingsStageManagerControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	return []settingsControl{
 		settingsSection("behavior.stage", "Stage Manager", "squares.leading.rectangle"),
-		withNote(settingsControl{ID: settingsIDStageSize, Kind: settingsControlSlider, Title: localize("Recent apps area"), Enabled: editable, Min: 0, Max: settingsStageSizeMax, Number: settings.StageSize, Unit: localize("px")}, "If the area is too small, recent apps will be hidden"),
+		withNote(settingsControl{ID: settingsIDStageSize, Kind: settingsControlSlider, Title: localize("Recent apps area"), Enabled: env.HasConfig, Min: 0, Max: settingsStageSizeMax, Number: settings.StageSize, Unit: localize("px")}, "If the area is too small, recent apps will be hidden"),
+	}
+}
 
+// settingsExtrasControls are the remaining toggles. The multiple-displays toggle
+// appears only when displays do not have separate Spaces.
+func settingsExtrasControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
+	editable := env.HasConfig
+	return []settingsControl{
 		settingsSection("behavior.extras", "Extras", "ellipsis.viewfinder"),
 		settingsBoolToggle(settings, settingsIDExperimentalWindowAnimations, "Animate windows", editable),
 		settingsBoolToggle(settings, settingsIDHalvesPreserveOtherAxisSize, "Preserve side axis size for half actions, similar to Windows", editable),
