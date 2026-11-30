@@ -42,7 +42,7 @@ func TestResizeOddStepHeightMovesTopByCeilAsUpstream(t *testing.T) {
 		{"larger 25 grows both axes", "larger", Rect{88, 87, 425, 325}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resizePlacementWithCurtain(w, bounds, tc.action, 25, 30, .25, .25, 0, true, false)
+			got := curtainResize(w, bounds, tc.action, 25, 30, .25, .25, 0, true, false)
 			require.Equalf(t, tc.want, got, "%s = %+v; want %+v", tc.action, got, tc.want)
 		})
 	}

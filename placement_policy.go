@@ -33,7 +33,14 @@ func (s *actionSession) placeOnDisplay(frame, visible Rect, d ActionDefinition) 
 			widthStep = resizeWidthStep
 		}
 		minW, minH := s.minimumWindowFractions()
-		return resizePlacementWithCurtain(frame, visible, d.Name, sizeStep, widthStep, minW, minH, s.gapSize, !s.disableResizeCurtain, s.smallerShrinksMaximizedHeight)
+		return resizePlacementWithCurtain(resizeRequest{
+			Window: frame, Bounds: visible, Action: d.Name,
+			SizeStep: sizeStep, WidthStep: widthStep,
+			MinWidthFraction: minW, MinHeightFraction: minH,
+			Gap:                           s.gapSize,
+			Curtain:                       !s.disableResizeCurtain,
+			SmallerShrinksMaximizedHeight: s.smallerShrinksMaximizedHeight,
+		})
 	case kindHalfDouble:
 		minW, minH := s.minimumWindowFractions()
 		return halfDoublePlacementWithMinimums(frame, visible, d.Name, minW, minH)
