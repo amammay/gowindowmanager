@@ -298,14 +298,14 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			tap := c.native.(*animatedFootprintTap)
 			tap.events = []snapDragEvent{{Kind: snapDragKeyDown, KeyCode: 0}}
 			c.Poll()
-			require.False(t, c.footprintHeld || !r.animator.busy(), "a key press did not dismiss the waiting preview while the animation continued")
+			require.False(t, c.footprintHeld || !r.animator.Busy(), "a key press did not dismiss the waiting preview while the animation continued")
 			r.settle(t)
 		}, false},
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
 			noErr(t, c.session.performWindow(other, "center", nil, "", coop.SourceMenuItem))
-			require.False(t, c.footprintHeld || !r.animator.busy(), "new action did not dismiss the preview while the old animation continued")
+			require.False(t, c.footprintHeld || !r.animator.Busy(), "new action did not dismiss the preview while the old animation continued")
 			r.settle(t)
 		}, false},
 		{"replacement snap", func(t *testing.T, r *animRig, c *snapDragController) {
@@ -315,7 +315,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.machine.windowId = &id
 			c.machine.showPreview(area, r.ax.frame)
 			c.machine.commitSnap(area)
-			require.False(t, !c.footprintHeld || !r.animator.busy(), "old cleanup dismissed the replacement preview")
+			require.False(t, !c.footprintHeld || !r.animator.Busy(), "old cleanup dismissed the replacement preview")
 			r.settle(t)
 		}, false},
 		{"new preview", func(t *testing.T, r *animRig, c *snapDragController) {
@@ -343,8 +343,8 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.machine.windowId = &id
 			c.machine.showPreview(area, initial)
 			c.machine.commitSnap(area)
-			if !fp.shown || !c.footprintHeld || !r.animator.busy() {
-				require.FailNowf(t, "test failure", "released preview shown=%t held=%t animating=%t", fp.shown, c.footprintHeld, r.animator.busy())
+			if !fp.shown || !c.footprintHeld || !r.animator.Busy() {
+				require.FailNowf(t, "test failure", "released preview shown=%t held=%t animating=%t", fp.shown, c.footprintHeld, r.animator.Busy())
 			}
 			if len(fp.calls) != 2 || fp.calls[0] != "show" || fp.calls[1] != "hold" {
 				require.FailNowf(t, "test failure", "premature preview hide: %v", fp.calls)

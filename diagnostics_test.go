@@ -174,7 +174,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 				writePlacementOutcome(&out, outcome, err)
 			}
 			if mode == "invalid settlement" {
-				r.animator.core.missionControlActive = func() bool { return true }
+				r.missionControl = func() bool { return true }
 			}
 			mustPerform(t, s, "left-half")
 			if mode != "immediate" && mode != "invalid settlement" && out.Len() != 0 {

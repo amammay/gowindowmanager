@@ -1,5 +1,9 @@
 package main
 
+import (
+	"github.com/amammay/gowindowmanager/internal/winanim"
+)
+
 // The drag-snap preview (the footprint) is drawn either as a flat fill, or with
 // blur, as upstream's FootprintWindow does. This file is the pure part: it turns
 // the footprint settings and the display's accessibility flags into the
@@ -97,7 +101,7 @@ func footprintPresentationFor(s SettingsSnapshot, a footprintAccessibility) foot
 	}
 	if !a.ReduceMotion {
 		// Rectangle's checkbox selects 0.75, which uses the shared preview duration.
-		p.AnimationSeconds = (winAnimPreviewDecelerationDuration / 0.75) * s.FootprintAnimationDurationMultiplier
+		p.AnimationSeconds = (winanim.PreviewDecelerationDuration / 0.75) * s.FootprintAnimationDurationMultiplier
 	}
 	p.Fill = footprintFills(s.FootprintColor, usesBlur, tint)
 	p.Border = footprintBorders(usesBlur)
@@ -108,7 +112,7 @@ func footprintPresentationFor(s SettingsSnapshot, a footprintAccessibility) foot
 // footprintAnimationFrame interpolates the preview in the caller's coordinate space.
 // elapsed is the fraction of the animation duration.
 func footprintAnimationFrame(from, target Rect, elapsed float64) Rect {
-	progress := winAnimPreviewDecelerationValue(elapsed)
+	progress := winanim.PreviewDecelerationValue(elapsed)
 	switch progress {
 	case 0:
 		return from

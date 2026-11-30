@@ -72,7 +72,7 @@ func (c *snapDragController) HoldPreview(area snapArea, window snapDragWindow, i
 	if !ok {
 		return false
 	}
-	if actualID, known := w.windowID(); !known || actualID != id {
+	if actualID, known := w.WindowID(); !known || actualID != id {
 		return false
 	}
 	c.footprintHeld = c.footprint.Hold(id)

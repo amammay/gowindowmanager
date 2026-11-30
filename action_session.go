@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"github.com/amammay/gowindowmanager/internal/coop"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/winanim"
 )
 
 // actionSession owns retained window identities and all history for one listener run.
@@ -62,7 +64,7 @@ type actionSessionRuntime struct {
 	forcedDisplay    int
 	forcedDisplaySet bool
 	// The animator survives reloads; nil keeps placements immediate.
-	animator *windowAnimator
+	animator *winanim.Animator
 	// Effective Todo mode can differ from the settings-file baseline above.
 	todoModeOn bool
 	// Invalidates a pending notice when a newer action starts.

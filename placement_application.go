@@ -3,6 +3,10 @@ package main
 import (
 	"errors"
 	"github.com/amammay/gowindowmanager/internal/coop"
+
+	"github.com/amammay/gowindowmanager/internal/winanim"
+
+	"github.com/amammay/gowindowmanager/internal/geometry"
 )
 
 // placementWrite is the adjusted target's application policy. initial is the
@@ -92,7 +96,7 @@ func (s *actionSession) newPlacementSettlement(p *placementPlan, requested Rect)
 				s.reportPlacement(outcome, nil)
 			}
 		}
-		if !winAnimValid(actual) {
+		if !winanim.Valid(geometry.Rect(actual)) {
 			return
 		}
 		settlement.frame = &actual

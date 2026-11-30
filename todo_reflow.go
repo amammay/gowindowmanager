@@ -69,7 +69,7 @@ func (s *actionSession) reflowTodoNow(focused historyWindow, bringToFront bool, 
 		return err
 	}
 	if s.animator != nil && source != coop.SourceDragToSnap {
-		s.animator.dismissHeldPreview()
+		s.animator.DismissHeldPreview()
 	}
 	provider, ok := focused.(allWindowsProvider)
 	if !ok {

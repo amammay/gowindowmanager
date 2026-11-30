@@ -467,7 +467,7 @@ type SettingsSnapshot struct {
 	SystemWideMouseDownApps []string `json:"systemWideMouseDownApps"`
 	// ExperimentalWindowAnimations is upstream's experimentalWindowAnimations. When
 	// on, placements the listener makes glide to their target through the window
-	// animator (window_animator.go) instead of being written at once. It is off by
+	// animator (internal/winanim/animator.go) instead of being written at once. It is off by
 	// default, and animation stays off while cooperative corner resize, Reduce
 	// Motion, VoiceOver or Switch Control is on, as upstream's WindowAnimator.enabled
 	// does. It is versioned-only.
