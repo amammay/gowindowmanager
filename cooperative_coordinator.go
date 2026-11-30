@@ -180,7 +180,7 @@ func (m *coopMove) windowsOn(screen Rect) []coopLiveWindow {
 	seen := map[uint32]bool{}
 	var out []coopLiveWindow
 	for _, w := range all {
-		if w.ID == 0 || !w.Resizable || w.Frame.isNull() || !screen.intersects(w.Frame) || seen[w.ID] {
+		if w.ID == 0 || !w.Resizable || w.Frame.IsNull() || !screen.Intersects(w.Frame) || seen[w.ID] {
 			continue
 		}
 		seen[w.ID] = true

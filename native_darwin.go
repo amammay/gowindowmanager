@@ -299,7 +299,7 @@ func (w *focusedWindow) windowID() (uint32, bool) {
 	frame, hasFrame := w.freshFrame()
 	if !hasFrame {
 		frame = w.Frame()
-		hasFrame = !frame.isNull()
+		hasFrame = !frame.IsNull()
 	}
 	hash, hasHash := elementHash(w.handle)
 	runtime.KeepAlive(w)

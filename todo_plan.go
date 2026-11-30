@@ -77,7 +77,7 @@ func todoReservedVisible(visible Rect, sidebarWidth float64, side todoSide) Rect
 func todoWindowTarget(visibleIgnoringTodo Rect, sidebarWidth float64, side todoSide, gapSize float64) Rect {
 	rect := visibleIgnoringTodo
 	if side == todoSideRight {
-		rect.X = visibleIgnoringTodo.maxX() - sidebarWidth
+		rect.X = visibleIgnoringTodo.EndX() - sidebarWidth
 	}
 	rect.Width = sidebarWidth
 	if gapSize > 0 {
@@ -96,7 +96,7 @@ func todoWindowTarget(visibleIgnoringTodo Rect, sidebarWidth float64, side todoS
 func todoShiftOffSidebar(frame, reservedVisible Rect, side todoSide, gapSize float64) (Rect, bool) {
 	half := gapSize / 2
 	minX := reservedVisible.X + half
-	maxX := reservedVisible.maxX() - half
+	maxX := reservedVisible.EndX() - half
 	rect := frame
 
 	if side == todoSideLeft && rect.X < minX {
@@ -110,12 +110,12 @@ func todoShiftOffSidebar(frame, reservedVisible Rect, side todoSide, gapSize flo
 		}
 		return rect, true
 	}
-	if side == todoSideRight && rect.maxX() > maxX {
+	if side == todoSideRight && rect.EndX() > maxX {
 		// Shift it to the left.
 		rect.X = math.Min(rect.X, math.Max(minX, maxX-rect.Width))
 		// If it is still too wide, scale it down.
-		if rect.maxX() > maxX {
-			rect.Width -= rect.maxX() - maxX
+		if rect.EndX() > maxX {
+			rect.Width -= rect.EndX() - maxX
 		}
 		return rect, true
 	}
@@ -141,7 +141,7 @@ func todoKeepOnScreen(achieved, zone, visible Rect, isRight bool, gapSize float6
 	corrected := achieved
 	if achieved.Width > zone.Width+tol {
 		if isRight {
-			corrected.X = zone.maxX() - achieved.Width
+			corrected.X = zone.EndX() - achieved.Width
 		} else {
 			corrected.X = zone.X
 		}

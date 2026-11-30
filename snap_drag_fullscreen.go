@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/geometry"
+
 // fullScreenSnapGate is upstream's FullScreenSnapGate. It keeps drag-to-snap
 // away from a window in fullscreen, on the display that the window covers.
 type fullScreenSnapGate struct {
@@ -32,25 +34,25 @@ func (g fullScreenSnapGate) ignoresGesture(loc *snapPoint) bool {
 	if g.displayFrame == nil || loc == nil {
 		return true
 	}
-	return rectContainsPoint(*g.displayFrame, *loc)
+	return g.displayFrame.ContainsPoint(geometry.Point(*loc))
 }
 
 // fullScreenDisplayContaining is FullScreenSnapGate.display(containing:). It
 // returns the display with the largest overlap with the window, and the first
 // one on a tie.
 func fullScreenDisplayContaining(windowFrame *Rect, displayFrames []Rect) (Rect, bool) {
-	if windowFrame == nil || !rectFinite(*windowFrame) || rectIsEmpty(*windowFrame) {
+	if windowFrame == nil || !windowFrame.IsFinite() || windowFrame.IsEmpty() {
 		return Rect{}, false
 	}
 	var best Rect
 	bestArea := 0.0
 	found := false
 	for _, d := range displayFrames {
-		overlap, ok := intersectRects(d, *windowFrame)
+		overlap, ok := d.Overlap(*windowFrame)
 		if !ok {
 			continue
 		}
-		if area := overlap.area(); !found || area > bestArea {
+		if area := overlap.Area(); !found || area > bestArea {
 			best, bestArea, found = d, area, true
 		}
 	}

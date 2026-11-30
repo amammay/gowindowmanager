@@ -32,9 +32,9 @@ type gapAxes struct {
 func sharedGapEdges(target, bounds Rect) gapEdges {
 	return gapEdges{
 		Top:    math.Abs(target.Y-bounds.Y) > gapSharedEdgeTolerance,
-		Bottom: math.Abs(bounds.maxY()-target.maxY()) > gapSharedEdgeTolerance,
+		Bottom: math.Abs(bounds.EndY()-target.EndY()) > gapSharedEdgeTolerance,
 		Left:   math.Abs(target.X-bounds.X) > gapSharedEdgeTolerance,
-		Right:  math.Abs(bounds.maxX()-target.maxX()) > gapSharedEdgeTolerance,
+		Right:  math.Abs(bounds.EndX()-target.EndX()) > gapSharedEdgeTolerance,
 	}
 }
 

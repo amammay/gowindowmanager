@@ -151,7 +151,7 @@ func newResizeCalc(q resizeRequest) resizeCalc {
 		tol:             tol,
 		curtain:         q.Curtain,
 		shrinkMaxHeight: q.SmallerShrinksMaximizedHeight,
-		maximized:       atEdge(w.X-b.X, tol) && atEdge(w.maxX()-b.maxX(), tol) && atEdge(w.Y-b.Y, tol) && atEdge(w.maxY()-b.maxY(), tol),
+		maximized:       atEdge(w.X-b.X, tol) && atEdge(w.EndX()-b.EndX(), tol) && atEdge(w.Y-b.Y, tol) && atEdge(w.EndY()-b.EndY(), tol),
 	}
 }
 
@@ -169,9 +169,9 @@ func (c resizeCalc) widthAxis(offset float64) (x, width float64) {
 	}
 	x, width = w.X-math.Floor(offset/2), w.Width+offset
 	if c.curtain {
-		left, right := atEdge(w.X-b.X, c.tol), atEdge(w.maxX()-b.maxX(), c.tol)
+		left, right := atEdge(w.X-b.X, c.tol), atEdge(w.EndX()-b.EndX(), c.tol)
 		if right {
-			x = b.maxX() - width - g
+			x = b.EndX() - width - g
 			if left {
 				width = max(minimumResizeExtent, b.Width-2*g)
 			}
@@ -200,7 +200,7 @@ func (c resizeCalc) heightAxis(offset float64) (y, height float64) {
 		return w.Y, w.Height
 	}
 	y, height = w.Y-math.Ceil(offset/2), w.Height+offset
-	top, bottom := atEdge(w.Y-b.Y, c.tol), atEdge(w.maxY()-b.maxY(), c.tol)
+	top, bottom := atEdge(w.Y-b.Y, c.tol), atEdge(w.EndY()-b.EndY(), c.tol)
 	pin := c.curtain && c.action != "smaller-height" && !(c.shrinkMaxHeight && c.action == "smaller")
 	if pin && top {
 		y = b.Y + g
@@ -209,7 +209,7 @@ func (c resizeCalc) heightAxis(offset float64) (y, height float64) {
 		}
 	}
 	if pin && bottom {
-		y = b.maxY() - height - g
+		y = b.EndY() - height - g
 	}
 	if height >= b.Height {
 		height = b.Height
@@ -282,7 +282,7 @@ func constrainResize(r, bounds Rect) Rect {
 	if r.Height > bounds.Height {
 		r.Height = bounds.Height
 	}
-	r.X = clamp(r.X, bounds.X, bounds.maxX()-r.Width)
-	r.Y = clamp(r.Y, bounds.Y, bounds.maxY()-r.Height)
+	r.X = clamp(r.X, bounds.X, bounds.EndX()-r.Width)
+	r.Y = clamp(r.Y, bounds.Y, bounds.EndY()-r.Height)
 	return r
 }

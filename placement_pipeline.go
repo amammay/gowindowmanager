@@ -216,7 +216,7 @@ func (s *actionSession) planTarget(p *placementPlan) error {
 		if p.history.index < 0 {
 			return fmt.Errorf("restore unavailable: this window has no successful placement in the current listener session")
 		}
-		if rectIsEmpty(p.history.state.restoreFrame) {
+		if p.history.state.restoreFrame.IsEmpty() {
 			return fmt.Errorf("restore unavailable: this window has no saved frame")
 		}
 		p.target.frame = p.history.state.restoreFrame

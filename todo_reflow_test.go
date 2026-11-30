@@ -597,7 +597,7 @@ func TestTodoReflowConstrainedRightSidebarAlignsToZoneEdge(t *testing.T) {
 	}
 	{
 		got := todo.state.frame
-		assert.Falsef(t, got.maxX() > 1000 || got.X < 0, "todo window ends at %+v, not on screen", got)
+		assert.Falsef(t, got.EndX() > 1000 || got.X < 0, "todo window ends at %+v, not on screen", got)
 	}
 }
 

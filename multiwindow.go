@@ -459,7 +459,7 @@ func gridConstraintsOf(window historyWindow, bounds gridBounds) gridWindowConstr
 func eligibleWindowsOnDisplay(windows []historyWindow, displays []Display, primary, selected int) []historyWindow {
 	eligible := make([]historyWindow, 0, len(windows))
 	for _, window := range windows {
-		if overlapArea(window.Frame(), displays[selected].Frame) > 0 && BestDisplay(window.Frame(), displays, primary) == selected {
+		if window.Frame().OverlapArea(displays[selected].Frame) > 0 && BestDisplay(window.Frame(), displays, primary) == selected {
 			eligible = append(eligible, window)
 		}
 	}
@@ -472,7 +472,7 @@ func windowsOnAnyDisplay(windows []historyWindow, displays []Display) []historyW
 	eligible := make([]historyWindow, 0, len(windows))
 	for _, window := range windows {
 		for _, d := range displays {
-			if overlapArea(window.Frame(), d.Frame) > 0 {
+			if window.Frame().OverlapArea(d.Frame) > 0 {
 				eligible = append(eligible, window)
 				break
 			}

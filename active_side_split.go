@@ -103,7 +103,7 @@ func (a *activeSideSplitRatios) recordSideAction(action string, target, screen R
 // minus half a gap. Corners record both of their sides.
 func (a *activeSideSplitRatios) recordAchievedCooperativeAction(action string, achieved, screen Rect, gap float64, cfg splitPercents) {
 	a.resetChangedConfiguredDefaults(cfg)
-	if achieved.isNull() || screen.isNull() || screen.Width <= 0 || screen.Height <= 0 {
+	if achieved.IsNull() || screen.IsNull() || screen.Width <= 0 || screen.Height <= 0 {
 		return
 	}
 	halfGap := math.Max(0, gap) / 2
@@ -111,21 +111,21 @@ func (a *activeSideSplitRatios) recordAchievedCooperativeAction(action string, a
 	leadingY := func(boundary float64) { a.setVertical((boundary-screen.Y)/screen.Height, screen) }
 	switch action {
 	case "left-half":
-		leadingX(achieved.maxX() + halfGap)
+		leadingX(achieved.EndX() + halfGap)
 	case "right-half":
 		leadingX(achieved.X - halfGap)
 	case "top-half":
-		leadingY(achieved.maxY() + halfGap)
+		leadingY(achieved.EndY() + halfGap)
 	case "bottom-half":
 		leadingY(achieved.Y - halfGap)
 	case "top-left":
-		leadingX(achieved.maxX() + halfGap)
-		leadingY(achieved.maxY() + halfGap)
+		leadingX(achieved.EndX() + halfGap)
+		leadingY(achieved.EndY() + halfGap)
 	case "top-right":
 		leadingX(achieved.X - halfGap)
-		leadingY(achieved.maxY() + halfGap)
+		leadingY(achieved.EndY() + halfGap)
 	case "bottom-left":
-		leadingX(achieved.maxX() + halfGap)
+		leadingX(achieved.EndX() + halfGap)
 		leadingY(achieved.Y - halfGap)
 	case "bottom-right":
 		leadingX(achieved.X - halfGap)

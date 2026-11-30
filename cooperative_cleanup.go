@@ -46,7 +46,7 @@ func (m *coopMove) cleanupSetupFor(previous string, resultingTL Rect) (cleanupSe
 		newFocused: m.rt.flip(resultingTL),
 		screen:     req.screen,
 	}
-	if setup.oldFocused.isNull() || setup.newFocused.isNull() || setup.screen.isNull() || !setup.screen.intersects(setup.oldFocused) {
+	if setup.oldFocused.IsNull() || setup.newFocused.IsNull() || setup.screen.IsNull() || !setup.screen.Intersects(setup.oldFocused) {
 		return cleanupSetup{}, false
 	}
 	return setup, true

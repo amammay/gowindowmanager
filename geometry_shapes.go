@@ -154,7 +154,7 @@ func cornerThirdRect(f Rect, xside, yside int) Rect {
 		x = f.X + right
 	}
 	if yside > 0 {
-		y = f.maxY() - h
+		y = f.EndY() - h
 	}
 	return Rect{x, y, w, h}
 }
@@ -168,11 +168,11 @@ func gridCell(f Rect, d ActionDefinition) Rect {
 	cellW, cellH := math.Floor(f.Width/float64(cols)), math.Floor(f.Height/float64(rows))
 	x := f.X + cellW*float64(p.col)
 	if p.xRight {
-		x = f.maxX() - cellW
+		x = f.EndX() - cellW
 	}
 	y := f.Y + cellH*float64(p.row)
 	if p.yBottom {
-		y = f.maxY() - cellH*float64(rows-p.row)
+		y = f.EndY() - cellH*float64(rows-p.row)
 	}
 	return Rect{x, y, cellW, cellH}
 }
@@ -201,7 +201,7 @@ func moveWindowWithCentering(w, f Rect, direction string, centered bool) Rect {
 		if direction == "left" {
 			x = f.X
 		} else {
-			x = f.maxX() - wid
+			x = f.EndX() - wid
 		}
 		if centered {
 			y = f.Y + centerOffsetY(f.Height, hei)
@@ -212,7 +212,7 @@ func moveWindowWithCentering(w, f Rect, direction string, centered bool) Rect {
 		if direction == "up" {
 			y = f.Y
 		} else {
-			y = f.maxY() - hei
+			y = f.EndY() - hei
 		}
 		if centered {
 			x = f.X + math.Round((f.Width-wid)/2)

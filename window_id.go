@@ -17,7 +17,7 @@ func resolveWindowID(realID uint32, hasReal bool, pid int, frame Rect, hasFrame 
 			}
 		}
 	}
-	if hasFrame && !frame.isNull() && hasHash {
+	if hasFrame && !frame.IsNull() && hasHash {
 		return derivedWindowID(elementHash), true
 	}
 	return 0, false

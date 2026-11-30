@@ -88,11 +88,11 @@ func correctedDisplayVisible(screen, visible Rect, screenFrames []Rect, dockFram
 	switch edge {
 	case dockEdgeLeft:
 		corrected.X = screen.X + correctedInset
-		corrected.Width = screen.maxX() - corrected.X
+		corrected.Width = screen.EndX() - corrected.X
 	case dockEdgeRight:
-		corrected.Width = screen.maxX() - correctedInset - corrected.X
+		corrected.Width = screen.EndX() - correctedInset - corrected.X
 	case dockEdgeBottom:
-		corrected.Height = screen.maxY() - correctedInset - corrected.Y
+		corrected.Height = screen.EndY() - correctedInset - corrected.Y
 	}
 	if corrected.Width <= 0 || corrected.Height <= 0 {
 		return visible
@@ -131,14 +131,14 @@ func dockEdgeFor(intersection, screen Rect) dockEdge {
 	if intersection.Width <= 0 || intersection.Height <= 0 {
 		return dockEdgeNone
 	}
-	if intersection.Width >= intersection.Height && screen.maxY()-intersection.maxY() <= dockEdgeTolerance {
+	if intersection.Width >= intersection.Height && screen.EndY()-intersection.EndY() <= dockEdgeTolerance {
 		return dockEdgeBottom
 	}
 	if intersection.Height > intersection.Width {
 		if intersection.X-screen.X <= dockEdgeTolerance {
 			return dockEdgeLeft
 		}
-		if screen.maxX()-intersection.maxX() <= dockEdgeTolerance {
+		if screen.EndX()-intersection.EndX() <= dockEdgeTolerance {
 			return dockEdgeRight
 		}
 	}
@@ -149,11 +149,11 @@ func dockEdgeFor(intersection, screen Rect) dockEdge {
 func dockInsetFor(edge dockEdge, dock, screen Rect) float64 {
 	switch edge {
 	case dockEdgeLeft:
-		return math.Max(0, dock.maxX()-screen.X)
+		return math.Max(0, dock.EndX()-screen.X)
 	case dockEdgeRight:
-		return math.Max(0, screen.maxX()-dock.X)
+		return math.Max(0, screen.EndX()-dock.X)
 	case dockEdgeBottom:
-		return math.Max(0, screen.maxY()-dock.Y)
+		return math.Max(0, screen.EndY()-dock.Y)
 	}
 	return 0
 }
@@ -164,9 +164,9 @@ func reportedInsetFor(edge dockEdge, visible, screen Rect) float64 {
 	case dockEdgeLeft:
 		return math.Max(0, visible.X-screen.X)
 	case dockEdgeRight:
-		return math.Max(0, screen.maxX()-visible.maxX())
+		return math.Max(0, screen.EndX()-visible.EndX())
 	case dockEdgeBottom:
-		return math.Max(0, screen.maxY()-visible.maxY())
+		return math.Max(0, screen.EndY()-visible.EndY())
 	}
 	return 0
 }
@@ -187,7 +187,7 @@ func reclaimDockEdges(visible, screen Rect, preservingSmall bool) Rect {
 	right := keep(reportedInsetFor(dockEdgeRight, visible, screen))
 	bottom := keep(reportedInsetFor(dockEdgeBottom, visible, screen))
 	top := math.Max(visible.Y, screen.Y)
-	bottomLimit := screen.maxY() - bottom
+	bottomLimit := screen.EndY() - bottom
 	width := screen.Width - left - right
 	if bottomLimit <= top || width <= 0 {
 		return visible
@@ -199,8 +199,8 @@ func reclaimDockEdges(visible, screen Rect, preservingSmall bool) Rect {
 func rectIntersection(a, b Rect) Rect {
 	x := math.Max(a.X, b.X)
 	y := math.Max(a.Y, b.Y)
-	maxX := math.Min(a.maxX(), b.maxX())
-	maxY := math.Min(a.maxY(), b.maxY())
+	maxX := math.Min(a.EndX(), b.EndX())
+	maxY := math.Min(a.EndY(), b.EndY())
 	if maxX <= x || maxY <= y {
 		return Rect{}
 	}

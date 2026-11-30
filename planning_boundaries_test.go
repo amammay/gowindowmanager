@@ -133,8 +133,8 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 		require.Greaterf(t, f.Height, 0.0, "frame %d = %+v", i, f)
 		require.GreaterOrEqualf(t, f.X, -1e-9, "frame %d = %+v", i, f)
 		require.GreaterOrEqualf(t, f.Y, -1e-9, "frame %d = %+v", i, f)
-		require.LessOrEqualf(t, f.maxX(), 100+1e-9, "frame %d = %+v", i, f)
-		require.LessOrEqualf(t, f.maxY(), 100+1e-9, "frame %d = %+v", i, f)
+		require.LessOrEqualf(t, f.EndX(), 100+1e-9, "frame %d = %+v", i, f)
+		require.LessOrEqualf(t, f.EndY(), 100+1e-9, "frame %d = %+v", i, f)
 	}
 }
 

@@ -9,9 +9,42 @@ import "github.com/amammay/gowindowmanager/internal/geometry"
 // size-change actions in geometry_resize.go and the fixed-shape calculations in
 // geometry_shapes.go.
 
-// Rect keeps the application's local type and positional literals stable while
-// the pure geometry package owns its representation and primitive operations.
+// Rect is the shared rectangle from internal/geometry as a local defined type,
+// so the positional literals used throughout the package stay local and vet's
+// composite-literal check does not apply to them. The methods below delegate to
+// internal/geometry and add no logic; they are the permanent boundary between
+// this package and the pure geometry package. Conversions to geometry.Rect are
+// needed only where a value crosses into another internal package.
 type Rect geometry.Rect
+
+func (r Rect) EndX() float64               { return geometry.Rect(r).EndX() }
+func (r Rect) EndY() float64               { return geometry.Rect(r).EndY() }
+func (r Rect) Area() float64               { return geometry.Rect(r).Area() }
+func (r Rect) OverlapArea(o Rect) float64  { return geometry.Rect(r).OverlapArea(geometry.Rect(o)) }
+func (r Rect) IsNull() bool                { return geometry.Rect(r).IsNull() }
+func (r Rect) MinX() float64               { return geometry.Rect(r).MinX() }
+func (r Rect) MaxX() float64               { return geometry.Rect(r).MaxX() }
+func (r Rect) MinY() float64               { return geometry.Rect(r).MinY() }
+func (r Rect) MaxY() float64               { return geometry.Rect(r).MaxY() }
+func (r Rect) Standardized() Rect          { return Rect(geometry.Rect(r).Standardized()) }
+func (r Rect) Intersection(o Rect) Rect    { return Rect(geometry.Rect(r).Intersection(geometry.Rect(o))) }
+func (r Rect) Intersects(o Rect) bool      { return geometry.Rect(r).Intersects(geometry.Rect(o)) }
+func (r Rect) InsetBy(dx, dy float64) Rect { return Rect(geometry.Rect(r).InsetBy(dx, dy)) }
+func (r Rect) Contains(o Rect) bool        { return geometry.Rect(r).Contains(geometry.Rect(o)) }
+func (r Rect) IsFinite() bool              { return geometry.Rect(r).IsFinite() }
+func (r Rect) IsEmpty() bool               { return geometry.Rect(r).IsEmpty() }
+func (r Rect) IsValid() bool               { return geometry.Rect(r).IsValid() }
+func (r Rect) ContainsPoint(p geometry.Point) bool {
+	return geometry.Rect(r).ContainsPoint(p)
+}
+func (r Rect) SharedEdgeCount(o Rect) int { return geometry.Rect(r).SharedEdgeCount(geometry.Rect(o)) }
+func (r Rect) SameOrigin(o Rect) bool     { return geometry.Rect(r).SameOrigin(geometry.Rect(o)) }
+func (r Rect) SameSize(o Rect) bool       { return geometry.Rect(r).SameSize(geometry.Rect(o)) }
+func (r Rect) FlipY(top float64) Rect     { return Rect(geometry.Rect(r).FlipY(top)) }
+func (r Rect) Overlap(o Rect) (Rect, bool) {
+	f, ok := geometry.Rect(r).Overlap(geometry.Rect(o))
+	return Rect(f), ok
+}
 
 // Display is one screen. TopInset is the top safe-area inset in points, which
 // is non-zero only for a display with a notch (and always zero where macOS
@@ -19,16 +52,6 @@ type Rect geometry.Rect
 type Display struct {
 	Frame, Visible Rect
 	TopInset       float64
-}
-
-// These adapters preserve existing call sites and the distinction between raw
-// endpoints and standardized edges; no geometry is implemented in this layer.
-func (r Rect) maxX() float64 { return geometry.Rect(r).EndX() }
-func (r Rect) maxY() float64 { return geometry.Rect(r).EndY() }
-func (r Rect) area() float64 { return geometry.Rect(r).Area() }
-
-func overlapArea(a, b Rect) float64 {
-	return geometry.Rect(a).OverlapArea(geometry.Rect(b))
 }
 
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }

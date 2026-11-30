@@ -27,7 +27,7 @@ func (h snapDragHistoryEnv) ForgetLastAction(id uint32) {
 
 func (h snapDragHistoryEnv) RestoreRect(id uint32) (Rect, bool) {
 	state := h.c.stateFor(id)
-	if state == nil || rectIsEmpty(state.restoreFrame) {
+	if state == nil || state.restoreFrame.IsEmpty() {
 		return Rect{}, false
 	}
 	return state.restoreFrame, true

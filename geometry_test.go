@@ -73,7 +73,7 @@ func TestActionCatalogAndOrientationGeometry(t *testing.T) {
 	}
 	for _, action := range []string{"top-left-third", "top-right-third"} {
 		r := grid(portrait, action)
-		require.Falsef(t, r.X < portrait.X || r.Y < portrait.Y || r.maxX() > portrait.maxX() || r.maxY() > portrait.maxY(), "%s escaped its visible frame: %#v", action, r)
+		require.Falsef(t, r.X < portrait.X || r.Y < portrait.Y || r.EndX() > portrait.EndX() || r.EndY() > portrait.EndY(), "%s escaped its visible frame: %#v", action, r)
 	}
 	{
 		got := grid(portrait, "top-center-sixth")
