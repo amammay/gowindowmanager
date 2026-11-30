@@ -1,5 +1,10 @@
 package main
 
+import (
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
+)
+
 // The dragged window's identity and geometry reads, the snap modifier and zone
 // checks, and the effects sent to the sink.
 
@@ -38,8 +43,8 @@ func (m *snapDragMachine) hidePreview() {
 
 // canSnap checks the snap modifiers, and that the window is not in a Stage Manager
 // strip group, as upstream's SnappingManager.canSnap does.
-func (m *snapDragMachine) canSnap(ev snapDragEvent) bool {
-	if m.cfg.SnapModifiers > 0 && ev.Modifiers&snapDragDeviceIndependentMask != m.cfg.SnapModifiers {
+func (m *snapDragMachine) canSnap(ev snapdrag.Event) bool {
+	if m.cfg.SnapModifiers > 0 && ev.Modifiers&snapdrag.DeviceIndependentMask != m.cfg.SnapModifiers {
 		return false
 	}
 	if m.windowId != nil && m.stageStrip != nil && m.stageStrip(*m.windowId) {
@@ -49,15 +54,15 @@ func (m *snapDragMachine) canSnap(ev snapDragEvent) bool {
 }
 
 // cursorFor is the release or drag location, or the cursor when the event has none.
-func (m *snapDragMachine) cursorFor(ev snapDragEvent) snapPoint {
+func (m *snapDragMachine) cursorFor(ev snapdrag.Event) snapPoint {
 	if ev.HasLocation {
-		return ev.Location
+		return snapPoint(ev.Location)
 	}
 	return m.native.CursorLocation()
 }
 
-func (m *snapDragMachine) snapAreaForNativeRelease(ev snapDragEvent, prior *snapArea) *snapArea {
-	if m.nativeGesture.cancelled || !m.canSnap(ev) {
+func (m *snapDragMachine) snapAreaForNativeRelease(ev snapdrag.Event, prior *snapArea) *snapArea {
+	if m.nativeGesture.Cancelled || !m.canSnap(ev) {
 		return nil
 	}
 	return m.resolve(m.cursorFor(ev), prior)
@@ -96,13 +101,14 @@ func (m *snapDragMachine) serverFrameOf(id *uint32) *Rect {
 	return &r
 }
 
-func (m *snapDragMachine) dragGeometry() (windowDragGeometry, bool) {
-	return newWindowDragGeometry(m.initialWindowRect, m.initialWindowServerRect, m.serverFrameOf(m.windowId),
-		func() (Rect, bool) {
+func (m *snapDragMachine) dragGeometry() (snapdrag.WindowDragGeometry, bool) {
+	return snapdrag.NewWindowDragGeometry((*geometry.Rect)(m.initialWindowRect), (*geometry.Rect)(m.initialWindowServerRect), (*geometry.Rect)(m.serverFrameOf(m.windowId)),
+		func() (geometry.Rect, bool) {
 			if m.windowElement == nil {
-				return Rect{}, false
+				return geometry.Rect{}, false
 			}
-			return m.windowElement.Frame()
+			r, ok := m.windowElement.Frame()
+			return geometry.Rect(r), ok
 		})
 }
 

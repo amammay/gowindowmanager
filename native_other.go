@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"time"
 
 	"github.com/amammay/gowindowmanager/internal/textutil"
@@ -266,7 +267,7 @@ func snapEventClock() float64 { return winanim.DefaultClock() }
 func (unavailableSnapTap) Start(snapMissionControl) error       { return errSnapTapNative }
 func (unavailableSnapTap) Stop()                                {}
 func (unavailableSnapTap) SetMissionControl(snapMissionControl) {}
-func (unavailableSnapTap) Take() []snapDragEvent                { return nil }
+func (unavailableSnapTap) Take() []snapdrag.Event               { return nil }
 func (unavailableSnapTap) Hit(snapPoint, uint32, cursorLookupOptions) (historyWindow, bool) {
 	return nil, false
 }

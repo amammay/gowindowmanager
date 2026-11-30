@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/geometry"
+
 // Pure drag-snap area resolver (snap_areas*.go), ported from Rectangle at commit adbc8a0:
 //   Rectangle/Snapping/SnapEdgeDetection.swift       (direction at point)
 //   Rectangle/Snapping/SnapAreaModel.swift           (default maps, Directional,
@@ -26,8 +28,9 @@ package main
 // snapFrame is an NSRect in Cocoa coordinates: X and Y are the bottom-left corner.
 type snapFrame struct{ X, Y, W, H float64 }
 
-// snapPoint is an NSPoint in Cocoa coordinates.
-type snapPoint struct{ X, Y float64 }
+// snapPoint is a geometry.Point as a local defined type, so its positional literals
+// stay local and vet's composite-literal check does not apply to them, as with Rect.
+type snapPoint geometry.Point
 
 func (f snapFrame) minX() float64 { return f.X }
 

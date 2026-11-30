@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -9,7 +10,7 @@ import (
 // fakeSnapTap stands in for snapTapNative. Windows are fakeWindow values, so the
 // closes of every handle of one window are counted on its shared state.
 type fakeSnapTap struct {
-	events        []snapDragEvent
+	events        []snapdrag.Event
 	hit           historyWindow
 	hits          int
 	starts, stops int
@@ -54,7 +55,7 @@ func (f *fakeSnapTap) SetMissionControl(mc snapMissionControl) {
 	f.lastStart = mc
 }
 
-func (f *fakeSnapTap) Take() []snapDragEvent {
+func (f *fakeSnapTap) Take() []snapdrag.Event {
 	out := f.events
 	f.events = nil
 	return out

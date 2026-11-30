@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snapdrag"
+
 // This file holds the settings and the Go mirror of the Mission Control drag filter
 // (upstream issue #9). Upstream SnappingManager.filter(event:) runs on an active
 // event tap, and only when missionControlDragging is off. The filter itself runs in
@@ -53,16 +55,16 @@ func (f *mcDragFilter) reset(allowedOffscreen float64, disallowedMs int) {
 	*f = mcDragFilter{allowedOffscreen: allowedOffscreen, disallowedMs: uint64(max(disallowedMs, 0))}
 }
 
-// Step runs filter(event:) for one event. kind is snapDragUp or snapDragDragged;
+// Step runs filter(event:) for one event. kind is snapdrag.KindUp or snapdrag.KindDragged;
 // other kinds pass unchanged. y and deltaY are the event's location y and mouse
 // delta, minY is the flipped minimum y of the main screen, and nowMs is the uptime.
 // It returns the y the event keeps, and whether the event was moved to minY + 1.
-func (f *mcDragFilter) Step(kind snapDragEventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
+func (f *mcDragFilter) Step(kind snapdrag.EventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
 	switch kind {
-	case snapDragUp:
+	case snapdrag.KindUp:
 		f.hasPrevY = false
 		return y, false
-	case snapDragDragged:
+	case snapdrag.KindDragged:
 	default:
 		return y, false
 	}

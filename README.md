@@ -75,6 +75,12 @@ window) lives in [`internal/winanim`](internal/winanim). Run `go test ./internal
 test it with a fake window and a manual clock. The session routing (`animation_session.go`),
 the listener wiring and the Accessibility raw in `native_darwin.go` stay in the main package.
 
+The pure drag-to-snap logic lives in [`internal/snapdrag`](internal/snapdrag). Run
+`go test ./internal/snapdrag` to test its event and config types, gesture state, window drag
+geometry, restore and size-restore math, fullscreen gate, zone-space conversion and policy
+checks without native code. The drag state machine, its collaborator interfaces, the
+controller and the native tap stay in the main package (`snap_drag*.go`).
+
 Listener actions enter through `action_session.go`. Session configuration and reloads
 live in `session_settings.go`, and per-window restore/repeat state lives in `history.go`.
 `placement_policy.go` applies session settings to geometry; `placement_pipeline.go`

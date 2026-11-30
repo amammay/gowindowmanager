@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snapdrag"
+
 // This file and its siblings port the drag-to-snap state machine of upstream
 // SnappingManager: handle(event:) and the helpers it calls, and the pure geometry
 // they use. The machine has no native code. Every native read goes through
@@ -8,12 +10,15 @@ package main
 // recorded events.
 //
 //   snap_drag.go             the machine's state and its event handlers
-//   snap_drag_types.go       events, settings and the collaborator interfaces
+//   snap_drag_types.go       the collaborator interfaces and the settings snapshot
 //   snap_drag_target.go      the dragged window's identity and the snap effects
-//   snap_drag_geometry.go    move and resize classification, restore placement
 //   snap_drag_restore.go     unsnap restore and the native size restores
-//   snap_drag_fullscreen.go  the fullscreen gate
-//   snap_rect.go             the CGRect operations these use
+//
+// The pure parts (events and config, the gesture state, window drag geometry, the
+// restore and size-restore math, the fullscreen gate, the zone-space conversion and
+// the policy checks) are in internal/snapdrag, which uses geometry.Rect. This
+// package converts at the boundary: its Rect is a local defined type over
+// geometry.Rect, and its snapPoint is one too.
 //
 // Coordinates are flipped (top-left origin, y down), as Rect and AX frames are.
 // The zone lookup is injected as resolve. The controller's resolve converts the
@@ -31,38 +36,10 @@ package main
 //     cancels the motion and an activation that cancels it all end the held
 //     preview.
 
-// nativeSnapGesture is upstream's NativeSnapGesture. generation is a counter
-// where upstream uses a UUID.
-type nativeSnapGesture struct {
-	generation   uint64
-	held         bool
-	cancelled    bool
-	observedDrag bool
-}
-
-func (g *nativeSnapGesture) begin() {
-	g.generation++
-	g.held, g.cancelled, g.observedDrag = true, false, false
-}
-
-func (g *nativeSnapGesture) drag() {
-	if g.held {
-		g.observedDrag = true
-	}
-}
-
-func (g *nativeSnapGesture) cancel() {
-	if g.held {
-		g.cancelled = true
-	}
-}
-
-func (g *nativeSnapGesture) end() { g.held = false }
-
 // snapDragMachine is upstream's SnappingManager drag state. Field names follow
 // upstream.
 type snapDragMachine struct {
-	cfg     snapDragConfig
+	cfg     snapdrag.Config
 	native  snapDragNative
 	history snapDragHistory
 	sink    snapDragSink
@@ -71,9 +48,9 @@ type snapDragMachine struct {
 	// cannot be snapped. Nil reports none.
 	stageStrip func(id uint32) bool
 
-	fullScreenGate  fullScreenSnapGate
+	fullScreenGate  snapdrag.FullScreenGate
 	ignoringGesture bool
-	nativeGesture   nativeSnapGesture
+	nativeGesture   snapdrag.Gesture
 	windowMoving    bool
 	previewShown    bool // stands in for box.realIsVisible
 
@@ -96,7 +73,7 @@ type snapDragMachine struct {
 	finishMotion func()
 }
 
-func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine {
+func newSnapDragMachine(cfg snapdrag.Config, deps snapDragDeps) *snapDragMachine {
 	return &snapDragMachine{
 		cfg:        cfg,
 		native:     deps.Native,
@@ -114,7 +91,7 @@ func newSnapDragMachine(cfg snapDragConfig, deps snapDragDeps) *snapDragMachine 
 // mouse-down, dragged events are ignored, and the release that follows is
 // swallowed, so a gesture that began before the reset cannot resume.
 func (m *snapDragMachine) Reset() {
-	m.nativeGesture.end()
+	m.nativeGesture.End()
 	m.resetNativeDragState()
 	// Listening stopped drops the released restore, as stopEventMonitor does.
 	m.releasedRestore = nil
@@ -122,52 +99,52 @@ func (m *snapDragMachine) Reset() {
 }
 
 // SetConfig replaces the settings that the next event reads.
-func (m *snapDragMachine) SetConfig(cfg snapDragConfig) { m.cfg = cfg }
+func (m *snapDragMachine) SetConfig(cfg snapdrag.Config) { m.cfg = cfg }
 
 // SetFullScreenGate replaces the fullscreen gate. The controller calls it at
 // each mouse-down, where upstream's checkFullScreen recomputes it on notifications.
-func (m *snapDragMachine) SetFullScreenGate(gate fullScreenSnapGate) { m.fullScreenGate = gate }
+func (m *snapDragMachine) SetFullScreenGate(gate snapdrag.FullScreenGate) { m.fullScreenGate = gate }
 
 // Handle is handle(event:) for keyDown, leftMouseDown, leftMouseUp and
 // leftMouseDragged.
-func (m *snapDragMachine) Handle(ev snapDragEvent) {
+func (m *snapDragMachine) Handle(ev snapdrag.Event) {
 	switch ev.Kind {
-	case snapDragKeyDown:
+	case snapdrag.KindKeyDown:
 		m.keyDown(ev)
-	case snapDragDown:
+	case snapdrag.KindDown:
 		m.mouseDown(ev)
-	case snapDragUp:
+	case snapdrag.KindUp:
 		m.mouseUp(ev)
-	case snapDragDragged:
+	case snapdrag.KindDragged:
 		m.mouseDragged(ev)
 	}
 }
 
-func (m *snapDragMachine) keyDown(ev snapDragEvent) {
-	if ev.KeyCode != snapDragEscapeKeyCode || !m.nativeGesture.held {
+func (m *snapDragMachine) keyDown(ev snapdrag.Event) {
+	if ev.KeyCode != snapdrag.EscapeKeyCode || !m.nativeGesture.Held {
 		return
 	}
-	m.nativeGesture.cancel()
+	m.nativeGesture.Cancel()
 	m.currentSnapArea = nil
 	m.hidePreview()
 }
 
-func (m *snapDragMachine) mouseDown(ev snapDragEvent) {
+func (m *snapDragMachine) mouseDown(ev snapdrag.Event) {
 	// Left alone, as every gesture was while listening stopped for a
 	// fullscreen window: no window lookup, no drag tracking.
-	m.ignoringGesture = m.fullScreenGate.ignoresGesture(ev.locationPtr())
+	m.ignoringGesture = m.fullScreenGate.IgnoresGesture(ev.LocationPtr())
 	if m.ignoringGesture {
 		// A release that never arrived must not leave the previous gesture
 		// behind.
-		if m.nativeGesture.held {
-			m.nativeGesture.end()
+		if m.nativeGesture.Held {
+			m.nativeGesture.End()
 			m.resetNativeDragState()
 		}
 		return
 	}
 	m.beginNativeDrag()
 	// TODO: WindowAnimator.shared.finishForNewDrag().
-	m.initialCursorLocation = ev.locationPtr()
+	m.initialCursorLocation = (*snapPoint)(ev.LocationPtr())
 	// The event's original target is kept for every window-ID retry.
 	m.initialEventWindowID = ev.EventWindowID
 	if m.cfg.ObtainWindowOnClick {
@@ -177,12 +154,12 @@ func (m *snapDragMachine) mouseDown(ev snapDragEvent) {
 	// TODO: traceNativeInput(event, phase: "down").
 }
 
-func (m *snapDragMachine) mouseUp(ev snapDragEvent) {
+func (m *snapDragMachine) mouseUp(ev snapdrag.Event) {
 	if m.ignoringGesture {
 		m.ignoringGesture = false
 		return
 	}
-	m.nativeGesture.end()
+	m.nativeGesture.End()
 	// TODO: traceNativeInput(event, phase: "up").
 	if m.windowMoving && m.currentSnapArea != nil && m.finishMotion != nil {
 		// Upstream's WindowAnimator.shared.finish(): a motion started during the drag
@@ -201,7 +178,7 @@ func (m *snapDragMachine) mouseUp(ev snapDragEvent) {
 		m.nativeSizeRestore = nil
 		m.commitSnap(*area)
 		m.currentSnapArea = nil
-	} else if !m.nativeGesture.cancelled {
+	} else if !m.nativeGesture.Cancelled {
 		m.snapFastDrag(ev)
 	}
 	m.finishNativeSizeRestore()
@@ -212,14 +189,14 @@ func (m *snapDragMachine) mouseUp(ev snapDragEvent) {
 // may have moved without them showing it, which happens with very quick drags.
 // The footprint is not shown, but the snap still happens when the window's
 // position at mouse-up is in a zone.
-func (m *snapDragMachine) snapFastDrag(ev snapDragEvent) {
+func (m *snapDragMachine) snapFastDrag(ev snapdrag.Event) {
 	geometry, ok := m.dragGeometry()
-	if !ok || !geometry.movedWithoutResizing() {
+	if !ok || !geometry.MovedWithoutResizing() {
 		return
 	}
 	// Displayed bounds may still have the old size just after finish().
 	if !m.windowMoving && m.windowId != nil {
-		m.unsnapRestore(*m.windowId, geometry.currentFrame, ev.locationPtr())
+		m.unsnapRestore(*m.windowId, Rect(geometry.CurrentFrame), (*snapPoint)(ev.LocationPtr()))
 	}
 	area := m.resolve(m.cursorFor(ev), m.currentSnapArea)
 	if area == nil {
@@ -233,12 +210,12 @@ func (m *snapDragMachine) snapFastDrag(ev snapDragEvent) {
 	m.currentSnapArea = nil
 }
 
-func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
+func (m *snapDragMachine) mouseDragged(ev snapdrag.Event) {
 	if m.ignoringGesture {
 		return
 	}
-	m.nativeGesture.drag()
-	if m.nativeGesture.cancelled || !m.retryWindowIdentity(ev) {
+	m.nativeGesture.Drag()
+	if m.nativeGesture.Cancelled || !m.retryWindowIdentity(ev) {
 		return
 	}
 	var currentRect *Rect
@@ -251,18 +228,18 @@ func (m *snapDragMachine) mouseDragged(ev snapDragEvent) {
 	if !m.windowMoving {
 		return
 	}
-	m.retryNativeSizeRestore(ev.locationPtr())
+	m.retryNativeSizeRestore((*snapPoint)(ev.LocationPtr()))
 	m.updateSnapArea(ev, currentRect)
 }
 
 // retryWindowIdentity looks the dragged window up again while it has no ID, up
 // to the attempt limit. It returns false for an event inside the retry interval,
 // which the drag ignores.
-func (m *snapDragMachine) retryWindowIdentity(ev snapDragEvent) bool {
-	if m.windowId != nil || m.windowIdAttempt >= snapDragWindowIDAttemptLimit {
+func (m *snapDragMachine) retryWindowIdentity(ev snapdrag.Event) bool {
+	if m.windowId != nil || m.windowIdAttempt >= snapdrag.WindowIDAttemptLimit {
 		return true
 	}
-	if m.lastWindowIdAttempt != nil && ev.Timestamp-*m.lastWindowIdAttempt < snapDragWindowIDRetryInterval {
+	if m.lastWindowIdAttempt != nil && ev.Timestamp-*m.lastWindowIdAttempt < snapdrag.WindowIDRetryInterval {
 		return false
 	}
 	if m.windowElement == nil {
@@ -278,18 +255,18 @@ func (m *snapDragMachine) retryWindowIdentity(ev snapDragEvent) bool {
 // detectMovement classifies the drag of a window that is not yet known to move.
 // A move starts the unsnap restore, and a resize forgets the last action. It
 // returns the frame it read, and false when no frame can be read.
-func (m *snapDragMachine) detectMovement(ev snapDragEvent) (*Rect, bool) {
+func (m *snapDragMachine) detectMovement(ev snapdrag.Event) (*Rect, bool) {
 	geometry, ok := m.dragGeometry()
 	if !ok {
 		return nil, false
 	}
-	current := geometry.currentFrame
-	if geometry.isMoving() {
+	current := Rect(geometry.CurrentFrame)
+	if geometry.IsMoving() {
 		m.windowMoving = true
 		if m.windowId != nil {
-			m.unsnapRestore(*m.windowId, current, ev.locationPtr())
+			m.unsnapRestore(*m.windowId, current, (*snapPoint)(ev.LocationPtr()))
 		}
-	} else if geometry.isResizing() && m.windowId != nil {
+	} else if geometry.IsResizing() && m.windowId != nil {
 		m.history.ForgetLastAction(*m.windowId)
 	}
 	return &current, true
@@ -297,7 +274,7 @@ func (m *snapDragMachine) detectMovement(ev snapDragEvent) (*Rect, bool) {
 
 // updateSnapArea shows the preview of the zone under a moving window, or
 // withdraws it. current is the frame this event already read, or nil.
-func (m *snapDragMachine) updateSnapArea(ev snapDragEvent, current *Rect) {
+func (m *snapDragMachine) updateSnapArea(ev snapdrag.Event, current *Rect) {
 	if !m.canSnap(ev) {
 		m.withdrawSnapArea()
 		return
@@ -315,7 +292,7 @@ func (m *snapDragMachine) updateSnapArea(ev snapDragEvent, current *Rect) {
 		if !ok {
 			return
 		}
-		current = &geometry.currentFrame
+		current = (*Rect)(&geometry.CurrentFrame)
 	}
 	if m.cfg.HapticFeedbackOnSnap {
 		m.haptic()
@@ -335,9 +312,9 @@ func (m *snapDragMachine) withdrawSnapArea() {
 // beginNativeDrag starts a gesture and returns its generation.
 func (m *snapDragMachine) beginNativeDrag() uint64 {
 	m.releasedRestore = nil
-	m.nativeGesture.begin()
+	m.nativeGesture.Begin()
 	m.resetNativeDragState()
-	return m.nativeGesture.generation
+	return m.nativeGesture.Generation
 }
 
 // resetNativeDragState clears the per-gesture state. The preview is hidden

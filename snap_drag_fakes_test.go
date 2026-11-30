@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
 
@@ -160,7 +162,7 @@ type dragFixture struct {
 	m       *snapDragMachine
 }
 
-func newDragFixture(cfg snapDragConfig) *dragFixture {
+func newDragFixture(cfg snapdrag.Config) *dragFixture {
 	rec := &dragRecorder{}
 	native := &fakeDragNative{rec: rec, server: map[uint32]Rect{7: dragInitialFrame}}
 	win := &fakeDragWindow{native: native, id: 7, frame: dragInitialFrame}
@@ -181,7 +183,7 @@ func (f *dragFixture) moveTo(r Rect) {
 	f.native.server[7] = r
 }
 
-func (f *dragFixture) send(ev snapDragEvent) { f.m.Handle(ev) }
+func (f *dragFixture) send(ev snapdrag.Event) { f.m.Handle(ev) }
 
 // expect checks the calls since the last expect and clears them.
 func (f *dragFixture) expect(t *testing.T, want ...string) {
@@ -193,31 +195,31 @@ func (f *dragFixture) expect(t *testing.T, want ...string) {
 	}
 }
 
-func dragDown(x, y, ts float64) snapDragEvent {
-	return snapDragEvent{Kind: snapDragDown, Location: snapPoint{X: x, Y: y}, HasLocation: true, Timestamp: ts}
+func dragDown(x, y, ts float64) snapdrag.Event {
+	return snapdrag.Event{Kind: snapdrag.KindDown, Location: geometry.Point{X: x, Y: y}, HasLocation: true, Timestamp: ts}
 }
 
-func dragDragged(x, y, ts float64) snapDragEvent {
-	return snapDragEvent{Kind: snapDragDragged, Location: snapPoint{X: x, Y: y}, HasLocation: true, Timestamp: ts}
+func dragDragged(x, y, ts float64) snapdrag.Event {
+	return snapdrag.Event{Kind: snapdrag.KindDragged, Location: geometry.Point{X: x, Y: y}, HasLocation: true, Timestamp: ts}
 }
 
-func dragUp(x, y, ts float64) snapDragEvent {
-	return snapDragEvent{Kind: snapDragUp, Location: snapPoint{X: x, Y: y}, HasLocation: true, Timestamp: ts}
+func dragUp(x, y, ts float64) snapdrag.Event {
+	return snapdrag.Event{Kind: snapdrag.KindUp, Location: geometry.Point{X: x, Y: y}, HasLocation: true, Timestamp: ts}
 }
 
-func dragKey(code int, ts float64) snapDragEvent {
-	return snapDragEvent{Kind: snapDragKeyDown, KeyCode: code, Timestamp: ts}
+func dragKey(code int, ts float64) snapdrag.Event {
+	return snapdrag.Event{Kind: snapdrag.KindKeyDown, KeyCode: code, Timestamp: ts}
 }
 
-func withMods(ev snapDragEvent, mods uint64) snapDragEvent {
+func withMods(ev snapdrag.Event, mods uint64) snapdrag.Event {
 	ev.Modifiers = mods
 	return ev
 }
 
 // previewOnly disables the restore paths, so a test sees only zone effects.
-var previewOnly = snapDragConfig{UnsnapRestore: false, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
+var previewOnly = snapdrag.Config{UnsnapRestore: false, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 
-var restoreOn = snapDragConfig{UnsnapRestore: true, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
+var restoreOn = snapdrag.Config{UnsnapRestore: true, UnsnapRestoreFromSizeChange: true, ObtainWindowOnClick: true}
 
 // hapticDragSink is the fake sink with the optional haptic method.
 type hapticDragSink struct{ *fakeDragSink }

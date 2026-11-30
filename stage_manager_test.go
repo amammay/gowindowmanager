@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
 
@@ -308,11 +309,11 @@ func TestCanSnapRefusesStageStripWindows(t *testing.T) {
 	stage := func(id uint32) bool { return id == inStrip }
 	m := &snapDragMachine{stageStrip: stage}
 	m.windowId = &inStrip
-	require.False(t, m.canSnap(snapDragEvent{}), "a window in a Stage Manager strip group can snap")
+	require.False(t, m.canSnap(snapdrag.Event{}), "a window in a Stage Manager strip group can snap")
 	m.windowId = &other
-	require.True(t, m.canSnap(snapDragEvent{}), "a window outside the strip cannot snap")
+	require.True(t, m.canSnap(snapdrag.Event{}), "a window outside the strip cannot snap")
 	m.windowId = nil
-	require.True(t, m.canSnap(snapDragEvent{}), "a drag without a window identifier cannot snap")
+	require.True(t, m.canSnap(snapdrag.Event{}), "a drag without a window identifier cannot snap")
 }
 
 func TestStageStripContainsReadsTheGroupsOnlyWhenEnabled(t *testing.T) {

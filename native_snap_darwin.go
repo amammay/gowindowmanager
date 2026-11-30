@@ -8,6 +8,8 @@ package main
 import "C"
 import (
 	"fmt"
+	"github.com/amammay/gowindowmanager/internal/geometry"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"runtime"
 )
 
@@ -41,13 +43,13 @@ func nativeMCFilterReset(allowedOffscreen float64, disallowedMs int) {
 }
 
 // nativeMCFilterStep runs the C copy of the drag filter for one event, for the
-// parity test. Kinds other than snapDragUp and snapDragDragged are not filtered.
-func nativeMCFilterStep(kind snapDragEventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
+// parity test. Kinds other than snapdrag.KindUp and snapdrag.KindDragged are not filtered.
+func nativeMCFilterStep(kind snapdrag.EventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
 	native := C.int(C.RG_SNAP_KEYDOWN)
 	switch kind {
-	case snapDragUp:
+	case snapdrag.KindUp:
 		native = C.RG_SNAP_UP
-	case snapDragDragged:
+	case snapdrag.KindDragged:
 		native = C.RG_SNAP_DRAGGED
 	}
 	var out C.double
@@ -56,9 +58,9 @@ func nativeMCFilterStep(kind snapDragEventKind, y, deltaY, minY float64, nowMs u
 }
 
 // Take drains every queued event, oldest first.
-func (darwinSnapTap) Take() []snapDragEvent {
+func (darwinSnapTap) Take() []snapdrag.Event {
 	var batch [128]C.RGSnapEvent
-	var out []snapDragEvent
+	var out []snapdrag.Event
 	for {
 		n := int(C.rg_snap_take(&batch[0], C.int(len(batch))))
 		for i := 0; i < n; i++ {
@@ -72,25 +74,25 @@ func (darwinSnapTap) Take() []snapDragEvent {
 
 // snapDragEventFromNative converts one recorded event. Kinds the machine does
 // not read are returned with an unknown kind, which the machine ignores.
-func snapDragEventFromNative(e C.RGSnapEvent) snapDragEvent {
-	ev := snapDragEvent{
-		Location:      snapPoint{X: float64(e.x), Y: float64(e.y)},
+func snapDragEventFromNative(e C.RGSnapEvent) snapdrag.Event {
+	ev := snapdrag.Event{
+		Location:      geometry.Point{X: float64(e.x), Y: float64(e.y)},
 		HasLocation:   bool(e.hasLocation),
 		Modifiers:     uint64(e.flags),
 		KeyCode:       int(e.keycode),
 		Timestamp:     float64(e.timestamp),
 		EventWindowID: uint32(e.windowID),
-		Kind:          snapDragEventKind(-1),
+		Kind:          snapdrag.EventKind(-1),
 	}
 	switch int(e.kind) {
 	case int(C.RG_SNAP_DOWN):
-		ev.Kind = snapDragDown
+		ev.Kind = snapdrag.KindDown
 	case int(C.RG_SNAP_UP):
-		ev.Kind = snapDragUp
+		ev.Kind = snapdrag.KindUp
 	case int(C.RG_SNAP_DRAGGED):
-		ev.Kind = snapDragDragged
+		ev.Kind = snapdrag.KindDragged
 	case int(C.RG_SNAP_KEYDOWN):
-		ev.Kind = snapDragKeyDown
+		ev.Kind = snapdrag.KindKeyDown
 	}
 	return ev
 }

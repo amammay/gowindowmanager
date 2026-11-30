@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -59,7 +60,7 @@ func footprintEnvironment(t *testing.T) (*snapDragController, *actionSession, *f
 	t.Helper()
 	c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
 	fp := c.footprint.(*fakeFootprint)
-	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
 	// The window moves with the cursor, as it does while the drag is held.
 	st.frame = Rect{260, 220, 400, 300}
@@ -69,7 +70,7 @@ func footprintEnvironment(t *testing.T) (*snapDragController, *actionSession, *f
 func TestSnapFootprintShowsZoneTargetAtWindowAlphaAndBorder(t *testing.T) {
 	c, s, _, tap, fp := footprintEnvironment(t)
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	if !fp.shown || fp.frame != (Rect{0, 0, 500, 400}) {
 		require.FailNowf(t, "test failure", "footprint shown %v at %+v, want the top-left quarter", fp.shown, fp.frame)
@@ -120,7 +121,7 @@ func TestSnapFootprintSettingsReachShow(t *testing.T) {
 		x.FootprintBorderWidth = footprintFloat(5)
 		x.FootprintColor = &footprintColor{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 0.4}
 	})))
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	// The color's own alpha is replaced by the tint, so the fill is opaque.
 	want := footprintRGBA{Red: 0.25, Green: 0.5, Blue: 0.75, Alpha: 1}
@@ -161,9 +162,9 @@ func TestSnapFootprintSettingsApplyOnNextShow(t *testing.T) {
 func TestSnapFootprintZoneChangeReshowsNewTarget(t *testing.T) {
 	c, s, _, tap, fp := footprintEnvironment(t)
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
-	tap.events = []snapDragEvent{dragDragged(998, 798, 1.2)}
+	tap.events = []snapdrag.Event{dragDragged(998, 798, 1.2)}
 	c.Poll()
 	if !fp.shown || fp.frame != (Rect{500, 400, 500, 400}) {
 		require.FailNowf(t, "test failure", "footprint at %+v, want the bottom-right quarter after the zone change", fp.frame)
@@ -177,10 +178,10 @@ func TestSnapFootprintZoneChangeReshowsNewTarget(t *testing.T) {
 func TestSnapFootprintLeavingZoneHides(t *testing.T) {
 	c, s, _, tap, fp := footprintEnvironment(t)
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
 	// The centre of the display is in no zone.
-	tap.events = []snapDragEvent{dragDragged(500, 400, 1.2)}
+	tap.events = []snapdrag.Event{dragDragged(500, 400, 1.2)}
 	c.Poll()
 	if fp.shown || fp.calls[len(fp.calls)-1] != "hide" {
 		require.FailNowf(t, "test failure", "calls = %v shown %v, want the footprint hidden after leaving the zone", fp.calls, fp.shown)
@@ -195,9 +196,9 @@ func TestSnapFootprintReleaseHidesBeforeCommit(t *testing.T) {
 			c.footprintSettings.FootprintBlur = blur
 			appliedAtHide := -1
 			fp.onHide = func() { appliedAtHide = len(st.applied) }
-			tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+			tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 			c.Poll()
-			tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+			tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 			c.Poll()
 			require.False(t, fp.shown, "footprint still shown after release")
 			require.Equalf(t, 0, appliedAtHide, "the footprint was hidden with %d placements made, want it hidden before the commit", appliedAtHide)
@@ -211,12 +212,12 @@ func TestSnapFootprintReleaseHidesBeforeCommit(t *testing.T) {
 func TestSnapFootprintEscapeHidesAndCancels(t *testing.T) {
 	c, s, st, tap, fp := footprintEnvironment(t)
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
-	tap.events = []snapDragEvent{dragKey(53, 1.2)}
+	tap.events = []snapdrag.Event{dragKey(53, 1.2)}
 	c.Poll()
 	require.False(t, fp.shown, "escape must hide the footprint")
-	tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+	tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 	c.Poll()
 	if len(st.applied) != 0 {
 		require.FailNowf(t, "test failure", "a cancelled gesture must not commit, applied = %+v", st.applied)
@@ -296,7 +297,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 		{"stopped", func(t *testing.T, r *animRig, c *snapDragController) { c.Stop(); r.settle(t) }, false},
 		{"key press", func(t *testing.T, r *animRig, c *snapDragController) {
 			tap := c.native.(*animatedFootprintTap)
-			tap.events = []snapDragEvent{{Kind: snapDragKeyDown, KeyCode: 0}}
+			tap.events = []snapdrag.Event{{Kind: snapdrag.KindKeyDown, KeyCode: 0}}
 			c.Poll()
 			require.False(t, c.footprintHeld || !r.animator.Busy(), "a key press did not dismiss the waiting preview while the animation continued")
 			r.settle(t)

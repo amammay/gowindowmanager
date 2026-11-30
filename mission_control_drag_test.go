@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 type mcDragCase struct {
 	name      string
 	reset     bool
-	kind      snapDragEventKind
+	kind      snapdrag.EventKind
 	y         float64
 	deltaY    float64
 	minY      float64
@@ -29,44 +30,44 @@ type mcDragCase struct {
 // case that checks a screen whose top sits above the primary screen's.
 var mcDragSequence = []mcDragCase{
 	// A drag that is not at the top edge is unchanged, and is remembered.
-	{name: "not at top", reset: true, kind: snapDragDragged, y: 500, deltaY: -100, minY: 0, nowMs: 0, wantY: 500},
+	{name: "not at top", reset: true, kind: snapdrag.KindDragged, y: 500, deltaY: -100, minY: 0, nowMs: 0, wantY: 500},
 	// The first drag at the top is unchanged even with a strong push, because there
 	// is no previous drag at the top to compare with. The restriction stays unset.
-	{name: "first at top, strong push", reset: true, kind: snapDragDragged, y: 0, deltaY: -100, minY: 0, nowMs: 1000, wantY: 0},
-	{name: "not restricted after a first push", kind: snapDragDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1100, wantY: 0},
+	{name: "first at top, strong push", reset: true, kind: snapdrag.KindDragged, y: 0, deltaY: -100, minY: 0, nowMs: 1000, wantY: 0},
+	{name: "not restricted after a first push", kind: snapdrag.KindDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1100, wantY: 0},
 	// A second drag at the top with a small upward delta is unchanged while no
 	// restriction is active.
-	{name: "second at top, small delta, no restriction", reset: true, kind: snapDragDragged, y: 0, minY: 0, nowMs: 1000, wantY: 0},
-	{name: "small delta without restriction", kind: snapDragDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1010, wantY: 0},
+	{name: "second at top, small delta, no restriction", reset: true, kind: snapdrag.KindDragged, y: 0, minY: 0, nowMs: 1000, wantY: 0},
+	{name: "small delta without restriction", kind: snapdrag.KindDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1010, wantY: 0},
 	// A strong upward push past the allowed distance is held one point below the
 	// edge, and starts the restriction until 1000 + 250 ms.
-	{name: "strong push clamps", reset: true, kind: snapDragDragged, y: 0, minY: 0, nowMs: 1000, wantY: 0},
-	{name: "strong push held", kind: snapDragDragged, y: 0, deltaY: -30, minY: 0, nowMs: 1010, wantY: 1, wantMoved: true},
+	{name: "strong push clamps", reset: true, kind: snapdrag.KindDragged, y: 0, minY: 0, nowMs: 1000, wantY: 0},
+	{name: "strong push held", kind: snapdrag.KindDragged, y: 0, deltaY: -30, minY: 0, nowMs: 1010, wantY: 1, wantMoved: true},
 	// The clamp leaves the previous y at minY + 1, so the next drag at the edge does
 	// not match it and is unchanged. The drag after it, at the edge again, matches
 	// and is held while the restriction is active.
-	{name: "edge after clamp is unchanged", kind: snapDragDragged, y: 0, deltaY: 0, minY: 0, nowMs: 1100, wantY: 0},
-	{name: "small delta held during restriction", kind: snapDragDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1100, wantY: 1, wantMoved: true},
+	{name: "edge after clamp is unchanged", kind: snapdrag.KindDragged, y: 0, deltaY: 0, minY: 0, nowMs: 1100, wantY: 0},
+	{name: "small delta held during restriction", kind: snapdrag.KindDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1100, wantY: 1, wantMoved: true},
 	// Past the expiry at 1260 ms a small delta is no longer held.
-	{name: "edge again, prev reset", kind: snapDragDragged, y: 0, deltaY: 0, minY: 0, nowMs: 1200, wantY: 0},
-	{name: "small delta after expiry", kind: snapDragDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1300, wantY: 0},
+	{name: "edge again, prev reset", kind: snapdrag.KindDragged, y: 0, deltaY: 0, minY: 0, nowMs: 1200, wantY: 0},
+	{name: "small delta after expiry", kind: snapdrag.KindDragged, y: 0, deltaY: -10, minY: 0, nowMs: 1300, wantY: 0},
 	// A strong push from the edge after the expiry starts a new restriction, which
 	// runs to 1310 + 250 ms.
-	{name: "strong push after expiry", kind: snapDragDragged, y: 0, deltaY: -40, minY: 0, nowMs: 1310, wantY: 1, wantMoved: true},
+	{name: "strong push after expiry", kind: snapdrag.KindDragged, y: 0, deltaY: -40, minY: 0, nowMs: 1310, wantY: 1, wantMoved: true},
 	// A mouse-up clears the previous y, so the next drag at the edge is unchanged even
 	// after a clamp, until a drag at the edge is seen again.
-	{name: "mouse up clears previous", reset: true, kind: snapDragDragged, y: 0, minY: 0, nowMs: 2000, wantY: 0},
-	{name: "mouse up", kind: snapDragUp, y: 0, minY: 0, nowMs: 2010, wantY: 0},
-	{name: "drag after mouse up", kind: snapDragDragged, y: 0, deltaY: -40, minY: 0, nowMs: 2020, wantY: 0},
+	{name: "mouse up clears previous", reset: true, kind: snapdrag.KindDragged, y: 0, minY: 0, nowMs: 2000, wantY: 0},
+	{name: "mouse up", kind: snapdrag.KindUp, y: 0, minY: 0, nowMs: 2010, wantY: 0},
+	{name: "drag after mouse up", kind: snapdrag.KindDragged, y: 0, deltaY: -40, minY: 0, nowMs: 2020, wantY: 0},
 	// Other event kinds pass through and do not change the state.
-	{name: "key down passes", reset: true, kind: snapDragKeyDown, y: 0, deltaY: -40, minY: 0, nowMs: 3000, wantY: 0},
-	{name: "drag after key down", kind: snapDragDragged, y: 0, minY: 0, nowMs: 3010, wantY: 0},
+	{name: "key down passes", reset: true, kind: snapdrag.KindKeyDown, y: 0, deltaY: -40, minY: 0, nowMs: 3000, wantY: 0},
+	{name: "drag after key down", kind: snapdrag.KindDragged, y: 0, minY: 0, nowMs: 3010, wantY: 0},
 	// The edge is the main screen's flipped minY, which need not be zero.
-	{name: "edge above primary", reset: true, kind: snapDragDragged, y: -1000, minY: -1000, nowMs: 4000, wantY: -1000},
-	{name: "strong push at offset edge", kind: snapDragDragged, y: -1000, deltaY: -26, minY: -1000, nowMs: 4010, wantY: -999, wantMoved: true},
+	{name: "edge above primary", reset: true, kind: snapdrag.KindDragged, y: -1000, minY: -1000, nowMs: 4000, wantY: -1000},
+	{name: "strong push at offset edge", kind: snapdrag.KindDragged, y: -1000, deltaY: -26, minY: -1000, nowMs: 4010, wantY: -999, wantMoved: true},
 	// A move that is not at the edge is never held, whatever the delta.
-	{name: "away from edge", reset: true, kind: snapDragDragged, y: 0, minY: 0, nowMs: 5000, wantY: 0},
-	{name: "not at edge, strong push", kind: snapDragDragged, y: 3, deltaY: -100, minY: 0, nowMs: 5010, wantY: 3},
+	{name: "away from edge", reset: true, kind: snapdrag.KindDragged, y: 0, minY: 0, nowMs: 5000, wantY: 0},
+	{name: "not at edge, strong push", kind: snapdrag.KindDragged, y: 3, deltaY: -100, minY: 0, nowMs: 5010, wantY: 3},
 }
 
 func TestMCDragFilterSequences(t *testing.T) {
@@ -85,25 +86,25 @@ func TestMCDragFilterSequences(t *testing.T) {
 // active at its expiry instant.
 func TestMCDragFilterStrictBoundaries(t *testing.T) {
 	f := newMCDragFilter(25, 250)
-	f.Step(snapDragDragged, 0, 0, 0, 0)
+	f.Step(snapdrag.KindDragged, 0, 0, 0, 0)
 	{
-		y, moved := f.Step(snapDragDragged, 0, -25, 0, 10)
+		y, moved := f.Step(snapdrag.KindDragged, 0, -25, 0, 10)
 		require.Falsef(t, moved || y != 0, "a delta equal to the allowed distance is not a push: (%v, %v)", y, moved)
 	}
 	{
-		_, moved := f.Step(snapDragDragged, 0, -26, 0, 10)
+		_, moved := f.Step(snapdrag.KindDragged, 0, -26, 0, 10)
 		require.True(t, moved, "a delta beyond the allowed distance is a push")
 	}
 	// The restriction expires at 10 + 250 ms. The clamp left the previous y at 1, so
 	// an edge drag comes first to make the previous y the edge again.
-	f.Step(snapDragDragged, 0, 0, 0, 20)
+	f.Step(snapdrag.KindDragged, 0, 0, 0, 20)
 	{
-		_, moved := f.Step(snapDragDragged, 0, -1, 0, 260)
+		_, moved := f.Step(snapdrag.KindDragged, 0, -1, 0, 260)
 		require.True(t, moved, "the restriction is still active at its expiry instant")
 	}
-	f.Step(snapDragDragged, 0, 0, 0, 261)
+	f.Step(snapdrag.KindDragged, 0, 0, 0, 261)
 	{
-		_, moved := f.Step(snapDragDragged, 0, -1, 0, 261)
+		_, moved := f.Step(snapdrag.KindDragged, 0, -1, 0, 261)
 		require.False(t, moved, "the restriction has expired after its expiry instant")
 	}
 }

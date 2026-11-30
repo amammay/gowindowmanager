@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -109,12 +110,12 @@ func TestSnapControllerCommitsOnlyWhenDragPolicyAllows(t *testing.T) {
 				}))
 				require.NoError(t, err)
 			}
-			tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+			tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 			c.Poll()
 			st.frame = Rect{260, 220, 400, 300}
-			tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+			tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 			c.Poll()
-			tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+			tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 			c.Poll()
 
 			{
@@ -156,12 +157,12 @@ func TestSnapControllerReleaseCommitsOnceAndHandsOffWindow(t *testing.T) {
 	defer s.Close()
 	// Mouse down on the window, then the window moves and the cursor reaches the
 	// top-left corner zone.
-	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
 	st.frame = Rect{260, 220, 400, 300}
-	tap.events = []snapDragEvent{dragDragged(1, 1, 1.1)}
+	tap.events = []snapdrag.Event{dragDragged(1, 1, 1.1)}
 	c.Poll()
-	tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+	tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 	c.Poll()
 
 	{
@@ -186,7 +187,7 @@ func TestSnapControllerReleaseCommitsOnceAndHandsOffWindow(t *testing.T) {
 func TestSnapControllerGestureWithoutCommitClosesWindowOnce(t *testing.T) {
 	c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDown(300, 250, 1), dragUp(300, 250, 1.2)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1), dragUp(300, 250, 1.2)}
 	c.Poll()
 	if st.closed != 1 {
 		require.FailNowf(t, "test failure", "closed = %d, want the window closed once after a release with no zone", st.closed)
@@ -201,7 +202,7 @@ func TestSnapControllerGestureWithoutCommitClosesWindowOnce(t *testing.T) {
 func TestSnapControllerStopReleasesHeldWindow(t *testing.T) {
 	c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
 	defer s.Close()
-	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
 	c.Stop()
 	if st.closed != 1 {
@@ -221,10 +222,10 @@ func TestSnapControllerStopReleasesHeldWindow(t *testing.T) {
 func releasedController(t *testing.T) (*snapDragController, *actionSession, *fakeWindowState, *fakeSnapTap) {
 	t.Helper()
 	c, s, st, tap := dragEnvironment(t, Rect{200, 200, 400, 300})
-	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
 	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snapPoint{X: 0, Y: 0}}
-	tap.events = []snapDragEvent{dragUp(300, 250, 1.5)}
+	tap.events = []snapdrag.Event{dragUp(300, 250, 1.5)}
 	c.Poll()
 	if c.machine.releasedRestore == nil || len(c.live) != 1 || st.closed != 0 {
 		require.FailNowf(t, "test failure", "after mouse-up: released=%v live=%d closed=%d; the handle must stay open", c.machine.releasedRestore != nil, len(c.live), st.closed)
@@ -276,13 +277,13 @@ func TestSnapControllerCommitClearsSizeRestoreAndTransfersHandle(t *testing.T) {
 		err := c.Sync(snapSettings(func(x *SettingsSnapshot) { x.UnsnapRestore = false }))
 		require.NoError(t, err)
 	}
-	tap.events = []snapDragEvent{dragDown(300, 250, 1)}
+	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
 	c.machine.nativeSizeRestore = &snapDragNativeSizeRestore{windowID: 101, size: restoreTarget, lastAttemptOrigin: snapPoint{X: 0, Y: 0}}
 	// The window moved without a drag event showing it, so the release commits
 	// through the zone at the release point.
 	st.frame = Rect{X: 260, Y: 220, Width: 400, Height: 300}
-	tap.events = []snapDragEvent{dragUp(1, 1, 1.5)}
+	tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 	c.Poll()
 	if len(st.applied) != 1 || st.applied[0] != (Rect{X: 0, Y: 0, Width: 500, Height: 400}) {
 		require.FailNowf(t, "test failure", "applied = %+v, want the top-left quarter once", st.applied)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
 
@@ -36,8 +37,8 @@ func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
 	}
 	f.rec.calls = nil
 	require.Equalf(t, 18, lookups, "lookups in the capped run = %d, want 18", lookups)
-	if f.m.windowIdAttempt != snapDragWindowIDAttemptLimit {
-		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want %d", f.m.windowIdAttempt, snapDragWindowIDAttemptLimit)
+	if f.m.windowIdAttempt != snapdrag.WindowIDAttemptLimit {
+		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want %d", f.m.windowIdAttempt, snapdrag.WindowIDAttemptLimit)
 	}
 	f.send(dragDragged(300, 160, 9.00))
 	f.expect(t)
@@ -68,12 +69,12 @@ func TestSnapDragWindowIDRetryFindsLateWindow(t *testing.T) {
 func TestSnapDragCanSnapModifiers(t *testing.T) {
 	const cmd = uint64(0x100000)
 	const opt = uint64(0x80000)
-	ev := func(mods uint64) snapDragEvent { return snapDragEvent{Modifiers: mods} }
+	ev := func(mods uint64) snapdrag.Event { return snapdrag.Event{Modifiers: mods} }
 
-	none := newSnapDragMachine(snapDragConfig{}, snapDragDeps{})
+	none := newSnapDragMachine(snapdrag.Config{}, snapDragDeps{})
 	require.Falsef(t, !none.canSnap(ev(0)) || !none.canSnap(ev(cmd|opt)), "no required modifiers should allow any event")
 
-	cmdOnly := newSnapDragMachine(snapDragConfig{SnapModifiers: cmd}, snapDragDeps{})
+	cmdOnly := newSnapDragMachine(snapdrag.Config{SnapModifiers: cmd}, snapDragDeps{})
 	require.Falsef(t, !cmdOnly.canSnap(ev(cmd)) || !cmdOnly.canSnap(ev(cmd|0x1)), "bits outside the device-independent mask should be ignored")
 	require.Falsef(t, cmdOnly.canSnap(ev(0)) || cmdOnly.canSnap(ev(cmd|opt)), "a missing or extra modifier should prevent snapping")
 }

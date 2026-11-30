@@ -1,5 +1,7 @@
 package main
 
+import "github.com/amammay/gowindowmanager/internal/snapdrag"
+
 // This file and its siblings wire the drag-to-snap machine (snap_drag.go) to the
 // listener. A native tap queues mouse and key events, and Poll feeds them to the
 // machine in order. The machine reads and writes windows, history and zones through
@@ -58,7 +60,7 @@ type snapTapNative interface {
 	// tap is not installed.
 	Stop()
 	// Take returns every queued event, oldest first, and empties the queue.
-	Take() []snapDragEvent
+	Take() []snapdrag.Event
 	// Hit returns the window under the point, as upstream's window-under-cursor
 	// lookup finds it: eventWindowID is the window the mouse-down names, 0 when none,
 	// and opts are the system-wide settings. The handle is retained for the caller.
