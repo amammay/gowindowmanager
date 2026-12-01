@@ -115,8 +115,8 @@ func TestSnapPreviewIgnoresCursorDisplay(t *testing.T) {
 	s.cursorLocation = func() (float64, float64, bool) { return 1500, 100, true }
 	got, ok := s.snapPreviewRect(Rect{100, 100, 300, 300}, snaparea.Area{Screen: 0, Action: "right-half"}, false)
 	require.Falsef(t, !ok || got != (Rect{500, 0, 500, 800}), "preview = %+v ok %v, want the right half of display 0", got, ok)
-	require.False(t, s.cursorResolved, "the preview must restore the cursor display record")
-	require.False(t, s.forcedDisplaySet, "the preview must end with the display override cleared")
+	require.False(t, s.display.cursor.ok, "the preview must restore the cursor display record")
+	require.False(t, s.display.forced.ok, "the preview must end with the display override cleared")
 }
 
 func TestSnapPreviewTodoStripOnZoneDisplay(t *testing.T) {

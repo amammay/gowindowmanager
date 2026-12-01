@@ -35,13 +35,9 @@ func (s *actionSession) snapPreviewRect(frame Rect, area snaparea.Area, isTodoWi
 	}
 	// The zone's display overrides the cursor and the window's display for the
 	// placement, as performSnap does. The cursor-display record is restored after.
-	prevDisplay, prevSet := s.forcedDisplay, s.forcedDisplaySet
-	prevIndex, prevResolved := s.cursorIndex, s.cursorResolved
-	s.forcedDisplay, s.forcedDisplaySet = area.Screen, true
-	defer func() {
-		s.forcedDisplay, s.forcedDisplaySet = prevDisplay, prevSet
-		s.cursorIndex, s.cursorResolved = prevIndex, prevResolved
-	}()
+	prev := s.display
+	s.display.forced = displayIndexOf(area.Screen)
+	defer func() { s.display = prev }()
 
 	if action.kind == kindTodo {
 		// reflowTodoFrom places the strip within the usable frame that ignores

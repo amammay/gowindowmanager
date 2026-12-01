@@ -49,9 +49,9 @@ type actionSessionRuntime struct {
 	sideRatios *activeSideSplitRatios
 	// Bounds equality validates reused display indices. No window handles are kept.
 	gridStates map[int]gridState
-	// cursorIndex is meaningful only while cursorResolved is true.
-	cursorIndex    int
-	cursorResolved bool
+	// display is the display choice for the placement in progress: a forced
+	// display from drag-to-snap and the display under the cursor.
+	display placementDisplay
 	// stack is the stacked-window cycle: its window source and the walk kept
 	// between presses. A nil source disables the cycle.
 	stack stackCycler
@@ -59,9 +59,6 @@ type actionSessionRuntime struct {
 	// window, kept only while the Todo application stays the same. A nil source
 	// disables the Todo features.
 	todoWindow todoWindowTracker
-	// forcedDisplay overrides cursor and window display selection during performSnap.
-	forcedDisplay    int
-	forcedDisplaySet bool
 	// The animator survives reloads; nil keeps placements immediate.
 	animator *winanim.Animator
 	// Effective Todo mode can differ from the settings-file baseline above.

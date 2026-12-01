@@ -63,9 +63,9 @@ func (s *actionSession) performSnap(w historyWindow, area snaparea.Area) error {
 	if d, ok := LookupAction(area.Action); ok && d.kind == kindTodo {
 		return s.reflowTodoFrom(w, true, coop.SourceDragToSnap)
 	}
-	prevDisplay, prevSet := s.forcedDisplay, s.forcedDisplaySet
-	s.forcedDisplay, s.forcedDisplaySet = area.Screen, true
-	defer func() { s.forcedDisplay, s.forcedDisplaySet = prevDisplay, prevSet }()
+	prevForced := s.display.forced
+	s.display.forced = displayIndexOf(area.Screen)
+	defer func() { s.display.forced = prevForced }()
 	idx := s.find(w)
 	var keep Rect
 	if idx >= 0 {
