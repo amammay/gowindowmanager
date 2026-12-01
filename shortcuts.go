@@ -45,7 +45,7 @@ func shortcutPresetShortcuts(name string) ([]Shortcut, error) {
 	var shortcuts []Shortcut
 	switch name {
 	case shortcutPresetGo:
-		shortcuts = DefaultSettings().Shortcuts
+		shortcuts = rectangleRecommendedShortcuts()
 	case shortcutPresetSpectacle:
 		shortcuts = []Shortcut{
 			{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"},
@@ -66,37 +66,45 @@ func shortcutPresetShortcuts(name string) ([]Shortcut, error) {
 			{Key: "Delete", Modifiers: []string{"Control", "Option"}, Action: "restore"},
 		}
 	case shortcutPresetRectangleRecommended:
-		shortcuts = []Shortcut{
-			{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
-			{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"},
-			{Key: "Down", Modifiers: []string{"Control", "Option"}, Action: "bottom-half"},
-			{Key: "Up", Modifiers: []string{"Control", "Option"}, Action: "top-half"},
-			{Key: "J", Modifiers: []string{"Control", "Option"}, Action: "bottom-left"},
-			{Key: "K", Modifiers: []string{"Control", "Option"}, Action: "bottom-right"},
-			{Key: "U", Modifiers: []string{"Control", "Option"}, Action: "top-left"},
-			{Key: "I", Modifiers: []string{"Control", "Option"}, Action: "top-right"},
-			{Key: "Return", Modifiers: []string{"Control", "Option"}, Action: "maximize"},
-			{Key: "Up", Modifiers: []string{"Control", "Option", "Shift"}, Action: "maximize-height"},
-			{Key: "Left", Modifiers: []string{"Control", "Option", "Command"}, Action: "previous-display"},
-			{Key: "Right", Modifiers: []string{"Control", "Option", "Command"}, Action: "next-display"},
-			{Key: "Equal", Modifiers: []string{"Control", "Option"}, Action: "larger"},
-			{Key: "Minus", Modifiers: []string{"Control", "Option"}, Action: "smaller"},
-			{Key: "C", Modifiers: []string{"Control", "Option"}, Action: "center"},
-			{Key: "Delete", Modifiers: []string{"Control", "Option"}, Action: "restore"},
-			{Key: "D", Modifiers: []string{"Control", "Option"}, Action: "first-third"},
-			{Key: "E", Modifiers: []string{"Control", "Option"}, Action: "first-two-thirds"},
-			{Key: "F", Modifiers: []string{"Control", "Option"}, Action: "center-third"},
-			{Key: "T", Modifiers: []string{"Control", "Option"}, Action: "last-two-thirds"},
-			{Key: "G", Modifiers: []string{"Control", "Option"}, Action: "last-third"},
-			// Upstream binds centerTwoThirds only when installVersion > 94. This
-			// port has no install marker and is a fresh install of a current
-			// build, so the condition always holds.
-			{Key: "R", Modifiers: []string{"Control", "Option"}, Action: "center-two-thirds"},
-		}
+		shortcuts = rectangleRecommendedShortcuts()
 	default:
 		return nil, fmt.Errorf("unsupported shortcutPreset %q (supported: go, spectacle, rectangle-recommended)", name)
 	}
 	return validateShortcuts(shortcuts)
+}
+
+// rectangleRecommendedShortcuts returns a new copy of upstream's
+// alternateDefault shortcuts, the set Rectangle ships with as its recommended
+// defaults. It is the listener's built-in shortcut list and the shortcuts of
+// both the go and rectangle-recommended presets.
+func rectangleRecommendedShortcuts() []Shortcut {
+	return []Shortcut{
+		{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
+		{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"},
+		{Key: "Down", Modifiers: []string{"Control", "Option"}, Action: "bottom-half"},
+		{Key: "Up", Modifiers: []string{"Control", "Option"}, Action: "top-half"},
+		{Key: "J", Modifiers: []string{"Control", "Option"}, Action: "bottom-left"},
+		{Key: "K", Modifiers: []string{"Control", "Option"}, Action: "bottom-right"},
+		{Key: "U", Modifiers: []string{"Control", "Option"}, Action: "top-left"},
+		{Key: "I", Modifiers: []string{"Control", "Option"}, Action: "top-right"},
+		{Key: "Return", Modifiers: []string{"Control", "Option"}, Action: "maximize"},
+		{Key: "Up", Modifiers: []string{"Control", "Option", "Shift"}, Action: "maximize-height"},
+		{Key: "Left", Modifiers: []string{"Control", "Option", "Command"}, Action: "previous-display"},
+		{Key: "Right", Modifiers: []string{"Control", "Option", "Command"}, Action: "next-display"},
+		{Key: "Equal", Modifiers: []string{"Control", "Option"}, Action: "larger"},
+		{Key: "Minus", Modifiers: []string{"Control", "Option"}, Action: "smaller"},
+		{Key: "C", Modifiers: []string{"Control", "Option"}, Action: "center"},
+		{Key: "Delete", Modifiers: []string{"Control", "Option"}, Action: "restore"},
+		{Key: "D", Modifiers: []string{"Control", "Option"}, Action: "first-third"},
+		{Key: "E", Modifiers: []string{"Control", "Option"}, Action: "first-two-thirds"},
+		{Key: "F", Modifiers: []string{"Control", "Option"}, Action: "center-third"},
+		{Key: "T", Modifiers: []string{"Control", "Option"}, Action: "last-two-thirds"},
+		{Key: "G", Modifiers: []string{"Control", "Option"}, Action: "last-third"},
+		// Upstream binds centerTwoThirds only when installVersion > 94. This
+		// port has no install marker and is a fresh install of a current
+		// build, so the condition always holds.
+		{Key: "R", Modifiers: []string{"Control", "Option"}, Action: "center-two-thirds"},
+	}
 }
 
 func loadListenerConfig(path string) (listenerConfig, error) {

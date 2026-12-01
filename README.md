@@ -148,13 +148,32 @@ The catalogue covers halves, corners, orientation-aware thirds and fourths, sixt
 
 Resize actions use 30-point steps by default and treat windows within 5 points of an edge as edge-pinned. Shrinking is rejected if either dimension would fall below 25% of the visible display dimension by default (minimum 1 point); height-only shrinking may shrink a full-height window. A fully maximized window has a centered shrink path. The prototype clamps resize results inside the visible display and caps an oversized doubled dimension to fit; Rectangle's cross-display-space behavior can allow oversized doubled windows outside the current display.
 
-`gowindowmanager listen` stays in the foreground until Ctrl-C or SIGTERM. Only one listener runs at a time: it takes an exclusive lock on `listen.lock` in the user cache directory (`~/Library/Caches/gowindowmanager/` on macOS, created with mode 0700, the file 0600) and writes its PID into the file. A second `listen` exits with `another gowindowmanager listener is already running (pid N)` before it registers any shortcut or event tap, unless it can ask the running listener to open its menu, as described under [Menu bar](#menu-bar); the PID is omitted when the file cannot be read. The lock is held for the listener's life and the kernel releases it when the process exits, so a crashed listener never blocks the next one. One-shot commands are not affected. It registers these default shortcuts:
+`gowindowmanager listen` stays in the foreground until Ctrl-C or SIGTERM. Only one listener runs at a time: it takes an exclusive lock on `listen.lock` in the user cache directory (`~/Library/Caches/gowindowmanager/` on macOS, created with mode 0700, the file 0600) and writes its PID into the file. A second `listen` exits with `another gowindowmanager listener is already running (pid N)` before it registers any shortcut or event tap, unless it can ask the running listener to open its menu, as described under [Menu bar](#menu-bar); the PID is omitted when the file cannot be read. The lock is held for the listener's life and the kernel releases it when the process exits, so a crashed listener never blocks the next one. One-shot commands are not affected. It registers Rectangle's recommended default shortcuts (upstream's `alternateDefault` set, the same list as the `rectangle-recommended` preset):
 
 | Shortcut | Action |
 | --- | --- |
 | Control+Option+Left | Left half |
 | Control+Option+Right | Right half |
+| Control+Option+Down | Bottom half |
+| Control+Option+Up | Top half |
+| Control+Option+U | Top left |
+| Control+Option+I | Top right |
+| Control+Option+J | Bottom left |
+| Control+Option+K | Bottom right |
+| Control+Option+D | First third |
+| Control+Option+F | Center third |
+| Control+Option+G | Last third |
+| Control+Option+E | First two thirds |
+| Control+Option+R | Center two thirds |
+| Control+Option+T | Last two thirds |
 | Control+Option+Return | Maximize |
+| Control+Option+Shift+Up | Maximize height |
+| Control+Option+Equal | Larger |
+| Control+Option+Minus | Smaller |
+| Control+Option+C | Center |
+| Control+Option+Delete | Restore |
+| Control+Option+Command+Left | Previous display |
+| Control+Option+Command+Right | Next display |
 
 Use `gowindowmanager listen --config settings.json` to provide a JSON configuration. One-shot actions accept the same file with `gowindowmanager <action> --config settings.json`. The legacy file has a top-level `shortcuts` array. Each entry contains a physical key name and one or more modifiers (`Control`, `Option`, `Shift`, `Command`); an entry with no modifiers is rejected unless the versioned `allowAnyShortcut` is `true`, as described below. Legacy entries use one `action` string. Versioned entries may instead use an ordered `actions` array to cycle actions on one registered chord:
 
@@ -183,7 +202,7 @@ The example above is the legacy listener format and remains supported. A version
 }
 ```
 
-Versioned settings accept an optional `shortcutPreset` selector: `go` (the default and existing built-in shortcuts), `spectacle`, or `rectangle-recommended`. If `shortcuts` is present, that explicit list takes precedence over the preset; unknown preset values are still rejected. The settings encoder writes the resolved shortcut list alongside non-Go preset tags, so the list remains authoritative if the tag is later edited. The Rectangle presets map the pinned defaults for actions supported here. The recommended preset includes Rectangle’s `centerTwoThirds` binding (Control+Option+R), which upstream enables only for installs above version 94; this project has no install marker and counts as a current install. The selector is versioned-only; legacy parsing remains unchanged, and a versioned file with neither a selector nor an explicit list uses the existing Go shortcuts.
+Versioned settings accept an optional `shortcutPreset` selector: `go` (the default; its shortcuts are the built-in list above, the same as `rectangle-recommended`), `spectacle`, or `rectangle-recommended`. If `shortcuts` is present, that explicit list takes precedence over the preset; unknown preset values are still rejected. The settings encoder writes the resolved shortcut list alongside non-Go preset tags, so the list remains authoritative if the tag is later edited. The Rectangle presets map the pinned defaults for actions supported here. The recommended preset includes Rectangle’s `centerTwoThirds` binding (Control+Option+R), which upstream enables only for installs above version 94; this project has no install marker and counts as a current install. The selector is versioned-only; legacy parsing remains unchanged, and a versioned file with neither a selector nor an explicit list uses the built-in shortcuts.
 
 The versioned `allowAnyShortcut` boolean defaults to `false`. When `true`, a shortcut may have an empty `modifiers` list, for example `{ "key": "F13", "modifiers": [], "action": "maximize" }`, which registers the bare key globally. It lifts only the at-least-one-modifier requirement: key names, duplicate chords, actions, modifier names and the 32-shortcut limit are still enforced. Legacy documents do not accept it, and `null` or a non-boolean value is rejected.
 

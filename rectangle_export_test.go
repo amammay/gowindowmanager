@@ -404,7 +404,10 @@ func TestRectangleExportDuplicateActionFirstWins(t *testing.T) {
 }
 
 func TestRectangleExportOmitsUnboundActions(t *testing.T) {
-	shortcuts, _ := exportedRectangleShortcuts(t, DefaultSettings())
+	settings := DefaultSettings()
+	settings.Shortcuts = settings.Shortcuts[:2]
+	settings.Shortcuts = append(settings.Shortcuts, Shortcut{Key: "Return", Modifiers: []string{"Control", "Option"}, Action: "maximize"})
+	shortcuts, _ := exportedRectangleShortcuts(t, settings)
 	want := map[string]rectangleExportedShortcut{
 		"leftHalf":  {KeyCode: 123, ModifierFlags: 786432},
 		"rightHalf": {KeyCode: 124, ModifierFlags: 786432},

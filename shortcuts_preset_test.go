@@ -23,7 +23,7 @@ func TestVersionedShortcutPresetsAndExplicitPrecedence(t *testing.T) {
 		wantKey  string
 		wantMods string
 	}{
-		{shortcutPresetGo, 3, "left-half", "Left", "Control+Option"},
+		{shortcutPresetGo, 22, "top-left", "U", "Control+Option"},
 		{shortcutPresetSpectacle, 16, "maximize", "F", "Option+Command"},
 		{shortcutPresetRectangleRecommended, 22, "top-left", "U", "Control+Option"},
 	} {
@@ -134,9 +134,6 @@ func TestInvalidShortcutPresetRejectedBeforeListenerStarts(t *testing.T) {
 
 func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {
 	want := map[string][]string{
-		shortcutPresetGo: {
-			"left-half|Left|Control+Option", "right-half|Right|Control+Option", "maximize|Return|Control+Option",
-		},
 		shortcutPresetSpectacle: {
 			"left-half|Left|Option+Command", "right-half|Right|Option+Command", "maximize|F|Option+Command",
 			"maximize-height|Up|Control+Option+Shift", "previous-display|Left|Control+Option+Command", "next-display|Right|Control+Option+Command",
@@ -154,6 +151,8 @@ func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {
 			"last-two-thirds|T|Control+Option", "last-third|G|Control+Option", "center-two-thirds|R|Control+Option",
 		},
 	}
+	// The go preset, the built-in default, is Rectangle's recommended set.
+	want[shortcutPresetGo] = want[shortcutPresetRectangleRecommended]
 	for name, expected := range want {
 		shortcuts, err := shortcutPresetShortcuts(name)
 		require.NoError(t, err)

@@ -15,7 +15,7 @@ const (
 // settings documents, as well as the listener's built-in configuration.
 func DefaultSettings() SettingsSnapshot {
 	return SettingsSnapshot{
-		Shortcuts:                       []Shortcut{{"Left", []string{"Control", "Option"}, "left-half", nil}, {"Right", []string{"Control", "Option"}, "right-half", nil}, {"Return", []string{"Control", "Option"}, "maximize", nil}},
+		Shortcuts:                       rectangleRecommendedShortcuts(),
 		ShortcutPreset:                  shortcutPresetGo,
 		SubsequentExecutionMode:         SubsequentNone,
 		SelectedCycleSizes:              defaultCycleSizeBits,
