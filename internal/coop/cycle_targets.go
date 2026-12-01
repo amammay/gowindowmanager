@@ -128,10 +128,10 @@ func framesMatch(lhs, rhs Rect, tolerance float64) bool {
 // observedFrameMatchesNonConfiguredCycleTarget ports the private function of
 // the same name. The observed size matches a cycle size that differs from the
 // configured size.
-func observedFrameMatchesNonConfiguredCycleTarget(cfg GeometryConfig, action string, observed, screen Rect, axis int, configuredSize, tolerance float64) bool {
-	observedSize := frameAxisSize(observed, axis)
-	for _, targetSize := range cycleTargetSizes(cfg, action, screen, axis) {
-		if math.Abs(targetSize-observedSize) <= tolerance && math.Abs(targetSize-configuredSize) > tolerance {
+func observedFrameMatchesNonConfiguredCycleTarget(g CleanupGeometry, observed Rect, configuredSize float64) bool {
+	observedSize := frameAxisSize(observed, g.Axis)
+	for _, targetSize := range cycleTargetSizes(g.Config, g.Action, g.Screen, g.Axis) {
+		if math.Abs(targetSize-observedSize) <= g.Tolerance && math.Abs(targetSize-configuredSize) > g.Tolerance {
 			return true
 		}
 	}
@@ -154,20 +154,20 @@ func observedFrameMatchesCycleTarget(cfg GeometryConfig, action string, observed
 // same name. A neighbor on the moved edge is narrower than the configured size
 // and matches a cycle size of the adjacent action, which means the observed
 // window is not a cleanup source: the neighbor already occupies the space.
-func adjacentSmallerCycleTargetContainsWindow(cfg GeometryConfig, candidates []Candidate, observed Rect, action string, screen Rect, axis int, movedEdge MovedEdge, configuredSize, tolerance float64) bool {
-	adjacentAction, ok := AdjacentCycleAction(action, movedEdge)
+func adjacentSmallerCycleTargetContainsWindow(g CleanupGeometry, candidates []Candidate, observed Rect, configuredSize float64) bool {
+	adjacentAction, ok := AdjacentCycleAction(g.Action, g.MovedEdge)
 	if !ok {
 		return false
 	}
-	adjacentSizes := cycleTargetSizes(cfg, adjacentAction, screen, axis)
-	sizeTolerance := math.Max(4, tolerance)
+	adjacentSizes := cycleTargetSizes(g.Config, adjacentAction, g.Screen, g.Axis)
+	sizeTolerance := math.Max(4, g.Tolerance)
 
 	for _, candidate := range candidates {
 		frame := candidate.Frame
-		if !frameIsAdjacentToCleanupSource(cfg, frame, observed, movedEdge, axis, tolerance) {
+		if !frameIsAdjacentToCleanupSource(g.Config, frame, observed, g.MovedEdge, g.Axis, g.Tolerance) {
 			continue
 		}
-		currentSize := frameAxisSize(frame, axis)
+		currentSize := frameAxisSize(frame, g.Axis)
 		if !(currentSize < configuredSize-sizeTolerance) {
 			continue
 		}

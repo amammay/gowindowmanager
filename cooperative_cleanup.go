@@ -74,7 +74,8 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 	}
 	geo := setup.geo
 	candidates, byID, focusedLive := r.neighbours(m.windowsOn(r.flip(setup.screen)), req.focusedID)
-	observed, ok := coop.CleanupSourceFrame(r.cfg, setup.previous, coop.Rect(setup.oldFocused), candidates, coop.Rect(setup.screen), geo.axis, geo.movedEdge, geo.tolerance, geo.captureTolerance)
+	cleanup := coop.CleanupGeometry{Config: r.cfg, Action: setup.previous, Screen: coop.Rect(setup.screen), Axis: geo.axis, MovedEdge: geo.movedEdge, Tolerance: geo.tolerance}
+	observed, ok := coop.CleanupSourceFrame(cleanup, coop.Rect(setup.oldFocused), candidates, geo.captureTolerance)
 	if !ok {
 		return
 	}
@@ -91,11 +92,11 @@ func (m *coopMove) cleanUp(resultingTL Rect) {
 	}
 	// A window whose last action was repeated may also target the cycle sizes.
 	repeatedLast := last.count > 1
-	target, ok := coop.CleanupTargetFrame(r.cfg, setup.previous, observed, coop.Rect(setup.screen), geo.axis, geo.movedEdge, geo.tolerance, repeatedLast, targetCandidates)
+	target, ok := coop.CleanupTargetFrame(cleanup, observed, repeatedLast, targetCandidates)
 	if !ok {
 		return
 	}
-	if !coop.CleanupDestinationAllowsSourceResize(r.cfg, setup.previous, observed, target, coop.Rect(focusedDestination), coop.Rect(setup.screen), geo.axis, geo.movedEdge, geo.tolerance) {
+	if !coop.CleanupDestinationAllowsSourceResize(cleanup, observed, target, coop.Rect(focusedDestination)) {
 		return
 	}
 
