@@ -100,10 +100,8 @@ func TestChangeSizeMatchesUpstreamArithmetic(t *testing.T) {
 		{"smaller-width too small", "smaller-width", Rect{100, 100, 260, 300}, Rect{100, 100, 260, 300}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := resizePlacement(tc.w, bounds, tc.action)
-				require.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
-			}
+			got := resizePlacement(tc.w, bounds, tc.action)
+			require.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
 		})
 	}
 }

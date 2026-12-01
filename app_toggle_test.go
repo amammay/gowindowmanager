@@ -71,10 +71,8 @@ func TestShortcutsSuspendedForTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			{
-				got := shortcutsSuspendedFor(c.bundleID, c.available, c.disabled)
-				require.Equalf(t, c.want, got, "shortcutsSuspendedFor(%q, %v, %v) = %v, want %v", c.bundleID, c.available, c.disabled, got, c.want)
-			}
+			got := shortcutsSuspendedFor(c.bundleID, c.available, c.disabled)
+			require.Equalf(t, c.want, got, "shortcutsSuspendedFor(%q, %v, %v) = %v, want %v", c.bundleID, c.available, c.disabled, got, c.want)
 		})
 	}
 }

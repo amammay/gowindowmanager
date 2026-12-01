@@ -90,10 +90,8 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"empty visible frame", "top-half", hpLeftHalf, Rect{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true)
-				assert.Falsef(t, ok, "%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
-			}
+			got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true)
+			assert.Falsef(t, ok, "%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
 		})
 	}
 	// Negative origin and odd dimensions: sizes floor, trailing edges stay flush.

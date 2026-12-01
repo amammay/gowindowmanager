@@ -154,10 +154,8 @@ func TestCombinedDisplaysSettingDecoding(t *testing.T) {
 		}
 	})
 	t.Run("legacy document rejected", func(t *testing.T) {
-		{
-			_, err := DecodeSettings(strings.NewReader(`{"combinedDisplayMode":true}`))
-			require.Error(t, err, "legacy combinedDisplayMode succeeded; want legacy rejection")
-		}
+		_, err := DecodeSettings(strings.NewReader(`{"combinedDisplayMode":true}`))
+		require.Error(t, err, "legacy combinedDisplayMode succeeded; want legacy rejection")
 	})
 	t.Run("round trip", func(t *testing.T) {
 		on := DefaultSettings()

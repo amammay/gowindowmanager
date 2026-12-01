@@ -52,10 +52,8 @@ func TestPacingSampleTime(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			{
-				got := sampleTime(1, c.deadline, interval)
-				assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
-			}
+			got := sampleTime(1, c.deadline, interval)
+			assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
 		})
 	}
 }

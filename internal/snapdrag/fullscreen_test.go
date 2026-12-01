@@ -43,9 +43,7 @@ func TestFullScreenSnapGate(t *testing.T) {
 		require.Falsef(t, !ok || d != two[1], "display = %+v ok=%v, want the second display", d, ok)
 	})
 	t.Run("an empty window frame has no display", func(t *testing.T) {
-		{
-			_, ok := DisplayContaining(on(geometry.Rect{X: 10, Y: 10}), two)
-			require.Falsef(t, ok, "empty window matched a display")
-		}
+		_, ok := DisplayContaining(on(geometry.Rect{X: 10, Y: 10}), two)
+		require.Falsef(t, ok, "empty window matched a display")
 	})
 }

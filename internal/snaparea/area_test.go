@@ -160,10 +160,8 @@ func TestResolverActionsOverrideAndPrior(t *testing.T) {
 		}
 	})
 	t.Run("point outside every screen", func(t *testing.T) {
-		{
-			got := ResolveAt([]Frame{frame}, Point{500, 400}, nil, DefaultOptions())
-			assert.Nilf(t, got, "got %+v, want nil", got)
-		}
+		got := ResolveAt([]Frame{frame}, Point{500, 400}, nil, DefaultOptions())
+		assert.Nilf(t, got, "got %+v, want nil", got)
 	})
 	t.Run("prior area reaches the calculation", func(t *testing.T) {
 		prior := &Area{Screen: 0, Directional: DirBottom, Action: ActFirstThird}

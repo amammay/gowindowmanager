@@ -218,10 +218,8 @@ func TestTitleBarClickAccepted(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			{
-				got := titleBarClickAccepted(c.hit, c.at, c.settings)
-				assert.Equalf(t, c.want, got, "%s: accepted = %v, want %v", c.name, got, c.want)
-			}
+			got := titleBarClickAccepted(c.hit, c.at, c.settings)
+			assert.Equalf(t, c.want, got, "%s: accepted = %v, want %v", c.name, got, c.want)
 		})
 	}
 }

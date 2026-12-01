@@ -24,10 +24,8 @@ func TestUTF8PrefixCutsBetweenCharacters(t *testing.T) {
 		{"\xffab", 1, "a"},
 	} {
 		t.Run(c.value, func(t *testing.T) {
-			{
-				got := UTF8Prefix(c.value, c.limit)
-				assert.Equalf(t, c.want, got, "UTF8Prefix(%q, %d) = %q, want %q", c.value, c.limit, got, c.want)
-			}
+			got := UTF8Prefix(c.value, c.limit)
+			assert.Equalf(t, c.want, got, "UTF8Prefix(%q, %d) = %q, want %q", c.value, c.limit, got, c.want)
 		})
 	}
 }

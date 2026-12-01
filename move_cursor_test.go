@@ -366,10 +366,8 @@ func TestMoveCursorSettingDecoding(t *testing.T) {
 				}
 			})
 			t.Run("legacy document rejected", func(t *testing.T) {
-				{
-					_, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`))
-					require.Errorf(t, err, "legacy %s succeeded; want legacy rejection", key)
-				}
+				_, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`))
+				require.Errorf(t, err, "legacy %s succeeded; want legacy rejection", key)
 			})
 			t.Run("encode round trip", func(t *testing.T) {
 				on := DefaultSettings()

@@ -31,10 +31,8 @@ func runCompoundCases(t *testing.T, c CompoundArea, frame Frame, opts Options, t
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := resolveCompound(c, frame, tt.loc, tt.prior, opts)
-				assert.Equalf(t, tt.want, got, "loc %v prior %q = %q, want %q", tt.loc, tt.prior, got, tt.want)
-			}
+			got := resolveCompound(c, frame, tt.loc, tt.prior, opts)
+			assert.Equalf(t, tt.want, got, "loc %v prior %q = %q, want %q", tt.loc, tt.prior, got, tt.want)
 		})
 	}
 }

@@ -59,10 +59,8 @@ func TestShortcutDisplay(t *testing.T) {
 		{"K", []string{"Control"}, "⌃K"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
-			{
-				got := shortcutDisplay(tc.key, tc.mods)
-				assert.Equalf(t, tc.want, got, "shortcutDisplay(%s, %v) = %q; want %q", tc.key, tc.mods, got, tc.want)
-			}
+			got := shortcutDisplay(tc.key, tc.mods)
+			assert.Equalf(t, tc.want, got, "shortcutDisplay(%s, %v) = %q; want %q", tc.key, tc.mods, got, tc.want)
 		})
 	}
 }

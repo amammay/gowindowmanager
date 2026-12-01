@@ -72,10 +72,8 @@ func TestStageStripSideFollowsDockAndLocale(t *testing.T) {
 		{"right dock wins over right to left", 2, true, stageStripLeft},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := stageStripSideFor(tc.orientation, tc.rtl)
-				require.Equalf(t, tc.want, got, "side = %v; want %v", got, tc.want)
-			}
+			got := stageStripSideFor(tc.orientation, tc.rtl)
+			require.Equalf(t, tc.want, got, "side = %v; want %v", got, tc.want)
 		})
 	}
 }
@@ -95,10 +93,8 @@ func TestStageReservedVisibleByFractionAndPoints(t *testing.T) {
 		{"one point is points, not a fraction", 1, stageStripLeft, Rect{1, 25, 999, 775}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := stageReservedVisible(v, tc.size, tc.side)
-				require.Equalf(t, tc.want, got, "Visible = %+v; want %+v", got, tc.want)
-			}
+			got := stageReservedVisible(v, tc.size, tc.side)
+			require.Equalf(t, tc.want, got, "Visible = %+v; want %+v", got, tc.want)
 		})
 	}
 }

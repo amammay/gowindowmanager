@@ -307,10 +307,8 @@ func TestDisplayMatchSettingDecoding(t *testing.T) {
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
-		{
-			_, err := DecodeSettings(strings.NewReader(`{"attemptMatchOnNextPrevDisplay":true}`))
-			require.Error(t, err, "legacy attemptMatchOnNextPrevDisplay succeeded; want legacy rejection")
-		}
+		_, err := DecodeSettings(strings.NewReader(`{"attemptMatchOnNextPrevDisplay":true}`))
+		require.Error(t, err, "legacy attemptMatchOnNextPrevDisplay succeeded; want legacy rejection")
 	})
 	t.Run("encode round-trip preserves true", func(t *testing.T) {
 		settings := DefaultSettings()
@@ -383,10 +381,8 @@ func TestCenterOnFitsExceedsAndRounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := centerOn(tc.window, tc.dest)
-				require.Equalf(t, tc.want, got, "centerOn(%+v, %+v) = %+v; want %+v", tc.window, tc.dest, got, tc.want)
-			}
+			got := centerOn(tc.window, tc.dest)
+			require.Equalf(t, tc.want, got, "centerOn(%+v, %+v) = %+v; want %+v", tc.window, tc.dest, got, tc.want)
 		})
 	}
 }
@@ -414,10 +410,8 @@ func TestRelativeOnClampsEachEdge(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := relativeOn(tc.window, source, dest)
-				require.Equalf(t, tc.want, got, "relativeOn(%+v) = %+v; want %+v", tc.window, got, tc.want)
-			}
+			got := relativeOn(tc.window, source, dest)
+			require.Equalf(t, tc.want, got, "relativeOn(%+v) = %+v; want %+v", tc.window, got, tc.want)
 		})
 	}
 }

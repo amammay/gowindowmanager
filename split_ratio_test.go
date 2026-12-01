@@ -134,10 +134,8 @@ func TestSplitHalvesAtSixtyForty(t *testing.T) {
 		{"bottom-half", Rect{10, 321, 1001, 700}},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			{
-				got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
-				assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
-			}
+			got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
+			assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
 		})
 	}
 }
@@ -181,10 +179,8 @@ func TestSplitCornersCombineBothRatios(t *testing.T) {
 		{"bottom-right", Rect{611, 321, 400, 700}},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			{
-				got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
-				assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
-			}
+			got := placeOnSplit(Rect{}, f, mustAction(tc.action), r)
+			assert.Equalf(t, tc.want, got, "%s = %+v, want %+v", tc.action, got, tc.want)
 		})
 	}
 }
@@ -347,10 +343,8 @@ func TestSplitOneShotUsesConfiguredRatios(t *testing.T) {
 		{"bottom-right", Rect{601, 301, 400, 700}},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			{
-				got := run(configured, tc.action)
-				assert.Equalf(t, tc.want, got, "configured one-shot %s = %+v, want %+v", tc.action, got, tc.want)
-			}
+			got := run(configured, tc.action)
+			assert.Equalf(t, tc.want, got, "configured one-shot %s = %+v, want %+v", tc.action, got, tc.want)
 		})
 	}
 	{

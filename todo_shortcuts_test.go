@@ -156,10 +156,8 @@ func TestReloadedTodoModeKeepsOverrideUnlessFileChanged(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := reloadedTodoMode(tc.effective, tc.fileAtLast, tc.now)
-				require.Equalf(t, tc.want, got, "reloadedTodoMode(%v, %v, %v) = %v; want %v", tc.effective, tc.fileAtLast, tc.now, got, tc.want)
-			}
+			got := reloadedTodoMode(tc.effective, tc.fileAtLast, tc.now)
+			require.Equalf(t, tc.want, got, "reloadedTodoMode(%v, %v, %v) = %v; want %v", tc.effective, tc.fileAtLast, tc.now, got, tc.want)
 		})
 	}
 }
@@ -434,10 +432,8 @@ func TestTodoShortcutSettingsRejected(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.json, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.json))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.json))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
 		})
 	}
 }

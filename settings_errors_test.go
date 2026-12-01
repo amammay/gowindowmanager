@@ -47,10 +47,8 @@ func TestDecodeSettingsRejectsMalformedDocuments(t *testing.T) {
 		{versioned(`"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left-half","extra":1}]`), "decode shortcut list"},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.input))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%s: error = %v; want it to contain %q", tc.input, err, tc.want)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.input))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%s: error = %v; want it to contain %q", tc.input, err, tc.want)
 		})
 	}
 	{

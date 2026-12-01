@@ -691,10 +691,8 @@ func TestCoopFrameOccupiesSourceFor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := frameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol)
-				assert.Equalf(t, tc.want, got, "%s: occupies = %v, want %v", tc.name, got, tc.want)
-			}
+			got := frameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol)
+			assert.Equalf(t, tc.want, got, "%s: occupies = %v, want %v", tc.name, got, tc.want)
 		})
 	}
 }

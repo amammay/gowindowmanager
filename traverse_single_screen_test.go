@@ -188,10 +188,8 @@ func TestTraverseSingleScreenSettingDecoding(t *testing.T) {
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
-		{
-			_, err := DecodeSettings(strings.NewReader(`{"traverseSingleScreen":true}`))
-			require.Error(t, err, "legacy traverseSingleScreen succeeded; want legacy rejection")
-		}
+		_, err := DecodeSettings(strings.NewReader(`{"traverseSingleScreen":true}`))
+		require.Error(t, err, "legacy traverseSingleScreen succeeded; want legacy rejection")
 	})
 }
 
