@@ -105,8 +105,7 @@ func (c *menuBarController) applySettingsChange(change settingsWindowChange) err
 		c.log("menu bar: settings need --config so the change can be saved")
 		return nil
 	}
-	switch change.ID {
-	case settingsIDImportRectangleConfig:
+	if change.ID == settingsIDImportRectangleConfig {
 		return c.importRectangleConfig(change.Value)
 	}
 	if change.ID == settingsIDLaunchOnLogin {

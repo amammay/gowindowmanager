@@ -131,10 +131,10 @@ func TestTodoReservedAreaLookupFailureProceedsUnreserved(t *testing.T) {
 		"native error": func(f *fakeTodoNative) { f.listErr = errors.New("accessibility unavailable") },
 		"no windows":   func(f *fakeTodoNative) { f.windows = map[string][]historyWindow{} },
 	}
-	for name, break_ := range tests {
+	for name, breakNative := range tests {
 		t.Run(name, func(t *testing.T) {
 			r := newReservedRig(todoTestSettings(), todoOneDisplay, 0, Rect{600, 100, 300, 500}, Rect{100, 100, 300, 300})
-			break_(r.native)
+			breakNative(r.native)
 			{
 				err := r.s.Perform("maximize")
 				require.NoErrorf(t, err, "maximize failed: %v", err)

@@ -184,7 +184,8 @@ func mustAction(name string) ActionDefinition { d, _ := LookupAction(name); retu
 func cycleHalfSize(window, bounds Rect, action string, state *historyState, fractions []float64, env cycleEnv) Rect {
 	split := env.split(bounds)
 	sizeRect := func(f float64) Rect { return halfCycleRect(window, bounds, action, f, split) }
-	fraction, next := .5, -1
+	var fraction float64
+	var next int
 	if env.cooperative {
 		fraction, next = cooperativeCycleStep(window, cycleTable{fractions: fractions, last: state.halfCycleIndex, sizeRect: sizeRect}, true, cycleFrameMatch{})
 	} else {

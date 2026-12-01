@@ -31,7 +31,7 @@ func NewWindowDragGeometry(initialFrame, initialServerFrame, serverFrame *geomet
 
 // usableServerFrame is a WindowServer frame that the drag geometry accepts.
 func usableServerFrame(r *geometry.Rect) bool {
-	return r != nil && (*r).IsFinite() && !(*r).IsEmpty()
+	return r != nil && r.IsFinite() && !r.IsEmpty()
 }
 
 // IsResizing reports whether the window changed size along a shared edge.

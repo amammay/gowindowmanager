@@ -36,6 +36,8 @@ jobs:
           name: release-check-report
           path: ${{ runner.temp }}/release-check/*.md
           if-no-files-found: warn
+      - name: golangci-lint
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
       - name: Smoke-test Go installation
         run: |
           export GOBIN="$RUNNER_TEMP/gowindowmanager-go-install"

@@ -314,7 +314,7 @@ func (s *actionSession) planRepeatHalfPhase(p *placementPlan) (bool, error) {
 
 // planRepeatMonitorPhase handles repeats that move a half or a cycle between
 // displays.
-func (s *actionSession) planRepeatMonitorPhase(p *placementPlan) (bool, error) {
+func (s *actionSession) planRepeatMonitorPhase(p *placementPlan) (bool, error) { //nolint:unparam // every repeat phase shares one signature
 	frame, ds, primary, action, d, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.context.definition, p.history.state
 	mode, repeated := s.subsequentExecutionMode, p.history.repeated
 	switch {
@@ -345,7 +345,7 @@ func (s *actionSession) planRepeatMonitorPhase(p *placementPlan) (bool, error) {
 // planRepeatSubPositionPhase handles the tracked sub-position cycles: vertical
 // sixths, vertical bands and thirds, and the grid cells. Each one applies only
 // when its mode is enabled.
-func (s *actionSession) planRepeatSubPositionPhase(p *placementPlan) (bool, error) {
+func (s *actionSession) planRepeatSubPositionPhase(p *placementPlan) (bool, error) { //nolint:unparam // every repeat phase shares one signature
 	frame, ds, primary, action, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.history.state
 	repeated := p.history.repeated
 	enabled := subsequentModeEnabled(s.subsequentExecutionMode)
@@ -361,9 +361,10 @@ func (s *actionSession) planRepeatSubPositionPhase(p *placementPlan) (bool, erro
 		b := bounds()
 		lastSub := state.lastSubPosition
 		if b.Width <= b.Height {
-			if lastSub == "two-start" {
+			switch lastSub {
+			case "two-start":
 				lastSub = "top-vertical-two-thirds"
-			} else if lastSub == "two-end" {
+			case "two-end":
 				lastSub = "bottom-vertical-two-thirds"
 			}
 		}
@@ -390,7 +391,7 @@ func (s *actionSession) planRepeatSubPositionPhase(p *placementPlan) (bool, erro
 
 // planRepeatTrackedPhase handles the corner, center and third/fourth cycles, plus
 // first/last-edge thirds and fourths that cross displays.
-func (s *actionSession) planRepeatTrackedPhase(p *placementPlan) (bool, error) {
+func (s *actionSession) planRepeatTrackedPhase(p *placementPlan) (bool, error) { //nolint:unparam // every repeat phase shares one signature
 	frame, ds, primary, action, d, state := p.context.frame, p.context.displays, p.context.primary, p.context.action, p.context.definition, p.history.state
 	mode, repeated := s.subsequentExecutionMode, p.history.repeated
 	enabled := subsequentModeEnabled(mode)
@@ -414,9 +415,10 @@ func (s *actionSession) planRepeatTrackedPhase(p *placementPlan) (bool, error) {
 		p.target.subPositionApplied = true
 	case enabled && isTrackedThirdFourthAction(action):
 		lastSub := state.lastSubPosition
-		if lastSub == "top-vertical-two-thirds" {
+		switch lastSub {
+		case "top-vertical-two-thirds":
 			lastSub = "two-start"
-		} else if lastSub == "bottom-vertical-two-thirds" {
+		case "bottom-vertical-two-thirds":
 			lastSub = "two-end"
 		}
 		p.target.frame, p.target.positionAction = thirdFourthPlacement(action, thirdFourthHistory{

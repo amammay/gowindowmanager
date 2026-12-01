@@ -368,7 +368,6 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 	// Cycle widths for the left half are 333, 500 and 666. A width strictly
 	// between 333 and 500, each moved in by 4, is pinned at 333.
 	cfg := geomCfg(GeomEven, 0)
-	const tol = 8.0
 	screen := geomScreen
 	cases := []struct {
 		name     string
@@ -385,7 +384,7 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 		{"above the second size", Rect{X: 0, Y: 0, Width: 600, Height: 800}, Rect{}, false},
 	}
 	for _, tc := range cases {
-		got, ok := minimumRestrictedCleanupTargetFrame(cfg, "left-half", tc.observed, screen, ExpansionHorizontal, edgeRight, tol)
+		got, ok := minimumRestrictedCleanupTargetFrame(cfg, "left-half", tc.observed, screen, ExpansionHorizontal, edgeRight)
 		if ok != tc.ok {
 			assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
 			continue

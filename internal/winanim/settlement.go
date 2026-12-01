@@ -21,12 +21,12 @@ import (
 type settlementKind int
 
 const (
-	SettlementWaiting settlementKind = iota
-	SettlementRetrySize
-	SettlementRetrySizeAt
-	SettlementAlign
-	SettlementComplete
-	SettlementFailed
+	settlementWaiting settlementKind = iota
+	settlementRetrySize
+	settlementRetrySizeAt
+	settlementAlign
+	settlementComplete
+	settlementFailed
 )
 
 // settlementDecision ports WindowAnimationSettlement.Decision. frame is the
@@ -110,11 +110,11 @@ func newSettlement(startedAt float64, opts settlementOptions) *settlement {
 func sizeOf(r geometry.Rect) Size { return Size{Width: r.Width, Height: r.Height} }
 
 func complete(frame geometry.Rect) settlementDecision {
-	return settlementDecision{kind: SettlementComplete, frame: frame}
+	return settlementDecision{kind: settlementComplete, frame: frame}
 }
 
 func alignDecision(frame geometry.Rect) settlementDecision {
-	return settlementDecision{kind: SettlementAlign, frame: frame}
+	return settlementDecision{kind: settlementAlign, frame: frame}
 }
 
 func decision(kind settlementKind) settlementDecision {
@@ -193,10 +193,10 @@ type continuation struct {
 func (s *settlement) observe(ax geometry.Rect, server *geometry.Rect, destination geometry.Rect,
 	placement Placement, origin geometry.Rect, now float64) settlementDecision {
 	if !(now-s.startedAt < SettlementDeadline) {
-		return decision(SettlementFailed)
+		return decision(settlementFailed)
 	}
 	if server == nil || !Valid(ax) || !Valid(*server) || !near(ax, *server, SizeTolerance) {
-		return s.observeUncorroborated(ax, now)
+		return s.observeUncorroborated(now)
 	}
 	sizeDiffers := math.Abs(ax.Width-destination.Width) > SizeTolerance ||
 		math.Abs(ax.Height-destination.Height) > SizeTolerance
@@ -214,7 +214,7 @@ func (s *settlement) observe(ax geometry.Rect, server *geometry.Rect, destinatio
 		return s.advanceAlignment(ax, sizeDiffers, now)
 	}
 	if !(now-s.verificationStartedAt < VerificationGrace) {
-		return decision(SettlementFailed)
+		return decision(settlementFailed)
 	}
 	if decision, ok := s.probeConstrainedEdge(ax, destination, placement, sizeDiffers, now); ok {
 		return decision
@@ -234,7 +234,7 @@ func (s *settlement) observe(ax geometry.Rect, server *geometry.Rect, destinatio
 
 // observeUncorroborated handles a readback that AX and WindowServer do not agree on,
 // or that is not valid. It drops the observation and fails only after the grace period.
-func (s *settlement) observeUncorroborated(ax geometry.Rect, now float64) settlementDecision {
+func (s *settlement) observeUncorroborated(now float64) settlementDecision {
 	s.previous = nil
 	s.stableSince = nil
 	s.completionCandidate = nil
@@ -243,9 +243,9 @@ func (s *settlement) observeUncorroborated(ax geometry.Rect, now float64) settle
 		s.alignment.lastTick = now
 	}
 	if now-s.verificationStartedAt < VerificationGrace {
-		return decision(SettlementWaiting)
+		return decision(settlementWaiting)
 	}
-	return decision(SettlementFailed)
+	return decision(settlementFailed)
 }
 
 // acceptQuantizedAlignment accepts a final position that an app quantized, once an
@@ -330,7 +330,7 @@ func (s *settlement) advanceAlignment(ax geometry.Rect, sizeDiffers bool, now fl
 		// from the geometry reported by both AX and WindowServer.
 		s.alignment = nil
 		s.resetObservation(now)
-		return decision(SettlementWaiting)
+		return decision(settlementWaiting)
 	}
 	m.elapsed += swiftMin(MaxAlignmentStep, swiftMax(0, now-m.lastTick))
 	m.lastTick = now
@@ -370,7 +370,7 @@ func (s *settlement) probeConstrainedEdge(ax geometry.Rect, destination geometry
 	// for a stable size.
 	s.sizeRetries++
 	s.resetObservation(now)
-	return settlementDecision{kind: SettlementRetrySizeAt, position: position}, true
+	return settlementDecision{kind: settlementRetrySizeAt, position: position}, true
 }
 
 // waitForStableFrame tracks how long the readback has held still. It returns true
@@ -381,7 +381,7 @@ func (s *settlement) waitForStableFrame(ax geometry.Rect, sizeDiffers bool, now 
 		if !(s.previous != nil && near(*s.previous, ax, SizeTolerance)) {
 			s.previous = new(ax)
 			s.stableSince = new(now)
-			return decision(SettlementWaiting), true
+			return decision(settlementWaiting), true
 		}
 	} else if s.stableSince == nil {
 		s.previous = new(ax)
@@ -395,7 +395,7 @@ func (s *settlement) waitForStableFrame(ax geometry.Rect, sizeDiffers bool, now 
 		}
 	}
 	if s.stableSince == nil || !(now-*s.stableSince+StabilityEpsilon >= stabilityInterval) {
-		return decision(SettlementWaiting), true
+		return decision(settlementWaiting), true
 	}
 	return settlementDecision{}, false
 }
@@ -422,7 +422,7 @@ func (s *settlement) settleSize(ax geometry.Rect, aligned geometry.Rect, placeme
 		if near(ax, aligned, s.alignmentTolerance) {
 			s.sizeRetries++
 			s.resetObservation(now)
-			return decision(SettlementRetrySize), true
+			return decision(settlementRetrySize), true
 		}
 		return settlementDecision{}, false
 	}
@@ -462,9 +462,9 @@ func (s *settlement) beginFirstSizeRetry(ax geometry.Rect, aligned geometry.Rect
 		}
 	}
 	if position == (Point{X: ax.X, Y: ax.Y}) {
-		return decision(SettlementRetrySize)
+		return decision(settlementRetrySize)
 	}
-	return settlementDecision{kind: SettlementRetrySizeAt, position: position}
+	return settlementDecision{kind: settlementRetrySizeAt, position: position}
 }
 
 // approachAligned starts or continues a position correction toward aligned. A
@@ -522,7 +522,7 @@ func (s *settlement) approachAligned(ax geometry.Rect, aligned geometry.Rect, si
 		m.expected = next
 		return s.requestAlignment(next, ax)
 	}
-	return decision(SettlementWaiting)
+	return decision(settlementWaiting)
 }
 
 // requestAlignment ports WindowAnimationSettlement.requestAlignment.
@@ -582,9 +582,9 @@ func (s *settlement) resetObservation(now float64) {
 type releasedSnapDecision int
 
 const (
-	ReleasedSnapWaiting releasedSnapDecision = iota
-	ReleasedSnapReady
-	ReleasedSnapTimedOut
+	releasedSnapWaiting releasedSnapDecision = iota
+	releasedSnapReady
+	releasedSnapTimedOut
 )
 
 // releasedSnapStability ports WindowReleasedSnapStability. It waits for a
@@ -605,7 +605,7 @@ func (s *releasedSnapStability) observe(ax geometry.Rect, server *geometry.Rect,
 	if server != nil && Valid(ax) && Valid(*server) && near(ax, *server, 1) {
 		if s.previous != nil && near(*s.previous, *server, 1) {
 			if s.stableSince != nil && now-*s.stableSince >= 1.0/30 {
-				return ReleasedSnapReady
+				return releasedSnapReady
 			}
 		} else {
 			s.stableSince = new(now)
@@ -616,9 +616,9 @@ func (s *releasedSnapStability) observe(ax geometry.Rect, server *geometry.Rect,
 		s.stableSince = nil
 	}
 	if now-s.startedAt >= 0.15 {
-		return ReleasedSnapTimedOut
+		return releasedSnapTimedOut
 	}
-	return ReleasedSnapWaiting
+	return releasedSnapWaiting
 }
 
 // handoffEvidence ports WindowAnimationHandoff.Evidence: the final geometry

@@ -248,7 +248,7 @@ func TestAskRunningListenerNeverSignalsWhenLockFree(t *testing.T) {
 		running := errors.New("already running")
 		{
 			err := askRunningListener(path, true, io.Discard, running)
-			require.Truef(t, (err) == (running), "%s: err = %v, want the original error", path, err)
+			require.Equalf(t, running, err, "%s: want the original error", path)
 		}
 		if len(*sent) != 0 {
 			require.FailNowf(t, "test failure", "%s: signalled %v while the lock was free", path, *sent)
@@ -263,7 +263,7 @@ func TestAskRunningListenerNeverSignalsUnreadablePID(t *testing.T) {
 	running := errors.New("already running")
 	{
 		err := askRunningListener(path, true, io.Discard, running)
-		require.Truef(t, (err) == (running), "err = %v, want the original error", err)
+		require.Equal(t, running, err, "want the original error")
 	}
 	if len(*sent) != 0 {
 		require.FailNowf(t, "test failure", "signalled %v with an unreadable PID", *sent)
@@ -277,7 +277,7 @@ func TestAskRunningListenerNeverSignalsItself(t *testing.T) {
 	running := errors.New("already running")
 	{
 		err := askRunningListener(path, true, io.Discard, running)
-		require.Truef(t, (err) == (running), "err = %v, want the original error", err)
+		require.Equal(t, running, err, "want the original error")
 	}
 	if len(*sent) != 0 {
 		require.FailNowf(t, "test failure", "signalled its own PID: %v", *sent)

@@ -107,7 +107,7 @@ type settingsDocument struct {
 	UnsnapRestore                                  json.RawMessage `json:"unsnapRestore"`
 	UnsnapRestoreFromSizeChange                    json.RawMessage `json:"unsnapRestoreFromSizeChange"`
 	IgnoreDragSnapToo                              json.RawMessage `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds                            json.RawMessage `json:"fullIgnoreBundleIds"`
+	FullIgnoreBundleIDs                            json.RawMessage `json:"fullIgnoreBundleIds"`
 	ObtainWindowOnClick                            json.RawMessage `json:"obtainWindowOnClick"`
 	HapticFeedbackOnSnap                           json.RawMessage `json:"hapticFeedbackOnSnap"`
 	ShowAllActionsInMenu                           json.RawMessage `json:"showAllActionsInMenu"`

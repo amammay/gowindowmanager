@@ -308,11 +308,11 @@ func TestCanSnapRefusesStageStripWindows(t *testing.T) {
 	other := uint32(8)
 	stage := func(id uint32) bool { return id == inStrip }
 	m := &snapDragMachine{stageStrip: stage}
-	m.windowId = &inStrip
+	m.windowID = &inStrip
 	require.False(t, m.canSnap(snapdrag.Event{}), "a window in a Stage Manager strip group can snap")
-	m.windowId = &other
+	m.windowID = &other
 	require.True(t, m.canSnap(snapdrag.Event{}), "a window outside the strip cannot snap")
-	m.windowId = nil
+	m.windowID = nil
 	require.True(t, m.canSnap(snapdrag.Event{}), "a drag without a window identifier cannot snap")
 }
 

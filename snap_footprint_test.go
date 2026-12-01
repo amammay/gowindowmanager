@@ -314,7 +314,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			area := snaparea.Area{Screen: 0, Directional: snaparea.DirRight, Action: "right-half"}
 			id := uint32(7)
 			c.machine.windowElement = &snapDragWindowAdapter{native: c.native, w: r.window(id), owned: true}
-			c.machine.windowId = &id
+			c.machine.windowID = &id
 			c.machine.showPreview(area, r.ax.frame)
 			c.machine.commitSnap(area)
 			require.False(t, !c.footprintHeld || !r.animator.Busy(), "old cleanup dismissed the replacement preview")
@@ -342,7 +342,7 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			id := uint32(7)
 			area := snaparea.Area{Screen: 0, Directional: snaparea.DirLeft, Action: "left-half"}
 			c.machine.windowElement = &snapDragWindowAdapter{native: tap, w: r.window(id), owned: true}
-			c.machine.windowId = &id
+			c.machine.windowID = &id
 			c.machine.showPreview(area, initial)
 			c.machine.commitSnap(area)
 			if !fp.shown || !c.footprintHeld || !r.animator.Busy() {

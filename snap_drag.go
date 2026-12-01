@@ -58,9 +58,9 @@ type snapDragMachine struct {
 	previewShown    bool // stands in for box.realIsVisible
 
 	windowElement           snapDragWindow
-	windowId                *uint32
-	windowIdAttempt         int
-	lastWindowIdAttempt     *float64
+	windowID                *uint32
+	windowIDAttempt         int
+	lastWindowIDAttempt     *float64
 	initialWindowRect       *Rect
 	initialWindowServerRect *Rect
 	initialCursorLocation   *snaparea.Point
@@ -198,8 +198,8 @@ func (m *snapDragMachine) snapFastDrag(ev snapdrag.Event) {
 		return
 	}
 	// Displayed bounds may still have the old size just after finish().
-	if !m.windowMoving && m.windowId != nil {
-		m.unsnapRestore(*m.windowId, Rect(geometry.CurrentFrame), (*snaparea.Point)(ev.LocationPtr()))
+	if !m.windowMoving && m.windowID != nil {
+		m.unsnapRestore(*m.windowID, Rect(geometry.CurrentFrame), (*snaparea.Point)(ev.LocationPtr()))
 	}
 	area := m.resolve(m.cursorFor(ev), m.currentSnapArea)
 	if area == nil {
@@ -239,19 +239,19 @@ func (m *snapDragMachine) mouseDragged(ev snapdrag.Event) {
 // to the attempt limit. It returns false for an event inside the retry interval,
 // which the drag ignores.
 func (m *snapDragMachine) retryWindowIdentity(ev snapdrag.Event) bool {
-	if m.windowId != nil || m.windowIdAttempt >= snapdrag.WindowIDAttemptLimit {
+	if m.windowID != nil || m.windowIDAttempt >= snapdrag.WindowIDAttemptLimit {
 		return true
 	}
-	if m.lastWindowIdAttempt != nil && ev.Timestamp-*m.lastWindowIdAttempt < snapdrag.WindowIDRetryInterval {
+	if m.lastWindowIDAttempt != nil && ev.Timestamp-*m.lastWindowIDAttempt < snapdrag.WindowIDRetryInterval {
 		return false
 	}
 	if m.windowElement == nil {
 		m.windowElement = m.windowUnderCursor()
 	}
 	m.readWindowIdentity()
-	m.windowIdAttempt++
+	m.windowIDAttempt++
 	ts := ev.Timestamp
-	m.lastWindowIdAttempt = &ts
+	m.lastWindowIDAttempt = &ts
 	return true
 }
 
@@ -266,11 +266,11 @@ func (m *snapDragMachine) detectMovement(ev snapdrag.Event) (*Rect, bool) {
 	current := Rect(geometry.CurrentFrame)
 	if geometry.IsMoving() {
 		m.windowMoving = true
-		if m.windowId != nil {
-			m.unsnapRestore(*m.windowId, current, (*snaparea.Point)(ev.LocationPtr()))
+		if m.windowID != nil {
+			m.unsnapRestore(*m.windowID, current, (*snaparea.Point)(ev.LocationPtr()))
 		}
-	} else if geometry.IsResizing() && m.windowId != nil {
-		m.history.ForgetLastAction(*m.windowId)
+	} else if geometry.IsResizing() && m.windowID != nil {
+		m.history.ForgetLastAction(*m.windowID)
 	}
 	return &current, true
 }
@@ -334,14 +334,14 @@ func (m *snapDragMachine) resetNativeDragState() {
 // clearDragWindow forgets the dragged window and what was read about it.
 func (m *snapDragMachine) clearDragWindow() {
 	m.windowElement = nil
-	m.windowId = nil
+	m.windowID = nil
 	m.windowMoving = false
 	m.initialWindowRect = nil
 	m.initialWindowServerRect = nil
 	m.initialCursorLocation = nil
 	m.initialEventWindowID = 0
-	m.windowIdAttempt = 0
-	m.lastWindowIdAttempt = nil
+	m.windowIDAttempt = 0
+	m.lastWindowIDAttempt = nil
 }
 
 // holdsWindow reports whether the machine still references w. The controller

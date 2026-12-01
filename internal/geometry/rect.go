@@ -28,9 +28,9 @@ func (r Rect) Area() float64 { return max(0, r.Width) * max(0, r.Height) }
 
 // OverlapArea uses stored origins and endpoints, without standardizing negative
 // dimensions. Touching edges give zero.
-func (a Rect) OverlapArea(b Rect) float64 {
-	w := min(a.EndX(), b.EndX()) - max(a.X, b.X)
-	h := min(a.EndY(), b.EndY()) - max(a.Y, b.Y)
+func (r Rect) OverlapArea(b Rect) float64 {
+	w := min(r.EndX(), b.EndX()) - max(r.X, b.X)
+	h := min(r.EndY(), b.EndY()) - max(r.Y, b.Y)
 	if w <= 0 || h <= 0 {
 		return 0
 	}

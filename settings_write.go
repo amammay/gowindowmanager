@@ -116,7 +116,7 @@ type versionedSettingsDocument struct {
 	UnsnapRestore                                  bool                 `json:"unsnapRestore"`
 	UnsnapRestoreFromSizeChange                    bool                 `json:"unsnapRestoreFromSizeChange"`
 	IgnoreDragSnapToo                              bool                 `json:"ignoreDragSnapToo"`
-	FullIgnoreBundleIds                            []string             `json:"fullIgnoreBundleIds"`
+	FullIgnoreBundleIDs                            []string             `json:"fullIgnoreBundleIds"`
 	ObtainWindowOnClick                            bool                 `json:"obtainWindowOnClick"`
 	HapticFeedbackOnSnap                           bool                 `json:"hapticFeedbackOnSnap"`
 	ShowAllActionsInMenu                           bool                 `json:"showAllActionsInMenu"`

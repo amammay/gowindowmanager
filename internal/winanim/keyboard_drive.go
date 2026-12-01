@@ -78,7 +78,8 @@ func (c *direct) advanceKeyboard(at, presentationTime float64) {
 					kept = append(kept, w)
 				}
 			}
-			session.recentWrites = append(kept, timedWrite{time: at, values: values, velocity: velocity})
+			kept = append(kept, timedWrite{time: at, values: values, velocity: velocity})
+			session.recentWrites = kept
 			session.previousFrame = achieved
 			last := sampled
 			session.lastSampledFrame = &last
@@ -121,7 +122,7 @@ func (c *direct) finishKeyboard() {
 		return
 	}
 	if motion := session.resizePause.motion; motion != nil {
-		if _, ok := c.writePausedPosition(window, motion.destination, session.previousFrame, true); !ok {
+		if !c.writePausedPosition(window, motion.destination, session.previousFrame, true) {
 			c.abandonKeyboard(session)
 			return
 		}

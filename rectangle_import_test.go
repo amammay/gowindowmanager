@@ -849,12 +849,12 @@ func TestRectangleImportFullIgnoreAndHapticKeys(t *testing.T) {
 		"fullIgnoreBundleIds":{"string":"[\"com.zeta\",\"com.alpha\"]"},
 		"obtainWindowOnClick":{"int":2},
 		"hapticFeedbackOnSnap":{"int":1}`))
-	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIds, []string{"com.zeta", "com.alpha"}) ||
-		settings.ObtainWindowOnClick || !settings.HapticFeedbackOnSnap, "values not imported: list %v obtain %v haptic %v", settings.FullIgnoreBundleIds, settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
+	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIDs, []string{"com.zeta", "com.alpha"}) ||
+		settings.ObtainWindowOnClick || !settings.HapticFeedbackOnSnap, "values not imported: list %v obtain %v haptic %v", settings.FullIgnoreBundleIDs, settings.ObtainWindowOnClick, settings.HapticFeedbackOnSnap)
 
 	// An explicit empty array is kept as empty, not replaced by the default list.
 	settings, _ = importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[]"}`))
-	require.Falsef(t, settings.FullIgnoreBundleIds == nil || len(settings.FullIgnoreBundleIds) != 0, "empty list imported as %v; want an empty list", settings.FullIgnoreBundleIds)
+	require.Falsef(t, settings.FullIgnoreBundleIDs == nil || len(settings.FullIgnoreBundleIDs) != 0, "empty list imported as %v; want an empty list", settings.FullIgnoreBundleIDs)
 
 	// Unset optional bools keep this project's effective defaults.
 	settings, _ = importRectangleString(t, rectangleExport("", `"obtainWindowOnClick":{"int":0},"hapticFeedbackOnSnap":{"int":0}`))
@@ -862,7 +862,7 @@ func TestRectangleImportFullIgnoreAndHapticKeys(t *testing.T) {
 
 	// A list that fails validation keeps the default list and is reported as a note.
 	settings, notes := importRectangleString(t, rectangleExport("", `"fullIgnoreBundleIds":{"string":"[\" com.zeta\"]"}`))
-	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIds, defaultFullIgnoreBundleIds()) || len(notes) == 0, "invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIds, notes)
+	require.Falsef(t, !reflect.DeepEqual(settings.FullIgnoreBundleIDs, defaultFullIgnoreBundleIDs()) || len(notes) == 0, "invalid list: got %v notes %v; want the default list and a note", settings.FullIgnoreBundleIDs, notes)
 }
 
 // TestRectangleImportAliasAndAppShortcuts checks the shortcut keys that

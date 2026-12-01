@@ -1,0 +1,78 @@
+# golangci-lint v2 configuration. The checks follow the Google Go style guide
+# (https://google.github.io/styleguide/go/): doc comments on exported names,
+# initialisms, receiver and error naming, error wrapping, and the usual
+# correctness analyzers. Run it with scripts/lint.sh, which pins the version.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - errorlint
+    - gocritic
+    - govet
+    - ineffassign
+    - misspell
+    - nolintlint
+    - revive
+    - staticcheck
+    - unparam
+    - unused
+  settings:
+    errcheck:
+      # Best-effort writes to stdout/stderr and cleanup on an error path whose
+      # first error is the one returned.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (*os.File).Close
+        - (io.Closer).Close
+        - os.Remove
+        - syscall.Flock
+    gocritic:
+      disabled-checks:
+        # cgo calls such as C.f(...) != 0 look like identical operands.
+        - dupSubExpr
+        # An if-else chain on unrelated conditions often reads better than a switch.
+        - ifElseChain
+    staticcheck:
+      checks:
+        - all
+        # De Morgan rewrites are a matter of taste.
+        - -QF1001
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: dot-imports
+        - name: early-return
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        # A doc comment on an enum's type covers its constants.
+        - name: exported
+          arguments:
+            - disable-checks-on-constants
+        - name: import-shadowing
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: var-naming
+  exclusions:
+    rules:
+      # Test helpers keep parameters for readable call sites, and test cleanup
+      # ignores errors that cannot fail the test meaningfully.
+      - path: _test\.go
+        linters: [errcheck, gocritic, unparam]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

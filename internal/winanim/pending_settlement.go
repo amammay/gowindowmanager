@@ -29,25 +29,25 @@ func (c *direct) advanceSettlement() {
 	decision := pending.stability.observe(actual, server, pending.destination, pending.placement,
 		pending.origin, c.clock())
 	switch decision.kind {
-	case SettlementWaiting:
-	case SettlementRetrySize:
+	case settlementWaiting:
+	case settlementRetrySize:
 		if window.writeAnimationSize(sizeOf(pending.destination)) != AXSuccess {
 			c.completeSettlement(nullFrame)
 		}
-	case SettlementRetrySizeAt:
+	case settlementRetrySizeAt:
 		// Retry the size at this small offset only. Aligning the achieved size here
 		// would bypass the settlement trajectory.
 		if window.writeAnimationPosition(decision.position) != AXSuccess ||
 			window.writeAnimationSize(sizeOf(pending.destination)) != AXSuccess {
 			c.completeSettlement(nullFrame)
 		}
-	case SettlementAlign:
+	case settlementAlign:
 		if window.writeAnimationPosition(Point{X: decision.frame.X, Y: decision.frame.Y}) != AXSuccess {
 			c.completeSettlement(nullFrame)
 		}
-	case SettlementComplete:
+	case settlementComplete:
 		c.completeSettlement(decision.frame)
-	case SettlementFailed:
+	case settlementFailed:
 		c.completeSettlement(nullFrame)
 	}
 }

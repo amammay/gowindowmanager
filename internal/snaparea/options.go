@@ -88,6 +88,7 @@ func Migrate(landscape, portrait map[Directional]Config, sixths bool, ignored Op
 	return land, port
 }
 
+// CloneMap returns a copy of m. The copy is never nil, even when m is.
 func CloneMap(m map[Directional]Config) map[Directional]Config {
 	out := make(map[Directional]Config, len(m))
 	for k, v := range m {

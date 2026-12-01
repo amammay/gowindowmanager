@@ -248,20 +248,20 @@ func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) 
 
 // learnPlacementSplit records the side split a successful placement achieved, and
 // tidies the layout a cooperative move left.
-func (s *actionSession) learnPlacementSplit(p *placementPlan, coop *coopMove, initial, requested Rect) {
-	if coop.planned() {
+func (s *actionSession) learnPlacementSplit(p *placementPlan, move *coopMove, initial, requested Rect) {
+	if move.planned() {
 		// Learns the split from the frame the placement achieved, before the cleanup of the layout it left.
-		s.sideRatioStore().recordAchievedCooperativeAction(p.context.action, p.target.frame, coop.screenTL, coop.rt.cfg.GapSize, s.configuredSplitPercents())
+		s.sideRatioStore().recordAchievedCooperativeAction(p.context.action, p.target.frame, move.screenTL, move.rt.cfg.GapSize, s.configuredSplitPercents())
 	} else if s.cooperativeCornerResize && !p.isRestore() && !p.target.repeatedRestore {
 		// Learns the side split of a successful placement on the display it landed on.
 		screen := p.context.displays[BestDisplay(p.target.frame, p.context.displays, p.context.primary)].Visible
 		s.sideRatioStore().recordSideAction(p.target.action, initial, screen, s.configuredSplitPercents())
 	}
-	if coop != nil && !coop.crossesDisplays() && !coop.alreadyAtTarget(p.context.frame, requested) {
+	if move != nil && !move.crossesDisplays() && !move.alreadyAtTarget(p.context.frame, requested) {
 		// Tidies the layout the window left, then reads the frame it now has, as upstream's completion does.
 		// A move that needs no write returns before upstream's completion, so it tidies nothing.
-		coop.cleanUp(coop.focusedNow())
-		p.target.frame = coop.focusedNow()
+		move.cleanUp(move.focusedNow())
+		p.target.frame = move.focusedNow()
 	}
 }
 

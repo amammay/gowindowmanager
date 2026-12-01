@@ -73,11 +73,10 @@ func (c *direct) refreshMotionReadback(window element, at float64) (deferredResi
 		st.observedFrame != nil && !st.needsRecovery {
 		// Server geometry can satisfy the notification without an AX round trip. A
 		// slower fallback must leave enough time for the window to move.
-		if window.animationAllowsSizeRead(true) {
-			c.acknowledgeResize(window, now)
-		} else {
+		if !window.animationAllowsSizeRead(true) {
 			return &pending
 		}
+		c.acknowledgeResize(window, now)
 	}
 	return nil
 }

@@ -108,12 +108,12 @@ func TestCycleMonitorSingleDisplayAndPrecedenceAndExclusions(t *testing.T) {
 	s.Close()
 
 	ds := []Display{{Frame: Rect{0, 0, 400, 300}, Visible: Rect{0, 0, 400, 300}}, {Frame: Rect{400, 0, 400, 300}, Visible: Rect{400, 0, 400, 300}}}
-	max := fakeState("max", Rect{20, 20, 100, 100})
-	mb := windowBackend(max, 2, ds)
+	maxWin := fakeState("max", Rect{20, 20, 100, 100})
+	mb := windowBackend(maxWin, 2, ds)
 	ms := newFakeSession(mb, true)
 	ms.subsequentExecutionMode = SubsequentCycleMonitor
 	mustPerform(t, ms, "maximize", "max")
-	wantFrame(t, max, Rect{20, 20, 100, 100}, "maximize toggle lost precedence")
+	wantFrame(t, maxWin, Rect{20, 20, 100, 100}, "maximize toggle lost precedence")
 	ms.Close()
 
 	// Six size-delta actions are excluded from cycle-monitor; half/double actions remain included.

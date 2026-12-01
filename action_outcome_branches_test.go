@@ -155,7 +155,7 @@ func TestParseExportFilterBoundaries(t *testing.T) {
 // The since bound is inclusive, and a record whose time cannot be read, or a
 // line that is no record, does not pass an active filter.
 func TestFilterDiagnosticsSinceBoundary(t *testing.T) {
-	at := func(time string) string { return `{"status":"applied","time":"` + time + `"}` + "\n" }
+	at := func(stamp string) string { return `{"status":"applied","time":"` + stamp + `"}` + "\n" }
 	kept := at("2026-01-02T03:04:05Z") + at("2026-01-02T03:04:05.000000001Z")
 	data := at("2026-01-02T03:04:04.999999999Z") + kept + at("soon") + `{"status":"applied"}` + "\n" +
 		`{"time":"2027-01-01T00:00:00Z"}` + "\nnot json\n"

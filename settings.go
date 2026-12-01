@@ -376,12 +376,12 @@ type SettingsSnapshot struct {
 	// is frontmost, as upstream's ignoreDragSnapToo does. Upstream reads only an
 	// explicit false as off, so the default is true. It is versioned-only.
 	IgnoreDragSnapToo bool `json:"ignoreDragSnapToo"`
-	// FullIgnoreBundleIds is upstream's fullIgnoreBundleIds: bundle identifier
+	// FullIgnoreBundleIDs is upstream's fullIgnoreBundleIds: bundle identifier
 	// prefixes that pause drag snapping while the frontmost application is in
 	// disabledApps and ignoreDragSnapToo is off. It defaults to upstream's list,
 	// and an empty list matches nothing. Each entry is a prefix, so an entry
 	// "com.adobe" also matches "com.adobe.illustrator". It is versioned-only.
-	FullIgnoreBundleIds []string `json:"fullIgnoreBundleIds"`
+	FullIgnoreBundleIDs []string `json:"fullIgnoreBundleIds"`
 	// ObtainWindowOnClick looks up the window under the pointer on mouse-down, as
 	// upstream's obtainWindowOnClick does. Upstream reads only an explicit false
 	// as off, so the default is true. When off, the lookup happens on the first

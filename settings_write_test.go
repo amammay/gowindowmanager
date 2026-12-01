@@ -722,10 +722,10 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 		}},
 		{"drag snap too off", `{"version":1,"ignoreDragSnapToo":false}`, func(s SettingsSnapshot) bool { return !s.IgnoreDragSnapToo }},
 		{"full ignore empty", `{"version":1,"fullIgnoreBundleIds":[]}`, func(s SettingsSnapshot) bool {
-			return s.FullIgnoreBundleIds != nil && len(s.FullIgnoreBundleIds) == 0
+			return s.FullIgnoreBundleIDs != nil && len(s.FullIgnoreBundleIDs) == 0
 		}},
 		{"full ignore custom", `{"version":1,"fullIgnoreBundleIds":["com.example.app","com.example.tool"]}`, func(s SettingsSnapshot) bool {
-			return reflect.DeepEqual(s.FullIgnoreBundleIds, []string{"com.example.app", "com.example.tool"})
+			return reflect.DeepEqual(s.FullIgnoreBundleIDs, []string{"com.example.app", "com.example.tool"})
 		}},
 		{"obtain window off", `{"version":1,"obtainWindowOnClick":false}`, func(s SettingsSnapshot) bool { return !s.ObtainWindowOnClick }},
 		{"haptic on", `{"version":1,"hapticFeedbackOnSnap":true}`, func(s SettingsSnapshot) bool { return s.HapticFeedbackOnSnap }},
@@ -956,29 +956,29 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 func TestFullIgnoreBundleIdsDefaults(t *testing.T) {
 	want := []string{"com.install4j", "com.mathworks.matlab", "com.live2d.cubism.CECubismEditorApp", "com.aquafold.datastudio.DataStudio", "com.adobe.illustrator", "com.adobe.AfterEffects"}
 	{
-		got := DefaultSettings().FullIgnoreBundleIds
+		got := DefaultSettings().FullIgnoreBundleIDs
 		require.Equalf(t, want, got, "default fullIgnoreBundleIds = %v; want upstream's list in upstream's order", got)
 	}
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, !reflect.DeepEqual(got.FullIgnoreBundleIds, want) || !got.ObtainWindowOnClick || got.HapticFeedbackOnSnap, "absent keys = %v obtain %v haptic %v; want the upstream list, obtain on, haptic off", got.FullIgnoreBundleIds, got.ObtainWindowOnClick, got.HapticFeedbackOnSnap)
+	require.Falsef(t, !reflect.DeepEqual(got.FullIgnoreBundleIDs, want) || !got.ObtainWindowOnClick || got.HapticFeedbackOnSnap, "absent keys = %v obtain %v haptic %v; want the upstream list, obtain on, haptic off", got.FullIgnoreBundleIDs, got.ObtainWindowOnClick, got.HapticFeedbackOnSnap)
 	// Each default is a fresh slice, so one snapshot cannot change another.
 	a := DefaultSettings()
-	a.FullIgnoreBundleIds[0] = "changed"
-	require.True(t, (DefaultSettings().FullIgnoreBundleIds[0]) == ("com.install4j"), "DefaultSettings shares its fullIgnoreBundleIds slice")
+	a.FullIgnoreBundleIDs[0] = "changed"
+	require.True(t, (DefaultSettings().FullIgnoreBundleIDs[0]) == ("com.install4j"), "DefaultSettings shares its fullIgnoreBundleIds slice")
 }
 
 func TestFullIgnoreBundleIdsEncodeKeepsEmptyAndOrder(t *testing.T) {
 	s := DefaultSettings()
-	s.FullIgnoreBundleIds = []string{}
+	s.FullIgnoreBundleIDs = []string{}
 	data := mustEncode(t, s)
 	require.Containsf(t, string(data), `"fullIgnoreBundleIds": []`, "empty list not encoded as []: %s", data)
 	{
-		got := decodeBytes(t, data).FullIgnoreBundleIds
+		got := decodeBytes(t, data).FullIgnoreBundleIDs
 		require.Falsef(t, got == nil || len(got) != 0, "empty list decoded as %v; want a non-nil empty list", got)
 	}
 
-	s.FullIgnoreBundleIds = []string{"com.zeta", "com.alpha"}
+	s.FullIgnoreBundleIDs = []string{"com.zeta", "com.alpha"}
 	s.ObtainWindowOnClick = false
 	s.HapticFeedbackOnSnap = true
 	{

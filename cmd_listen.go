@@ -85,7 +85,7 @@ func runListenCommand(call commandCall) error {
 		}
 		return err
 	}
-	defer lock.Release()
+	defer func() { _ = lock.Release() }() // the process is exiting; the kernel drops the flock anyway
 	options := listenOptions{configPath: call.configPath, menuBar: menuBar, relaunch: relaunchSignals}
 	// Launch at login, as upstream's checkLaunchOnLogin: once the lock is held, a
 	// listener with the setting on installs the LaunchAgent when it is missing.

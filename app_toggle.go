@@ -105,7 +105,7 @@ func applyKeyboardRegistration(registrar shortcutRegistrar, registered, target [
 		validated, _ = splitMouseButtonShortcuts(validated)
 		if err := registrar.StartWithShortcuts(validated); err != nil {
 			if cleanupErr := registrar.Stop(); cleanupErr != nil {
-				return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and partial registrations could not be cleaned up: %w", err, cleanupErr)}
+				return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%w), and partial registrations could not be cleaned up: %w", err, cleanupErr)}
 			}
 			return fmt.Errorf("new shortcut registration failed: %w", err)
 		}

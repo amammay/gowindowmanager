@@ -21,8 +21,8 @@ func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
 	f.expect(t)
 	f.send(dragDragged(300, 160, 1.20))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.windowIdAttempt != 2 {
-		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want 2", f.m.windowIdAttempt)
+	if f.m.windowIDAttempt != 2 {
+		require.FailNowf(t, "test failure", "windowIDAttempt = %d, want 2", f.m.windowIDAttempt)
 	}
 
 	// Drags 0.2 s apart use up the remaining attempts, and no more are made.
@@ -37,8 +37,8 @@ func TestSnapDragWindowIDRetryCapAndThrottle(t *testing.T) {
 	}
 	f.rec.calls = nil
 	require.Equalf(t, 18, lookups, "lookups in the capped run = %d, want 18", lookups)
-	if f.m.windowIdAttempt != snapdrag.WindowIDAttemptLimit {
-		require.FailNowf(t, "test failure", "windowIdAttempt = %d, want %d", f.m.windowIdAttempt, snapdrag.WindowIDAttemptLimit)
+	if f.m.windowIDAttempt != snapdrag.WindowIDAttemptLimit {
+		require.FailNowf(t, "test failure", "windowIDAttempt = %d, want %d", f.m.windowIDAttempt, snapdrag.WindowIDAttemptLimit)
 	}
 	f.send(dragDragged(300, 160, 9.00))
 	f.expect(t)
@@ -57,8 +57,8 @@ func TestSnapDragWindowIDRetryFindsLateWindow(t *testing.T) {
 	f.native.under = f.win
 	f.send(dragDragged(150, 110, 1.20))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.windowId == nil || *f.m.windowId != 7 {
-		require.FailNowf(t, "test failure", "windowId = %v, want 7", f.m.windowId)
+	if f.m.windowID == nil || *f.m.windowID != 7 {
+		require.FailNowf(t, "test failure", "windowId = %v, want 7", f.m.windowID)
 	}
 
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
@@ -99,14 +99,14 @@ func TestSnapDragObtainWindowOnClickOffLooksUpOnFirstDrag(t *testing.T) {
 	f := newDragFixture(cfg)
 	f.send(dragDown(150, 110, 1.00))
 	f.expect(t) // no lookup on mouse-down
-	require.Falsef(t, f.m.windowElement != nil || f.m.windowId != nil, "mouse-down with the lookup off must not hold a window")
+	require.Falsef(t, f.m.windowElement != nil || f.m.windowID != nil, "mouse-down with the lookup off must not hold a window")
 
 	// The first drag makes the lookup at the mouse-down location, through the
 	// retry path. The window has not moved yet, so the drag is not a move.
 	f.send(dragDragged(150, 110, 1.02))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.windowId == nil || *f.m.windowId != 7 {
-		require.FailNowf(t, "test failure", "window ID after the first drag = %v, want 7", f.m.windowId)
+	if f.m.windowID == nil || *f.m.windowID != 7 {
+		require.FailNowf(t, "test failure", "window ID after the first drag = %v, want 7", f.m.windowID)
 	}
 
 	f.moveTo(Rect{X: 320, Y: 160, Width: 400, Height: 300})
@@ -118,8 +118,8 @@ func TestSnapDragObtainWindowOnClickOnLooksUpOnDown(t *testing.T) {
 	f := newDragFixture(previewOnly)
 	f.send(dragDown(150, 110, 1.00))
 	f.expect(t, "lookup 150,110 eid=0")
-	if f.m.windowId == nil || *f.m.windowId != 7 {
-		require.FailNowf(t, "test failure", "window ID after mouse-down = %v, want 7", f.m.windowId)
+	if f.m.windowID == nil || *f.m.windowID != 7 {
+		require.FailNowf(t, "test failure", "window ID after mouse-down = %v, want 7", f.m.windowID)
 	}
 }
 

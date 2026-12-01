@@ -12,11 +12,11 @@ package stackbadge
 
 import "github.com/amammay/gowindowmanager/internal/geometry"
 
-// Rect and Point are the geometry types the badge computes with.
-type (
-	Rect  = geometry.Rect
-	Point = geometry.Point
-)
+// Rect is the rectangle type the badge computes with.
+type Rect = geometry.Rect
+
+// Point is the point type the badge computes with.
+type Point = geometry.Point
 
 // Dwell is how long the pointer must rest, in seconds, before the corner is
 // checked. Upstream dwellInterval.

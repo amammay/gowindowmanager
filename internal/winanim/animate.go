@@ -139,11 +139,11 @@ func (c *direct) advanceRelease(at float64) {
 	ax := c.activity.window.frame()
 	server := c.serverFrame(c.activity.window)
 	decision := pending.stability.observe(ax, server, at)
-	if decision == ReleasedSnapWaiting {
+	if decision == releasedSnapWaiting {
 		return
 	}
 	c.clearPendingRelease()
-	if decision == ReleasedSnapReady {
+	if decision == releasedSnapReady {
 		pending.start(ax)
 	} else {
 		pending.fallback()

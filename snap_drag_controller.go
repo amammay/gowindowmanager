@@ -20,9 +20,9 @@ type snapDragController struct {
 	// the setting that pauses listening for a disabled frontmost application.
 	opts              snaparea.Options
 	ignoreDragSnapToo bool
-	// fullIgnoreBundleIds are the prefixes that pause listening for a disabled
+	// fullIgnoreBundleIDs are the prefixes that pause listening for a disabled
 	// frontmost application when ignoreDragSnapToo is off.
-	fullIgnoreBundleIds []string
+	fullIgnoreBundleIDs []string
 	// haptic plays the alignment haptic. It is the native call, or a fake in tests.
 	haptic func()
 	// cursor are the window-under-cursor settings, from the latest Sync.
@@ -105,7 +105,7 @@ func (c *snapDragController) applySettings(s SettingsSnapshot) {
 	c.machine.SetConfig(snapDragConfigFrom(s))
 	c.opts = snapAreaOptionsFor(s)
 	c.ignoreDragSnapToo = s.IgnoreDragSnapToo
-	c.fullIgnoreBundleIds = s.FullIgnoreBundleIds
+	c.fullIgnoreBundleIDs = s.FullIgnoreBundleIDs
 	c.footprintSettings = s
 	c.cursor = cursorLookupOptionsFor(s)
 }
