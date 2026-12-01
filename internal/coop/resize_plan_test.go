@@ -72,10 +72,8 @@ func TestCoopDetectionTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := DetectionTolerance(tt.screen, tt.gap)
-				assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "DetectionTolerance = %v, want %v", got, tt.want)
-			}
+			got := DetectionTolerance(tt.screen, tt.gap)
+			assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "DetectionTolerance = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -95,10 +93,8 @@ func TestCoopCaptureTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := CaptureTolerance(tt.screen, tt.axis)
-				assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "CaptureTolerance = %v, want %v", got, tt.want)
-			}
+			got := CaptureTolerance(tt.screen, tt.axis)
+			assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "CaptureTolerance = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -123,10 +119,8 @@ func TestCoopFramesDiffer(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := framesDiffer(tt.lhs, tt.rhs, 10)
-				assert.Equalf(t, tt.want, got, "framesDiffer = %v, want %v", got, tt.want)
-			}
+			got := framesDiffer(tt.lhs, tt.rhs, 10)
+			assert.Equalf(t, tt.want, got, "framesDiffer = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -202,10 +196,8 @@ func TestCoopIsSideSwitch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := IsSideSwitch(tt.old, tt.new, tt.axis, tol)
-				assert.Equalf(t, tt.want, got, "IsSideSwitch = %v, want %v", got, tt.want)
-			}
+			got := IsSideSwitch(tt.old, tt.new, tt.axis, tol)
+			assert.Equalf(t, tt.want, got, "IsSideSwitch = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -227,10 +219,8 @@ func TestCoopFocusedWindowIsExpanding(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := FocusedWindowIsExpanding(tt.old, tt.new, tt.axis)
-				assert.Equalf(t, tt.want, got, "FocusedWindowIsExpanding = %v, want %v", got, tt.want)
-			}
+			got := FocusedWindowIsExpanding(tt.old, tt.new, tt.axis)
+			assert.Equalf(t, tt.want, got, "FocusedWindowIsExpanding = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -252,10 +242,8 @@ func TestCoopClampFollowsUpstreamForInvertedRange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := clamp(tt.value, tt.lo, tt.hi)
-				assert.Equalf(t, tt.want, got, "clamp(%v, %v, %v) = %v, want %v", tt.value, tt.lo, tt.hi, got, tt.want)
-			}
+			got := clamp(tt.value, tt.lo, tt.hi)
+			assert.Equalf(t, tt.want, got, "clamp(%v, %v, %v) = %v, want %v", tt.value, tt.lo, tt.hi, got, tt.want)
 		})
 	}
 }
@@ -276,10 +264,8 @@ func TestCoopRoundedEdgeUsesWholePoints(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := roundedEdge(tt.edge, tt.legalMin, tt.legalMax)
-				assert.Equalf(t, tt.want, got, "roundedEdge = %v, want %v", got, tt.want)
-			}
+			got := roundedEdge(tt.edge, tt.legalMin, tt.legalMax)
+			assert.Equalf(t, tt.want, got, "roundedEdge = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -316,10 +302,8 @@ func TestCoopOuterEdgesRespectGap(t *testing.T) {
 	}
 	for _, tt := range minTests {
 		t.Run("outerMin "+tt.name, func(t *testing.T) {
-			{
-				got := outerMin(tt.candidate, 0, 1200, tt.gap)
-				assert.Equalf(t, tt.want, got, "outerMin(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
-			}
+			got := outerMin(tt.candidate, 0, 1200, tt.gap)
+			assert.Equalf(t, tt.want, got, "outerMin(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
 		})
 	}
 
@@ -335,10 +319,8 @@ func TestCoopOuterEdgesRespectGap(t *testing.T) {
 	}
 	for _, tt := range maxTests {
 		t.Run("outerMax "+tt.name, func(t *testing.T) {
-			{
-				got := outerMax(tt.candidate, 0, 1200, tt.gap)
-				assert.Equalf(t, tt.want, got, "outerMax(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
-			}
+			got := outerMax(tt.candidate, 0, 1200, tt.gap)
+			assert.Equalf(t, tt.want, got, "outerMax(%v, gap %v) = %v, want %v", tt.candidate, tt.gap, got, tt.want)
 		})
 	}
 
@@ -371,10 +353,8 @@ func TestCoopEffectiveMinimumSize(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := effectiveMinimumSize(tt.base, planned, tt.actual, testLayoutTolerance)
-				assert.Equalf(t, tt.want, got, "effectiveMinimumSize = %+v, want %+v", got, tt.want)
-			}
+			got := effectiveMinimumSize(tt.base, planned, tt.actual, testLayoutTolerance)
+			assert.Equalf(t, tt.want, got, "effectiveMinimumSize = %+v, want %+v", got, tt.want)
 		})
 	}
 }
@@ -545,11 +525,9 @@ func TestCoopPlanNilWhenNothingIsAffected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				plan := Plan(tt.old, tt.new, testScreen, tt.candidates, horizontal, tol,
-					testMinimum, PlanOptions{})
-				assert.Nilf(t, plan, "plan = %+v, want nil", plan)
-			}
+			plan := Plan(tt.old, tt.new, testScreen, tt.candidates, horizontal, tol,
+				testMinimum, PlanOptions{})
+			assert.Nilf(t, plan, "plan = %+v, want nil", plan)
 		})
 	}
 }
