@@ -43,11 +43,13 @@ func TestBundleLaunchArgs(t *testing.T) {
 		{nil, plainExe},
 		{nil, ""},
 	} {
-		got, err := bundleLaunchArgs(tc.args, tc.exe, func() (string, error) {
-			require.FailNow(t, "home directory read for a launch that is not a bundle double click")
-			return "", nil
+		t.Run(tc.exe, func(t *testing.T) {
+			got, err := bundleLaunchArgs(tc.args, tc.exe, func() (string, error) {
+				require.FailNow(t, "home directory read for a launch that is not a bundle double click")
+				return "", nil
+			})
+			require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.args), "bundleLaunchArgs(%q, %q) = %q %v", tc.args, tc.exe, got, err)
 		})
-		require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.args), "bundleLaunchArgs(%q, %q) = %q %v", tc.args, tc.exe, got, err)
 	}
 }
 

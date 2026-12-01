@@ -229,10 +229,12 @@ func TestExportFilters(t *testing.T) {
 		{[]string{"--bogus="}, `unknown diagnostics export option "--bogus"`},
 		{[]string{"--source", "menu", "--bogus"}, `unknown diagnostics export option "--bogus"`},
 	} {
-		{
-			_, err := parseExportFilter(bad.args, now)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), bad.want), "%v: err = %v, want %q", bad.args, err, bad.want)
-		}
+		t.Run(bad.want, func(t *testing.T) {
+			{
+				_, err := parseExportFilter(bad.args, now)
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), bad.want), "%v: err = %v, want %q", bad.args, err, bad.want)
+			}
+		})
 	}
 	{
 		_, _, _, err := parseCommand([]string{"diagnostics", "export", "--source", "menu"})

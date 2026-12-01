@@ -58,10 +58,12 @@ func TestShortcutDisplay(t *testing.T) {
 		{"Button5", []string{"Shift"}, "⇧Button 5"},
 		{"K", []string{"Control"}, "⌃K"},
 	} {
-		{
-			got := shortcutDisplay(tc.key, tc.mods)
-			assert.Equalf(t, tc.want, got, "shortcutDisplay(%s, %v) = %q; want %q", tc.key, tc.mods, got, tc.want)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				got := shortcutDisplay(tc.key, tc.mods)
+				assert.Equalf(t, tc.want, got, "shortcutDisplay(%s, %v) = %q; want %q", tc.key, tc.mods, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -223,11 +225,13 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		{"app shortcut used by an action", threeShortcutSettings(), "appShortcut:toggleTodo", recorded(testKeyLeft, testCtrlOpt), "This shortcut is already used by Left."},
 		{"app shortcut used by another", threeShortcutSettings(), "appShortcut:toggleTodo", recorded(0x2D, testCtrlOpt), "This shortcut is already used by Reflow Todo."},
 	} {
-		s := tc.settings
-		before := fmt.Sprintf("%+v", s)
-		changed, err := applySettingsWindowChange(&s, settingsWindowChange{tc.id, tc.value})
-		assert.Falsef(t, changed || err == nil || settingsRowError(err) != tc.want, "%s: changed=%v err=%v; want %q", tc.name, changed, err, tc.want)
-		assert.Equalf(t, before, fmt.Sprintf("%+v", s), "%s: settings changed on a refusal", tc.name)
+		t.Run(tc.name, func(t *testing.T) {
+			s := tc.settings
+			before := fmt.Sprintf("%+v", s)
+			changed, err := applySettingsWindowChange(&s, settingsWindowChange{tc.id, tc.value})
+			assert.Falsef(t, changed || err == nil || settingsRowError(err) != tc.want, "%s: changed=%v err=%v; want %q", tc.name, changed, err, tc.want)
+			assert.Equalf(t, before, fmt.Sprintf("%+v", s), "%s: settings changed on a refusal", tc.name)
+		})
 	}
 	// With allowAnyShortcut a bare key is accepted.
 	{

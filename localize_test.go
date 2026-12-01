@@ -31,11 +31,13 @@ func TestTodoSideHasItsOwnStrings(t *testing.T) {
 		{"xx", "Left", "Right", "Left", "Right"},
 	}
 	for _, tc := range cases {
-		got := [4]string{localize.TextIn(tc.language, "Todo Side Left"), localize.TextIn(tc.language, "Todo Side Right"), localize.TextIn(tc.language, "Left"), localize.TextIn(tc.language, "Right")}
-		{
-			want := [4]string{tc.left, tc.right, tc.leftHalf, tc.rightHalf}
-			assert.Equalf(t, want, got, "%q: Todo side and half names = %q; want %q", tc.language, got, want)
-		}
+		t.Run(tc.language, func(t *testing.T) {
+			got := [4]string{localize.TextIn(tc.language, "Todo Side Left"), localize.TextIn(tc.language, "Todo Side Right"), localize.TextIn(tc.language, "Left"), localize.TextIn(tc.language, "Right")}
+			{
+				want := [4]string{tc.left, tc.right, tc.leftHalf, tc.rightHalf}
+				assert.Equalf(t, want, got, "%q: Todo side and half names = %q; want %q", tc.language, got, want)
+			}
+		})
 	}
 	for language, want := range map[string][]string{"": {"Left", "Right"}, "zh-Hans": {"左侧", "右侧"}} {
 		withDisplayLanguage(t, language)

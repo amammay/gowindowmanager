@@ -157,8 +157,10 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 		{`{"version":1,"` + key + `":true}`, true},
 		{`{"version":1,"` + key + `":false}`, false},
 	} {
-		got, err := DecodeSettings(strings.NewReader(tc.input))
-		require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
+		t.Run(tc.input, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.input))
+			require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
+		})
 	}
 	for _, input := range []string{
 		`{"version":1,"` + key + `":null}`,

@@ -62,8 +62,10 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"tolerates near column", "top-half", Rect{10, 20, 594, 900}, true, hpTopLeft, "top-left"},
 		{"tolerates offset column", "top-half", Rect{18, 28, 592, 895}, true, hpTopLeft, "top-left"},
 	} {
-		got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, hpVisible, tc.action, tc.resizes)
-		assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
+		t.Run(tc.name, func(t *testing.T) {
+			got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, hpVisible, tc.action, tc.resizes)
+			assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
+		})
 	}
 	for _, tc := range []struct {
 		name    string
@@ -87,10 +89,12 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"corner action", "top-left", hpLeftHalf, hpVisible},
 		{"empty visible frame", "top-half", hpLeftHalf, Rect{}},
 	} {
-		{
-			got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true)
-			assert.Falsef(t, ok, "%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			{
+				got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, tc.visible, tc.action, true)
+				assert.Falsef(t, ok, "%s: got %+v %q ok=true; want ok=false", tc.name, got, gotAction)
+			}
+		})
 	}
 	// Negative origin and odd dimensions: sizes floor, trailing edges stay flush.
 	odd := Rect{-1001, -37, 1001, 801}
@@ -106,8 +110,10 @@ func TestHalvesPreserveOtherAxisRect(t *testing.T) {
 		{"odd right cycles to 2/3", "right-half", Rect{-500, 364, 500, 400}, Rect{-667, 364, 667, 400}, "bottom-right"},
 		{"odd right cycles to 1/3", "right-half", Rect{-667, 364, 667, 400}, Rect{-333, 364, 333, 400}, "bottom-right"},
 	} {
-		got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, odd, tc.action, true)
-		assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
+		t.Run(tc.name, func(t *testing.T) {
+			got, gotAction, ok := halvesPreserveOtherAxisRect(tc.window, odd, tc.action, true)
+			assert.Falsef(t, !ok || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q", tc.name, got, gotAction, ok, tc.want, tc.wantAction)
+		})
 	}
 }
 
@@ -240,8 +246,10 @@ func TestHalvesPreserveOtherAxisSizeOneShotAndSettings(t *testing.T) {
 		{"left-half", hpFloating, hpLeftHalf},
 		{"maximize", hpLeftHalf, hpVisible},
 	} {
-		got, err := session.staticPlacement(tc.window, displays, 0, tc.action)
-		assert.Falsef(t, err != nil || got != tc.want, "one-shot %s from %+v = %+v, %v; want %+v", tc.action, tc.window, got, err, tc.want)
+		t.Run(tc.action, func(t *testing.T) {
+			got, err := session.staticPlacement(tc.window, displays, 0, tc.action)
+			assert.Falsef(t, err != nil || got != tc.want, "one-shot %s from %+v = %+v, %v; want %+v", tc.action, tc.window, got, err, tc.want)
+		})
 	}
 	settings.SubsequentExecutionMode = SubsequentResize
 	got, err = newActionSession(settings).staticPlacement(hpTopLeft, displays, 0, "left-half")
@@ -295,7 +303,9 @@ func TestHalvesPreserveGapAwareRecognitionAndCycleSizes(t *testing.T) {
 		// Non-resizing repeats leave the window unchanged.
 		{"non-resizing repeat stays", "left-half", hpTopLeft, hpVisible, cycled(false, defaultCycleSizeBits, defaultSideSplit), hpTopLeft, "top-left", true},
 	} {
-		got, gotAction, ok := halvesPreserveOtherAxisRectSplit(tc.window, tc.visible, tc.action, tc.opts)
-		assert.Falsef(t, ok != tc.wantOK || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q ok=%v", tc.name, got, gotAction, ok, tc.want, tc.wantAction, tc.wantOK)
+		t.Run(tc.name, func(t *testing.T) {
+			got, gotAction, ok := halvesPreserveOtherAxisRectSplit(tc.window, tc.visible, tc.action, tc.opts)
+			assert.Falsef(t, ok != tc.wantOK || got != tc.want || gotAction != tc.wantAction, "%s: got %+v %q ok=%v; want %+v %q ok=%v", tc.name, got, gotAction, ok, tc.want, tc.wantAction, tc.wantOK)
+		})
 	}
 }

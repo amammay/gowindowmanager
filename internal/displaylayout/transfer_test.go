@@ -26,10 +26,12 @@ func TestTransferRectOrientationChange(t *testing.T) {
 		{"empty source", Rect{X: 1, Y: 2, Width: 3, Height: 4}, Rect{}, landscape, Rect{X: 1, Y: 2, Width: 3, Height: 4}},
 		{"empty destination", Rect{X: 1, Y: 2, Width: 3, Height: 4}, landscape, Rect{}, Rect{X: 1, Y: 2, Width: 3, Height: 4}},
 	} {
-		{
-			got := Transfer(tc.window, tc.source, tc.dst, 4)
-			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			{
+				got := Transfer(tc.window, tc.source, tc.dst, 4)
+				assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
+			}
+		})
 	}
 }
 

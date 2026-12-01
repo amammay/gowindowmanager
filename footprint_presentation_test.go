@@ -108,12 +108,14 @@ func TestEffectiveFootprintAlpha(t *testing.T) {
 		{"set zero with blur", footprintFloat(0), true, 0},
 	}
 	for _, c := range cases {
-		s := DefaultSettings()
-		s.FootprintAlpha = c.alpha
-		{
-			got := effectiveFootprintAlpha(s, c.blur)
-			assert.Equalf(t, c.want, got, "%s: effectiveFootprintAlpha = %v, want %v", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			s := DefaultSettings()
+			s.FootprintAlpha = c.alpha
+			{
+				got := effectiveFootprintAlpha(s, c.blur)
+				assert.Equalf(t, c.want, got, "%s: effectiveFootprintAlpha = %v, want %v", c.name, got, c.want)
+			}
+		})
 	}
 }
 
@@ -166,16 +168,18 @@ func TestEffectiveFootprintBorderWidth(t *testing.T) {
 		{"negative clamps to zero", footprintFloat(-3), false, 0},
 	}
 	for _, c := range cases {
-		s := DefaultSettings()
-		s.FootprintBorderWidth = c.border
-		{
-			got := effectiveFootprintBorderWidth(s, c.blur)
-			assert.Equalf(t, c.want, got, "%s: effectiveFootprintBorderWidth = %v, want %v", c.name, got, c.want)
-		}
-		{
-			got := footprintPresentationFor(withBlur(s, c.blur), footprintAccessibility{}).BorderWidth
-			assert.Equalf(t, c.want, got, "%s: presentation border = %v, want %v", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			s := DefaultSettings()
+			s.FootprintBorderWidth = c.border
+			{
+				got := effectiveFootprintBorderWidth(s, c.blur)
+				assert.Equalf(t, c.want, got, "%s: effectiveFootprintBorderWidth = %v, want %v", c.name, got, c.want)
+			}
+			{
+				got := footprintPresentationFor(withBlur(s, c.blur), footprintAccessibility{}).BorderWidth
+				assert.Equalf(t, c.want, got, "%s: presentation border = %v, want %v", c.name, got, c.want)
+			}
+		})
 	}
 }
 

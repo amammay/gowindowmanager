@@ -96,14 +96,16 @@ func TestDisplayMoveCenteredOversizeCountsAsMaximize(t *testing.T) {
 		{"center across", moveConfig{centerAcross: true}, Rect{10, 10, 1000, 700}},
 		{"maximized without auto-maximize", moveConfig{noAutoMaximize: true}, small[0].Visible},
 	} {
-		for _, action := range []string{"next-display", "display-two"} {
-			s, w := moveSession(tc.cfg, small, tc.window, 1)
-			mustPerform(t, s, action)
-			if w.frame != small[1].Visible || s.states[0].lastAction != "maximize" {
-				assert.Failf(t, "test failure", "%s %s = %+v recorded %q; want %+v recorded maximize", tc.name, action, w.frame, s.states[0].lastAction, small[1].Visible)
+		t.Run(tc.name, func(t *testing.T) {
+			for _, action := range []string{"next-display", "display-two"} {
+				s, w := moveSession(tc.cfg, small, tc.window, 1)
+				mustPerform(t, s, action)
+				if w.frame != small[1].Visible || s.states[0].lastAction != "maximize" {
+					assert.Failf(t, "test failure", "%s %s = %+v recorded %q; want %+v recorded maximize", tc.name, action, w.frame, s.states[0].lastAction, small[1].Visible)
+				}
+				s.Close()
 			}
-			s.Close()
-		}
+		})
 	}
 	// Exceeding one axis only stays a display move.
 	s, _ := moveSession(moveConfig{centerAcross: true}, small, Rect{10, 10, 1000, 500}, 1)

@@ -46,10 +46,12 @@ func TestDecodeSettingsRejectsMalformedDocuments(t *testing.T) {
 		{versioned(`"shortcuts":[{"key":"A","modifiers":["cmd"]}]`), "exactly one of action or actions"},
 		{versioned(`"shortcuts":[{"key":"A","modifiers":["cmd"],"action":"left-half","extra":1}]`), "decode shortcut list"},
 	} {
-		{
-			_, err := DecodeSettings(strings.NewReader(tc.input))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%s: error = %v; want it to contain %q", tc.input, err, tc.want)
-		}
+		t.Run(tc.input, func(t *testing.T) {
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.input))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%s: error = %v; want it to contain %q", tc.input, err, tc.want)
+			}
+		})
 	}
 	{
 		_, err := DecodeSettings(iotest.ErrReader(io.ErrUnexpectedEOF))
@@ -70,11 +72,13 @@ func TestValidateShortcutsActionFields(t *testing.T) {
 		{Shortcut{Actions: []string{"left-half", " LEFT-HALF "}}, "duplicate action"},
 		{Shortcut{Actions: []string{"left-half", ""}}, "invalid action"},
 	} {
-		tc.shortcut.Key, tc.shortcut.Modifiers = "A", []string{"cmd"}
-		{
-			_, err := validateShortcuts([]Shortcut{tc.shortcut})
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%+v: error = %v; want %q", tc.shortcut, err, tc.want)
-		}
+		t.Run(tc.want, func(t *testing.T) {
+			tc.shortcut.Key, tc.shortcut.Modifiers = "A", []string{"cmd"}
+			{
+				_, err := validateShortcuts([]Shortcut{tc.shortcut})
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%+v: error = %v; want %q", tc.shortcut, err, tc.want)
+			}
+		})
 	}
 }
 

@@ -26,9 +26,11 @@ func TestNaturalCompareOrdersDigitRunsByValue(t *testing.T) {
 		{"x007", "x7", 0},
 	}
 	for _, c := range cases {
-		{
-			got := NaturalCompare(c.a, c.b)
-			assert.Equalf(t, c.want, got, "NaturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
-		}
+		t.Run(c.a, func(t *testing.T) {
+			{
+				got := NaturalCompare(c.a, c.b)
+				assert.Equalf(t, c.want, got, "NaturalCompare(%q, %q) = %d; want %d", c.a, c.b, got, c.want)
+			}
+		})
 	}
 }

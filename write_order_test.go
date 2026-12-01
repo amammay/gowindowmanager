@@ -57,10 +57,12 @@ func TestPreferSizeFirstFor(t *testing.T) {
 		{"maximize", cornerCycleExpansionVertical, true},
 	}
 	for _, tc := range cases {
-		{
-			got := preferSizeFirstFor(tc.action, tc.axis)
-			require.Equalf(t, tc.want, got, "preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
-		}
+		t.Run(tc.action, func(t *testing.T) {
+			{
+				got := preferSizeFirstFor(tc.action, tc.axis)
+				require.Equalf(t, tc.want, got, "preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
+			}
+		})
 	}
 }
 

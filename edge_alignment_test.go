@@ -85,10 +85,12 @@ func TestActionResizes(t *testing.T) {
 		{"not-an-action", false, false},
 	}
 	for _, tc := range cases {
-		{
-			got := actionResizes(tc.action, tc.resize)
-			assert.Equalf(t, tc.want, got, "actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
-		}
+		t.Run(tc.action, func(t *testing.T) {
+			{
+				got := actionResizes(tc.action, tc.resize)
+				assert.Equalf(t, tc.want, got, "actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
+			}
+		})
 	}
 	for _, action := range []string{"double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
 		assert.Truef(t, actionAllowedToExtendOutsideScreen(action), "%s not allowed to extend outside the screen", action)

@@ -304,9 +304,11 @@ func TestRectangleExportFloatFormatting(t *testing.T) {
 		{tenth + fifth, "0.30000000000000004"},
 	}
 	for _, tc := range cases {
-		got, err := json.Marshal(rectangleFloat(tc.value))
-		require.NoError(t, err)
-		assert.Equalf(t, tc.want, string(got), "%v formatted as %s, want %s", tc.value, got, tc.want)
+		t.Run(tc.want, func(t *testing.T) {
+			got, err := json.Marshal(rectangleFloat(tc.value))
+			require.NoError(t, err)
+			assert.Equalf(t, tc.want, string(got), "%v formatted as %s, want %s", tc.value, got, tc.want)
+		})
 	}
 	{
 		_, err := json.Marshal(rectangleFloat(math.NaN()))
@@ -878,17 +880,19 @@ func TestRectangleExportFootprintUnsetUsesEffectiveValues(t *testing.T) {
 		{"with blur", true, `{"double":0}`, `{"float":1}`},
 	}
 	for _, c := range cases {
-		s := DefaultSettings()
-		s.FootprintBlur = c.blur
-		defaults := exportedRectangleDefaults(t, s)
-		{
-			got := string(encodeRectangleTestMember(t, defaults["footprintAlpha"]))
-			assert.Equalf(t, c.alpha, got, "%s: footprintAlpha = %s, want %s", c.name, got, c.alpha)
-		}
-		{
-			got := string(encodeRectangleTestMember(t, defaults["footprintBorderWidth"]))
-			assert.Equalf(t, c.border, got, "%s: footprintBorderWidth = %s, want %s", c.name, got, c.border)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			s := DefaultSettings()
+			s.FootprintBlur = c.blur
+			defaults := exportedRectangleDefaults(t, s)
+			{
+				got := string(encodeRectangleTestMember(t, defaults["footprintAlpha"]))
+				assert.Equalf(t, c.alpha, got, "%s: footprintAlpha = %s, want %s", c.name, got, c.alpha)
+			}
+			{
+				got := string(encodeRectangleTestMember(t, defaults["footprintBorderWidth"]))
+				assert.Equalf(t, c.border, got, "%s: footprintBorderWidth = %s, want %s", c.name, got, c.border)
+			}
+		})
 	}
 }
 

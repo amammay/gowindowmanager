@@ -27,15 +27,17 @@ func TestFocusedFailureExitCodes(t *testing.T) {
 		{"not implemented", -25208, exitFailed},
 		{"API disabled", -25211, exitNotAuthorized},
 	} {
-		err := focusedFailure(tc.axError)
-		{
-			got := exitCodeFor(err)
-			assert.Equalf(t, tc.want, got, "%s: exit %d, want %d (%v)", tc.name, got, tc.want, err)
-		}
-		var skip *skippedActionError
-		{
-			got := errors.As(err, &skip)
-			assert.Equalf(t, tc.want == exitSkipped, got, "%s: skipped = %v (%v)", tc.name, got, err)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			err := focusedFailure(tc.axError)
+			{
+				got := exitCodeFor(err)
+				assert.Equalf(t, tc.want, got, "%s: exit %d, want %d (%v)", tc.name, got, tc.want, err)
+			}
+			var skip *skippedActionError
+			{
+				got := errors.As(err, &skip)
+				assert.Equalf(t, tc.want == exitSkipped, got, "%s: skipped = %v (%v)", tc.name, got, err)
+			}
+		})
 	}
 }

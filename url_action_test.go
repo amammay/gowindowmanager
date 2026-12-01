@@ -161,12 +161,14 @@ func TestExistingCommandsUnchangedByOpenURL(t *testing.T) {
 		{args: []string{"open-url"}, wantError: true},
 	}
 	for _, tc := range cases {
-		cmd, path, help, err := parseCommand(tc.args)
-		if tc.wantError {
-			require.Errorf(t, err, "%v: expected error", tc.args)
-			continue
-		}
-		require.Falsef(t, err != nil || help != tc.help || cmd != tc.cmd || path != tc.path, "%v: got %q %q %v %v", tc.args, cmd, path, help, err)
+		t.Run(tc.cmd, func(t *testing.T) {
+			cmd, path, help, err := parseCommand(tc.args)
+			if tc.wantError {
+				require.Errorf(t, err, "%v: expected error", tc.args)
+				return
+			}
+			require.Falsef(t, err != nil || help != tc.help || cmd != tc.cmd || path != tc.path, "%v: got %q %q %v %v", tc.args, cmd, path, help, err)
+		})
 	}
 }
 

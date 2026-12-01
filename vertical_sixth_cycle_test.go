@@ -127,12 +127,14 @@ func TestVerticalSixthsWalkAcrossTheScreenByDefault(t *testing.T) {
 		{"last-vertical-sixth", []float64{520, 420, 320, 220, 120, 20, 520}},
 		{"third-vertical-sixth", []float64{220, 220, 220}},
 	} {
-		got := sixthFrames(t, bounds, false, SubsequentResize, repeatAction(tc.action, len(tc.minXs))...)
-		for i, r := range got {
-			if r.X != tc.minXs[i] || r.Width != 100 || r.Height != 400 {
-				assert.Failf(t, "test failure", "%s step %d = %+v; want a whole sixth at x %v", tc.action, i+1, r, tc.minXs[i])
+		t.Run(tc.action, func(t *testing.T) {
+			got := sixthFrames(t, bounds, false, SubsequentResize, repeatAction(tc.action, len(tc.minXs))...)
+			for i, r := range got {
+				if r.X != tc.minXs[i] || r.Width != 100 || r.Height != 400 {
+					assert.Failf(t, "test failure", "%s step %d = %+v; want a whole sixth at x %v", tc.action, i+1, r, tc.minXs[i])
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -186,8 +188,10 @@ func TestVerticalSixthSubPosition(t *testing.T) {
 		{"", -1, "", false},
 		{":leading", -1, verticalSixthLeadingSuffix, false},
 	} {
-		ordinal, suffix, ok := verticalSixthSubPosition(tc.sub)
-		assert.Falsef(t, ordinal != tc.ordinal || suffix != tc.suffix || ok != tc.ok, "verticalSixthSubPosition(%q) = %d, %q, %v; want %d, %q, %v", tc.sub, ordinal, suffix, ok, tc.ordinal, tc.suffix, tc.ok)
+		t.Run(tc.sub, func(t *testing.T) {
+			ordinal, suffix, ok := verticalSixthSubPosition(tc.sub)
+			assert.Falsef(t, ordinal != tc.ordinal || suffix != tc.suffix || ok != tc.ok, "verticalSixthSubPosition(%q) = %d, %q, %v; want %d, %q, %v", tc.sub, ordinal, suffix, ok, tc.ordinal, tc.suffix, tc.ok)
+		})
 	}
 }
 
