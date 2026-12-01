@@ -37,10 +37,12 @@ func TestSubsequentResizeVerticalHalvesAndFailedCycle(t *testing.T) {
 		action string
 		want   Rect
 	}{{"top-half", Rect{0, 0, 600, 300}}, {"top-half", Rect{0, 0, 600, 400}}} {
-		mustPerform(t, s, tt.action)
-		if a.frame != tt.want {
-			require.FailNowf(t, "test failure", "%s frame %+v want %+v", tt.action, a.frame, tt.want)
-		}
+		t.Run(tt.action, func(t *testing.T) {
+			mustPerform(t, s, tt.action)
+			if a.frame != tt.want {
+				require.FailNowf(t, "test failure", "%s frame %+v want %+v", tt.action, a.frame, tt.want)
+			}
+		})
 	}
 	mustFail(t, s, a, "top-half")
 	mustPerform(t, s, "top-half")

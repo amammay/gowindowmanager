@@ -64,11 +64,13 @@ func TestCornerCycleAxisPlacementHorizontal(t *testing.T) {
 		{"top-right", [3]Rect{{-100, -100, 400, 300}, {-234, -100, 534, 300}, {33, -100, 267, 300}}},
 		{"bottom-left", [3]Rect{{-501, 201, 400, 300}, {-501, 201, 534, 300}, {-501, 201, 267, 300}}},
 	} {
-		for i, f := range fractions {
-			if got := cornerCycleAxisPlacement(bounds, tc.action, f, cornerCycleExpansionHorizontal); got != tc.want[i] {
-				require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
+		t.Run(tc.action, func(t *testing.T) {
+			for i, f := range fractions {
+				if got := cornerCycleAxisPlacement(bounds, tc.action, f, cornerCycleExpansionHorizontal); got != tc.want[i] {
+					require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -226,9 +228,11 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 		{`{"version":1,"cornerCycleExpansionAxis":2}`, 2},
 		{`{"version":1}`, 0},
 	} {
-		got, err := DecodeSettings(strings.NewReader(tc.input))
-		require.NoErrorf(t, err, "DecodeSettings(%s) error = %v", tc.input, err)
-		require.Equalf(t, tc.want, got.CornerCycleExpansionAxis, "DecodeSettings(%s) axis = %d; want %d", tc.input, got.CornerCycleExpansionAxis, tc.want)
+		t.Run(tc.input, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.input))
+			require.NoErrorf(t, err, "DecodeSettings(%s) error = %v", tc.input, err)
+			require.Equalf(t, tc.want, got.CornerCycleExpansionAxis, "DecodeSettings(%s) axis = %d; want %d", tc.input, got.CornerCycleExpansionAxis, tc.want)
+		})
 	}
 
 	require.Equal(t, 0, DefaultSettings().CornerCycleExpansionAxis, "DefaultSettings cornerCycleExpansionAxis is not 0")

@@ -433,10 +433,12 @@ func TestTodoShortcutSettingsRejected(t *testing.T) {
 		{`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left-half"}],"reflowTodo":{}}`, "reflowTodo"},
 	}
 	for _, tc := range rejected {
-		{
-			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
-		}
+		t.Run(tc.json, func(t *testing.T) {
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.json))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
+			}
+		})
 	}
 }
 

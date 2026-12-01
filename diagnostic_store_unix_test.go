@@ -37,11 +37,13 @@ func TestDiagnosticStoreLimits(t *testing.T) {
 		path string
 		mode os.FileMode
 	}{{dir, 0o700}, {filepath.Join(dir, diagnosticStoreName), 0o600}, {filepath.Join(dir, "write.lock"), 0o600}} {
-		info, err := os.Stat(entry.path)
-		require.NoError(t, err)
-		if info.Mode().Perm() != entry.mode {
-			require.FailNowf(t, "test failure", "%s has mode %o, want %o", filepath.Base(entry.path), info.Mode().Perm(), entry.mode)
-		}
+		t.Run(entry.path, func(t *testing.T) {
+			info, err := os.Stat(entry.path)
+			require.NoError(t, err)
+			if info.Mode().Perm() != entry.mode {
+				require.FailNowf(t, "test failure", "%s has mode %o, want %o", filepath.Base(entry.path), info.Mode().Perm(), entry.mode)
+			}
+		})
 	}
 }
 

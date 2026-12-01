@@ -249,8 +249,10 @@ func TestSizeWarningSettingDecoding(t *testing.T) {
 		{`{"version":1,"` + key + `":true}`, true},
 		{`{"version":1,"` + key + `":false}`, false},
 	} {
-		got, err := DecodeSettings(strings.NewReader(tc.input))
-		require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
+		t.Run(tc.input, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.input))
+			require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
+		})
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":null}`))
@@ -338,10 +340,12 @@ func TestWindowSizeConstraintExceededForTerminals(t *testing.T) {
 		{"unavailable bundle", Rect{0, 0, 602, 800}, func() (string, bool) { return "com.apple.Terminal", false }, true},
 	}
 	for _, tc := range cases {
-		{
-			got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle)
-			assert.Equalf(t, tc.want, got, "%s: got %v, want %v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			{
+				got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle)
+				assert.Equalf(t, tc.want, got, "%s: got %v, want %v", tc.name, got, tc.want)
+			}
+		})
 	}
 	for _, id := range []string{"com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
 		"net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm"} {
@@ -364,17 +368,19 @@ func TestSizeWarningToleratesTerminalCellRounding(t *testing.T) {
 		bundle string
 		shows  int
 	}{{"com.apple.Terminal", 0}, {"com.example.app", 1}} {
-		native := &sizeWarningFake{}
-		w := bundledAchievedFake{&achievedFake{frame: Rect{0, 0, 600, 800}, reached: Rect{0, 0, 620, 775}}, tc.bundle}
-		s := &actionSession{
-			open:            func() (historyWindow, error) { return w, nil },
-			displays:        func() ([]Display, int, error) { return twoSizeWarningDisplays[:1], 0, nil },
-			sizeWarning:     native,
-			showSizeWarning: true,
-		}
-		mustPerform(t, s, "left-half")
-		if len(native.shows) != tc.shows {
-			require.FailNowf(t, "test failure", "%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
-		}
+		t.Run(tc.bundle, func(t *testing.T) {
+			native := &sizeWarningFake{}
+			w := bundledAchievedFake{&achievedFake{frame: Rect{0, 0, 600, 800}, reached: Rect{0, 0, 620, 775}}, tc.bundle}
+			s := &actionSession{
+				open:            func() (historyWindow, error) { return w, nil },
+				displays:        func() ([]Display, int, error) { return twoSizeWarningDisplays[:1], 0, nil },
+				sizeWarning:     native,
+				showSizeWarning: true,
+			}
+			mustPerform(t, s, "left-half")
+			if len(native.shows) != tc.shows {
+				require.FailNowf(t, "test failure", "%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
+			}
+		})
 	}
 }

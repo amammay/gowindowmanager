@@ -92,9 +92,11 @@ func TestParseURLBothSchemesIdentical(t *testing.T) {
 		{"rectangle://execute-task?name=unignore-app", "gowindowmanager://execute-task?name=unignore-app"},
 	}
 	for _, p := range pairs {
-		a, errA := ParseURL(p.a)
-		b, errB := ParseURL(p.b)
-		require.Falsef(t, errA != nil || errB != nil || !reflect.DeepEqual(a, b), "%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
+		t.Run(p.a, func(t *testing.T) {
+			a, errA := ParseURL(p.a)
+			b, errB := ParseURL(p.b)
+			require.Falsef(t, errA != nil || errB != nil || !reflect.DeepEqual(a, b), "%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
+		})
 	}
 	got, err := ParseActionURL("gowindowmanager://execute-action?name=max")
 	require.Falsef(t, err != nil || got != "maximize", "ParseActionURL gowindowmanager: %q, %v", got, err)

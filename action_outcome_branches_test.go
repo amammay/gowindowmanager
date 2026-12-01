@@ -69,10 +69,12 @@ func TestOutcomeSummary(t *testing.T) {
 			"left-half skipped from url (disabled_app): Off."},
 		{placementOutcome{Action: "left-half", Status: "failed", Message: "Broken."}, "left-half failed: Broken."},
 	} {
-		{
-			got := outcomeSummary(&tc.outcome)
-			assert.Equalf(t, tc.want, got, "outcomeSummary = %q; want %q", got, tc.want)
-		}
+		t.Run(tc.want, func(t *testing.T) {
+			{
+				got := outcomeSummary(&tc.outcome)
+				assert.Equalf(t, tc.want, got, "outcomeSummary = %q; want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -143,12 +145,14 @@ func TestParseExportFilterBoundaries(t *testing.T) {
 		{args: []string{"--limit=1"}, wantErr: "unknown diagnostics export option"},
 		{args: []string{"menu"}, wantErr: "unknown diagnostics export option"},
 	} {
-		got, err := parseExportFilter(tc.args, now)
-		if tc.wantErr != "" {
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr), "%q: error = %v; want %q", tc.args, err, tc.wantErr)
-			continue
-		}
-		assert.Falsef(t, err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome, "%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
+		t.Run(tc.wantErr, func(t *testing.T) {
+			got, err := parseExportFilter(tc.args, now)
+			if tc.wantErr != "" {
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr), "%q: error = %v; want %q", tc.args, err, tc.wantErr)
+				return
+			}
+			assert.Falsef(t, err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome, "%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
+		})
 	}
 }
 

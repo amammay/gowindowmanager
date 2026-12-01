@@ -49,10 +49,12 @@ func TestSettingsControlsSnapshot(t *testing.T) {
 	}
 	var got []snapshot
 	for _, c := range cases {
-		got = append(got, snapshot{
-			Case:      c.name,
-			Shortcuts: settingsShortcutControls(c.settings, c.env.HasConfig),
-			Behavior:  settingsBehaviorControls(c.settings, c.env),
+		t.Run(c.name, func(t *testing.T) {
+			got = append(got, snapshot{
+				Case:      c.name,
+				Shortcuts: settingsShortcutControls(c.settings, c.env.HasConfig),
+				Behavior:  settingsBehaviorControls(c.settings, c.env),
+			})
 		})
 	}
 	data, err := json.MarshalIndent(got, "", "  ")

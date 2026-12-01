@@ -158,8 +158,10 @@ func TestMCDragSettingsValidation(t *testing.T) {
 		{"zero duration", `{"version":1,"missionControlDraggingDisallowedDuration":0}`, func(s SettingsSnapshot) bool { return s.MissionControlDraggingDisallowedDuration == 0 }},
 	}
 	for _, c := range ok {
-		s, err := DecodeSettings(strings.NewReader(c.json))
-		assert.Falsef(t, err != nil || !c.want(s), "%s: err %v settings %+v", c.name, err, s)
+		t.Run(c.name, func(t *testing.T) {
+			s, err := DecodeSettings(strings.NewReader(c.json))
+			assert.Falsef(t, err != nil || !c.want(s), "%s: err %v settings %+v", c.name, err, s)
+		})
 	}
 	for _, c := range []struct{ json, key string }{
 		{`{"version":1,"missionControlDragging":null}`, "missionControlDragging"},
@@ -170,8 +172,10 @@ func TestMCDragSettingsValidation(t *testing.T) {
 		{`{"version":1,"missionControlDraggingDisallowedDuration":1.5}`, "missionControlDraggingDisallowedDuration"},
 		{`{"version":1,"missionControlDraggingDisallowedDuration":null}`, "missionControlDraggingDisallowedDuration"},
 	} {
-		_, err := DecodeSettings(strings.NewReader(c.json))
-		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), c.key), "%s: err %v; want one naming %s", c.json, err, c.key)
+		t.Run(c.key, func(t *testing.T) {
+			_, err := DecodeSettings(strings.NewReader(c.json))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), c.key), "%s: err %v; want one naming %s", c.json, err, c.key)
+		})
 	}
 }
 

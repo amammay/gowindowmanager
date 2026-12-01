@@ -23,10 +23,12 @@ func TestPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 		{"zero means 60", 0, nil, 60},
 	}
 	for _, c := range cases {
-		p := newPacing(c.maxRate, c.initial)
-		if p.rate() != c.wantRate {
-			assert.Failf(t, "test failure", "%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			p := newPacing(c.maxRate, c.initial)
+			if p.rate() != c.wantRate {
+				assert.Failf(t, "test failure", "%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
+			}
+		})
 	}
 	p := newPacing(240, nil)
 	if want := 2.0 / 240; p.interval() != want {
@@ -49,10 +51,12 @@ func TestPacingSampleTime(t *testing.T) {
 		{"deadline beyond one interval", new(1.5), 1 + interval},
 	}
 	for _, c := range cases {
-		{
-			got := sampleTime(1, c.deadline, interval)
-			assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			{
+				got := sampleTime(1, c.deadline, interval)
+				assert.Equalf(t, c.want, got, "%s: sample = %v, want %v", c.name, got, c.want)
+			}
+		})
 	}
 }
 

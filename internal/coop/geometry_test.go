@@ -102,12 +102,14 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 		{"left-half", portrait, horizontal, edgeRight},
 		{"top-half", landscape, vertical, edgeBottom},
 	} {
-		axis, ok := AxisFor(tc.action, orientation, tc.screen)
-		assert.Falsef(t, !ok || axis != tc.axis, "AxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
-		{
-			edge, ok := MovedEdgeFor(tc.action, axis)
-			assert.Falsef(t, !ok || edge != tc.edge, "MovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
-		}
+		t.Run(tc.action, func(t *testing.T) {
+			axis, ok := AxisFor(tc.action, orientation, tc.screen)
+			assert.Falsef(t, !ok || axis != tc.axis, "AxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
+			{
+				edge, ok := MovedEdgeFor(tc.action, axis)
+				assert.Falsef(t, !ok || edge != tc.edge, "MovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
+			}
+		})
 	}
 
 	cfg := GeometryConfig{CornerAxis: horizontal}
@@ -272,17 +274,19 @@ func TestCoopCycleTargetFramesPerCornerAndAxis(t *testing.T) {
 		}},
 	}
 	for _, tc := range cases {
-		c := cfg
-		// The corner's expansion axis comes from the case, not the default.
-		c.CornerAxis = tc.axis
-		frames := cycleTargetFrames(c, tc.action, geomScreen, tc.axis)
-		require.Lenf(t, frames, len(tc.want), "%s: %d frames, want %d", tc.name, len(frames), len(tc.want))
-		for i, w := range tc.want {
-			if frames[i].fraction != w.fraction {
-				assert.Failf(t, "test failure", "%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
+		t.Run(tc.name, func(t *testing.T) {
+			c := cfg
+			// The corner's expansion axis comes from the case, not the default.
+			c.CornerAxis = tc.axis
+			frames := cycleTargetFrames(c, tc.action, geomScreen, tc.axis)
+			require.Lenf(t, frames, len(tc.want), "%s: %d frames, want %d", tc.name, len(frames), len(tc.want))
+			for i, w := range tc.want {
+				if frames[i].fraction != w.fraction {
+					assert.Failf(t, "test failure", "%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
+				}
+				expectRect(t, tc.name, frames[i].gappedFrame, w.want)
 			}
-			expectRect(t, tc.name, frames[i].gappedFrame, w.want)
-		}
+		})
 	}
 
 	{
@@ -391,14 +395,16 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 		{"above the second size", Rect{X: 0, Y: 0, Width: 600, Height: 800}, Rect{}, false},
 	}
 	for _, tc := range cases {
-		got, ok := minimumRestrictedCleanupTargetFrame(CleanupGeometry{Config: cfg, Action: "left-half", Screen: screen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: 0}, tc.observed)
-		if ok != tc.ok {
-			assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
-			continue
-		}
-		if ok {
-			expectRect(t, tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := minimumRestrictedCleanupTargetFrame(CleanupGeometry{Config: cfg, Action: "left-half", Screen: screen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: 0}, tc.observed)
+			if ok != tc.ok {
+				assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
+				return
+			}
+			if ok {
+				expectRect(t, tc.name, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -448,18 +454,20 @@ func TestCoopCleanupTargetFrame(t *testing.T) {
 			wantOK:     true, want: Rect{X: 0, Y: 0, Width: 666, Height: 800}, includeCycle: true},
 	}
 	for _, tc := range cases {
-		c := cfg
-		if tc.cfgChange != nil {
-			tc.cfgChange(&c)
-		}
-		got, ok := CleanupTargetFrame(CleanupGeometry{Config: c, Action: "left-half", Screen: screen, Axis: axis, MovedEdge: edge, Tolerance: tol}, tc.observed, tc.includeCycle, tc.candidates)
-		if ok != tc.wantOK {
-			assert.Failf(t, "test failure", "%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
-			continue
-		}
-		if ok {
-			expectRect(t, tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			c := cfg
+			if tc.cfgChange != nil {
+				tc.cfgChange(&c)
+			}
+			got, ok := CleanupTargetFrame(CleanupGeometry{Config: c, Action: "left-half", Screen: screen, Axis: axis, MovedEdge: edge, Tolerance: tol}, tc.observed, tc.includeCycle, tc.candidates)
+			if ok != tc.wantOK {
+				assert.Failf(t, "test failure", "%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
+				return
+			}
+			if ok {
+				expectRect(t, tc.name, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -620,8 +628,10 @@ func TestCoopAdjacentCycleActionTable(t *testing.T) {
 		{"maximize", edgeRight, "", false},
 	}
 	for _, tc := range cases {
-		got, ok := AdjacentCycleAction(tc.action, tc.edge)
-		assert.Falsef(t, ok != tc.ok || got != tc.want, "AdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
+		t.Run(tc.action, func(t *testing.T) {
+			got, ok := AdjacentCycleAction(tc.action, tc.edge)
+			assert.Falsef(t, ok != tc.ok || got != tc.want, "AdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
+		})
 	}
 }
 
@@ -680,10 +690,12 @@ func TestCoopFrameOccupiesSourceFor(t *testing.T) {
 		{"not an action", Rect{X: 0, Y: 0, Width: 1000, Height: 800}, "maximize", false},
 	}
 	for _, tc := range cases {
-		{
-			got := frameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol)
-			assert.Equalf(t, tc.want, got, "%s: occupies = %v, want %v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			{
+				got := frameOccupiesSourceFor(cfg, tc.frame, tc.action, screen, tol)
+				assert.Equalf(t, tc.want, got, "%s: occupies = %v, want %v", tc.name, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -709,8 +721,10 @@ func TestCoopFrameResizedToSize(t *testing.T) {
 		{"top edge clamps to height", Rect{X: 0, Y: 0, Width: 800, Height: 300}, ExpansionVertical, edgeTop, 900, Rect{X: 0, Y: 0, Width: 800, Height: 800}},
 	}
 	for _, tc := range cases {
-		got := frameResizedToSize(tc.frame, tc.axis, tc.edge, tc.size, screen)
-		expectRect(t, tc.name, got, tc.want)
+		t.Run(tc.name, func(t *testing.T) {
+			got := frameResizedToSize(tc.frame, tc.axis, tc.edge, tc.size, screen)
+			expectRect(t, tc.name, got, tc.want)
+		})
 	}
 }
 

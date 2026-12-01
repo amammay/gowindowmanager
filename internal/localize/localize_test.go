@@ -42,10 +42,12 @@ func TestLocalizeLooksUpTranslations(t *testing.T) {
 		{"es", "Behavior", "Comportamiento"},
 	}
 	for _, tc := range cases {
-		{
-			got := TextIn(tc.language, tc.key)
-			assert.Equalf(t, tc.want, got, "TextIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				got := TextIn(tc.language, tc.key)
+				assert.Equalf(t, tc.want, got, "TextIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -90,10 +92,12 @@ func TestUpstreamTranslationsUpTo205(t *testing.T) {
 		{"zh-Hans", "Settings…", "设置…"},
 	}
 	for _, tc := range cases {
-		{
-			got := TextIn(tc.language, tc.key)
-			assert.Equalf(t, tc.want, got, "TextIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				got := TextIn(tc.language, tc.key)
+				assert.Equalf(t, tc.want, got, "TextIn(%q, %q) = %q; want %q", tc.language, tc.key, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -147,10 +151,12 @@ func TestResolveLanguage(t *testing.T) {
 		{[]string{"xx", "ja-JP", "de"}, "ja"},
 	}
 	for _, tc := range cases {
-		{
-			got := resolveLanguage(tc.preferred)
-			assert.Equalf(t, tc.want, got, "resolveLanguage(%q) = %q; want %q", tc.preferred, got, tc.want)
-		}
+		t.Run(tc.want, func(t *testing.T) {
+			{
+				got := resolveLanguage(tc.preferred)
+				assert.Equalf(t, tc.want, got, "resolveLanguage(%q) = %q; want %q", tc.preferred, got, tc.want)
+			}
+		})
 	}
 }
 

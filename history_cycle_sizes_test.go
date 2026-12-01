@@ -33,8 +33,10 @@ func TestConfiguredOneShotPlacementUsesDecodedPreferences(t *testing.T) {
 		{"larger-width", Rect{95, 100, 410, 300}},
 		{"move-left", Rect{0, 100, 500, 300}},
 	} {
-		got, err := newActionSession(settings).staticPlacement(window, displays, 0, tc.action)
-		assert.Falsef(t, err != nil || got != tc.want, "%s: got %+v, err %v; want %+v", tc.action, got, err, tc.want)
+		t.Run(tc.action, func(t *testing.T) {
+			got, err := newActionSession(settings).staticPlacement(window, displays, 0, tc.action)
+			assert.Falsef(t, err != nil || got != tc.want, "%s: got %+v, err %v; want %+v", tc.action, got, err, tc.want)
+		})
 	}
 }
 

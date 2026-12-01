@@ -133,8 +133,10 @@ func TestMouseButtonDuplicatesFollowKeyRules(t *testing.T) {
 		}, false},
 	}
 	for _, c := range cases {
-		_, err := validateShortcuts(c.in)
-		assert.Equalf(t, c.bad, err != nil, "%s: err = %v; want duplicate=%v", c.name, err, c.bad)
+		t.Run(c.name, func(t *testing.T) {
+			_, err := validateShortcuts(c.in)
+			assert.Equalf(t, c.bad, err != nil, "%s: err = %v; want duplicate=%v", c.name, err, c.bad)
+		})
 	}
 }
 

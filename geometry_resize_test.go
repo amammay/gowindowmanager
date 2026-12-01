@@ -152,10 +152,12 @@ func TestHalfDoubleAnchoringAndBounds(t *testing.T) {
 		action string
 		want   Rect
 	}{{"double-height-up", Rect{450, 200, 350, 500}}, {"double-height-down", Rect{450, 300, 350, 500}}, {"double-width-left", Rect{100, 350, 700, 250}}, {"double-width-right", Rect{200, 350, 700, 250}}} {
-		{
-			got := mustPlacement(t, doubleFrame, ds, tt.action)
-			assert.Equalf(t, tt.want, got, "%s got %+v want %+v", tt.action, got, tt.want)
-		}
+		t.Run(tt.action, func(t *testing.T) {
+			{
+				got := mustPlacement(t, doubleFrame, ds, tt.action)
+				assert.Equalf(t, tt.want, got, "%s got %+v want %+v", tt.action, got, tt.want)
+			}
+		})
 	}
 	negative := mustPlacement(t, Rect{-900, -100, 100, 100}, []Display{{Visible: Rect{-1000, -200, 800, 600}}}, "double-width-left")
 	require.Equalf(t, Rect{-1000, -100, 200, 100}, negative, "negative-origin result %+v", negative)

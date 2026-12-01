@@ -146,16 +146,18 @@ func TestUpstreamWindowActionSpotChecks(t *testing.T) {
 		{19, "restore"},
 	}
 	for _, c := range cases {
-		{
-			got, ok := titleBarActionName(c.raw)
-			assert.True(t, ok, "raw %d was not recognized", c.raw)
-			assert.Equal(t, c.name, got)
-		}
-		{
-			raw, ok := titleBarRawForAction(c.name)
-			assert.Truef(t, ok, "action %q was not recognized", c.name)
-			assert.Equal(t, c.raw, raw)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			{
+				got, ok := titleBarActionName(c.raw)
+				assert.True(t, ok, "raw %d was not recognized", c.raw)
+				assert.Equal(t, c.name, got)
+			}
+			{
+				raw, ok := titleBarRawForAction(c.name)
+				assert.Truef(t, ok, "action %q was not recognized", c.name)
+				assert.Equal(t, c.raw, raw)
+			}
+		})
 	}
 	for raw, name := range map[int]string{68: "left-todo", 69: "right-todo"} {
 		{
@@ -215,10 +217,12 @@ func TestTitleBarClickAccepted(t *testing.T) {
 		{"no lists accept without bundle id", func() titleBarHit { h := titleBarWindowHit(nil); h.BundleIDAvailable = false; return h }(), inside, base, true},
 	}
 	for _, c := range cases {
-		{
-			got := titleBarClickAccepted(c.hit, c.at, c.settings)
-			assert.Equalf(t, c.want, got, "%s: accepted = %v, want %v", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			{
+				got := titleBarClickAccepted(c.hit, c.at, c.settings)
+				assert.Equalf(t, c.want, got, "%s: accepted = %v, want %v", c.name, got, c.want)
+			}
+		})
 	}
 }
 
@@ -243,11 +247,13 @@ func TestResolveTitleBarActionRestoresRepeatedAction(t *testing.T) {
 		{"explicit restore unchanged", maximized, "restore", true, "restore"},
 	}
 	for _, c := range cases {
-		w := &fakeWindow{state: st, snapshot: c.frame}
-		{
-			got := s.resolveTitleBarAction(w, c.action, c.enabled)
-			assert.Equalf(t, c.want, got, "%s: resolved %q, want %q", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			w := &fakeWindow{state: st, snapshot: c.frame}
+			{
+				got := s.resolveTitleBarAction(w, c.action, c.enabled)
+				assert.Equalf(t, c.want, got, "%s: resolved %q, want %q", c.name, got, c.want)
+			}
+		})
 	}
 	other := fakeState("b", maximized)
 	{

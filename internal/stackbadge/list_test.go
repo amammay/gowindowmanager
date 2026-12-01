@@ -78,8 +78,10 @@ func TestDisplayTitleTable(t *testing.T) {
 		{"", "", ""},
 	}
 	for _, tt := range tests {
-		got := DisplayTitle(tt.owner, tt.title)
-		assert.Equalf(t, tt.want, got, "DisplayTitle(%q, %q) = %q; want %q", tt.owner, tt.title, got, tt.want)
+		t.Run(tt.title, func(t *testing.T) {
+			got := DisplayTitle(tt.owner, tt.title)
+			assert.Equalf(t, tt.want, got, "DisplayTitle(%q, %q) = %q; want %q", tt.owner, tt.title, got, tt.want)
+		})
 	}
 }
 

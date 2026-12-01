@@ -90,8 +90,10 @@ func TestCooperativeCycleMatchesGapAndTolerance(t *testing.T) {
 		{"width outside tolerance falls back to stored index", Rect{0, 0, 620, 300}, 0, 2.0 / 3, 1},
 		{"larger gap widens the tolerance", Rect{0, 0, 620, 300}, 20, 1.0 / 3, 2},
 	} {
-		fraction, next := cooperativeCycleStep(tc.current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match(tc.gapSize))
-		assert.Falsef(t, fraction != tc.fraction || next != tc.next, "%s: got (%v, %d); want (%v, %d)", tc.name, fraction, next, tc.fraction, tc.next)
+		t.Run(tc.name, func(t *testing.T) {
+			fraction, next := cooperativeCycleStep(tc.current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match(tc.gapSize))
+			assert.Falsef(t, fraction != tc.fraction || next != tc.next, "%s: got (%v, %d); want (%v, %d)", tc.name, fraction, next, tc.fraction, tc.next)
+		})
 	}
 }
 

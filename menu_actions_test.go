@@ -112,8 +112,10 @@ func TestBuildWindowActionMenuFlagCombinations(t *testing.T) {
 		{"all flat additional", true, true, allFlat(true)},
 	}
 	for _, tc := range cases {
-		got := describeWindowMenu(buildWindowActionMenu(tc.showAdditional, tc.showAll))
-		assert.Equalf(t, tc.want, got, "%s:\ngot  %q\nwant %q", tc.name, got, tc.want)
+		t.Run(tc.name, func(t *testing.T) {
+			got := describeWindowMenu(buildWindowActionMenu(tc.showAdditional, tc.showAll))
+			assert.Equalf(t, tc.want, got, "%s:\ngot  %q\nwant %q", tc.name, got, tc.want)
+		})
 	}
 }
 

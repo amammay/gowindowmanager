@@ -179,14 +179,16 @@ func TestValidateSettingsMinimumWindowFractions(t *testing.T) {
 		{"minimumWindowWidth", withMinimums(math.NaN(), .25)},
 		{"minimumWindowHeight", withMinimums(.25, math.Inf(1))},
 	} {
-		{
-			_, err := validateSettings(tc.settings)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
-		}
-		{
-			_, err := EncodeSettings(tc.settings)
-			require.Errorf(t, err, "EncodeSettings(%+v) unexpectedly succeeded", tc.settings)
-		}
+		t.Run(tc.field, func(t *testing.T) {
+			{
+				_, err := validateSettings(tc.settings)
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+			}
+			{
+				_, err := EncodeSettings(tc.settings)
+				require.Errorf(t, err, "EncodeSettings(%+v) unexpectedly succeeded", tc.settings)
+			}
+		})
 	}
 	{
 		_, err := validateSettings(withMinimums(-1, 2))
@@ -209,8 +211,10 @@ func TestValidateSettingsNamesInvalidSpecifiedField(t *testing.T) {
 		{"specifiedWidth", withSpecified(DefaultSettings(), math.NaN(), 1050)},
 		{"specifiedHeight", withSpecified(DefaultSettings(), 1680, math.Inf(-1))},
 	} {
-		_, err := validateSettings(tc.settings)
-		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+		t.Run(tc.field, func(t *testing.T) {
+			_, err := validateSettings(tc.settings)
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+		})
 	}
 }
 
@@ -499,9 +503,11 @@ func TestMoveFixedSizeToEdgeDecode(t *testing.T) {
 		{`{"version":1,"moveFixedSizeToEdge":4}`, 4},
 	}
 	for _, tc := range ok {
-		got, err := DecodeSettings(strings.NewReader(tc.json))
-		require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
-		require.Equalf(t, tc.want, got.MoveFixedSizeToEdge, "DecodeSettings(%s) moveFixedSizeToEdge = %d; want %d", tc.json, got.MoveFixedSizeToEdge, tc.want)
+		t.Run(tc.json, func(t *testing.T) {
+			got, err := DecodeSettings(strings.NewReader(tc.json))
+			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
+			require.Equalf(t, tc.want, got.MoveFixedSizeToEdge, "DecodeSettings(%s) moveFixedSizeToEdge = %d; want %d", tc.json, got.MoveFixedSizeToEdge, tc.want)
+		})
 	}
 	rejected := []string{
 		`{"version":1,"moveFixedSizeToEdge":5}`,
@@ -562,8 +568,10 @@ func TestTileMaxWindowsDecode(t *testing.T) {
 		{`{"version":1,"tileRowsMaxWindows":1}`, 1, 3},
 	}
 	for _, tc := range tests {
-		got := decodeBytes(t, []byte(tc.json))
-		assert.Falsef(t, got.TileRowsMaxWindows != tc.wantRows || got.TileColumnsMaxWindows != tc.wantCols, "DecodeSettings(%s) rows=%d columns=%d; want %d and %d", tc.json, got.TileRowsMaxWindows, got.TileColumnsMaxWindows, tc.wantRows, tc.wantCols)
+		t.Run(tc.json, func(t *testing.T) {
+			got := decodeBytes(t, []byte(tc.json))
+			assert.Falsef(t, got.TileRowsMaxWindows != tc.wantRows || got.TileColumnsMaxWindows != tc.wantCols, "DecodeSettings(%s) rows=%d columns=%d; want %d and %d", tc.json, got.TileRowsMaxWindows, got.TileColumnsMaxWindows, tc.wantRows, tc.wantCols)
+		})
 	}
 	rejected := []string{
 		`{"version":1,"tileRowsMaxWindows":null}`,
@@ -651,10 +659,12 @@ func TestTodoSettingsDecodeAndValidate(t *testing.T) {
 		{`{"version":1,"todo":null}`, "todo"},
 	}
 	for _, tc := range rejected {
-		{
-			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.json))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
+		})
 	}
 }
 
@@ -776,10 +786,12 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 		{`{"version":1,"snapModifiers":null}`, "snapModifiers"},
 	}
 	for _, tc := range rejected {
-		{
-			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.json))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
+		})
 	}
 
 	// These keys are versioned-only, so a legacy document that contains one is rejected.
@@ -897,10 +909,12 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 		{`{"version":1,"footprintColor":{"red":0,"green":0,"blue":0,"alpha":1,"hue":1}}`, "hue"},
 	}
 	for _, tc := range rejected {
-		{
-			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-		}
+		t.Run(tc.key, func(t *testing.T) {
+			{
+				_, err := DecodeSettings(strings.NewReader(tc.json))
+				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
+		})
 	}
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor", "footprintFade", "footprintBlur", "blurAppearance"} {
 		{

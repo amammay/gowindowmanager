@@ -155,10 +155,12 @@ func TestGridConstraintObserving(t *testing.T) {
 		{"maximum under the minimum is ignored", ranged, 50, 200, ranged},
 		{"fixed never changes", fixedGridConstraint(250), 300, 200, fixedGridConstraint(250)},
 	} {
-		{
-			got := tc.from.observing(tc.achieved, tc.requested)
-			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			{
+				got := tc.from.observing(tc.achieved, tc.requested)
+				assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
+			}
+		})
 	}
 }
 

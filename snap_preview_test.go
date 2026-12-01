@@ -82,22 +82,24 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 	}
 	frame := Rect{120, 90, 380, 260}
 	for _, c := range cases {
-		for _, screen := range []int{0, 1} {
-			for _, action := range actions {
-				area := snaparea.Area{Screen: screen, Action: action}
-				{
-					_, ok := LookupAction(action)
-					require.Truef(t, ok, "sample action %s is not in the catalogue", action)
+		t.Run(c.name, func(t *testing.T) {
+			for _, screen := range []int{0, 1} {
+				for _, action := range actions {
+					area := snaparea.Area{Screen: screen, Action: action}
+					{
+						_, ok := LookupAction(action)
+						require.Truef(t, ok, "sample action %s is not in the catalogue", action)
+					}
+					want := committedTarget(t, previewDisplays(), frame, area, c.configure)
+					got, ok := previewTarget(t, previewDisplays(), frame, area, c.configure)
+					if !ok {
+						assert.Failf(t, "test failure", "%s on display %d (%s): no preview", action, screen, c.name)
+						continue
+					}
+					assert.Equalf(t, want, got, "%s on display %d (%s): preview %+v, committed %+v", action, screen, c.name, got, want)
 				}
-				want := committedTarget(t, previewDisplays(), frame, area, c.configure)
-				got, ok := previewTarget(t, previewDisplays(), frame, area, c.configure)
-				if !ok {
-					assert.Failf(t, "test failure", "%s on display %d (%s): no preview", action, screen, c.name)
-					continue
-				}
-				assert.Equalf(t, want, got, "%s on display %d (%s): preview %+v, committed %+v", action, screen, c.name, got, want)
 			}
-		}
+		})
 	}
 }
 

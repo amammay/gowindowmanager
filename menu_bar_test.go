@@ -183,10 +183,12 @@ func TestParseListenArgs(t *testing.T) {
 		{[]string{"listen", "--config", "a.json"}, "a.json", false, "listen", "a.json"},
 	}
 	for _, tc := range valid {
-		config, menuBar, err := parseListenArgs(tc.args)
-		require.Falsef(t, err != nil || config != tc.config || menuBar != tc.menuBar, "parseListenArgs(%q) = %q %v %v", tc.args, config, menuBar, err)
-		command, path, help, err := parseCommand(tc.args)
-		require.Falsef(t, err != nil || help || command != tc.command || path != tc.cfgInCmd, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+		t.Run(tc.config, func(t *testing.T) {
+			config, menuBar, err := parseListenArgs(tc.args)
+			require.Falsef(t, err != nil || config != tc.config || menuBar != tc.menuBar, "parseListenArgs(%q) = %q %v %v", tc.args, config, menuBar, err)
+			command, path, help, err := parseCommand(tc.args)
+			require.Falsef(t, err != nil || help || command != tc.command || path != tc.cfgInCmd, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+		})
 	}
 	invalid := [][]string{
 		{"listen", "--menu-bar", "--menu-bar"},

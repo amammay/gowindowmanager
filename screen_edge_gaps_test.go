@@ -321,14 +321,16 @@ func TestValidateScreenEdgeGapsRejectsNonFiniteNamingKey(t *testing.T) {
 		{"screenEdgeGapRight", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapRight = v }},
 		{"screenEdgeGapTopNotch", func(s *SettingsSnapshot, v float64) { s.ScreenEdgeGapTopNotch = v }},
 	} {
-		for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-			s := DefaultSettings()
-			tc.set(&s, v)
-			{
-				_, err := validateSettings(s)
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%s=%v) error = %v; want error naming %s", tc.field, v, err, tc.field)
+		t.Run(tc.field, func(t *testing.T) {
+			for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+				s := DefaultSettings()
+				tc.set(&s, v)
+				{
+					_, err := validateSettings(s)
+					require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%s=%v) error = %v; want error naming %s", tc.field, v, err, tc.field)
+				}
 			}
-		}
+		})
 	}
 	s := DefaultSettings()
 	s.ScreenEdgeGapTop = -40
@@ -511,9 +513,11 @@ func TestDecodeNotchAndMenuBarValues(t *testing.T) {
 		{`{"version":1,"screenEdgeGapTopNotch":-3.5,"ignoreMenuBar":false}`, -3.5, false},
 		{`{"version":1,"screenEdgeGapTopNotch":37.25}`, 37.25, false},
 	} {
-		s, err := DecodeSettings(strings.NewReader(tc.json))
-		require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
-		require.Falsef(t, s.ScreenEdgeGapTopNotch != tc.notch || s.IgnoreMenuBar != tc.menu, "DecodeSettings(%s) = TopNotch %v IgnoreMenuBar %v; want %v %v", tc.json, s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar, tc.notch, tc.menu)
+		t.Run(tc.json, func(t *testing.T) {
+			s, err := DecodeSettings(strings.NewReader(tc.json))
+			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
+			require.Falsef(t, s.ScreenEdgeGapTopNotch != tc.notch || s.IgnoreMenuBar != tc.menu, "DecodeSettings(%s) = TopNotch %v IgnoreMenuBar %v; want %v %v", tc.json, s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar, tc.notch, tc.menu)
+		})
 	}
 }
 
