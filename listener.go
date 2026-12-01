@@ -65,10 +65,6 @@ func replaceShortcutBindings(registrar shortcutRegistrar, old, next []Shortcut) 
 	return fmt.Errorf("new shortcut registration failed; previous shortcuts were restored: %w", registrationErr)
 }
 
-func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), reloadOptions ...*listenerReload) error {
-	return runListenerWithPoll(ctx, source, action, report, nil, reloadOptions...)
-}
-
 // runListenerReload applies the configuration file as a SIGHUP does: it loads the
 // file, replaces the shortcut registration transactionally, and then calls
 // reload.apply. The SIGHUP path and the menu bar both use it, so they behave the
@@ -119,15 +115,6 @@ func runListenerReload(ctx context.Context, source hotkeySource, reload *listene
 	return false, nil
 }
 
-// runListenerWithPoll is runListener with an optional poll, called once per
-// loop iteration after the shortcut source has waited, so that other native
-// event sources (the title bar double-click tap) are serviced at the same rate.
-// A poll error is reported, except a fatal shortcut reload error, which stops the
-// loop like a fatal action error.
-func runListenerWithPoll(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func() error, reloadOptions ...*listenerReload) (result error) {
-	return runListenerWithWake(ctx, source, action, report, poll, nil, reloadOptions...)
-}
-
 // listenerWait is how long the loop waits for input. It is the hotkey poll interval,
 // shortened to nextWake when that reports an earlier deadline, such as the next frame of a
 // running window animation. It never returns less than a millisecond, the source's unit.
@@ -144,16 +131,30 @@ func listenerWait(nextWake func() (time.Duration, bool)) time.Duration {
 	return wait
 }
 
-// runListenerWithWake is runListenerWithPoll with nextWake, which shortens the wait of each
-// loop when it reports a deadline. A nil nextWake keeps the hotkey poll interval.
-func runListenerWithWake(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), poll func() error, nextWake func() (time.Duration, bool), reloadOptions ...*listenerReload) (result error) {
+// listenerLoop is what runListener drives besides the hotkey source.
+type listenerLoop struct {
+	// action performs a shortcut. Its errors are reported, except a fatal
+	// shortcut reload error, which stops the loop.
+	action func(Shortcut) error
+	report func(error)
+	// poll, when set, runs once per loop after the source has waited, so other
+	// native event sources (the title bar double-click tap) are serviced at the
+	// same rate. Its errors are handled like action's.
+	poll func() error
+	// nextWake, when set, shortens the wait of each loop to the deadline it
+	// reports, such as the next frame of a window animation.
+	nextWake func() (time.Duration, bool)
+	// reload, when set, applies the configuration file on each of its signals.
+	reload *listenerReload
+}
+
+// runListener starts source and, until ctx ends, applies pending reloads, waits
+// for the next shortcut, polls and performs the shortcut.
+func runListener(ctx context.Context, source hotkeySource, loop listenerLoop) (result error) {
 	if ctx.Err() != nil {
 		return nil
 	}
-	var reload *listenerReload
-	if len(reloadOptions) > 0 {
-		reload = reloadOptions[0]
-	}
+	reload := loop.reload
 	if err := source.Start(); err != nil {
 		return err
 	}
@@ -170,7 +171,7 @@ func runListenerWithWake(ctx context.Context, source hotkeySource, action func(S
 					reload.signals = nil
 					continue
 				}
-				stop, err := runListenerReload(ctx, source, reload, report)
+				stop, err := runListenerReload(ctx, source, reload, loop.report)
 				if err != nil {
 					return err
 				}
@@ -180,32 +181,32 @@ func runListenerWithWake(ctx context.Context, source hotkeySource, action func(S
 			default:
 			}
 		}
-		shortcut, err := source.Next(listenerWait(nextWake))
+		shortcut, err := source.Next(listenerWait(loop.nextWake))
 		if err != nil {
 			return err
 		}
 		if ctx.Err() != nil {
 			return nil
 		}
-		if poll != nil {
-			if err := poll(); err != nil {
+		if loop.poll != nil {
+			if err := loop.poll(); err != nil {
 				var fatal *fatalShortcutReloadError
 				if errors.As(err, &fatal) {
 					return err
 				}
-				report(err)
+				loop.report(err)
 			}
 		}
 		if shortcut.Key == "" {
 			continue
 		}
-		if err := action(shortcut); err != nil {
+		if err := loop.action(shortcut); err != nil {
 			// A fatal registration error leaves the bindings unknown, so the loop stops.
 			var fatal *fatalShortcutReloadError
 			if errors.As(err, &fatal) {
 				return err
 			}
-			report(err)
+			loop.report(err)
 		}
 	}
 	return nil

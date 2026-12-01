@@ -112,7 +112,7 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 		reload.signals = signalChan
 		signalChan <- syscall.SIGHUP
 		source := &fakeReconfigurableHotkeys{}
-		listenerErr = runListener(ctx, source, func(Shortcut) error { return nil }, func(error) {}, reload)
+		listenerErr = runListener(ctx, source, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}, reload: reload})
 		registered = source.registered
 		return nil
 	})

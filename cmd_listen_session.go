@@ -18,7 +18,11 @@ import (
 type listenerRuntime struct {
 	options listenOptions
 	report  func(error)
-	logf    func(format string, args ...any)
+	// reload is the SIGHUP reload, or nil without --config. source is the hotkey
+	// source it re-registers; both are set before the loop starts.
+	reload *listenerReload
+	source hotkeySource
+	logf   func(format string, args ...any)
 	// current is the configuration in effect, which a reload replaces.
 	current  listenerConfig
 	cleanups []func()
@@ -93,20 +97,23 @@ func newListener(textDiagnostics, outcomeSink io.Writer) listenFunc {
 		if reload != nil {
 			reload.config = config
 		}
+		// Each step builds and fully connects its controllers from the ones before
+		// it. Only the menu bar, which must exist before Accessibility is granted, is
+		// connected late, in attachMenuBar.
+		l.reload = reload
 		l.startSession(config, outcomeSink)
 		l.startInputControllers(config)
-		l.enhancedUI = newEnhancedUIActivation(newEnhancedUINative(), l.session.logf)
-		// The frontmost application is read only after an activation, as upstream
-		// applies the policy from didActivateApplication.
-		l.enhancedUI.activations = l.frontApp.Activations
-		// The stacked window badge (upstream issue #12). Its poll reads nothing while
-		// the stackBadge setting is off.
-		l.stackBadge = newStackBadgeController(newStackBadgeNative(), config, nil)
-		if reload != nil {
-			reload.apply = l.applyConfig
-		}
-		l.startShortcutWiring(config, urlSource)
-		return l.run(ctx, config, reload)
+		l.startShortcuts(config)
+		l.startHotkeySource()
+		l.startURLActions(ctx, urlSource)
+		l.attachMenuBar(ctx, config)
+		return runListener(ctx, l.source, listenerLoop{
+			action:   l.todo.PerformShortcut,
+			report:   l.report,
+			poll:     l.poll,
+			nextWake: earliestWake(l.session.animator.NextDeadline, l.titleBar.NextDeadline),
+			reload:   reload,
+		})
 	}
 }
 
@@ -251,6 +258,13 @@ func (l *listenerRuntime) startInputControllers(config listenerConfig) {
 		l.report(fmt.Errorf("mouse event tap unavailable: %w", err))
 	}
 	l.onClose(l.snapDrag.Stop)
+	l.enhancedUI = newEnhancedUIActivation(newEnhancedUINative(), session.logf)
+	// The frontmost application is read only after an activation, as upstream
+	// applies the policy from didActivateApplication.
+	l.enhancedUI.activations = l.frontApp.Activations
+	// The stacked window badge (upstream issue #12). Its poll reads nothing while
+	// the stackBadge setting is off.
+	l.stackBadge = newStackBadgeController(newStackBadgeNative(), config, nil)
 }
 
 // applyConfig applies a reloaded configuration to the running controllers.
@@ -276,9 +290,10 @@ func (l *listenerRuntime) applyConfig(next listenerConfig) {
 	}
 }
 
-// startShortcutWiring builds what the shortcuts, a second launch, URL actions and
-// the Accessibility monitor drive. urlSource is nil without the menu bar.
-func (l *listenerRuntime) startShortcutWiring(config listenerConfig, urlSource urlEventSource) {
+// startShortcuts builds what the shortcuts and a second launch drive: the Todo
+// bindings, which perform every shortcut, the relaunch handler and the
+// Accessibility monitor.
+func (l *listenerRuntime) startShortcuts(config listenerConfig) {
 	session := l.session
 	// Samples the display layout only while Todo mode is on. Turning it on records
 	// the layout in effect, so the reflow never runs from a layout recorded earlier.
@@ -286,6 +301,8 @@ func (l *listenerRuntime) startShortcutWiring(config listenerConfig, urlSource u
 	l.todo = newTodoHotkeys(session, config)
 	l.todo.frontmost = l.frontApp.Current
 	l.todo.stackBadge = l.stackBadge
+	// Mouse-button shortcuts and the Todo bindings refer to each other: a pressed
+	// button performs through the Todo bindings, which register the buttons.
 	l.mouseButtons.perform = l.todo.PerformShortcut
 	l.todo.mouse = l.mouseButtons
 	l.mouseButtons.SetShortcuts(l.todo.registered)
@@ -301,12 +318,56 @@ func (l *listenerRuntime) startShortcutWiring(config listenerConfig, urlSource u
 			l.relaunch.openSettings = l.menuBar.openSettings
 		}
 	}
-	// URL actions run through the session, so they keep its history. The reload
-	// is set in run, once the hotkey source exists.
-	if urlSource != nil {
-		l.urls = &urlController{source: urlSource, session: session, configPath: l.options.configPath, write: WriteSettingsFile, logf: l.logf}
-	}
 	l.trustMonitor = &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityMonitorInterval, logf: l.logf}
+}
+
+// startHotkeySource creates the hotkey source for the registered shortcuts and
+// connects the SIGHUP reload to it and to the running controllers.
+func (l *listenerRuntime) startHotkeySource() {
+	l.source = newHotkeySource(l.todo.registered)
+	l.todo.registrar, _ = l.source.(shortcutRegistrar)
+	if l.reload != nil {
+		l.reload.replace = l.todo.replace
+		l.reload.apply = l.applyConfig
+	}
+}
+
+// reloadFromFile returns the function that applies the --config file as SIGHUP
+// does, for the menu bar and the URL task handler. It is nil without --config.
+func (l *listenerRuntime) reloadFromFile(ctx context.Context) func() error {
+	if l.reload == nil {
+		return nil
+	}
+	return func() error {
+		stop, err := runListenerReload(ctx, l.source, l.reload, l.report)
+		if stop {
+			return nil
+		}
+		return err
+	}
+}
+
+// startURLActions builds the URL action handler. URL actions run through the
+// session, so they keep its history. urlSource is nil without the menu bar.
+func (l *listenerRuntime) startURLActions(ctx context.Context, urlSource urlEventSource) {
+	if urlSource == nil {
+		return
+	}
+	l.urls = &urlController{source: urlSource, session: l.session, configPath: l.options.configPath, write: WriteSettingsFile, reload: l.reloadFromFile(ctx), logf: l.logf}
+}
+
+// attachMenuBar connects the menu bar, created before the session so it could
+// show the unauthorized menu, to the session, the Todo bindings, the reload and
+// the trust monitor. Its Sync replaces the unauthorized menu.
+func (l *listenerRuntime) attachMenuBar(ctx context.Context, config listenerConfig) {
+	if l.menuBar == nil {
+		return
+	}
+	l.menuBar.session = l.session
+	l.menuBar.todo = l.todo
+	l.menuBar.reload = l.reloadFromFile(ctx)
+	l.menuBar.watchTrust(l.trustMonitor)
+	l.menuBar.Sync(config)
 }
 
 // poll runs one pass of every controller in the listener loop.
@@ -328,40 +389,4 @@ func (l *listenerRuntime) poll() error {
 	}
 	relaunchErr := pollRelaunch(l.options.relaunch, l.relaunch)
 	return errors.Join(menuErr, relaunchErr, l.urls.Poll(), l.todo.Poll(), l.stackBadge.Poll())
-}
-
-// run registers the hotkeys, connects the reload to its callers and runs the
-// listener loop until ctx ends.
-func (l *listenerRuntime) run(ctx context.Context, config listenerConfig, reload *listenerReload) error {
-	source := newHotkeySource(l.todo.registered)
-	l.todo.registrar, _ = source.(shortcutRegistrar)
-	if reload != nil {
-		reload.replace = l.todo.replace
-	}
-	// reloadFromFile applies the --config file as SIGHUP does. The menu bar and the
-	// URL task handler both use it.
-	var reloadFromFile func() error
-	if reload != nil {
-		reloadFromFile = func() error {
-			stop, err := runListenerReload(ctx, source, reload, l.report)
-			if stop {
-				return nil
-			}
-			return err
-		}
-	}
-	if l.urls != nil {
-		l.urls.reload = reloadFromFile
-	}
-	if l.menuBar != nil {
-		l.menuBar.session = l.session
-		l.menuBar.todo = l.todo
-		if reload != nil {
-			l.menuBar.reload = reloadFromFile
-		}
-		l.menuBar.watchTrust(l.trustMonitor)
-		// Sync also replaces the unauthorized menu shown while waiting.
-		l.menuBar.Sync(config)
-	}
-	return runListenerWithWake(ctx, source, l.todo.PerformShortcut, l.report, l.poll, earliestWake(l.session.animator.NextDeadline, l.titleBar.NextDeadline), reload)
 }

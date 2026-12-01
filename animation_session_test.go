@@ -393,7 +393,7 @@ func TestListenerLoopUsesTheNextWakeWhileAnimating(t *testing.T) {
 		}
 		return 0, false
 	}
-	noErr(t, runListenerWithWake(ctx, source, func(Shortcut) error { return nil }, func(error) {}, nil, wake))
+	noErr(t, runListener(ctx, source, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}, nextWake: wake}))
 	if len(source.waits) != 3 || source.waits[0] != frame || source.waits[1] != frame || source.waits[2] != 100*time.Millisecond {
 		require.FailNowf(t, "test failure", "waits = %v, want a frame while animating and 100ms once idle", source.waits)
 	}

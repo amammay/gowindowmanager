@@ -317,11 +317,11 @@ func TestTodoToggleNeverWritesSettingsFile(t *testing.T) {
 		{Key: "B", Modifiers: []string{"Control", "Option"}, Action: todoToggleMarker},
 	}
 	var reports []error
-	err = runListener(ctx, rig.fake, func(sc Shortcut) error {
+	err = runListener(ctx, rig.fake, listenerLoop{action: func(sc Shortcut) error {
 		err := rig.h.PerformShortcut(sc)
 		cancel()
 		return err
-	}, func(err error) { reports = append(reports, err) })
+	}, report: func(err error) { reports = append(reports, err) }})
 	require.NoErrorf(t, err, "listener: %v", err)
 	if len(reports) != 0 || !rig.r.s.todoModeOn {
 		require.FailNowf(t, "test failure", "reports = %v, todoModeOn = %v; want the toggle to apply", reports, rig.r.s.todoModeOn)
