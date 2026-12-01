@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/amammay/gowindowmanager/internal/snaparea"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
+	"github.com/amammay/gowindowmanager/internal/snaparea"
 )
 
 // Settings window, snap area pickers (upstream's SnapAreaGridView and
@@ -87,7 +89,7 @@ func settingsSnapAreaPicker(orientationKey string, current map[snaparea.Directio
 	options := []settingsOption{{Value: "", Title: "-"}}
 	for _, c := range settingsSnapCompoundOrder {
 		if containsDirectional(c.CompatibleDirectionals(), d) && containsOrientation(c.CompatibleOrientations(), orientation) {
-			options = append(options, settingsOption{Value: "compound:" + snapCompoundKeys[c], Title: localize(settingsSnapCompoundTitles[c])})
+			options = append(options, settingsOption{Value: "compound:" + snapCompoundKeys[c], Title: localize.Text(settingsSnapCompoundTitles[c])})
 		}
 	}
 	for _, name := range settingsSnapAreaActions {
@@ -101,7 +103,7 @@ func settingsSnapAreaPicker(orientationKey string, current map[snaparea.Directio
 	}
 	return settingsControl{
 		ID: settingsSnapAreaPrefix + orientationKey + ":" + snapDirectionalKeys[d], Kind: settingsControlPopup,
-		Title: localize(settingsSnapDirectionalTitles[d]), Enabled: editable, Options: options, Selected: selected,
+		Title: localize.Text(settingsSnapDirectionalTitles[d]), Enabled: editable, Options: options, Selected: selected,
 	}
 }
 

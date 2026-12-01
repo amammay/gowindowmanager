@@ -1,6 +1,10 @@
 package main
 
-import "reflect"
+import (
+	"reflect"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
+)
 
 // First-launch welcome (upstream WelcomeView). Upstream shows it once, from the
 // Accessibility authorization completion, so it appears only when access had to be
@@ -38,12 +42,12 @@ type welcomeTexts struct {
 // localizedWelcomeTexts returns the welcome window's texts in the display language.
 func localizedWelcomeTexts() welcomeTexts {
 	return welcomeTexts{
-		heading:     localize("Welcome to Rectangle!"),
-		subtitle:    localize("Please select your default shortcuts and behavior"),
-		recommended: localize("Recommended"),
-		spectacle:   localize("Spectacle"),
-		conflict:    localize("Spectacle shortcuts are more likely to conflict with other shortcuts"),
-		cycles:      localize("Choosing Spectacle will also cycle 1/2, 2/3, and 1/3 window widths on repeated shortcuts"),
+		heading:     localize.Text("Welcome to Rectangle!"),
+		subtitle:    localize.Text("Please select your default shortcuts and behavior"),
+		recommended: localize.Text("Recommended"),
+		spectacle:   localize.Text("Spectacle"),
+		conflict:    localize.Text("Spectacle shortcuts are more likely to conflict with other shortcuts"),
+		cycles:      localize.Text("Choosing Spectacle will also cycle 1/2, 2/3, and 1/3 window widths on repeated shortcuts"),
 	}
 }
 

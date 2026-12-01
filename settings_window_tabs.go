@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // The Snap Areas, Behavior and App Settings tabs' rows, mirroring upstream's
@@ -55,19 +57,19 @@ var settingsSubsequentModes = []settingsModeChoice{
 // standard set.
 var settingsShortcutPresets = []settingsPresetChoice{
 	{shortcutPresetGo, func() string { return "gowindowmanager" }},
-	{shortcutPresetRectangleRecommended, func() string { return localize("Recommended") }},
-	{shortcutPresetSpectacle, func() string { return localize("Spectacle") }},
+	{shortcutPresetRectangleRecommended, func() string { return localize.Text("Recommended") }},
+	{shortcutPresetSpectacle, func() string { return localize.Text("Spectacle") }},
 }
 
 // settingsSnapAreaControls mirrors the toggles of upstream's SnapAreaSettingsView;
 // settingsSnapAreaPickerControls follows them with the per-area pickers.
 func settingsSnapAreaControls(settings SettingsSnapshot, editable bool) []settingsControl {
 	blur := settingsControl{
-		ID: settingsIDBlurAppearance, Kind: settingsControlPopup, Title: localize("Blur appearance"), Enabled: editable,
+		ID: settingsIDBlurAppearance, Kind: settingsControlPopup, Title: localize.Text("Blur appearance"), Enabled: editable,
 		Options: []settingsOption{
-			{Value: strconv.Itoa(blurAppearanceSystem), Title: localize("Follow System")},
-			{Value: strconv.Itoa(blurAppearanceLight), Title: localize("Light")},
-			{Value: strconv.Itoa(blurAppearanceDark), Title: localize("Dark")},
+			{Value: strconv.Itoa(blurAppearanceSystem), Title: localize.Text("Follow System")},
+			{Value: strconv.Itoa(blurAppearanceLight), Title: localize.Text("Light")},
+			{Value: strconv.Itoa(blurAppearanceDark), Title: localize.Text("Dark")},
 		},
 		Selected: strconv.Itoa(settings.BlurAppearance),
 	}
@@ -121,23 +123,23 @@ func settingsRepeatedCommandControls(settings SettingsSnapshot, env settingsWind
 func settingsSubsequentModeControl(settings SettingsSnapshot, editable bool) settingsControl {
 	modes := make([]settingsOption, 0, len(settingsSubsequentModes))
 	for _, m := range settingsSubsequentModes {
-		modes = append(modes, settingsOption{Value: string(m.mode), Title: localize(m.title)})
+		modes = append(modes, settingsOption{Value: string(m.mode), Title: localize.Text(m.title)})
 	}
 	selectedMode := string(settings.SubsequentExecutionMode)
 	if !slices.ContainsFunc(modes, func(o settingsOption) bool { return o.Value == selectedMode }) {
 		// An unknown mode stays shown as itself rather than as another choice.
 		modes = append(modes, settingsOption{Value: selectedMode, Title: selectedMode, Disabled: true})
 	}
-	return settingsControl{ID: settingsIDSubsequentExecutionMode, Kind: settingsControlPopup, Title: localize("Repeated commands"), Enabled: editable, Options: modes, Selected: selectedMode}
+	return settingsControl{ID: settingsIDSubsequentExecutionMode, Kind: settingsControlPopup, Title: localize.Text("Repeated commands"), Enabled: editable, Options: modes, Selected: selectedMode}
 }
 
 // settingsCycleSizesControl is the checkbox list of cycle sizes, with a value for
 // each size that is selected.
 func settingsCycleSizesControl(settings SettingsSnapshot, editable bool) settingsControl {
-	sizes := settingsControl{ID: settingsIDSelectedCycleSizes, Kind: settingsControlChoices, Enabled: editable, Title: localize("Cycle sizes")}
+	sizes := settingsControl{ID: settingsIDSelectedCycleSizes, Kind: settingsControlChoices, Enabled: editable, Title: localize.Text("Cycle sizes")}
 	for _, size := range settingsCycleSizes {
 		value := strconv.Itoa(size.bit)
-		sizes.Options = append(sizes.Options, settingsOption{Value: value, Title: localize(size.title)})
+		sizes.Options = append(sizes.Options, settingsOption{Value: value, Title: localize.Text(size.title)})
 		if settings.SelectedCycleSizes&size.bit != 0 {
 			sizes.Values = append(sizes.Values, value)
 		}
@@ -149,11 +151,11 @@ func settingsCycleSizesControl(settings SettingsSnapshot, editable bool) setting
 // expands along.
 func settingsCornerAxisControl(settings SettingsSnapshot, editable bool) settingsControl {
 	return settingsControl{
-		ID: settingsIDCornerCycleExpansionAxis, Kind: settingsControlPopup, Title: localize("Cyclic corner shortcuts expand"), Enabled: editable,
+		ID: settingsIDCornerCycleExpansionAxis, Kind: settingsControlPopup, Title: localize.Text("Cyclic corner shortcuts expand"), Enabled: editable,
 		Options: []settingsOption{
-			{Value: strconv.Itoa(cornerCycleExpansionHorizontal), Title: localize("horizontally")},
-			{Value: strconv.Itoa(cornerCycleExpansionVertical), Title: localize("vertically")},
-			{Value: strconv.Itoa(cornerCycleExpansionDisplayOrientation), Title: localize("based on display orientation")},
+			{Value: strconv.Itoa(cornerCycleExpansionHorizontal), Title: localize.Text("horizontally")},
+			{Value: strconv.Itoa(cornerCycleExpansionVertical), Title: localize.Text("vertically")},
+			{Value: strconv.Itoa(cornerCycleExpansionDisplayOrientation), Title: localize.Text("based on display orientation")},
 		},
 		Selected: strconv.Itoa(settings.CornerCycleExpansionAxis),
 	}
@@ -164,7 +166,7 @@ func settingsCornerAxisControl(settings SettingsSnapshot, editable bool) setting
 func settingsGapControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
 	editable := env.HasConfig
 	return []settingsControl{
-		{ID: settingsIDGapSize, Kind: settingsControlSlider, Title: localize("Gaps between windows"), Enabled: editable, Min: 0, Max: settingsGapSizeMax, Number: settings.GapSize, Unit: localize("px")},
+		{ID: settingsIDGapSize, Kind: settingsControlSlider, Title: localize.Text("Gaps between windows"), Enabled: editable, Min: 0, Max: settingsGapSizeMax, Number: settings.GapSize, Unit: localize.Text("px")},
 		hiddenUnless(settingsBoolToggle(settings, settingsIDSkipGapTopEdge, "Remove top gap when snapping to top edge", editable), settings.GapSize > 0),
 	}
 }
@@ -204,8 +206,8 @@ func settingsStackedControls(settings SettingsSnapshot, env settingsWindowEnv) [
 		withNote(settingsBoolToggle(settings, settingsIDStackSameSizeOnly, "Only stack windows of the same size", editable), "For the window list and the cycle shortcuts. When off, windows stacked at the same top-left position count whatever their size"),
 		withNote(settingsBoolToggle(settings, settingsIDStackBadge, "Show stacked window list on hover", editable), "Hover cursor near the top left corner of a window to show the list"),
 		settingsAppShortcutRow(settings, settingsAppShortcutToggleStackBadge, "Toggle window list", editable),
-		settingsShortcutRow(settings, "cycle-stacked-windows", localize("Cycle stacked windows"), editable),
-		withNote(settingsShortcutRow(settings, "cycle-stacked-windows-backward", localize("Cycle stacked windows backward"), editable), "Bring forward the windows snapped to the same area as the focused window, one at a time"),
+		settingsShortcutRow(settings, "cycle-stacked-windows", localize.Text("Cycle stacked windows"), editable),
+		withNote(settingsShortcutRow(settings, "cycle-stacked-windows-backward", localize.Text("Cycle stacked windows backward"), editable), "Bring forward the windows snapped to the same area as the focused window, one at a time"),
 	}
 }
 
@@ -221,22 +223,22 @@ func settingsSplitRatioControls(settings SettingsSnapshot, env settingsWindowEnv
 // settingsSplitRatioControl is one split ratio, a percentage in the range
 // settingsSplitRatioMin to settingsSplitRatioMax.
 func settingsSplitRatioControl(id, title string, value float64, editable bool) settingsControl {
-	return settingsControl{ID: id, Kind: settingsControlNumber, Title: localize(title), Enabled: editable, Min: settingsSplitRatioMin, Max: settingsSplitRatioMax, Number: value, Unit: "%"}
+	return settingsControl{ID: id, Kind: settingsControlNumber, Title: localize.Text(title), Enabled: editable, Min: settingsSplitRatioMin, Max: settingsSplitRatioMax, Number: value, Unit: "%"}
 }
 
 // settingsTodoModeControls are the Todo Mode toggle and, while Todo is on, its
 // width, unit, side and shortcuts.
 func settingsTodoModeControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
 	editable := env.HasConfig
-	todoWidth := settingsControl{ID: settingsIDTodoSidebarWidth, Kind: settingsControlNumber, Title: localize("Todo app width"), Enabled: editable, Min: 0, Max: settingsTodoWidthMax, Number: settings.TodoSidebarWidth}
+	todoWidth := settingsControl{ID: settingsIDTodoSidebarWidth, Kind: settingsControlNumber, Title: localize.Text("Todo app width"), Enabled: editable, Min: 0, Max: settingsTodoWidthMax, Number: settings.TodoSidebarWidth}
 	todoUnit := settingsControl{
-		ID: settingsIDTodoSidebarWidthUnit, Kind: settingsControlPopup, Title: localize("Todo width unit"), Enabled: editable,
-		Options:  []settingsOption{{Value: strconv.Itoa(int(todoWidthPixels)), Title: localize("px")}, {Value: strconv.Itoa(int(todoWidthPercent)), Title: localize("%")}},
+		ID: settingsIDTodoSidebarWidthUnit, Kind: settingsControlPopup, Title: localize.Text("Todo width unit"), Enabled: editable,
+		Options:  []settingsOption{{Value: strconv.Itoa(int(todoWidthPixels)), Title: localize.Text("px")}, {Value: strconv.Itoa(int(todoWidthPercent)), Title: localize.Text("%")}},
 		Selected: strconv.Itoa(int(settings.TodoSidebarWidthUnit)),
 	}
 	todoSide := settingsControl{
-		ID: settingsIDTodoSidebarSide, Kind: settingsControlPopup, Title: localize("Todo side"), Enabled: editable,
-		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize("Todo Side Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize("Todo Side Right")}},
+		ID: settingsIDTodoSidebarSide, Kind: settingsControlPopup, Title: localize.Text("Todo side"), Enabled: editable,
+		Options:  []settingsOption{{Value: strconv.Itoa(int(todoSideLeft)), Title: localize.Text("Todo Side Left")}, {Value: strconv.Itoa(int(todoSideRight)), Title: localize.Text("Todo Side Right")}},
 		Selected: strconv.Itoa(int(settings.TodoSidebarSide)),
 	}
 	return []settingsControl{
@@ -254,7 +256,7 @@ func settingsTodoModeControls(settings SettingsSnapshot, env settingsWindowEnv) 
 func settingsStageManagerControls(settings SettingsSnapshot, env settingsWindowEnv) []settingsControl {
 	return []settingsControl{
 		settingsSection("behavior.stage", "Stage Manager", "squares.leading.rectangle"),
-		withNote(settingsControl{ID: settingsIDStageSize, Kind: settingsControlSlider, Title: localize("Recent apps area"), Enabled: env.HasConfig, Min: 0, Max: settingsStageSizeMax, Number: settings.StageSize, Unit: localize("px")}, "If the area is too small, recent apps will be hidden"),
+		withNote(settingsControl{ID: settingsIDStageSize, Kind: settingsControlSlider, Title: localize.Text("Recent apps area"), Enabled: env.HasConfig, Min: 0, Max: settingsStageSizeMax, Number: settings.StageSize, Unit: localize.Text("px")}, "If the area is too small, recent apps will be hidden"),
 	}
 }
 
@@ -268,7 +270,7 @@ func settingsExtrasControls(settings SettingsSnapshot, env settingsWindowEnv) []
 		settingsBoolToggle(settings, settingsIDHalvesPreserveOtherAxisSize, "Preserve side axis size for half actions, similar to Windows", editable),
 		settingsBoolToggle(settings, settingsIDShowMinimumWindowSizeWarning, "Show warning when windows cannot be resized small enough", editable),
 		// Upstream's title marks Extra in Markdown italics; the window shows plain text.
-		{ID: settingsIDShowAdditionalSizesInMenu, Kind: settingsControlToggle, Title: strings.ReplaceAll(localize("Show *Extra* shortcuts in menu"), "*", ""), Enabled: editable, On: settings.ShowAdditionalSizesInMenu},
+		{ID: settingsIDShowAdditionalSizesInMenu, Kind: settingsControlToggle, Title: strings.ReplaceAll(localize.Text("Show *Extra* shortcuts in menu"), "*", ""), Enabled: editable, On: settings.ShowAdditionalSizesInMenu},
 		withNote(settingsBoolToggle(settings, settingsIDMouseButtonShortcutsUseWindowUnderCursor, "Mouse button shortcuts act on the window under the pointer", editable), "Keyboard shortcuts always act on the focused window"),
 		// Upstream shows this toggle only when displays share one Space.
 		hiddenUnless(withNote(settingsBoolToggle(settings, settingsIDCombinedDisplayMode, "Treat multiple displays as one", editable), "When using multiple displays, treats them as a single display. Requires System Settings > Desktop & Dock > Displays have separate Spaces to be OFF."), !env.SeparateSpaces),
@@ -281,28 +283,28 @@ func settingsAppControls(settings SettingsSnapshot, env settingsWindowEnv) []set
 	editable := env.HasConfig
 	launch := settingsToggle(settingsIDLaunchOnLogin, "Launch on login", env.LaunchAtLogin, editable && env.LoginItemAvailable)
 	if env.HasConfig && !env.LoginItemAvailable {
-		launch.Note = localize("Unavailable: the home directory is unknown.")
+		launch.Note = localize.Text("Unavailable: the home directory is unknown.")
 	}
 	hide := settingsBoolToggle(settings, settingsIDHideMenubarIcon, "Hide menu bar icon", editable)
 	if settings.HideMenubarIcon {
-		hide.Note = strings.Replace(localize("When the menu bar icon is hidden, relaunch Rectangle from Finder to open"), "Rectangle", "gowindowmanager", 1)
+		hide.Note = strings.Replace(localize.Text("When the menu bar icon is hidden, relaunch Rectangle from Finder to open"), "Rectangle", "gowindowmanager", 1)
 	}
 	version := env.Version
 	if version == "" {
 		version = "dev"
 	}
 	importButton := settingsControl{
-		ID: settingsIDImportRectangleConfig, Kind: settingsControlButton, Title: localize("Import"), Symbol: "square.and.arrow.down", Enabled: editable, Panel: settingsPanelOpen, Dir: env.ConfigDir,
+		ID: settingsIDImportRectangleConfig, Kind: settingsControlButton, Title: localize.Text("Import"), Symbol: "square.and.arrow.down", Enabled: editable, Panel: settingsPanelOpen, Dir: env.ConfigDir,
 		Confirm: &settingsConfirm{
-			Message: localize("Import"),
-			Info:    localize("Importing a Rectangle configuration replaces every setting in the configuration file."),
-			OK:      localize("Import"),
-			Cancel:  localize("Cancel"),
+			Message: localize.Text("Import"),
+			Info:    localize.Text("Importing a Rectangle configuration replaces every setting in the configuration file."),
+			OK:      localize.Text("Import"),
+			Cancel:  localize.Text("Cancel"),
 		},
 	}
 	// Export reads only the settings in use, so it works without a --config file.
 	// Both panels start next to the --config file.
-	exportButton := settingsControl{ID: settingsIDExportRectangleConfig, Kind: settingsControlButton, Title: localize("Export"), Symbol: "square.and.arrow.up", Enabled: true, Panel: settingsPanelSave, FileName: "RectangleConfig.json", Dir: env.ConfigDir}
+	exportButton := settingsControl{ID: settingsIDExportRectangleConfig, Kind: settingsControlButton, Title: localize.Text("Export"), Symbol: "square.and.arrow.up", Enabled: true, Panel: settingsPanelSave, FileName: "RectangleConfig.json", Dir: env.ConfigDir}
 	return []settingsControl{
 		launch,
 		hide,
@@ -315,12 +317,12 @@ func settingsAppControls(settings SettingsSnapshot, env settingsWindowEnv) []set
 		exportButton,
 		settingsPresetControl(settings, editable),
 		{
-			ID: settingsIDRestoreDefaults, Kind: settingsControlButton, Title: localize("Restore Default Shortcuts & Snap Areas"), Enabled: editable,
+			ID: settingsIDRestoreDefaults, Kind: settingsControlButton, Title: localize.Text("Restore Default Shortcuts & Snap Areas"), Enabled: editable,
 			Confirm: &settingsConfirm{
-				Message: localize("Default Shortcuts"),
-				Info:    localize("Every shortcut is replaced by the defaults of the selected set, and the snap areas by their defaults."),
-				OK:      localize("Restore"),
-				Cancel:  localize("Cancel"),
+				Message: localize.Text("Default Shortcuts"),
+				Info:    localize.Text("Every shortcut is replaced by the defaults of the selected set, and the snap areas by their defaults."),
+				OK:      localize.Text("Restore"),
+				Cancel:  localize.Text("Cancel"),
 			},
 		},
 	}
@@ -336,8 +338,8 @@ func settingsPresetControl(settings SettingsSnapshot, editable bool) settingsCon
 		options = append(options, settingsOption{Value: p.name, Title: p.title()})
 	}
 	control := settingsControl{
-		ID: settingsIDShortcutPreset, Kind: settingsControlPopup, Title: localize("Default Shortcuts"),
-		Enabled: editable, Note: localize("Choosing a set replaces the shortcut list with its defaults."),
+		ID: settingsIDShortcutPreset, Kind: settingsControlPopup, Title: localize.Text("Default Shortcuts"),
+		Enabled: editable, Note: localize.Text("Choosing a set replaces the shortcut list with its defaults."),
 	}
 	selected := settings.ShortcutPreset
 	if selected == "" {
@@ -345,12 +347,12 @@ func settingsPresetControl(settings SettingsSnapshot, editable bool) settingsCon
 	}
 	if !welcomeShortcutsAreDefaults(settings) {
 		selected = settingsPresetCustom
-		options = append(options, settingsOption{Value: settingsPresetCustom, Title: localize("Custom"), Disabled: true})
+		options = append(options, settingsOption{Value: settingsPresetCustom, Title: localize.Text("Custom"), Disabled: true})
 		control.Confirm = &settingsConfirm{
-			Message: localize("Default Shortcuts"),
-			Info:    localize("Your customized shortcuts will be replaced by the defaults of the chosen set."),
-			OK:      localize("Replace"),
-			Cancel:  localize("Cancel"),
+			Message: localize.Text("Default Shortcuts"),
+			Info:    localize.Text("Your customized shortcuts will be replaced by the defaults of the chosen set."),
+			OK:      localize.Text("Replace"),
+			Cancel:  localize.Text("Cancel"),
 		}
 	}
 	control.Selected = selected

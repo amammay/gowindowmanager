@@ -1,4 +1,4 @@
-package main
+package localize
 
 // localizationKeys are the fixed English strings of the desktop UI that are localized
 // with localize. Each is also its upstream String Catalog key (see englishTexts for the

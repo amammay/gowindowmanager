@@ -54,7 +54,7 @@ find "$app" -type f
 "$app/Contents/MacOS/gowindowmanager" --help
 ```
 
-The bundle holds five files: `Info.plist`, `_CodeSignature/CodeResources`, the binary, `Resources/LICENSE` and `Resources/THIRD_PARTY_NOTICES.md`. It has no `.lproj` directories or loose UI assets on purpose. Translations are compiled in from `localizations_gen.go` (regenerate it with `python3 scripts/gen_localizations.py <upstream>/Rectangle/Localizable.xcstrings` and expect no diff), the menu images are embedded with `go:embed`, and the settings window is built in code. An untagged build has plist version `0.0.0` and reports the commit hash. These commands run only the host's slice; running the other one needs a matching Mac, or Rosetta for `x86_64` on Apple silicon.
+The bundle holds five files: `Info.plist`, `_CodeSignature/CodeResources`, the binary, `Resources/LICENSE` and `Resources/THIRD_PARTY_NOTICES.md`. It has no `.lproj` directories or loose UI assets on purpose. Translations are compiled in from `internal/localize/localizations_gen.go` (regenerate it with `python3 scripts/gen_localizations.py <upstream>/Rectangle/Localizable.xcstrings` and expect no diff), the menu images are embedded with `go:embed`, and the settings window is built in code. An untagged build has plist version `0.0.0` and reports the commit hash. These commands run only the host's slice; running the other one needs a matching Mac, or Rosetta for `x86_64` on Apple silicon.
 
 ## Release packaging
 
