@@ -10,6 +10,8 @@ import "C"
 import (
 	"time"
 	"unsafe"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // darwinSizeWarning is the minimum window size notice's panel.
@@ -20,7 +22,7 @@ func newSizeWarningNative() sizeWarningNative { return darwinSizeWarning{} }
 // Show shows the notice on the display whose visible frame is visible, with the
 // localized title.
 func (darwinSizeWarning) Show(visible Rect) {
-	showSizeWarningText(visible, localize("Minimum window size reached"))
+	showSizeWarningText(visible, localize.Text("Minimum window size reached"))
 }
 
 func showSizeWarningText(visible Rect, text string) {

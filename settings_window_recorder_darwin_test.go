@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/localize"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -84,9 +86,9 @@ func checkSettingsRecorders(t *recorder) {
 			os.Unsetenv("HOME")
 		}
 	}()
-	previousLanguage := displayLanguage
-	displayLanguage = ""
-	defer func() { displayLanguage = previousLanguage }()
+	previousLanguage := localize.Language()
+	localize.SetLanguage("")
+	defer localize.SetLanguage(previousLanguage)
 
 	settings := DefaultSettings()
 	settings.Todo = true // shows the Todo recorders on the Behavior tab
@@ -235,7 +237,7 @@ func checkSettingsRecorders(t *recorder) {
 		t.Logf("%s: %s refused with %q", step, id, note)
 	}
 	usedBy := func(title string) string {
-		return formatObjectArguments(localize("This shortcut is already used by %@."), localize(title))
+		return localize.Format(localize.Text("This shortcut is already used by %@."), localize.Text(title))
 	}
 
 	assert.False(t, settingsWindowAppActive(), "showing the window activated the test process")
@@ -321,7 +323,7 @@ func checkSettingsRecorders(t *recorder) {
 	// Chords already taken.
 	refuse("another action's chord", row, testKeyLeft, ctrlOpt, "", usedBy("Left"))
 	refuse("Toggle Todo's chord", row, testKeyB, ctrlOpt, "b", usedBy("Toggle Todo"))
-	refuse("no modifier", row, testKeyF, 0, "f", localize("A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on."))
+	refuse("no modifier", row, testKeyF, 0, "f", localize.Text("A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on."))
 	record("after a refusal", row, testKeyF, ctrlOpt, "f", "F", "Control", "Option")
 	refuse("taken over a bound row", otherRow, testKeyF, ctrlOpt, "f", usedBy("First Third"))
 

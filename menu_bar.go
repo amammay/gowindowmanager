@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // Menu bar status item (upstream issue #17, the status menu of AppDelegate and
@@ -387,19 +389,19 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 		// whose storyboard items trail the dynamically inserted ones. The Ignore and
 		// Use as Todo App titles are templates: the native menu replaces
 		// frontmost.app with the application's name when the menu opens.
-		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: localize("Enable Todo Mode")},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: localize("Use frontmost.app as Todo App")},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: localize("Use as Todo Window")},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: localize("Reflow Todo")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagTodoMode, Title: localize.Text("Enable Todo Mode")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoApp, Title: localize.Text("Use frontmost.app as Todo App")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagUseTodoWindow, Title: localize.Text("Use as Todo Window")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagReflowTodo, Title: localize.Text("Reflow Todo")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorTodo},
-		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize("Ignore frontmost.app")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagIgnoreApp, Title: localize.Text("Ignore frontmost.app")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorIgnore},
 		// Settings… follows the Ignore separator, as in upstream's storyboard menu.
 		// Its Command-comma key equivalent is the one upstream's app menu gives it.
 		menuEntry{Kind: menuEntryItem, Tag: menuTagSettings, Title: settingsWindowTitle(), KeyEquivalent: ",", ModifierMask: nsEventModifierCommand},
 		// Launch at Login has no catalog entry (upstream's is "Launch on login"), so it
 		// stays English.
-		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: localize("Launch at Login")},
+		menuEntry{Kind: menuEntryItem, Tag: menuTagLaunchAtLogin, Title: localize.Text("Launch at Login")},
 		menuEntry{Kind: menuEntrySeparator, Tag: menuTagSeparatorLogin},
 		menuEntry{Kind: menuEntryItem, Tag: menuTagQuit, Title: quitTitle()},
 	)
@@ -408,7 +410,7 @@ func menuBarEntries(settings listenerConfig) []menuEntry {
 // quitTitle is upstream's Quit Rectangle with the product name of this CLI, which
 // is gowindowmanager, so the brand word is replaced in the localized text.
 func quitTitle() string {
-	return strings.Replace(localize("Quit Rectangle"), "Rectangle", "gowindowmanager", 1)
+	return strings.Replace(localize.Text("Quit Rectangle"), "Rectangle", "gowindowmanager", 1)
 }
 
 // ShowUnauthorized replaces the menu with the unauthorized menu, which offers
@@ -444,8 +446,8 @@ func (c *menuBarController) watchTrust(m *accessibilityMonitor) {
 // as upstream's unauthorizedMenu: a disabled notice, Authorize, a separator and Quit.
 func unauthorizedMenuEntries() []menuEntry {
 	return []menuEntry{
-		{Kind: menuEntryItem, Tag: menuTagUnauthorizedTitle, Title: localize("Not Authorized to Control Your Computer"), Disabled: true},
-		{Kind: menuEntryItem, Tag: menuTagAuthorize, Title: localize("Authorize…")},
+		{Kind: menuEntryItem, Tag: menuTagUnauthorizedTitle, Title: localize.Text("Not Authorized to Control Your Computer"), Disabled: true},
+		{Kind: menuEntryItem, Tag: menuTagAuthorize, Title: localize.Text("Authorize…")},
 		{Kind: menuEntrySeparator, Tag: menuTagSeparatorUnauthorized},
 		{Kind: menuEntryItem, Tag: menuTagQuit, Title: quitTitle()},
 	}

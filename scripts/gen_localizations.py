@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Generate localizations_gen.go from upstream Rectangle's String Catalog.
+"""Generate internal/localize/localizations_gen.go from upstream Rectangle's String Catalog.
 
 Usage: python3 scripts/gen_localizations.py /path/to/Rectangle/Localizable.xcstrings
 
-The output is written next to the repository root as localizations_gen.go. The
+The output is written to internal/localize/localizations_gen.go. The
 catalog must be from Rectangle commit adbc8a0560367a6c0a56b2e8ae6f39a24740ab14.
 
 Keys are the English strings the desktop UI shows, which are also the catalog keys.
 They come from two places, read here so the list is not kept twice:
 
-- localize_keys.go: the var localizationKeys list of fixed UI strings.
+- internal/localize/keys.go: the var localizationKeys list of fixed UI strings.
 - menu_actions.go: the display and displayName literals of the window-action rows
   and categories. Rows excluded from the menu are skipped, as the menu never shows
   them.
@@ -34,7 +34,7 @@ from pathlib import Path
 
 SOURCE_COMMIT = "adbc8a0560367a6c0a56b2e8ae6f39a24740ab14"
 REPO = Path(__file__).resolve().parent.parent
-OUTPUT = REPO / "localizations_gen.go"
+OUTPUT = REPO / "internal" / "localize" / "localizations_gen.go"
 
 PLACEHOLDER = re.compile(
     r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|t|j|q|L)?[@dDuUxXoOfeEgGcCsSpaiF]"
@@ -64,10 +64,10 @@ def fail(message: str) -> None:
 
 
 def used_keys() -> list[str]:
-    keys_source = (REPO / "localize_keys.go").read_text(encoding="utf-8")
+    keys_source = (REPO / "internal" / "localize" / "keys.go").read_text(encoding="utf-8")
     block = re.search(r"var localizationKeys = \[\]string\{\n(.*?)\n\}", keys_source, re.S)
     if not block:
-        fail("localize_keys.go has no localizationKeys list")
+        fail("internal/localize/keys.go has no localizationKeys list")
     keys = [go_unquote(raw) for raw in re.findall(GO_STRING, block.group(1))]
 
     menu_source = (REPO / "menu_actions.go").read_text(encoding="utf-8")
@@ -134,7 +134,7 @@ def main() -> int:
         "",
         "//lint:file-ignore ST1018 upstream strings keep their literal format characters",
         "",
-        "package main",
+        "package localize",
         "",
         "// localizationLanguages are the language codes of upstream's String Catalog. A",
         "// preferred language resolves to one of them, see resolveLanguage.",

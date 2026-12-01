@@ -9,37 +9,25 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/amammay/gowindowmanager/internal/localize"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// localizeKeysKnown returns the keys the catalog generator reads: the localizationKeys
-// list and every key in the generated table (which includes the window-action rows).
-func localizeKeysKnown() map[string]bool {
-	known := map[string]bool{}
-	for _, key := range localizationKeys {
-		known[key] = true
-	}
-	for key := range localizationTable {
-		known[key] = true
-	}
-	return known
-}
-
 // TestLocalizeKeysInCodeAreInCatalogList fails when UI code asks localize for a key
-// that localize_keys.go does not list, so the generator never looks it up upstream and
+// that internal/localize/keys.go does not list, so the generator never looks it up upstream and
 // the text silently stays English. Keys that are meant to stay English go in
 // englishOnlyKeys, with a reason.
 func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
-	known := localizeKeysKnown()
 	var missing []string
 	report := func(key, where string) {
-		if !known[key] {
+		if !localize.KnownKey(key) {
 			missing = append(missing, strconv.Quote(key)+" ("+where+")")
 		}
 	}
 
-	// Literal keys: every localize("...") call in the sources.
+	// Literal keys: every localize.Text("...") call in the sources.
 	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)
 	fset := token.NewFileSet()
@@ -55,7 +43,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 			if !ok || len(call.Args) != 1 {
 				return true
 			}
-			if ident, ok := call.Fun.(*ast.Ident); !ok || ident.Name != "localize" {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); !ok || sel.Sel.Name != "Text" || !isIdent(sel.X, "localize") {
 				return true
 			}
 			if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
@@ -70,8 +58,8 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 
 	// Keys passed through variables (settings rows, option titles, notes): build the
 	// settings window model in every shape and watch the keys it asks for.
-	localizeObserver = func(key string) { report(key, "settings window model") }
-	defer func() { localizeObserver = nil }()
+	localize.SetObserver(func(key string) { report(key, "settings window model") })
+	defer localize.SetObserver(nil)
 	settings := DefaultSettings()
 	settings.Todo = true
 	settings.FootprintBlur = true
@@ -87,21 +75,12 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 	slices.Sort(missing)
 	missing = slices.Compact(missing)
 	for _, m := range missing {
-		assert.Failf(t, "test failure", "localize key %s is not in localizationKeys (localize_keys.go); add it and run scripts/gen_localizations.py", m)
+		assert.Failf(t, "test failure", "localize key %s is not in localizationKeys (internal/localize/keys.go); add it and run scripts/gen_localizations.py", m)
 	}
 }
 
-// TestEnglishOnlyKeysHaveNoTranslation keeps the allowlist honest: a key listed as
-// English-only must not have translations in the table, and every other listed key
-// must have some.
-func TestEnglishOnlyKeysHaveNoTranslation(t *testing.T) {
-	listed := map[string]bool{}
-	for _, key := range englishOnlyKeys {
-		listed[key] = true
-		assert.Truef(t, slices.Contains(localizationKeys, key), "englishOnlyKeys has %q, which is not in localizationKeys", key)
-		assert.Emptyf(t, localizationTable[key], "%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
-	}
-	for _, key := range localizationKeys {
-		assert.Falsef(t, !listed[key] && len(localizationTable[key]) == 0, "localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)
-	}
+// isIdent reports whether e is the identifier name.
+func isIdent(e ast.Expr, name string) bool {
+	ident, ok := e.(*ast.Ident)
+	return ok && ident.Name == name
 }

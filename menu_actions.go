@@ -3,6 +3,8 @@ package main
 import (
 	"sort"
 	"sync"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // Window-action menu (upstream issue #17, AppDelegate.addWindowActionMenuItems).
@@ -295,7 +297,7 @@ func buildWindowActionMenu(showAdditional, showAllActions bool) []windowMenuNode
 	var categories []*categoryMenu
 	for _, item := range items {
 		row := item.row
-		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: localize(row.display), image: windowMenuImageNames[row.upstream]}
+		node := windowMenuNode{kind: windowMenuNodeItem, action: item.action, tag: item.tag, title: localize.Text(row.display), image: windowMenuImageNames[row.upstream]}
 		if !showAllActions && row.category != "" {
 			if !(windowMenuSubmenuOnlyWhenAdditional[row.category] && !showAdditional) {
 				if len(top) != 0 && row.firstInGroup {
@@ -321,7 +323,7 @@ func buildWindowActionMenu(showAdditional, showAllActions bool) []windowMenuNode
 		for _, c := range categories {
 			top = append(top, windowMenuNode{
 				kind:   windowMenuNodeSubmenu,
-				title:  localize(windowMenuCategoryRows[c.category].displayName),
+				title:  localize.Text(windowMenuCategoryRows[c.category].displayName),
 				hidden: windowMenuAdditionalCategories[c.category] && !showAdditional,
 				items:  c.items,
 			})

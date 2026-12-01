@@ -1,47 +1,70 @@
-package main
+// Package localize holds the desktop UI translations and the lookup that picks
+// them for the user's preferred languages. The strings come from upstream
+// Rectangle's String Catalog, as scripts/gen_localizations.py generates them into
+// localizations_gen.go. The catalog's English text is the key, so English needs no
+// table: the empty language is English.
+package localize
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-// Localization of the desktop UI (issue #21). The strings come from upstream
-// Rectangle's String Catalog, as generated into localizations_gen.go. The catalog's
-// English text is the key, so English needs no table: the empty language is English.
-// The CLI, the --config file and the action names stay English, and only the status
+// Localization of the desktop UI (issue #21). The CLI, the --config file and the action names stay English, and only the status
 // menu, the minimum size notice and the welcome window are localized.
 //
 // The language is resolved once per listener from the user's preferred languages, in
-// macOS's order (see setDisplayLanguage). It is English until then, so tests and the
+// macOS's order (see SetPreferredLanguages). It is English until then, so tests and the
 // CLI are deterministic.
 
 // displayLanguage is the catalog language code the desktop UI shows, or "" for
 // English.
 var displayLanguage string
 
-// setDisplayLanguage resolves the desktop UI language from the user's preferred
-// languages, in order, and keeps it for the process.
-func setDisplayLanguage(preferred []string) {
+// SetPreferredLanguages resolves the desktop UI language from the user's
+// preferred languages, in order, and keeps it for the process.
+func SetPreferredLanguages(preferred []string) {
 	displayLanguage = resolveLanguage(preferred)
 }
 
-// localizeObserver, when set by a test, sees every key localize is asked for. The
-// catalog coverage test uses it to find keys that localize_keys.go does not list.
-var localizeObserver func(key string)
+// Language returns the catalog language code the desktop UI shows, or "" for
+// English.
+func Language() string { return displayLanguage }
 
-// localize returns the desktop UI text for key in the display language.
-func localize(key string) string {
-	if localizeObserver != nil {
-		localizeObserver(key)
+// SetLanguage sets the catalog language code directly, or "" for English. Tests
+// use it to show the UI in one language and restore the previous one.
+func SetLanguage(code string) { displayLanguage = code }
+
+// observer, when set by a test, sees every key Text is asked for.
+var observer func(key string)
+
+// SetObserver makes fn see every key Text is asked for, until it is set to nil.
+// The catalog coverage test uses it to find keys that keys.go does not list.
+func SetObserver(fn func(key string)) { observer = fn }
+
+// KnownKey reports whether the catalog generator reads key: it is in the fixed
+// key list or in the generated table.
+func KnownKey(key string) bool {
+	if _, ok := localizationTable[key]; ok {
+		return true
 	}
-	return localizeIn(displayLanguage, key)
+	return slices.Contains(localizationKeys, key)
 }
 
-// localizeIn returns the text for key in language, a catalog language code or "" for
+// Text returns the desktop UI text for key in the display language.
+func Text(key string) string {
+	if observer != nil {
+		observer(key)
+	}
+	return TextIn(displayLanguage, key)
+}
+
+// TextIn returns the text for key in language, a catalog language code or "" for
 // English. A key without a translation in that language shows its English text, as
 // the String Catalog does.
-func localizeIn(language, key string) string {
+func TextIn(language, key string) string {
 	if language != "" {
 		for _, translation := range localizationTable[key] {
 			if translation.language == language {
@@ -156,10 +179,10 @@ func englishOrLanguage(language string) string {
 
 var objcArgumentPattern = regexp.MustCompile(`%(?:(\d+)\$)?@`)
 
-// formatObjectArguments fills the %@ and %n$@ placeholders of a catalog string with
+// Format fills the %@ and %n$@ placeholders of a catalog string with
 // args, in order for plain %@ and by position for %n$@, as Foundation's
 // stringWithFormat does. A placeholder without an argument is left empty.
-func formatObjectArguments(format string, args ...string) string {
+func Format(format string, args ...string) string {
 	next := 0
 	return objcArgumentPattern.ReplaceAllStringFunc(format, func(match string) string {
 		index := next
@@ -174,33 +197,4 @@ func formatObjectArguments(format string, args ...string) string {
 		}
 		return args[index]
 	})
-}
-
-// urlTaskAlertText returns the localized title, message and button titles of the
-// confirmation alert for an execute-task URL (upstream's "Allow Rectangle URL action?").
-func urlTaskAlertText(action, bundleID string) (title, message, allow, cancel string) {
-	return localize("Allow Rectangle URL action?"),
-		formatObjectArguments(localize("An external source asked Rectangle to perform \"%@\" on app bundle id \"%@\". Allow?"), action, bundleID),
-		localize("Allow"), localize("Cancel")
-}
-
-// languageEnvironmentVariable overrides the preferred languages of one listener, as a
-// comma-separated list in preference order (for example "de,en"). The command line
-// does not accept Cocoa's -AppleLanguages argument, so this is the way to start a
-// listener in another language, for live checks.
-const languageEnvironmentVariable = "GOWINDOWMANAGER_LANGUAGES"
-
-// desktopLanguages returns the preferred languages of the listener: the override when
-// set, otherwise the system's list.
-func desktopLanguages(override string) []string {
-	var preferred []string
-	for _, tag := range strings.Split(override, ",") {
-		if tag = strings.TrimSpace(tag); tag != "" {
-			preferred = append(preferred, tag)
-		}
-	}
-	if len(preferred) > 0 {
-		return preferred
-	}
-	return preferredLanguages()
 }

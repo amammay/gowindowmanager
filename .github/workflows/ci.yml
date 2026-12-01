@@ -87,4 +87,4 @@ jobs:
       - name: Check generated localizations
         run: |
           python3 scripts/gen_localizations.py "$RUNNER_TEMP/rectangle-upstream/Rectangle/Localizable.xcstrings"
-          git diff --exit-code localizations_gen.go
+          git diff --exit-code internal/localize/localizations_gen.go

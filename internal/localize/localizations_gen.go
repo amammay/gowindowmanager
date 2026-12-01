@@ -2,7 +2,7 @@
 
 //lint:file-ignore ST1018 upstream strings keep their literal format characters
 
-package main
+package localize
 
 // localizationLanguages are the language codes of upstream's String Catalog. A
 // preferred language resolves to one of them, see resolveLanguage.

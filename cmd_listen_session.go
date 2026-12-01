@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/amammay/gowindowmanager/internal/localize"
+
 	"github.com/amammay/gowindowmanager/internal/winanim"
 
 	"github.com/amammay/gowindowmanager/internal/geometry"
@@ -59,7 +61,7 @@ func newListener(textDiagnostics, outcomeSink io.Writer) listenFunc {
 	return func(ctx context.Context, config listenerConfig, reload *listenerReload, options listenOptions, report func(error)) error {
 		// The desktop UI follows the user's preferred languages. The CLI and the
 		// --config file stay English, so this is set only for the listener.
-		setDisplayLanguage(desktopLanguages(os.Getenv(languageEnvironmentVariable)))
+		localize.SetPreferredLanguages(desktopLanguages(os.Getenv(languageEnvironmentVariable)))
 		// quit cancels this listener's context, so the loop exits through the
 		// normal cleanup. The menu bar's Quit item uses it.
 		ctx, cancelListener := context.WithCancel(ctx)

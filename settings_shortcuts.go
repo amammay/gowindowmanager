@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // Settings window, Shortcuts tab and shortcut recorders (upstream's
@@ -126,7 +128,7 @@ var settingsActionTitles = func() map[string]string {
 // upstream has no title for it.
 func settingsActionTitle(name string) string {
 	if title, ok := settingsActionTitles[name]; ok {
-		return localize(title)
+		return localize.Text(title)
 	}
 	return name
 }
@@ -156,7 +158,7 @@ func shortcutDisplay(key string, mods []string) string {
 	}
 	switch {
 	case key == "Space":
-		b.WriteString(localize("Space"))
+		b.WriteString(localize.Text("Space"))
 	case shortcutKeyGlyphs[key] != "":
 		b.WriteString(shortcutKeyGlyphs[key])
 	case strings.HasPrefix(key, "Keypad"):
@@ -165,11 +167,11 @@ func shortcutDisplay(key string, mods []string) string {
 		if s, ok := symbols[rest]; ok {
 			rest = s
 		}
-		b.WriteString(localize("Keypad") + " " + rest)
+		b.WriteString(localize.Text("Keypad") + " " + rest)
 	case key == mouseButtonMiddleName:
-		b.WriteString(localize("Middle Button"))
+		b.WriteString(localize.Text("Middle Button"))
 	case isMouseButtonKey(key):
-		b.WriteString(localize("Button") + " " + strings.TrimPrefix(key, "Button"))
+		b.WriteString(localize.Text("Button") + " " + strings.TrimPrefix(key, "Button"))
 	default:
 		b.WriteString(key)
 	}
@@ -180,7 +182,7 @@ func shortcutDisplay(key string, mods []string) string {
 func settingsShortcutRecorder(id, title string, chords []Shortcut, editable bool) settingsControl {
 	control := settingsControl{
 		ID: id, Kind: settingsControlShortcut, Title: title, Enabled: editable,
-		Placeholder: localize("Record Shortcut"), Prompt: localize("Type Shortcut"),
+		Placeholder: localize.Text("Record Shortcut"), Prompt: localize.Text("Type Shortcut"),
 	}
 	if len(chords) > 0 {
 		control.Text = shortcutDisplay(chords[0].Key, chords[0].Modifiers)
@@ -190,7 +192,7 @@ func settingsShortcutRecorder(id, title string, chords []Shortcut, editable bool
 		for _, s := range chords[1:] {
 			others = append(others, shortcutDisplay(s.Key, s.Modifiers))
 		}
-		control.Note = formatObjectArguments(localize("Also bound to %@"), strings.Join(others, ", "))
+		control.Note = localize.Format(localize.Text("Also bound to %@"), strings.Join(others, ", "))
 	}
 	return control
 }
@@ -256,7 +258,7 @@ func settingsShortcutGroupControls(settings SettingsSnapshot, editable bool, lis
 				}
 				title := settingsActionTitle(name)
 				if display, ok := settingsShortcutDisplayNames[upstream]; ok {
-					title = localize(display)
+					title = localize.Text(display)
 				}
 				listed[name] = true
 				controls = append(controls, settingsShortcutRow(settings, name, title, editable))
@@ -273,7 +275,7 @@ func settingsShortcutGroupTitle(title string) string {
 	if title == settingsShortcutEllipsisTitle {
 		return title
 	}
-	return localize(title)
+	return localize.Text(title)
 }
 
 // settingsShortcutCompanionControls returns the number fields upstream's gear
@@ -283,11 +285,11 @@ func settingsShortcutCompanionControls(settings SettingsSnapshot, name string, e
 	switch name {
 	case "tile-columns":
 		return []settingsControl{
-			{ID: settingsIDTileRowsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per row"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileRowsMaxWindows)},
-			{ID: settingsIDTileColumnsMax, Kind: settingsControlNumber, Title: localize("Maximum windows per column"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileColumnsMaxWindows)},
+			{ID: settingsIDTileRowsMax, Kind: settingsControlNumber, Title: localize.Text("Maximum windows per row"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileRowsMaxWindows)},
+			{ID: settingsIDTileColumnsMax, Kind: settingsControlNumber, Title: localize.Text("Maximum windows per column"), Enabled: editable, Min: settingsMinCount, Max: settingsTileMaxWindowsMax, Number: float64(settings.TileColumnsMaxWindows)},
 		}
 	case "smaller-width":
-		return []settingsControl{{ID: settingsIDWidthStepSize, Kind: settingsControlNumber, Title: localize("Width Step (px)"), Enabled: editable, Min: settingsMinCount, Max: settingsWidthStepMax, Number: settings.WidthStepSize}}
+		return []settingsControl{{ID: settingsIDWidthStepSize, Kind: settingsControlNumber, Title: localize.Text("Width Step (px)"), Enabled: editable, Min: settingsMinCount, Max: settingsWidthStepMax, Number: settings.WidthStepSize}}
 	}
 	return nil
 }
@@ -346,12 +348,12 @@ func settingsRestoreShortcutControls(editable bool) []settingsControl {
 	return []settingsControl{
 		settingsSection("shortcuts.restore", "", ""),
 		{
-			ID: settingsIDRestoreShortcuts, Kind: settingsControlButton, Title: localize("Restore Default Shortcuts"), Enabled: editable,
+			ID: settingsIDRestoreShortcuts, Kind: settingsControlButton, Title: localize.Text("Restore Default Shortcuts"), Enabled: editable,
 			Confirm: &settingsConfirm{
-				Message: localize("Default Shortcuts"),
-				Info:    localize("Every shortcut is replaced by the defaults of the selected set."),
-				OK:      localize("Restore"),
-				Cancel:  localize("Cancel"),
+				Message: localize.Text("Default Shortcuts"),
+				Info:    localize.Text("Every shortcut is replaced by the defaults of the selected set."),
+				OK:      localize.Text("Restore"),
+				Cancel:  localize.Text("Cancel"),
 			},
 		},
 	}
@@ -377,7 +379,7 @@ func settingsAppShortcutRow(settings SettingsSnapshot, key, title string, editab
 	if *field != nil {
 		chords = []Shortcut{**field}
 	}
-	return settingsShortcutRecorder(settingsAppShortcutPrefix+key, localize(title), chords, editable)
+	return settingsShortcutRecorder(settingsAppShortcutPrefix+key, localize.Text(title), chords, editable)
 }
 
 // settingsShortcutError is a refused recording, worded for the window.
@@ -399,7 +401,7 @@ func parseRecordedChord(value string) (string, []string, error) {
 	}
 	key, ok := carbonKeyNames[uint32(code)]
 	if !ok {
-		return "", nil, &settingsShortcutError{localize("This key can't be used in a shortcut.")}
+		return "", nil, &settingsShortcutError{localize.Text("This key can't be used in a shortcut.")}
 	}
 	mods, _ := rectangleModifiers(flags)
 	if mods == nil {
@@ -434,7 +436,7 @@ func shortcutChordOwner(settings SettingsSnapshot, key string, mods []string, sk
 		}
 		field, _ := settingsAppShortcut(&settings, app.key)
 		if s := *field; s != nil && shortcutChord(s.Key, s.Modifiers) == chord {
-			return localize(app.title)
+			return localize.Text(app.title)
 		}
 	}
 	return ""
@@ -450,18 +452,18 @@ func settingsShortcutValidate(next SettingsSnapshot) (SettingsSnapshot, error) {
 	msg := err.Error()
 	switch {
 	case strings.Contains(msg, "at least one modifier is required"):
-		return SettingsSnapshot{}, &settingsShortcutError{localize("A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on.")}
+		return SettingsSnapshot{}, &settingsShortcutError{localize.Text("A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on.")}
 	case strings.Contains(msg, "shortcuts must contain between 1 and 32 entries"):
 		if len(next.Shortcuts) == 0 {
-			return SettingsSnapshot{}, &settingsShortcutError{localize("At least one shortcut must stay bound.")}
+			return SettingsSnapshot{}, &settingsShortcutError{localize.Text("At least one shortcut must stay bound.")}
 		}
-		return SettingsSnapshot{}, &settingsShortcutError{localize("At most 32 shortcuts can be bound.")}
+		return SettingsSnapshot{}, &settingsShortcutError{localize.Text("At most 32 shortcuts can be bound.")}
 	}
 	return SettingsSnapshot{}, err
 }
 
 func usedByError(owner string) error {
-	return &settingsShortcutError{formatObjectArguments(localize("This shortcut is already used by %@."), owner)}
+	return &settingsShortcutError{localize.Format(localize.Text("This shortcut is already used by %@."), owner)}
 }
 
 // applySettingsShortcutChange applies a recorder's value for a window action.

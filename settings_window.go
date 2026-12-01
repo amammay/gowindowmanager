@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+
+	"github.com/amammay/gowindowmanager/internal/localize"
 )
 
 // Settings window (upstream issue #17: AppDelegate.openPreferences and the
@@ -233,11 +235,11 @@ type settingsWindowEnv struct {
 }
 
 // settingsWindowTitle is the Settings… menu item's title.
-func settingsWindowTitle() string { return localize("Settings…") }
+func settingsWindowTitle() string { return localize.Text("Settings…") }
 
 // settingsToggle is a toggle row bound to one boolean setting.
 func settingsToggle(id, title string, on, editable bool) settingsControl {
-	return settingsControl{ID: id, Kind: settingsControlToggle, Title: localize(title), Enabled: editable, On: on}
+	return settingsControl{ID: id, Kind: settingsControlToggle, Title: localize.Text(title), Enabled: editable, On: on}
 }
 
 // settingsBoolToggle is a toggle row for the boolean setting whose JSON key is
@@ -250,14 +252,14 @@ func settingsBoolToggle(settings SettingsSnapshot, id, title string, editable bo
 func settingsSection(id, title, symbol string) settingsControl {
 	control := settingsControl{ID: id, Kind: settingsControlSection, Symbol: symbol, Enabled: true}
 	if title != "" {
-		control.Title = localize(title)
+		control.Title = localize.Text(title)
 	}
 	return control
 }
 
 // withNote returns control with a caption.
 func withNote(control settingsControl, note string) settingsControl {
-	control.Note = localize(note)
+	control.Note = localize.Text(note)
 	return control
 }
 
@@ -273,13 +275,13 @@ func hiddenUnless(control settingsControl, visible bool) settingsControl {
 func settingsWindowModelFor(settings SettingsSnapshot, env settingsWindowEnv) settingsWindowModel {
 	model := settingsWindowModel{}
 	if !env.HasConfig {
-		model.Notice = localize("These settings can't be saved without a configuration file. Start listen with --config FILE to change them here.")
+		model.Notice = localize.Text("These settings can't be saved without a configuration file. Start listen with --config FILE to change them here.")
 	}
 	model.Tabs = []settingsTab{
-		{ID: "shortcuts", Title: localize("Shortcuts"), Symbol: "keyboard", Controls: settingsShortcutControls(settings, env.HasConfig)},
-		{ID: "snapAreas", Title: localize("Snap Areas"), Symbol: "rectangle.split.2x2", Controls: append(settingsSnapAreaControls(settings, env.HasConfig), settingsSnapAreaPickerControls(settings, env.PortraitConnected, env.HasConfig)...)},
-		{ID: "behavior", Title: localize("Behavior"), Symbol: "gearshape", Controls: settingsBehaviorControls(settings, env)},
-		{ID: "appSettings", Title: localize("App Settings"), Symbol: "app.badge", Controls: settingsAppControls(settings, env)},
+		{ID: "shortcuts", Title: localize.Text("Shortcuts"), Symbol: "keyboard", Controls: settingsShortcutControls(settings, env.HasConfig)},
+		{ID: "snapAreas", Title: localize.Text("Snap Areas"), Symbol: "rectangle.split.2x2", Controls: append(settingsSnapAreaControls(settings, env.HasConfig), settingsSnapAreaPickerControls(settings, env.PortraitConnected, env.HasConfig)...)},
+		{ID: "behavior", Title: localize.Text("Behavior"), Symbol: "gearshape", Controls: settingsBehaviorControls(settings, env)},
+		{ID: "appSettings", Title: localize.Text("App Settings"), Symbol: "app.badge", Controls: settingsAppControls(settings, env)},
 	}
 	for i := range model.Tabs {
 		for j := range model.Tabs[i].Controls {
