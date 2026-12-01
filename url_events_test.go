@@ -269,7 +269,7 @@ func TestURLControllerReloadFatalErrorPropagates(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "", false)}
 	err := h.ctrl.Poll()
 	var got *fatalShortcutReloadError
-	require.Truef(t, errors.As(err, &got), "Poll = %v; want the fatal reload error", err)
+	require.ErrorAsf(t, err, &got, "Poll = %v; want the fatal reload error", err)
 }
 
 func TestURLControllerNilSourceIsInert(t *testing.T) {

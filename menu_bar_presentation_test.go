@@ -87,7 +87,7 @@ func TestPresentMenuActionsFollowFocusAndScreens(t *testing.T) {
 
 func TestPresentMenuSubmenuHasNoFixedItems(t *testing.T) {
 	present := presentMenu(presentationEntries(), presentationState(), menuOpenInput{Root: false, Focused: true, ScreenCount: 2})
-	require.Lenf(t, present.Items, 0, "submenu presentation carried %d fixed items", len(present.Items))
+	require.Emptyf(t, present.Items, "submenu presentation carried %d fixed items", len(present.Items))
 	require.True(t, present.ActionEnabled, "submenu actions disabled with a focused window")
 }
 

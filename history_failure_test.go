@@ -240,7 +240,7 @@ func TestFFSameIdentityHandlesShareHistory(t *testing.T) {
 	b.queue("a", "a")
 	s := ffSession(b, false, SubsequentNone)
 	mustPerform(t, s, "left-half", "restore")
-	require.True(t, (b.handles[0]) != (b.handles[1]), "test precondition: handles must be distinct objects")
+	require.NotSame(t, b.handles[0], b.handles[1], "test precondition: handles must be distinct objects")
 	if len(s.states) != 1 {
 		require.FailNowf(t, "test failure", "same identity tracked %d states", len(s.states))
 	}

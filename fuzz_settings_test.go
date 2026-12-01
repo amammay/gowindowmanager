@@ -111,7 +111,7 @@ func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 		if !ok || spellings[strings.ToLower(key)] > 1 {
 			continue
 		}
-		require.Truef(t, (value) != (nil), "null %q was accepted\n%q", key, input)
+		require.NotNilf(t, value, "null %q was accepted\n%q", key, input)
 		switch v := value.(type) {
 		case bool, float64, string:
 		case []any:

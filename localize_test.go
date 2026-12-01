@@ -201,7 +201,7 @@ func TestResolveLanguage(t *testing.T) {
 
 func TestLocalizationTableUsesCatalogLanguages(t *testing.T) {
 	for key, rows := range localizationTable {
-		assert.Truef(t, (len(rows)) != (0), "%q has no rows", key)
+		assert.NotEmptyf(t, rows, "%q has no rows", key)
 		seen := map[string]bool{}
 		for _, row := range rows {
 			assert.Truef(t, slices.Contains(localizationLanguages, row.language), "%q has a row for %q, which is not a catalog language", key, row.language)

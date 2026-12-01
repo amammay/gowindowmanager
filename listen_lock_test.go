@@ -49,7 +49,7 @@ func TestListenLockSecondAcquireNamesHolderPID(t *testing.T) {
 		require.FailNow(t, "second acquire succeeded while the first holds the lock")
 	}
 	want := "another gowindowmanager listener is already running (pid " + strconv.Itoa(os.Getpid()) + ")"
-	require.Truef(t, (err.Error()) == (want), "error = %q, want %q", err, want)
+	require.Equalf(t, want, err.Error(), "error = %q, want %q", err, want)
 }
 
 func TestListenLockReleaseAllowsReacquire(t *testing.T) {
@@ -71,17 +71,17 @@ func TestListenLockCreatesPrivateDirectoryAndFile(t *testing.T) {
 	require.NoError(t, err)
 	{
 		got := dirInfo.Mode().Perm()
-		require.Truef(t, (got) == (0o700), "directory mode = %o, want 700", got)
+		require.Equalf(t, os.FileMode(0o700), got, "directory mode = %o, want 700", got)
 	}
 	fileInfo, err := os.Stat(path)
 	require.NoError(t, err)
 	{
 		got := fileInfo.Mode().Perm()
-		require.Truef(t, (got) == (0o600), "file mode = %o, want 600", got)
+		require.Equalf(t, os.FileMode(0o600), got, "file mode = %o, want 600", got)
 	}
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.Truef(t, (strings.TrimSpace(string(data))) == (strconv.Itoa(os.Getpid())), "lock file = %q, want this process's PID", data)
+	require.Equalf(t, strconv.Itoa(os.Getpid()), strings.TrimSpace(string(data)), "lock file = %q, want this process's PID", data)
 }
 
 func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {

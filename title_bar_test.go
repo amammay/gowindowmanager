@@ -445,7 +445,7 @@ func TestDoubleClickTitleBarDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, s.DoubleClickTitleBar)
 	assert.True(t, s.DoubleClickTitleBarRestore)
-	assert.Lenf(t, s.DoubleClickTitleBarIgnoredApps, 0, "title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
+	assert.Emptyf(t, s.DoubleClickTitleBarIgnoredApps, "title bar ignored apps default = %v; want none", s.DoubleClickTitleBarIgnoredApps)
 	assert.Equal(t, []string{"epp.package.java"}, s.DoubleClickToolBarIgnoredApps)
 }
 
@@ -480,15 +480,15 @@ func TestDoubleClickTitleBarRejections(t *testing.T) {
 	for name, doc := range cases {
 		{
 			_, err := DecodeSettings(strings.NewReader(doc))
-			assert.Errorf(t, err, "%s: decode succeeded", name)
+			require.Errorf(t, err, "%s: decode succeeded", name)
 		}
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"version":1,"doubleClickTitleBar":"no-such-action"}`))
-		assert.ErrorContains(t, err, "doubleClickTitleBar")
+		require.ErrorContains(t, err, "doubleClickTitleBar")
 	}
 	ok, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore"}`)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "restore", ok.DoubleClickTitleBar)
 	s := DefaultSettings()
 	s.DoubleClickTitleBar = "no-such-action"
@@ -519,7 +519,7 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 
 	restoreDoc := strings.Replace(doc, `"int":3`, `"int":20`, 1)
 	settings, _, err = ImportRectangleConfig(strings.NewReader(restoreDoc))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, "restore", settings.DoubleClickTitleBar)
 
 	source := DefaultSettings()

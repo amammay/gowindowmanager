@@ -502,20 +502,20 @@ func TestTodoIsCatalogueKindRejectedWhereStackCycleIs(t *testing.T) {
 		require.Falsef(t, !ok || d.kind != kindTodo, "%s = %+v, %v; want kindTodo", name, d, ok)
 		{
 			_, err := placementWithCurrentDisplay(Rect{0, 0, 10, 10}, todoOneDisplay, 0, name, 0, 0)
-			assert.Errorf(t, err, "%s placed a window", name)
+			require.Errorf(t, err, "%s placed a window", name)
 		}
 		{
 			_, _, _, err := parseCommand([]string{name})
-			assert.NoErrorf(t, err, "CLI rejects %s: %v", name, err)
+			require.NoErrorf(t, err, "CLI rejects %s: %v", name, err)
 		}
 		{
 			_, err := validateShortcuts([]Shortcut{{Key: "Left", Modifiers: []string{"Control"}, Action: name}})
-			assert.NoErrorf(t, err, "single %s shortcut rejected: %v", name, err)
+			require.NoErrorf(t, err, "single %s shortcut rejected: %v", name, err)
 		}
 		for _, group := range [][]string{{"left-half", name}, {name, "right-half"}} {
 			{
 				_, err := validateShortcuts([]Shortcut{{Key: "Left", Modifiers: []string{"Control"}, Actions: group}})
-				assert.Errorf(t, err, "%s accepted inside action group %v", name, group)
+				require.Errorf(t, err, "%s accepted inside action group %v", name, group)
 			}
 		}
 		{

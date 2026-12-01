@@ -19,6 +19,6 @@ func TestProcessLaunchTimeOfThisProcess(t *testing.T) {
 	require.Falsef(t, !ok || second != first, "second read = %v, readable %v; want %v", second, ok, first)
 	{
 		now := float64(time.Now().UnixNano()) / 1e9
-		require.Falsef(t, first >= now, "launch time %v is not before now %v", first, now)
+		require.Lessf(t, first, now, "launch time %v is not before now %v", first, now)
 	}
 }

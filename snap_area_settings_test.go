@@ -225,7 +225,7 @@ func TestSnapDragExcludedActionsMatchUpstream(t *testing.T) {
 	for _, name := range regexp.MustCompile(`\.(\w+)`).FindAllStringSubmatch(dragSwitch, -1) {
 		notSnappable[kebabCase(name[1])] = true
 	}
-	require.Falsef(t, len(notSnappable) < 50, "parsed only %d non-snappable upstream cases", len(notSnappable))
+	require.GreaterOrEqualf(t, len(notSnappable), 50, "parsed only %d non-snappable upstream cases", len(notSnappable))
 	for _, name := range regexp.MustCompile(`\b([A-Za-z][A-Za-z0-9]*)\b`).FindAllStringSubmatch(active, -1) {
 		project := kebabCase(name[1])
 		if _, ok := LookupAction(project); !ok {
@@ -247,10 +247,10 @@ func TestSnapDragExcludedActionsMatchUpstream(t *testing.T) {
 func between(t *testing.T, src, start, end string) string {
 	t.Helper()
 	i := strings.Index(src, start)
-	require.Falsef(t, i < 0, "marker %q not found", start)
+	require.GreaterOrEqualf(t, i, 0, "marker %q not found", start)
 	rest := src[i+len(start):]
 	j := strings.Index(rest, end)
-	require.Falsef(t, j < 0, "marker %q not found after %q", end, start)
+	require.GreaterOrEqualf(t, j, 0, "marker %q not found after %q", end, start)
 	return rest[:j]
 }
 

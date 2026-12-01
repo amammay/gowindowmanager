@@ -133,7 +133,7 @@ func TestBuildWindowActionMenuHidesAdditionalSubmenus(t *testing.T) {
 
 func TestWindowMenuListsEveryMappedRowWithoutSkips(t *testing.T) {
 	items, skipped := windowMenuItems()
-	require.Lenf(t, skipped, 0, "listed rows without a project action: %v", skipped)
+	require.Emptyf(t, skipped, "listed rows without a project action: %v", skipped)
 	require.Lenf(t, items, 88, "listed %d items; want 88 (143 rows less 32 without a display name and 23 excluded)", len(items))
 	seen := map[int]bool{}
 	for _, item := range items {
@@ -168,7 +168,7 @@ func TestFlattenWindowActionMenuBalancedAndUnique(t *testing.T) {
 				tags[e.Tag] = true
 			case menuEntrySubmenuEnd:
 				depth--
-				require.False(t, depth < 0, "submenuEnd without submenuBegin")
+				require.GreaterOrEqual(t, depth, 0, "submenuEnd without submenuBegin")
 			case menuEntryItem:
 				require.False(t, depth == 0 && e.Title == "", "item without a title")
 				require.Falsef(t, tags[e.Tag], "duplicate item tag %d", e.Tag)
@@ -220,9 +220,9 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	src := string(wa)
 	section := func(start, end string) string {
 		i := strings.Index(src, start)
-		require.Falsef(t, i < 0, "%q not found", start)
+		require.GreaterOrEqualf(t, i, 0, "%q not found", start)
 		j := strings.Index(src[i+len(start):], end)
-		require.Falsef(t, j < 0, "%q not terminated", end)
+		require.GreaterOrEqualf(t, j, 0, "%q not terminated", end)
 		return src[i+len(start) : i+len(start)+j]
 	}
 	activeBody := section("static let active = [", "]\n")

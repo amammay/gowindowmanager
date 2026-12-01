@@ -473,7 +473,7 @@ func TestStackBadgeToggleShortcutFlipsBadge(t *testing.T) {
 	require.True(t, c.enabled, "toggle shortcut did not turn the badge on")
 	mustShortcut(t, rig.h, Shortcut{Action: stackBadgeToggleMarker})
 	require.False(t, c.enabled, "second press did not turn the badge off")
-	require.Len(t, rig.todo.state.applied, 0, "the badge toggle ran a Todo reflow")
+	require.Empty(t, rig.todo.state.applied, "the badge toggle ran a Todo reflow")
 }
 
 func TestStackBadgeToggleSuppressedInMissionControl(t *testing.T) {

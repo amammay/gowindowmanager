@@ -101,5 +101,5 @@ func TestDefaultSnapAreaOptions(t *testing.T) {
 	assert.Falsef(t, !reflect.DeepEqual(o.Landscape, DefaultLandscape()) || !reflect.DeepEqual(o.Portrait, DefaultPortrait()), "default maps differ")
 	// Each call returns fresh maps, so changing one set of options leaves the next unchanged.
 	o.Landscape[DirTop] = Config{Action: ActTopHalf}
-	assert.Truef(t, (DefaultOptions().Landscape[DirTop].Action) == (ActMaximize), "defaults share a map between calls")
+	assert.Equalf(t, ActMaximize, DefaultOptions().Landscape[DirTop].Action, "defaults share a map between calls")
 }

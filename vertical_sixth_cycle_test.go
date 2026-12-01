@@ -204,7 +204,7 @@ func TestVerticalSixthsCycleTwelfthsSettingDecoding(t *testing.T) {
 	} {
 		{
 			_, err := decodeSettingsString(input)
-			assert.Errorf(t, err, "DecodeSettings(%s) succeeded; want an error", input)
+			require.Errorf(t, err, "DecodeSettings(%s) succeeded; want an error", input)
 		}
 	}
 	data, err := EncodeSettings(got)

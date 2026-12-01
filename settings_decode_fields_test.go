@@ -50,7 +50,7 @@ func TestBooleanSettingsDecoding(t *testing.T) {
 		t.Run(tc.key, func(t *testing.T) {
 			want := func(t *testing.T, got SettingsSnapshot, value bool) {
 				t.Helper()
-				require.Truef(t, (*tc.field(&got)) == (value), "%s = %v; want %v", tc.key, !value, value)
+				require.Equalf(t, value, *tc.field(&got), "%s = %v; want %v", tc.key, !value, value)
 			}
 			doc := func(value string) string { return `{"version":1,"` + tc.key + `":` + value + `}` }
 			t.Run("versioned non-default", func(t *testing.T) {
@@ -241,7 +241,7 @@ func TestDisabledAppsSettingsRoundTripAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
 	require.NoError(t, err)
-	require.Truef(t, (strings.Join(decoded.DisabledApps, ",")) == ("com.example.editor,org.example.viewer"), "round trip disabledApps = %v", decoded.DisabledApps)
+	require.Equalf(t, "com.example.editor,org.example.viewer", strings.Join(decoded.DisabledApps, ","), "round trip disabledApps = %v", decoded.DisabledApps)
 	for _, input := range []string{
 		`{"version":1,"disabledApps":null}`,
 		`{"version":1,"disabledApps":"com.example.editor"}`,

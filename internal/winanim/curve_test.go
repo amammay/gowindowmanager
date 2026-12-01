@@ -57,7 +57,7 @@ func TestCurvesFixEndpointsAndClampProgress(t *testing.T) {
 }
 
 func TestCurveTimingConstants(t *testing.T) {
-	assert.Truef(t, (curveDuration) == (0.24), "duration = %v", curveDuration)
+	assert.Equalf(t, 0.24, curveDuration, "duration = %v", curveDuration)
 	if d := unsnapDuration() - 0.15; d > CurveTolerance || d < -CurveTolerance {
 		assert.Failf(t, "test failure", "unsnapDuration = %.12f, want 0.15", unsnapDuration())
 	}
@@ -81,7 +81,7 @@ func TestProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
 }
 
 func TestPreviewDecelerationSolvesTheBezierX(t *testing.T) {
-	assert.Truef(t, (PreviewDecelerationDuration) == (0.20), "duration = %v", PreviewDecelerationDuration)
+	assert.Equalf(t, 0.20, PreviewDecelerationDuration, "duration = %v", PreviewDecelerationDuration)
 	if PreviewDecelerationValue(0) != 0 || PreviewDecelerationValue(1) != 1 {
 		assert.Failf(t, "test failure", "endpoints: %v, %v", PreviewDecelerationValue(0), PreviewDecelerationValue(1))
 	}

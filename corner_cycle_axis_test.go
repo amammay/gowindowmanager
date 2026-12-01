@@ -231,7 +231,7 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 		require.Equalf(t, tc.want, got.CornerCycleExpansionAxis, "DecodeSettings(%s) axis = %d; want %d", tc.input, got.CornerCycleExpansionAxis, tc.want)
 	}
 
-	require.True(t, (DefaultSettings().CornerCycleExpansionAxis) == (0), "DefaultSettings cornerCycleExpansionAxis is not 0")
+	require.Equal(t, 0, DefaultSettings().CornerCycleExpansionAxis, "DefaultSettings cornerCycleExpansionAxis is not 0")
 
 	for _, input := range []string{
 		`{"version":1,"cornerCycleExpansionAxis":null}`,

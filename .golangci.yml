@@ -16,6 +16,7 @@ linters:
     - nolintlint
     - revive
     - staticcheck
+    - testifylint
     - unparam
     - unused
   settings:
@@ -36,6 +37,18 @@ linters:
         - dupSubExpr
         # An if-else chain on unrelated conditions often reads better than a switch.
         - ifElseChain
+    testifylint:
+      enable-all: true
+      disable:
+        # The geometry tests assert exact ports of upstream's arithmetic, so an
+        # epsilon would hide a real difference.
+        - float-compare
+        # Suites, Formatter-only calls and helper style are not used here.
+        - suite-extra-assert-call
+        - suite-subtest-run
+        - suite-thelper
+        - formatter
+        - go-require
     staticcheck:
       checks:
         - all

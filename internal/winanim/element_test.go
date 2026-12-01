@@ -80,7 +80,7 @@ func TestElementWritesCountAndReleaseCleansReads(t *testing.T) {
 	e, st, _ := animElement(geometry.Rect{X: 0, Y: 0, Width: 10, Height: 10})
 	reads := &readCache{}
 	e.st.reads = reads
-	require.True(t, (e.writeAnimationSize(Size{Width: 20, Height: 20})) == (AXSuccess), "size write failed")
+	require.Equal(t, AXSuccess, e.writeAnimationSize(Size{Width: 20, Height: 20}), "size write failed")
 	require.False(t, reads.size != nil || reads.position != nil, "a size write left its readbacks cached")
 	if e.writeCount != 1 || st.sizeWrites != 1 {
 		require.FailNowf(t, "test failure", "writeCount=%d sizeWrites=%d", e.writeCount, st.sizeWrites)

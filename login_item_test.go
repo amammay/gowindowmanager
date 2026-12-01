@@ -171,7 +171,7 @@ func TestLoginItemInstallIsIdempotentAndAtomic(t *testing.T) {
 	}
 	{
 		temps := leftoverLoginItemTemps(t, filepath.Dir(agent.plistPath))
-		require.Lenf(t, temps, 0, "install left temporary files: %v", temps)
+		require.Emptyf(t, temps, "install left temporary files: %v", temps)
 	}
 	args := plistArguments(t, second)
 	absolute, err := filepath.Abs(config)
@@ -231,7 +231,7 @@ func TestLoginItemInstallReplacesChangedArguments(t *testing.T) {
 	require.False(t, bytes.Equal(before, after), "a changed --menu-bar did not change the plist")
 	{
 		args := plistArguments(t, after)
-		require.Truef(t, (args[len(args)-1]) == ("--menu-bar"), "arguments = %q; want --menu-bar last", args)
+		require.Equalf(t, "--menu-bar", args[len(args)-1], "arguments = %q; want --menu-bar last", args)
 	}
 }
 
@@ -256,7 +256,7 @@ func TestLoginItemFailedPublishKeepsPreviousPlist(t *testing.T) {
 	require.True(t, bytes.Equal(previous, current), "a failed install changed the published plist")
 	{
 		temps := leftoverLoginItemTemps(t, filepath.Dir(agent.plistPath))
-		require.Lenf(t, temps, 0, "failed install left temporary files: %v", temps)
+		require.Emptyf(t, temps, "failed install left temporary files: %v", temps)
 	}
 }
 

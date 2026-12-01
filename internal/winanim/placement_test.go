@@ -62,8 +62,8 @@ func TestWidthLimitDoesNotReverseMotionOrJumpAtTheEnd(t *testing.T) {
 		}
 		size := Size{Width: math.Max(913, requested.Width), Height: requested.Height}
 		got := p.frame(requested, size, origin, tt)
-		require.Falsef(t, got.X < previous.X-0.001, "step %d: X went backwards: %v after %v", step, got.X, previous.X)
-		require.Falsef(t, math.Abs(got.X-previous.X) >= 7, "step %d: X jumped by %v", step, got.X-previous.X)
+		require.GreaterOrEqualf(t, got.X, previous.X-0.001, "step %d: X went backwards: %v after %v", step, got.X, previous.X)
+		require.Lessf(t, math.Abs(got.X-previous.X), 7.0, "step %d: X jumped by %v", step, got.X-previous.X)
 		previous = got
 	}
 	assert.Truef(t, Nearly(previous.X, 490, 0.001), "final X = %v, want 490", previous.X)
@@ -149,7 +149,7 @@ func TestSharedEdgesUseUpstreamNames(t *testing.T) {
 	got := SharedEdges(geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 434}, screen, 0)
 	want := Edges{Left: true, Right: true, Bottom: true}
 	assert.Equalf(t, want, got, "sharedEdges = %+v, want %+v", got, want)
-	assert.Truef(t, (SharedEdges(geometry.Rect{X: 10, Y: 40, Width: 100, Height: 100}, screen, 0)) == (Edges{}), "an interior rectangle should share no edges")
+	assert.Equalf(t, Edges{}, SharedEdges(geometry.Rect{X: 10, Y: 40, Width: 100, Height: 100}, screen, 0), "an interior rectangle should share no edges")
 }
 
 func TestAlignedInZoneTolerancePinsAndCenters(t *testing.T) {
@@ -280,5 +280,5 @@ func TestSizeFeedbackResetsWithoutServerAgreement(t *testing.T) {
 	actual := geometry.Rect{X: 0, Y: 0, Width: 600, Height: 300}
 	f.observe(Size{640, 400}, actual, &actual, 0)
 	f.observe(Size{620, 380}, actual, nil, 0.02)
-	assert.Lenf(t, f.observations, 0, "observations survived a missing server frame: %d", len(f.observations))
+	assert.Emptyf(t, f.observations, "observations survived a missing server frame: %d", len(f.observations))
 }

@@ -35,7 +35,7 @@ func TestDisplayLookupBoundaries(t *testing.T) {
 	for _, current := range []int{-1, 2} {
 		{
 			_, err := transferPlacementWithTolerance(offscreen, displays, current, next, 4)
-			assert.ErrorIsf(t, err, errNoDisplays, "current %d: error = %v", current, err)
+			require.ErrorIsf(t, err, errNoDisplays, "current %d: error = %v", current, err)
 		}
 	}
 	for action, want := range map[string]string{"move-left": "move-right", "move-right": "move-left"} {
@@ -104,7 +104,7 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 	bounds, window := Rect{0, 0, 100, 100}, Rect{0, 0, 50, 50}
 	{
 		got, err := PlanCascadeActiveAppFrames(Rect{}, nil, 30)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotNil(t, got, "no windows should return an empty plan")
 		assert.Empty(t, got)
 	}
@@ -121,7 +121,7 @@ func TestPlanCascadeActiveAppFramesBoundaries(t *testing.T) {
 	} {
 		{
 			got, err := PlanCascadeActiveAppFrames(tc.bounds, []Rect{tc.first}, tc.delta)
-			assert.Errorf(t, err, "%s: planned %v", name, got)
+			require.Errorf(t, err, "%s: planned %v", name, got)
 		}
 	}
 	// More windows than points of room: the offset shrinks and every frame fits.

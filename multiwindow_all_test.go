@@ -45,7 +45,7 @@ func TestSortByPIDDescendingIsStable(t *testing.T) {
 	require.Equalf(t, want, items, "sorted = %v; want %v", items, want)
 	var none []pidItem
 	sortByPIDDescending(none, func(item pidItem) int { return item.pid })
-	require.Lenf(t, none, 0, "empty sort produced %v", none)
+	require.Emptyf(t, none, "empty sort produced %v", none)
 }
 
 // allWindowsFixture is a focused window on the left display of two side by

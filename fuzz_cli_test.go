@@ -40,7 +40,7 @@ func FuzzParseCommand(f *testing.F) {
 		command, configPath, help, err := parseCommand(args)
 		if err != nil {
 			require.Falsef(t, command != "" || configPath != "" || help, "rejected %q returned %q %q %v", args, command, configPath, help)
-			require.True(t, (err.Error()) != (""), "empty error")
+			require.NotEmpty(t, err.Error(), "empty error")
 			return
 		}
 		if help {
@@ -105,7 +105,7 @@ func FuzzExportFilter(f *testing.F) {
 			require.Containsf(t, joined, "T", "duration in %q gave a future since %v", args, filter.since)
 		}
 		got := filterDiagnostics(data, filter)
-		require.Falsef(t, len(got) > len(data), "filtering grew the records")
+		require.LessOrEqualf(t, len(got), len(data), "filtering grew the records")
 		{
 			again := filterDiagnostics(got, filter)
 			require.Truef(t, bytes.Equal(got, again), "filtering is not idempotent: %q then %q", got, again)
@@ -113,7 +113,7 @@ func FuzzExportFilter(f *testing.F) {
 		rest := data
 		for _, line := range bytes.SplitAfter(got, []byte{'\n'}) {
 			i := bytes.Index(rest, line)
-			require.Falsef(t, i < 0, "output line %q is not an input line in order", line)
+			require.GreaterOrEqualf(t, i, 0, "output line %q is not an input line in order", line)
 			rest = rest[i+len(line):]
 		}
 	})

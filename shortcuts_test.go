@@ -32,7 +32,7 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 	require.Falsef(t, shortcut.Action != "" || strings.Join(shortcut.Actions, ",") != "left-half,right-half", "normalized action group = %+v", shortcut)
 	{
 		got := shortcutActionList(shortcut)
-		require.Truef(t, (strings.Join(got, ",")) == ("left-half,right-half"), "shortcut action list = %v", got)
+		require.Equalf(t, "left-half,right-half", strings.Join(got, ","), "shortcut action list = %v", got)
 	}
 	encoded, err := EncodeSettings(got)
 	require.NoError(t, err)
@@ -54,7 +54,7 @@ func TestVersionedShortcutActionGroups(t *testing.T) {
 	} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			assert.Errorf(t, err, "DecodeSettings(%s) unexpectedly succeeded", input)
+			require.Errorf(t, err, "DecodeSettings(%s) unexpectedly succeeded", input)
 		}
 	}
 	legacy := `{"shortcuts":[{"key":"A","modifiers":["cmd"],"actions":["left","right"]}]}`
@@ -97,7 +97,7 @@ func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 	for _, key := range []string{"F0", "F21"} {
 		{
 			_, err := validateShortcuts([]Shortcut{{Key: key, Modifiers: []string{"Command"}, Action: "left-half"}})
-			assert.Errorf(t, err, "unsupported key %q was accepted", key)
+			require.Errorf(t, err, "unsupported key %q was accepted", key)
 		}
 	}
 	{

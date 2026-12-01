@@ -287,7 +287,7 @@ func TestCoopCycleTargetFramesPerCornerAndAxis(t *testing.T) {
 
 	{
 		got := cycleTargetFrames(cfg, "maximize", geomScreen, ExpansionHorizontal)
-		assert.Lenf(t, got, 0, "maximize has %d cycle frames, want none", len(got))
+		assert.Emptyf(t, got, "maximize has %d cycle frames, want none", len(got))
 	}
 
 	// A gap insets each cycle frame the same way as the configured one. The
@@ -586,7 +586,7 @@ func TestCoopUniqueSortedSizes(t *testing.T) {
 	}
 	{
 		got := uniqueSortedSizes(nil)
-		assert.Lenf(t, got, 0, "unique sizes of nothing = %v", got)
+		assert.Emptyf(t, got, "unique sizes of nothing = %v", got)
 	}
 }
 

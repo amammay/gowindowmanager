@@ -74,7 +74,7 @@ func TestCoopDetectionTolerance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			{
 				got := DetectionTolerance(tt.screen, tt.gap)
-				assert.Falsef(t, math.Abs(got-tt.want) > 1e-9, "DetectionTolerance = %v, want %v", got, tt.want)
+				assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "DetectionTolerance = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -97,7 +97,7 @@ func TestCoopCaptureTolerance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			{
 				got := CaptureTolerance(tt.screen, tt.axis)
-				assert.Falsef(t, math.Abs(got-tt.want) > 1e-9, "CaptureTolerance = %v, want %v", got, tt.want)
+				assert.LessOrEqualf(t, math.Abs(got-tt.want), 1e-9, "CaptureTolerance = %v, want %v", got, tt.want)
 			}
 		})
 	}

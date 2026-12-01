@@ -26,7 +26,7 @@ func TestNativeWelcome(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_WELCOME") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_WELCOME=1 to open the welcome window")
 	}
-	require.True(t, (len(welcomeCaseResults)) != (0), "the welcome cases did not run on the main thread")
+	require.NotEmpty(t, welcomeCaseResults, "the welcome cases did not run on the main thread")
 	for _, c := range welcomeCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {

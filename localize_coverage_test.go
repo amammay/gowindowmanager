@@ -66,7 +66,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 			return true
 		})
 	}
-	require.Falsef(t, literals < 20, "found only %d literal localize calls; the scan is broken", literals)
+	require.GreaterOrEqualf(t, literals, 20, "found only %d literal localize calls; the scan is broken", literals)
 
 	// Keys passed through variables (settings rows, option titles, notes): build the
 	// settings window model in every shape and watch the keys it asks for.
@@ -99,7 +99,7 @@ func TestEnglishOnlyKeysHaveNoTranslation(t *testing.T) {
 	for _, key := range englishOnlyKeys {
 		listed[key] = true
 		assert.Truef(t, slices.Contains(localizationKeys, key), "englishOnlyKeys has %q, which is not in localizationKeys", key)
-		assert.Falsef(t, len(localizationTable[key]) > 0, "%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
+		assert.Emptyf(t, localizationTable[key], "%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
 	}
 	for _, key := range localizationKeys {
 		assert.Falsef(t, !listed[key] && len(localizationTable[key]) == 0, "localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)

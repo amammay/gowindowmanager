@@ -164,7 +164,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		}
 		got, err := json.Marshal(member)
 		require.NoError(t, err)
-		assert.Equalf(t, wantJSON, string(got), "%s = %s, want %s", key, got, wantJSON)
+		assert.JSONEqf(t, wantJSON, string(got), "%s = %s, want %s", key, got, wantJSON)
 	}
 	// An unconfigured JSON-string value has no Rectangle value, which upstream
 	// exports as the empty object {}. An unset optional bool exports as 0.
@@ -382,7 +382,7 @@ func TestRectangleExportActionGroupEmitsOneEntryPerAction(t *testing.T) {
 		"firstTwoThirds":  {KeyCode: 14, ModifierFlags: 786432},
 	}
 	require.Equalf(t, want, shortcuts, "shortcuts=%+v, want %+v", shortcuts, want)
-	require.Lenf(t, notes, 0, "group export must add no notes, got %+v", notes)
+	require.Emptyf(t, notes, "group export must add no notes, got %+v", notes)
 }
 
 func TestRectangleExportDuplicateActionFirstWins(t *testing.T) {
@@ -480,7 +480,7 @@ func TestRectangleExportFormat(t *testing.T) {
 	var defaults map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["defaults"], &defaults))
 	for key, member := range defaults {
-		assert.Falsef(t, len(member) > 1, "defaults.%s has %d members, want at most one", key, len(member))
+		assert.LessOrEqualf(t, len(member), 1, "defaults.%s has %d members, want at most one", key, len(member))
 	}
 	var shortcuts map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
@@ -733,7 +733,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	if !strings.Contains(out.String(), `"keyCode": 123`) {
 		require.FailNowf(t, "test failure", "stdout must hold the document:\n%s", out.String())
 	}
-	require.True(t, (dirEntryCount(t, dir)) == (entriesBefore), "export must not create files")
+	require.Equal(t, entriesBefore, dirEntryCount(t, dir), "export must not create files")
 
 	{
 		err := execute([]string{exportRectangleConfigCommand, dir + "/missing.json"}, io.Discard, io.Discard, noAction, noListen)
@@ -746,7 +746,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 		err := execute([]string{exportRectangleConfigCommand, "--config", invalid}, &out, io.Discard, noAction, noListen)
 		require.Error(t, err, "invalid config must fail")
 	}
-	require.True(t, (out.Len()) == (0), "a failed export must print nothing to stdout")
+	require.Equal(t, 0, out.Len(), "a failed export must print nothing to stdout")
 }
 
 func dirEntryCount(t *testing.T, dir string) int {
@@ -783,7 +783,7 @@ func TestRectangleExportSnapping(t *testing.T) {
 	for key, wantJSON := range want {
 		{
 			got := string(encodeRectangleTestMember(t, defaults[key]))
-			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
+			assert.JSONEqf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 }
@@ -853,7 +853,7 @@ func TestRectangleExportFootprint(t *testing.T) {
 	for key, wantJSON := range want {
 		{
 			got := string(encodeRectangleTestMember(t, defaults[key]))
-			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
+			assert.JSONEqf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 
@@ -926,7 +926,7 @@ func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 	for key, wantJSON := range want {
 		{
 			got := string(encodeRectangleTestMember(t, defaults[key]))
-			assert.Equalf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
+			assert.JSONEqf(t, wantJSON, got, "%s = %s, want %s", key, got, wantJSON)
 		}
 	}
 
@@ -934,7 +934,7 @@ func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 	defaults = exportedRectangleDefaults(t, s)
 	{
 		got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"]))
-		assert.Equalf(t, string(`{"string":"[]"}`), got, "empty fullIgnoreBundleIds = %s, want an empty array string", got)
+		assert.JSONEqf(t, `{"string":"[]"}`, got, "empty fullIgnoreBundleIds = %s, want an empty array string", got)
 	}
 }
 
