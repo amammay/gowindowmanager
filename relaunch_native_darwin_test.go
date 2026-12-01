@@ -26,7 +26,7 @@ func TestNativeRelaunch(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_RELAUNCH") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_RELAUNCH=1 to open this process's status menu and settings window")
 	}
-	require.True(t, (len(relaunchCaseResults)) != (0), "the relaunch cases did not run on the main thread")
+	require.NotEmpty(t, relaunchCaseResults, "the relaunch cases did not run on the main thread")
 	for _, c := range relaunchCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {

@@ -37,7 +37,7 @@ func TestNativeSoak(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_SOAK") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_SOAK=1 to repeat the native paths")
 	}
-	require.True(t, (len(soakResults)) != (0), "the soak did not run on the main thread")
+	require.NotEmpty(t, soakResults, "the soak did not run on the main thread")
 	for _, c := range soakResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {

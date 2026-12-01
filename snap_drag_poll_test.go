@@ -46,7 +46,7 @@ func TestSnapControllerResetDropsGestureAndIgnoresUntilDown(t *testing.T) {
 	}
 	tap.events = []snapdrag.Event{dragDown(300, 250, 1)}
 	c.Poll()
-	require.True(t, (c.machine.windowElement) != (nil), "the down event must start a gesture")
+	require.NotNil(t, c.machine.windowElement, "the down event must start a gesture")
 	apps = "com.example.game"
 	tap.events = []snapdrag.Event{dragDragged(310, 260, 1.1)}
 	c.Poll()

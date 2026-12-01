@@ -40,7 +40,7 @@ func (r *trustRig) setTrust(trusted bool) {
 // wantMenu checks the menu last sent to the item.
 func (r *trustRig) wantMenu(t *testing.T, unauthorized bool) {
 	t.Helper()
-	require.True(t, (len(r.native.menus)) != (0), "no menu was sent")
+	require.NotEmpty(t, r.native.menus, "no menu was sent")
 	want := menuBarEntries(r.c.settings)
 	if unauthorized {
 		want = unauthorizedMenuEntries()

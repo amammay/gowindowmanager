@@ -70,7 +70,7 @@ func FuzzParseURL(f *testing.F) {
 			require.Falsef(t, !slices.Contains([]string{taskIgnoreApp, taskUnignoreApp}, req.Task) || req.Action != "" || action != "" || actionErr == nil, "%q: bad task request %+v", raw, req)
 			require.Falsef(t, req.HasBundleID != (req.BundleID != "") || req.HasBundleID && !validBundleID(req.BundleID), "%q: bad bundle identifier %+v", raw, req)
 			// A bundle-id parameter that was given is never replaced by the frontmost app.
-			require.Truef(t, (u.Query().Has("app-bundle-id")) == (req.HasBundleID), "%q: app-bundle-id was ignored", raw)
+			require.Equalf(t, u.Query().Has("app-bundle-id"), req.HasBundleID, "%q: app-bundle-id was ignored", raw)
 			query.Set("name", req.Task)
 			if req.HasBundleID {
 				query.Set("app-bundle-id", req.BundleID)

@@ -41,7 +41,7 @@ func requireOnlyTodoBindings(t *testing.T, set []Shortcut) {
 	for _, s := range set {
 		require.Falsef(t, s.Action != todoToggleMarker && s.Action != todoReflowMarker, "configured shortcut %+v registered while suspended: %+v", s, set)
 	}
-	require.Truef(t, (len(set)) != (0), "no Todo binding registered while suspended")
+	require.NotEmptyf(t, set, "no Todo binding registered while suspended")
 }
 
 // fullSetFor returns the validated full set the registrar receives for the
@@ -208,7 +208,7 @@ func TestPollFatalErrorPropagates(t *testing.T) {
 
 	err := rig.h.Poll()
 	var fatal *fatalShortcutReloadError
-	require.Truef(t, errors.As(err, &fatal), "Poll error = %v, want a fatal shortcut reload error", err)
+	require.ErrorAsf(t, err, &fatal, "Poll error = %v, want a fatal shortcut reload error", err)
 	require.False(t, rig.h.suspended, "fatal failure marked the listener suspended")
 }
 

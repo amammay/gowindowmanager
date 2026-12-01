@@ -101,7 +101,7 @@ func TestTodoDisplayReflowSingleChangeReflowsOnceAfterSettle(t *testing.T) {
 	changedAt := d.reflow.lastChange
 
 	d.step(8) // 800 ms after the notification
-	require.Truef(t, (d.reflows()) == (0), "reflowed before the settle delay")
+	require.Equalf(t, 0, d.reflows(), "reflowed before the settle delay")
 	d.step(2) // 1000 ms after the notification
 	{
 		got := d.clock.t.Sub(changedAt)
@@ -118,7 +118,7 @@ func TestTodoDisplayReflowSingleChangeReflowsOnceAfterSettle(t *testing.T) {
 		brings := d.rig.todo.brings
 		assert.Equalf(t, 0, brings, "reflow brought the Todo window to front %d times; want 0 (bringToFront=false)", brings)
 	}
-	assert.True(t, (len(d.rig.todo.state.applied)) != (0), "reflow did not place the Todo window")
+	assert.NotEmpty(t, d.rig.todo.state.applied, "reflow did not place the Todo window")
 	if !slicesEqualDisplayLayout(d.reflow.lastLayout, todoLayoutB) {
 		assert.Failf(t, "test failure", "lastLayout = %v; want the new layout", d.reflow.lastLayout)
 	}
@@ -135,14 +135,14 @@ func TestTodoDisplayReflowBurstReflowsOnceAfterLastChange(t *testing.T) {
 			d.src.layout = todoLayoutC
 		}
 		d.step(3)
-		require.Truef(t, (d.reflows()) == (0), "reflowed during a burst after %d changes", i+1)
+		require.Equalf(t, 0, d.reflows(), "reflowed during a burst after %d changes", i+1)
 	}
 	// Back to the original layout: still a change, seen by a sample.
 	d.src.layout = todoOneDisplay
 	d.step(3)
 	lastChange := d.reflow.lastChange
 	d.step(8)
-	require.Truef(t, (d.reflows()) == (0), "reflowed before the settle delay after the burst")
+	require.Equalf(t, 0, d.reflows(), "reflowed before the settle delay after the burst")
 	d.step(2)
 	if d.reflows() != 1 {
 		require.FailNowf(t, "test failure", "reflows = %d after the burst settled; want 1", d.reflows())
@@ -170,7 +170,7 @@ func TestTodoDisplayReflowRevertBeforeSettleStillReflows(t *testing.T) {
 			break
 		}
 	}
-	require.True(t, (d.reflow.lastChange) != (first), "the reverting change was not sampled")
+	require.NotEqual(t, first, d.reflow.lastChange, "the reverting change was not sampled")
 	require.True(t, d.reflow.layoutChanged, "layoutChanged is clear after a change that was seen")
 	require.Equal(t, d.reflow.lastLayout, d.reflow.lastSample, "test expects the latest sample to match the original layout")
 	d.step(10)

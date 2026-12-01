@@ -35,7 +35,7 @@ func TestSettingsKeysAgree(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(mustReadFile(t, "docs/preference-inventory.tsv"))), "\n")
 	for _, line := range lines[1:] {
 		fields := strings.Split(line, "\t")
-		require.Falsef(t, len(fields) < 4, "short inventory row: %q", line)
+		require.GreaterOrEqualf(t, len(fields), 4, "short inventory row: %q", line)
 		status[fields[0]] = fields[3]
 	}
 	supported := func(key string) bool { return status[key] == "supported" || status[key] == "partial" }

@@ -45,7 +45,7 @@ func TestMissionControlSuppressesKeyboardShortcut(t *testing.T) {
 	}
 	{
 		want := []string{"ignoring left-half while Mission Control is active"}
-		require.Truef(t, (strings.Join(logs, "|")) == (strings.Join(want, "|")), "logs = %q; want %q", logs, want)
+		require.Equalf(t, strings.Join(want, "|"), strings.Join(logs, "|"), "logs = %q; want %q", logs, want)
 	}
 }
 
@@ -76,7 +76,7 @@ func TestMissionControlNotSuppressedWhenDisabledOrInactive(t *testing.T) {
 			defer s.Close()
 			mustShortcut(t, s, leftHalfShortcut)
 			wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
-			require.Lenf(t, logs, 0, "unexpected suppression log: %q", logs)
+			require.Emptyf(t, logs, "unexpected suppression log: %q", logs)
 		})
 	}
 }
@@ -97,7 +97,7 @@ func TestMissionControlNonKeyboardPathNotSuppressed(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "non-keyboard left-half")
-	require.Lenf(t, logs, 0, "non-keyboard path logged suppression: %q", logs)
+	require.Emptyf(t, logs, "non-keyboard path logged suppression: %q", logs)
 }
 
 func TestMissionControlOneShotNotSuppressed(t *testing.T) {
@@ -124,7 +124,7 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	s, w, _ := missionControlSession(false, fixedDetector(true), &logs)
 	defer s.Close()
 	mustShortcut(t, s, leftHalfShortcut)
-	require.Lenf(t, logs, 0, "setting off suppressed: %q", logs)
+	require.Emptyf(t, logs, "setting off suppressed: %q", logs)
 
 	on := DefaultSettings()
 	on.IgnoreShortcutsInMissionControl = true

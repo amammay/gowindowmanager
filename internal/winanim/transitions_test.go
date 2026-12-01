@@ -124,7 +124,7 @@ func TestKeyboardSettlementRetargetKeepsAdjustmentAndDriver(t *testing.T) {
 			} else {
 				requireWinAnimActivity(t, c, w, "keyboard")
 			}
-			assert.Equal(t, starts, len(driver.starts))
+			assert.Len(t, driver.starts, starts)
 			assert.Equal(t, stops, driver.stops)
 			assert.Equal(t, 1, w.adjustments)
 			assert.Zero(t, w.restores)

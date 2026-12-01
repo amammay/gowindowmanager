@@ -197,7 +197,7 @@ func TestAnimatorRetargetsTheSameWindow(t *testing.T) {
 	second.snapshot = mid
 	dest := geometry.Rect{X: 0, Y: 0, Width: 500, Height: 800}
 	r.animator.Animate(second, AnimateRequest{To: dest})
-	require.True(t, (r.animator.element) == (element), "retargeting the same window made a new element")
+	require.Same(t, r.animator.element, element, "retargeting the same window made a new element")
 	{
 		got, ok := r.animator.LogicalFrame(second)
 		require.Falsef(t, !ok || got != dest, "after retarget logical frame = %+v (%v), want %+v", got, ok, dest)
@@ -219,7 +219,7 @@ func TestAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) {
 	second := &animTestWindow{id: 8, pid: 4343, bundle: "com.example.other", ax: other, snapshot: other.frame}
 	r.animator.Animate(second, AnimateRequest{To: geometry.Rect{X: 0, Y: 0, Width: 50, Height: 50}})
 	require.True(t, oldRaw.released, "the previous window's handle was not released")
-	require.True(t, (r.animator.element) != (old), "the animator kept the previous window's element")
+	require.NotSame(t, r.animator.element, old, "the animator kept the previous window's element")
 	r.settle(t)
 	if !animSameRect(other.frame, geometry.Rect{X: 0, Y: 0, Width: 50, Height: 50}) {
 		require.FailNowf(t, "test failure", "second window ended at %+v", other.frame)

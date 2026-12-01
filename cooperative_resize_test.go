@@ -43,7 +43,7 @@ func TestCooperativeCycleSettingDecodeAndEncode(t *testing.T) {
 func TestCooperativeCycleRectImportAndExport(t *testing.T) {
 	settings, _ := importRectangleString(t, rectangleExport("", `"cooperativeCornerResize":{"bool":true}`))
 	require.True(t, settings.CooperativeCornerResize, "Rectangle cooperativeCornerResize did not import as true")
-	require.True(t, (rectangleExportFields(settings)["cooperativeCornerResize"]) == (true), "export does not carry cooperativeCornerResize")
+	require.Equal(t, true, rectangleExportFields(settings)["cooperativeCornerResize"], "export does not carry cooperativeCornerResize")
 }
 
 // A window manually resized to the 2/3 corner frame advances to the next size

@@ -31,7 +31,7 @@ func TestCenterThirdsRect(t *testing.T) {
 	}
 	near := func(what string, got, want float64) {
 		t.Helper()
-		assert.Falsef(t, math.Abs(got-want) > 1e-4, "%s = %v, want %v", what, got, want)
+		assert.LessOrEqualf(t, math.Abs(got-want), 1e-4, "%s = %v, want %v", what, got, want)
 	}
 
 	center := rect("center-third")

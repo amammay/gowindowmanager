@@ -81,7 +81,7 @@ func TestRunListenerPassesActionGroupsIntact(t *testing.T) {
 	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}}
 	f := &fakeHotkeys{events: []Shortcut{shortcut}}
 	noErr(t, runListener(ctx, f, func(got Shortcut) error {
-		require.Truef(t, (strings.Join(got.Actions, ",")) == ("left-half,right-half"), "listener received shortcut %+v", got)
+		require.Equalf(t, "left-half,right-half", strings.Join(got.Actions, ","), "listener received shortcut %+v", got)
 		cancel()
 		return nil
 	}, func(error) {}))
@@ -219,7 +219,7 @@ func TestReplaceShortcutBindingsFatalWhenRollbackFails(t *testing.T) {
 	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), errors.New("restore conflict")}}
 	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
 	var fatal *fatalShortcutReloadError
-	require.Truef(t, errors.As(err, &fatal), "expected fatal rollback error, got %v", err)
+	require.ErrorAsf(t, err, &fatal, "expected fatal rollback error, got %v", err)
 }
 
 func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {

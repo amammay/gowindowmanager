@@ -165,7 +165,7 @@ func TestOpenURLTaskUnignoreLastLeavesEmptyList(t *testing.T) {
 	}
 	{
 		got := disabledAppsOf(t, path)
-		require.Lenf(t, got, 0, "disabledApps = %v; want empty", got)
+		require.Emptyf(t, got, "disabledApps = %v; want empty", got)
 	}
 }
 

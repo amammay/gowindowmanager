@@ -327,10 +327,10 @@ func TestGridSeedsMinimumWidthFromTraitsOnFirstWrite(t *testing.T) {
 	// Window c is the third in column order; it may not go below 120 points.
 	withTraits(focus, 2, coop.WindowTraits{Resizable: true, MinimumSize: &coop.Size{Width: 120, Height: 0}})
 	noErr(t, runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
-	require.True(t, (len(states[2].applied)) != (0), "window c was not placed")
+	require.NotEmpty(t, states[2].applied, "window c was not placed")
 	{
 		first := states[2].applied[0]
-		require.Falsef(t, first.Width < 120, "first request for c has width %v; want at least its 120-point minimum", first.Width)
+		require.GreaterOrEqualf(t, first.Width, 120.0, "first request for c has width %v; want at least its 120-point minimum", first.Width)
 	}
 }
 
@@ -339,7 +339,7 @@ func TestGridSeedsFixedWindowFromTraitsOnFirstWrite(t *testing.T) {
 	// Window b is the middle row and cannot be resized; its 50-point height is kept.
 	withTraits(focus, 1, coop.WindowTraits{Resizable: false})
 	noErr(t, runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3}))
-	require.True(t, (len(states[1].applied)) != (0), "window b was not placed")
+	require.NotEmpty(t, states[1].applied, "window b was not placed")
 	{
 		first := states[1].applied[0]
 		require.Equalf(t, float64(50), first.Height, "first request for fixed b has height %v; want its 50-point height", first.Height)

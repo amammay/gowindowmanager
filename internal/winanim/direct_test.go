@@ -190,7 +190,7 @@ func testPlacement() Placement {
 func testRun(t *testing.T, c *direct, now *float64, limit float64, done func() bool) {
 	t.Helper()
 	for !done() {
-		require.Falsef(t, *now >= limit, "not done by t=%.3f", limit)
+		require.Lessf(t, *now, limit, "not done by t=%.3f", limit)
 		*now += 1.0 / 60
 		c.advance(*now, nil)
 	}
@@ -204,7 +204,7 @@ func testRunCurve(t *testing.T, c *direct, w *fakeWindow, now *float64, start fl
 	t.Helper()
 	checked := 0
 	for !done() {
-		require.Falsef(t, *now >= limit, "not done by t=%.3f", limit)
+		require.Lessf(t, *now, limit, "not done by t=%.3f", limit)
 		running := c.activity.animation != nil
 		before := len(w.positions)
 		*now += 1.0 / 60
@@ -243,7 +243,7 @@ func TestDirectMoveFollowsCurveAndSettles(t *testing.T) {
 		require.Falsef(t, !ok || d != destination, "destination = %+v, %v; want %+v", d, ok, destination)
 	}
 	checked := testRunCurve(t, c, w, &now, 0, origin, destination, 5, func() bool { return len(got) > 0 })
-	assert.Falsef(t, checked < 10, "checked %d curve positions, want the animation to write many frames", checked)
+	assert.GreaterOrEqualf(t, checked, 10, "checked %d curve positions, want the animation to write many frames", checked)
 	require.Lenf(t, got, 1, "completions = %d, want 1", len(got))
 	if got[0] != destination {
 		assert.Failf(t, "test failure", "completion = %+v, want %+v", got[0], destination)
@@ -318,7 +318,7 @@ func TestDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 	if w.ax != frozen {
 		assert.Failf(t, "test failure", "frame moved after cancel: %+v, want %+v", w.ax, frozen)
 	}
-	assert.Lenf(t, got, 0, "completion ran after cancel: %+v", got)
+	assert.Emptyf(t, got, "completion ran after cancel: %+v", got)
 	if w.adjustments != 1 || w.restores != 1 {
 		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
@@ -358,8 +358,8 @@ func TestDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	}
 	checked := testRunCurve(t, c, w, &now, replacedAt, replacedFrom, second, 5,
 		func() bool { return len(secondDone) > 0 })
-	assert.Falsef(t, checked < 5, "checked %d curve positions after replacement, want the second move to write frames", checked)
-	assert.Lenf(t, firstDone, 0, "the replaced animation completed: %+v", firstDone)
+	assert.GreaterOrEqualf(t, checked, 5, "checked %d curve positions after replacement, want the second move to write frames", checked)
+	assert.Emptyf(t, firstDone, "the replaced animation completed: %+v", firstDone)
 	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != second, "second completion = %+v, want one at %+v", secondDone, second)
 	if w.ax != second {
 		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, second)
@@ -379,7 +379,7 @@ func TestDirectFinishJumpsToDestination(t *testing.T) {
 		now += 1.0 / 60
 		c.advance(now, nil)
 	}
-	require.Lenf(t, got, 0, "completed before finish: %+v", got)
+	require.Emptyf(t, got, "completed before finish: %+v", got)
 	c.finish()
 	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
 	if w.ax != destination {
@@ -478,7 +478,7 @@ func TestDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	}
 	require.Falsef(t, c.activity.keyboard == nil || c.activity.keyboard.motion.destination != secondDestination, "keyboard session did not retarget to %+v", secondDestination)
 	testRun(t, c, &now, 5, func() bool { return len(secondDone) > 0 })
-	assert.Lenf(t, firstDone, 0, "the superseded completion ran: %+v", firstDone)
+	assert.Emptyf(t, firstDone, "the superseded completion ran: %+v", firstDone)
 	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != secondDestination, "completion = %+v, want one at %+v", secondDone, secondDestination)
 	if w.restores != 1 {
 		assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
@@ -513,7 +513,7 @@ func TestDirectMouseDownRule(t *testing.T) {
 		require.NotNilf(t, c.activity.pendingRelease, "released snap did not wait")
 		c.mouseDown()
 		assert.Falsef(t, c.activity.pendingRelease != nil || c.activity.window != nil, "mouse down left the released snap pending")
-		assert.Lenf(t, got, 0, "cancelled released snap completed: %+v", got)
+		assert.Emptyf(t, got, "cancelled released snap completed: %+v", got)
 		if w.adjustments != 0 {
 			assert.Failf(t, "test failure", "adjustments = %d, want none before the snap starts", w.adjustments)
 		}
@@ -562,7 +562,7 @@ func TestDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	require.Falsef(t, c.activity.pendingRelease == nil || w.adjustments != 0, "released snap started before WindowServer settled")
 	// The motion starts when the snap is ready, so the curve clock starts there.
 	for c.activity.animation == nil {
-		require.Falsef(t, now >= 5, "released snap never started")
+		require.Lessf(t, now, 5.0, "released snap never started")
 		now += 1.0 / 60
 		c.advance(now, nil)
 	}
@@ -626,7 +626,7 @@ func TestDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 			c.advance(now, nil)
 		}
 		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "Mission Control did not cancel the running motion")
-		assert.Lenf(t, got, 0, "a cancelled motion completed: %+v", got)
+		assert.Emptyf(t, got, "a cancelled motion completed: %+v", got)
 		if w.restores != 1 {
 			assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
 		}

@@ -214,7 +214,7 @@ func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
 }
 
 func TestNewWindowSettingsDecodeEncode(t *testing.T) {
-	require.True(t, (DefaultSettings().NewWindowAction) == (""), "DefaultSettings newWindowAction is not off")
+	require.Empty(t, DefaultSettings().NewWindowAction, "DefaultSettings newWindowAction is not off")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.Falsef(t, err != nil || got.NewWindowAction != "", "omitted newWindowAction = %q, err %v; want off", got.NewWindowAction, err)
 	for in, want := range map[string]string{
@@ -323,7 +323,7 @@ func TestNewWindowExistingEnqueueWaitsForObserver(t *testing.T) {
 	f.native.script[100] = []int{1, 0}
 	f.advance(time.Second)
 	f.ctrl.Poll()
-	require.Len(t, f.native.enqueueTimes, 0, "existing windows were read before observation was ready")
+	require.Empty(t, f.native.enqueueTimes, "existing windows were read before observation was ready")
 	f.advance(newWindowRetryBase)
 	f.ctrl.Poll()
 	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 100 {
@@ -497,7 +497,7 @@ func TestNewWindowObserveRetriesWithBackoffThenGivesUp(t *testing.T) {
 	if f.native.observeCalls[400] != 7 {
 		require.FailNowf(t, "test failure", "observe calls = %d; want 7 (one attempt and six retries)", f.native.observeCalls[400])
 	}
-	assert.True(t, (len(f.logs)) != (0), "giving up was not logged")
+	assert.NotEmpty(t, f.logs, "giving up was not logged")
 }
 
 func TestNewWindowObserveSucceedsAfterRetry(t *testing.T) {
@@ -706,7 +706,7 @@ func TestNewWindowLaunchWaitsForObserverBeforeQueueingExisting(t *testing.T) {
 	f.native.script[600] = []int{1, 0}
 	f.native.workspaceEvents(launchEvent(600))
 	f.ctrl.Poll()
-	require.Len(t, f.native.enqueueTimes, 0, "existing windows were read before the observer was ready")
+	require.Empty(t, f.native.enqueueTimes, "existing windows were read before the observer was ready")
 	f.advance(newWindowRetryBase)
 	f.ctrl.Poll()
 	if !reflect.DeepEqual(f.native.enqueued, []int{600}) {
@@ -735,7 +735,7 @@ func TestNewWindowActivateThenLaunchUpgradesToExisting(t *testing.T) {
 	f := newNewWindowFixture(t, newWindowSettings("left-half"))
 	f.native.workspaceEvents(activateEvent(620))
 	f.ctrl.Poll()
-	require.Len(t, f.native.enqueued, 0, "activation queued existing windows")
+	require.Empty(t, f.native.enqueued, "activation queued existing windows")
 	f.native.workspaceEvents(launchEvent(620))
 	f.ctrl.Poll()
 	if f.native.observeCalls[620] != 1 {

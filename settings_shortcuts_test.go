@@ -227,7 +227,7 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		before := fmt.Sprintf("%+v", s)
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{tc.id, tc.value})
 		assert.Falsef(t, changed || err == nil || settingsRowError(err) != tc.want, "%s: changed=%v err=%v; want %q", tc.name, changed, err, tc.want)
-		assert.Truef(t, (fmt.Sprintf("%+v", s)) == (before), "%s: settings changed on a refusal", tc.name)
+		assert.Equalf(t, before, fmt.Sprintf("%+v", s), "%s: settings changed on a refusal", tc.name)
 	}
 	// With allowAnyShortcut a bare key is accepted.
 	{
@@ -258,7 +258,7 @@ func TestApplySettingsAppShortcutChange(t *testing.T) {
 	// Recording the same chord for an action is then refused.
 	{
 		_, err := applySettingsWindowChange(&s, settingsWindowChange{"shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand)})
-		require.Truef(t, (settingsRowError(err)) == ("This shortcut is already used by Toggle window list."), "conflict with the window list binding: %v", err)
+		require.Equalf(t, "This shortcut is already used by Toggle window list.", settingsRowError(err), "conflict with the window list binding: %v", err)
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"appShortcut:toggleTodo", ""})
@@ -415,7 +415,7 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 			assert.Falsef(t, changed || err == nil, "%+v: changed=%v err=%v", change, changed, err)
 		}
 	}
-	require.True(t, (fmt.Sprint(s.LandscapeSnapAreas, s.PortraitSnapAreas)) == (before), "a refused choice changed the maps")
+	require.Equal(t, before, fmt.Sprint(s.LandscapeSnapAreas, s.PortraitSnapAreas), "a refused choice changed the maps")
 }
 
 func TestPortraitDisplayConnected(t *testing.T) {

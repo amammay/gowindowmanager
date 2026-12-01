@@ -31,7 +31,7 @@ func TestNativePanels(t *testing.T) {
 	if os.Getenv("GOWINDOWMANAGER_NATIVE_PANELS") != "1" {
 		t.Skip("set GOWINDOWMANAGER_NATIVE_PANELS=1 to show the footprint, size notice and stack badge panels")
 	}
-	require.True(t, (len(panelCaseResults)) != (0), "the panel cases did not run on the main thread")
+	require.NotEmpty(t, panelCaseResults, "the panel cases did not run on the main thread")
 	for _, c := range panelCaseResults {
 		t.Run(c.name, func(t *testing.T) {
 			for _, line := range c.rec.logs {

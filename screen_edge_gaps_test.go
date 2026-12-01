@@ -73,7 +73,7 @@ func TestApplyScreenEdgeGapsLeavesFrameAndInputUntouched(t *testing.T) {
 	if displays[0].Visible != visible {
 		require.FailNowf(t, "test failure", "input slice mutated: %+v", displays[0].Visible)
 	}
-	require.True(t, (&got[0]) != (&displays[0]), "non-zero gaps returned the input backing array")
+	require.NotSame(t, &got[0], &displays[0], "non-zero gaps returned the input backing array")
 }
 
 func TestApplyScreenEdgeGapsMainScreenOnly(t *testing.T) {
@@ -256,7 +256,7 @@ func TestScreenEdgeGapsMultiWindowUsesInsetBounds(t *testing.T) {
 	}, nil)
 	require.NoError(t, err)
 	for i, st := range states {
-		require.Truef(t, (len(st.applied)) != (0), "window %d was not tiled", i)
+		require.NotEmptyf(t, st.applied, "window %d was not tiled", i)
 		got := st.applied[len(st.applied)-1]
 		require.Falsef(t, got.X < gapInset.X || got.Y < gapInset.Y || got.X+got.Width > gapInset.X+gapInset.Width || got.Y+got.Height > gapInset.Y+gapInset.Height, "window %d tiled to %+v; want inside inset %+v", i, got, gapInset)
 	}
@@ -611,13 +611,13 @@ func TestTodoReservationInactiveAndNotZero(t *testing.T) {
 	inactive := screenEdgeGaps{TopNotch: -1, Todo: todoReservation{Display: 0, Width: 400, Side: todoSideRight}}
 	{
 		got := applyScreenEdgeGaps(displays, 0, inactive)
-		require.True(t, (&got[0]) == (&displays[0]), "inactive reservation did not return the input slice")
+		require.Same(t, &got[0], &displays[0], "inactive reservation did not return the input slice")
 	}
 	active := todoReservationGaps(0, 400, todoWidthPixels, todoSideRight)
 	require.False(t, active.isZero(), "active reservation reported as zero")
 	{
 		got := applyScreenEdgeGaps(displays, 0, active)
-		require.True(t, (&got[0]) != (&displays[0]), "active reservation returned the input backing array")
+		require.NotSame(t, &got[0], &displays[0], "active reservation returned the input backing array")
 	}
 }
 

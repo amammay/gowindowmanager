@@ -166,7 +166,7 @@ func TestReadmeCommandsParse(t *testing.T) {
 			}
 		}
 	}
-	require.Falsef(t, checked < 15, "found only %d documented commands; the extraction is broken", checked)
+	require.GreaterOrEqualf(t, checked, 15, "found only %d documented commands; the extraction is broken", checked)
 }
 
 func TestDocumentedScriptFlagsExist(t *testing.T) {
@@ -188,7 +188,7 @@ func TestDocumentedScriptFlagsExist(t *testing.T) {
 			}
 		}
 	}
-	require.Falsef(t, checked < 5, "found only %d documented script flags; the extraction is broken", checked)
+	require.GreaterOrEqualf(t, checked, 5, "found only %d documented script flags; the extraction is broken", checked)
 }
 
 func TestReadmeExampleConfigsDecode(t *testing.T) {

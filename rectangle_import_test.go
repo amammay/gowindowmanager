@@ -422,7 +422,7 @@ func TestRectangleImportDisabledApps(t *testing.T) {
 					_, ok := findRectangleNote(notes, importNoteSkipped, "defaults.disabledApps")
 					require.Truef(t, ok, "expected skipped note: %+v", notes)
 				}
-				require.Lenf(t, settings.DisabledApps, 0, "skipped disabledApps must keep default, got %v", settings.DisabledApps)
+				require.Emptyf(t, settings.DisabledApps, "skipped disabledApps must keep default, got %v", settings.DisabledApps)
 				return
 			}
 			require.Equalf(t, tc.want, settings.DisabledApps, "disabledApps=%#v, want %#v", settings.DisabledApps, tc.want)
@@ -448,9 +448,9 @@ func TestRectangleImportSkipsInvalidValuesAndKeepsTheRest(t *testing.T) {
 		}
 	}
 	require.Equalf(t, float64(10), settings.GapSize, "valid gapSize must still import, got %v", settings.GapSize)
-	require.True(t, (settings.ScreensOrderedByX) == (DefaultSettings().ScreensOrderedByX), "rejected screensOrderedByX must keep default")
+	require.Equal(t, DefaultSettings().ScreensOrderedByX, settings.ScreensOrderedByX, "rejected screensOrderedByX must keep default")
 	require.Equalf(t, float64(0.4), settings.MinimumWindowWidth, "double with float fallback must import, got %v", settings.MinimumWindowWidth)
-	require.True(t, (settings.MinimumWindowHeight) == (DefaultSettings().MinimumWindowHeight), "malformed double must keep default")
+	require.Equal(t, DefaultSettings().MinimumWindowHeight, settings.MinimumWindowHeight, "malformed double must keep default")
 }
 
 func TestRectangleImportAlternateDefaultShortcutsIsUnsupported(t *testing.T) {
@@ -556,7 +556,7 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 	rows := map[string][3]string{}
 	for _, line := range lines[1:] {
 		fields := strings.Split(line, "\t")
-		require.Falsef(t, len(fields) < 4, "short inventory row: %q", line)
+		require.GreaterOrEqualf(t, len(fields), 4, "short inventory row: %q", line)
 		rows[fields[0]] = [3]string{fields[1], fields[2], fields[3]}
 	}
 

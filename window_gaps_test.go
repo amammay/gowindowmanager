@@ -356,7 +356,7 @@ func TestGapRepeatsAdvanceLikeUngapped(t *testing.T) {
 					distinct++
 				}
 			}
-			require.Falsef(t, distinct < 2, "ungapped presses did not cycle: %+v", plain)
+			require.GreaterOrEqualf(t, distinct, 2, "ungapped presses did not cycle: %+v", plain)
 			for i := range plain {
 				for j := range plain {
 					if rectNear(plain[i], plain[j]) != rectNear(gapped[i], gapped[j]) {

@@ -119,7 +119,7 @@ func TestTodoListenerShortcutSet(t *testing.T) {
 					configured++
 				}
 			}
-			assert.Truef(t, (configured) == (len(tc.config.Shortcuts)), "configured shortcuts registered = %d; want %d", configured, len(tc.config.Shortcuts))
+			assert.Lenf(t, tc.config.Shortcuts, configured, "configured shortcuts registered = %d; want %d", configured, len(tc.config.Shortcuts))
 		})
 	}
 }
@@ -236,7 +236,7 @@ func TestTodoToggleFatalRegistrationErrorIsReturned(t *testing.T) {
 	rig.fake.startErrs = []error{errors.New("native conflict"), errors.New("restore conflict")}
 	err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker})
 	var fatal *fatalShortcutReloadError
-	require.Truef(t, errors.As(err, &fatal), "toggle err = %v; want a fatal error so the listener stops", err)
+	require.ErrorAsf(t, err, &fatal, "toggle err = %v; want a fatal error so the listener stops", err)
 }
 
 func TestTodoShortcutsSuppressedInMissionControl(t *testing.T) {
@@ -250,7 +250,7 @@ func TestTodoShortcutsSuppressedInMissionControl(t *testing.T) {
 		}
 	}
 	require.False(t, rig.r.s.todoModeOn || len(rig.todo.state.applied) != 0 || len(rig.fake.startCalls) != starts, "a Todo shortcut acted while Mission Control was active")
-	require.True(t, (len(rig.logs.lines)) != (0), "suppressed Todo shortcuts were not logged")
+	require.NotEmpty(t, rig.logs.lines, "suppressed Todo shortcuts were not logged")
 }
 
 func TestTodoPassesOtherShortcutsToSession(t *testing.T) {
@@ -380,7 +380,7 @@ func TestTodoMarkersCannotBeConfigured(t *testing.T) {
 	} {
 		{
 			_, err := DecodeSettings(strings.NewReader(doc))
-			assert.Errorf(t, err, "DecodeSettings accepted the internal Todo action: %s", doc)
+			require.Errorf(t, err, "DecodeSettings accepted the internal Todo action: %s", doc)
 		}
 	}
 	{

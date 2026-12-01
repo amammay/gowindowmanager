@@ -353,7 +353,7 @@ func upstreamWindowActionNames(t *testing.T) (positionFalse map[string]bool, act
 	for _, m := range regexp.MustCompile(`\b([A-Za-z][A-Za-z0-9]*)\b`).FindAllStringSubmatch(names, -1) {
 		active = append(active, toKebab(m[1]))
 	}
-	require.Falsef(t, len(active) < 100, "parsed %d active actions", len(active))
+	require.GreaterOrEqualf(t, len(active), 100, "parsed %d active actions", len(active))
 	return positionFalse, active
 }
 

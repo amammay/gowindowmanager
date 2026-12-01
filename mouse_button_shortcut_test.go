@@ -225,7 +225,7 @@ func TestRectangleExportsAndReimportsMouseButtons(t *testing.T) {
 		{Key: "MiddleButton", Action: "right-half"},
 	}
 	exported, notes := exportRectangleShortcuts(in)
-	require.Lenf(t, notes, 0, "notes = %+v", notes)
+	require.Emptyf(t, notes, "notes = %+v", notes)
 	button4, ok := exported["leftHalf"].(map[string]any)
 	if !ok || button4["keyCode"] != 0xFFC3 || button4["modifierFlags"] != uint64(1<<19) {
 		require.FailNowf(t, "test failure", "Button4 exported as %+v", exported["leftHalf"])

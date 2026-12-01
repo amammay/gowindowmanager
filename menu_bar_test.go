@@ -237,7 +237,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	{
 		got := r.fileSettings(t).DisabledApps
-		require.Lenf(t, got, 0, "disabledApps after unignore = %v", got)
+		require.Emptyf(t, got, "disabledApps after unignore = %v", got)
 	}
 	if r.reloads != 2 || len(r.session.disabledApps) != 0 {
 		require.FailNowf(t, "test failure", "reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
@@ -458,7 +458,7 @@ func TestMenuBarFatalReloadErrorStopsPoll(t *testing.T) {
 	r.c.reload = func() error { return fatal }
 	err := r.click(menuTagIgnoreApp, "com.example.app")
 	var got *fatalShortcutReloadError
-	require.Truef(t, errors.As(err, &got), "err=%v; want the fatal reload error", err)
+	require.ErrorAsf(t, err, &got, "err=%v; want the fatal reload error", err)
 }
 
 func TestRunListenerReloadAppliesThroughSharedPath(t *testing.T) {
@@ -681,7 +681,7 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	agent := attachLoginItem(t, r, menuTestSettings())
 	input := frontmostMenuInput("com.example.app")
-	require.True(t, (r.presentedItem(t, input, menuTagLaunchAtLogin).State) == (0), "Launch at Login item checked before the agent exists")
+	require.Equal(t, 0, r.presentedItem(t, input, menuTagLaunchAtLogin).State, "Launch at Login item checked before the agent exists")
 
 	noErr(t, r.click(menuTagLaunchAtLogin, ""))
 	require.True(t, r.fileSettings(t).LaunchOnLogin, "launchOnLogin not written by the first toggle")

@@ -30,5 +30,5 @@ func TestSnapCoalesceKeepsLastDraggedOfEachRun(t *testing.T) {
 	if got[0].Modifiers != 0x100000 {
 		require.FailNowf(t, "test failure", "the last event of a run must keep its modifiers, got %#x", got[0].Modifiers)
 	}
-	require.Len(t, CoalesceEvents(nil), 0, "no events must coalesce to none")
+	require.Empty(t, CoalesceEvents(nil), "no events must coalesce to none")
 }

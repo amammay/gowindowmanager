@@ -129,7 +129,7 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 	settings.CooperativeCornerResize = true
 	{
 		s := newActionSession(settings)
-		require.True(t, (s.cooperativeWindows) == (nil), "a one-shot session has a cooperative window source")
+		require.Nil(t, s.cooperativeWindows, "a one-shot session has a cooperative window source")
 	}
 	open := func() (historyWindow, error) { return &coopFakeHandle{window: left}, nil }
 	displays := func() ([]Display, int, error) { return oneDisplay(), 0, nil }

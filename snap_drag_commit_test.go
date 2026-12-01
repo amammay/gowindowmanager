@@ -82,7 +82,7 @@ func TestSnapPerformSnapRoutesTodoToReflow(t *testing.T) {
 	if st.closed != 1 {
 		require.FailNowf(t, "test failure", "the reflow owns and closes the window, closed = %d", st.closed)
 	}
-	require.Len(t, st.applied, 0, "a todo snap must not place the window")
+	require.Empty(t, st.applied, "a todo snap must not place the window")
 }
 
 func TestSnapControllerCommitsOnlyWhenDragPolicyAllows(t *testing.T) {

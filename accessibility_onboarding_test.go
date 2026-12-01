@@ -159,7 +159,7 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	session := newActionSession(menuTestSettings())
 	c := &menuBarController{native: native, session: session}
 	c.ShowUnauthorized()
-	require.Len(t, native.menus, 0, "ShowUnauthorized changed the menu before the status item started")
+	require.Empty(t, native.menus, "ShowUnauthorized changed the menu before the status item started")
 	noErr(t, c.Start())
 	c.ShowUnauthorized()
 	if len(native.menus) != 1 {

@@ -108,7 +108,7 @@ func TestSnapAreaOptionsForConfiguredEmptyMapsSnapNothing(t *testing.T) {
 	require.Equalf(t, snaparea.DefaultPortrait(), got.Portrait, "unconfigured portrait must keep the default: %+v", got.Portrait)
 	// Mutating the returned map must not reach the settings.
 	got.Landscape[snaparea.DirTop] = snaparea.Config{Action: snaparea.ActMaximize}
-	require.Len(t, s.LandscapeSnapAreas, 0, "snapAreaOptionsFor must copy the configured map")
+	require.Empty(t, s.LandscapeSnapAreas, "snapAreaOptionsFor must copy the configured map")
 }
 
 // A configured {} edge does not snap: the cursor at that edge finds no area on

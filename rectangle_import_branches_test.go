@@ -140,7 +140,7 @@ func TestRectangleImportWarnsOnIgnoredModifierBits(t *testing.T) {
 
 func TestRectangleImportCommandErrors(t *testing.T) {
 	_, _, err := ImportRectangleConfig(iotest.ErrReader(io.ErrUnexpectedEOF))
-	assert.ErrorIsf(t, err, io.ErrUnexpectedEOF, "read error = %v", err)
+	require.ErrorIsf(t, err, io.ErrUnexpectedEOF, "read error = %v", err)
 	for _, input := range []string{`null`, `[]`, `{"shortcuts":null}`, `{"defaults":3}`, `{} {}`} {
 		{
 			_, notes, err := ImportRectangleConfig(strings.NewReader(input))
@@ -149,7 +149,7 @@ func TestRectangleImportCommandErrors(t *testing.T) {
 	}
 	{
 		err := runRectangleImport(t.TempDir()+"/missing.json", io.Discard, io.Discard)
-		assert.Error(t, err, "a missing file was imported")
+		require.Error(t, err, "a missing file was imported")
 	}
 	err = runRectangleImport("testdata/rectangle_config_basic.json", failingWriter{}, io.Discard)
 	assert.ErrorIsf(t, err, io.ErrClosedPipe, "write error = %v", err)

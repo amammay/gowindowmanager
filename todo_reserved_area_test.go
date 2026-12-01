@@ -188,7 +188,7 @@ func TestTodoReservedAreaMultiWindowLookupFailureKeepsTodoWindow(t *testing.T) {
 	if len(a.state.applied) != 1 {
 		assert.Failf(t, "test failure", "tile-all placed %d windows; want 1", len(a.state.applied))
 	}
-	assert.True(t, (len(r.todo.state.applied)) != (0), "tile-all skipped the Todo window although the lookup failed")
+	assert.NotEmpty(t, r.todo.state.applied, "tile-all skipped the Todo window although the lookup failed")
 }
 
 func TestTodoReservedAreaReverseAllSkipsTodoWindow(t *testing.T) {

@@ -64,7 +64,7 @@ func TestSnapHistoryAddsUntrackedWindowWithItsOwnHandle(t *testing.T) {
 	}
 	state := s.states[0]
 	require.Falsef(t, state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "", "state = %+v, want the restore frame and no last action", state)
-	require.True(t, (state.window) != (dragged.w), "the session must hold its own handle, not the controller's")
+	require.NotSame(t, state.window, dragged.w, "the session must hold its own handle, not the controller's")
 	if tap.retains != 1 {
 		require.FailNowf(t, "test failure", "retains = %d, want 1", tap.retains)
 	}

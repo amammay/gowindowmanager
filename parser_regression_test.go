@@ -80,12 +80,12 @@ func TestNamesIgnoreCaseForASCIIOnly(t *testing.T) {
 	} {
 		{
 			_, err := DecodeSettings(strings.NewReader(doc))
-			assert.Errorf(t, err, "accepted %s", doc)
+			require.Errorf(t, err, "accepted %s", doc)
 		}
 	}
 	{
 		_, err := ParseURL("rectangle://execute-taſk?name=ignore-app")
-		assert.Error(t, err, "accepted a look-alike URL host")
+		require.Error(t, err, "accepted a look-alike URL host")
 	}
 	{
 		_, err := ParseURL("rectangle://EXECUTE-Task?name=ignore-app")

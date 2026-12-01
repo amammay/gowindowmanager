@@ -246,9 +246,9 @@ func TestExportFilters(t *testing.T) {
 
 func TestRecordCapEnv(t *testing.T) {
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "3")
-	require.True(t, (diagnosticRecordCap()) == (3), "limit ignored")
+	require.Equal(t, 3, diagnosticRecordCap(), "limit ignored")
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "100000")
-	require.True(t, (diagnosticRecordCap()) == (diagnosticRecordLimit), "limit may not exceed the built-in bound")
+	require.Equal(t, diagnosticRecordLimit, diagnosticRecordCap(), "limit may not exceed the built-in bound")
 	t.Setenv("GOWINDOWMANAGER_DIAGNOSTICS_LIMIT", "x")
-	require.True(t, (diagnosticRecordCap()) == (diagnosticRecordLimit), "invalid limit not ignored")
+	require.Equal(t, diagnosticRecordLimit, diagnosticRecordCap(), "invalid limit not ignored")
 }

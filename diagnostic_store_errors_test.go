@@ -62,7 +62,7 @@ func TestDiagnosticStoreRejectsUnsafeFiles(t *testing.T) {
 			noErr(t, tc.spoil(dir))
 			{
 				_, err := readDiagnosticStore(dir)
-				assert.Error(t, err, "read accepted the store")
+				require.Error(t, err, "read accepted the store")
 			}
 			{
 				err := appendDiagnostic(dir, []byte("two\n"))
@@ -77,7 +77,7 @@ func TestDiagnosticStoreDirectoryIsAFile(t *testing.T) {
 	noErr(t, os.WriteFile(path, nil, 0o600))
 	{
 		_, err := readDiagnosticStore(path)
-		assert.Error(t, err, "read accepted a file as the store directory")
+		require.Error(t, err, "read accepted a file as the store directory")
 	}
 	{
 		err := appendDiagnostic(path, []byte("one\n"))

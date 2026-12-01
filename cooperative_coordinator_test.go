@@ -340,7 +340,7 @@ func TestCooperativeRefusedNeighbourWriteSettles(t *testing.T) {
 	d.act(left, "left-half")
 	d.act(left, "left-half")
 
-	require.True(t, (len(right.writes)) != (0), "right neighbour was never asked to shrink")
+	require.NotEmpty(t, right.writes, "right neighbour was never asked to shrink")
 	if want := (Rect{1280, 0, 1280, 1600}); right.frame != want {
 		require.FailNowf(t, "test failure", "right neighbour frame = %+v; it refused the write, so it should keep %+v", right.frame, want)
 	}
@@ -360,7 +360,7 @@ func TestCooperativeNeighbourHistoryCyclesOnRepeat(t *testing.T) {
 	d.act(left, "left-half")
 
 	idx := d.session.find(&coopFakeHandle{window: right})
-	require.False(t, idx < 0, "right neighbour has no history state after cooperating")
+	require.GreaterOrEqual(t, idx, 0, "right neighbour has no history state after cooperating")
 	state := d.session.states[idx]
 	if state.lastAction != "right-half" {
 		require.FailNowf(t, "test failure", "neighbour lastAction = %q; want right-half", state.lastAction)
@@ -391,7 +391,7 @@ func TestCooperativeAchievedRatioIsLearned(t *testing.T) {
 
 	store := d.session.sideRatioStore()
 	got := store.horizontalRatio(oneDisplay()[0].Visible, d.session.configuredSplitPercents())
-	require.Falsef(t, math.Abs(got-1706.0/2560) > 0.001, "learned horizontal split = %g; want the achieved %g", got, 1706.0/2560)
+	require.LessOrEqualf(t, math.Abs(got-1706.0/2560), 0.001, "learned horizontal split = %g; want the achieved %g", got, 1706.0/2560)
 }
 
 // Without a window source, as in a one-shot command or a test session, the

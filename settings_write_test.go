@@ -185,7 +185,7 @@ func TestValidateSettingsMinimumWindowFractions(t *testing.T) {
 		}
 		{
 			_, err := EncodeSettings(tc.settings)
-			assert.Errorf(t, err, "EncodeSettings(%+v) unexpectedly succeeded", tc.settings)
+			require.Errorf(t, err, "EncodeSettings(%+v) unexpectedly succeeded", tc.settings)
 		}
 	}
 	{
@@ -905,7 +905,7 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor", "footprintFade", "footprintBlur", "blurAppearance"} {
 		{
 			_, err := DecodeSettings(strings.NewReader(`{"` + key + `":1}`))
-			assert.Errorf(t, err, "legacy document with %s was accepted", key)
+			require.Errorf(t, err, "legacy document with %s was accepted", key)
 		}
 	}
 
@@ -965,7 +965,7 @@ func TestFullIgnoreBundleIdsDefaults(t *testing.T) {
 	// Each default is a fresh slice, so one snapshot cannot change another.
 	a := DefaultSettings()
 	a.FullIgnoreBundleIDs[0] = "changed"
-	require.True(t, (DefaultSettings().FullIgnoreBundleIDs[0]) == ("com.install4j"), "DefaultSettings shares its fullIgnoreBundleIds slice")
+	require.Equal(t, "com.install4j", DefaultSettings().FullIgnoreBundleIDs[0], "DefaultSettings shares its fullIgnoreBundleIds slice")
 }
 
 func TestFullIgnoreBundleIdsEncodeKeepsEmptyAndOrder(t *testing.T) {

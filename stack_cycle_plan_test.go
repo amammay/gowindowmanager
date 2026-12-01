@@ -80,7 +80,7 @@ func TestStackClusterIndicesBoundaries(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := stackClusterIndices(anchor, []Point{tt.origin}, cascadeRange, tolerance)
-			assert.Truef(t, (len(got) == 1) == (tt.want), "stackClusterIndices(%v) = %v, want included=%v", tt.origin, got, tt.want)
+			assert.Equalf(t, tt.want, len(got) == 1, "stackClusterIndices(%v) = %v, want included=%v", tt.origin, got, tt.want)
 		})
 	}
 }

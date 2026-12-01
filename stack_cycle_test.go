@@ -331,7 +331,7 @@ func TestStackCycleCatalogue(t *testing.T) {
 	}
 	{
 		_, err := validateShortcuts([]Shortcut{{Key: "Left", Modifiers: []string{"Control"}, Action: "cycle-stacked-windows"}})
-		assert.NoErrorf(t, err, "single stacked-window shortcut rejected: %v", err)
+		require.NoErrorf(t, err, "single stacked-window shortcut rejected: %v", err)
 	}
 	for _, group := range [][]string{{"left-half", "cycle-stacked-windows"}, {"cycle-stacked-windows-backward", "right-half"}} {
 		_, err := validateShortcuts([]Shortcut{{Key: "Left", Modifiers: []string{"Control"}, Actions: group}})
@@ -339,7 +339,7 @@ func TestStackCycleCatalogue(t *testing.T) {
 	}
 	{
 		_, err := placementWithCurrentDisplay(Rect{0, 0, 10, 10}, []Display{{Visible: Rect{0, 0, 100, 100}}}, 0, "cycle-stacked-windows", 0, 0)
-		assert.Error(t, err, "stacked-window action was placed as a window placement")
+		require.Error(t, err, "stacked-window action was placed as a window placement")
 	}
 	{
 		_, _, _, err := parseCommand([]string{"cycle-stacked-windows"})
@@ -365,7 +365,7 @@ func TestStackCycleSettingsDecode(t *testing.T) {
 	for _, value := range []string{"0", "9", "-3"} {
 		{
 			_, err := decodeStackSettings(t, `"cyclingOverlapMaxCascade":`+value)
-			assert.NoErrorf(t, err, "cyclingOverlapMaxCascade %s rejected: %v", value, err)
+			require.NoErrorf(t, err, "cyclingOverlapMaxCascade %s rejected: %v", value, err)
 		}
 	}
 	rejected := []string{

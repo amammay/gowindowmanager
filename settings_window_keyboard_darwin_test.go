@@ -106,7 +106,7 @@ func checkSettingsWindowKeyboard() {
 	checkLabels := func(tab string) {
 		loop := settingsWindowKeyLoop()
 		t.Logf("%s key view loop: %q", tab, loop)
-		assert.Falsef(t, len(loop) < 5, "%s: key view loop has %d controls", tab, len(loop))
+		assert.GreaterOrEqualf(t, len(loop), 5, "%s: key view loop has %d controls", tab, len(loop))
 		for _, label := range loop {
 			assert.Falsef(t, (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "", "%s: control without an accessibility label: %q", tab, label)
 		}

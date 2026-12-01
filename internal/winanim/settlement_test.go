@@ -263,7 +263,7 @@ func TestSettlementExternalMoveInvalidatesTheTrajectory(t *testing.T) {
 
 	first := s.observe(start, &start, dest, p, start, 0.1)
 	require.Equalf(t, settlementKind(settlementAlign), first.kind, "first decision = %v, want align", first.kind)
-	require.Falsef(t, math.Abs(first.frame.X-5) > 1e-9, "first aligned X = %v, want 5 (half of a 10-point move at 1/30 s)", first.frame.X)
+	require.LessOrEqualf(t, math.Abs(first.frame.X-5), 1e-9, "first aligned X = %v, want 5 (half of a 10-point move at 1/30 s)", first.frame.X)
 	moved := geometry.Rect{X: 30, Y: 0, Width: 400, Height: 300}
 	{
 		r := s.observe(moved, &moved, dest, p, start, 0.12)

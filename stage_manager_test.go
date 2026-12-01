@@ -281,7 +281,7 @@ func TestDragFromStageUsesTheGroupsFirstWindow(t *testing.T) {
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
 		require.True(t, ok, "no window under the cursor")
 		assertOwnership(t, got, ok, []cursorWindow{inStrip, first})
-		require.True(t, (got) == (first.Window), "the window in the strip was returned instead of the group's first")
+		require.Same(t, first.Window, got, "the window in the strip was returned instead of the group's first")
 	})
 	t.Run("dragFromStage off keeps the window under the pointer", func(t *testing.T) {
 		f := newFake()

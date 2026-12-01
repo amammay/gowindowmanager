@@ -158,7 +158,7 @@ func TestSizeWarningShownOnRightDisplayWhenConstrainedWriteExceedsRequest(t *tes
 	if !reflect.DeepEqual(native.shows, []Rect{twoSizeWarningDisplays[1].Visible}) {
 		require.FailNowf(t, "test failure", "shows = %+v; want the right display's visible frame", native.shows)
 	}
-	require.Falsef(t, native.hides < 1, "no hide at the start of the action")
+	require.GreaterOrEqualf(t, native.hides, 1, "no hide at the start of the action")
 }
 
 func TestSizeWarningNotShownWhenSettingOff(t *testing.T) {
