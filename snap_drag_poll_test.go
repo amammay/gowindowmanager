@@ -75,15 +75,15 @@ func suppressedFor(t *testing.T, ignore bool, ids []string, bundleID string, ava
 	{
 		err := c.Sync(snapSettings(func(x *SettingsSnapshot) {
 			x.IgnoreDragSnapToo = ignore
-			x.FullIgnoreBundleIds = ids
+			x.FullIgnoreBundleIDs = ids
 		}))
 		require.NoError(t, err)
 	}
 	return c.suppressed()
 }
 
-func TestSnapControllerFullIgnoreBundleIdsMatrix(t *testing.T) {
-	defaults := defaultFullIgnoreBundleIds()
+func TestSnapControllerFullIgnoreBundleIDsMatrix(t *testing.T) {
+	defaults := defaultFullIgnoreBundleIDs()
 	cases := []struct {
 		name      string
 		ignore    bool

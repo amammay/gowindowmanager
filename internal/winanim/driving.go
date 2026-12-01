@@ -14,7 +14,7 @@ func driverFrameRate(maximum int) int {
 // drive ports DirectWindowAnimator.drive(targetTimestamp:). The runtime's timer calls it
 // with the deadline already converted to this clock, or nil. It skips a call within
 // 90% of the drive interval.
-func (c *direct) drive(deadline *float64) {
+func (c *direct) drive(deadline *float64) { //nolint:unparam // keeps upstream's targetTimestamp; the runtime timer has none yet
 	now := c.clock()
 	if c.lastDrivenAt != nil && now-*c.lastDrivenAt < c.drivingInterval*0.9 {
 		return

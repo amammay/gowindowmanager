@@ -15,7 +15,7 @@ func (m *snapDragMachine) commitSnap(area snaparea.Area) {
 	// it. Upstream's restore is cleared by a snap posted from the zone branch,
 	// and the same holds for the moved-without-resizing branch here.
 	m.nativeSizeRestore = nil
-	id, hasID := idValue(m.windowId)
+	id, hasID := idValue(m.windowID)
 	handoff, canHold := m.sink.(snapDragPreviewHandoff)
 	if !m.previewShown || !hasID || !canHold || !handoff.HoldPreview(area, m.windowElement, id) {
 		m.hidePreview()
@@ -48,7 +48,7 @@ func (m *snapDragMachine) canSnap(ev snapdrag.Event) bool {
 	if m.cfg.SnapModifiers > 0 && ev.Modifiers&snapdrag.DeviceIndependentMask != m.cfg.SnapModifiers {
 		return false
 	}
-	if m.windowId != nil && m.stageStrip != nil && m.stageStrip(*m.windowId) {
+	if m.windowID != nil && m.stageStrip != nil && m.stageStrip(*m.windowID) {
 		return false
 	}
 	return true
@@ -86,9 +86,9 @@ func (m *snapDragMachine) windowUnderCursor() snapDragWindow {
 // readWindowIdentity reads the ID, AX frame and WindowServer frame of
 // windowElement, as the mouse-down and window-ID retry paths do.
 func (m *snapDragMachine) readWindowIdentity() {
-	m.windowId = windowIDOf(m.windowElement)
+	m.windowID = windowIDOf(m.windowElement)
 	m.initialWindowRect = windowFrameOf(m.windowElement)
-	m.initialWindowServerRect = m.serverFrameOf(m.windowId)
+	m.initialWindowServerRect = m.serverFrameOf(m.windowID)
 }
 
 func (m *snapDragMachine) serverFrameOf(id *uint32) *Rect {
@@ -103,7 +103,7 @@ func (m *snapDragMachine) serverFrameOf(id *uint32) *Rect {
 }
 
 func (m *snapDragMachine) dragGeometry() (snapdrag.WindowDragGeometry, bool) {
-	return snapdrag.NewWindowDragGeometry((*geometry.Rect)(m.initialWindowRect), (*geometry.Rect)(m.initialWindowServerRect), (*geometry.Rect)(m.serverFrameOf(m.windowId)),
+	return snapdrag.NewWindowDragGeometry((*geometry.Rect)(m.initialWindowRect), (*geometry.Rect)(m.initialWindowServerRect), (*geometry.Rect)(m.serverFrameOf(m.windowID)),
 		func() (geometry.Rect, bool) {
 			if m.windowElement == nil {
 				return geometry.Rect{}, false

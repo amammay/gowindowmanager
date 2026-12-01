@@ -65,7 +65,7 @@ func DefaultSettings() SettingsSnapshot {
 		UnsnapRestore:                                  true,
 		UnsnapRestoreFromSizeChange:                    true,
 		IgnoreDragSnapToo:                              true,
-		FullIgnoreBundleIds:                            defaultFullIgnoreBundleIds(),
+		FullIgnoreBundleIDs:                            defaultFullIgnoreBundleIDs(),
 		ObtainWindowOnClick:                            true,
 		FootprintFade:                                  true,
 		BlurAppearance:                                 blurAppearanceSystem,
@@ -87,9 +87,9 @@ func defaultSystemWideMouseDownApps() []string {
 	return []string{"com.microsoft.teams2", "org.languagetool.desktop"}
 }
 
-// defaultFullIgnoreBundleIds is upstream's fullIgnoreBundleIds default, in
+// defaultFullIgnoreBundleIDs is upstream's fullIgnoreBundleIds default, in
 // upstream's order. Each call returns a new slice.
-func defaultFullIgnoreBundleIds() []string {
+func defaultFullIgnoreBundleIDs() []string {
 	return []string{
 		"com.install4j",
 		"com.mathworks.matlab",

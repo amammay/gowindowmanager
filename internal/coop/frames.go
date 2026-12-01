@@ -65,12 +65,12 @@ func adjacentFrame(baseFrame Rect, movedEdge MovedEdge, axis int, edge float64, 
 	}
 }
 
-// frame ports CooperativeCornerResize.frame: sets the span on axis from min
-// to max (ordered), keeping the perpendicular span clipped to the visible frame.
-func frame(baseFrame Rect, axis int, min, max float64, visibleFrame Rect) Rect {
+// frame ports CooperativeCornerResize.frame: sets the span on axis from start
+// to end (ordered), keeping the perpendicular span clipped to the visible frame.
+func frame(baseFrame Rect, axis int, start, end float64, visibleFrame Rect) Rect {
 	rect := baseFrame
-	orderedMin := math.Min(min, max)
-	orderedMax := math.Max(min, max)
+	orderedMin := math.Min(start, end)
+	orderedMax := math.Max(start, end)
 	if axis == ExpansionHorizontal {
 		perpMin := math.Max(baseFrame.MinY(), visibleFrame.MinY())
 		perpMax := math.Min(baseFrame.MaxY(), visibleFrame.MaxY())

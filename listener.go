@@ -52,18 +52,17 @@ func replaceShortcutBindings(registrar shortcutRegistrar, old, next []Shortcut) 
 	if err := registrar.Stop(); err != nil {
 		return &fatalShortcutReloadError{fmt.Errorf("could not unregister previous shortcuts before reload: %w", err)}
 	}
-	if err := registrar.StartWithShortcuts(validatedNext); err == nil {
+	registrationErr := registrar.StartWithShortcuts(validatedNext)
+	if registrationErr == nil {
 		return nil
-	} else {
-		registrationErr := err
-		if cleanupErr := registrar.Stop(); cleanupErr != nil {
-			return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and partial registrations could not be cleaned up: %w", registrationErr, cleanupErr)}
-		}
-		if restoreErr := registrar.StartWithShortcuts(validatedOld); restoreErr != nil {
-			return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%v), and restoring the previous shortcuts also failed: %w", registrationErr, restoreErr)}
-		}
-		return fmt.Errorf("new shortcut registration failed; previous shortcuts were restored: %w", registrationErr)
 	}
+	if cleanupErr := registrar.Stop(); cleanupErr != nil {
+		return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%w), and partial registrations could not be cleaned up: %w", registrationErr, cleanupErr)}
+	}
+	if restoreErr := registrar.StartWithShortcuts(validatedOld); restoreErr != nil {
+		return &fatalShortcutReloadError{fmt.Errorf("new shortcut registration failed (%w), and restoring the previous shortcuts also failed: %w", registrationErr, restoreErr)}
+	}
+	return fmt.Errorf("new shortcut registration failed; previous shortcuts were restored: %w", registrationErr)
 }
 
 func runListener(ctx context.Context, source hotkeySource, action func(Shortcut) error, report func(error), reloadOptions ...*listenerReload) error {

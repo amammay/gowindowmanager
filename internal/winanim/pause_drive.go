@@ -50,20 +50,17 @@ func (c *direct) observeResizePause(pause *resizePause, window element, frame re
 }
 
 // writePausedPosition ports the private DirectWindowAnimator.writePausedPosition. It
-// writes the origin of a held motion, rounded unless exact, and reports the frame it
-// wrote, or false when the write failed.
-func (c *direct) writePausedPosition(window element, frame geometry.Rect, previous geometry.Rect, exact bool) (geometry.Rect, bool) {
+// writes the origin of a held motion, rounded unless exact, and reports whether the
+// write succeeded.
+func (c *direct) writePausedPosition(window element, frame geometry.Rect, previous geometry.Rect, exact bool) bool {
 	if !exact {
 		frame.X = math.Round(frame.X)
 		frame.Y = math.Round(frame.Y)
 	}
 	if frame.X == previous.X && frame.Y == previous.Y {
-		return frame, true
+		return true
 	}
-	if window.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) != AXSuccess {
-		return frame, false
-	}
-	return frame, true
+	return window.writeAnimationPosition(Point{X: frame.X, Y: frame.Y}) == AXSuccess
 }
 
 // resizePauseFrame is the frame an observation of a refused shrink reads: the size the

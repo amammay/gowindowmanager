@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // Todo shortcuts (upstream issue #15, TodoManager). toggleTodo flips Todo mode
@@ -175,7 +176,7 @@ func validateRegistrationShortcuts(in []Shortcut) ([]Shortcut, error) {
 			return nil, err
 		}
 	}
-	out := append(validated, todo...)
+	out := slices.Concat(validated, todo)
 	seen := map[string]bool{}
 	for i, s := range out {
 		chord := shortcutChord(s.Key, s.Modifiers)

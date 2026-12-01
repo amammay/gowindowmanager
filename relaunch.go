@@ -122,7 +122,7 @@ func askRunningListener(lockPath string, opensMenu bool, out io.Writer, running 
 		return running
 	}
 	if err := signalListener(pid); err != nil {
-		return fmt.Errorf("%w (could not signal pid %d: %v)", running, pid, err)
+		return fmt.Errorf("%w (could not signal pid %d: %w)", running, pid, err)
 	}
 	what := "its settings"
 	if opensMenu {

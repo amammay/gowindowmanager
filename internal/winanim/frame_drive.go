@@ -222,7 +222,7 @@ func (r *frameRun) finishNotBefore() float64 {
 func (r *frameRun) finalize(frame geometry.Rect) {
 	r.finalized = true
 	if motion := r.resizePause.motion; motion != nil {
-		if _, ok := r.core.writePausedPosition(r.element, motion.destination, r.previousFrame, true); !ok {
+		if !r.core.writePausedPosition(r.element, motion.destination, r.previousFrame, true) {
 			return
 		}
 	}

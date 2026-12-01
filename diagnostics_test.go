@@ -64,7 +64,7 @@ func TestExecuteAndListenerDiagnostics(t *testing.T) {
 	var extra cliDiagnostic
 	{
 		err := decoder.Decode(&extra)
-		require.Truef(t, (err) == (io.EOF), "unexpected extra diagnostic: %+v, error %v", extra, err)
+		require.ErrorIsf(t, err, io.EOF, "unexpected extra diagnostic: %+v", extra)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 			var extra placementOutcome
 			{
 				err := dec.Decode(&extra)
-				require.Truef(t, (err) == (io.EOF), "unexpected extra result %+v, error %v", extra, err)
+				require.ErrorIsf(t, err, io.EOF, "unexpected extra result %+v", extra)
 			}
 		})
 	}

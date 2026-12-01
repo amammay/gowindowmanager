@@ -146,7 +146,7 @@ func (m *snapDragMachine) screenContaining(p snaparea.Point) (snapDragScreen, bo
 // app, so only the size is written.
 func (m *snapDragMachine) retryNativeSizeRestore(cursor *snaparea.Point) {
 	pending := m.nativeSizeRestore
-	if pending == nil || m.windowId == nil || pending.windowID != *m.windowId ||
+	if pending == nil || m.windowID == nil || pending.windowID != *m.windowID ||
 		m.windowElement == nil || !m.cfg.UnsnapRestore {
 		return
 	}

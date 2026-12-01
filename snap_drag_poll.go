@@ -84,7 +84,7 @@ func (c *snapDragController) suppressed() bool {
 	if c.ignoreDragSnapToo {
 		return true
 	}
-	return snapdrag.BundleIDHasPrefix(bundleID, available, c.fullIgnoreBundleIds)
+	return snapdrag.BundleIDHasPrefix(bundleID, available, c.fullIgnoreBundleIDs)
 }
 
 // refreshFullScreenGate reads the focused window's fullscreen state and the

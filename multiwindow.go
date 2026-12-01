@@ -83,7 +83,7 @@ type multiWindowRequest struct {
 // and reverse-all use the windows of every application that owns an on-screen
 // window; tile-rows and tile-columns use them with grid stages retained in grid;
 // and the active-app actions use the focused application only.
-func performMultiWindowAction(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+func performMultiWindowAction(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error { //nolint:unparam // tests call it with the listener's defaults
 	return performMultiWindowActionWithGrid(action, disabledApps, cascadeDelta, gaps, open, getDisplays, applied, gridTilingOptions{})
 }
 
@@ -220,7 +220,7 @@ func performActiveAppMultiWindowExcluding(req multiWindowRequest) error {
 // window identifies the display and is the only application whose exclusion
 // applies; windows of other applications are not filtered by disabledApps.
 // Enumeration is not limited to the focused application or to the current Space.
-func performAllWindowsMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error {
+func performAllWindowsMultiWindow(action string, disabledApps []string, cascadeDelta float64, gaps screenEdgeGaps, open func() (historyWindow, error), getDisplays func() ([]Display, int, error), applied func(historyWindow, Rect)) error { //nolint:unparam // tests call it with the listener's defaults
 	return performAllWindowsMultiWindowExcluding(multiWindowRequest{
 		action:       action,
 		disabledApps: disabledApps,

@@ -136,7 +136,7 @@ func (a *Animator) displayRects() []geometry.Rect {
 	return a.displayFrames()
 }
 
-// busy reports whether a motion is running on the element.
+// Busy reports whether a motion is running on the element.
 func (a *Animator) Busy() bool {
 	return a.element != nil && a.core.activity.active()
 }
@@ -247,7 +247,7 @@ func (a *Animator) cancelMotionReport() {
 	}
 }
 
-// holdPreviewForNewMotion ties preview cleanup to a motion started since generation.
+// HoldPreviewForNewMotion ties preview cleanup to a motion started since generation.
 // It returns false for synchronous placements and rejected animation requests.
 func (a *Animator) HoldPreviewForNewMotion(generation uint64, done func()) bool {
 	if a.motionGeneration == generation || !a.Busy() {
@@ -257,6 +257,8 @@ func (a *Animator) HoldPreviewForNewMotion(generation uint64, done func()) bool 
 	return true
 }
 
+// DismissHeldPreview runs and clears the preview cleanup that
+// HoldPreviewForNewMotion is holding, if any.
 func (a *Animator) DismissHeldPreview() {
 	if done := a.heldPreviewCleanup; done != nil {
 		a.heldPreviewCleanup = nil

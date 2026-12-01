@@ -36,14 +36,19 @@ type Frame struct{ X, Y, W, H float64 }
 // stay local and vet's composite-literal check does not apply to them, as with Rect.
 type Point geometry.Point
 
+// MinX returns the smallest x coordinate, as CGRect.minX.
 func (f Frame) MinX() float64 { return f.X }
 
+// MaxX returns the largest x coordinate, as CGRect.maxX.
 func (f Frame) MaxX() float64 { return f.X + f.W }
 
+// MinY returns the smallest y coordinate, as CGRect.minY.
 func (f Frame) MinY() float64 { return f.Y }
 
+// MaxY returns the largest y coordinate, as CGRect.maxY.
 func (f Frame) MaxY() float64 { return f.Y + f.H }
 
+// MidX returns the x coordinate of the center, as CGRect.midX.
 func (f Frame) MidX() float64 { return f.X + f.W/2 }
 
 // IsLandscape is upstream's CGRect.IsLandscape: width strictly greater than height.

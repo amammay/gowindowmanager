@@ -95,7 +95,7 @@ plans placements, and `placement_application.go` writes and records their result
 
 ## Static analysis
 
-`scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build and staticcheck, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI does not run it.
+`scripts/lint.sh` runs `go vet` (also for the cgo-less Linux stub), the cgo-less build, staticcheck and golangci-lint, and lists what `deadcode -test` finds unreachable. The tool versions are pinned in the script. [`.golangci.yml`](.golangci.yml) enables the checks that follow the [Google Go style guide](https://google.github.io/styleguide/go/): doc comments on exported names, initialisms, receiver and error naming, and error wrapping. The deadcode list is informational, since it includes the cgo callbacks that only C calls. CI runs golangci-lint on macOS; it does not run the rest of the script.
 
 ## Continuous integration
 

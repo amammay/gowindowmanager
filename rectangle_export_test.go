@@ -913,7 +913,7 @@ func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 
 func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 	s := DefaultSettings()
-	s.FullIgnoreBundleIds = []string{"com.zeta", "com.alpha"}
+	s.FullIgnoreBundleIDs = []string{"com.zeta", "com.alpha"}
 	s.ObtainWindowOnClick = false
 	s.HapticFeedbackOnSnap = true
 	defaults := exportedRectangleDefaults(t, s)
@@ -930,7 +930,7 @@ func TestRectangleExportFullIgnoreAndHapticKeys(t *testing.T) {
 		}
 	}
 
-	s.FullIgnoreBundleIds = []string{}
+	s.FullIgnoreBundleIDs = []string{}
 	defaults = exportedRectangleDefaults(t, s)
 	{
 		got := string(encodeRectangleTestMember(t, defaults["fullIgnoreBundleIds"]))

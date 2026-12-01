@@ -107,7 +107,7 @@ func TestSnapControllerCommitsOnlyWhenDragPolicyAllows(t *testing.T) {
 			{
 				err := c.Sync(snapSettings(func(settings *SettingsSnapshot) {
 					settings.IgnoreDragSnapToo = tc.ignore
-					settings.FullIgnoreBundleIds = tc.prefixes
+					settings.FullIgnoreBundleIDs = tc.prefixes
 				}))
 				require.NoError(t, err)
 			}

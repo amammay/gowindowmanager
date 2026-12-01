@@ -190,7 +190,7 @@ func (e *reportedPlacementError) Unwrap() error { return e.error }
 // even when a placement in the same poll already has a terminal record.
 func unreportedDiagnosticError(err error) error {
 	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
-		switch cause := cause.(type) {
+		switch cause := cause.(type) { //nolint:errorlint // the loop walks the chain itself, one link at a time
 		case *reportedPlacementError:
 			return nil
 		case interface{ Unwrap() []error }:
