@@ -156,10 +156,8 @@ func TestGridConstraintObserving(t *testing.T) {
 		{"fixed never changes", fixedGridConstraint(250), 300, 200, fixedGridConstraint(250)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := tc.from.observing(tc.achieved, tc.requested)
-				assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
-			}
+			got := tc.from.observing(tc.achieved, tc.requested)
+			assert.Equalf(t, tc.want, got, "%s: got %+v; want %+v", tc.name, got, tc.want)
 		})
 	}
 }

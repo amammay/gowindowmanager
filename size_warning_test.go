@@ -35,10 +35,8 @@ func TestWindowSizeConstraintExceeded(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := windowSizeConstraintExceeded(tc.requested, tc.actual, tc.resizes)
-				require.Equalf(t, tc.want, got, "windowSizeConstraintExceeded(%+v, %+v, %v) = %v; want %v", tc.requested, tc.actual, tc.resizes, got, tc.want)
-			}
+			got := windowSizeConstraintExceeded(tc.requested, tc.actual, tc.resizes)
+			require.Equalf(t, tc.want, got, "windowSizeConstraintExceeded(%+v, %+v, %v) = %v; want %v", tc.requested, tc.actual, tc.resizes, got, tc.want)
 		})
 	}
 }
@@ -341,10 +339,8 @@ func TestWindowSizeConstraintExceededForTerminals(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle)
-				assert.Equalf(t, tc.want, got, "%s: got %v, want %v", tc.name, got, tc.want)
-			}
+			got := windowSizeConstraintExceededForApp(requested, tc.actual, true, tc.bundle)
+			assert.Equalf(t, tc.want, got, "%s: got %v, want %v", tc.name, got, tc.want)
 		})
 	}
 	for _, id := range []string{"com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",

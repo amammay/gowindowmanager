@@ -118,10 +118,8 @@ func TestSpecifiedRectMatchesUpstreamCalculation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := specifiedRect(tt.frame, tt.width, tt.height)
-				require.Equalf(t, tt.want, got, "specifiedRect = %+v; want %+v", got, tt.want)
-			}
+			got := specifiedRect(tt.frame, tt.width, tt.height)
+			require.Equalf(t, tt.want, got, "specifiedRect = %+v; want %+v", got, tt.want)
 		})
 	}
 }
@@ -155,10 +153,8 @@ func TestAlmostMaximizeRectMatchesUpstreamCalculation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := almostMaximizeRect(tt.frame, tt.widthFrac, tt.heightFrac)
-				require.Equalf(t, tt.want, got, "almostMaximizeRect = %+v; want %+v", got, tt.want)
-			}
+			got := almostMaximizeRect(tt.frame, tt.widthFrac, tt.heightFrac)
+			require.Equalf(t, tt.want, got, "almostMaximizeRect = %+v; want %+v", got, tt.want)
 		})
 	}
 }
@@ -191,10 +187,8 @@ func TestCenterHalfCycleRect(t *testing.T) {
 		{"offset origin two thirds", Rect{100, 50, 1440, 875}, 2.0 / 3, Rect{340, 50, 960, 875}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := centerHalfCycleRect(tc.f, tc.fraction)
-				require.Equalf(t, tc.want, got, "centerHalfCycleRect(%+v, %v) = %+v; want %+v", tc.f, tc.fraction, got, tc.want)
-			}
+			got := centerHalfCycleRect(tc.f, tc.fraction)
+			require.Equalf(t, tc.want, got, "centerHalfCycleRect(%+v, %v) = %+v; want %+v", tc.f, tc.fraction, got, tc.want)
 		})
 	}
 }
@@ -226,10 +220,8 @@ func TestMoveWindowResized(t *testing.T) {
 		{"odd bounds", Rect{10, 10, 300, 200}, Rect{0, 0, 1001, 801}, "left", 0.5, true, Rect{0, 300, 500, 200}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered)
-				require.Equalf(t, tc.want, got, "moveWindowResized(%+v, %+v, %q, %v, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.fraction, tc.centered, got, tc.want)
-			}
+			got := moveWindowResized(tc.w, tc.f, tc.dir, tc.fraction, tc.centered)
+			require.Equalf(t, tc.want, got, "moveWindowResized(%+v, %+v, %q, %v, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.fraction, tc.centered, got, tc.want)
 		})
 	}
 }
@@ -260,10 +252,8 @@ func TestMoveWindowWithCentering(t *testing.T) {
 		{"odd uncentered left", Rect{10, 10, 301, 201}, bounds, "left", false, Rect{0, 10, 301, 201}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := moveWindowWithCentering(tc.w, tc.f, tc.dir, tc.centered)
-				require.Equalf(t, tc.want, got, "moveWindowWithCentering(%+v, %+v, %q, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.centered, got, tc.want)
-			}
+			got := moveWindowWithCentering(tc.w, tc.f, tc.dir, tc.centered)
+			require.Equalf(t, tc.want, got, "moveWindowWithCentering(%+v, %+v, %q, %v) = %+v; want %+v", tc.w, tc.f, tc.dir, tc.centered, got, tc.want)
 		})
 	}
 	for _, w := range []Rect{{120, 100, 400, 300}, {10, 10, 301, 201}, {-20, 100, 1200, 300}} {

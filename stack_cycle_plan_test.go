@@ -29,10 +29,8 @@ func TestStackCascadeRangeClamps(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := stackCascadeRange(tt.offsetSize, tt.maxCascade, stackCycleTolerance)
-				assert.Equalf(t, tt.want, got, "stackCascadeRange(%v, %d) = %v, want %v", tt.offsetSize, tt.maxCascade, got, tt.want)
-			}
+			got := stackCascadeRange(tt.offsetSize, tt.maxCascade, stackCycleTolerance)
+			assert.Equalf(t, tt.want, got, "stackCascadeRange(%v, %d) = %v, want %v", tt.offsetSize, tt.maxCascade, got, tt.want)
 		})
 	}
 }
@@ -51,10 +49,8 @@ func TestStackIsSameSize(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := stackIsSameSize(tt.frame, reference, float64(stackSizeTolerance))
-				assert.Equalf(t, tt.want, got, "stackIsSameSize(%v) = %v, want %v", tt.frame, got, tt.want)
-			}
+			got := stackIsSameSize(tt.frame, reference, float64(stackSizeTolerance))
+			assert.Equalf(t, tt.want, got, "stackIsSameSize(%v) = %v, want %v", tt.frame, got, tt.want)
 		})
 	}
 }
@@ -164,10 +160,8 @@ func TestStackMembersWithAndWithoutSizeTolerance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := stackMembers(anchor, frames, cascadeRange, tolerance, tt.size)
-				assert.Equalf(t, tt.want, got, "stackMembers = %v, want %v", got, tt.want)
-			}
+			got := stackMembers(anchor, frames, cascadeRange, tolerance, tt.size)
+			assert.Equalf(t, tt.want, got, "stackMembers = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -268,10 +262,8 @@ func TestStackNextSession(t *testing.T) {
 	})
 
 	t.Run("lone window has no session", func(t *testing.T) {
-		{
-			got := stackNextSession(a, freshAnchor, nil, true, false, func(Rect) []stackWindowID { return []stackWindowID{a} })
-			assert.Nilf(t, got, "lone window session = %+v, want nil", got)
-		}
+		got := stackNextSession(a, freshAnchor, nil, true, false, func(Rect) []stackWindowID { return []stackWindowID{a} })
+		assert.Nilf(t, got, "lone window session = %+v, want nil", got)
 	})
 }
 
@@ -287,10 +279,8 @@ func TestStackSessionFocus(t *testing.T) {
 		assert.Falsef(t, !ok || got != b, "unfocused = %d, %v; want %d, true", got, ok, b)
 	})
 	t.Run("unfocused window with an empty stack has no focus", func(t *testing.T) {
-		{
-			got, ok := stackSessionFocus(a, false, func() []stackWindowID { return nil })
-			assert.Falsef(t, ok, "empty stack focus = %d, true; want false", got)
-		}
+		got, ok := stackSessionFocus(a, false, func() []stackWindowID { return nil })
+		assert.Falsef(t, ok, "empty stack focus = %d, true; want false", got)
 	})
 }
 

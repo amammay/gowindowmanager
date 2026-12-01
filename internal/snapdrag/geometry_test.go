@@ -35,10 +35,8 @@ func TestWindowDragGeometrySelectsSource(t *testing.T) {
 		require.Falsef(t, !ok || g.CurrentFrame != zero, "got %+v ok=%v, want the AX frame", g, ok)
 	})
 	t.Run("no frame at all", func(t *testing.T) {
-		{
-			_, ok := NewWindowDragGeometry(&initial, nil, nil, func() (geometry.Rect, bool) { return geometry.Rect{}, false })
-			require.Falsef(t, ok, "geometry built without any frame")
-		}
+		_, ok := NewWindowDragGeometry(&initial, nil, nil, func() (geometry.Rect, bool) { return geometry.Rect{}, false })
+		require.Falsef(t, ok, "geometry built without any frame")
 	})
 	t.Run("server initial frame is used even when the AX initial is nil", func(t *testing.T) {
 		g, ok := NewWindowDragGeometry(nil, &initialServer, &server, axFrame)
@@ -100,10 +98,8 @@ func TestReleasedMovement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := releasedMovement(tt.initialAX, tt.initialServer, tt.ax, tt.server)
-				require.Equalf(t, tt.want, got, "releasedMovement = %v, want %v", got, tt.want)
-			}
+			got := releasedMovement(tt.initialAX, tt.initialServer, tt.ax, tt.server)
+			require.Equalf(t, tt.want, got, "releasedMovement = %v, want %v", got, tt.want)
 		})
 	}
 }
@@ -195,10 +191,8 @@ func TestConstrainFrameToBounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := ConstrainFrameToBounds(tc.frame, bounds, tc.gap)
-				require.Equalf(t, tc.want, got, "constrained = %+v, want %+v", got, tc.want)
-			}
+			got := ConstrainFrameToBounds(tc.frame, bounds, tc.gap)
+			require.Equalf(t, tc.want, got, "constrained = %+v, want %+v", got, tc.want)
 		})
 	}
 	nonFinite := geometry.Rect{X: math.Inf(1), Y: 1, Width: 100, Height: 100}

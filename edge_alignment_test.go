@@ -86,10 +86,8 @@ func TestActionResizes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
-			{
-				got := actionResizes(tc.action, tc.resize)
-				assert.Equalf(t, tc.want, got, "actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
-			}
+			got := actionResizes(tc.action, tc.resize)
+			assert.Equalf(t, tc.want, got, "actionResizes(%q, resizeOnDirectionalMove=%v) = %v; want %v", tc.action, tc.resize, got, tc.want)
 		})
 	}
 	for _, action := range []string{"double-height-up", "double-height-down", "double-width-left", "double-width-right"} {

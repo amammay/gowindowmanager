@@ -27,10 +27,8 @@ func TestTodoSidebarWidthFor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := todoSidebarWidthFor(tt.width, tt.unit, tt.visible)
-				assert.Equalf(t, tt.want, got, "todoSidebarWidthFor(%v, %v, %v) = %v, want %v", tt.width, tt.unit, tt.visible, got, tt.want)
-			}
+			got := todoSidebarWidthFor(tt.width, tt.unit, tt.visible)
+			assert.Equalf(t, tt.want, got, "todoSidebarWidthFor(%v, %v, %v) = %v, want %v", tt.width, tt.unit, tt.visible, got, tt.want)
 		})
 	}
 }
@@ -51,10 +49,8 @@ func TestTodoConvertWidth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := todoConvertWidth(tt.width, tt.toUnit, tt.visible)
-				assert.Equalf(t, tt.want, got, "todoConvertWidth(%v, %v, %v) = %v, want %v", tt.width, tt.toUnit, tt.visible, got, tt.want)
-			}
+			got := todoConvertWidth(tt.width, tt.toUnit, tt.visible)
+			assert.Equalf(t, tt.want, got, "todoConvertWidth(%v, %v, %v) = %v, want %v", tt.width, tt.toUnit, tt.visible, got, tt.want)
 		})
 	}
 }
@@ -73,10 +69,8 @@ func TestTodoReservedVisible(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := todoReservedVisible(visible, tt.sidebar, tt.side)
-				assert.Equalf(t, tt.want, got, "todoReservedVisible = %+v, want %+v", got, tt.want)
-			}
+			got := todoReservedVisible(visible, tt.sidebar, tt.side)
+			assert.Equalf(t, tt.want, got, "todoReservedVisible = %+v, want %+v", got, tt.want)
 		})
 	}
 }
@@ -97,10 +91,8 @@ func TestTodoWindowTarget(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := todoWindowTarget(visible, tt.sidebar, tt.side, tt.gap)
-				assert.Equalf(t, tt.want, got, "todoWindowTarget = %+v, want %+v", got, tt.want)
-			}
+			got := todoWindowTarget(visible, tt.sidebar, tt.side, tt.gap)
+			assert.Equalf(t, tt.want, got, "todoWindowTarget = %+v, want %+v", got, tt.want)
 		})
 	}
 }

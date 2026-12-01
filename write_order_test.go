@@ -31,10 +31,8 @@ func TestImmediateSizeFirst(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := immediateSizeFirst(tc.current, tc.target, bounds, tc.across, tc.prefer)
-				require.Equalf(t, tc.want, got, "immediateSizeFirst(%+v, %+v, across=%v, prefer=%v) = %v; want %v", tc.current, tc.target, tc.across, tc.prefer, got, tc.want)
-			}
+			got := immediateSizeFirst(tc.current, tc.target, bounds, tc.across, tc.prefer)
+			require.Equalf(t, tc.want, got, "immediateSizeFirst(%+v, %+v, across=%v, prefer=%v) = %v; want %v", tc.current, tc.target, tc.across, tc.prefer, got, tc.want)
 		})
 	}
 }
@@ -58,10 +56,8 @@ func TestPreferSizeFirstFor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
-			{
-				got := preferSizeFirstFor(tc.action, tc.axis)
-				require.Equalf(t, tc.want, got, "preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
-			}
+			got := preferSizeFirstFor(tc.action, tc.axis)
+			require.Equalf(t, tc.want, got, "preferSizeFirstFor(%s, %d) = %v; want %v", tc.action, tc.axis, got, tc.want)
 		})
 	}
 }

@@ -107,10 +107,8 @@ func TestSnapControllerFullIgnoreBundleIDsMatrix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := suppressedFor(t, tc.ignore, tc.ids, tc.bundleID, tc.available)
-				require.Equalf(t, tc.want, got, "suppressed = %v, want %v", got, tc.want)
-			}
+			got := suppressedFor(t, tc.ignore, tc.ids, tc.bundleID, tc.available)
+			require.Equalf(t, tc.want, got, "suppressed = %v, want %v", got, tc.want)
 		})
 	}
 }

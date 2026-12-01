@@ -169,10 +169,8 @@ func TestShortcutConfigRejectsInvalidAndDuplicateBindings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				_, err := decodeShortcuts(strings.NewReader(tt.json))
-				require.Error(t, err, "expected validation error")
-			}
+			_, err := decodeShortcuts(strings.NewReader(tt.json))
+			require.Error(t, err, "expected validation error")
 		})
 	}
 }

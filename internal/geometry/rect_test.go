@@ -34,10 +34,8 @@ func TestRectCoreGraphicsSemantics(t *testing.T) {
 		assert.False(t, a.Intersects(Rect{10, 10, 10, 10}), "corner-touching rects should not intersect")
 	})
 	t.Run("disjoint rects give null", func(t *testing.T) {
-		{
-			got := a.Intersection(Rect{20, 20, 5, 5})
-			assert.Truef(t, got.IsNull(), "disjoint intersection = %+v, want null", got)
-		}
+		got := a.Intersection(Rect{20, 20, 5, 5})
+		assert.Truef(t, got.IsNull(), "disjoint intersection = %+v, want null", got)
 	})
 	t.Run("null rect intersects nothing", func(t *testing.T) {
 		assert.False(t, !NullRect().Intersection(a).IsNull() || NullRect().Intersects(a) || a.Intersects(NullRect()), "null rect should intersect nothing")
@@ -89,10 +87,8 @@ func TestSharedEdgeCount(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			{
-				got := base.SharedEdgeCount(tt.b)
-				require.Equalf(t, tt.want, got, "numSharedEdges = %d, want %d", got, tt.want)
-			}
+			got := base.SharedEdgeCount(tt.b)
+			require.Equalf(t, tt.want, got, "numSharedEdges = %d, want %d", got, tt.want)
 		})
 	}
 }

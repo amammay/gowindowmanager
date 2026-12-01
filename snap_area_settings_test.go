@@ -99,10 +99,8 @@ func TestSnapAreaMapDecodeAndValidate(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.json))
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.json))
+			require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 		})
 	}
 }

@@ -233,10 +233,8 @@ func TestEncodeSettingsRejectsInvalidSnapshots(t *testing.T) {
 		{"NaN height", withSpecified(DefaultSettings(), 1680, math.NaN())},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := EncodeSettings(tc.settings)
-				require.Error(t, err, "EncodeSettings unexpectedly succeeded")
-			}
+			_, err := EncodeSettings(tc.settings)
+			require.Error(t, err, "EncodeSettings unexpectedly succeeded")
 		})
 	}
 }
@@ -660,10 +658,8 @@ func TestTodoSettingsDecodeAndValidate(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.json))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.json))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 		})
 	}
 }
@@ -787,10 +783,8 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.json))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.json))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 		})
 	}
 
@@ -910,10 +904,8 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 	}
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
-			{
-				_, err := DecodeSettings(strings.NewReader(tc.json))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
-			}
+			_, err := DecodeSettings(strings.NewReader(tc.json))
+			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
 		})
 	}
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor", "footprintFade", "footprintBlur", "blurAppearance"} {

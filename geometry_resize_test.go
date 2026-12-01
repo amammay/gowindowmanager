@@ -48,10 +48,8 @@ func TestResizePlacementWithMinimums(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := resizePlacementWithMinimums(tc.window, bounds, tc.action, 30, 30, tc.minW, tc.minH)
-				assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
-			}
+			got := resizePlacementWithMinimums(tc.window, bounds, tc.action, 30, 30, tc.minW, tc.minH)
+			assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
 		})
 	}
 }
@@ -73,10 +71,8 @@ func TestHalfDoublePlacementWithMinimums(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := halfDoublePlacementWithMinimums(window, bounds, tc.action, tc.minW, tc.minH)
-				assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
-			}
+			got := halfDoublePlacementWithMinimums(window, bounds, tc.action, tc.minW, tc.minH)
+			assert.Equalf(t, tc.want, got, "got %+v; want %+v", got, tc.want)
 		})
 	}
 	for _, action := range []string{"halve-height-up", "halve-height-down", "halve-width-left", "halve-width-right", "double-height-up", "double-height-down", "double-width-left", "double-width-right"} {
@@ -153,10 +149,8 @@ func TestHalfDoubleAnchoringAndBounds(t *testing.T) {
 		want   Rect
 	}{{"double-height-up", Rect{450, 200, 350, 500}}, {"double-height-down", Rect{450, 300, 350, 500}}, {"double-width-left", Rect{100, 350, 700, 250}}, {"double-width-right", Rect{200, 350, 700, 250}}} {
 		t.Run(tt.action, func(t *testing.T) {
-			{
-				got := mustPlacement(t, doubleFrame, ds, tt.action)
-				assert.Equalf(t, tt.want, got, "%s got %+v want %+v", tt.action, got, tt.want)
-			}
+			got := mustPlacement(t, doubleFrame, ds, tt.action)
+			assert.Equalf(t, tt.want, got, "%s got %+v want %+v", tt.action, got, tt.want)
 		})
 	}
 	negative := mustPlacement(t, Rect{-900, -100, 100, 100}, []Display{{Visible: Rect{-1000, -200, 800, 600}}}, "double-width-left")
@@ -199,10 +193,8 @@ func TestResizePlacementWithStepsUsesConfiguredSteps(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.action, func(t *testing.T) {
-			{
-				got := resizePlacementWithSteps(window, bounds, tt.action, tt.sizeStep, tt.widthStep)
-				require.Equalf(t, tt.want, got, "resizePlacementWithSteps(%s, %v, %v) = %+v; want %+v", tt.action, tt.sizeStep, tt.widthStep, got, tt.want)
-			}
+			got := resizePlacementWithSteps(window, bounds, tt.action, tt.sizeStep, tt.widthStep)
+			require.Equalf(t, tt.want, got, "resizePlacementWithSteps(%s, %v, %v) = %+v; want %+v", tt.action, tt.sizeStep, tt.widthStep, got, tt.want)
 		})
 	}
 }

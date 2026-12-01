@@ -58,10 +58,8 @@ func TestSharedGapEdgesDerivedFromBounds(t *testing.T) {
 		{"20 points short of the right edge is shared", Rect{0, 0, 980, 800}, gapEdges{Right: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := sharedGapEdges(tc.target, bounds)
-				require.Equalf(t, tc.want, got, "sharedGapEdges(%+v) = %+v; want %+v", tc.target, got, tc.want)
-			}
+			got := sharedGapEdges(tc.target, bounds)
+			require.Equalf(t, tc.want, got, "sharedGapEdges(%+v) = %+v; want %+v", tc.target, got, tc.want)
 		})
 	}
 }
@@ -97,10 +95,8 @@ func TestApplyWindowGapsPureGeometry(t *testing.T) {
 		{"guard allows exactly 1 point", Rect{0, 0, 21, 500}, both, gapEdges{}, 10, false, Rect{10, 10, 1, 480}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				got := applyWindowGaps(tc.target, tc.axes, tc.shared, tc.gap, tc.skipTop)
-				require.Equalf(t, tc.want, got, "applyWindowGaps = %+v; want %+v", got, tc.want)
-			}
+			got := applyWindowGaps(tc.target, tc.axes, tc.shared, tc.gap, tc.skipTop)
+			require.Equalf(t, tc.want, got, "applyWindowGaps = %+v; want %+v", got, tc.want)
 		})
 	}
 }

@@ -70,10 +70,8 @@ func TestOutcomeSummary(t *testing.T) {
 		{placementOutcome{Action: "left-half", Status: "failed", Message: "Broken."}, "left-half failed: Broken."},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
-			{
-				got := outcomeSummary(&tc.outcome)
-				assert.Equalf(t, tc.want, got, "outcomeSummary = %q; want %q", got, tc.want)
-			}
+			got := outcomeSummary(&tc.outcome)
+			assert.Equalf(t, tc.want, got, "outcomeSummary = %q; want %q", got, tc.want)
 		})
 	}
 }

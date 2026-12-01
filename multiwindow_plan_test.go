@@ -51,10 +51,8 @@ func TestPlanWindowFramesTinyBoundsAndInvalidInputs(t *testing.T) {
 		{"infinite bounds", Rect{Width: math.Inf(1), Height: 1}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := PlanWindowFrames(tc.bounds, tc.count)
-				require.Error(t, err, "expected error")
-			}
+			_, err := PlanWindowFrames(tc.bounds, tc.count)
+			require.Error(t, err, "expected error")
 		})
 	}
 }
@@ -105,10 +103,8 @@ func TestPlanCascadeActiveAppRejectsInvalidOffsetAndFirstFrame(t *testing.T) {
 		{"non-finite offset", []Rect{{Width: 10, Height: 10}}, math.NaN()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := PlanCascadeActiveAppFrames(bounds, tc.in, tc.d)
-				require.Error(t, err, "expected error")
-			}
+			_, err := PlanCascadeActiveAppFrames(bounds, tc.in, tc.d)
+			require.Error(t, err, "expected error")
 		})
 	}
 }
@@ -194,10 +190,8 @@ func TestPlanCascadeAllFramesRejectsInvalidInputs(t *testing.T) {
 		{"second window invalid", bounds100(), []Rect{{Width: 10, Height: 10}, {Width: -1, Height: 10}}, 30},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := PlanCascadeAllFrames(tc.bounds, tc.in, tc.d)
-				require.Error(t, err, "expected error")
-			}
+			_, err := PlanCascadeAllFrames(tc.bounds, tc.in, tc.d)
+			require.Error(t, err, "expected error")
 		})
 	}
 }
@@ -270,10 +264,8 @@ func TestPlanReverseAllFramesEmptyAndRejectsInvalidInputs(t *testing.T) {
 		{"second window invalid", bounds100(), []Rect{{Width: 10, Height: 10}, {Width: -1, Height: 10}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			{
-				_, err := PlanReverseAllFrames(tc.bounds, tc.in)
-				require.Error(t, err, "expected error")
-			}
+			_, err := PlanReverseAllFrames(tc.bounds, tc.in)
+			require.Error(t, err, "expected error")
 		})
 	}
 }
