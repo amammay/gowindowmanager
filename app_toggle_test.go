@@ -286,17 +286,13 @@ func TestRunListenerPollErrorsAreReportedOrFatal(t *testing.T) {
 	f := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}}}
 	var reported []error
 	actions := 0
-	err := runListenerWithPoll(ctx, f, func(Shortcut) error { actions++; return nil },
-		func(err error) { reported = append(reported, err) },
-		func() error { return recoverable })
+	err := runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(err error) { reported = append(reported, err) }, poll: func() error { return recoverable }})
 	require.Falsef(t, actions != 1 || len(reported) != 1 || !errors.Is(reported[0], recoverable), "recoverable poll error: actions=%d reported=%v err=%v", actions, reported, err)
 
 	fatalErr := &fatalShortcutReloadError{errors.New("cannot restore")}
 	f = &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}, {Key: "B", Action: "right"}}}
 	actions = 0
-	err = runListenerWithPoll(ctx, f, func(Shortcut) error { actions++; return nil },
-		func(error) { require.FailNow(t, "fatal poll error was reported instead of stopping the listener") },
-		func() error { return fatalErr })
+	err = runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) { require.FailNow(t, "fatal poll error was reported instead of stopping the listener") }, poll: func() error { return fatalErr }})
 	var fatal *fatalShortcutReloadError
 	require.Falsef(t, !errors.As(err, &fatal) || actions != 0, "fatal poll error: err=%v actions=%d", err, actions)
 }

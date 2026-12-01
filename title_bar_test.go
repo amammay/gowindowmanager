@@ -429,7 +429,7 @@ func TestRunListenerWithPollCallsPollPerIteration(t *testing.T) {
 	source := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left-half"}, {Key: "B", Action: "right-half"}}}
 	polls := 0
 	actions := 0
-	err := runListenerWithPoll(ctx, source, func(Shortcut) error { actions++; return nil }, func(error) {}, func() error { polls++; return nil })
+	err := runListener(ctx, source, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}, poll: func() error { polls++; return nil }})
 	require.EqualError(t, err, "test end")
 	assert.Equal(t, 2, polls)
 	assert.Equal(t, 2, actions)

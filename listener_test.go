@@ -41,7 +41,7 @@ func (f *fakeHotkeys) Next(time.Duration) (Shortcut, error) {
 func TestRunListenerStartFailureDoesNotAct(t *testing.T) {
 	f := &fakeHotkeys{startErr: errors.New("registration conflict"), events: []Shortcut{{Key: "A", Action: "left"}}}
 	actions := 0
-	err := runListener(context.Background(), f, func(Shortcut) error { actions++; return nil }, func(error) {})
+	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}})
 	if err == nil || actions != 0 || f.stopped {
 		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
@@ -50,7 +50,7 @@ func TestRunListenerStartFailureDoesNotAct(t *testing.T) {
 func TestRunListenerPollFailureStops(t *testing.T) {
 	f := &fakeHotkeys{nextErr: errors.New("poll error")}
 	actions := 0
-	err := runListener(context.Background(), f, func(Shortcut) error { actions++; return nil }, func(error) {})
+	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}})
 	if err == nil || actions != 0 || !f.stopped {
 		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
@@ -61,14 +61,14 @@ func TestRunListenerRunsActionsContinuesAndStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}, {Key: "B", Action: "right"}}}
 	var called, reported []string
-	err := runListener(ctx, f, func(s Shortcut) error {
+	err := runListener(ctx, f, listenerLoop{action: func(s Shortcut) error {
 		called = append(called, s.Action)
 		if s.Action == "left" {
 			return errors.New("one action failed")
 		}
 		cancel()
 		return nil
-	}, func(e error) { reported = append(reported, e.Error()) })
+	}, report: func(e error) { reported = append(reported, e.Error()) }})
 	require.NoError(t, err)
 	if !f.started || !f.stopped || strings.Join(called, ",") != "left,right" || strings.Join(reported, ",") != "one action failed" {
 		require.FailNowf(t, "test failure", "state: started=%v stopped=%v called=%v reported=%v", f.started, f.stopped, called, reported)
@@ -80,18 +80,18 @@ func TestRunListenerPassesActionGroupsIntact(t *testing.T) {
 	defer cancel()
 	shortcut := Shortcut{Key: "A", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}}
 	f := &fakeHotkeys{events: []Shortcut{shortcut}}
-	noErr(t, runListener(ctx, f, func(got Shortcut) error {
+	noErr(t, runListener(ctx, f, listenerLoop{action: func(got Shortcut) error {
 		require.Equalf(t, "left-half,right-half", strings.Join(got.Actions, ","), "listener received shortcut %+v", got)
 		cancel()
 		return nil
-	}, func(error) {}))
+	}, report: func(error) {}}))
 }
 
 func TestRunListenerCancellationDuringPollSkipsAction(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}}, onNext: cancel}
 	actions := 0
-	noErr(t, runListener(ctx, f, func(Shortcut) error { actions++; return nil }, func(error) {}))
+	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}}))
 	if actions != 0 || !f.stopped {
 		require.FailNowf(t, "test failure", "actions=%d stopped=%v", actions, f.stopped)
 	}
@@ -101,7 +101,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	f := &fakeHotkeys{}
-	noErr(t, runListener(ctx, f, func(Shortcut) error { return nil }, func(error) {}))
+	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}}))
 	if f.started || f.stopped {
 		require.FailNowf(t, "test failure", "unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
 	}
@@ -169,14 +169,14 @@ func TestListenerReloadSuccessAppliesNewSettingsAndDispatch(t *testing.T) {
 		assert.Equalf(t, string("right-half"), config.Shortcuts[0].Action, "applied config = %+v", config)
 	}}
 	var actions []string
-	err := runListener(ctx, f, func(shortcut Shortcut) error {
+	err := runListener(ctx, f, listenerLoop{action: func(shortcut Shortcut) error {
 		if f.registered[0].Key != shortcut.Key {
 			require.FailNowf(t, "test failure", "stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
 		}
 		actions = append(actions, shortcut.Action)
 		cancel()
 		return nil
-	}, func(error) {}, reload)
+	}, report: func(error) {}, reload: reload})
 	require.NoError(t, err)
 	if applied != 1 || strings.Join(actions, ",") != "right-half" || reload.config.Shortcuts[0].Key != "B" || f.stopCalls != 2 {
 		require.FailNowf(t, "test failure", "applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
@@ -194,7 +194,7 @@ func TestListenerReloadInvalidConfigKeepsExistingRegistration(t *testing.T) {
 	signals <- syscall.SIGHUP
 	applied, reports := 0, 0
 	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{invalid}}, nil }, apply: func(listenerConfig) { applied++ }}
-	err := runListener(ctx, f, func(shortcut Shortcut) error { cancel(); return nil }, func(error) { reports++ }, reload)
+	err := runListener(ctx, f, listenerLoop{action: func(shortcut Shortcut) error { cancel(); return nil }, report: func(error) { reports++ }, reload: reload})
 	require.NoError(t, err)
 	if f.stopCalls != 1 || len(f.startCalls) != 0 || applied != 0 || reports != 1 || reload.config.Shortcuts[0].Key != "A" {
 		require.FailNowf(t, "test failure", "stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
@@ -231,7 +231,7 @@ func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {
 	signals := make(chan os.Signal, 1)
 	signals <- syscall.SIGHUP
 	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil }}
-	err := runListener(ctx, f, func(Shortcut) error { require.FailNow(t, "action ran after fatal reload failure"); return nil }, func(error) {}, reload)
+	err := runListener(ctx, f, listenerLoop{action: func(Shortcut) error { require.FailNow(t, "action ran after fatal reload failure"); return nil }, report: func(error) {}, reload: reload})
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || !f.stopped {
 		require.FailNowf(t, "test failure", "err=%v cleanup=%v", err, f.stopped)
@@ -246,7 +246,7 @@ func TestListenerReloadUnregisterFailureIsFatal(t *testing.T) {
 	signals := make(chan os.Signal, 1)
 	signals <- syscall.SIGHUP
 	reload := &listenerReload{signals: signals, config: listenerConfig{Shortcuts: []Shortcut{old}}, load: func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil }}
-	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {}, reload)
+	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}, reload: reload})
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || f.stopCalls != 2 {
 		require.FailNowf(t, "test failure", "err=%v stop calls=%d", err, f.stopCalls)
@@ -263,7 +263,7 @@ func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
 		cancel()
 		return listenerConfig{Shortcuts: []Shortcut{old}}, nil
 	}}
-	noErr(t, runListener(ctx, f, func(Shortcut) error { require.FailNow(t, "unexpected action"); return nil }, func(error) {}, reload))
+	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { require.FailNow(t, "unexpected action"); return nil }, report: func(error) {}, reload: reload}))
 	if f.stopCalls != 1 || len(f.startCalls) != 0 {
 		require.FailNowf(t, "test failure", "stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
 	}
@@ -273,6 +273,6 @@ func TestListenerReportsPollAndCleanupErrors(t *testing.T) {
 	pollErr := errors.New("poll failed")
 	stopErr := errors.New("cleanup failed")
 	f := &fakeHotkeys{nextErr: pollErr, stopErr: stopErr}
-	err := runListener(context.Background(), f, func(Shortcut) error { return nil }, func(error) {})
+	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}})
 	require.Falsef(t, !errors.Is(err, pollErr) || !errors.Is(err, stopErr), "error %v must include both poll and cleanup failures", err)
 }
