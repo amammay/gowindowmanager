@@ -50,7 +50,7 @@ func performMultiWindowOneShot(action string, settings SettingsSnapshot, open fu
 	session := newActionSession(settings)
 	session.open = open
 	session.displays = getDisplays
-	session.todoNative = todo
+	session.todoWindow.native = todo
 	return session.arrangeMultiWindow(action, settings.DisabledApps, cascadeDelta(settings.CascadeAllDeltaSize), screenEdgeGapsFromSettings(settings))
 }
 
@@ -139,7 +139,7 @@ func newOneShotSession(settings SettingsSnapshot, deps oneShotPlacementDeps) *ac
 	session := newActionSession(settings)
 	session.cursorLocation = deps.cursorLocation
 	session.warpCursor = deps.warpCursor
-	session.todoNative = deps.todoNative
+	session.todoWindow.native = deps.todoNative
 	session.overlapNative = newStackCycleNative()
 	return session
 }

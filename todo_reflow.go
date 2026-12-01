@@ -93,7 +93,7 @@ func (r todoReflower) run(focused historyWindow, bringToFront bool, source coop.
 	if err != nil {
 		return err
 	}
-	todoWin, todoWindows, err := r.session.findTodoWindow()
+	todoWin, todoWindows, err := r.session.todoWindow.find(r.session.todoApplication)
 	if err != nil {
 		return err
 	}
@@ -126,7 +126,7 @@ func (r todoReflower) checkReady(focused historyWindow, source coop.Source) (all
 	if s.todoApplication == "" {
 		return nil, errTodoApplicationUnset
 	}
-	if s.todoNative == nil {
+	if s.todoWindow.native == nil {
 		return nil, errTodoUnavailable
 	}
 	if err := s.checkPlacementApplication(focused, source); err != nil {
@@ -184,7 +184,7 @@ func (r todoReflower) shiftWindowsOffSidebar(windows []historyWindow, todoWin hi
 	s := r.session
 	var failures []error
 	for index, w := range eligibleWindowsOnDisplay(windows, plan.displays, plan.primary, plan.todoScreen) {
-		if isOwnProcess(w) || w.Same(todoWin) || s.isTodoWindowID(w) {
+		if isOwnProcess(w) || w.Same(todoWin) || s.todoWindow.contains(w) {
 			continue
 		}
 		frame, ok := todoShiftOffSidebar(w.Frame(), plan.reserved, plan.side, s.gapSize)
@@ -242,18 +242,13 @@ func (s *actionSession) todoGaps(active bool, display int) screenEdgeGaps {
 // useTodoWindow remembers the valid window captured when the menu opened. If
 // it closed while the menu was open, the existing selection is kept.
 func (s *actionSession) useTodoWindow(bundleID string, id stackWindowID) error {
-	if !s.todoEnabled || s.todoNative == nil || id == 0 || bundleID == "" || bundleID != s.todoApplication {
+	if !s.todoEnabled || id == 0 || bundleID == "" || bundleID != s.todoApplication {
 		return nil
 	}
-	windows, err := s.todoNative.TodoWindows(bundleID)
-	defer closeHistoryWindows(windows)
-	if err != nil {
+	remembered, err := s.todoWindow.use(bundleID, id)
+	if err != nil || !remembered {
 		return err
 	}
-	if todoWindowIndex(s.todoNative, windows, id) < 0 {
-		return nil
-	}
-	s.todoWindowID, s.todoWindowKnown = id, true
 	if s.todoModeOn {
 		return s.reflowTodo(true)
 	}
@@ -269,46 +264,72 @@ func todoWindowIndex(native todoNative, windows []historyWindow, want stackWindo
 	return -1
 }
 
-// findTodoWindow chooses the Todo window among the application's windows. It
-// keeps the remembered window while that window exists, and otherwise takes the
-// first window and remembers it. It returns every window listed, which the caller
-// closes, and the chosen one among them.
-func (s *actionSession) findTodoWindow() (historyWindow, []historyWindow, error) {
-	windows, err := s.todoNative.TodoWindows(s.todoApplication)
+// todoWindowTracker remembers which window of the Todo application is the Todo
+// window. The remembered window is kept while it exists; otherwise the
+// application's first window is taken and remembered.
+type todoWindowTracker struct {
+	native todoNative
+	// id is the remembered window, meaningful only while known is set.
+	id    stackWindowID
+	known bool
+}
+
+// find chooses the Todo window among application's windows. It returns every
+// window listed, which the caller closes, and the chosen one among them.
+func (t *todoWindowTracker) find(application string) (historyWindow, []historyWindow, error) {
+	windows, err := t.native.TodoWindows(application)
 	if err != nil {
 		closeHistoryWindows(windows)
 		return nil, nil, err
 	}
 	if len(windows) == 0 {
 		closeHistoryWindows(windows)
-		s.todoWindowKnown = false
-		return nil, nil, fmt.Errorf("todo application %s has no window", s.todoApplication)
+		t.known = false
+		return nil, nil, fmt.Errorf("todo application %s has no window", application)
 	}
 	chosen := -1
-	if s.todoWindowKnown {
-		chosen = todoWindowIndex(s.todoNative, windows, s.todoWindowID)
+	if t.known {
+		chosen = todoWindowIndex(t.native, windows, t.id)
 	}
 	if chosen < 0 {
-		id, err := s.todoNative.WindowID(windows[0])
+		id, err := t.native.WindowID(windows[0])
 		if err != nil {
 			closeHistoryWindows(windows)
-			s.todoWindowKnown = false
+			t.known = false
 			return nil, nil, fmt.Errorf("todo window identifier is unavailable: %w", err)
 		}
-		s.todoWindowID, s.todoWindowKnown = id, true
+		t.id, t.known = id, true
 		chosen = 0
 	}
 	return windows[chosen], windows, nil
 }
 
-// isTodoWindowID reports whether w is the remembered Todo window. A window whose
+// contains reports whether w is the remembered Todo window. A window whose
 // identifier cannot be read is not the Todo window.
-func (s *actionSession) isTodoWindowID(w historyWindow) bool {
-	if !s.todoWindowKnown || s.todoNative == nil {
+func (t *todoWindowTracker) contains(w historyWindow) bool {
+	if !t.known || t.native == nil {
 		return false
 	}
-	id, err := s.todoNative.WindowID(w)
-	return err == nil && id == s.todoWindowID
+	id, err := t.native.WindowID(w)
+	return err == nil && id == t.id
+}
+
+// use remembers window id of application when it still exists, and reports
+// whether it did.
+func (t *todoWindowTracker) use(application string, id stackWindowID) (bool, error) {
+	if t.native == nil {
+		return false, nil
+	}
+	windows, err := t.native.TodoWindows(application)
+	defer closeHistoryWindows(windows)
+	if err != nil {
+		return false, err
+	}
+	if todoWindowIndex(t.native, windows, id) < 0 {
+		return false, nil
+	}
+	t.id, t.known = id, true
+	return true, nil
 }
 
 // todoWindowInfo is the Todo window that a layout action works around: its
@@ -324,15 +345,15 @@ type todoWindowInfo struct {
 // lookup fails. A failed lookup never fails the action. Callers check todoMode
 // themselves, since the exclusions apply with todoMode off too.
 func (s *actionSession) todoWindowInfoFor() (todoWindowInfo, bool) {
-	if !s.todoEnabled || s.todoApplication == "" || s.todoNative == nil {
+	if !s.todoEnabled || s.todoApplication == "" || s.todoWindow.native == nil {
 		return todoWindowInfo{}, false
 	}
-	w, windows, err := s.findTodoWindow()
+	w, windows, err := s.todoWindow.find(s.todoApplication)
 	if err != nil {
 		return todoWindowInfo{}, false
 	}
 	defer closeHistoryWindows(windows)
-	return todoWindowInfo{id: s.todoWindowID, frame: w.Frame()}, true
+	return todoWindowInfo{id: s.todoWindow.id, frame: w.Frame()}, true
 }
 
 // todoReservationFor returns the Todo sidebar reservation for a layout action
@@ -348,7 +369,7 @@ func (s *actionSession) todoReservationFor(displays []Display, primary int, acte
 	if !ok {
 		return todoReservation{}
 	}
-	return s.todoReservationOn(info, displays, primary, actedOn != nil && s.isTodoWindowID(actedOn))
+	return s.todoReservationOn(info, displays, primary, actedOn != nil && s.todoWindow.contains(actedOn))
 }
 
 // todoReservationOn is todoReservationFor with the Todo window already found.
@@ -423,6 +444,6 @@ func performTodoOneShot(settings SettingsSnapshot, open func() (historyWindow, e
 	session := newActionSession(settings)
 	session.open = open
 	session.displays = getDisplays
-	session.todoNative = native
+	session.todoWindow.native = native
 	return session.reflowTodo(true)
 }

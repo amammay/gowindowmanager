@@ -183,9 +183,9 @@ func (l *listenerRuntime) startSession(config listenerConfig, outcomeSink io.Wri
 	session.missionControlActive = missionControlActive
 	session.logf = l.logf
 	session.activeAppArrangement = session.arrangeMultiWindow
-	session.stackNative = newStackCycleNative()
+	session.stack.native = newStackCycleNative()
 	session.overlapNative = newStackCycleNative()
-	session.todoNative = newTodoNative()
+	session.todoWindow.native = newTodoNative()
 	session.cooperativeWindows = newCooperativeWindowsNative()
 	// Window animation (upstream issue #13). The animator is off unless the
 	// experimentalWindowAnimations setting is on; its gate reads the session's settings.

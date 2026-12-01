@@ -333,7 +333,7 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 		reflow.native.ids[second] = 8
 		r.session.open = reflow.s.open
 		r.session.displays = reflow.s.displays
-		r.session.todoNative = reflow.native
+		r.session.todoWindow.native = reflow.native
 		r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
 		noErr(t, r.c.Poll())
 		// A different focused window in the Todo app can be selected; the window
@@ -341,8 +341,8 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 		input := frontmostMenuInput(todoTestApp)
 		input.FocusedWindowID = 9
 		item := r.presentedItem(t, input, menuTagUseTodoWindow)
-		if !r.session.todoWindowKnown || r.session.todoWindowID != 8 || item.WindowID != 9 || item.Hidden {
-			require.FailNowf(t, "test failure", "selected id=%d known=%v Todo window item=%+v", r.session.todoWindowID, r.session.todoWindowKnown, item)
+		if !r.session.todoWindow.known || r.session.todoWindow.id != 8 || item.WindowID != 9 || item.Hidden {
+			require.FailNowf(t, "test failure", "selected id=%d known=%v Todo window item=%+v", r.session.todoWindow.id, r.session.todoWindow.known, item)
 		}
 		selected := frontmostMenuInput(todoTestApp)
 		{
@@ -362,12 +362,12 @@ func TestMenuBarUseTodoWindowKeepsSelectionAfterWindowCloses(t *testing.T) {
 	r := newMenuRig(t, false, settings)
 	first := newTodoTestWindow("first", Rect{100, 100, 300, 500})
 	reflow := newTodoTestRig(settings, todoOneDisplay, 0, first)
-	r.session.todoNative = reflow.native
-	r.session.todoWindowID, r.session.todoWindowKnown = 7, true
+	r.session.todoWindow.native = reflow.native
+	r.session.todoWindow.id, r.session.todoWindow.known = 7, true
 	r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
 	noErr(t, r.c.Poll())
-	if !r.session.todoWindowKnown || r.session.todoWindowID != 7 || r.opened != 0 {
-		require.FailNowf(t, "test failure", "stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindowID, r.opened)
+	if !r.session.todoWindow.known || r.session.todoWindow.id != 7 || r.opened != 0 {
+		require.FailNowf(t, "test failure", "stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindow.id, r.opened)
 	}
 }
 

@@ -118,7 +118,7 @@ func newTodoTestRig(settings SettingsSnapshot, displays []Display, primary int, 
 	s := newActionSession(settings)
 	s.open = func() (historyWindow, error) { return fw, nil }
 	s.displays = func() ([]Display, int, error) { return displays, primary, nil }
-	s.todoNative = native
+	s.todoWindow.native = native
 	return &todoTestRig{s: s, native: native, todo: todo, focused: focused}
 }
 
@@ -289,8 +289,8 @@ func TestTodoReflowRemembersAndReusesWindowID(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, first)
 	r.native.ids[second] = 8
 	noErr(t, r.s.reflowTodo(false))
-	if !r.s.todoWindowKnown || r.s.todoWindowID != 7 {
-		require.FailNowf(t, "test failure", "remembered = %v, %d; want 7", r.s.todoWindowKnown, r.s.todoWindowID)
+	if !r.s.todoWindow.known || r.s.todoWindow.id != 7 {
+		require.FailNowf(t, "test failure", "remembered = %v, %d; want 7", r.s.todoWindow.known, r.s.todoWindow.id)
 	}
 	// The application now lists the second window first, but 7 still exists.
 	r.native.windows[todoTestApp] = []historyWindow{second, first}
@@ -301,8 +301,8 @@ func TestTodoReflowRemembersAndReusesWindowID(t *testing.T) {
 	// Window 7 disappears, so the first listed window becomes the Todo window.
 	r.native.windows[todoTestApp] = []historyWindow{second}
 	noErr(t, r.s.reflowTodo(false))
-	if r.s.todoWindowID != 8 || len(second.state.applied) != 1 {
-		assert.Failf(t, "test failure", "after reset: id %d, second placements %d; want 8 and 1", r.s.todoWindowID, len(second.state.applied))
+	if r.s.todoWindow.id != 8 || len(second.state.applied) != 1 {
+		assert.Failf(t, "test failure", "after reset: id %d, second placements %d; want 8 and 1", r.s.todoWindow.id, len(second.state.applied))
 	}
 }
 
@@ -315,13 +315,13 @@ func TestTodoReflowForgetsWindowWhenAppHasNone(t *testing.T) {
 		err := r.s.reflowTodo(false)
 		require.Error(t, err, "reflow succeeded with no Todo window")
 	}
-	assert.False(t, r.s.todoWindowKnown, "remembered window kept after the application lost its windows")
+	assert.False(t, r.s.todoWindow.known, "remembered window kept after the application lost its windows")
 }
 
 func TestTodoReflowNativeUnavailableIsError(t *testing.T) {
 	todo := newTodoTestWindow("todo", Rect{0, 0, 100, 100})
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
-	r.s.todoNative = nil
+	r.s.todoWindow.native = nil
 	{
 		err := r.s.reflowTodo(true)
 		require.ErrorIsf(t, err, errTodoUnavailable, "error = %v; want errTodoUnavailable", err)
@@ -479,13 +479,13 @@ func TestTodoReflowRemembersIDAcrossSettingsReload(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	noErr(t, r.s.reflowTodo(false))
 	r.s.UpdateSettings(todoTestSettings())
-	if !r.s.todoWindowKnown || r.s.todoWindowID != 7 || r.s.todoNative == nil {
-		assert.Failf(t, "test failure", "reload lost the Todo window: known %v id %d native %v", r.s.todoWindowKnown, r.s.todoWindowID, r.s.todoNative != nil)
+	if !r.s.todoWindow.known || r.s.todoWindow.id != 7 || r.s.todoWindow.native == nil {
+		assert.Failf(t, "test failure", "reload lost the Todo window: known %v id %d native %v", r.s.todoWindow.known, r.s.todoWindow.id, r.s.todoWindow.native != nil)
 	}
 	changed := todoTestSettings()
 	changed.TodoApplication = "com.other.todo"
 	r.s.UpdateSettings(changed)
-	assert.False(t, r.s.todoWindowKnown, "remembered window kept after the Todo application changed")
+	assert.False(t, r.s.todoWindow.known, "remembered window kept after the Todo application changed")
 }
 
 // The reservation is computed per action from the Todo window (see

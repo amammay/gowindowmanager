@@ -353,8 +353,8 @@ func (c *menuBarController) Poll() error {
 func (c *menuBarController) state(disabledApps []string, todoEnabled bool) menuBarState {
 	showKeys := c.todo == nil || !c.todo.suspended
 	var todoWindowID stackWindowID
-	if c.session.todoWindowKnown {
-		todoWindowID = c.session.todoWindowID
+	if c.session.todoWindow.known {
+		todoWindowID = c.session.todoWindow.id
 	}
 	return menuBarState{
 		DisabledApps:       slices.Clone(disabledApps),

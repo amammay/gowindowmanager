@@ -31,10 +31,8 @@ type actionSessionDependencies struct {
 	warpCursor           func(x, y float64) bool
 	missionControlActive func() bool
 	logf                 func(format string, args ...any)
-	// Nil window sources disable their respective stack, overlap and Todo features.
-	stackNative   stackCycleNative
+	// A nil window source disables the overlap features.
 	overlapNative overlapWindowNative
-	todoNative    todoNative
 	// sizeWarning is nil for one-shot commands and sessions without a native panel.
 	sizeWarning sizeWarningNative
 	// animationAccessibility reports Reduce Motion, VoiceOver or Switch Control.
@@ -54,12 +52,13 @@ type actionSessionRuntime struct {
 	// cursorIndex is meaningful only while cursorResolved is true.
 	cursorIndex    int
 	cursorResolved bool
-	// A settings reload drops the planned stack walk.
-	stackSession             *stackCycleSession
-	stackSessionSameSizeOnly bool
-	// The cached Todo window is retained only while its application identity holds.
-	todoWindowID    stackWindowID
-	todoWindowKnown bool
+	// stack is the stacked-window cycle: its window source and the walk kept
+	// between presses. A nil source disables the cycle.
+	stack stackCycler
+	// todoWindow is the Todo application's window source and the remembered Todo
+	// window, kept only while the Todo application stays the same. A nil source
+	// disables the Todo features.
+	todoWindow todoWindowTracker
 	// forcedDisplay overrides cursor and window display selection during performSnap.
 	forcedDisplay    int
 	forcedDisplaySet bool
@@ -93,7 +92,7 @@ func (s *actionSession) arrangeMultiWindow(action string, disabledApps []string,
 		if err == nil {
 			if info, ok := s.todoWindowInfoFor(); ok {
 				gaps.Todo = s.todoReservationOn(info, ds, primary, false)
-				exclude = excludeTodoWindow(s.todoNative, info.id)
+				exclude = excludeTodoWindow(s.todoWindow.native, info.id)
 			}
 		}
 	}

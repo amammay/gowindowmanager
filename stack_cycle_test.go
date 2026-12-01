@@ -84,7 +84,7 @@ func stackTestThree() []stackCycleWindow {
 func newStackTestSession(native stackCycleNative, state *fakeWindowState) *actionSession {
 	s := newActionSession(DefaultSettings())
 	s.open = func() (historyWindow, error) { return &fakeWindow{state: state, snapshot: state.frame}, nil }
-	s.stackNative = native
+	s.stack.native = native
 	return s
 }
 
@@ -98,7 +98,7 @@ func TestCycleStackedWindowsForwardWalksRingAcrossPresses(t *testing.T) {
 	for range 4 {
 		noErr(t, s.cycleStackedWindows(true))
 		got = append(got, native.raises[len(native.raises)-1])
-		require.NotNil(t, s.stackSession, "session dropped between presses")
+		require.NotNil(t, s.stack.walk, "session dropped between presses")
 	}
 	{
 		want := []stackWindowID{3, 2, 1, 3}
@@ -155,7 +155,7 @@ func TestCycleStackedWindowsSameSizeChangeRestartsWalk(t *testing.T) {
 	native.order = []stackCycleWindow{stackTestWindow(3, 30, 800, 600), stackTestWindow(2, 20, 800, 600), stackTestWindow(1, 10, 800, 600)}
 	s.stackSameSizeOnly = true
 	noErr(t, s.cycleStackedWindows(false))
-	assert.True(t, s.stackSessionSameSizeOnly, "session not planned with same-size on after the setting changed")
+	assert.True(t, s.stack.walkSameSizeOnly, "session not planned with same-size on after the setting changed")
 	if want := []stackWindowID{2, 2}; !slices.Equal(native.raises, want) {
 		assert.Failf(t, "test failure", "raises = %v, want %v (fresh walk from the focused window)", native.raises, want)
 	}
@@ -173,8 +173,8 @@ func TestCycleStackedWindowsSameSizeLimitsStack(t *testing.T) {
 	if want := []stackWindowID{2}; !slices.Equal(native.raises, want) {
 		assert.Failf(t, "test failure", "same-size raises = %v, want %v", native.raises, want)
 	}
-	if len(s.stackSession.Ring) != 2 {
-		assert.Failf(t, "test failure", "same-size ring = %v, want the two same-size windows", s.stackSession.Ring)
+	if len(s.stack.walk.Ring) != 2 {
+		assert.Failf(t, "test failure", "same-size ring = %v, want the two same-size windows", s.stack.walk.Ring)
 	}
 }
 
@@ -198,11 +198,11 @@ func TestCycleStackedWindowsLoneWindowClearsSession(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree()}
 	s := newStackTestSession(native, stackTestState())
 	noErr(t, s.cycleStackedWindows(true))
-	require.NotNil(t, s.stackSession, "no session after a successful press")
+	require.NotNil(t, s.stack.walk, "no session after a successful press")
 	native.order = native.order[:1]
 	err := s.cycleStackedWindows(true)
 	require.ErrorIsf(t, err, errNoStackedWindows, "error = %v, want errNoStackedWindows", err)
-	assert.Nil(t, s.stackSession, "session kept after a lone window")
+	assert.Nil(t, s.stack.walk, "session kept after a lone window")
 	if native.raiseCalls != 1 {
 		assert.Failf(t, "test failure", "raise calls = %d, want only the first press", native.raiseCalls)
 	}
@@ -213,7 +213,7 @@ func TestCycleStackedWindowsRaiseErrorClearsSession(t *testing.T) {
 	s := newStackTestSession(native, stackTestState())
 	err := s.cycleStackedWindows(true)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "raise refused"), "error = %v, want the raise error", err)
-	assert.Nil(t, s.stackSession, "session kept after a raise error")
+	assert.Nil(t, s.stack.walk, "session kept after a raise error")
 }
 
 func TestCycleStackedWindowsListErrorClearsSession(t *testing.T) {
@@ -225,7 +225,7 @@ func TestCycleStackedWindowsListErrorClearsSession(t *testing.T) {
 		err := s.cycleStackedWindows(true)
 		require.Error(t, err, "list error not reported")
 	}
-	assert.Nil(t, s.stackSession, "session kept after a list error")
+	assert.Nil(t, s.stack.walk, "session kept after a list error")
 }
 
 func TestCycleStackedWindowsWithoutNativeIsUnavailable(t *testing.T) {
@@ -258,8 +258,8 @@ func TestUpdateSettingsKeepsNativeAndResetsWalk(t *testing.T) {
 	next := DefaultSettings()
 	next.StackSameSizeOnly = true
 	s.UpdateSettings(next)
-	assert.Nil(t, s.stackSession, "reload kept the stacked walk")
-	assert.False(t, s.stackNative == nil || !s.stackSameSizeOnly, "reload dropped the stack source or the new setting")
+	assert.Nil(t, s.stack.walk, "reload kept the stacked walk")
+	assert.False(t, s.stack.native == nil || !s.stackSameSizeOnly, "reload dropped the stack source or the new setting")
 }
 
 func TestPlainCycleStackedWindowsOneShotStartsFresh(t *testing.T) {

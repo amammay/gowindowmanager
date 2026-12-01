@@ -44,7 +44,7 @@ func newReservedRig(settings SettingsSnapshot, displays []Display, primary int, 
 	s := newActionSession(settings)
 	s.open = func() (historyWindow, error) { return focus, nil }
 	s.displays = func() ([]Display, int, error) { return displays, primary, nil }
-	s.todoNative = native
+	s.todoWindow.native = native
 	s.activeAppArrangement = s.arrangeMultiWindow
 	return &reservedRig{s: s, native: native, todo: todo, focus: focus}
 }
@@ -211,7 +211,7 @@ func TestTodoReservedAreaStackCycleSkipsTodoWindow(t *testing.T) {
 	run := func(settings SettingsSnapshot) []stackWindowID {
 		r := newReservedRig(settings, todoOneDisplay, 0, Rect{600, 100, 300, 500}, same)
 		native := &fakeStackNative{order: append([]stackCycleWindow(nil), order...)}
-		r.s.stackNative = native
+		r.s.stack.native = native
 		// Backward from the focused window 1 reaches 7 first when it is in the stack.
 		noErr(t, r.s.cycleStackedWindows(false))
 		return native.raises

@@ -11,8 +11,8 @@ func TestUpdateSettingsPreservesWarningAndResetsPlacementState(t *testing.T) {
 	warning := &sizeWarningFake{}
 	s.sizeWarning = warning
 	s.sizeWarningGeneration = 42
-	s.stackSession = &stackCycleSession{}
-	s.stackSessionSameSizeOnly = true
+	s.stack.walk = &stackCycleSession{}
+	s.stack.walkSameSizeOnly = true
 	s.cursorIndex, s.cursorResolved = 2, true
 	s.forcedDisplay, s.forcedDisplaySet = 3, true
 
@@ -20,8 +20,8 @@ func TestUpdateSettingsPreservesWarningAndResetsPlacementState(t *testing.T) {
 
 	assert.Same(t, warning, s.sizeWarning)
 	assert.Equal(t, uint64(42), s.sizeWarningGeneration)
-	assert.Nil(t, s.stackSession)
-	assert.False(t, s.stackSessionSameSizeOnly)
+	assert.Nil(t, s.stack.walk)
+	assert.False(t, s.stack.walkSameSizeOnly)
 	assert.Zero(t, s.cursorIndex)
 	assert.False(t, s.cursorResolved)
 	assert.Zero(t, s.forcedDisplay)
