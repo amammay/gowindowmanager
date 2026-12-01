@@ -331,6 +331,5 @@ func (s *actionSession) UpdateSettings(settings SettingsSnapshot) {
 	s.todoWindow.known = s.todoWindow.known && previousTodoApplication == s.todoApplication
 	// These in-flight operations were planned against the prior configuration.
 	s.stack.reset()
-	s.cursorIndex, s.cursorResolved = 0, false
-	s.forcedDisplay, s.forcedDisplaySet = 0, false
+	s.display = placementDisplay{}
 }

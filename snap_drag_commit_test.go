@@ -27,7 +27,7 @@ func TestSnapPerformSnapUsesAreaScreen(t *testing.T) {
 		got := st.applied[len(st.applied)-1]
 		require.Equalf(t, Rect{0, 0, 500, 800}, got, "placed at %+v, want the left half of display 0", got)
 	}
-	require.False(t, s.forcedDisplaySet, "the display override must end with the placement")
+	require.False(t, s.display.forced.ok, "the display override must end with the placement")
 }
 
 func TestSnapPerformSnapKeepsTrackedRestoreFrame(t *testing.T) {

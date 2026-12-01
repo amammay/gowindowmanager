@@ -13,8 +13,7 @@ func TestUpdateSettingsPreservesWarningAndResetsPlacementState(t *testing.T) {
 	s.sizeWarningGeneration = 42
 	s.stack.walk = &stackCycleSession{}
 	s.stack.walkSameSizeOnly = true
-	s.cursorIndex, s.cursorResolved = 2, true
-	s.forcedDisplay, s.forcedDisplaySet = 3, true
+	s.display = placementDisplay{cursor: displayIndexOf(2), forced: displayIndexOf(3)}
 
 	s.UpdateSettings(DefaultSettings())
 
@@ -22,10 +21,7 @@ func TestUpdateSettingsPreservesWarningAndResetsPlacementState(t *testing.T) {
 	assert.Equal(t, uint64(42), s.sizeWarningGeneration)
 	assert.Nil(t, s.stack.walk)
 	assert.False(t, s.stack.walkSameSizeOnly)
-	assert.Zero(t, s.cursorIndex)
-	assert.False(t, s.cursorResolved)
-	assert.Zero(t, s.forcedDisplay)
-	assert.False(t, s.forcedDisplaySet)
+	assert.Zero(t, s.display)
 }
 
 func TestUpdateSettingsPublishesEnhancedUIMode(t *testing.T) {

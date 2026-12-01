@@ -154,7 +154,7 @@ func (s *actionSession) oneShotDisplays(settings SettingsSnapshot, action string
 	ds = applyScreenEdgeGaps(ds, primary, gaps)
 	s.resolveCursorDisplay(ds)
 	if d, ok := LookupAction(action); ok && displayActionKind(d.kind) {
-		s.cursorResolved = false
+		s.display.cursor = displayIndex{}
 	}
 	return ds
 }
