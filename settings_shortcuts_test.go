@@ -25,6 +25,19 @@ const (
 	testKeyF20      = 0x5A
 )
 
+// threeShortcutSettings returns the defaults with only the left-half,
+// right-half and maximize shortcuts, so the recorder tests can name an unbound
+// action and fixed list positions.
+func threeShortcutSettings() SettingsSnapshot {
+	s := DefaultSettings()
+	s.Shortcuts = []Shortcut{
+		{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
+		{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"},
+		{Key: "Return", Modifiers: []string{"Control", "Option"}, Action: "maximize"},
+	}
+	return s
+}
+
 func recorded(code, flags int) string { return fmt.Sprintf("%d %d", code, flags) }
 
 func TestShortcutDisplay(t *testing.T) {
@@ -98,8 +111,8 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 		assert.Equalf(t, string("display-one"), got, "display-one title = %q", got)
 	}
 	{
-		got := settingsControlByID(t, model, "shortcut:first-third").Text
-		assert.Equalf(t, string(""), got, "unbound first-third shows %q", got)
+		got := settingsControlByID(t, model, "shortcut:first-fourth").Text
+		assert.Equalf(t, string(""), got, "unbound first-fourth shows %q", got)
 	}
 	// The gear popover settings follow their rows.
 	ids := make([]string, len(tab.Controls))
@@ -141,7 +154,7 @@ func TestApplySettingsShortcutChangeRecords(t *testing.T) {
 	}
 
 	// A new chord replaces the action's entry in place.
-	s, changed, err := apply(DefaultSettings(), "shortcut:left-half", recorded(testKeyF, testCtrlOpt|testFlagCommand))
+	s, changed, err := apply(threeShortcutSettings(), "shortcut:left-half", recorded(testKeyF, testCtrlOpt|testFlagCommand))
 	require.Falsef(t, err != nil || !changed, "record: changed=%v err=%v", changed, err)
 	{
 		got := s.Shortcuts[0]
@@ -149,23 +162,23 @@ func TestApplySettingsShortcutChangeRecords(t *testing.T) {
 	}
 
 	// An unbound action gets a new entry.
-	s, changed, err = apply(DefaultSettings(), "shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand))
+	s, changed, err = apply(threeShortcutSettings(), "shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand))
 	require.Falsef(t, err != nil || !changed || len(s.Shortcuts) != 4 || s.Shortcuts[3].Action != "first-third" || s.Shortcuts[3].Key != "F20", "append: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
 
 	// The same chord again changes nothing.
 	{
-		_, changed, err := apply(DefaultSettings(), "shortcut:left-half", recorded(testKeyLeft, testCtrlOpt))
+		_, changed, err := apply(threeShortcutSettings(), "shortcut:left-half", recorded(testKeyLeft, testCtrlOpt))
 		require.Falsef(t, changed || err != nil, "same chord: changed=%v err=%v", changed, err)
 	}
 
 	// Caps lock, fn and the numeric pad bit are not modifiers.
 	{
-		s, _, err := apply(DefaultSettings(), "shortcut:first-third", recorded(testKeyLeft, testFlagControl|1<<16|1<<21|1<<23))
+		s, _, err := apply(threeShortcutSettings(), "shortcut:first-third", recorded(testKeyLeft, testFlagControl|1<<16|1<<21|1<<23))
 		require.Falsef(t, err != nil || !slices.Equal(s.Shortcuts[3].Modifiers, []string{"Control"}), "extra flag bits: err=%v shortcuts=%+v", err, s.Shortcuts)
 	}
 
 	// Clearing removes every single-action entry, and keeps cycles.
-	withCycle := DefaultSettings()
+	withCycle := threeShortcutSettings()
 	withCycle.Shortcuts = append(withCycle.Shortcuts,
 		Shortcut{Key: "F", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
 		Shortcut{Key: "G", Modifiers: []string{"Control", "Option"}, Actions: []string{"left-half", "right-half"}},
@@ -173,14 +186,14 @@ func TestApplySettingsShortcutChangeRecords(t *testing.T) {
 	s, changed, err = apply(withCycle, "shortcut:left-half", "")
 	require.Falsef(t, err != nil || !changed || len(s.Shortcuts) != 3 || s.Shortcuts[0].Action != "right-half" || len(s.Shortcuts[2].Actions) != 2, "clear: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
 	{
-		_, changed, err := apply(DefaultSettings(), "shortcut:first-third", "")
+		_, changed, err := apply(threeShortcutSettings(), "shortcut:first-third", "")
 		require.Falsef(t, changed || err != nil, "clearing an unbound action: changed=%v err=%v", changed, err)
 	}
 }
 
 func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 	withDisplayLanguage(t, "")
-	full := DefaultSettings()
+	full := threeShortcutSettings()
 	full.Shortcuts = nil
 	for i, def := range ActionList()[:32] {
 		full.Shortcuts = append(full.Shortcuts, Shortcut{Key: fmt.Sprintf("F%d", i%20+1), Modifiers: [][]string{{"Control"}, {"Option"}}[i/20], Action: def.Name})
@@ -189,9 +202,9 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		_, err := validateSettings(full)
 		require.NoError(t, err)
 	}
-	only := DefaultSettings()
+	only := threeShortcutSettings()
 	only.Shortcuts = only.Shortcuts[:1]
-	bare := DefaultSettings()
+	bare := threeShortcutSettings()
 	bare.AllowAnyShortcut = true
 
 	for _, tc := range []struct {
@@ -201,14 +214,14 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		value    string
 		want     string
 	}{
-		{"used by another action", DefaultSettings(), "shortcut:first-third", recorded(testKeyLeft, testCtrlOpt), "This shortcut is already used by Left."},
-		{"used by Toggle Todo", DefaultSettings(), "shortcut:first-third", recorded(testKeyB, testCtrlOpt), "This shortcut is already used by Toggle Todo."},
-		{"no modifier", DefaultSettings(), "shortcut:first-third", recorded(testKeyF, 0), "A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on."},
+		{"used by another action", threeShortcutSettings(), "shortcut:first-third", recorded(testKeyLeft, testCtrlOpt), "This shortcut is already used by Left."},
+		{"used by Toggle Todo", threeShortcutSettings(), "shortcut:first-third", recorded(testKeyB, testCtrlOpt), "This shortcut is already used by Toggle Todo."},
+		{"no modifier", threeShortcutSettings(), "shortcut:first-third", recorded(testKeyF, 0), "A shortcut needs a modifier key unless Remove keyboard shortcut restrictions is on."},
 		{"33rd shortcut", full, "shortcut:" + ActionList()[40].Name, recorded(testKeyF, testCtrlOpt|testFlagCommand), "At most 32 shortcuts can be bound."},
 		{"last shortcut", only, "shortcut:left-half", "", "At least one shortcut must stay bound."},
-		{"unknown key", DefaultSettings(), "shortcut:first-third", recorded(0x3F, testCtrlOpt), "This key can't be used in a shortcut."},
-		{"app shortcut used by an action", DefaultSettings(), "appShortcut:toggleTodo", recorded(testKeyLeft, testCtrlOpt), "This shortcut is already used by Left."},
-		{"app shortcut used by another", DefaultSettings(), "appShortcut:toggleTodo", recorded(0x2D, testCtrlOpt), "This shortcut is already used by Reflow Todo."},
+		{"unknown key", threeShortcutSettings(), "shortcut:first-third", recorded(0x3F, testCtrlOpt), "This key can't be used in a shortcut."},
+		{"app shortcut used by an action", threeShortcutSettings(), "appShortcut:toggleTodo", recorded(testKeyLeft, testCtrlOpt), "This shortcut is already used by Left."},
+		{"app shortcut used by another", threeShortcutSettings(), "appShortcut:toggleTodo", recorded(0x2D, testCtrlOpt), "This shortcut is already used by Reflow Todo."},
 	} {
 		s := tc.settings
 		before := fmt.Sprintf("%+v", s)
@@ -229,7 +242,7 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		{"shortcut:max", recorded(testKeyF, testCtrlOpt)},
 		{"appShortcut:nothing", ""},
 	} {
-		s := DefaultSettings()
+		s := threeShortcutSettings()
 		{
 			changed, err := applySettingsWindowChange(&s, change)
 			assert.Falsef(t, changed || err == nil || settingsRowError(err) != "", "%+v: changed=%v err=%v", change, changed, err)

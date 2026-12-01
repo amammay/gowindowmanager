@@ -33,6 +33,7 @@
         "kind": "shortcut",
         "title": "Top",
         "enabled": true,
+        "text": "⌃⌥↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -41,6 +42,7 @@
         "kind": "shortcut",
         "title": "Bottom",
         "enabled": true,
+        "text": "⌃⌥↓",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -55,6 +57,7 @@
         "kind": "shortcut",
         "title": "Top Left",
         "enabled": true,
+        "text": "⌃⌥U",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -63,6 +66,7 @@
         "kind": "shortcut",
         "title": "Top Right",
         "enabled": true,
+        "text": "⌃⌥I",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -71,6 +75,7 @@
         "kind": "shortcut",
         "title": "Bottom Left",
         "enabled": true,
+        "text": "⌃⌥J",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -79,6 +84,7 @@
         "kind": "shortcut",
         "title": "Bottom Right",
         "enabled": true,
+        "text": "⌃⌥K",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -110,6 +116,7 @@
         "kind": "shortcut",
         "title": "Maximize Height",
         "enabled": true,
+        "text": "⌃⌥⇧↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -118,6 +125,7 @@
         "kind": "shortcut",
         "title": "Make Larger",
         "enabled": true,
+        "text": "⌃⌥=",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -126,6 +134,7 @@
         "kind": "shortcut",
         "title": "Make Smaller",
         "enabled": true,
+        "text": "⌃⌥-",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -134,6 +143,7 @@
         "kind": "shortcut",
         "title": "Move to Center",
         "enabled": true,
+        "text": "⌃⌥C",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -142,6 +152,7 @@
         "kind": "shortcut",
         "title": "Restore",
         "enabled": true,
+        "text": "⌃⌥⌫",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -156,6 +167,7 @@
         "kind": "shortcut",
         "title": "Next Display",
         "enabled": true,
+        "text": "⌃⌥⌘→",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -164,6 +176,7 @@
         "kind": "shortcut",
         "title": "Previous Display",
         "enabled": true,
+        "text": "⌃⌥⌘←",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -178,6 +191,7 @@
         "kind": "shortcut",
         "title": "First Third",
         "enabled": true,
+        "text": "⌃⌥D",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -186,6 +200,7 @@
         "kind": "shortcut",
         "title": "Center Third",
         "enabled": true,
+        "text": "⌃⌥F",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -194,6 +209,7 @@
         "kind": "shortcut",
         "title": "Last Third",
         "enabled": true,
+        "text": "⌃⌥G",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -202,6 +218,7 @@
         "kind": "shortcut",
         "title": "First Two Thirds",
         "enabled": true,
+        "text": "⌃⌥E",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -210,6 +227,7 @@
         "kind": "shortcut",
         "title": "Center Two Thirds",
         "enabled": true,
+        "text": "⌃⌥R",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -218,6 +236,7 @@
         "kind": "shortcut",
         "title": "Last Two Thirds",
         "enabled": true,
+        "text": "⌃⌥T",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1696,6 +1715,7 @@
         "kind": "shortcut",
         "title": "Top",
         "enabled": false,
+        "text": "⌃⌥↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1704,6 +1724,7 @@
         "kind": "shortcut",
         "title": "Bottom",
         "enabled": false,
+        "text": "⌃⌥↓",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1718,6 +1739,7 @@
         "kind": "shortcut",
         "title": "Top Left",
         "enabled": false,
+        "text": "⌃⌥U",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1726,6 +1748,7 @@
         "kind": "shortcut",
         "title": "Top Right",
         "enabled": false,
+        "text": "⌃⌥I",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1734,6 +1757,7 @@
         "kind": "shortcut",
         "title": "Bottom Left",
         "enabled": false,
+        "text": "⌃⌥J",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1742,6 +1766,7 @@
         "kind": "shortcut",
         "title": "Bottom Right",
         "enabled": false,
+        "text": "⌃⌥K",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1773,6 +1798,7 @@
         "kind": "shortcut",
         "title": "Maximize Height",
         "enabled": false,
+        "text": "⌃⌥⇧↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1781,6 +1807,7 @@
         "kind": "shortcut",
         "title": "Make Larger",
         "enabled": false,
+        "text": "⌃⌥=",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1789,6 +1816,7 @@
         "kind": "shortcut",
         "title": "Make Smaller",
         "enabled": false,
+        "text": "⌃⌥-",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1797,6 +1825,7 @@
         "kind": "shortcut",
         "title": "Move to Center",
         "enabled": false,
+        "text": "⌃⌥C",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1805,6 +1834,7 @@
         "kind": "shortcut",
         "title": "Restore",
         "enabled": false,
+        "text": "⌃⌥⌫",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1819,6 +1849,7 @@
         "kind": "shortcut",
         "title": "Next Display",
         "enabled": false,
+        "text": "⌃⌥⌘→",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1827,6 +1858,7 @@
         "kind": "shortcut",
         "title": "Previous Display",
         "enabled": false,
+        "text": "⌃⌥⌘←",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1841,6 +1873,7 @@
         "kind": "shortcut",
         "title": "First Third",
         "enabled": false,
+        "text": "⌃⌥D",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1849,6 +1882,7 @@
         "kind": "shortcut",
         "title": "Center Third",
         "enabled": false,
+        "text": "⌃⌥F",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1857,6 +1891,7 @@
         "kind": "shortcut",
         "title": "Last Third",
         "enabled": false,
+        "text": "⌃⌥G",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1865,6 +1900,7 @@
         "kind": "shortcut",
         "title": "First Two Thirds",
         "enabled": false,
+        "text": "⌃⌥E",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1873,6 +1909,7 @@
         "kind": "shortcut",
         "title": "Center Two Thirds",
         "enabled": false,
+        "text": "⌃⌥R",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -1881,6 +1918,7 @@
         "kind": "shortcut",
         "title": "Last Two Thirds",
         "enabled": false,
+        "text": "⌃⌥T",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3358,6 +3396,7 @@
         "kind": "shortcut",
         "title": "Top",
         "enabled": true,
+        "text": "⌃⌥↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3366,6 +3405,7 @@
         "kind": "shortcut",
         "title": "Bottom",
         "enabled": true,
+        "text": "⌃⌥↓",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3380,6 +3420,7 @@
         "kind": "shortcut",
         "title": "Top Left",
         "enabled": true,
+        "text": "⌃⌥U",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3388,6 +3429,7 @@
         "kind": "shortcut",
         "title": "Top Right",
         "enabled": true,
+        "text": "⌃⌥I",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3396,6 +3438,7 @@
         "kind": "shortcut",
         "title": "Bottom Left",
         "enabled": true,
+        "text": "⌃⌥J",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3404,6 +3447,7 @@
         "kind": "shortcut",
         "title": "Bottom Right",
         "enabled": true,
+        "text": "⌃⌥K",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3435,6 +3479,7 @@
         "kind": "shortcut",
         "title": "Maximize Height",
         "enabled": true,
+        "text": "⌃⌥⇧↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3443,6 +3488,7 @@
         "kind": "shortcut",
         "title": "Make Larger",
         "enabled": true,
+        "text": "⌃⌥=",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3451,6 +3497,7 @@
         "kind": "shortcut",
         "title": "Make Smaller",
         "enabled": true,
+        "text": "⌃⌥-",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3459,6 +3506,7 @@
         "kind": "shortcut",
         "title": "Move to Center",
         "enabled": true,
+        "text": "⌃⌥C",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3467,6 +3515,7 @@
         "kind": "shortcut",
         "title": "Restore",
         "enabled": true,
+        "text": "⌃⌥⌫",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3481,6 +3530,7 @@
         "kind": "shortcut",
         "title": "Next Display",
         "enabled": true,
+        "text": "⌃⌥⌘→",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3489,6 +3539,7 @@
         "kind": "shortcut",
         "title": "Previous Display",
         "enabled": true,
+        "text": "⌃⌥⌘←",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3503,6 +3554,7 @@
         "kind": "shortcut",
         "title": "First Third",
         "enabled": true,
+        "text": "⌃⌥D",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3511,6 +3563,7 @@
         "kind": "shortcut",
         "title": "Center Third",
         "enabled": true,
+        "text": "⌃⌥F",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3519,6 +3572,7 @@
         "kind": "shortcut",
         "title": "Last Third",
         "enabled": true,
+        "text": "⌃⌥G",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3527,6 +3581,7 @@
         "kind": "shortcut",
         "title": "First Two Thirds",
         "enabled": true,
+        "text": "⌃⌥E",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3535,6 +3590,7 @@
         "kind": "shortcut",
         "title": "Center Two Thirds",
         "enabled": true,
+        "text": "⌃⌥R",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -3543,6 +3599,7 @@
         "kind": "shortcut",
         "title": "Last Two Thirds",
         "enabled": true,
+        "text": "⌃⌥T",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5024,6 +5081,7 @@
         "kind": "shortcut",
         "title": "Top",
         "enabled": true,
+        "text": "⌃⌥↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5032,6 +5090,7 @@
         "kind": "shortcut",
         "title": "Bottom",
         "enabled": true,
+        "text": "⌃⌥↓",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5046,6 +5105,7 @@
         "kind": "shortcut",
         "title": "Top Left",
         "enabled": true,
+        "text": "⌃⌥U",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5054,6 +5114,7 @@
         "kind": "shortcut",
         "title": "Top Right",
         "enabled": true,
+        "text": "⌃⌥I",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5062,6 +5123,7 @@
         "kind": "shortcut",
         "title": "Bottom Left",
         "enabled": true,
+        "text": "⌃⌥J",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5070,6 +5132,7 @@
         "kind": "shortcut",
         "title": "Bottom Right",
         "enabled": true,
+        "text": "⌃⌥K",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5101,6 +5164,7 @@
         "kind": "shortcut",
         "title": "Maximize Height",
         "enabled": true,
+        "text": "⌃⌥⇧↑",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5109,6 +5173,7 @@
         "kind": "shortcut",
         "title": "Make Larger",
         "enabled": true,
+        "text": "⌃⌥=",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5117,6 +5182,7 @@
         "kind": "shortcut",
         "title": "Make Smaller",
         "enabled": true,
+        "text": "⌃⌥-",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5125,6 +5191,7 @@
         "kind": "shortcut",
         "title": "Move to Center",
         "enabled": true,
+        "text": "⌃⌥C",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5133,6 +5200,7 @@
         "kind": "shortcut",
         "title": "Restore",
         "enabled": true,
+        "text": "⌃⌥⌫",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5147,6 +5215,7 @@
         "kind": "shortcut",
         "title": "Next Display",
         "enabled": true,
+        "text": "⌃⌥⌘→",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5155,6 +5224,7 @@
         "kind": "shortcut",
         "title": "Previous Display",
         "enabled": true,
+        "text": "⌃⌥⌘←",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5169,6 +5239,7 @@
         "kind": "shortcut",
         "title": "First Third",
         "enabled": true,
+        "text": "⌃⌥D",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5177,6 +5248,7 @@
         "kind": "shortcut",
         "title": "Center Third",
         "enabled": true,
+        "text": "⌃⌥F",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5185,6 +5257,7 @@
         "kind": "shortcut",
         "title": "Last Third",
         "enabled": true,
+        "text": "⌃⌥G",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5193,6 +5266,7 @@
         "kind": "shortcut",
         "title": "First Two Thirds",
         "enabled": true,
+        "text": "⌃⌥E",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5201,6 +5275,7 @@
         "kind": "shortcut",
         "title": "Center Two Thirds",
         "enabled": true,
+        "text": "⌃⌥R",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },
@@ -5209,6 +5284,7 @@
         "kind": "shortcut",
         "title": "Last Two Thirds",
         "enabled": true,
+        "text": "⌃⌥T",
         "placeholder": "Record Shortcut",
         "prompt": "Type Shortcut"
       },

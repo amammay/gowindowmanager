@@ -15,7 +15,7 @@ func TestRepeatedMaximizeSettingDecodes(t *testing.T) {
 
 func TestConfigCanOmitShortcutsButRejectNull(t *testing.T) {
 	c, err := decodeListenerConfig(strings.NewReader(`{"repeatedMaximizeRestoresPrevious":true}`))
-	require.Falsef(t, err != nil || !c.RepeatedMaximizeRestoresPrevious || len(c.Shortcuts) != 3 || c.SubsequentExecutionMode != SubsequentNone, "config=%+v err=%v", c, err)
+	require.Falsef(t, err != nil || !c.RepeatedMaximizeRestoresPrevious || len(c.Shortcuts) != len(DefaultSettings().Shortcuts) || c.SubsequentExecutionMode != SubsequentNone, "config=%+v err=%v", c, err)
 	{
 		_, err := decodeListenerConfig(strings.NewReader(`{"shortcuts":null}`))
 		require.Error(t, err, "expected null shortcuts to be rejected")

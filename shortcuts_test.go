@@ -12,12 +12,9 @@ import (
 func TestDefaultShortcutsMatchExistingBindings(t *testing.T) {
 	s, err := validateShortcuts(defaultShortcuts())
 	require.NoError(t, err)
-	want := []string{"left-half", "right-half", "maximize"}
-	for i := range want {
-		if s[i].Action != want[i] || strings.Join(s[i].Modifiers, "+") != "Control+Option" {
-			require.FailNowf(t, "test failure", "shortcut %d = %#v", i, s[i])
-		}
-	}
+	want, err := shortcutPresetShortcuts(shortcutPresetRectangleRecommended)
+	require.NoError(t, err)
+	require.Equal(t, want, s, "the built-in shortcuts are Rectangle's recommended defaults")
 }
 
 func TestDecodeAndNormalizeShortcutConfig(t *testing.T) {
