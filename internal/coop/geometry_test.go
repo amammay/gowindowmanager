@@ -313,6 +313,10 @@ func TestCoopObservedCooperativeSourceFrame(t *testing.T) {
 	cfg := geomCfg(GeomEven, 0)
 	const tol = 8.0
 
+	corner := CleanupGeometry{Config: cfg, Action: "top-left", Screen: geomScreen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: tol}
+	half := corner
+	half.Action = "left-half"
+
 	// A corner needs no perpendicular match. Candidates 3 and 2 both occupy the
 	// top-left corner and both are 400 wide. The tie goes to the lower id, so 2 wins
 	// whatever the candidate order. Candidate 5 is 20 narrower than the old frame,
@@ -324,7 +328,7 @@ func TestCoopObservedCooperativeSourceFrame(t *testing.T) {
 		candidateOf(5, Rect{X: 0, Y: 600, Width: 380, Height: 200}),
 		candidateOf(6, Rect{X: 400, Y: 600, Width: 400, Height: 200}),
 	}
-	got, ok := observedCooperativeSourceFrame(cfg, "top-left", oldTopLeft, corners, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+	got, ok := observedCooperativeSourceFrame(corner, oldTopLeft, corners, tol)
 	geomCorner(t, "corner source", got, ok, Rect{X: 0, Y: 600, Width: 400, Height: 200})
 
 	// A half also needs its perpendicular span to match. This candidate is the
@@ -332,34 +336,37 @@ func TestCoopObservedCooperativeSourceFrame(t *testing.T) {
 	oldLeft := Rect{X: 0, Y: 0, Width: 500, Height: 800}
 	halfMismatch := []Candidate{candidateOf(4, Rect{X: 0, Y: 0, Width: 500, Height: 400})}
 	{
-		_, ok := observedCooperativeSourceFrame(cfg, "left-half", oldLeft, halfMismatch, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+		_, ok := observedCooperativeSourceFrame(half, oldLeft, halfMismatch, tol)
 		assert.Falsef(t, ok, "half with a mismatched span was taken as the source")
 	}
 	halfMatch := []Candidate{candidateOf(9, Rect{X: 0, Y: 0, Width: 500, Height: 800})}
-	got, ok = observedCooperativeSourceFrame(cfg, "left-half", oldLeft, halfMatch, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+	got, ok = observedCooperativeSourceFrame(half, oldLeft, halfMatch, tol)
 	geomCorner(t, "half source", got, ok, Rect{X: 0, Y: 0, Width: 500, Height: 800})
 }
 
 func TestCoopCleanupSourceFrameFallsBackToDepartedCorner(t *testing.T) {
 	cfg := geomCfg(GeomEven, 0)
 	const tol = 8.0
+	corner := CleanupGeometry{Config: cfg, Action: "top-left", Screen: geomScreen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: tol}
+	half := corner
+	half.Action = "left-half"
 
 	// The cycle sizes of a horizontal corner are 333, 500 and 666 wide. A width of
 	// 400 lies between 333 and 500 (each shifted by 4), so the corner is pinned at
 	// its minimum and departs as its old frame.
 	oldPinned := Rect{X: 0, Y: 600, Width: 400, Height: 200}
-	got, ok := CleanupSourceFrame(cfg, "top-left", oldPinned, nil, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+	got, ok := CleanupSourceFrame(corner, oldPinned, nil, tol)
 	geomCorner(t, "departed corner", got, ok, oldPinned)
 
 	// A width of 333 is on a cycle size, not between them, so nothing is pinned.
 	{
-		_, ok := CleanupSourceFrame(cfg, "top-left", Rect{X: 0, Y: 600, Width: 333, Height: 200}, nil, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+		_, ok := CleanupSourceFrame(corner, Rect{X: 0, Y: 600, Width: 333, Height: 200}, nil, tol)
 		assert.Falsef(t, ok, "unpinned corner departed as a minimum-restricted source")
 	}
 
 	// A half is never a departed source, even when its width would be pinned.
 	{
-		_, ok := CleanupSourceFrame(cfg, "left-half", Rect{X: 0, Y: 0, Width: 400, Height: 800}, nil, geomScreen, ExpansionHorizontal, edgeRight, tol, tol)
+		_, ok := CleanupSourceFrame(half, Rect{X: 0, Y: 0, Width: 400, Height: 800}, nil, tol)
 		assert.Falsef(t, ok, "half departed as a minimum-restricted source")
 	}
 }
@@ -384,7 +391,7 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 		{"above the second size", Rect{X: 0, Y: 0, Width: 600, Height: 800}, Rect{}, false},
 	}
 	for _, tc := range cases {
-		got, ok := minimumRestrictedCleanupTargetFrame(cfg, "left-half", tc.observed, screen, ExpansionHorizontal, edgeRight)
+		got, ok := minimumRestrictedCleanupTargetFrame(CleanupGeometry{Config: cfg, Action: "left-half", Screen: screen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: 0}, tc.observed)
 		if ok != tc.ok {
 			assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
 			continue
@@ -445,7 +452,7 @@ func TestCoopCleanupTargetFrame(t *testing.T) {
 		if tc.cfgChange != nil {
 			tc.cfgChange(&c)
 		}
-		got, ok := CleanupTargetFrame(c, "left-half", tc.observed, screen, axis, edge, tol, tc.includeCycle, tc.candidates)
+		got, ok := CleanupTargetFrame(CleanupGeometry{Config: c, Action: "left-half", Screen: screen, Axis: axis, MovedEdge: edge, Tolerance: tol}, tc.observed, tc.includeCycle, tc.candidates)
 		if ok != tc.wantOK {
 			assert.Failf(t, "test failure", "%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
 			continue
@@ -459,24 +466,22 @@ func TestCoopCleanupTargetFrame(t *testing.T) {
 func TestCoopCleanupDestinationAllowsSourceResize(t *testing.T) {
 	cfg := geomCfg(GeomEven, 0)
 	const tol = 8.0
-	screen := geomScreen
-	axis := ExpansionHorizontal
-	edge := edgeRight
+	g := CleanupGeometry{Config: cfg, Action: "left-half", Screen: geomScreen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: tol}
 	source := Rect{X: 0, Y: 0, Width: 400, Height: 800} // pinned at 400, between cycle sizes 333 and 500
 
 	// A destination that abuts the source's right edge always allows the resize.
 	adjacent := Rect{X: 400, Y: 0, Width: 600, Height: 800}
-	assert.Truef(t, CleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{X: 0, Y: 0, Width: 500, Height: 800}, adjacent, screen, axis, edge, tol), "adjacent destination did not allow the resize")
+	assert.Truef(t, CleanupDestinationAllowsSourceResize(g, source, Rect{X: 0, Y: 0, Width: 500, Height: 800}, adjacent), "adjacent destination did not allow the resize")
 
 	// A destination that does not abut the source must match the minimum-restricted
 	// target, 333 wide, to allow it.
 	apart := Rect{X: 500, Y: 0, Width: 500, Height: 800}
-	assert.Truef(t, CleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{X: 0, Y: 0, Width: 333, Height: 800}, apart, screen, axis, edge, tol), "destination matching the minimum target did not allow the resize")
-	assert.Falsef(t, CleanupDestinationAllowsSourceResize(cfg, "left-half", source, Rect{X: 0, Y: 0, Width: 500, Height: 800}, apart, screen, axis, edge, tol), "destination not matching the minimum target allowed the resize")
+	assert.Truef(t, CleanupDestinationAllowsSourceResize(g, source, Rect{X: 0, Y: 0, Width: 333, Height: 800}, apart), "destination matching the minimum target did not allow the resize")
+	assert.Falsef(t, CleanupDestinationAllowsSourceResize(g, source, Rect{X: 0, Y: 0, Width: 500, Height: 800}, apart), "destination not matching the minimum target allowed the resize")
 
 	// A source that is not pinned and whose destination is not adjacent cannot resize.
 	wide := Rect{X: 0, Y: 0, Width: 600, Height: 800}
-	assert.Falsef(t, CleanupDestinationAllowsSourceResize(cfg, "left-half", wide, Rect{X: 0, Y: 0, Width: 333, Height: 800}, Rect{X: 700, Y: 0, Width: 300, Height: 800}, screen, axis, edge, tol), "unpinned source with a distant destination allowed the resize")
+	assert.Falsef(t, CleanupDestinationAllowsSourceResize(g, wide, Rect{X: 0, Y: 0, Width: 333, Height: 800}, Rect{X: 700, Y: 0, Width: 300, Height: 800}), "unpinned source with a distant destination allowed the resize")
 }
 
 func TestCoopCycleLookAheadTarget(t *testing.T) {

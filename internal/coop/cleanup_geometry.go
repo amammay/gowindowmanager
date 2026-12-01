@@ -143,27 +143,39 @@ func nearestTargetSize(observedSize float64, frames []Rect, axis int, tolerance 
 	return target, true
 }
 
+// CleanupGeometry is what the cleanup after one cooperative move works in: the
+// action the focused window left, the screen, the axis and edge that moved, and
+// the detection tolerance.
+type CleanupGeometry struct {
+	Config    GeometryConfig
+	Action    string
+	Screen    Rect
+	Axis      int
+	MovedEdge MovedEdge
+	Tolerance float64
+}
+
 // minimumRestrictedCleanupTargetFrame ports the private function of the same
 // name. An observed size strictly between the smallest and second-smallest cycle
 // sizes (each shifted cycleBoundaryTolerance inward) is taken to be pinned at the smallest one.
 // The frame returned is resized to that smallest size on the moved edge.
-func minimumRestrictedCleanupTargetFrame(cfg GeometryConfig, action string, observed, screen Rect, axis int, movedEdge MovedEdge) (Rect, bool) {
-	minimumCycleSize, secondMinimumCycleSize, ok := smallestCycleSizes(cfg, action, screen, axis)
-	if !ok || !betweenSmallestSizes(frameAxisSize(observed, axis), minimumCycleSize, secondMinimumCycleSize) {
+func minimumRestrictedCleanupTargetFrame(g CleanupGeometry, observed Rect) (Rect, bool) {
+	minimumCycleSize, secondMinimumCycleSize, ok := smallestCycleSizes(g.Config, g.Action, g.Screen, g.Axis)
+	if !ok || !betweenSmallestSizes(frameAxisSize(observed, g.Axis), minimumCycleSize, secondMinimumCycleSize) {
 		return Rect{}, false
 	}
-	return frameResizedToSize(observed, axis, movedEdge, minimumCycleSize, screen), true
+	return frameResizedToSize(observed, g.Axis, g.MovedEdge, minimumCycleSize, g.Screen), true
 }
 
 // CleanupSourceFrame ports cleanupSourceFrame. It returns the source frame a
 // departing cooperative window leaves behind: the observed source window if one
 // is found, otherwise the old focused frame when the action is a corner pinned at
 // its minimum.
-func CleanupSourceFrame(cfg GeometryConfig, action string, oldFocused Rect, candidates []Candidate, screen Rect, axis int, movedEdge MovedEdge, tolerance, captureTolerance float64) (Rect, bool) {
-	if frame, ok := observedCooperativeSourceFrame(cfg, action, oldFocused, candidates, screen, axis, movedEdge, tolerance, captureTolerance); ok {
+func CleanupSourceFrame(g CleanupGeometry, oldFocused Rect, candidates []Candidate, captureTolerance float64) (Rect, bool) {
+	if frame, ok := observedCooperativeSourceFrame(g, oldFocused, candidates, captureTolerance); ok {
 		return frame, true
 	}
-	return departedMinimumRestrictedCleanupSourceFrame(cfg, action, oldFocused, screen, axis, movedEdge)
+	return departedMinimumRestrictedCleanupSourceFrame(g, oldFocused)
 }
 
 // observedCooperativeSourceFrame ports the function of the same name. A
@@ -172,18 +184,18 @@ func CleanupSourceFrame(cfg GeometryConfig, action string, oldFocused Rect, cand
 // action. A half must also share the old frame's perpendicular span, while a
 // corner need not. Among the qualifying candidates, the largest wins. Ties go to
 // the lowest window id, as upstream's comparator decides.
-func observedCooperativeSourceFrame(cfg GeometryConfig, action string, oldFocused Rect, candidates []Candidate, screen Rect, axis int, movedEdge MovedEdge, tolerance, captureTolerance float64) (Rect, bool) {
-	sizeTolerance := math.Max(tolerance, captureTolerance)
+func observedCooperativeSourceFrame(g CleanupGeometry, oldFocused Rect, candidates []Candidate, captureTolerance float64) (Rect, bool) {
+	sizeTolerance := math.Max(g.Tolerance, captureTolerance)
 	var sourceCandidates []Candidate
 	for _, candidate := range candidates {
 		frame := candidate.Frame
-		if !(math.Abs(frameAxisSize(frame, axis)-frameAxisSize(oldFocused, axis)) <= sizeTolerance) {
+		if !(math.Abs(frameAxisSize(frame, g.Axis)-frameAxisSize(oldFocused, g.Axis)) <= sizeTolerance) {
 			continue
 		}
-		if !frameOccupiesSourceFor(cfg, frame, action, screen, tolerance) {
+		if !frameOccupiesSourceFor(g.Config, frame, g.Action, g.Screen, g.Tolerance) {
 			continue
 		}
-		if IsCornerAction(action) || matchesPerpendicularSpan(frame, oldFocused, movedEdge, sizeTolerance) {
+		if IsCornerAction(g.Action) || matchesPerpendicularSpan(frame, oldFocused, g.MovedEdge, sizeTolerance) {
 			sourceCandidates = append(sourceCandidates, candidate)
 		}
 	}
@@ -194,7 +206,7 @@ func observedCooperativeSourceFrame(cfg GeometryConfig, action string, oldFocuse
 	// Swift's max(by:): the result is replaced only by a strictly greater element.
 	best := sourceCandidates[0]
 	for _, candidate := range sourceCandidates[1:] {
-		if sourceCandidateLess(best, candidate, axis, tolerance) {
+		if sourceCandidateLess(best, candidate, g.Axis, g.Tolerance) {
 			best = candidate
 		}
 	}
@@ -215,11 +227,11 @@ func sourceCandidateLess(lhs, rhs Candidate, axis int, tolerance float64) bool {
 // departedMinimumRestrictedCleanupSourceFrame ports the function of the same
 // name. A corner whose old frame is pinned at its minimum still counts as a
 // source, so the old frame itself is returned.
-func departedMinimumRestrictedCleanupSourceFrame(cfg GeometryConfig, action string, oldFocused Rect, screen Rect, axis int, movedEdge MovedEdge) (Rect, bool) {
-	if !IsCornerAction(action) {
+func departedMinimumRestrictedCleanupSourceFrame(g CleanupGeometry, oldFocused Rect) (Rect, bool) {
+	if !IsCornerAction(g.Action) {
 		return Rect{}, false
 	}
-	if _, ok := minimumRestrictedCleanupTargetFrame(cfg, action, oldFocused, screen, axis, movedEdge); !ok {
+	if _, ok := minimumRestrictedCleanupTargetFrame(g, oldFocused); !ok {
 		return Rect{}, false
 	}
 	return oldFocused, true
@@ -229,40 +241,40 @@ func departedMinimumRestrictedCleanupSourceFrame(cfg GeometryConfig, action stri
 // that a cleanup should leave on the source window, or false when nothing needs
 // changing. The observed window is matched first against the configured frame,
 // then against the cycle sizes, and then against the minimum-restricted size.
-func CleanupTargetFrame(cfg GeometryConfig, action string, observed, screen Rect, axis int, movedEdge MovedEdge, tolerance float64, includeCycleTargets bool, candidates []Candidate) (Rect, bool) {
-	observedSize := frameAxisSize(observed, axis)
-	targetFrames := intendedCleanupTargetFrames(cfg, action, screen, axis, includeCycleTargets)
-	if configured, ok := ConfiguredActionFrame(cfg, action, screen); ok {
-		configuredSize := frameAxisSize(gappedFrame(cfg, configured, action), axis)
-		if observedSize > configuredSize+tolerance {
-			if observedFrameMatchesNonConfiguredCycleTarget(cfg, action, observed, screen, axis, configuredSize, tolerance) {
+func CleanupTargetFrame(g CleanupGeometry, observed Rect, includeCycleTargets bool, candidates []Candidate) (Rect, bool) {
+	observedSize := frameAxisSize(observed, g.Axis)
+	targetFrames := intendedCleanupTargetFrames(g.Config, g.Action, g.Screen, g.Axis, includeCycleTargets)
+	if configured, ok := ConfiguredActionFrame(g.Config, g.Action, g.Screen); ok {
+		configuredSize := frameAxisSize(gappedFrame(g.Config, configured, g.Action), g.Axis)
+		if observedSize > configuredSize+g.Tolerance {
+			if observedFrameMatchesNonConfiguredCycleTarget(g, observed, configuredSize) {
 				return Rect{}, false
 			}
-			if adjacentSmallerCycleTargetContainsWindow(cfg, candidates, observed, action, screen, axis, movedEdge, configuredSize, tolerance) {
+			if adjacentSmallerCycleTargetContainsWindow(g, candidates, observed, configuredSize) {
 				return Rect{}, false
 			}
-			if targetSize, ok := nearestTargetSize(observedSize, targetFrames, axis, tolerance); ok {
-				return frameResizedToSize(observed, axis, movedEdge, targetSize, screen), true
+			if targetSize, ok := nearestTargetSize(observedSize, targetFrames, g.Axis, g.Tolerance); ok {
+				return frameResizedToSize(observed, g.Axis, g.MovedEdge, targetSize, g.Screen), true
 			}
 		}
 	}
 
-	if includeCycleTargets && observedFrameMatchesCycleTarget(cfg, action, observed, screen, axis, tolerance) {
+	if includeCycleTargets && observedFrameMatchesCycleTarget(g.Config, g.Action, observed, g.Screen, g.Axis, g.Tolerance) {
 		return Rect{}, false
 	}
-	return minimumRestrictedCleanupTargetFrame(cfg, action, observed, screen, axis, movedEdge)
+	return minimumRestrictedCleanupTargetFrame(g, observed)
 }
 
 // CleanupDestinationAllowsSourceResize ports the function of the same name. A
 // source may shrink when its destination is adjacent to it. Otherwise the
 // destination must match the source's minimum-restricted target.
-func CleanupDestinationAllowsSourceResize(cfg GeometryConfig, action string, observed, target, focusedDestination Rect, screen Rect, axis int, movedEdge MovedEdge, tolerance float64) bool {
-	if frameIsAdjacentToCleanupSource(cfg, focusedDestination, observed, movedEdge, axis, tolerance) {
+func CleanupDestinationAllowsSourceResize(g CleanupGeometry, observed, target, focusedDestination Rect) bool {
+	if frameIsAdjacentToCleanupSource(g.Config, focusedDestination, observed, g.MovedEdge, g.Axis, g.Tolerance) {
 		return true
 	}
-	minimumRestrictedTarget, ok := minimumRestrictedCleanupTargetFrame(cfg, action, observed, screen, axis, movedEdge)
+	minimumRestrictedTarget, ok := minimumRestrictedCleanupTargetFrame(g, observed)
 	if !ok {
 		return false
 	}
-	return framesMatch(minimumRestrictedTarget, target, math.Max(4, tolerance))
+	return framesMatch(minimumRestrictedTarget, target, math.Max(4, g.Tolerance))
 }
