@@ -4,8 +4,6 @@ import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 func TestSnapDragFullScreenIgnoresGestureOnItsDisplay(t *testing.T) {
@@ -45,7 +43,7 @@ func TestSnapDragFullScreenResetsHeldGesture(t *testing.T) {
 	f.send(dragDown(500, 400, 1.10))
 	f.expect(t, "hide")
 	if f.m.nativeGesture.Held || f.m.currentSnapArea != nil {
-		require.FailNowf(t, "test failure", "held=%v currentSnapArea=%v after reset", f.m.nativeGesture.Held, f.m.currentSnapArea)
+		t.Fatalf("held=%v currentSnapArea=%v after reset", f.m.nativeGesture.Held, f.m.currentSnapArea)
 	}
 
 	// The remaining events of that gesture are ignored, and so is a mouse-down

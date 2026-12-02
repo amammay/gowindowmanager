@@ -46,7 +46,7 @@ func TestWindowDragGeometrySelectsSource(t *testing.T) {
 		g, ok := NewWindowDragGeometry(nil, nil, nil, func() (geometry.Rect, bool) { return server, true })
 		require.Truef(t, ok, "no geometry")
 		if !g.IsResizing() || g.IsMoving() || g.MovedWithoutResizing() {
-			require.FailNowf(t, "test failure", "nil initial: resizing=%v moving=%v moved=%v", g.IsResizing(), g.IsMoving(), g.MovedWithoutResizing())
+			t.Fatalf("nil initial: resizing=%v moving=%v moved=%v", g.IsResizing(), g.IsMoving(), g.MovedWithoutResizing())
 		}
 	})
 }
@@ -73,7 +73,7 @@ func TestWindowDragGeometryClassification(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			g := geo(tt.cur)
 			if g.IsResizing() != tt.resizing || g.IsMoving() != tt.moving || g.MovedWithoutResizing() != tt.movedNoRsz {
-				require.FailNowf(t, "test failure", "resizing=%v moving=%v moved=%v, want %v %v %v", g.IsResizing(), g.IsMoving(), g.MovedWithoutResizing(), tt.resizing, tt.moving, tt.movedNoRsz)
+				t.Fatalf("resizing=%v moving=%v moved=%v, want %v %v %v", g.IsResizing(), g.IsMoving(), g.MovedWithoutResizing(), tt.resizing, tt.moving, tt.movedNoRsz)
 			}
 		})
 	}

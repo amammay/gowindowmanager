@@ -170,7 +170,7 @@ func TestVerticalBandRepeatUnevenAxisCoordinates(t *testing.T) {
 			for i, want := range tc.want {
 				mustPerform(t, s, tc.action)
 				if a.frame != want {
-					require.FailNowf(t, "test failure", "press %d: got %+v; want %+v", i+1, a.frame, want)
+					t.Fatalf("press %d: got %+v; want %+v", i+1, a.frame, want)
 				}
 			}
 		})

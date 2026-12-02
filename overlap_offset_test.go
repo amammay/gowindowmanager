@@ -222,10 +222,10 @@ func TestOverlapOffsetSessionAppliesToPlacement(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if len(state.applied) != 1 || state.applied[0] != (Rect{11, 0, 500, 800}) {
-		require.FailNowf(t, "test failure", "applied %+v, want one frame at X 11", state.applied)
+		t.Fatalf("applied %+v, want one frame at X 11", state.applied)
 	}
 	if native.listCalls != 1 {
-		require.FailNowf(t, "test failure", "window list read %d times, want once", native.listCalls)
+		t.Fatalf("window list read %d times, want once", native.listCalls)
 	}
 }
 
@@ -235,7 +235,7 @@ func TestOverlapOffsetSessionOffWhenSettingIsOff(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if len(state.applied) != 1 || state.applied[0] != (Rect{0, 0, 500, 800}) {
-		require.FailNowf(t, "test failure", "applied %+v, want the unchanged left half", state.applied)
+		t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 	}
 	require.Equal(t, 0, native.listCalls, "window list read while the setting is off")
 }
@@ -255,7 +255,7 @@ func TestOverlapOffsetSessionSkipsWithoutWindowListOrIdentifier(t *testing.T) {
 			defer s.Close()
 			mustPerform(t, s, "left-half")
 			if len(state.applied) != 1 || state.applied[0] != (Rect{0, 0, 500, 800}) {
-				require.FailNowf(t, "test failure", "applied %+v, want the unchanged left half", state.applied)
+				t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 			}
 		})
 	}
@@ -268,7 +268,7 @@ func TestOverlapOffsetSessionIgnoresFocusedWindow(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if state.applied[0] != (Rect{0, 0, 500, 800}) {
-		require.FailNowf(t, "test failure", "applied %+v, want the unchanged left half", state.applied)
+		t.Fatalf("applied %+v, want the unchanged left half", state.applied)
 	}
 }
 
@@ -292,7 +292,7 @@ func TestOverlapOffsetSessionRunsAfterGaps(t *testing.T) {
 			s.gapSize = 10
 			mustPerform(t, s, "left-half")
 			if state.applied[0] != tc.want {
-				require.FailNowf(t, "test failure", "applied %+v, want %+v", state.applied[0], tc.want)
+				t.Fatalf("applied %+v, want %+v", state.applied[0], tc.want)
 			}
 		})
 	}

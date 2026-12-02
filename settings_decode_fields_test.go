@@ -26,7 +26,7 @@ func wantRejected(t *testing.T, naming string, documents ...string) {
 	t.Helper()
 	for _, document := range documents {
 		if _, err := DecodeSettings(strings.NewReader(document)); err == nil {
-			assert.Failf(t, "test failure", "DecodeSettings(%s) unexpectedly succeeded", document)
+			t.Errorf("DecodeSettings(%s) unexpectedly succeeded", document)
 		} else {
 			assert.Containsf(t, err.Error(), naming, "DecodeSettings(%s) error %q does not name %q", document, err, naming)
 		}
@@ -197,7 +197,7 @@ func TestCascadeAllDeltaSizeDecoding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := mustDecode(t, tc.document)
 			if got.CascadeAllDeltaSize != tc.stored || cascadeDelta(got.CascadeAllDeltaSize) != tc.delta {
-				require.FailNowf(t, "test failure", "cascadeAllDeltaSize = %v, delta = %v; want %v, %v", got.CascadeAllDeltaSize, cascadeDelta(got.CascadeAllDeltaSize), tc.stored, tc.delta)
+				t.Fatalf("cascadeAllDeltaSize = %v, delta = %v; want %v, %v", got.CascadeAllDeltaSize, cascadeDelta(got.CascadeAllDeltaSize), tc.stored, tc.delta)
 			}
 		})
 	}

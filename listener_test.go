@@ -43,7 +43,7 @@ func TestRunListenerStartFailureDoesNotAct(t *testing.T) {
 	actions := 0
 	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}})
 	if err == nil || actions != 0 || f.stopped {
-		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
+		t.Fatalf("err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
 }
 
@@ -52,7 +52,7 @@ func TestRunListenerPollFailureStops(t *testing.T) {
 	actions := 0
 	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}})
 	if err == nil || actions != 0 || !f.stopped {
-		require.FailNowf(t, "test failure", "err=%v actions=%d stopped=%v", err, actions, f.stopped)
+		t.Fatalf("err=%v actions=%d stopped=%v", err, actions, f.stopped)
 	}
 }
 func (f *fakeHotkeys) Stop() error { f.stopped = true; return f.stopErr }
@@ -71,7 +71,7 @@ func TestRunListenerRunsActionsContinuesAndStops(t *testing.T) {
 	}, report: func(e error) { reported = append(reported, e.Error()) }})
 	require.NoError(t, err)
 	if !f.started || !f.stopped || strings.Join(called, ",") != "left,right" || strings.Join(reported, ",") != "one action failed" {
-		require.FailNowf(t, "test failure", "state: started=%v stopped=%v called=%v reported=%v", f.started, f.stopped, called, reported)
+		t.Fatalf("state: started=%v stopped=%v called=%v reported=%v", f.started, f.stopped, called, reported)
 	}
 }
 
@@ -93,7 +93,7 @@ func TestRunListenerCancellationDuringPollSkipsAction(t *testing.T) {
 	actions := 0
 	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) {}}))
 	if actions != 0 || !f.stopped {
-		require.FailNowf(t, "test failure", "actions=%d stopped=%v", actions, f.stopped)
+		t.Fatalf("actions=%d stopped=%v", actions, f.stopped)
 	}
 }
 
@@ -103,7 +103,7 @@ func TestRunListenerCanceledBeforeStart(t *testing.T) {
 	f := &fakeHotkeys{}
 	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}}))
 	if f.started || f.stopped {
-		require.FailNowf(t, "test failure", "unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
+		t.Fatalf("unexpected lifecycle: started=%v stopped=%v", f.started, f.stopped)
 	}
 }
 
@@ -171,7 +171,7 @@ func TestListenerReloadSuccessAppliesNewSettingsAndDispatch(t *testing.T) {
 	var actions []string
 	err := runListener(ctx, f, listenerLoop{action: func(shortcut Shortcut) error {
 		if f.registered[0].Key != shortcut.Key {
-			require.FailNowf(t, "test failure", "stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
+			t.Fatalf("stale shortcut dispatched: %+v; active=%+v", shortcut, f.registered)
 		}
 		actions = append(actions, shortcut.Action)
 		cancel()
@@ -179,7 +179,7 @@ func TestListenerReloadSuccessAppliesNewSettingsAndDispatch(t *testing.T) {
 	}, report: func(error) {}, reload: reload})
 	require.NoError(t, err)
 	if applied != 1 || strings.Join(actions, ",") != "right-half" || reload.config.Shortcuts[0].Key != "B" || f.stopCalls != 2 {
-		require.FailNowf(t, "test failure", "applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
+		t.Fatalf("applied=%d actions=%v config=%+v stopCalls=%d", applied, actions, reload.config, f.stopCalls)
 	}
 }
 
@@ -197,7 +197,7 @@ func TestListenerReloadInvalidConfigKeepsExistingRegistration(t *testing.T) {
 	err := runListener(ctx, f, listenerLoop{action: func(shortcut Shortcut) error { cancel(); return nil }, report: func(error) { reports++ }, reload: reload})
 	require.NoError(t, err)
 	if f.stopCalls != 1 || len(f.startCalls) != 0 || applied != 0 || reports != 1 || reload.config.Shortcuts[0].Key != "A" {
-		require.FailNowf(t, "test failure", "stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
+		t.Fatalf("stops=%d starts=%d applied=%d reports=%d config=%+v", f.stopCalls, len(f.startCalls), applied, reports, reload.config)
 	}
 }
 
@@ -209,7 +209,7 @@ func TestReplaceShortcutBindingsRestoresOldAfterConflict(t *testing.T) {
 	var fatal *fatalShortcutReloadError
 	require.Falsef(t, err == nil || errors.As(err, &fatal), "expected recoverable conflict, got %v", err)
 	if len(f.registered) != 1 || f.registered[0].Key != "A" || f.stopCalls != 2 || len(f.startCalls) != 2 {
-		require.FailNowf(t, "test failure", "registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
+		t.Fatalf("registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
 	}
 }
 
@@ -234,7 +234,7 @@ func TestListenerReloadFatalFailureStillCleansUp(t *testing.T) {
 	err := runListener(ctx, f, listenerLoop{action: func(Shortcut) error { require.FailNow(t, "action ran after fatal reload failure"); return nil }, report: func(error) {}, reload: reload})
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || !f.stopped {
-		require.FailNowf(t, "test failure", "err=%v cleanup=%v", err, f.stopped)
+		t.Fatalf("err=%v cleanup=%v", err, f.stopped)
 	}
 }
 
@@ -249,7 +249,7 @@ func TestListenerReloadUnregisterFailureIsFatal(t *testing.T) {
 	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}, reload: reload})
 	var fatal *fatalShortcutReloadError
 	if !errors.As(err, &fatal) || f.stopCalls != 2 {
-		require.FailNowf(t, "test failure", "err=%v stop calls=%d", err, f.stopCalls)
+		t.Fatalf("err=%v stop calls=%d", err, f.stopCalls)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestListenerCancellationDuringReloadDoesNotReplaceBindings(t *testing.T) {
 	}}
 	noErr(t, runListener(ctx, f, listenerLoop{action: func(Shortcut) error { require.FailNow(t, "unexpected action"); return nil }, report: func(error) {}, reload: reload}))
 	if f.stopCalls != 1 || len(f.startCalls) != 0 {
-		require.FailNowf(t, "test failure", "stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
+		t.Fatalf("stops=%d registrations=%d; want only final cleanup", f.stopCalls, len(f.startCalls))
 	}
 }
 

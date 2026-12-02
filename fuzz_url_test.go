@@ -49,10 +49,10 @@ func FuzzParseURL(f *testing.F) {
 		}
 		// Case is ignored for ASCII letters only, so a look-alike letter is not the host.
 		if got := textutil.ASCIILower(u.Host); got != host {
-			require.FailNowf(t, "test failure", "accepted host %q in %q", u.Host, raw)
+			t.Fatalf("accepted host %q in %q", u.Host, raw)
 		}
 		if scheme := textutil.ASCIILower(u.Scheme); scheme != urlSchemeRectangle && scheme != urlSchemeGoWindowManager {
-			require.FailNowf(t, "test failure", "accepted scheme %q", u.Scheme)
+			t.Fatalf("accepted scheme %q", u.Scheme)
 		}
 		query := url.Values{}
 		if req.Task == "" {

@@ -41,7 +41,7 @@ func committedTarget(t *testing.T, displays []Display, frame Rect, area snaparea
 		require.NoErrorf(t, err, "performSnap(%s) error: %v", area.Action, err)
 	}
 	if len(st.applied) != 1 {
-		require.FailNowf(t, "test failure", "performSnap(%s) applied %d times, want once", area.Action, len(st.applied))
+		t.Fatalf("performSnap(%s) applied %d times, want once", area.Action, len(st.applied))
 	}
 	return st.applied[0]
 }
@@ -93,7 +93,7 @@ func TestSnapPreviewMatchesCommit(t *testing.T) {
 					want := committedTarget(t, previewDisplays(), frame, area, c.configure)
 					got, ok := previewTarget(t, previewDisplays(), frame, area, c.configure)
 					if !ok {
-						assert.Failf(t, "test failure", "%s on display %d (%s): no preview", action, screen, c.name)
+						t.Errorf("%s on display %d (%s): no preview", action, screen, c.name)
 						continue
 					}
 					assert.Equalf(t, want, got, "%s on display %d (%s): preview %+v, committed %+v", action, screen, c.name, got, want)

@@ -43,7 +43,7 @@ func TestRectCoreGraphicsSemantics(t *testing.T) {
 	t.Run("negative width standardizes", func(t *testing.T) {
 		neg := Rect{10, 0, -5, 10}
 		if neg.MinX() != 5 || neg.MaxX() != 10 {
-			assert.Failf(t, "test failure", "stdMinX/stdMaxX = %v/%v, want 5/10", neg.MinX(), neg.MaxX())
+			t.Errorf("stdMinX/stdMaxX = %v/%v, want 5/10", neg.MinX(), neg.MaxX())
 		}
 		expectRect(t, "standardized", neg.Standardized(), Rect{5, 0, 5, 10})
 		expectRect(t, "intersection uses standardized rect", neg.Intersection(Rect{0, 0, 7, 10}), Rect{5, 0, 2, 10})
@@ -66,7 +66,7 @@ func TestRectCoreGraphicsSemantics(t *testing.T) {
 	t.Run("stdMin and stdMax are the same for positive sizes", func(t *testing.T) {
 		r := Rect{3, 4, 5, 6}
 		if r.MinX() != 3 || r.MaxX() != 8 || r.MinY() != 4 || r.MaxY() != 10 {
-			assert.Failf(t, "test failure", "std edges of %+v = %v %v %v %v", r, r.MinX(), r.MaxX(), r.MinY(), r.MaxY())
+			t.Errorf("std edges of %+v = %v %v %v %v", r, r.MinX(), r.MaxX(), r.MinY(), r.MaxY())
 		}
 	})
 }

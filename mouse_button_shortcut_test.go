@@ -75,10 +75,10 @@ func TestMouseButtonShortcutValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 	if validated[0].Key != "Button4" || len(validated[0].Modifiers) != 0 {
-		require.FailNowf(t, "test failure", "bare Button4 normalized to %+v", validated[0])
+		t.Fatalf("bare Button4 normalized to %+v", validated[0])
 	}
 	if validated[1].Key != "MiddleButton" || validated[1].Modifiers[0] != "Option" {
-		require.FailNowf(t, "test failure", "MiddleButton+Option normalized to %+v", validated[1])
+		t.Fatalf("MiddleButton+Option normalized to %+v", validated[1])
 	}
 	for _, key := range []string{"Button1", "Button2", "Button3", "Button33"} {
 		{
@@ -190,7 +190,7 @@ func TestRectangleImportsMouseButtonKeyCodes(t *testing.T) {
 	notes := importRectangleShortcuts(objects, doc, false)
 	var got []Shortcut
 	if err := json.Unmarshal(doc["shortcuts"], &got); err != nil {
-		require.FailNowf(t, "test failure", "shortcuts = %s: %v", doc["shortcuts"], err)
+		t.Fatalf("shortcuts = %s: %v", doc["shortcuts"], err)
 	}
 	byAction := map[string]Shortcut{}
 	for _, s := range got {
@@ -230,11 +230,11 @@ func TestRectangleExportsAndReimportsMouseButtons(t *testing.T) {
 	require.Emptyf(t, notes, "notes = %+v", notes)
 	button4, ok := exported["leftHalf"].(map[string]any)
 	if !ok || button4["keyCode"] != 0xFFC3 || button4["modifierFlags"] != uint64(1<<19) {
-		require.FailNowf(t, "test failure", "Button4 exported as %+v", exported["leftHalf"])
+		t.Fatalf("Button4 exported as %+v", exported["leftHalf"])
 	}
 	middle, ok := exported["rightHalf"].(map[string]any)
 	if !ok || middle["keyCode"] != 0xFFC2 || middle["modifierFlags"] != uint64(0) {
-		require.FailNowf(t, "test failure", "MiddleButton exported as %+v", exported["rightHalf"])
+		t.Fatalf("MiddleButton exported as %+v", exported["rightHalf"])
 	}
 	// The export is read back through the importer, and the chords survive.
 	objects := map[string]json.RawMessage{}

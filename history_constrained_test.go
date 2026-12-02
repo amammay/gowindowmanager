@@ -22,7 +22,7 @@ func TestFFConstrainedFirstPlacementTracksRestoreFrame(t *testing.T) {
 	wantFrame(t, w, constrained, "constrained window")
 	// Upstream records the restore frame before the write, so restore works.
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "constrained first placement tracked %d windows, want 1", len(s.states))
+		t.Fatalf("constrained first placement tracked %d windows, want 1", len(s.states))
 	}
 	ffAssertCloses(t, b, []int{0})
 	mustPerform(t, s, "restore")
@@ -74,7 +74,7 @@ func ffAssertStatesExceptMarker(t *testing.T, s *actionSession, before []history
 	require.Lenf(t, after, len(before), "tracked %d windows, want %d", len(after), len(before))
 	for i := range after {
 		if !after[i].constrainedValid || after[i].constrainedFrame != marker {
-			require.FailNowf(t, "test failure", "marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
+			t.Fatalf("marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
 		}
 		after[i].constrainedValid = false
 		after[i].constrainedFrame = Rect{}
@@ -86,7 +86,7 @@ func ffAssertStatesExceptMarker(t *testing.T, s *actionSession, before []history
 func ffMarker(t *testing.T, s *actionSession) (Rect, bool) {
 	t.Helper()
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "tracked %d windows, want 1", len(s.states))
+		t.Fatalf("tracked %d windows, want 1", len(s.states))
 	}
 	return s.states[0].constrainedFrame, s.states[0].constrainedValid
 }

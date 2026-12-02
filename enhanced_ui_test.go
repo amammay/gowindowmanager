@@ -134,7 +134,7 @@ func TestBeginEnhancedUIAdjustmentSequence(t *testing.T) {
 			restore := beginEnhancedUIAdjustment(tc.mode, tc.bundle, tc.assistive, f.read, f.write)
 			restore()
 			if !reflect.DeepEqual(f.writes, tc.wantWrites) {
-				require.FailNowf(t, "test failure", "writes = %v; want %v", f.writes, tc.wantWrites)
+				t.Fatalf("writes = %v; want %v", f.writes, tc.wantWrites)
 			}
 		})
 	}
@@ -144,11 +144,11 @@ func TestBeginEnhancedUIAdjustmentDisablesBeforeAdjustment(t *testing.T) {
 	f := &fakeEnhancedUI{value: true, readable: true}
 	restore := beginEnhancedUIAdjustment(enhancedUIDisableEnable, testSafari, false, f.read, f.write)
 	if !reflect.DeepEqual(f.writes, []bool{false}) {
-		require.FailNowf(t, "test failure", "writes before adjustment = %v; want [false]", f.writes)
+		t.Fatalf("writes before adjustment = %v; want [false]", f.writes)
 	}
 	restore()
 	if !reflect.DeepEqual(f.writes, []bool{false, true}) {
-		require.FailNowf(t, "test failure", "writes after restore = %v; want [false true]", f.writes)
+		t.Fatalf("writes after restore = %v; want [false true]", f.writes)
 	}
 }
 
@@ -186,21 +186,21 @@ func TestEnhancedUIActivationWritesAfterDelayForSameProcess(t *testing.T) {
 
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "write before the delay: %v", native.writes)
+		t.Fatalf("write before the delay: %v", native.writes)
 	}
 	clock = clock.Add(49 * time.Millisecond)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "write at 49 ms: %v", native.writes)
+		t.Fatalf("write at 49 ms: %v", native.writes)
 	}
 	clock = clock.Add(time.Millisecond)
 	c.Poll()
 	if !reflect.DeepEqual(native.writes, []int{42}) || !reflect.DeepEqual(native.enabled, []bool{false}) {
-		require.FailNowf(t, "test failure", "writes = %v enabled = %v; want one write of false to 42", native.writes, native.enabled)
+		t.Fatalf("writes = %v enabled = %v; want one write of false to 42", native.writes, native.enabled)
 	}
 	c.Poll()
 	if len(native.writes) != 1 {
-		require.FailNowf(t, "test failure", "repeated poll wrote again: %v", native.writes)
+		t.Fatalf("repeated poll wrote again: %v", native.writes)
 	}
 }
 
@@ -213,7 +213,7 @@ func TestEnhancedUIActivationSkipsWhenFrontmostChanged(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "write for a process that is no longer frontmost: %v", native.writes)
+		t.Fatalf("write for a process that is no longer frontmost: %v", native.writes)
 	}
 }
 
@@ -226,7 +226,7 @@ func TestEnhancedUIActivationRequiresSameBundleForPID(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "write when the bundle of the pid changed: %v", native.writes)
+		t.Fatalf("write when the bundle of the pid changed: %v", native.writes)
 	}
 }
 
@@ -238,7 +238,7 @@ func TestEnhancedUIActivationAutomaticSkipsNonChromiumAndAssistive(t *testing.T)
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "automatic wrote for a non-Chromium application: %v", native.writes)
+		t.Fatalf("automatic wrote for a non-Chromium application: %v", native.writes)
 	}
 
 	native = &fakeActivationNative{processID: 43, bundleID: testChrome, ok: true, assistive: true}
@@ -247,7 +247,7 @@ func TestEnhancedUIActivationAutomaticSkipsNonChromiumAndAssistive(t *testing.T)
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "automatic wrote with assistive technology on: %v", native.writes)
+		t.Fatalf("automatic wrote with assistive technology on: %v", native.writes)
 	}
 }
 
@@ -260,7 +260,7 @@ func TestEnhancedUIActivationOffForOtherModes(t *testing.T) {
 		clock = clock.Add(time.Second)
 		c.Poll()
 		if len(native.writes) != 0 {
-			require.FailNowf(t, "test failure", "mode %d wrote on activation: %v", mode, native.writes)
+			t.Fatalf("mode %d wrote on activation: %v", mode, native.writes)
 		}
 	}
 }
@@ -273,7 +273,7 @@ func TestEnhancedUIActivationFrontmostDisableWritesAnyApplication(t *testing.T) 
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if !reflect.DeepEqual(native.writes, []int{42}) {
-		require.FailNowf(t, "test failure", "frontmostDisable writes = %v; want [42]", native.writes)
+		t.Fatalf("frontmostDisable writes = %v; want [42]", native.writes)
 	}
 }
 
@@ -285,7 +285,7 @@ func TestEnhancedUIActivationNoFrontmostDoesNothing(t *testing.T) {
 	clock = clock.Add(time.Second)
 	c.Poll()
 	if len(native.writes) != 0 {
-		require.FailNowf(t, "test failure", "writes without a frontmost application: %v", native.writes)
+		t.Fatalf("writes without a frontmost application: %v", native.writes)
 	}
 }
 
@@ -396,12 +396,12 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	c.Poll() // the first active pass reads
 	tick(100)
 	if native.reads > 4 {
-		require.FailNowf(t, "test failure", "frontmost read %d times in 10 idle seconds; want only the reads right after the start", native.reads)
+		t.Fatalf("frontmost read %d times in 10 idle seconds; want only the reads right after the start", native.reads)
 	}
 	reads := native.reads
 	tick(100)
 	if native.reads != reads {
-		require.FailNowf(t, "test failure", "frontmost read %d times in 10 more idle seconds; want 0", native.reads-reads)
+		t.Fatalf("frontmost read %d times in 10 more idle seconds; want 0", native.reads-reads)
 	}
 
 	// An activation of Chrome is read and written after the delay.
@@ -409,12 +409,12 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	activations++
 	tick(2)
 	if !reflect.DeepEqual(native.writes, []int{43}) {
-		require.FailNowf(t, "test failure", "writes after an activation = %v; want [43]", native.writes)
+		t.Fatalf("writes after an activation = %v; want [43]", native.writes)
 	}
 	reads = native.reads
 	tick(100)
 	if native.reads-reads > 3 {
-		require.FailNowf(t, "test failure", "frontmost read %d times after the activation settled", native.reads-reads)
+		t.Fatalf("frontmost read %d times after the activation settled", native.reads-reads)
 	}
 
 	// The Accessibility answer can trail the notification: the activation is
@@ -424,11 +424,11 @@ func TestEnhancedUIActivationIdleMakesNoNativeCall(t *testing.T) {
 	native.processID = 44
 	tick(1)
 	if !reflect.DeepEqual(native.writes, []int{43}) {
-		require.FailNowf(t, "test failure", "writes before the delay = %v", native.writes)
+		t.Fatalf("writes before the delay = %v", native.writes)
 	}
 	tick(1)
 	if !reflect.DeepEqual(native.writes, []int{43, 44}) {
-		require.FailNowf(t, "test failure", "writes after a trailing answer = %v; want [43 44]", native.writes)
+		t.Fatalf("writes after a trailing answer = %v; want [43 44]", native.writes)
 	}
 }
 
@@ -447,13 +447,13 @@ func TestEnhancedUIActivationOffModeMakesNoNativeCall(t *testing.T) {
 		c.Poll()
 	}
 	if native.reads != 0 {
-		require.FailNowf(t, "test failure", "frontmost read %d times in a mode that never writes on activation", native.reads)
+		t.Fatalf("frontmost read %d times in a mode that never writes on activation", native.reads)
 	}
 	mode = enhancedUIFrontmostDisable
 	c.Poll()
 	clock = clock.Add(enhancedUIActivationDelay)
 	c.Poll()
 	if native.reads == 0 || !reflect.DeepEqual(native.writes, []int{42}) {
-		require.FailNowf(t, "test failure", "reads = %d writes = %v after switching mode; want a read and [42]", native.reads, native.writes)
+		t.Fatalf("reads = %d writes = %v after switching mode; want a read and [42]", native.reads, native.writes)
 	}
 }

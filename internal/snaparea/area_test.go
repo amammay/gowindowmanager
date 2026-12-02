@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // snapTestOpts returns the defaults with the given short-edge options ignored.
@@ -97,7 +96,7 @@ func TestDefaultMapsSelectByOrientation(t *testing.T) {
 	portrait := Frame{0, 0, 600, 900}
 	square := Frame{0, 0, 800, 800}
 	if !landscape.IsLandscape() || portrait.IsLandscape() || square.IsLandscape() {
-		require.FailNowf(t, "test failure", "IsLandscape: landscape=%v portrait=%v square=%v", landscape.IsLandscape(), portrait.IsLandscape(), square.IsLandscape())
+		t.Fatalf("IsLandscape: landscape=%v portrait=%v square=%v", landscape.IsLandscape(), portrait.IsLandscape(), square.IsLandscape())
 	}
 	{
 		got := DefaultLandscape()[DirLeft]
@@ -281,7 +280,7 @@ func TestResolverOutputsAreCatalogued(t *testing.T) {
 							continue
 						}
 						if !slices.Contains(names, got.Action) {
-							require.FailNowf(t, "test failure", "resolver returned %q, which ActionNames does not list", got.Action)
+							t.Fatalf("resolver returned %q, which ActionNames does not list", got.Action)
 						}
 						reached[got.Action] = true
 					}

@@ -27,7 +27,7 @@ func performSequence(t *testing.T, s *actionSession, w *fakeWindowState, action 
 			require.NoErrorf(t, err, "%s press %d: %v", action, i+1, err)
 		}
 		if w.frame != want[i] {
-			require.FailNowf(t, "test failure", "%s press %d = %+v; want %+v", action, i+1, w.frame, want[i])
+			t.Fatalf("%s press %d = %+v; want %+v", action, i+1, w.frame, want[i])
 		}
 	}
 }
@@ -157,7 +157,7 @@ func TestTraverseSingleScreenDoesNotChangeMultiDisplayTraversal(t *testing.T) {
 		for i := range want {
 			mustPerform(t, s, "left-half")
 			if a.frame != want[i] {
-				require.FailNowf(t, "test failure", "traverse=%v step %d = %+v; want %+v", traverse, i, a.frame, want[i])
+				t.Fatalf("traverse=%v step %d = %+v; want %+v", traverse, i, a.frame, want[i])
 			}
 		}
 		s.Close()

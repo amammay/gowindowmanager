@@ -47,7 +47,7 @@ func expectRects(t *testing.T, label string, got, want []Rect) {
 	require.Lenf(t, got, len(want), "%s: got %d frames, want %d", label, len(got), len(want))
 	for i := range want {
 		if got[i] != want[i] {
-			assert.Failf(t, "test failure", "%s step %d: got %+v, want %+v", label, i+1, got[i], want[i])
+			t.Errorf("%s step %d: got %+v, want %+v", label, i+1, got[i], want[i])
 		}
 	}
 }
@@ -461,7 +461,7 @@ func TestSplitSettingsDecoding(t *testing.T) {
 				input := `{"version":1,"` + key + `":` + value + `}`
 				_, err := DecodeSettings(strings.NewReader(input))
 				if err == nil {
-					assert.Failf(t, "test failure", "DecodeSettings(%s) unexpectedly succeeded", input)
+					t.Errorf("DecodeSettings(%s) unexpectedly succeeded", input)
 				} else {
 					assert.Containsf(t, err.Error(), key, "DecodeSettings(%s) error %q does not name %s", input, err, key)
 				}

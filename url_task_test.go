@@ -98,7 +98,7 @@ func runTaskForTest(t *testing.T, args []string, deps openURLDeps) (string, erro
 	t.Helper()
 	var out bytes.Buffer
 	action := func(name string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "task URL must not dispatch action %q", name)
+		t.Fatalf("task URL must not dispatch action %q", name)
 		return nil
 	}
 	err := runOpenURL(args, &out, action, deps)
@@ -126,7 +126,7 @@ func TestOpenURLTaskIgnoreAddsAndWrites(t *testing.T) {
 	require.NoError(t, err)
 	require.Equalf(t, 1, rec.writes, "writes = %d; want 1", rec.writes)
 	if want := []string{"com.example.one", "com.example.two"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 	require.Containsf(t, out, "disabledApps now includes com.example.two; send SIGHUP", "output %q", out)
 }
@@ -151,7 +151,7 @@ func TestOpenURLTaskUnignoreRemoves(t *testing.T) {
 	require.NoError(t, err)
 	require.Equalf(t, 1, rec.writes, "writes = %d; want 1", rec.writes)
 	if want := []string{"com.example.one", "com.example.three"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 	require.Containsf(t, out, "disabledApps no longer includes com.example.two; send SIGHUP", "output %q", out)
 }
@@ -190,7 +190,7 @@ func TestOpenURLTaskUsesFrontmostWhenBundleIDOmitted(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if want := []string{"com.example.front"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -202,7 +202,7 @@ func TestOpenURLTaskExplicitBundleIDIgnoresFrontmost(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if want := []string{"com.example.explicit"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 

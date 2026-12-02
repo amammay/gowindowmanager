@@ -162,12 +162,12 @@ func checkSettingsRecorders(t *recorder) {
 		window.taken = nil
 		err := c.pollSettings()
 		if len(window.taken) != len(want) {
-			assert.Failf(t, "test failure", "%s: took %+v; want %+v", step, window.taken, want)
+			t.Errorf("%s: took %+v; want %+v", step, window.taken, want)
 			return err
 		}
 		for i := range want {
 			if window.taken[i] != want[i] {
-				assert.Failf(t, "test failure", "%s: took %+v; want %+v", step, window.taken[i], want[i])
+				t.Errorf("%s: took %+v; want %+v", step, window.taken[i], want[i])
 			}
 		}
 		return err
@@ -338,7 +338,7 @@ func checkSettingsRecorders(t *recorder) {
 	start("clear Todo", todoRow)
 	key(recKeyDelete, 0, "\x7f")
 	if err := poll("clear Todo", settingsWindowChange{todoRow, ""}); err != nil || chordOf(todoRow) != nil {
-		assert.Failf(t, "test failure", "clear Todo: err %v, file %+v", err, chordOf(todoRow))
+		t.Errorf("clear Todo: err %v, file %+v", err, chordOf(todoRow))
 	}
 	expectRow("clear Todo", todoRow, placeholds, "", false)
 

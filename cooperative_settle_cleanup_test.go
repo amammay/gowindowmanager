@@ -3,9 +3,6 @@ package main
 import (
 	"github.com/amammay/gowindowmanager/internal/coop"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // A focused window can refuse a size it never reported as its minimum. The
@@ -38,10 +35,10 @@ func TestCooperativeFocusedRefusalSettlesNeighbour(t *testing.T) {
 			d.act(left, "left-half")
 
 			if left.frame != tc.wantFocused {
-				assert.Failf(t, "test failure", "focused = %+v; want %+v", left.frame, tc.wantFocused)
+				t.Errorf("focused = %+v; want %+v", left.frame, tc.wantFocused)
 			}
 			if right.frame != tc.wantNext {
-				assert.Failf(t, "test failure", "neighbour = %+v; want %+v", right.frame, tc.wantNext)
+				t.Errorf("neighbour = %+v; want %+v", right.frame, tc.wantNext)
 			}
 		})
 	}
@@ -124,20 +121,20 @@ func TestCooperativeCleanUpAfterDeparture(t *testing.T) {
 
 			if !tc.clean {
 				if len(under.writes)+len(focused.writes) != 0 {
-					require.FailNowf(t, "test failure", "writes = under %v, focused %v; want none", under.writes, focused.writes)
+					t.Fatalf("writes = under %v, focused %v; want none", under.writes, focused.writes)
 				}
 				return
 			}
 			if want := (Rect{0, 0, 1280, 1600}); under.frame != want {
-				assert.Failf(t, "test failure", "window left behind = %+v; want %+v", under.frame, want)
+				t.Errorf("window left behind = %+v; want %+v", under.frame, want)
 			}
 			if want := (Rect{1280, 0, 1280, 1600}); focused.frame != want {
-				assert.Failf(t, "test failure", "departed window = %+v; want %+v", focused.frame, want)
+				t.Errorf("departed window = %+v; want %+v", focused.frame, want)
 			}
 			// The departed window's history belongs to the session, so only the
 			// other window is recorded, as preserved history for the old action.
 			if len(move.records) != 1 || move.records[0].action != "left-half" || move.records[0].advance {
-				assert.Failf(t, "test failure", "records = %+v; want one preserved left-half record", move.records)
+				t.Errorf("records = %+v; want one preserved left-half record", move.records)
 			}
 		})
 	}

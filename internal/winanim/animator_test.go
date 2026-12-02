@@ -153,7 +153,7 @@ func (r *animRig) settle(t *testing.T) {
 		}
 		r.tick()
 	}
-	require.FailNowf(t, "test failure", "animation did not finish; frame=%+v", r.ax.frame)
+	t.Fatalf("animation did not finish; frame=%+v", r.ax.frame)
 }
 
 func animSameRect(a, b geometry.Rect) bool {
@@ -172,14 +172,14 @@ func TestAnimatorMovesWindowToDestination(t *testing.T) {
 	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
-		require.FailNowf(t, "test failure", "window ended at %+v, want %+v", r.ax.frame, dest)
+		t.Fatalf("window ended at %+v, want %+v", r.ax.frame, dest)
 	}
 	{
 		_, ok := r.animator.LogicalFrame(w)
 		require.False(t, ok, "logical frame still reported after the motion finished")
 	}
 	if w.applyCalls != 0 {
-		require.FailNowf(t, "test failure", "animated move wrote through Apply %d times", w.applyCalls)
+		t.Fatalf("animated move wrote through Apply %d times", w.applyCalls)
 	}
 }
 
@@ -205,7 +205,7 @@ func TestAnimatorRetargetsTheSameWindow(t *testing.T) {
 	require.False(t, element.raw == nil || element.raw.(*animFakeRaw).released, "the live element's handle was released by the retarget")
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
-		require.FailNowf(t, "test failure", "window ended at %+v, want retargeted %+v", r.ax.frame, dest)
+		t.Fatalf("window ended at %+v, want retargeted %+v", r.ax.frame, dest)
 	}
 }
 
@@ -222,7 +222,7 @@ func TestAnimatorAnotherWindowCancelsAndReleasesThePrevious(t *testing.T) {
 	require.NotSame(t, r.animator.element, old, "the animator kept the previous window's element")
 	r.settle(t)
 	if !animSameRect(other.frame, geometry.Rect{X: 0, Y: 0, Width: 50, Height: 50}) {
-		require.FailNowf(t, "test failure", "second window ended at %+v", other.frame)
+		t.Fatalf("second window ended at %+v", other.frame)
 	}
 }
 
@@ -237,7 +237,7 @@ func TestAnimatorCancelLeavesTheWindowWhereItIs(t *testing.T) {
 	r.animator.MouseDown(r.clock.now)
 	require.False(t, r.animator.Busy(), "a left mouse-down left the motion running")
 	if animSameRect(r.ax.frame, dest) {
-		require.FailNowf(t, "test failure", "window jumped to the destination on mouse-down: %+v", r.ax.frame)
+		t.Fatalf("window jumped to the destination on mouse-down: %+v", r.ax.frame)
 	}
 	{
 		_, ok := r.animator.LogicalFrame(w)
@@ -264,14 +264,14 @@ func TestAnimatorScreenChangeCancelsAndDisableFinishes(t *testing.T) {
 	// Upstream's WindowAnimator cancels on didChangeScreenParameters: the motion
 	// stops where it is, short of the destination.
 	if r.animator.Busy() || animSameRect(r.ax.frame, dest) {
-		require.FailNowf(t, "test failure", "screen change did not cancel the motion: busy=%v frame=%+v", r.animator.Busy(), r.ax.frame)
+		t.Fatalf("screen change did not cancel the motion: busy=%v frame=%+v", r.animator.Busy(), r.ax.frame)
 	}
 
 	r.animator.Animate(w, AnimateRequest{To: geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}})
 	r.enabled = false
 	r.animator.Poll()
 	if r.animator.Busy() || !animSameRect(r.ax.frame, geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}) {
-		require.FailNowf(t, "test failure", "disabling animation did not finish the motion: busy=%v frame=%+v", r.animator.Busy(), r.ax.frame)
+		t.Fatalf("disabling animation did not finish the motion: busy=%v frame=%+v", r.animator.Busy(), r.ax.frame)
 	}
 }
 
@@ -347,7 +347,7 @@ func TestAnimatorFallsBackWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 	r := launchRig(t, &launch, &readable)
 	require.False(t, r.animator.Animate(r.window(7), AnimateRequest{To: geometry.Rect{X: 300, Y: 300, Width: 200, Height: 200}}), "Animate ran with an unreadable launch time")
 	if r.animator.Busy() || r.ax.positionWrites != 0 || r.ax.sizeWrites != 0 {
-		require.FailNowf(t, "test failure", "a refused Animate touched the window: busy=%v position=%d size=%d", r.animator.Busy(), r.ax.positionWrites, r.ax.sizeWrites)
+		t.Fatalf("a refused Animate touched the window: busy=%v position=%d size=%d", r.animator.Busy(), r.ax.positionWrites, r.ax.sizeWrites)
 	}
 }
 
@@ -365,7 +365,7 @@ func TestAnimatorStopsWritingWhenThePIDIsReusedMidMotion(t *testing.T) {
 		r.tick()
 	}
 	if r.ax.positionWrites != positions || r.ax.sizeWrites != sizes || r.ax.frame != frame {
-		require.FailNowf(t, "test failure", "writes continued after PID reuse: position %d->%d size %d->%d frame %+v->%+v", positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
+		t.Fatalf("writes continued after PID reuse: position %d->%d size %d->%d frame %+v->%+v", positions, r.ax.positionWrites, sizes, r.ax.sizeWrites, frame, r.ax.frame)
 	}
 	r.animator.Cancel()
 }

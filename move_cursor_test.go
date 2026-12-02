@@ -84,7 +84,7 @@ func TestMoveCursorListenerWarpsToNewFrameCenter(t *testing.T) {
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
 	if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-		require.FailNowf(t, "test failure", "warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
+		t.Fatalf("warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 	}
 }
 
@@ -95,10 +95,10 @@ func TestMoveCursorListenerUsesGappedFrame(t *testing.T) {
 	s.gapSize = 10
 	performCursorAction(t, s, "left-half")
 	if w.frame == (Rect{0, 0, 500, 800}) {
-		require.FailNowf(t, "test failure", "left-half with gaps left the window ungapped: %+v", w.frame)
+		t.Fatalf("left-half with gaps left the window ungapped: %+v", w.frame)
 	}
 	if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-		require.FailNowf(t, "test failure", "warp calls = %v; want one call at the gapped center %v", rec.calls, centerOf(w.frame))
+		t.Fatalf("warp calls = %v; want one call at the gapped center %v", rec.calls, centerOf(w.frame))
 	}
 }
 
@@ -120,7 +120,7 @@ func TestMoveCursorListenerNoWarpOnFailedApply(t *testing.T) {
 				require.Error(t, err, "left-half succeeded; want the apply error")
 			}
 			if len(rec.calls) != 0 {
-				require.FailNowf(t, "test failure", "failed apply warped the cursor: %v", rec.calls)
+				t.Fatalf("failed apply warped the cursor: %v", rec.calls)
 			}
 		})
 	}
@@ -134,7 +134,7 @@ func TestMoveCursorListenerRestoreWarpsToRestoredCenter(t *testing.T) {
 	performCursorAction(t, s, "restore")
 	wantFrame(t, w, Rect{100, 100, 300, 300}, "restore")
 	if len(rec.calls) != 2 || rec.calls[1] != centerOf(Rect{100, 100, 300, 300}) {
-		require.FailNowf(t, "test failure", "warp calls = %v; want the restored frame's center as the second call", rec.calls)
+		t.Fatalf("warp calls = %v; want the restored frame's center as the second call", rec.calls)
 	}
 }
 
@@ -147,7 +147,7 @@ func TestMoveCursorListenerRepeatedMaximizeRestoreWarps(t *testing.T) {
 	performCursorAction(t, s, "maximize")
 	wantFrame(t, w, Rect{100, 100, 300, 300}, "repeated maximize")
 	if len(rec.calls) != 2 || rec.calls[1] != centerOf(Rect{100, 100, 300, 300}) {
-		require.FailNowf(t, "test failure", "warp calls = %v; want the restored frame's center on the repeat", rec.calls)
+		t.Fatalf("warp calls = %v; want the restored frame's center on the repeat", rec.calls)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestMoveCursorListenerMultiWindowDoesNotWarp(t *testing.T) {
 	s.activeAppArrangement = func(string, []string, float64, screenEdgeGaps) error { return nil }
 	mustPerform(t, s, "tile-active-app")
 	if len(rec.calls) != 0 {
-		require.FailNowf(t, "test failure", "multi-window action warped the cursor: %v", rec.calls)
+		t.Fatalf("multi-window action warped the cursor: %v", rec.calls)
 	}
 }
 
@@ -169,10 +169,10 @@ func TestMoveCursorAcrossDisplaysListener(t *testing.T) {
 		defer s.Close()
 		performCursorAction(t, s, "next-display")
 		if w.frame.X < 1000 {
-			require.FailNowf(t, "test failure", "next-display frame = %+v; want B", w.frame)
+			t.Fatalf("next-display frame = %+v; want B", w.frame)
 		}
 		if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-			require.FailNowf(t, "test failure", "warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
+			t.Fatalf("warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 		}
 	})
 	t.Run("left-half on same display does not warp", func(t *testing.T) {
@@ -181,7 +181,7 @@ func TestMoveCursorAcrossDisplaysListener(t *testing.T) {
 		defer s.Close()
 		performCursorAction(t, s, "left-half")
 		if len(rec.calls) != 0 {
-			require.FailNowf(t, "test failure", "same-display left-half warped: %v", rec.calls)
+			t.Fatalf("same-display left-half warped: %v", rec.calls)
 		}
 	})
 	t.Run("both settings warp exactly once", func(t *testing.T) {
@@ -190,7 +190,7 @@ func TestMoveCursorAcrossDisplaysListener(t *testing.T) {
 		defer s.Close()
 		performCursorAction(t, s, "next-display")
 		if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-			require.FailNowf(t, "test failure", "warp calls = %v; want exactly one call at %v", rec.calls, centerOf(w.frame))
+			t.Fatalf("warp calls = %v; want exactly one call at %v", rec.calls, centerOf(w.frame))
 		}
 	})
 	t.Run("restore across displays warps via lazily loaded displays", func(t *testing.T) {
@@ -202,7 +202,7 @@ func TestMoveCursorAcrossDisplaysListener(t *testing.T) {
 		performCursorAction(t, s, "restore")
 		wantFrame(t, w, Rect{100, 100, 300, 300}, "restore")
 		if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-			require.FailNowf(t, "test failure", "restore warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
+			t.Fatalf("restore warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 		}
 	})
 }
@@ -227,14 +227,14 @@ func TestMoveCursorOneShot(t *testing.T) {
 		rec := &warpRecorder{ok: true}
 		w := run(t, decodeWarpSettings(t, `{"version":1,"moveCursorAcrossDisplays":true}`), "next-display", rec)
 		if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-			require.FailNowf(t, "test failure", "one-shot warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
+			t.Fatalf("one-shot warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 		}
 	})
 	t.Run("across displays does not warp for same-display placement", func(t *testing.T) {
 		rec := &warpRecorder{ok: true}
 		run(t, decodeWarpSettings(t, `{"version":1,"moveCursorAcrossDisplays":true}`), "left-half", rec)
 		if len(rec.calls) != 0 {
-			require.FailNowf(t, "test failure", "same-display one-shot warped: %v", rec.calls)
+			t.Fatalf("same-display one-shot warped: %v", rec.calls)
 		}
 	})
 	t.Run("moveCursor alone never warps", func(t *testing.T) {
@@ -242,14 +242,14 @@ func TestMoveCursorOneShot(t *testing.T) {
 		run(t, decodeWarpSettings(t, `{"version":1,"moveCursor":true}`), "next-display", rec)
 		run(t, decodeWarpSettings(t, `{"version":1,"moveCursor":true}`), "left-half", rec)
 		if len(rec.calls) != 0 {
-			require.FailNowf(t, "test failure", "moveCursor one-shot warped: %v", rec.calls)
+			t.Fatalf("moveCursor one-shot warped: %v", rec.calls)
 		}
 	})
 	t.Run("defaults never call the warp", func(t *testing.T) {
 		rec := &warpRecorder{ok: true}
 		run(t, DefaultSettings(), "next-display", rec)
 		if len(rec.calls) != 0 {
-			require.FailNowf(t, "test failure", "default one-shot warped: %v", rec.calls)
+			t.Fatalf("default one-shot warped: %v", rec.calls)
 		}
 	})
 	t.Run("failed one-shot apply does not warp", func(t *testing.T) {
@@ -266,7 +266,7 @@ func TestMoveCursorOneShot(t *testing.T) {
 			require.Error(t, err, "one-shot succeeded; want the apply error")
 		}
 		if len(rec.calls) != 0 {
-			require.FailNowf(t, "test failure", "failed one-shot warped: %v", rec.calls)
+			t.Fatalf("failed one-shot warped: %v", rec.calls)
 		}
 	})
 }
@@ -280,10 +280,10 @@ func TestMoveCursorWarpFailureIsIgnored(t *testing.T) {
 		require.NoErrorf(t, err, "next-display with failing warp: %v", err)
 	}
 	if w.frame.X < 1000 {
-		require.FailNowf(t, "test failure", "next-display frame = %+v; want B", w.frame)
+		t.Fatalf("next-display frame = %+v; want B", w.frame)
 	}
 	if len(rec.calls) != 1 {
-		require.FailNowf(t, "test failure", "warp calls = %d; want 1", len(rec.calls))
+		t.Fatalf("warp calls = %d; want 1", len(rec.calls))
 	}
 
 	b := &fakeHistoryBackend{states: map[string]*fakeWindowState{"w": fakeState("w", Rect{100, 100, 300, 300})}, next: []string{"w"}, displayList: cursorTwoDisplays}
@@ -305,7 +305,7 @@ func TestMoveCursorSurvivesSettingsReload(t *testing.T) {
 
 	performCursorAction(t, s, "left-half")
 	if len(rec.calls) != 0 {
-		require.FailNowf(t, "test failure", "setting off warped: %v", rec.calls)
+		t.Fatalf("setting off warped: %v", rec.calls)
 	}
 
 	on := DefaultSettings()
@@ -314,14 +314,14 @@ func TestMoveCursorSurvivesSettingsReload(t *testing.T) {
 	require.NotNil(t, s.warpCursor, "UpdateSettings dropped the warp function")
 	performCursorAction(t, s, "right-half")
 	if len(rec.calls) != 1 || rec.calls[0] != centerOf(w.frame) {
-		require.FailNowf(t, "test failure", "after enabling warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
+		t.Fatalf("after enabling warp calls = %v; want one call at %v", rec.calls, centerOf(w.frame))
 	}
 
 	s.UpdateSettings(DefaultSettings())
 	require.NotNil(t, s.warpCursor, "UpdateSettings dropped the warp function on disable")
 	performCursorAction(t, s, "left-half")
 	if len(rec.calls) != 1 {
-		require.FailNowf(t, "test failure", "after disabling warp calls = %d; want 1", len(rec.calls))
+		t.Fatalf("after disabling warp calls = %d; want 1", len(rec.calls))
 	}
 }
 
@@ -345,18 +345,18 @@ func TestMoveCursorSettingDecoding(t *testing.T) {
 			t.Run("omitted defaults to false", func(t *testing.T) {
 				got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 				if err != nil || get(got) {
-					require.FailNowf(t, "test failure", "omitted %s = %v, err %v; want false", key, get(got), err)
+					t.Fatalf("omitted %s = %v, err %v; want false", key, get(got), err)
 				}
 				require.Falsef(t, get(DefaultSettings()), "DefaultSettings %s = true; want false", key)
 			})
 			t.Run("booleans accepted", func(t *testing.T) {
 				got, err := DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":true}`))
 				if err != nil || !get(got) {
-					require.FailNowf(t, "test failure", "true decoded as %v, err %v", get(got), err)
+					t.Fatalf("true decoded as %v, err %v", get(got), err)
 				}
 				got, err = DecodeSettings(strings.NewReader(`{"version":1,"` + key + `":false}`))
 				if err != nil || get(got) {
-					require.FailNowf(t, "test failure", "false decoded as %v, err %v", get(got), err)
+					t.Fatalf("false decoded as %v, err %v", get(got), err)
 				}
 			})
 			t.Run("null and non-boolean rejected", func(t *testing.T) {
@@ -376,7 +376,7 @@ func TestMoveCursorSettingDecoding(t *testing.T) {
 				require.Containsf(t, string(data), `"`+key+`": true`, "encoded settings omit the enabled key: %s", data)
 				got, err := DecodeSettings(strings.NewReader(string(data)))
 				if err != nil || !get(got) {
-					require.FailNowf(t, "test failure", "round trip = %v, err %v; want true", get(got), err)
+					t.Fatalf("round trip = %v, err %v; want true", get(got), err)
 				}
 			})
 		})
@@ -387,7 +387,7 @@ func TestMoveCursorSettingDecoding(t *testing.T) {
 		on.MoveCursorAcrossDisplays = true
 		s := newActionSession(on)
 		if !s.moveCursor || !s.moveCursorAcrossDisplays {
-			require.FailNowf(t, "test failure", "newActionSession moveCursor=%v moveCursorAcrossDisplays=%v; want both true", s.moveCursor, s.moveCursorAcrossDisplays)
+			t.Fatalf("newActionSession moveCursor=%v moveCursorAcrossDisplays=%v; want both true", s.moveCursor, s.moveCursorAcrossDisplays)
 		}
 	})
 }

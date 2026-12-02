@@ -217,7 +217,7 @@ func testRunCurve(t *testing.T, c *direct, w *fakeWindow, now *float64, start fl
 		wantY := origin.Y + (destination.Y-origin.Y)*eased
 		for _, p := range w.positions[before:] {
 			if math.Abs(p.X-wantX) > 1 || math.Abs(p.Y-wantY) > 1 {
-				require.FailNowf(t, "test failure", "t=%.4f wrote (%v, %v), want about (%.2f, %.2f) on the curve", *now, p.X, p.Y, wantX, wantY)
+				t.Fatalf("t=%.4f wrote (%v, %v), want about (%.2f, %.2f) on the curve", *now, p.X, p.Y, wantX, wantY)
 			}
 			checked++
 		}
@@ -246,17 +246,17 @@ func TestDirectMoveFollowsCurveAndSettles(t *testing.T) {
 	assert.GreaterOrEqualf(t, checked, 10, "checked %d curve positions, want the animation to write many frames", checked)
 	require.Lenf(t, got, 1, "completions = %d, want 1", len(got))
 	if got[0] != destination {
-		assert.Failf(t, "test failure", "completion = %+v, want %+v", got[0], destination)
+		t.Errorf("completion = %+v, want %+v", got[0], destination)
 	}
 	if w.ax != destination {
-		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, destination)
+		t.Errorf("window frame = %+v, want %+v", w.ax, destination)
 	}
 	{
 		_, ok := c.destination(w)
 		assert.Falsef(t, ok || c.activity.window != nil, "the core still holds the window after completion")
 	}
 	if w.adjustments != 1 || w.restores != 1 {
-		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
+		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
 }
 
@@ -276,13 +276,13 @@ func TestDirectConstrainedWindowCompletesAtAchievedFrame(t *testing.T) {
 	want := geometry.Rect{X: 500, Y: 200, Width: 300, Height: 200}
 	require.Lenf(t, got, 1, "completions = %d, want 1", len(got))
 	if got[0] != want {
-		assert.Failf(t, "test failure", "completion = %+v, want the achieved frame %+v", got[0], want)
+		t.Errorf("completion = %+v, want the achieved frame %+v", got[0], want)
 	}
 	if w.ax != want {
-		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, want)
+		t.Errorf("window frame = %+v, want %+v", w.ax, want)
 	}
 	if w.restores != 1 {
-		assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
+		t.Errorf("restores = %d, want 1", w.restores)
 	}
 }
 
@@ -316,11 +316,11 @@ func TestDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 		assert.Equalf(t, writes, after, "writes after cancel = %d, want none", after-writes)
 	}
 	if w.ax != frozen {
-		assert.Failf(t, "test failure", "frame moved after cancel: %+v, want %+v", w.ax, frozen)
+		t.Errorf("frame moved after cancel: %+v, want %+v", w.ax, frozen)
 	}
 	assert.Emptyf(t, got, "completion ran after cancel: %+v", got)
 	if w.adjustments != 1 || w.restores != 1 {
-		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
+		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
 	{
 		_, ok := c.destination(w)
@@ -350,7 +350,7 @@ func TestDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	c.animate(w, AnimateRequest{To: second, Placement: &placement,
 		Completion: func(r geometry.Rect) { secondDone = append(secondDone, r) }})
 	if w.restores != 1 || w.adjustments != 2 {
-		assert.Failf(t, "test failure", "after replacement adjustments = %d, restores = %d; want 2 and 1", w.adjustments, w.restores)
+		t.Errorf("after replacement adjustments = %d, restores = %d; want 2 and 1", w.adjustments, w.restores)
 	}
 	{
 		d, ok := c.destination(w)
@@ -362,7 +362,7 @@ func TestDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	assert.Emptyf(t, firstDone, "the replaced animation completed: %+v", firstDone)
 	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != second, "second completion = %+v, want one at %+v", secondDone, second)
 	if w.ax != second {
-		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, second)
+		t.Errorf("window frame = %+v, want %+v", w.ax, second)
 	}
 }
 
@@ -383,11 +383,11 @@ func TestDirectFinishJumpsToDestination(t *testing.T) {
 	c.finish()
 	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
 	if w.ax != destination {
-		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, destination)
+		t.Errorf("window frame = %+v, want %+v", w.ax, destination)
 	}
 	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "finish left the animation attached")
 	if w.adjustments != 1 || w.restores != 1 {
-		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
+		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
 }
 
@@ -414,7 +414,7 @@ func TestDirectWindowDisappearsFailsCleanly(t *testing.T) {
 		assert.Equalf(t, writes, after, "writes after the window vanished = %d, want none", after-writes)
 	}
 	if w.restores != 1 {
-		assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
+		t.Errorf("restores = %d, want 1", w.restores)
 	}
 	assert.Falsef(t, c.activity.window != nil || c.activity.animation != nil, "the core still holds the window after failure")
 }
@@ -438,19 +438,19 @@ func TestDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	wantPosition := Point{X: math.Round(sample.Frame.X), Y: math.Round(sample.Frame.Y)}
 	wantSize := Size{Width: math.Round(sample.Frame.Width), Height: math.Round(sample.Frame.Height)}
 	if len(w.positions) == 0 || w.positions[0] != wantPosition {
-		require.FailNowf(t, "test failure", "first keyboard position = %+v, want %+v", w.positions, wantPosition)
+		t.Fatalf("first keyboard position = %+v, want %+v", w.positions, wantPosition)
 	}
 	if len(w.sizes) == 0 || w.sizes[0] != wantSize {
-		require.FailNowf(t, "test failure", "first keyboard size = %+v, want %+v", w.sizes, wantSize)
+		t.Fatalf("first keyboard size = %+v, want %+v", w.sizes, wantSize)
 	}
 	testRun(t, c, &now, 5, func() bool { return len(got) > 0 })
 	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
 	if w.ax != destination {
-		assert.Failf(t, "test failure", "window frame = %+v, want %+v", w.ax, destination)
+		t.Errorf("window frame = %+v, want %+v", w.ax, destination)
 	}
 	assert.Falsef(t, c.activity.keyboard != nil || c.activity.window != nil, "the keyboard session is still attached after completion")
 	if w.adjustments != 1 || w.restores != 1 {
-		assert.Failf(t, "test failure", "adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
+		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
 }
 
@@ -474,14 +474,14 @@ func TestDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	c.animate(w, AnimateRequest{To: secondDestination, Placement: &placement, Profile: ProfileKeyboard,
 		Completion: func(r geometry.Rect) { secondDone = append(secondDone, r) }})
 	if w.adjustments != 1 {
-		assert.Failf(t, "test failure", "adjustments = %d, want 1: a retarget must not begin another adjustment", w.adjustments)
+		t.Errorf("adjustments = %d, want 1: a retarget must not begin another adjustment", w.adjustments)
 	}
 	require.Falsef(t, c.activity.keyboard == nil || c.activity.keyboard.motion.destination != secondDestination, "keyboard session did not retarget to %+v", secondDestination)
 	testRun(t, c, &now, 5, func() bool { return len(secondDone) > 0 })
 	assert.Emptyf(t, firstDone, "the superseded completion ran: %+v", firstDone)
 	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != secondDestination, "completion = %+v, want one at %+v", secondDone, secondDestination)
 	if w.restores != 1 {
-		assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
+		t.Errorf("restores = %d, want 1", w.restores)
 	}
 }
 
@@ -515,7 +515,7 @@ func TestDirectMouseDownRule(t *testing.T) {
 		assert.Falsef(t, c.activity.pendingRelease != nil || c.activity.window != nil, "mouse down left the released snap pending")
 		assert.Emptyf(t, got, "cancelled released snap completed: %+v", got)
 		if w.adjustments != 0 {
-			assert.Failf(t, "test failure", "adjustments = %d, want none before the snap starts", w.adjustments)
+			t.Errorf("adjustments = %d, want none before the snap starts", w.adjustments)
 		}
 	})
 	t.Run("idle core does nothing", func(t *testing.T) {
@@ -585,7 +585,7 @@ func TestDirectReleasedSnapFallsBackWithoutWindowServer(t *testing.T) {
 	testRun(t, c, &now, 2, func() bool { return len(got) > 0 })
 	require.Falsef(t, len(got) != 1 || Valid(got[0]), "completions = %+v, want one null frame", got)
 	if w.adjustments != 0 || len(w.positions) != 0 {
-		assert.Failf(t, "test failure", "the window was moved after the snap gave up: adjustments %d, positions %v", w.adjustments, w.positions)
+		t.Errorf("the window was moved after the snap gave up: adjustments %d, positions %v", w.adjustments, w.positions)
 	}
 }
 
@@ -602,7 +602,7 @@ func TestDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 		c.animate(w, AnimateRequest{To: geometry.Rect{X: 500, Y: 200, Width: 600, Height: 400},
 			Completion: func(r geometry.Rect) { got = append(got, r) }})
 		if len(got) != 1 || Valid(got[0]) || w.adjustments != 0 {
-			assert.Failf(t, "test failure", "completions = %+v, adjustments = %d; want one null frame and no adjustment", got, w.adjustments)
+			t.Errorf("completions = %+v, adjustments = %d; want one null frame and no adjustment", got, w.adjustments)
 		}
 	})
 	t.Run("running motion cancels", func(t *testing.T) {
@@ -628,7 +628,7 @@ func TestDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "Mission Control did not cancel the running motion")
 		assert.Emptyf(t, got, "a cancelled motion completed: %+v", got)
 		if w.restores != 1 {
-			assert.Failf(t, "test failure", "restores = %d, want 1", w.restores)
+			t.Errorf("restores = %d, want 1", w.restores)
 		}
 	})
 }
@@ -664,10 +664,10 @@ func TestDirectDriverHooks(t *testing.T) {
 	destination := geometry.Rect{X: 500, Y: 200, Width: 600, Height: 400}
 	c.animate(w, AnimateRequest{To: destination, Placement: &placement})
 	if len(driver.starts) != 1 || driver.starts[0] != destination {
-		require.FailNowf(t, "test failure", "driver starts = %+v, want one for %+v", driver.starts, destination)
+		t.Fatalf("driver starts = %+v, want one for %+v", driver.starts, destination)
 	}
 	if c.drivingInterval != 1.0/120 {
-		assert.Failf(t, "test failure", "drive interval = %v, want 1/120", c.drivingInterval)
+		t.Errorf("drive interval = %v, want 1/120", c.drivingInterval)
 	}
 	c.drive(nil)
 	now = 0.004
@@ -679,7 +679,7 @@ func TestDirectDriverHooks(t *testing.T) {
 	stopsBefore := driver.stops
 	c.cancel()
 	if driver.stops != stopsBefore+1 {
-		assert.Failf(t, "test failure", "cancel stopped the driver %d times, want 1", driver.stops-stopsBefore)
+		t.Errorf("cancel stopped the driver %d times, want 1", driver.stops-stopsBefore)
 	}
 
 	idle := &testDriver{rate: 60}
@@ -687,7 +687,7 @@ func TestDirectDriverHooks(t *testing.T) {
 	quiet.animate(newFakeWindow(geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300}),
 		AnimateRequest{To: destination, Placement: &placement})
 	if len(idle.starts) != 0 || idle.stops != 0 {
-		assert.Failf(t, "test failure", "a core that does not advance itself called the driver: starts %d, stops %d", len(idle.starts), idle.stops)
+		t.Errorf("a core that does not advance itself called the driver: starts %d, stops %d", len(idle.starts), idle.stops)
 	}
 }
 

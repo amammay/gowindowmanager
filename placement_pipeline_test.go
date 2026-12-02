@@ -64,11 +64,11 @@ func TestForgetUserMoveKeepsConstrainedFrame(t *testing.T) {
 			wantRestore = Rect{Width: 100, Height: 100}
 		}
 		if p.history.state.restoreFrame != wantRestore {
-			require.FailNowf(t, "test failure", "constrained=%v restore=%v, want %v", constrained, p.history.state.restoreFrame, wantRestore)
+			t.Fatalf("constrained=%v restore=%v, want %v", constrained, p.history.state.restoreFrame, wantRestore)
 		}
 		state := p.history.state
 		if state.lastAction != "" || state.preMaxValid || state.halfCycleIndex != 2 || state.lastSubPosition != "" {
-			require.FailNowf(t, "test failure", "constrained=%v repeat state kept: %+v", constrained, *state)
+			t.Fatalf("constrained=%v repeat state kept: %+v", constrained, *state)
 		}
 	}
 }
@@ -81,7 +81,7 @@ func TestForgetUserMoveLeavesUnmovedWindow(t *testing.T) {
 	}
 	p.forgetUserMove()
 	if p.history.state.lastAction != "left-half" || p.history.state.halfCycleIndex != 1 {
-		require.FailNowf(t, "test failure", "unmoved window lost its repeat state: %+v", *p.history.state)
+		t.Fatalf("unmoved window lost its repeat state: %+v", *p.history.state)
 	}
 }
 
@@ -98,10 +98,10 @@ func TestRecordPlacementHistoryStayedPutKeepsLastAction(t *testing.T) {
 	s.recordPlacementHistory(p, settlement)
 	state := p.history.state
 	if state.lastAction != "left-half" || state.actionCount != 3 {
-		require.FailNowf(t, "test failure", "stayed-put action replaced the history: %+v", *state)
+		t.Fatalf("stayed-put action replaced the history: %+v", *state)
 	}
 	if state.lastFrame != p.target.frame || state.lastShortcutGroup != "cmd+x" || state.lastShortcutAction != "next-display" {
-		require.FailNowf(t, "test failure", "stayed-put action did not advance the shortcut cycle: %+v", *state)
+		t.Fatalf("stayed-put action did not advance the shortcut cycle: %+v", *state)
 	}
 	require.True(t, settlement.historyRecorded, "historyRecorded not set")
 }

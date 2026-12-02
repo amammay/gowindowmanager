@@ -68,7 +68,7 @@ func TestLoginItemPlistLayout(t *testing.T) {
 	path, err := agent.Install("", false)
 	require.NoError(t, err)
 	if path != agent.plistPath {
-		require.FailNowf(t, "test failure", "Install returned %q; want %q", path, agent.plistPath)
+		t.Fatalf("Install returned %q; want %q", path, agent.plistPath)
 	}
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -162,12 +162,12 @@ func TestLoginItemInstallIsIdempotentAndAtomic(t *testing.T) {
 	info, err := os.Stat(agent.plistPath)
 	require.NoError(t, err)
 	if info.Mode().Perm() != 0o644 {
-		require.FailNowf(t, "test failure", "plist mode = %o; want 644", info.Mode().Perm())
+		t.Fatalf("plist mode = %o; want 644", info.Mode().Perm())
 	}
 	logInfo, err := os.Stat(agent.logDir)
 	require.NoError(t, err)
 	if !logInfo.IsDir() || logInfo.Mode().Perm() != 0o700 {
-		require.FailNowf(t, "test failure", "log directory mode = %v; want a directory with mode 0700", logInfo.Mode())
+		t.Fatalf("log directory mode = %v; want a directory with mode 0700", logInfo.Mode())
 	}
 	{
 		temps := leftoverLoginItemTemps(t, filepath.Dir(agent.plistPath))
@@ -177,7 +177,7 @@ func TestLoginItemInstallIsIdempotentAndAtomic(t *testing.T) {
 	absolute, err := filepath.Abs(config)
 	require.NoError(t, err)
 	if !equalStrings(args[2:], []string{"--config", absolute, "--menu-bar"}) {
-		require.FailNowf(t, "test failure", "arguments after listen = %q", args[2:])
+		t.Fatalf("arguments after listen = %q", args[2:])
 	}
 }
 
@@ -318,10 +318,10 @@ func TestDefaultLoginItemAgentUsesHome(t *testing.T) {
 	agent, err := defaultLoginItemAgent()
 	require.NoError(t, err)
 	if want := filepath.Join(home, "Library", "LaunchAgents", "io.github.amammay.gowindowmanager.plist"); agent.plistPath != want {
-		require.FailNowf(t, "test failure", "plistPath = %q; want %q", agent.plistPath, want)
+		t.Fatalf("plistPath = %q; want %q", agent.plistPath, want)
 	}
 	if want := filepath.Join(home, "Library", "Logs", "gowindowmanager"); agent.logDir != want {
-		require.FailNowf(t, "test failure", "logDir = %q; want %q", agent.logDir, want)
+		t.Fatalf("logDir = %q; want %q", agent.logDir, want)
 	}
 }
 
@@ -377,7 +377,7 @@ func TestLoginItemCommandInstallStatusRemove(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "settings.json")
 	noErr(t, WriteSettingsFile(config, DefaultSettings()))
 	noAction := func(action string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "login-item must not run action %q", action)
+		t.Fatalf("login-item must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
@@ -449,7 +449,7 @@ func TestLoginItemStatusReportsStaleProgram(t *testing.T) {
 	var out bytes.Buffer
 	noErr(t, runLoginItemCommand(loginItemArgs{verb: "status"}, agent, &launchAgentBackend{agent: agent}, &out))
 	if !strings.HasPrefix(out.String(), "not installed\n") || !strings.Contains(out.String(), exe+", which does not exist") {
-		require.FailNowf(t, "test failure", "stale status output = %q", out.String())
+		t.Fatalf("stale status output = %q", out.String())
 	}
 }
 
@@ -475,7 +475,7 @@ func TestListenInstallsLaunchAgentWhenSettingIsOn(t *testing.T) {
 	errText := runListenWithHome(t, "--config", config, "--menu-bar")
 	require.Containsf(t, errText, "launchOnLogin is on and the login item was missing; installed "+plist, "stderr = %q; want one install line", errText)
 	if strings.Count(errText, "\n") != 1 {
-		require.FailNowf(t, "test failure", "stderr has %d lines; want one", strings.Count(errText, "\n"))
+		t.Fatalf("stderr has %d lines; want one", strings.Count(errText, "\n"))
 	}
 	data, err := os.ReadFile(plist)
 	require.NoErrorf(t, err, "listener did not install the agent: %v", err)

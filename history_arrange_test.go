@@ -2,11 +2,9 @@ package main
 
 import (
 	"errors"
+	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
@@ -28,16 +26,16 @@ func TestTileActiveAppUsesFocusedDisplayAndPreservesAXOrder(t *testing.T) {
 	err := performTileActiveApp(settings.DisabledApps, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) { return displays, 0, nil }, nil)
 	require.NoError(t, err)
 	if firstState.applied[0] != (Rect{X: -100, Y: -40, Width: 50.5, Height: 41}) {
-		assert.Failf(t, "test failure", "first AX window target = %+v", firstState.applied)
+		t.Errorf("first AX window target = %+v", firstState.applied)
 	}
 	if secondState.applied[0] != (Rect{X: -49.5, Y: -40, Width: 50.5, Height: 41}) {
-		assert.Failf(t, "test failure", "second AX window target = %+v", secondState.applied)
+		t.Errorf("second AX window target = %+v", secondState.applied)
 	}
 	if otherDisplayState.applyCalls != 0 || otherDisplayState.closed != 1 {
-		assert.Failf(t, "test failure", "other-display window apply=%d close=%d", otherDisplayState.applyCalls, otherDisplayState.closed)
+		t.Errorf("other-display window apply=%d close=%d", otherDisplayState.applyCalls, otherDisplayState.closed)
 	}
 	if firstState.closed != 1 || secondState.closed != 1 || focusState.closed != 1 {
-		assert.Failf(t, "test failure", "handle cleanup focus=%d first=%d second=%d", focusState.closed, firstState.closed, secondState.closed)
+		t.Errorf("handle cleanup focus=%d first=%d second=%d", focusState.closed, firstState.closed, secondState.closed)
 	}
 }
 
@@ -54,7 +52,7 @@ func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
 	}, nil)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.blocked"), "expected exclusion error, got %v", err)
 	if displayCalls != 0 || focus.enumerationCalls != 0 || state.closed != 1 {
-		require.FailNowf(t, "test failure", "excluded tile side effects displays=%d enumerate=%d closed=%d", displayCalls, focus.enumerationCalls, state.closed)
+		t.Fatalf("excluded tile side effects displays=%d enumerate=%d closed=%d", displayCalls, focus.enumerationCalls, state.closed)
 	}
 }
 
@@ -74,14 +72,14 @@ func TestTileActiveAppContinuesAfterDisappearingWindowAndClosesAllHandles(t *tes
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected partial placement error, got %v", err)
 	for i, state := range states {
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "window %d closed %d times", i, state.closed)
+			t.Errorf("window %d closed %d times", i, state.closed)
 		}
 	}
 	if states[0].applyCalls != 1 || states[1].applyCalls != 1 || states[2].applyCalls != 1 {
-		assert.Failf(t, "test failure", "batch stopped early: applies=%d/%d/%d", states[0].applyCalls, states[1].applyCalls, states[2].applyCalls)
+		t.Errorf("batch stopped early: applies=%d/%d/%d", states[0].applyCalls, states[1].applyCalls, states[2].applyCalls)
 	}
 	if states[2].applied[0] != (Rect{X: 0, Y: 30, Width: 45, Height: 30}) {
-		assert.Failf(t, "test failure", "third target after partial failure = %+v", states[2].applied)
+		t.Errorf("third target after partial failure = %+v", states[2].applied)
 	}
 }
 
@@ -101,10 +99,10 @@ func TestTileMixedResultsUpdateOnlySuccessfulTrackedHistory(t *testing.T) {
 	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordBatchPlacement)
 	require.Error(t, err, "expected partial failure")
 	if s.states[0].lastAction != "" || s.states[0].preMaxValid || s.states[0].lastFrame != a.frame || s.states[0].restoreFrame != (Rect{1, 2, 3, 4}) {
-		require.FailNowf(t, "test failure", "successful history = %+v", s.states[0])
+		t.Fatalf("successful history = %+v", s.states[0])
 	}
 	if *s.states[1] != beforeFailure {
-		require.FailNowf(t, "test failure", "failed write changed history: %+v", s.states[1])
+		t.Fatalf("failed write changed history: %+v", s.states[1])
 	}
 }
 
@@ -120,11 +118,11 @@ func TestTileActiveAppActionLeavesListenerHistoryAvailable(t *testing.T) {
 	}
 	mustPerform(t, session, "left-half")
 	if len(session.states) != 1 {
-		require.FailNowf(t, "test failure", "initial history states=%d", len(session.states))
+		t.Fatalf("initial history states=%d", len(session.states))
 	}
 	mustPerform(t, session, "tile-active-app")
 	if called != 1 || len(session.states) != 1 {
-		require.FailNowf(t, "test failure", "tile call=%d history states=%d", called, len(session.states))
+		t.Fatalf("tile call=%d history states=%d", called, len(session.states))
 	}
 	mustPerform(t, session, "restore")
 	wantFrame(t, state, Rect{10, 10, 20, 20}, "restore after tile")
@@ -157,7 +155,7 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 	}, nil)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "stopped responding"), "expected enumeration error, got %v", err)
 	if focusState.closed != 1 || childState.closed != 1 || displayCalls != 1 {
-		require.FailNowf(t, "test failure", "partial enumeration cleanup focus=%d child=%d displays=%d", focusState.closed, childState.closed, displayCalls)
+		t.Fatalf("partial enumeration cleanup focus=%d child=%d displays=%d", focusState.closed, childState.closed, displayCalls)
 	}
 }
 
@@ -185,24 +183,24 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 	// The first AX window is placed last. The middle entry fails, while the
 	// final planned entry still runs; all targets use first AX window's size.
 	if states[1].applied[0] != (Rect{X: -120, Y: -60, Width: 120, Height: 100}) || len(states[2].applied) != 1 || states[0].applied[0] != (Rect{X: -180, Y: 0, Width: 120, Height: 100}) {
-		require.FailNowf(t, "test failure", "cascade targets first=%+v second=%+v third=%+v", states[0].applied, states[1].applied, states[2].applied)
+		t.Fatalf("cascade targets first=%+v second=%+v third=%+v", states[0].applied, states[1].applied, states[2].applied)
 	}
 	for i, state := range states {
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "window %d closed %d times", i, state.closed)
+			t.Errorf("window %d closed %d times", i, state.closed)
 		}
 	}
 	if tracked[1].restoreFrame != (Rect{5, 6, 7, 8}) || tracked[1].lastAction != "" || tracked[1].lastFrame != states[1].frame {
-		assert.Failf(t, "test failure", "successful cascade history did not preserve restore or reset repeat: %+v", tracked[1])
+		t.Errorf("successful cascade history did not preserve restore or reset repeat: %+v", tracked[1])
 	}
 	if tracked[0].restoreFrame != (Rect{1, 2, 3, 4}) || tracked[0].lastAction != "" || tracked[2].lastAction != "right-half" {
-		assert.Failf(t, "test failure", "history update on successful and failed targets: first=%+v third=%+v", tracked[0], tracked[2])
+		t.Errorf("history update on successful and failed targets: first=%+v third=%+v", tracked[0], tracked[2])
 	}
 	original := tracked[0].restoreFrame
 	session.open = func() (historyWindow, error) { return &fakeWindow{state: states[0], snapshot: states[0].frame}, nil }
 	session.displays = func() ([]Display, int, error) { return []Display{{Frame: bounds, Visible: bounds}}, 0, nil }
 	if err := session.Perform("restore"); err != nil || states[0].frame != original {
-		require.FailNowf(t, "test failure", "restore after cascade frame=%+v err=%v want=%+v", states[0].frame, err, original)
+		t.Fatalf("restore after cascade frame=%+v err=%v want=%+v", states[0].frame, err, original)
 	}
 }
 
@@ -231,7 +229,7 @@ func TestCascadeActiveAppExclusionBeforeEnumeration(t *testing.T) {
 		return singleDisplay, 0, nil
 	}, nil)
 	if err == nil || focus.enumerationCalls != 0 || displayCalls != 0 || state.closed != 1 {
-		require.FailNowf(t, "test failure", "err=%v enumerations=%d displays=%d closes=%d", err, focus.enumerationCalls, displayCalls, state.closed)
+		t.Fatalf("err=%v enumerations=%d displays=%d closes=%d", err, focus.enumerationCalls, displayCalls, state.closed)
 	}
 }
 
@@ -267,7 +265,7 @@ func assertCascadeOffset(t *testing.T, states []*fakeWindowState, delta float64)
 	require.Lenf(t, got, 3, "cascade applied %d targets; want 3", len(got))
 	for i := range want {
 		if got[i] != want[i] {
-			assert.Failf(t, "test failure", "cascade target %d = %+v; want %+v (delta %v)", i, got[i], want[i], delta)
+			t.Errorf("cascade target %d = %+v; want %+v (delta %v)", i, got[i], want[i], delta)
 		}
 	}
 }

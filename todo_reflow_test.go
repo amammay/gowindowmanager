@@ -128,10 +128,10 @@ func TestTodoReflowRightSidebarShiftsWindowsAndPlacesTodo(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo, shifted)
 	noErr(t, r.s.reflowTodo(false))
 	if want := []Rect{{0, 0, 600, 800}}; !slices.Equal(shifted.state.applied, want) {
-		assert.Failf(t, "test failure", "shifted window applied %v; want %v", shifted.state.applied, want)
+		t.Errorf("shifted window applied %v; want %v", shifted.state.applied, want)
 	}
 	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 }
 
@@ -143,10 +143,10 @@ func TestTodoReflowLeftSidebarShiftsWindowsAndPlacesTodo(t *testing.T) {
 	r := newTodoTestRig(settings, todoOneDisplay, 0, todo, shifted)
 	noErr(t, r.s.reflowTodo(false))
 	if want := []Rect{{400, 0, 500, 800}}; !slices.Equal(shifted.state.applied, want) {
-		assert.Failf(t, "test failure", "shifted window applied %v; want %v", shifted.state.applied, want)
+		t.Errorf("shifted window applied %v; want %v", shifted.state.applied, want)
 	}
 	if want := []Rect{{0, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestTodoReflowLeavesWindowsOnOtherDisplaysAlone(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), displays, 0, todo, elsewhere)
 	noErr(t, r.s.reflowTodo(false))
 	if len(elsewhere.state.applied) != 0 {
-		assert.Failf(t, "test failure", "window on another display applied %v", elsewhere.state.applied)
+		t.Errorf("window on another display applied %v", elsewhere.state.applied)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestTodoReflowExcludesTodoWindowFromShifting(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	noErr(t, r.s.reflowTodo(false))
 	if len(todo.state.applied) != 1 {
-		assert.Failf(t, "test failure", "todo window applied %d times; want only its own placement", len(todo.state.applied))
+		t.Errorf("todo window applied %d times; want only its own placement", len(todo.state.applied))
 	}
 }
 
@@ -181,10 +181,10 @@ func TestTodoReflowTodoModeOffMovesTodoWithoutShifting(t *testing.T) {
 	r := newTodoTestRig(settings, todoOneDisplay, 0, todo, shifted)
 	noErr(t, r.s.reflowTodo(false))
 	if len(shifted.state.applied) != 0 {
-		assert.Failf(t, "test failure", "window shifted with Todo mode off: %v", shifted.state.applied)
+		t.Errorf("window shifted with Todo mode off: %v", shifted.state.applied)
 	}
 	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 }
 
@@ -196,10 +196,10 @@ func TestTodoReflowTodoOffMovesTodoWithoutShifting(t *testing.T) {
 	r := newTodoTestRig(settings, todoOneDisplay, 0, todo, shifted)
 	noErr(t, r.s.reflowTodo(false))
 	if len(shifted.state.applied) != 0 {
-		assert.Failf(t, "test failure", "window shifted with the todo feature off: %v", shifted.state.applied)
+		t.Errorf("window shifted with the todo feature off: %v", shifted.state.applied)
 	}
 	if len(todo.state.applied) != 1 {
-		assert.Failf(t, "test failure", "todo window applied %d times; want 1", len(todo.state.applied))
+		t.Errorf("todo window applied %d times; want 1", len(todo.state.applied))
 	}
 }
 
@@ -211,7 +211,7 @@ func TestTodoReflowPercentSidebarWidth(t *testing.T) {
 	r := newTodoTestRig(settings, todoOneDisplay, 0, todo)
 	noErr(t, r.s.reflowTodo(false))
 	if want := []Rect{{750, 0, 250, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 }
 
@@ -226,10 +226,10 @@ func TestTodoReflowAppliesEdgeGapsToSidebarTarget(t *testing.T) {
 	// The usable frame is {30 10 930 770}, so the strip is 400 wide at its right
 	// edge, and the other window is shifted to end at the reserved edge 560.
 	if want := []Rect{{560, 10, 400, 770}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 	if want := []Rect{{0, 0, 560, 800}}; !slices.Equal(shifted.state.applied, want) {
-		assert.Failf(t, "test failure", "shifted window applied %v; want %v", shifted.state.applied, want)
+		t.Errorf("shifted window applied %v; want %v", shifted.state.applied, want)
 	}
 }
 
@@ -241,7 +241,7 @@ func TestTodoReflowGapSizeInsetsSidebarTarget(t *testing.T) {
 	noErr(t, r.s.reflowTodo(false))
 	want := todoWindowTarget(Rect{0, 0, 1000, 800}, 400, todoSideRight, 10)
 	if len(todo.state.applied) != 1 || todo.state.applied[0] != want {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 	require.NotEqual(t, Rect{600, 0, 400, 800}, want, "gap size did not change the sidebar target")
 }
@@ -256,7 +256,7 @@ func TestTodoReflowSidebarSideComesFromSettingNotAction(t *testing.T) {
 	mustPerform(t, a.s, "left-todo")
 	mustPerform(t, b.s, "right-todo")
 	if first.state.applied[0] != (Rect{600, 0, 400, 800}) || second.state.applied[0] != (Rect{0, 0, 400, 800}) {
-		assert.Failf(t, "test failure", "sides = %v and %v; want the setting to pick the side", first.state.applied, second.state.applied)
+		t.Errorf("sides = %v and %v; want the setting to pick the side", first.state.applied, second.state.applied)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestTodoReflowAppWithoutWindowsIsError(t *testing.T) {
 	err := r.s.reflowTodo(true)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "todo application com.todo has no window"), "error = %v; want no-window error", err)
 	if r.focused.closed != 1 {
-		assert.Failf(t, "test failure", "focused window closed %d times; want 1", r.focused.closed)
+		t.Errorf("focused window closed %d times; want 1", r.focused.closed)
 	}
 }
 
@@ -290,19 +290,19 @@ func TestTodoReflowRemembersAndReusesWindowID(t *testing.T) {
 	r.native.ids[second] = 8
 	noErr(t, r.s.reflowTodo(false))
 	if !r.s.todoWindow.known || r.s.todoWindow.id != 7 {
-		require.FailNowf(t, "test failure", "remembered = %v, %d; want 7", r.s.todoWindow.known, r.s.todoWindow.id)
+		t.Fatalf("remembered = %v, %d; want 7", r.s.todoWindow.known, r.s.todoWindow.id)
 	}
 	// The application now lists the second window first, but 7 still exists.
 	r.native.windows[todoTestApp] = []historyWindow{second, first}
 	noErr(t, r.s.reflowTodo(false))
 	if len(first.state.applied) != 2 || len(second.state.applied) != 0 {
-		assert.Failf(t, "test failure", "remembered window not reused: first %d, second %d placements", len(first.state.applied), len(second.state.applied))
+		t.Errorf("remembered window not reused: first %d, second %d placements", len(first.state.applied), len(second.state.applied))
 	}
 	// Window 7 disappears, so the first listed window becomes the Todo window.
 	r.native.windows[todoTestApp] = []historyWindow{second}
 	noErr(t, r.s.reflowTodo(false))
 	if r.s.todoWindow.id != 8 || len(second.state.applied) != 1 {
-		assert.Failf(t, "test failure", "after reset: id %d, second placements %d; want 8 and 1", r.s.todoWindow.id, len(second.state.applied))
+		t.Errorf("after reset: id %d, second placements %d; want 8 and 1", r.s.todoWindow.id, len(second.state.applied))
 	}
 }
 
@@ -348,7 +348,7 @@ func TestTodoReflowDisabledFocusedAppRefused(t *testing.T) {
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "disabledApps"), "error = %v; want the disabledApps refusal", err)
 	assert.False(t, len(todo.state.applied) != 0 || len(shifted.state.applied) != 0 || todo.brings != 0, "refused reflow still moved or brought windows to front")
 	if r.focused.closed != 1 {
-		assert.Failf(t, "test failure", "focused window closed %d times; want 1", r.focused.closed)
+		t.Errorf("focused window closed %d times; want 1", r.focused.closed)
 	}
 }
 
@@ -364,7 +364,7 @@ func TestTodoReflowDisabledTodoAppStillPlaced(t *testing.T) {
 		require.NoErrorf(t, err, "reflowTodo: %v", err)
 	}
 	if len(todo.state.applied) != 1 {
-		assert.Failf(t, "test failure", "todo placements = %d; want 1", len(todo.state.applied))
+		t.Errorf("todo placements = %d; want 1", len(todo.state.applied))
 	}
 }
 
@@ -377,7 +377,7 @@ func TestTodoReflowPartialFailureKeepsGoing(t *testing.T) {
 	err := r.s.reflowTodo(false)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "write refused") || !strings.Contains(err.Error(), "todo placement failures"), "error = %v; want the joined placement failure", err)
 	if len(good.state.applied) != 1 || len(todo.state.applied) != 1 {
-		assert.Failf(t, "test failure", "good window %d and todo %d placements; want both attempted", len(good.state.applied), len(todo.state.applied))
+		t.Errorf("good window %d and todo %d placements; want both attempted", len(good.state.applied), len(todo.state.applied))
 	}
 }
 
@@ -396,11 +396,11 @@ func TestTodoReflowRaisesTodoWindowOnlyWhenAsked(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	noErr(t, r.s.reflowTodo(false))
 	if todo.brings != 0 {
-		require.FailNowf(t, "test failure", "brought to front %d times without bringToFront", todo.brings)
+		t.Fatalf("brought to front %d times without bringToFront", todo.brings)
 	}
 	noErr(t, r.s.reflowTodo(true))
 	if todo.brings != 1 {
-		require.FailNowf(t, "test failure", "brought to front %d times with bringToFront; want 1", todo.brings)
+		t.Fatalf("brought to front %d times with bringToFront; want 1", todo.brings)
 	}
 	todo.bringErr = errors.New("bring refused")
 	{
@@ -414,7 +414,7 @@ func TestTodoReflowIsNotRecordedInHistory(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	mustPerform(t, r.s, "right-todo")
 	if len(r.s.states) != 0 {
-		assert.Failf(t, "test failure", "reflow recorded %d history entries", len(r.s.states))
+		t.Errorf("reflow recorded %d history entries", len(r.s.states))
 	}
 }
 
@@ -426,7 +426,7 @@ func TestTodoPerformNamesDispatchIdentically(t *testing.T) {
 	mustShortcut(t, a.s, Shortcut{Key: "Left", Modifiers: []string{"Control"}, Action: "left-todo"})
 	mustShortcut(t, b.s, Shortcut{Key: "Right", Modifiers: []string{"Control"}, Action: "right-todo"})
 	if !slices.Equal(left.state.applied, right.state.applied) || left.brings != right.brings {
-		assert.Failf(t, "test failure", "left-todo %v brings %d; right-todo %v brings %d", left.state.applied, left.brings, right.state.applied, right.brings)
+		t.Errorf("left-todo %v brings %d; right-todo %v brings %d", left.state.applied, left.brings, right.state.applied, right.brings)
 	}
 }
 
@@ -438,10 +438,10 @@ func TestTodoReflowTitleBarRunsWithFocusedWindow(t *testing.T) {
 	focused.allWindows = []historyWindow{todo}
 	noErr(t, r.s.performTitleBarAction(focused, "left-todo", false))
 	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) || todo.brings != 1 {
-		assert.Failf(t, "test failure", "title bar reflow applied %v brings %d; want %v and one bring", todo.state.applied, todo.brings, want)
+		t.Errorf("title bar reflow applied %v brings %d; want %v and one bring", todo.state.applied, todo.brings, want)
 	}
 	if focused.state.closed != 1 {
-		assert.Failf(t, "test failure", "focused window closed %d times; want 1", focused.state.closed)
+		t.Errorf("focused window closed %d times; want 1", focused.state.closed)
 	}
 }
 
@@ -455,13 +455,13 @@ func TestTodoOneShotReflowsWithFreshSession(t *testing.T) {
 	displays := func() ([]Display, int, error) { return todoOneDisplay, 0, nil }
 	noErr(t, performTodoOneShot(todoTestSettings(), open, displays, native))
 	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "one-shot todo applied %v; want %v", todo.state.applied, want)
+		t.Errorf("one-shot todo applied %v; want %v", todo.state.applied, want)
 	}
 	if want := []Rect{{0, 0, 600, 800}}; !slices.Equal(shifted.state.applied, want) {
-		assert.Failf(t, "test failure", "one-shot shifted applied %v; want %v", shifted.state.applied, want)
+		t.Errorf("one-shot shifted applied %v; want %v", shifted.state.applied, want)
 	}
 	if todo.brings != 1 {
-		assert.Failf(t, "test failure", "one-shot brought to front %d times; want 1", todo.brings)
+		t.Errorf("one-shot brought to front %d times; want 1", todo.brings)
 	}
 }
 
@@ -480,7 +480,7 @@ func TestTodoReflowRemembersIDAcrossSettingsReload(t *testing.T) {
 	noErr(t, r.s.reflowTodo(false))
 	r.s.UpdateSettings(todoTestSettings())
 	if !r.s.todoWindow.known || r.s.todoWindow.id != 7 || r.s.todoWindow.native == nil {
-		assert.Failf(t, "test failure", "reload lost the Todo window: known %v id %d native %v", r.s.todoWindow.known, r.s.todoWindow.id, r.s.todoWindow.native != nil)
+		t.Errorf("reload lost the Todo window: known %v id %d native %v", r.s.todoWindow.known, r.s.todoWindow.id, r.s.todoWindow.native != nil)
 	}
 	changed := todoTestSettings()
 	changed.TodoApplication = "com.other.todo"
@@ -546,14 +546,14 @@ func TestTodoNewWindowSkipsTodoApplicationInTodoMode(t *testing.T) {
 	todoState.bundleID, todoState.bundleAvailable = todoTestApp, true
 	f.ctrl.apply(&fakeWindow{state: todoState, snapshot: todoState.frame})
 	if todoState.applyCalls != 0 || todoState.closed != 1 {
-		assert.Failf(t, "test failure", "Todo window: applies %d closes %d; want 0 and 1", todoState.applyCalls, todoState.closed)
+		t.Errorf("Todo window: applies %d closes %d; want 0 and 1", todoState.applyCalls, todoState.closed)
 	}
 
 	otherState := fakeState("other", Rect{10, 10, 20, 20})
 	otherState.bundleID, otherState.bundleAvailable = "com.other", true
 	f.ctrl.apply(&fakeWindow{state: otherState, snapshot: otherState.frame})
 	if otherState.applyCalls != 1 {
-		assert.Failf(t, "test failure", "other window applied %d times; want 1", otherState.applyCalls)
+		t.Errorf("other window applied %d times; want 1", otherState.applyCalls)
 	}
 }
 
@@ -564,7 +564,7 @@ func TestTodoNewWindowAppliedWithTodoModeOff(t *testing.T) {
 	st.bundleID, st.bundleAvailable = todoTestApp, true
 	f.ctrl.apply(&fakeWindow{state: st, snapshot: st.frame})
 	if st.applyCalls != 1 {
-		assert.Failf(t, "test failure", "Todo application window with Todo mode off applied %d times; want 1", st.applyCalls)
+		t.Errorf("Todo application window with Todo mode off applied %d times; want 1", st.applyCalls)
 	}
 }
 
@@ -582,7 +582,7 @@ func TestTodoOwnProcessWindowIsNotShifted(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo, own)
 	noErr(t, r.s.reflowTodo(false))
 	if len(own.state.applied) != 0 {
-		assert.Failf(t, "test failure", "own-process window shifted to %v", own.state.applied)
+		t.Errorf("own-process window shifted to %v", own.state.applied)
 	}
 }
 
@@ -593,7 +593,7 @@ func TestTodoReflowConstrainedRightSidebarAlignsToZoneEdge(t *testing.T) {
 	noErr(t, r.s.reflowTodo(false))
 	want := []Rect{{600, 0, 400, 800}, {500, 0, 500, 800}}
 	if !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 	{
 		got := todo.state.frame
@@ -610,7 +610,7 @@ func TestTodoReflowConstrainedLeftSidebarAlignsToZoneEdge(t *testing.T) {
 	noErr(t, r.s.reflowTodo(false))
 	want := []Rect{{0, 0, 400, 800}, {0, 0, 500, 800}}
 	if !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want %v", todo.state.applied, want)
 	}
 }
 
@@ -619,6 +619,6 @@ func TestTodoReflowSuccessfulWriteIsNotCorrected(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	noErr(t, r.s.reflowTodo(false))
 	if want := []Rect{{600, 0, 400, 800}}; !slices.Equal(todo.state.applied, want) {
-		assert.Failf(t, "test failure", "todo window applied %v; want one write %v", todo.state.applied, want)
+		t.Errorf("todo window applied %v; want one write %v", todo.state.applied, want)
 	}
 }

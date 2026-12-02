@@ -67,7 +67,7 @@ func settingsControlByID(t *testing.T, model settingsWindowModel, id string) set
 			}
 		}
 	}
-	require.FailNowf(t, "test failure", "no control %q in the model", id)
+	t.Fatalf("no control %q in the model", id)
 	return settingsControl{}
 }
 
@@ -226,7 +226,7 @@ func TestSettingsWindowModelSnapAreasFollowUpstream(t *testing.T) {
 		settingsControlByID(t, model, settingsIDAnimateFootprint).On ||
 		settingsControlByID(t, model, settingsIDSnapBeforeReachingEdges).On ||
 		settingsControlByID(t, model, settingsIDPreventMissionControlDragging).On {
-		require.FailNowf(t, "test failure", "snap area defaults = %+v", model.Tabs[1].Controls)
+		t.Fatalf("snap area defaults = %+v", model.Tabs[1].Controls)
 	}
 	settings.UnsnapRestore = false
 	require.False(t, settingsControlByID(t, settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true}), settingsIDUnsnapRestoreFromSizeChange).Enabled, "the size change restore is enabled with unsnap restore off")
@@ -292,7 +292,7 @@ func TestSettingsWindowCursorScreenDetectionUnderAcrossDisplays(t *testing.T) {
 				continue
 			}
 			if i+1 >= len(tab.Controls) || tab.Controls[i+1].ID != settingsIDUseCursorScreenDetection {
-				require.FailNowf(t, "test failure", "control after Across Display Settings = %+v", tab.Controls[i+1])
+				t.Fatalf("control after Across Display Settings = %+v", tab.Controls[i+1])
 			}
 			return
 		}

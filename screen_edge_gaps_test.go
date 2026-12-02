@@ -24,7 +24,7 @@ func TestApplyScreenEdgeGapsZeroReturnsSameSlice(t *testing.T) {
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, MainScreenOnly: true})
 	require.False(t, len(got) != 1 || &got[0] != &displays[0], "zero gaps did not return the input slice")
 	if got[0].Visible != (Rect{0, 0, 1000, 800}) {
-		require.FailNowf(t, "test failure", "zero gaps changed Visible to %+v", got[0].Visible)
+		t.Fatalf("zero gaps changed Visible to %+v", got[0].Visible)
 	}
 }
 
@@ -44,7 +44,7 @@ func TestApplyScreenEdgeGapsEachEdgeAndAllTogether(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := applyScreenEdgeGaps([]Display{origin}, 0, tc.g)
 			if got[0].Visible != tc.want {
-				require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, tc.want)
+				t.Fatalf("Visible = %+v; want %+v", got[0].Visible, tc.want)
 			}
 		})
 	}
@@ -55,7 +55,7 @@ func TestApplyScreenEdgeGapsNegativeExtendsUsableFrame(t *testing.T) {
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: -5, Bottom: -5.5, Left: -10, Right: -2.25})
 	want := Rect{-10, -5, 1012.25, 810.5}
 	if got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -65,13 +65,13 @@ func TestApplyScreenEdgeGapsLeavesFrameAndInputUntouched(t *testing.T) {
 	displays := []Display{{Frame: frame, Visible: visible}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40})
 	if got[0].Frame != frame {
-		require.FailNowf(t, "test failure", "Frame = %+v; want unchanged %+v", got[0].Frame, frame)
+		t.Fatalf("Frame = %+v; want unchanged %+v", got[0].Frame, frame)
 	}
 	if got[0].Visible != (Rect{30, 35, 930, 745}) {
-		require.FailNowf(t, "test failure", "Visible = %+v", got[0].Visible)
+		t.Fatalf("Visible = %+v", got[0].Visible)
 	}
 	if displays[0].Visible != visible {
-		require.FailNowf(t, "test failure", "input slice mutated: %+v", displays[0].Visible)
+		t.Fatalf("input slice mutated: %+v", displays[0].Visible)
 	}
 	require.NotSame(t, &got[0], &displays[0], "non-zero gaps returned the input backing array")
 }
@@ -93,13 +93,13 @@ func TestApplyScreenEdgeGapsMainScreenOnly(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := applyScreenEdgeGaps(displays, tc.primary, g)
 			if got[0].Visible != tc.want[0] || got[1].Visible != tc.want[1] {
-				require.FailNowf(t, "test failure", "primary %d: Visible = %+v, %+v; want %+v", tc.primary, got[0].Visible, got[1].Visible, tc.want)
+				t.Fatalf("primary %d: Visible = %+v, %+v; want %+v", tc.primary, got[0].Visible, got[1].Visible, tc.want)
 			}
 		})
 	}
 	all := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40})
 	if all[1].Visible != (Rect{1030, 10, 930, 770}) {
-		require.FailNowf(t, "test failure", "without main-only the secondary Visible = %+v", all[1].Visible)
+		t.Fatalf("without main-only the secondary Visible = %+v", all[1].Visible)
 	}
 }
 
@@ -113,14 +113,14 @@ func TestApplyScreenEdgeGapsGuardLeavesTinyDisplayUnadjusted(t *testing.T) {
 	g := screenEdgeGaps{Left: 5, Right: 5, Top: 1, Bottom: 1}
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if got[0].Visible != (Rect{0, 0, 10, 10}) {
-		require.FailNowf(t, "test failure", "guarded display Visible = %+v; want unadjusted", got[0].Visible)
+		t.Fatalf("guarded display Visible = %+v; want unadjusted", got[0].Visible)
 	}
 	if got[1].Visible != (Rect{105, 1, 990, 798}) {
-		require.FailNowf(t, "test failure", "second display Visible = %+v", got[1].Visible)
+		t.Fatalf("second display Visible = %+v", got[1].Visible)
 	}
 	height := applyScreenEdgeGaps([]Display{{Frame: Rect{0, 0, 800, 10}, Visible: Rect{0, 0, 800, 10}}}, 0, screenEdgeGaps{Top: 5, Bottom: 5})
 	if height[0].Visible != (Rect{0, 0, 800, 10}) {
-		require.FailNowf(t, "test failure", "height-guarded Visible = %+v; want unadjusted", height[0].Visible)
+		t.Fatalf("height-guarded Visible = %+v; want unadjusted", height[0].Visible)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestScreenEdgeGapsListenerPlacementsUseInsetFrame(t *testing.T) {
 			defer s.Close()
 			mustPerform(t, s, tc.action)
 			if w.frame != tc.want {
-				require.FailNowf(t, "test failure", "%s = %+v; want %+v", tc.action, w.frame, tc.want)
+				t.Fatalf("%s = %+v; want %+v", tc.action, w.frame, tc.want)
 			}
 		})
 	}
@@ -202,10 +202,10 @@ func TestScreenEdgeGapsNextDisplayTransfersBetweenInsetFrames(t *testing.T) {
 	mustPerform(t, s, "next-display")
 	inside := Rect{1030, 10, 930, 770}
 	if w.frame.X < inside.X || w.frame.Y < inside.Y || w.frame.X+w.frame.Width > inside.X+inside.Width || w.frame.Y+w.frame.Height > inside.Y+inside.Height {
-		require.FailNowf(t, "test failure", "next-display = %+v; want inside destination inset %+v", w.frame, inside)
+		t.Fatalf("next-display = %+v; want inside destination inset %+v", w.frame, inside)
 	}
 	if w.frame.Y != 10 || w.frame.Height != 770 {
-		require.FailNowf(t, "test failure", "next-display vertical extent = %+v; want the inset 10..780", w.frame)
+		t.Fatalf("next-display vertical extent = %+v; want the inset 10..780", w.frame)
 	}
 }
 
@@ -276,7 +276,7 @@ func TestScreenEdgeGapsCascadeListenerPathReceivesGaps(t *testing.T) {
 	s.activeAppArrangement = func(_ string, _ []string, _ float64, gaps screenEdgeGaps) error { got = gaps; return nil }
 	mustPerform(t, s, "cascade-active-app")
 	if got != gapTestSettingsGaps() {
-		require.FailNowf(t, "test failure", "multi-window gaps = %+v; want %+v", got, gapTestSettingsGaps())
+		t.Fatalf("multi-window gaps = %+v; want %+v", got, gapTestSettingsGaps())
 	}
 }
 
@@ -370,7 +370,7 @@ func TestScreenEdgeGapsEncodeRoundTrip(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(string(data)))
 	require.NoErrorf(t, err, "decode encoded settings: %v\n%s", err, data)
 	if screenEdgeGapsFromSettings(got) != screenEdgeGapsFromSettings(want) {
-		require.FailNowf(t, "test failure", "round trip gaps = %+v; want %+v\n%s", screenEdgeGapsFromSettings(got), screenEdgeGapsFromSettings(want), data)
+		t.Fatalf("round trip gaps = %+v; want %+v\n%s", screenEdgeGapsFromSettings(got), screenEdgeGapsFromSettings(want), data)
 	}
 }
 
@@ -384,17 +384,17 @@ func TestIgnoreMenuBarExtendsToTopWithoutNotch(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true})
 	if want := (Rect{0, 0, 1000, 800}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	if displays[0].Visible != (Rect{0, 25, 1000, 775}) {
-		require.FailNowf(t, "test failure", "input slice mutated: %+v", displays[0].Visible)
+		t.Fatalf("input slice mutated: %+v", displays[0].Visible)
 	}
 }
 
 func TestIgnoreMenuBarStopsBelowNotch(t *testing.T) {
 	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true})
 	if want := (Rect{0, 32, 1000, 768}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -402,11 +402,11 @@ func TestIgnoreMenuBarLeavesFrameThatAlreadyReachesLimit(t *testing.T) {
 	full := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	// Both frames already reach the limit, so the extension is a no-op.
 	if got := applyScreenEdgeGaps(full, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true}); got[0].Visible != full[0].Visible {
-		require.FailNowf(t, "test failure", "full-height Visible = %+v; want unchanged", got[0].Visible)
+		t.Fatalf("full-height Visible = %+v; want unchanged", got[0].Visible)
 	}
 	notch := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 32, 1000, 768}, TopInset: 32}}
 	if got := applyScreenEdgeGaps(notch, 0, screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true}); got[0].Visible != notch[0].Visible {
-		require.FailNowf(t, "test failure", "notch-limited Visible = %+v; want unchanged", got[0].Visible)
+		t.Fatalf("notch-limited Visible = %+v; want unchanged", got[0].Visible)
 	}
 }
 
@@ -418,10 +418,10 @@ func TestIgnoreMenuBarAppliesToSecondaryWithMainScreenOnly(t *testing.T) {
 	g := screenEdgeGaps{TopNotch: -1, IgnoreMenuBar: true, MainScreenOnly: true}
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if got[1].Visible != (Rect{1000, 0, 1000, 800}) {
-		require.FailNowf(t, "test failure", "secondary Visible = %+v; want extended to the top", got[1].Visible)
+		t.Fatalf("secondary Visible = %+v; want extended to the top", got[1].Visible)
 	}
 	if got[0].Visible != (Rect{0, 0, 1000, 800}) {
-		require.FailNowf(t, "test failure", "primary Visible = %+v; want extended to the top", got[0].Visible)
+		t.Fatalf("primary Visible = %+v; want extended to the top", got[0].Visible)
 	}
 }
 
@@ -430,7 +430,7 @@ func TestIgnoreMenuBarRunsBeforeGaps(t *testing.T) {
 	// from there, giving Y=37 and height 763.
 	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{Top: 5, TopNotch: -1, IgnoreMenuBar: true})
 	if want := (Rect{0, 37, 1000, 763}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -441,7 +441,7 @@ func TestIgnoreMenuBarKeptWhenGapGuardSkipsInset(t *testing.T) {
 	display := []Display{{Frame: Rect{0, 0, 100, 100}, Visible: Rect{0, 20, 100, 1}}}
 	got := applyScreenEdgeGaps(display, 0, screenEdgeGaps{Top: 25, TopNotch: -1, IgnoreMenuBar: true})
 	if want := (Rect{0, 0, 100, 21}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -452,17 +452,17 @@ func TestNotchGapReplacesTopGapOnlyOnNotchedDisplays(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, TopNotch: 50, MainScreenOnly: false})
 	if want := (Rect{0, 87, 1000, 713}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "notched Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("notched Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	if want := (Rect{1000, 35, 1000, 765}); got[1].Visible != want {
-		require.FailNowf(t, "test failure", "plain Visible = %+v; want %+v", got[1].Visible, want)
+		t.Fatalf("plain Visible = %+v; want %+v", got[1].Visible, want)
 	}
 }
 
 func TestNotchGapNegativeKeepsRegularTopGap(t *testing.T) {
 	got := applyScreenEdgeGaps([]Display{notchedDisplay()}, 0, screenEdgeGaps{Top: 10, TopNotch: -1})
 	if want := (Rect{0, 47, 1000, 753}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want regular top gap %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want regular top gap %+v", got[0].Visible, want)
 	}
 }
 
@@ -470,10 +470,10 @@ func TestNotchGapZeroMeansNoTopGapOnNotchedDisplay(t *testing.T) {
 	displays := []Display{notchedDisplay(), {Frame: Rect{1000, 0, 1000, 800}, Visible: Rect{1000, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, TopNotch: 0})
 	if want := (Rect{0, 37, 1000, 763}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "notched Visible = %+v; want no top gap %+v", got[0].Visible, want)
+		t.Fatalf("notched Visible = %+v; want no top gap %+v", got[0].Visible, want)
 	}
 	if want := (Rect{1000, 35, 1000, 765}); got[1].Visible != want {
-		require.FailNowf(t, "test failure", "plain Visible = %+v; want regular top gap %+v", got[1].Visible, want)
+		t.Fatalf("plain Visible = %+v; want regular top gap %+v", got[1].Visible, want)
 	}
 }
 
@@ -483,10 +483,10 @@ func TestNotchGapMainScreenOnlySkipsSecondary(t *testing.T) {
 	displays := []Display{notchedDisplay(), secondary}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: 50, MainScreenOnly: true})
 	if want := (Rect{0, 87, 1000, 713}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "primary Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("primary Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	if got[1].Visible != displays[1].Visible {
-		require.FailNowf(t, "test failure", "secondary Visible = %+v; want unchanged %+v", got[1].Visible, displays[1].Visible)
+		t.Fatalf("secondary Visible = %+v; want unchanged %+v", got[1].Visible, displays[1].Visible)
 	}
 }
 
@@ -543,10 +543,10 @@ func TestTodoReservationNarrowsRightSide(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 400, todoWidthPixels, todoSideRight))
 	if got[0].Visible != (Rect{0, 0, 600, 800}) {
-		require.FailNowf(t, "test failure", "Visible = %+v; want the left 600 points", got[0].Visible)
+		t.Fatalf("Visible = %+v; want the left 600 points", got[0].Visible)
 	}
 	if got[0].Frame != displays[0].Frame {
-		require.FailNowf(t, "test failure", "Frame changed to %+v", got[0].Frame)
+		t.Fatalf("Frame changed to %+v", got[0].Frame)
 	}
 }
 
@@ -554,7 +554,7 @@ func TestTodoReservationNarrowsLeftSide(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 400, todoWidthPixels, todoSideLeft))
 	if got[0].Visible != (Rect{400, 0, 600, 800}) {
-		require.FailNowf(t, "test failure", "Visible = %+v; want the right 600 points", got[0].Visible)
+		t.Fatalf("Visible = %+v; want the right 600 points", got[0].Visible)
 	}
 }
 
@@ -562,11 +562,11 @@ func TestTodoReservationPercentAndFractionWidths(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	percent := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 25, todoWidthPercent, todoSideRight))
 	if percent[0].Visible.Width != 750 {
-		require.FailNowf(t, "test failure", "25 percent reserved width = %v; want 750", percent[0].Visible.Width)
+		t.Fatalf("25 percent reserved width = %v; want 750", percent[0].Visible.Width)
 	}
 	fraction := applyScreenEdgeGaps(displays, 0, todoReservationGaps(0, 0.2, todoWidthPixels, todoSideRight))
 	if fraction[0].Visible.Width != 800 {
-		require.FailNowf(t, "test failure", "0.2 fraction reserved width = %v; want 800", fraction[0].Visible.Width)
+		t.Fatalf("0.2 fraction reserved width = %v; want 800", fraction[0].Visible.Width)
 	}
 }
 
@@ -577,10 +577,10 @@ func TestTodoReservationOnlyOnItsDisplay(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(1, 400, todoWidthPixels, todoSideRight))
 	if got[0].Visible != displays[0].Visible {
-		require.FailNowf(t, "test failure", "display 0 changed to %+v", got[0].Visible)
+		t.Fatalf("display 0 changed to %+v", got[0].Visible)
 	}
 	if got[1].Visible != (Rect{1000, 0, 600, 800}) {
-		require.FailNowf(t, "test failure", "display 1 Visible = %+v", got[1].Visible)
+		t.Fatalf("display 1 Visible = %+v", got[1].Visible)
 	}
 }
 
@@ -592,7 +592,7 @@ func TestTodoReservationRunsBeforeGapsOnSameDisplay(t *testing.T) {
 	g.Left, g.Right = 30, 40
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if got[0].Visible != (Rect{30, 0, 830, 800}) {
-		require.FailNowf(t, "test failure", "Visible = %+v; want {30 0 830 800}", got[0].Visible)
+		t.Fatalf("Visible = %+v; want {30 0 830 800}", got[0].Visible)
 	}
 }
 
@@ -606,10 +606,10 @@ func TestTodoReservationIgnoresMainScreenOnly(t *testing.T) {
 	g.MainScreenOnly = true
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if got[1].Visible != (Rect{1000, 0, 600, 800}) {
-		require.FailNowf(t, "test failure", "secondary display with MainScreenOnly = %+v; want the reservation alone", got[1].Visible)
+		t.Fatalf("secondary display with MainScreenOnly = %+v; want the reservation alone", got[1].Visible)
 	}
 	if got[0].Visible != (Rect{30, 0, 970, 800}) {
-		require.FailNowf(t, "test failure", "primary display = %+v; want the left gap alone", got[0].Visible)
+		t.Fatalf("primary display = %+v; want the left gap alone", got[0].Visible)
 	}
 }
 
@@ -633,7 +633,7 @@ func TestTodoReservationOutOfRangeDisplayIsIgnored(t *testing.T) {
 	for _, index := range []int{-1, 1} {
 		got := applyScreenEdgeGaps(displays, 0, todoReservationGaps(index, 400, todoWidthPixels, todoSideRight))
 		if got[0].Visible != displays[0].Visible {
-			require.FailNowf(t, "test failure", "display %d reservation changed display 0 to %+v", index, got[0].Visible)
+			t.Fatalf("display %d reservation changed display 0 to %+v", index, got[0].Visible)
 		}
 	}
 }

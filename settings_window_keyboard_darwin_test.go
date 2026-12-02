@@ -62,7 +62,7 @@ func checkSettingsWindowKeyboard() {
 		return
 	}
 	if loop[0] != "Left" {
-		assert.Failf(t, "test failure", "first control = %q; want the first recorder of the Shortcuts tab", loop[0])
+		t.Errorf("first control = %q; want the first recorder of the Shortcuts tab", loop[0])
 	}
 	for _, want := range []string{"Right", "Top Left", "Maximize"} {
 		assert.Truef(t, slices.Contains(loop, want), "key view loop %q lacks %q", loop, want)
@@ -80,7 +80,7 @@ func checkSettingsWindowKeyboard() {
 		keyEscape   = 53
 	)
 	if got := settingsWindowCurrentTitle(); got != "Shortcuts" {
-		assert.Failf(t, "test failure", "title = %q", got)
+		t.Errorf("title = %q", got)
 		return
 	}
 	// A recording recorder takes the window's own keys: Command-W is recorded for
@@ -98,10 +98,10 @@ func checkSettingsWindowKeyboard() {
 		assert.Falsef(t, ok, "Escape queued %+v", change)
 	}
 	if !settingsWindowSendKey(keyTab, flagControl, "\t") || settingsWindowCurrentTitle() != "Snap Areas" {
-		assert.Failf(t, "test failure", "Control-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
+		t.Errorf("Control-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl, "\t") || settingsWindowCurrentTitle() != "Behavior" {
-		assert.Failf(t, "test failure", "Control-Tab: title = %q; want Behavior", settingsWindowCurrentTitle())
+		t.Errorf("Control-Tab: title = %q; want Behavior", settingsWindowCurrentTitle())
 	}
 	checkLabels := func(tab string) {
 		loop := settingsWindowKeyLoop()
@@ -113,13 +113,13 @@ func checkSettingsWindowKeyboard() {
 	}
 	checkLabels("Behavior")
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "Snap Areas" {
-		assert.Failf(t, "test failure", "Control-Shift-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
+		t.Errorf("Control-Shift-Tab: title = %q; want Snap Areas", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "Shortcuts" {
-		assert.Failf(t, "test failure", "Control-Shift-Tab: title = %q; want Shortcuts", settingsWindowCurrentTitle())
+		t.Errorf("Control-Shift-Tab: title = %q; want Shortcuts", settingsWindowCurrentTitle())
 	}
 	if !settingsWindowSendKey(keyTab, flagControl|flagShift, "\t") || settingsWindowCurrentTitle() != "App Settings" {
-		assert.Failf(t, "test failure", "Control-Shift-Tab wraps: title = %q; want App Settings", settingsWindowCurrentTitle())
+		t.Errorf("Control-Shift-Tab wraps: title = %q; want App Settings", settingsWindowCurrentTitle())
 	}
 	checkLabels("App Settings")
 	assert.False(t, settingsWindowSendKey(keyW, 0, "w"), "a plain w was handled as a window key")

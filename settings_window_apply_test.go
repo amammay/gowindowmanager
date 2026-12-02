@@ -226,14 +226,14 @@ func TestSettingsWindowFieldTablesBindSettingsFields(t *testing.T) {
 		switch settingsField(&s, id).(type) {
 		case *float64, *int:
 		default:
-			assert.Failf(t, "test failure", "%s is not a number setting", id)
+			t.Errorf("%s is not a number setting", id)
 		}
 	}
 	for id := range settingsChoiceFields {
 		switch settingsField(&s, id).(type) {
 		case *int, *todoSide:
 		default:
-			assert.Failf(t, "test failure", "%s is not a choice setting", id)
+			t.Errorf("%s is not a choice setting", id)
 		}
 	}
 }

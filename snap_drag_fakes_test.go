@@ -7,8 +7,6 @@ import (
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // dragRecorder collects the visible calls that the fakes receive, in order.
@@ -192,7 +190,7 @@ func (f *dragFixture) expect(t *testing.T, want ...string) {
 	got := f.rec.calls
 	f.rec.calls = nil
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		require.FailNowf(t, "test failure", "calls:\n got:\n  %s\n want:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+		t.Fatalf("calls:\n got:\n  %s\n want:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
 }
 

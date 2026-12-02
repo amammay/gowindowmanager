@@ -54,7 +54,7 @@ func performMatch(t *testing.T, attempt bool, mode SubsequentExecutionMode, ds [
 	frames, errs := runMatchSteps(t, attempt, mode, ds, window, steps)
 	for i, err := range errs {
 		if err != nil {
-			require.FailNowf(t, "test failure", "%s step %d: %v", actions[i], i+1, err)
+			t.Fatalf("%s step %d: %v", actions[i], i+1, err)
 		}
 	}
 	return frames
@@ -66,7 +66,7 @@ func expectMatchFrames(t *testing.T, got, want []Rect) {
 	require.Lenf(t, got, len(want), "got %d frames; want %d", len(got), len(want))
 	for i := range want {
 		if got[i] != want[i] {
-			require.FailNowf(t, "test failure", "step %d frame = %+v; want %+v", i+1, got[i], want[i])
+			t.Fatalf("step %d frame = %+v; want %+v", i+1, got[i], want[i])
 		}
 	}
 }
@@ -78,10 +78,10 @@ func expectSameAsOff(t *testing.T, mode SubsequentExecutionMode, ds []Display, w
 	onFrames, onErrs := runMatchSteps(t, true, mode, ds, window, steps)
 	for i := range steps {
 		if (offErrs[i] == nil) != (onErrs[i] == nil) || (offErrs[i] != nil && offErrs[i].Error() != onErrs[i].Error()) {
-			require.FailNowf(t, "test failure", "step %d (%s) error on=%v off=%v", i+1, steps[i].action, onErrs[i], offErrs[i])
+			t.Fatalf("step %d (%s) error on=%v off=%v", i+1, steps[i].action, onErrs[i], offErrs[i])
 		}
 		if onFrames[i] != offFrames[i] {
-			require.FailNowf(t, "test failure", "step %d (%s) frame on=%+v off=%+v", i+1, steps[i].action, onFrames[i], offFrames[i])
+			t.Fatalf("step %d (%s) frame on=%+v off=%+v", i+1, steps[i].action, onFrames[i], offFrames[i])
 		}
 	}
 }
@@ -102,10 +102,10 @@ func TestDisplayMatchMatchesOrdinaryTransferWhenOff(t *testing.T) {
 	off := performMatch(t, false, SubsequentNone, matchDisplays, window, "left-half", "next-display", "next-display")
 	left := Rect{-400, 0, 500, 800}
 	if want := mustPlacement(t, left, matchDisplays, "next-display"); off[1] != want {
-		require.FailNowf(t, "test failure", "setting off next-display = %+v; want ordinary transfer %+v", off[1], want)
+		t.Fatalf("setting off next-display = %+v; want ordinary transfer %+v", off[1], want)
 	}
 	if want := mustPlacement(t, off[1], matchDisplays, "next-display"); off[2] != want {
-		require.FailNowf(t, "test failure", "setting off second next-display = %+v; want ordinary transfer %+v", off[2], want)
+		t.Fatalf("setting off second next-display = %+v; want ordinary transfer %+v", off[2], want)
 	}
 }
 
@@ -279,10 +279,10 @@ func TestDisplayMatchSingleDisplayMatchesToday(t *testing.T) {
 	expectSameAsOff(t, SubsequentNone, single, window, []matchStep{{action: "left-half"}, {action: "next-display"}})
 	frames, errs := runMatchSteps(t, true, SubsequentNone, single, window, []matchStep{{action: "left-half"}, {action: "next-display"}})
 	if errs[1] == nil || !strings.Contains(errs[1].Error(), "at least two displays") {
-		require.FailNowf(t, "test failure", "next-display error = %v; want the single-display transfer error", errs[1])
+		t.Fatalf("next-display error = %v; want the single-display transfer error", errs[1])
 	}
 	if frames[1] != (Rect{-400, 0, 500, 800}) {
-		require.FailNowf(t, "test failure", "single-display frame changed to %+v", frames[1])
+		t.Fatalf("single-display frame changed to %+v", frames[1])
 	}
 }
 
@@ -467,13 +467,13 @@ func TestDisplayMoveDefaultsUnchanged(t *testing.T) {
 	for _, window := range []Rect{ordinary, edgeDocked} {
 		got := movePress(t, moveConfig{}, matchDisplays, window, "next-display")
 		if want := mustPlacement(t, window, matchDisplays, "next-display"); got[0] != want {
-			require.FailNowf(t, "test failure", "defaults next-display from %+v = %+v; want %+v", window, got[0], want)
+			t.Fatalf("defaults next-display from %+v = %+v; want %+v", window, got[0], want)
 		}
 	}
 	maxed := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize")
 	got := movePress(t, moveConfig{}, matchDisplays, ordinary, "maximize", "next-display")
 	if want := mustPlacement(t, maxed[0], matchDisplays, "next-display"); got[1] != want {
-		require.FailNowf(t, "test failure", "defaults maximized next-display = %+v; want %+v", got[1], want)
+		t.Fatalf("defaults maximized next-display = %+v; want %+v", got[1], want)
 	}
 	s, _ := moveSession(moveConfig{}, matchDisplays, ordinary, 1)
 	defer s.Close()
@@ -497,7 +497,7 @@ func TestDisplayMoveNoAutoMaximizeCentersMaximizedWindow(t *testing.T) {
 	// An ordinary window keeps the edge-preserving transfer.
 	want := mustPlacement(t, ordinary, matchDisplays, "next-display")
 	if got := movePress(t, cfg, matchDisplays, ordinary, "next-display"); got[0] != want {
-		require.FailNowf(t, "test failure", "no auto-maximize ordinary next-display = %+v; want %+v", got[0], want)
+		t.Fatalf("no auto-maximize ordinary next-display = %+v; want %+v", got[0], want)
 	}
 }
 
@@ -633,7 +633,7 @@ func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
 	defer s2.Close()
 	mustPerform(t, s2, "left-half")
 	if err := s2.Perform("display-one"); err != nil || todayErrs[1] != nil {
-		require.FailNowf(t, "test failure", "same-display display-one errors: got %v, today %v", err, todayErrs[1])
+		t.Fatalf("same-display display-one errors: got %v, today %v", err, todayErrs[1])
 	}
 	wantFrame(t, w2, today[1], "same-display display-one")
 }

@@ -50,7 +50,7 @@ func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
 func TestActionCatalogAndOrientationGeometry(t *testing.T) {
 	require.False(t, !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways"), "action aliases or validation are incorrect")
 	if len(ActionList()) < 100 {
-		require.FailNowf(t, "test failure", "catalog unexpectedly small: %d", len(ActionList()))
+		t.Fatalf("catalog unexpectedly small: %d", len(ActionList()))
 	}
 	landscape := Rect{X: -11, Y: 4, Width: 1001, Height: 701}
 	portrait := Rect{X: -11, Y: 4, Width: 701, Height: 1001}
@@ -277,7 +277,7 @@ func TestDefaultSettingsPreserveOneShotPlacementCatalogue(t *testing.T) {
 		got, err := session.staticPlacement(window, displays, 0, definition.Name)
 		legacy, legacyErr := Placement(window, displays, 0, definition.Name)
 		if (err != nil) != (legacyErr != nil) || (err != nil && err.Error() != legacyErr.Error()) {
-			assert.Failf(t, "test failure", "default configured placement for %q error = %v, legacy error = %v", definition.Name, err, legacyErr)
+			t.Errorf("default configured placement for %q error = %v, legacy error = %v", definition.Name, err, legacyErr)
 			continue
 		}
 		if err != nil {

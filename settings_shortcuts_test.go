@@ -79,7 +79,7 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 	// Upstream's standard group comes first, in its order.
 	wantStart := []string{"left-half", "right-half", "center-half", "top-half", "bottom-half", "top-left", "top-right", "bottom-left", "bottom-right", "maximize", "almost-maximize", "maximize-height", "larger", "smaller", "center", "restore", "next-display", "previous-display", "first-third"}
 	if !slices.Equal(recorders[:len(wantStart)], wantStart) {
-		require.FailNowf(t, "test failure", "first recorders = %q", recorders[:len(wantStart)])
+		t.Fatalf("first recorders = %q", recorders[:len(wantStart)])
 	}
 	// Every action has exactly one recorder in the window: on this tab, or the two
 	// stacked-window cycles on Behavior.
@@ -91,11 +91,11 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 	}
 	for _, def := range ActionList() {
 		if seen[def.Name] != 1 {
-			assert.Failf(t, "test failure", "action %s has %d recorders", def.Name, seen[def.Name])
+			t.Errorf("action %s has %d recorders", def.Name, seen[def.Name])
 		}
 	}
 	if seen["restore"] != 1 {
-		assert.Failf(t, "test failure", "restore has %d recorders", seen["restore"])
+		t.Errorf("restore has %d recorders", seen["restore"])
 	}
 	for _, name := range settingsBehaviorShortcutActions {
 		assert.Falsef(t, slices.Contains(recorders, name), "%s is on the Shortcuts tab; upstream has it on Behavior", name)
@@ -128,7 +128,7 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 		assert.Falsef(t, i < 0 || ids[i+1] != settingsIDWidthStepSize, "width step does not follow smaller-width")
 	}
 	if ids[len(ids)-1] != settingsIDRestoreShortcuts {
-		assert.Failf(t, "test failure", "last control = %s", ids[len(ids)-1])
+		t.Errorf("last control = %s", ids[len(ids)-1])
 	}
 }
 
@@ -357,14 +357,14 @@ func TestSettingsSnapAreaPickersFollowUpstream(t *testing.T) {
 	}
 	wantStart := []string{"", "compound:thirds", "compound:halves", "compound:bottom-sixths", "compound:fourths", "compound:bottom-eighths", "action:left-half"}
 	if !slices.Equal(values[:len(wantStart)], wantStart) {
-		require.FailNowf(t, "test failure", "bottom options start %q", values[:len(wantStart)])
+		t.Fatalf("bottom options start %q", values[:len(wantStart)])
 	}
 	for _, v := range values {
 		name := strings.TrimPrefix(v, "action:")
 		assert.Falsef(t, snapDragExcludedActions[name] || name == "restore" || v == "action:left-todo", "bottom offers %s", v)
 	}
 	if bottom.Options[1].Title != "Thirds, drag toward center for two thirds" || bottom.Options[6].Title != "Left" {
-		assert.Failf(t, "test failure", "titles %q %q", bottom.Options[1].Title, bottom.Options[6].Title)
+		t.Errorf("titles %q %q", bottom.Options[1].Title, bottom.Options[6].Title)
 	}
 	left := settingsControlByID(t, model, "snapArea:portrait:left")
 	assert.Falsef(t, !containsOptionValue(left.Options, "compound:portrait-thirds-side") || containsOptionValue(left.Options, "compound:thirds"), "portrait left options = %+v", left.Options)
@@ -456,7 +456,7 @@ func TestMenuBarSettingsShortcutRefusalShownOnRow(t *testing.T) {
 	}
 	after, _ := os.ReadFile(r.path)
 	if string(after) != string(before) || r.reloads != 0 {
-		require.FailNowf(t, "test failure", "file changed=%v reloads=%d", string(after) != string(before), r.reloads)
+		t.Fatalf("file changed=%v reloads=%d", string(after) != string(before), r.reloads)
 	}
 	note := settingsControlByID(t, window.last(t), "shortcut:first-third").Note
 	require.Truef(t, strings.HasPrefix(note, "This shortcut is already used by"), "row note = %q", note)
@@ -467,7 +467,7 @@ func TestMenuBarSettingsShortcutRefusalShownOnRow(t *testing.T) {
 	r.c.Sync(file)
 	row := settingsControlByID(t, window.last(t), "shortcut:first-third")
 	if row.Note != "" || row.Text != "⌃⌥⇧⌘F20" || r.reloads != 1 {
-		require.FailNowf(t, "test failure", "row after recording = %+v reloads=%d", row, r.reloads)
+		t.Fatalf("row after recording = %+v reloads=%d", row, r.reloads)
 	}
 	{
 		got := singleActionShortcuts(file.Shortcuts, "first-third")

@@ -80,7 +80,7 @@ func TestMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter(t *testing.
 	for _, size := range []Size{{600, 400}, {600, 450}} {
 		got := PlacementFor(target, screen).frame(target, size, screen, 1)
 		if got.EndX() != screen.EndX() {
-			assert.Failf(t, "test failure", "size %v: maxX = %v, want %v", size, got.EndX(), screen.EndX())
+			t.Errorf("size %v: maxX = %v, want %v", size, got.EndX(), screen.EndX())
 		}
 		assert.Truef(t, Nearly(got.Y+got.Height/2, screen.Y+screen.Height/2, 0.5), "size %v: midY = %v, want about %v", size, got.Y+got.Height/2, screen.Y+screen.Height/2)
 		assert.Falsef(t, got.Width != size.Width || got.Height != size.Height, "size %v: got size (%v, %v)", size, got.Width, got.Height)
@@ -110,7 +110,7 @@ func TestDockInsetsAndNegativeDisplayCoordinatesUseTheProvidedWorkArea(t *testin
 		target := geometry.Rect{X: screen.X + screen.Width/2, Y: screen.Y, Width: screen.Width / 2, Height: screen.Height}
 		got := PlacementFor(target, screen).frame(target, Size{913, 600}, screen, 1)
 		if got.EndX() != screen.EndX() {
-			assert.Failf(t, "test failure", "screen %v: maxX = %v, want %v", screen, got.EndX(), screen.EndX())
+			t.Errorf("screen %v: maxX = %v, want %v", screen, got.EndX(), screen.EndX())
 		}
 		assert.Truef(t, Nearly(got.Y+got.Height/2, screen.Y+screen.Height/2, 0.5), "screen %v: midY = %v, want about %v", screen, got.Y+got.Height/2, screen.Y+screen.Height/2)
 	}
@@ -129,7 +129,7 @@ func TestInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame(t *testing.T) {
 	}
 	final := p.frame(target, Size{913, 869}, origin, 1)
 	if final.EndX() != screen.EndX() {
-		assert.Failf(t, "test failure", "final maxX = %v, want %v", final.EndX(), screen.EndX())
+		t.Errorf("final maxX = %v, want %v", final.EndX(), screen.EndX())
 	}
 }
 

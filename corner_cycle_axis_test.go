@@ -46,7 +46,7 @@ func TestCornerCycleAxisPlacementVertical(t *testing.T) {
 				for i, f := range []float64{.5, 2.0 / 3, 1.0 / 3} {
 					got := cornerCycleAxisPlacement(tc.bounds, w.action, f, cornerCycleExpansionVertical)
 					if got != w.rects[i] {
-						require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", w.action, i, got, w.rects[i])
+						t.Fatalf("%s fraction %d = %+v; want %+v", w.action, i, got, w.rects[i])
 					}
 				}
 			}
@@ -67,7 +67,7 @@ func TestCornerCycleAxisPlacementHorizontal(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			for i, f := range fractions {
 				if got := cornerCycleAxisPlacement(bounds, tc.action, f, cornerCycleExpansionHorizontal); got != tc.want[i] {
-					require.FailNowf(t, "test failure", "%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
+					t.Fatalf("%s fraction %d = %+v; want %+v", tc.action, i, got, tc.want[i])
 				}
 			}
 		})
@@ -95,7 +95,7 @@ func TestResizeModeCyclesCornerHeightsWithVerticalAxis(t *testing.T) {
 			for i, want := range tc.want {
 				mustPerform(t, s, tc.action)
 				if a.frame != want {
-					require.FailNowf(t, "test failure", "press %d frame = %+v; want %+v", i+1, a.frame, want)
+					t.Fatalf("press %d frame = %+v; want %+v", i+1, a.frame, want)
 				}
 			}
 		})
@@ -176,7 +176,7 @@ func TestCornerCycleExpansionAxisAcrossModes(t *testing.T) {
 			for i, st := range tc.steps {
 				mustPerform(t, s, st.action)
 				if a.frame != st.want {
-					require.FailNowf(t, "test failure", "step %d frame = %+v; want %+v", i+1, a.frame, st.want)
+					t.Fatalf("step %d frame = %+v; want %+v", i+1, a.frame, st.want)
 				}
 			}
 		})

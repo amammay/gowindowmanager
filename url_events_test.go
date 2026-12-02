@@ -124,10 +124,10 @@ func TestURLControllerActionRunsThroughSession(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if want := []string{"maximize", "left-half"}; !reflect.DeepEqual(h.session.performed, want) {
-		require.FailNowf(t, "test failure", "performed %v; want %v", h.session.performed, want)
+		t.Fatalf("performed %v; want %v", h.session.performed, want)
 	}
 	if len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		require.FailNowf(t, "test failure", "an action URL must not confirm, write or reload: confirms=%v writes=%d reloads=%d", h.source.confirms, h.writes, h.reloads)
+		t.Fatalf("an action URL must not confirm, write or reload: confirms=%v writes=%d reloads=%d", h.source.confirms, h.writes, h.reloads)
 	}
 }
 
@@ -153,10 +153,10 @@ func TestURLControllerInvalidURLIsLoggedAndIgnored(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if len(h.session.performed) != 0 || len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		require.FailNowf(t, "test failure", "invalid URLs must change nothing: performed=%v confirms=%v writes=%d reloads=%d", h.session.performed, h.source.confirms, h.writes, h.reloads)
+		t.Fatalf("invalid URLs must change nothing: performed=%v confirms=%v writes=%d reloads=%d", h.session.performed, h.source.confirms, h.writes, h.reloads)
 	}
 	if len(h.logs) != 5 {
-		require.FailNowf(t, "test failure", "logs = %q; want one line per invalid URL", h.logs)
+		t.Fatalf("logs = %q; want one line per invalid URL", h.logs)
 	}
 }
 
@@ -166,10 +166,10 @@ func TestURLControllerTaskNeedsConfig(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 || h.reloads != 0 {
-		require.FailNowf(t, "test failure", "a task without --config must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
+		t.Fatalf("a task without --config must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
 	if len(h.logs) != 1 || !strings.Contains(h.logs[0], "--config") {
-		require.FailNowf(t, "test failure", "logs = %q; want a --config message", h.logs)
+		t.Fatalf("logs = %q; want a --config message", h.logs)
 	}
 }
 
@@ -180,13 +180,13 @@ func TestURLControllerTaskDeclinedWritesNothing(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"ignore-app", "com.example.two"}}; !reflect.DeepEqual(h.source.confirms, want) {
-		require.FailNowf(t, "test failure", "confirms = %v; want %v", h.source.confirms, want)
+		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
 	}
 	if h.writes != 0 || h.reloads != 0 {
-		require.FailNowf(t, "test failure", "declined task wrote=%d reloaded=%d", h.writes, h.reloads)
+		t.Fatalf("declined task wrote=%d reloaded=%d", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.one"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -197,10 +197,10 @@ func TestURLControllerTaskAcceptedWritesAndReloads(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("gowindowmanager://execute-task?name=ignore-app&app-bundle-id=com.example.two", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if h.writes != 1 || h.reloads != 1 {
-		require.FailNowf(t, "test failure", "writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
+		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.one", "com.example.two"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -211,7 +211,7 @@ func TestURLControllerTaskUnchangedDoesNotReload(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.one", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if h.writes != 0 || h.reloads != 0 {
-		require.FailNowf(t, "test failure", "an unchanged list wrote=%d reloaded=%d", h.writes, h.reloads)
+		t.Fatalf("an unchanged list wrote=%d reloaded=%d", h.writes, h.reloads)
 	}
 }
 
@@ -222,13 +222,13 @@ func TestURLControllerSelfTriggeredTaskSkipsConfirmation(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App", true, "io.github.amammay.gowindowmanager", true)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 {
-		require.FailNowf(t, "test failure", "a task from this app must not be confirmed: %v", h.source.confirms)
+		t.Fatalf("a task from this app must not be confirmed: %v", h.source.confirms)
 	}
 	if h.writes != 1 || h.reloads != 1 {
-		require.FailNowf(t, "test failure", "writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
+		t.Fatalf("writes=%d reloads=%d; want 1 and 1", h.writes, h.reloads)
 	}
 	if want := []string{"com.example.App"}; !reflect.DeepEqual(disabledAppsOf(t, path), want) {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want %v", disabledAppsOf(t, path), want)
+		t.Fatalf("disabledApps = %v; want %v", disabledAppsOf(t, path), want)
 	}
 }
 
@@ -241,10 +241,10 @@ func TestURLControllerTaskDefaultsToFrontmostAtReceipt(t *testing.T) {
 	}
 	noErr(t, h.ctrl.Poll())
 	if want := [][2]string{{"unignore-app", "com.example.frontmost"}}; !reflect.DeepEqual(h.source.confirms, want) {
-		require.FailNowf(t, "test failure", "confirms = %v; want %v", h.source.confirms, want)
+		t.Fatalf("confirms = %v; want %v", h.source.confirms, want)
 	}
 	if len(disabledAppsOf(t, path)) != 0 {
-		require.FailNowf(t, "test failure", "disabledApps = %v; want empty", disabledAppsOf(t, path))
+		t.Fatalf("disabledApps = %v; want empty", disabledAppsOf(t, path))
 	}
 }
 
@@ -255,10 +255,10 @@ func TestURLControllerTaskWithoutFrontmostIsLogged(t *testing.T) {
 	h.source.queue = []urlEvent{taskEvent("rectangle://execute-task?name=ignore-app", false, "", false)}
 	noErr(t, h.ctrl.Poll())
 	if len(h.source.confirms) != 0 || h.writes != 0 {
-		require.FailNowf(t, "test failure", "an unidentified app must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
+		t.Fatalf("an unidentified app must not confirm or write: confirms=%v writes=%d", h.source.confirms, h.writes)
 	}
 	if len(h.logs) != 1 || !strings.Contains(h.logs[0], "app-bundle-id") {
-		require.FailNowf(t, "test failure", "logs = %q", h.logs)
+		t.Fatalf("logs = %q", h.logs)
 	}
 }
 

@@ -283,18 +283,18 @@ func TestCooperativeResizeLearnedSplitDrivesHalfPlacement(t *testing.T) {
 	want := []Rect{{0, 0, 500, 800}, {0, 0, 666, 800}, {500, 0, 500, 800}}
 	for i := range want {
 		if frames[i] != want[i] {
-			require.FailNowf(t, "test failure", "cooperative off frame %d = %+v; want %+v", i, frames[i], want[i])
+			t.Fatalf("cooperative off frame %d = %+v; want %+v", i, frames[i], want[i])
 		}
 	}
 	if s.sideRatios != nil && len(s.sideRatios.ratiosByScreen) != 0 {
-		require.FailNowf(t, "test failure", "cooperative off learned ratios: %+v", s.sideRatios.ratiosByScreen)
+		t.Fatalf("cooperative off learned ratios: %+v", s.sideRatios.ratiosByScreen)
 	}
 
 	frames, s = run(t, true)
 	want[2] = Rect{666, 0, 334, 800}
 	for i := range want {
 		if frames[i] != want[i] {
-			require.FailNowf(t, "test failure", "cooperative on frame %d = %+v; want %+v", i, frames[i], want[i])
+			t.Fatalf("cooperative on frame %d = %+v; want %+v", i, frames[i], want[i])
 		}
 	}
 	require.False(t, s.sideRatios == nil || len(s.sideRatios.ratiosByScreen) == 0, "cooperative on learned no ratios")

@@ -51,7 +51,7 @@ func TestDisplayOrderingValuesAndStableTies(t *testing.T) {
 			got := Ordered(displays, tc.ordering, displayFrame)
 			for i := range tc.want {
 				if got[i].Frame != tc.want[i].Frame {
-					assert.Failf(t, "test failure", "ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
+					t.Errorf("ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
 				}
 			}
 		})
@@ -135,7 +135,7 @@ func TestOrderedDisplaysYThenMinXBands(t *testing.T) {
 	want := frames([]Display{a, b, c})
 	for _, in := range [][]Display{{a, b, c}, {c, b, a}, {b, a, c}, {c, a, b}, {a, c, b}, {b, c, a}} {
 		if got := frames(Ordered(in, OrderYThenMinX, displayFrame)); !reflect.DeepEqual(got, want) {
-			require.FailNowf(t, "test failure", "staircase %v ordered %v; want %v", frames(in), got, want)
+			t.Fatalf("staircase %v ordered %v; want %v", frames(in), got, want)
 		}
 	}
 	// A 2x2 grid still reads top to bottom, left to right.

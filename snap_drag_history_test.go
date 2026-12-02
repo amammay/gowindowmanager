@@ -45,7 +45,7 @@ func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
 		require.Falsef(t, !ok || r != (Rect{1, 1, 2, 2}), "SetRestoreRect on a tracked window = %+v %v", r, ok)
 	}
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "a tracked window must not gain a state, have %d", len(s.states))
+		t.Fatalf("a tracked window must not gain a state, have %d", len(s.states))
 	}
 }
 
@@ -60,13 +60,13 @@ func TestSnapHistoryAddsUntrackedWindowWithItsOwnHandle(t *testing.T) {
 
 	h.SetRestoreRect(42, Rect{10, 20, 30, 40})
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "an untracked dragged window needs one state, have %d", len(s.states))
+		t.Fatalf("an untracked dragged window needs one state, have %d", len(s.states))
 	}
 	state := s.states[0]
 	require.Falsef(t, state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "", "state = %+v, want the restore frame and no last action", state)
 	require.NotSame(t, state.window, dragged.w, "the session must hold its own handle, not the controller's")
 	if tap.retains != 1 {
-		require.FailNowf(t, "test failure", "retains = %d, want 1", tap.retains)
+		t.Fatalf("retains = %d, want 1", tap.retains)
 	}
 	{
 		_, _, ok := h.LastAction(42)
@@ -78,6 +78,6 @@ func TestSnapHistoryAddsUntrackedWindowWithItsOwnHandle(t *testing.T) {
 	require.Len(t, s.states, 1, "a window that is not being dragged must not gain a state")
 	s.Close()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d; the session's handle closes once, the controller's is not closed here", st.closed)
+		t.Fatalf("closed = %d; the session's handle closes once, the controller's is not closed here", st.closed)
 	}
 }

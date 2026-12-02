@@ -41,7 +41,7 @@ func TestDiagnosticStoreLimits(t *testing.T) {
 			info, err := os.Stat(entry.path)
 			require.NoError(t, err)
 			if info.Mode().Perm() != entry.mode {
-				require.FailNowf(t, "test failure", "%s has mode %o, want %o", filepath.Base(entry.path), info.Mode().Perm(), entry.mode)
+				t.Fatalf("%s has mode %o, want %o", filepath.Base(entry.path), info.Mode().Perm(), entry.mode)
 			}
 		})
 	}
@@ -76,7 +76,7 @@ func TestDiagnosticExportIsReadOnly(t *testing.T) {
 	require.NoError(t, err)
 	var output bytes.Buffer
 	if err := execute([]string{"diagnostics", "export"}, &output, &output, nil, nil); err != nil || output.Len() != 0 {
-		require.FailNowf(t, "test failure", "empty export: %q, error %v", output.String(), err)
+		t.Fatalf("empty export: %q, error %v", output.String(), err)
 	}
 	{
 		_, err := os.Stat(dir)
@@ -87,7 +87,7 @@ func TestDiagnosticExportIsReadOnly(t *testing.T) {
 	data := output.String()
 	output.Reset()
 	if err := execute([]string{"diagnostics", "export"}, &output, &output, nil, nil); err != nil || output.String() != data {
-		require.FailNowf(t, "test failure", "export = %q, expected %q, error %v", output.String(), data, err)
+		t.Fatalf("export = %q, expected %q, error %v", output.String(), data, err)
 	}
 	scanner := bufio.NewScanner(&output)
 	require.Falsef(t, !scanner.Scan() || strings.Contains(scanner.Text(), "confidential") || scanner.Scan(), "expected one redacted diagnostic")

@@ -13,7 +13,7 @@ import (
 func TestSystemWideMouseDownDefaults(t *testing.T) {
 	s := DefaultSettings()
 	if s.SystemWideMouseDown != nil {
-		require.FailNowf(t, "test failure", "default systemWideMouseDown = %v; want not set", *s.SystemWideMouseDown)
+		t.Fatalf("default systemWideMouseDown = %v; want not set", *s.SystemWideMouseDown)
 	}
 	want := []string{"com.microsoft.teams2", "org.languagetool.desktop"}
 	require.Equalf(t, want, s.SystemWideMouseDownApps, "default apps = %v; want %v", s.SystemWideMouseDownApps, want)
@@ -36,7 +36,7 @@ func TestSystemWideMouseDownDecode(t *testing.T) {
 			require.NoError(t, err)
 			require.Equalf(t, tt.wantSet, got.SystemWideMouseDown != nil, "set = %v; want %v", got.SystemWideMouseDown != nil, tt.wantSet)
 			if tt.wantSet && *got.SystemWideMouseDown != tt.want {
-				require.FailNowf(t, "test failure", "value = %v; want %v", *got.SystemWideMouseDown, tt.want)
+				t.Fatalf("value = %v; want %v", *got.SystemWideMouseDown, tt.want)
 			}
 		})
 	}
@@ -120,7 +120,7 @@ func TestRectangleImportZeroIsNotSet(t *testing.T) {
 	got, notes, err := ImportRectangleConfig(strings.NewReader(doc))
 	require.NoError(t, err)
 	if got.SystemWideMouseDown != nil {
-		require.FailNowf(t, "test failure", "int 0 imported as %v; want not set", *got.SystemWideMouseDown)
+		t.Fatalf("int 0 imported as %v; want not set", *got.SystemWideMouseDown)
 	}
 	for _, n := range notes {
 		require.Falsef(t, n.Key == "defaults.systemWideMouseDown" && n.Kind == importNoteSkipped, "notSet was skipped: %+v", n)

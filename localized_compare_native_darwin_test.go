@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/amammay/gowindowmanager/internal/textutil"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -61,7 +60,7 @@ func TestLocalizedStandardCompareNativeAgreesWithNaturalCompare(t *testing.T) {
 		native := sign(localizedStandardCompare(p[0], p[1]))
 		natural := sign(textutil.NaturalCompare(p[0], p[1]))
 		if native != natural {
-			assert.Failf(t, "test failure", "localizedStandardCompare(%q, %q) sign %d; textutil.NaturalCompare sign %d", p[0], p[1], native, natural)
+			t.Errorf("localizedStandardCompare(%q, %q) sign %d; textutil.NaturalCompare sign %d", p[0], p[1], native, natural)
 		}
 	}
 }

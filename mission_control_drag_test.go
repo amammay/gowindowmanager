@@ -197,15 +197,15 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	c, _ := newSnapTestController(t, tap, singleScreenBackend(), nil)
 	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 1 || tap.lastStart != (snapMissionControl{}) {
-		require.FailNowf(t, "test failure", "starts = %d last = %+v; the default is a passive tap", tap.starts, tap.lastStart)
+		t.Fatalf("starts = %d last = %+v; the default is a passive tap", tap.starts, tap.lastStart)
 	}
 	filtering := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDragging = false })
 	noErr(t, c.Sync(filtering))
 	if tap.starts != 2 || tap.stops != 1 || !tap.lastStart.Filter || !c.started {
-		require.FailNowf(t, "test failure", "starts %d stops %d last %+v; switching to the filter restarts the tap", tap.starts, tap.stops, tap.lastStart)
+		t.Fatalf("starts %d stops %d last %+v; switching to the filter restarts the tap", tap.starts, tap.stops, tap.lastStart)
 	}
 	if err := c.Sync(filtering); err != nil || tap.starts != 2 {
-		require.FailNowf(t, "test failure", "a repeated sync must not restart: starts %d err %v", tap.starts, err)
+		t.Fatalf("a repeated sync must not restart: starts %d err %v", tap.starts, err)
 	}
 	wider := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
@@ -213,7 +213,7 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	})
 	noErr(t, c.Sync(wider))
 	if tap.starts != 2 || tap.stops != 1 || tap.mcSets != 1 || tap.lastStart.AllowedOffscreen != 40 {
-		require.FailNowf(t, "test failure", "starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
+		t.Fatalf("starts %d stops %d sets %d last %+v; a changed distance updates the running tap", tap.starts, tap.stops, tap.mcSets, tap.lastStart)
 	}
 	longer := snapSettings(func(s *SettingsSnapshot) {
 		s.MissionControlDragging = false
@@ -222,16 +222,16 @@ func TestSnapControllerMissionControlChanges(t *testing.T) {
 	})
 	noErr(t, c.Sync(longer))
 	if tap.starts != 2 || tap.mcSets != 2 || tap.lastStart.DisallowedMs != 500 || tap.lastStart.AllowedOffscreen != 40 {
-		require.FailNowf(t, "test failure", "starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
+		t.Fatalf("starts %d sets %d last %+v; a changed duration updates the running tap", tap.starts, tap.mcSets, tap.lastStart)
 	}
 	// Back to passive listening restarts the tap once. Then a change of the numbers
 	// alone does not, since they are not in use.
 	noErr(t, c.Sync(snapSettings(nil)))
 	if tap.starts != 3 || tap.lastStart != (snapMissionControl{}) {
-		require.FailNowf(t, "test failure", "starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
+		t.Fatalf("starts %d last %+v; allowing dragging again restarts the tap", tap.starts, tap.lastStart)
 	}
 	passiveNumbers := snapSettings(func(s *SettingsSnapshot) { s.MissionControlDraggingAllowedOffscreenDistance = 99 })
 	if err := c.Sync(passiveNumbers); err != nil || tap.starts != 3 || tap.mcSets != 2 {
-		require.FailNowf(t, "test failure", "a passive tap must not restart on the numbers: starts %d err %v", tap.starts, err)
+		t.Fatalf("a passive tap must not restart on the numbers: starts %d err %v", tap.starts, err)
 	}
 }

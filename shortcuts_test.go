@@ -86,11 +86,11 @@ func TestFunctionKeyShortcutVocabulary(t *testing.T) {
 			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(n), Modifiers: []string{"Command"}, Action: "left-half"}})
 			require.NoError(t, err)
 			if got[0].Key != n {
-				require.FailNowf(t, "test failure", "canonical key = %q; want %q", got[0].Key, n)
+				t.Fatalf("canonical key = %q; want %q", got[0].Key, n)
 			}
 			keys, _ := carbonShortcutValues(got)
 			if keys[0] != wantCode {
-				require.FailNowf(t, "test failure", "Carbon key code = %#x; want %#x", keys[0], wantCode)
+				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
 			}
 		})
 	}
@@ -128,11 +128,11 @@ func TestANSIAndKeypadShortcutVocabulary(t *testing.T) {
 			got, err := validateShortcuts([]Shortcut{{Key: strings.ToLower(name), Modifiers: []string{"Command"}, Action: "left-half"}})
 			require.NoError(t, err)
 			if got[0].Key != name {
-				require.FailNowf(t, "test failure", "canonical key = %q; want %q", got[0].Key, name)
+				t.Fatalf("canonical key = %q; want %q", got[0].Key, name)
 			}
 			keys, _ := carbonShortcutValues(got)
 			if keys[0] != wantCode {
-				require.FailNowf(t, "test failure", "Carbon key code = %#x; want %#x", keys[0], wantCode)
+				t.Fatalf("Carbon key code = %#x; want %#x", keys[0], wantCode)
 			}
 		})
 	}
@@ -145,7 +145,7 @@ func TestANSIAndKeypadShortcutVocabulary(t *testing.T) {
 	require.NoErrorf(t, err, "top-row and keypad digits should be distinct: %v", err)
 	keys, _ := carbonShortcutValues(got)
 	if keys[0] != 0x12 || keys[1] != 0x53 {
-		require.FailNowf(t, "test failure", "top-row/keypad codes = %#x/%#x", keys[0], keys[1])
+		t.Fatalf("top-row/keypad codes = %#x/%#x", keys[0], keys[1])
 	}
 
 	{

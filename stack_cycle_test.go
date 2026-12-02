@@ -105,19 +105,19 @@ func TestCycleStackedWindowsForwardWalksRingAcrossPresses(t *testing.T) {
 		assert.Equalf(t, want, got, "forward raises = %v, want %v", got, want)
 	}
 	if native.listCalls != 4 {
-		assert.Failf(t, "test failure", "window list read %d times, want once per press", native.listCalls)
+		t.Errorf("window list read %d times, want once per press", native.listCalls)
 	}
 	if native.idCalls != 4 {
-		assert.Failf(t, "test failure", "focused window read %d times, want once per press", native.idCalls)
+		t.Errorf("focused window read %d times, want once per press", native.idCalls)
 	}
 	if state.closed != 4 {
-		assert.Failf(t, "test failure", "focused window closed %d times, want 4", state.closed)
+		t.Errorf("focused window closed %d times, want 4", state.closed)
 	}
 	if want := []int{10, 20, 30}; !slices.Equal(native.raisePIDs[0], want) {
-		assert.Failf(t, "test failure", "cycle PIDs = %v, want %v", native.raisePIDs[0], want)
+		t.Errorf("cycle PIDs = %v, want %v", native.raisePIDs[0], want)
 	}
 	if len(s.states) != 0 {
-		assert.Failf(t, "test failure", "stacked cycle recorded %d window histories, want none", len(s.states))
+		t.Errorf("stacked cycle recorded %d window histories, want none", len(s.states))
 	}
 }
 
@@ -128,7 +128,7 @@ func TestCycleStackedWindowsBackwardWalksRing(t *testing.T) {
 		noErr(t, s.cycleStackedWindows(false))
 	}
 	if want := []stackWindowID{2, 3, 1, 2}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "backward raises = %v, want %v", native.raises, want)
+		t.Errorf("backward raises = %v, want %v", native.raises, want)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestCycleStackedWindowsSkipsWindowRaisedByHand(t *testing.T) {
 	native.order = []stackCycleWindow{stackTestWindow(1, 10, 800, 600), stackTestWindow(2, 20, 800, 600), stackTestWindow(3, 30, 800, 600)}
 	noErr(t, s.cycleStackedWindows(true))
 	if want := []stackWindowID{2, 3}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "raises = %v, want %v", native.raises, want)
+		t.Errorf("raises = %v, want %v", native.raises, want)
 	}
 }
 
@@ -157,7 +157,7 @@ func TestCycleStackedWindowsSameSizeChangeRestartsWalk(t *testing.T) {
 	noErr(t, s.cycleStackedWindows(false))
 	assert.True(t, s.stack.walkSameSizeOnly, "session not planned with same-size on after the setting changed")
 	if want := []stackWindowID{2, 2}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "raises = %v, want %v (fresh walk from the focused window)", native.raises, want)
+		t.Errorf("raises = %v, want %v (fresh walk from the focused window)", native.raises, want)
 	}
 }
 
@@ -171,10 +171,10 @@ func TestCycleStackedWindowsSameSizeLimitsStack(t *testing.T) {
 	s.stackSameSizeOnly = true
 	noErr(t, s.cycleStackedWindows(true))
 	if want := []stackWindowID{2}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "same-size raises = %v, want %v", native.raises, want)
+		t.Errorf("same-size raises = %v, want %v", native.raises, want)
 	}
 	if len(s.stack.walk.Ring) != 2 {
-		assert.Failf(t, "test failure", "same-size ring = %v, want the two same-size windows", s.stack.walk.Ring)
+		t.Errorf("same-size ring = %v, want the two same-size windows", s.stack.walk.Ring)
 	}
 }
 
@@ -187,10 +187,10 @@ func TestCycleStackedWindowsRefusesDisabledApp(t *testing.T) {
 	err := s.cycleStackedWindows(true)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "disabledApps"), "error = %v, want disabledApps refusal", err)
 	if native.raiseCalls != 0 {
-		assert.Failf(t, "test failure", "raised %d windows for a disabled app", native.raiseCalls)
+		t.Errorf("raised %d windows for a disabled app", native.raiseCalls)
 	}
 	if state.closed != 1 {
-		assert.Failf(t, "test failure", "refused window closed %d times, want 1", state.closed)
+		t.Errorf("refused window closed %d times, want 1", state.closed)
 	}
 }
 
@@ -204,7 +204,7 @@ func TestCycleStackedWindowsLoneWindowClearsSession(t *testing.T) {
 	require.ErrorIsf(t, err, errNoStackedWindows, "error = %v, want errNoStackedWindows", err)
 	assert.Nil(t, s.stack.walk, "session kept after a lone window")
 	if native.raiseCalls != 1 {
-		assert.Failf(t, "test failure", "raise calls = %d, want only the first press", native.raiseCalls)
+		t.Errorf("raise calls = %d, want only the first press", native.raiseCalls)
 	}
 }
 
@@ -247,7 +247,7 @@ func TestPerformDispatchesStackCycleToBothDirections(t *testing.T) {
 	mustPerform(t, s, "cycle-stacked-windows")
 	mustShortcut(t, s, Shortcut{Key: "Left", Modifiers: []string{"Control"}, Action: "cycle-stacked-windows-backward"})
 	if want := []stackWindowID{3, 1}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "raises = %v, want %v", native.raises, want)
+		t.Errorf("raises = %v, want %v", native.raises, want)
 	}
 }
 
@@ -271,10 +271,10 @@ func TestPlainCycleStackedWindowsOneShotStartsFresh(t *testing.T) {
 	// Each run starts a fresh walk from the window in front: 2, then 1 from 2's
 	// new front position.
 	if want := []stackWindowID{2, 1}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "one-shot raises = %v, want %v", native.raises, want)
+		t.Errorf("one-shot raises = %v, want %v", native.raises, want)
 	}
 	if state.closed != 2 {
-		assert.Failf(t, "test failure", "focused window closed %d times, want 2", state.closed)
+		t.Errorf("focused window closed %d times, want 2", state.closed)
 	}
 }
 
@@ -285,7 +285,7 @@ func TestPlainCycleStackedWindowsOneShotNoStack(t *testing.T) {
 	err := performStackCycleOneShot(true, DefaultSettings(), open, native)
 	require.ErrorIsf(t, err, errNoStackedWindows, "error = %v, want errNoStackedWindows", err)
 	if native.raiseCalls != 0 {
-		assert.Failf(t, "test failure", "raised %d windows with no stack", native.raiseCalls)
+		t.Errorf("raised %d windows with no stack", native.raiseCalls)
 	}
 }
 
@@ -295,10 +295,10 @@ func TestTitleBarStackCycleActionCyclesFocusedStack(t *testing.T) {
 	state := stackTestState()
 	noErr(t, s.performTitleBarAction(&fakeWindow{state: state, snapshot: state.frame}, "cycle-stacked-windows", true))
 	if want := []stackWindowID{3}; !slices.Equal(native.raises, want) {
-		assert.Failf(t, "test failure", "title bar raises = %v, want %v", native.raises, want)
+		t.Errorf("title bar raises = %v, want %v", native.raises, want)
 	}
 	if state.closed != 1 {
-		assert.Failf(t, "test failure", "title bar window closed %d times, want 1", state.closed)
+		t.Errorf("title bar window closed %d times, want 1", state.closed)
 	}
 	{
 		got, ok := titleBarActionName(131)
@@ -426,7 +426,7 @@ func TestCycleStackedWindowFromUnfocusedWindowStartsFromFront(t *testing.T) {
 			w, _ := s.open()
 			noErr(t, s.cycleStackedWindowFrom(w, true, tc.isFocused))
 			if len(native.raises) != 1 || native.raises[0] != tc.want {
-				require.FailNowf(t, "test failure", "raises = %v, want [%d]", native.raises, tc.want)
+				t.Fatalf("raises = %v, want [%d]", native.raises, tc.want)
 			}
 		})
 	}

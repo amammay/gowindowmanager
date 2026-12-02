@@ -93,7 +93,7 @@ func TestFrontAppTrackerStartObservesThenReads(t *testing.T) {
 	rig.requireCurrent(t, toggleDisabledApp)
 	rig.tracker.Stop()
 	if rig.native.stops != 1 {
-		require.FailNowf(t, "test failure", "stops = %d", rig.native.stops)
+		t.Fatalf("stops = %d", rig.native.stops)
 	}
 }
 
@@ -117,7 +117,7 @@ func TestFrontAppTrackerAppliesActivationsWithoutReading(t *testing.T) {
 	rig.requireCurrent(t, "")
 
 	if rig.reads != reads {
-		require.FailNowf(t, "test failure", "activations within the fallback interval made %d reads", rig.reads-reads)
+		t.Fatalf("activations within the fallback interval made %d reads", rig.reads-reads)
 	}
 }
 
@@ -129,13 +129,13 @@ func TestFrontAppTrackerReadsOnlyOncePerInterval(t *testing.T) {
 		rig.tracker.Poll()
 	}
 	if rig.reads != reads {
-		require.FailNowf(t, "test failure", "read %d times before the interval passed", rig.reads-reads)
+		t.Fatalf("read %d times before the interval passed", rig.reads-reads)
 	}
 	rig.now = rig.now.Add(appActivationFallbackInterval / 10)
 	rig.tracker.Poll()
 	rig.tracker.Poll()
 	if rig.reads != reads+1 {
-		require.FailNowf(t, "test failure", "reads after one interval = %d, want 1", rig.reads-reads)
+		t.Fatalf("reads after one interval = %d, want 1", rig.reads-reads)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestFrontAppTrackerActivationWinsOverAReadInTheSamePass(t *testing.T) {
 func TestFrontAppTrackerWithoutObserverFollowsReads(t *testing.T) {
 	rig := newActivationRig(errors.New("no observer"))
 	if len(rig.logs) != 1 || !strings.Contains(rig.logs[0], "unavailable") {
-		require.FailNowf(t, "test failure", "logs = %q", rig.logs)
+		t.Fatalf("logs = %q", rig.logs)
 	}
 	rig.front.bundleID = toggleDisabledApp
 	rig.later()
@@ -207,7 +207,7 @@ func TestActivationSuspendsAndResumesShortcuts(t *testing.T) {
 	rig.native.activate(toggleAllowedApp)
 	pass()
 	if todo.h.suspended || !reflect.DeepEqual(todo.fake.registered, full) {
-		require.FailNowf(t, "test failure", "activating an allowed application did not resume: %+v", todo.fake.registered)
+		t.Fatalf("activating an allowed application did not resume: %+v", todo.fake.registered)
 	}
 
 	// An application without a bundle identifier is never disabled.
@@ -233,7 +233,7 @@ func TestDisabledAppsChangeAppliesToTheTrackedApplication(t *testing.T) {
 		todo.r.s.disabledApps = step.disabled
 		noErr(t, todo.h.Poll())
 		if todo.h.suspended != step.want {
-			require.FailNowf(t, "test failure", "disabledApps %v: suspended = %v", step.disabled, todo.h.suspended)
+			t.Fatalf("disabledApps %v: suspended = %v", step.disabled, todo.h.suspended)
 		}
 	}
 }

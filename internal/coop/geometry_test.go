@@ -208,7 +208,7 @@ func TestCoopConfiguredActionFramesWithGaps(t *testing.T) {
 	gapped := gappedFrame(skip, topHalf, "top-half")
 	geomCorner(t, "skip-top top-half", gapped, true, Rect{X: 10, Y: 605, Width: 980, Height: 195})
 	if gapped.MaxY() != geomScreen.MaxY() {
-		assert.Failf(t, "test failure", "skip-top top-half top = %v, want the screen top %v", gapped.MaxY(), geomScreen.MaxY())
+		t.Errorf("skip-top top-half top = %v, want the screen top %v", gapped.MaxY(), geomScreen.MaxY())
 	}
 
 	// A non-gap action is returned unchanged, even with a gap configured.
@@ -282,7 +282,7 @@ func TestCoopCycleTargetFramesPerCornerAndAxis(t *testing.T) {
 			require.Lenf(t, frames, len(tc.want), "%s: %d frames, want %d", tc.name, len(frames), len(tc.want))
 			for i, w := range tc.want {
 				if frames[i].fraction != w.fraction {
-					assert.Failf(t, "test failure", "%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
+					t.Errorf("%s[%d] fraction = %v, want %v", tc.name, i, frames[i].fraction, w.fraction)
 				}
 				expectRect(t, tc.name, frames[i].gappedFrame, w.want)
 			}
@@ -398,7 +398,7 @@ func TestCoopMinimumRestrictedCleanupTargetFrame(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := minimumRestrictedCleanupTargetFrame(CleanupGeometry{Config: cfg, Action: "left-half", Screen: screen, Axis: ExpansionHorizontal, MovedEdge: edgeRight, Tolerance: 0}, tc.observed)
 			if ok != tc.ok {
-				assert.Failf(t, "test failure", "%s: ok = %v, want %v", tc.name, ok, tc.ok)
+				t.Errorf("%s: ok = %v, want %v", tc.name, ok, tc.ok)
 				return
 			}
 			if ok {
@@ -461,7 +461,7 @@ func TestCoopCleanupTargetFrame(t *testing.T) {
 			}
 			got, ok := CleanupTargetFrame(CleanupGeometry{Config: c, Action: "left-half", Screen: screen, Axis: axis, MovedEdge: edge, Tolerance: tol}, tc.observed, tc.includeCycle, tc.candidates)
 			if ok != tc.wantOK {
-				assert.Failf(t, "test failure", "%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
+				t.Errorf("%s: ok = %v, want %v (got %+v)", tc.name, ok, tc.wantOK, got)
 				return
 			}
 			if ok {
@@ -594,7 +594,7 @@ func TestCoopUniqueSortedSizes(t *testing.T) {
 	require.Lenf(t, got, len(want), "unique sizes = %v, want %v", got, want)
 	for i := range want {
 		if got[i] != want[i] {
-			assert.Failf(t, "test failure", "unique sizes[%d] = %v, want %v", i, got[i], want[i])
+			t.Errorf("unique sizes[%d] = %v, want %v", i, got[i], want[i])
 		}
 	}
 	{

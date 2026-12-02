@@ -202,11 +202,11 @@ func TestGridApplyNeverLearnsFromUnknownFrame(t *testing.T) {
 	}
 	achieved := gridApply(observed, gridTestBounds, gridRows, 1, constraints, setFrame)
 	if !isUnknownFrame(achieved[0]) {
-		require.FailNowf(t, "test failure", "failed window frame = %+v; want unknown", achieved[0])
+		t.Fatalf("failed window frame = %+v; want unknown", achieved[0])
 	}
 	// No learning: the other windows keep the equal split of the original constraints.
 	if achieved[1] != (Rect{0, 30, 100, 30}) || achieved[2] != (Rect{0, 60, 100, 30}) {
-		require.FailNowf(t, "test failure", "other windows = %+v; a null frame must not redistribute space", achieved[1:])
+		t.Fatalf("other windows = %+v; a null frame must not redistribute space", achieved[1:])
 	}
 }
 
@@ -214,7 +214,7 @@ func TestGridBoundsRoundEdges(t *testing.T) {
 	b := boundsOf(Rect{X: 10.4, Y: 20.6, Width: 99.5, Height: 49.4})
 	require.Equalf(t, gridBounds{left: 10, right: 110, top: 21, bottom: 70}, b, "boundsOf rounded to %+v", b)
 	if b.extent(gridRows) != 49 || b.extent(gridColumns) != 100 {
-		require.FailNowf(t, "test failure", "extents rows=%d columns=%d", b.extent(gridRows), b.extent(gridColumns))
+		t.Fatalf("extents rows=%d columns=%d", b.extent(gridRows), b.extent(gridColumns))
 	}
 	require.False(t, math.IsNaN(unknownFrame().X) == false || isUnknownFrame(Rect{}), "unknown frame sentinel misclassified")
 }

@@ -102,7 +102,7 @@ func TestVersionCommand(t *testing.T) {
 		return nil
 	}, nil))
 	if out.String() != "1.2.3\n" {
-		require.FailNowf(t, "test failure", "version output = %q", out.String())
+		t.Fatalf("version output = %q", out.String())
 	}
 	require.Contains(t, usage, "version", "usage does not list the version command")
 }

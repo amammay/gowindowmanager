@@ -123,7 +123,7 @@ func TestSkipReasons(t *testing.T) {
 	s.disabledApps = []string{"com.excluded.app"}
 	err := s.Perform("left-half")
 	if err == nil || !strings.Contains(err.Error(), "action skipped: disabledApps") || exitCodeFor(err) != exitSkipped {
-		require.FailNowf(t, "test failure", "err = %v, exit %d", err, exitCodeFor(err))
+		t.Fatalf("err = %v, exit %d", err, exitCodeFor(err))
 	}
 	b.openErr = skipped(skipNoFocusedWindow, errors.New("no focused window"))
 	s.disabledApps = nil
@@ -137,7 +137,7 @@ func TestSkipReasons(t *testing.T) {
 		require.Falsef(t, r.Status != "skipped" || r.Reason != want[i] || r.Code == "", "record %d = %+v", i, r)
 	}
 	if got[0].AppBundleID != "com.excluded.app" {
-		require.FailNowf(t, "test failure", "skipped record lost the bundle: %+v", got[0])
+		t.Fatalf("skipped record lost the bundle: %+v", got[0])
 	}
 }
 

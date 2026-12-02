@@ -24,7 +24,7 @@ func TestCenterThirdsRect(t *testing.T) {
 		t.Helper()
 		for _, v := range []float64{r.X, r.Y, r.Width, r.Height} {
 			if v != math.Round(v) {
-				assert.Failf(t, "test failure", "%s = %+v has fractional geometry", name, r)
+				t.Errorf("%s = %+v has fractional geometry", name, r)
 				return
 			}
 		}

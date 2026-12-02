@@ -162,7 +162,7 @@ func TestReadmeCommandsParse(t *testing.T) {
 			}
 			checked++
 			if _, _, _, err := parseCommand(args); err != nil {
-				assert.Failf(t, "test failure", "%s: %q does not parse: %v", path, line, strings.SplitN(err.Error(), "\n", 2)[0])
+				t.Errorf("%s: %q does not parse: %v", path, line, strings.SplitN(err.Error(), "\n", 2)[0])
 			}
 		}
 	}
@@ -183,7 +183,7 @@ func TestDocumentedScriptFlagsExist(t *testing.T) {
 			for _, f := range flag.FindAllString(m[2], -1) {
 				checked++
 				if !regexp.MustCompile(`(?m)(^|\| )\s*` + f + `\)`).MatchString(source) {
-					assert.Failf(t, "test failure", "%s: scripts/%s has no %s option", path, m[1], f)
+					t.Errorf("%s: scripts/%s has no %s option", path, m[1], f)
 				}
 			}
 		}
@@ -199,7 +199,7 @@ func TestReadmeExampleConfigsDecode(t *testing.T) {
 		}
 		checked++
 		if _, err := DecodeSettings(strings.NewReader(block[2])); err != nil {
-			assert.Failf(t, "test failure", "README example does not decode: %v\n%s", err, block[2])
+			t.Errorf("README example does not decode: %v\n%s", err, block[2])
 		}
 	}
 	require.NotEqual(t, 0, checked, "README has no json examples")

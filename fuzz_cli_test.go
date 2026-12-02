@@ -98,7 +98,7 @@ func FuzzExportFilter(f *testing.F) {
 		}
 		// Accepted options always filter: no option is silently dropped.
 		if filter.active() != (len(args) > 0) {
-			require.FailNowf(t, "test failure", "%q gave filter %+v, active %v", args, filter, filter.active())
+			t.Fatalf("%q gave filter %+v, active %v", args, filter, filter.active())
 		}
 		if !filter.since.IsZero() && filter.since.After(now) {
 			// Only an explicit time may lie in the future.

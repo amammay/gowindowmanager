@@ -153,7 +153,7 @@ func TestStageReservationIsInertWhenStageManagerIsOff(t *testing.T) {
 			withStage(t, tc.state, tc.strip)
 			got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}})
 			if got[0].Visible != displays[0].Visible {
-				require.FailNowf(t, "test failure", "Visible = %+v; want unchanged %+v", got[0].Visible, displays[0].Visible)
+				t.Fatalf("Visible = %+v; want unchanged %+v", got[0].Visible, displays[0].Visible)
 			}
 		})
 	}
@@ -164,7 +164,7 @@ func TestDefaultSettingsLeaveNothingReservedWhenStageManagerIsOff(t *testing.T) 
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGapsFromSettings(DefaultSettings()))
 	if got[0].Visible != displays[0].Visible {
-		require.FailNowf(t, "test failure", "default settings with Stage Manager off changed Visible to %+v", got[0].Visible)
+		t.Fatalf("default settings with Stage Manager off changed Visible to %+v", got[0].Visible)
 	}
 }
 
@@ -173,10 +173,10 @@ func TestStageReservationNarrowsTheVisibleFrameOfItsDisplay(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}})
 	if want := (Rect{190, 25, 810, 775}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	if got[0].Frame != displays[0].Frame {
-		require.FailNowf(t, "test failure", "Frame changed to %+v", got[0].Frame)
+		t.Fatalf("Frame changed to %+v", got[0].Frame)
 	}
 }
 
@@ -188,10 +188,10 @@ func TestStageReservationOnlyOnDisplaysWhoseStripIsVisible(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 0.5}})
 	if got[0].Visible != displays[0].Visible {
-		require.FailNowf(t, "test failure", "display without a strip changed to %+v", got[0].Visible)
+		t.Fatalf("display without a strip changed to %+v", got[0].Visible)
 	}
 	if want := (Rect{1500, 0, 500, 800}); got[1].Visible != want {
-		require.FailNowf(t, "test failure", "display with a strip Visible = %+v; want %+v", got[1].Visible, want)
+		t.Fatalf("display with a strip Visible = %+v; want %+v", got[1].Visible, want)
 	}
 }
 
@@ -206,7 +206,7 @@ func TestStageReservationRunsBeforeTodoAndGaps(t *testing.T) {
 	}
 	got := applyScreenEdgeGaps(displays, 0, g)
 	if want := (Rect{100, 10, 450, 790}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, want)
 	}
 }
 
@@ -215,7 +215,7 @@ func TestStageReservationSkippedForCenterPlacements(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	base := screenEdgeGaps{TopNotch: -1, Stage: stageReservation{Size: 190}}
 	if got := applyScreenEdgeGaps(displays, 0, base.forPlacement(true)); got[0].Visible != displays[0].Visible {
-		require.FailNowf(t, "test failure", "center placement reserved the strip: %+v", got[0].Visible)
+		t.Fatalf("center placement reserved the strip: %+v", got[0].Visible)
 	}
 	{
 		got := applyScreenEdgeGaps(displays, 0, base.forPlacement(false))
@@ -224,7 +224,7 @@ func TestStageReservationSkippedForCenterPlacements(t *testing.T) {
 	accounted := base
 	accounted.Stage.AlwaysAccount = true
 	if got := applyScreenEdgeGaps(displays, 0, accounted.forPlacement(true)); got[0].Visible.X != 190 {
-		require.FailNowf(t, "test failure", "center placement with alwaysAccountForStage ignored the strip: %+v", got[0].Visible)
+		t.Fatalf("center placement with alwaysAccountForStage ignored the strip: %+v", got[0].Visible)
 	}
 }
 

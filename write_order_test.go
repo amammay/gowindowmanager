@@ -114,7 +114,7 @@ func TestListenerWriteOrder(t *testing.T) {
 			w := &orderFake{frame: tc.frame}
 			noErr(t, s.performWindow(w, tc.action, nil, "", coop.SourceKeyboardShortcut))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
-				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
+				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}
 		})
 	}
@@ -137,7 +137,7 @@ func TestOneShotWriteOrder(t *testing.T) {
 				warpCursor:     noWarp,
 			}, nil))
 			if len(w.writes) == 0 || w.writes[0] != tc.want {
-				require.FailNowf(t, "test failure", "writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
+				t.Fatalf("writes sizeFirst = %v; want first write sizeFirst=%v", w.writes, tc.want)
 			}
 		})
 	}

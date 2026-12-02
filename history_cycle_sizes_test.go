@@ -77,7 +77,7 @@ func TestSelectedCycleSizesRepeatAndReloadSafely(t *testing.T) {
 	for i, want := range []Rect{{0, 0, 50, 100}, {0, 0, 66, 100}, {0, 0, 75, 100}, {0, 0, 25, 100}, {0, 0, 33, 100}, {0, 0, 50, 100}} {
 		mustPerform(t, s, "left-half")
 		if window.frame != want {
-			require.FailNowf(t, "test failure", "step %d frame=%+v; want %+v; state=%+v", i, window.frame, want, *s.states[0])
+			t.Fatalf("step %d frame=%+v; want %+v; state=%+v", i, window.frame, want, *s.states[0])
 		}
 	}
 	updated := DefaultSettings()

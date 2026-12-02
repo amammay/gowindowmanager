@@ -296,7 +296,7 @@ func TestSettlementRepeatedRequestsReplaceTheUnsettledOne(t *testing.T) {
 			return
 		case settlementWaiting:
 		default:
-			require.FailNowf(t, "test failure", "step %d: decision = %v, want align or complete", step, r.kind)
+			t.Fatalf("step %d: decision = %v, want align or complete", step, r.kind)
 		}
 		now += 1.0 / 60
 	}
@@ -316,7 +316,7 @@ func TestSettlementContinuesTheHandoffVelocity(t *testing.T) {
 	ev := h.evidence(dest, 0.9+2.0/30)
 	require.NotNil(t, ev, "evidence = nil, want corroborated samples")
 	if math.Abs(ev.velocity.X-30) > 1e-6 || ev.velocity.Y != 0 {
-		require.FailNowf(t, "test failure", "velocity = %+v, want (30, 0)", ev.velocity)
+		t.Fatalf("velocity = %+v, want (30, 0)", ev.velocity)
 	}
 	now := 0.9 + 2.0/30 + 0.01
 	ax := ev.frame

@@ -131,7 +131,7 @@ func TestVerticalSixthsWalkAcrossTheScreenByDefault(t *testing.T) {
 			got := sixthFrames(t, bounds, false, SubsequentResize, repeatAction(tc.action, len(tc.minXs))...)
 			for i, r := range got {
 				if r.X != tc.minXs[i] || r.Width != 100 || r.Height != 400 {
-					assert.Failf(t, "test failure", "%s step %d = %+v; want a whole sixth at x %v", tc.action, i+1, r, tc.minXs[i])
+					t.Errorf("%s step %d = %+v; want a whole sixth at x %v", tc.action, i+1, r, tc.minXs[i])
 				}
 			}
 		})
@@ -145,7 +145,7 @@ func TestVerticalSixthCycleIsDisabledWhenSubsequentExecutionModeIsNone(t *testin
 		got := sixthFrames(t, Rect{20, 40, 600, 400}, true, SubsequentNone, repeatAction(action, 3)...)
 		for i := 1; i < len(got); i++ {
 			if got[i] != got[0] || got[i].Height != 400 {
-				assert.Failf(t, "test failure", "%s step %d = %+v; want the whole sixth %+v", action, i+1, got[i], got[0])
+				t.Errorf("%s step %d = %+v; want the whole sixth %+v", action, i+1, got[i], got[0])
 			}
 		}
 	}
@@ -165,12 +165,12 @@ func TestVerticalSixthWalkResumesFromAHalf(t *testing.T) {
 	defer s.Close()
 	for i, want := range []Rect{{20, 40, 100, 400}, {20, 40, 100, 200}} {
 		if err := s.Perform("first-vertical-sixth"); err != nil || a.frame != want {
-			require.FailNowf(t, "test failure", "step %d = %+v err=%v; want %+v", i+1, a.frame, err, want)
+			t.Fatalf("step %d = %+v err=%v; want %+v", i+1, a.frame, err, want)
 		}
 	}
 	s.verticalSixthsCycleTwelfths = false
 	if err := s.Perform("first-vertical-sixth"); err != nil || a.frame != (Rect{120, 40, 100, 400}) {
-		require.FailNowf(t, "test failure", "walk from the top half = %+v err=%v; want the second sixth", a.frame, err)
+		t.Fatalf("walk from the top half = %+v err=%v; want the second sixth", a.frame, err)
 	}
 }
 

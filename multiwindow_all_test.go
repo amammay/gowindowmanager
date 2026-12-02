@@ -80,17 +80,17 @@ func TestTileAllFiltersAllApplicationsToFocusedDisplayInProviderOrder(t *testing
 	}, nil)
 	require.NoError(t, err)
 	if a1.applied[0] != (Rect{0, 0, 100, 100}) || a2.applied[0] != (Rect{100, 0, 100, 100}) {
-		require.FailNowf(t, "test failure", "tile-all targets a1=%+v a2=%+v", a1.applied, a2.applied)
+		t.Fatalf("tile-all targets a1=%+v a2=%+v", a1.applied, a2.applied)
 	}
 	if b1.applyCalls != 0 || c1.applyCalls != 0 {
-		require.FailNowf(t, "test failure", "windows on the other display were placed: b1=%d c1=%d", b1.applyCalls, c1.applyCalls)
+		t.Fatalf("windows on the other display were placed: b1=%d c1=%d", b1.applyCalls, c1.applyCalls)
 	}
 	if focus.enumerationCalls != 0 || focus.allWindowsCalls != 1 {
-		require.FailNowf(t, "test failure", "enumeration calls active=%d all=%d", focus.enumerationCalls, focus.allWindowsCalls)
+		t.Fatalf("enumeration calls active=%d all=%d", focus.enumerationCalls, focus.allWindowsCalls)
 	}
 	for _, state := range append(states, focus.state) {
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "%s closed %d times", state.id, state.closed)
+			t.Errorf("%s closed %d times", state.id, state.closed)
 		}
 	}
 }
@@ -118,13 +118,13 @@ func TestCascadeAllUsesOwnSizesOffsetsAndBringsEachWindowToFrontInOrder(t *testi
 	for i, w := range windows {
 		state := w.(*logWindow).historyWindow.(*fakeWindow).state
 		if state.applied[0] != wantFrames[i] {
-			assert.Failf(t, "test failure", "window %d target %+v; want %+v", i, state.applied[0], wantFrames[i])
+			t.Errorf("window %d target %+v; want %+v", i, state.applied[0], wantFrames[i])
 		}
 	}
 	wantLog := []string{"apply:x", "bring:x", "apply:y", "bring:y", "apply:z", "bring:z"}
 	require.Equalf(t, wantLog, log, "operation order %v; want %v", log, wantLog)
 	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
-		require.FailNowf(t, "test failure", "cascade-all enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+		t.Fatalf("cascade-all enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
 	}
 }
 
@@ -138,7 +138,7 @@ func TestCascadeAllBringToFrontFailureDoesNotFailPlacement(t *testing.T) {
 		require.NoErrorf(t, err, "bring-to-front failure failed the action: %v", err)
 	}
 	if state.applied[0] != (Rect{0, 0, 40, 40}) || state.closed != 1 {
-		require.FailNowf(t, "test failure", "placement applied=%+v closed=%d", state.applied, state.closed)
+		t.Fatalf("placement applied=%+v closed=%d", state.applied, state.closed)
 	}
 }
 
@@ -161,14 +161,14 @@ func TestAllWindowsPartialFailureReportedOthersAppliedAndHandlesClosed(t *testin
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected partial failure, got %v", err)
 	for i, state := range states {
 		if state.applyCalls != 1 {
-			assert.Failf(t, "test failure", "window %d applied %d times; batch must continue", i+1, state.applyCalls)
+			t.Errorf("window %d applied %d times; batch must continue", i+1, state.applyCalls)
 		}
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "window %d closed %d times", i+1, state.closed)
+			t.Errorf("window %d closed %d times", i+1, state.closed)
 		}
 	}
 	if focus.state.closed != 1 {
-		assert.Failf(t, "test failure", "focused handle closed %d times", focus.state.closed)
+		t.Errorf("focused handle closed %d times", focus.state.closed)
 	}
 }
 
@@ -182,7 +182,7 @@ func TestAllWindowsNoEligibleWindowsIsError(t *testing.T) {
 		}, nil)
 		require.Falsef(t, err == nil || !strings.Contains(err.Error(), action+" found no eligible windows"), "%s error = %v", action, err)
 		if state.applyCalls != 0 || state.closed != 1 || focus.state.closed != 1 {
-			require.FailNowf(t, "test failure", "%s: ineligible window applies=%d closed=%d focus closed=%d", action, state.applyCalls, state.closed, focus.state.closed)
+			t.Fatalf("%s: ineligible window applies=%d closed=%d focus closed=%d", action, state.applyCalls, state.closed, focus.state.closed)
 		}
 	}
 }
@@ -197,7 +197,7 @@ func TestAllWindowsFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
 	}, nil)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.focus"), "expected focused-app exclusion, got %v", err)
 	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
+		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
 	}
 }
 
@@ -210,7 +210,7 @@ func TestAllWindowsExclusionDoesNotFilterOtherApplications(t *testing.T) {
 		return displays, 0, nil
 	}, nil)
 	if err != nil || blocked.applyCalls != 1 {
-		require.FailNowf(t, "test failure", "other application's window err=%v applies=%d; disabledApps must only gate the focused app", err, blocked.applyCalls)
+		t.Fatalf("other application's window err=%v applies=%d; disabledApps must only gate the focused app", err, blocked.applyCalls)
 	}
 }
 
@@ -221,7 +221,7 @@ func TestAllWindowsRequiresProviderAndPropagatesEnumerationError(t *testing.T) {
 	}, nil)
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration"), "unsupported provider error = %v", err)
 	if focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "focused handle closed %d times", focus.state.closed)
+		t.Fatalf("focused handle closed %d times", focus.state.closed)
 	}
 
 	focus.allWindowsErr = errors.New("window server unavailable")
@@ -239,11 +239,11 @@ func TestMultiWindowRoutingSelectsEnumerationByAction(t *testing.T) {
 	open := func() (historyWindow, error) { return focus, nil }
 	noErr(t, performMultiWindowAction("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil))
 	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
-		require.FailNowf(t, "test failure", "tile-all routed all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+		t.Fatalf("tile-all routed all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
 	}
 	// An empty active-app enumeration still fails, showing the focused path was used.
 	if err := performMultiWindowAction("tile-active-app", nil, defaultCascadeDelta, screenEdgeGaps{}, open, get, nil); err == nil || focus.enumerationCalls != 1 {
-		require.FailNowf(t, "test failure", "tile-active-app routing err=%v active=%d", err, focus.enumerationCalls)
+		t.Fatalf("tile-active-app routing err=%v active=%d", err, focus.enumerationCalls)
 	}
 }
 
@@ -294,16 +294,16 @@ func TestReverseAllMirrorsOnlyFocusedDisplayKeepsSizesAndDoesNotRaise(t *testing
 	}, nil)
 	require.NoError(t, err)
 	if sa1.applied[0] != (Rect{150, 10, 50, 40}) {
-		assert.Failf(t, "test failure", "a1 target %+v; want mirrored to right edge with size kept", sa1.applied[0])
+		t.Errorf("a1 target %+v; want mirrored to right edge with size kept", sa1.applied[0])
 	}
 	if sa2.applied[0] != (Rect{50, 20, 50, 50}) {
-		assert.Failf(t, "test failure", "a2 target %+v; want {50 20 50 50}", sa2.applied[0])
+		t.Errorf("a2 target %+v; want {50 20 50 50}", sa2.applied[0])
 	}
 	if sb1.applyCalls != 0 || sb1.closed != 1 {
-		assert.Failf(t, "test failure", "window on other display: applies=%d closed=%d", sb1.applyCalls, sb1.closed)
+		t.Errorf("window on other display: applies=%d closed=%d", sb1.applyCalls, sb1.closed)
 	}
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 0 || focus.enumerationCalls != 0 {
-		assert.Failf(t, "test failure", "enumeration unfiltered=%d all=%d active=%d", focus.unfilteredCalls, focus.allWindowsCalls, focus.enumerationCalls)
+		t.Errorf("enumeration unfiltered=%d all=%d active=%d", focus.unfilteredCalls, focus.allWindowsCalls, focus.enumerationCalls)
 	}
 	for _, entry := range log {
 		require.Falsef(t, strings.HasPrefix(entry, "bring:"), "reverse-all brought a window to front: %v", log)
@@ -362,7 +362,7 @@ func TestCascadeBringsWindowToFrontWhenPlacementFails(t *testing.T) {
 				require.Equalf(t, want, applied, "applied callback saw %v; want only the successful placement %v", applied, want)
 			}
 			if failingState.closed != 1 {
-				require.FailNowf(t, "test failure", "failing window closed %d times", failingState.closed)
+				t.Fatalf("failing window closed %d times", failingState.closed)
 			}
 		})
 	}
@@ -406,20 +406,20 @@ func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
 	err := performMultiWindowActionExcluding(multiWindowRequest{action: "reverse-all", cascadeDelta: defaultCascadeDelta, open: open, getDisplays: get, exclude: exclude})
 	require.NoError(t, err)
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 0 {
-		require.FailNowf(t, "test failure", "reverse-all enumeration unfiltered=%d all=%d", focus.unfilteredCalls, focus.allWindowsCalls)
+		t.Fatalf("reverse-all enumeration unfiltered=%d all=%d", focus.unfilteredCalls, focus.allWindowsCalls)
 	}
 	{
 		got := minimized.applied
 		assert.Falsef(t, len(got) != 1 || got[0] != (Rect{130, 10, 50, 50}), "minimized window applied %+v; want one mirrored frame", got)
 	}
 	if eligible.applyCalls != 1 || todo.applyCalls != 0 || elsewhere.applyCalls != 0 {
-		assert.Failf(t, "test failure", "applies eligible=%d todo=%d elsewhere=%d", eligible.applyCalls, todo.applyCalls, elsewhere.applyCalls)
+		t.Errorf("applies eligible=%d todo=%d elsewhere=%d", eligible.applyCalls, todo.applyCalls, elsewhere.applyCalls)
 	}
 	if todo.closed != 1 {
-		assert.Failf(t, "test failure", "excluded window closed %d times; want 1", todo.closed)
+		t.Errorf("excluded window closed %d times; want 1", todo.closed)
 	}
 	noErr(t, performMultiWindowActionExcluding(multiWindowRequest{action: "tile-all", cascadeDelta: defaultCascadeDelta, open: open, getDisplays: get}))
 	if focus.unfilteredCalls != 1 || focus.allWindowsCalls != 1 || minimized.applyCalls != 1 {
-		assert.Failf(t, "test failure", "tile-all must use the eligible set: unfiltered=%d all=%d minimizedApplies=%d", focus.unfilteredCalls, focus.allWindowsCalls, minimized.applyCalls)
+		t.Errorf("tile-all must use the eligible set: unfiltered=%d all=%d minimizedApplies=%d", focus.unfilteredCalls, focus.allWindowsCalls, minimized.applyCalls)
 	}
 }

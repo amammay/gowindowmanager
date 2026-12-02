@@ -24,7 +24,7 @@ func TestNativeAllWindowsEnumeration(t *testing.T) {
 		fw, ok := window.(*focusedWindow)
 		if !ok {
 			window.Close()
-			require.FailNowf(t, "test failure", "AllWindows returned %T; want *focusedWindow", window)
+			t.Fatalf("AllWindows returned %T; want *focusedWindow", window)
 		}
 		t.Logf("processID %d frame %+v", fw.ProcessIdentifier(), fw.Frame())
 		fw.Close()

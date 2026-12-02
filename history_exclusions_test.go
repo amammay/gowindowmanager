@@ -51,10 +51,10 @@ func TestDisabledAppsSkipBeforeListenerHistoryOrPlacement(t *testing.T) {
 	err := session.Perform("left-half")
 	require.ErrorContains(t, err, "com.example.editor")
 	if len(session.states) != 0 || state.sameCalls != 0 || state.applyCalls != 0 || backend.displayCalls != 0 {
-		require.FailNowf(t, "test failure", "excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
+		t.Fatalf("excluded action had side effects: states=%d same=%d apply=%d displays=%d", len(session.states), state.sameCalls, state.applyCalls, backend.displayCalls)
 	}
 	if state.closed != 1 {
-		require.FailNowf(t, "test failure", "excluded focused handle closed %d times, want 1", state.closed)
+		t.Fatalf("excluded focused handle closed %d times, want 1", state.closed)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestDisabledAppsAllowsNonmatchingBundleID(t *testing.T) {
 	session.disabledApps = []string{"com.example.other"}
 	mustPerform(t, session, "left-half")
 	if state.applyCalls != 1 || len(session.states) != 1 {
-		require.FailNowf(t, "test failure", "nonexcluded action: apply=%d history=%d", state.applyCalls, len(session.states))
+		t.Fatalf("nonexcluded action: apply=%d history=%d", state.applyCalls, len(session.states))
 	}
 }
 
@@ -100,7 +100,7 @@ func TestOneShotDisabledAppsSkipsBeforeDisplayQueryOrApply(t *testing.T) {
 	}, nil)
 	require.ErrorContains(t, err, "com.example.editor")
 	if displayCalls != 0 || state.applyCalls != 0 || state.closed != 1 {
-		require.FailNowf(t, "test failure", "excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
+		t.Fatalf("excluded one-shot side effects: displays=%d apply=%d closed=%d", displayCalls, state.applyCalls, state.closed)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 	require.Equal(t, 2400.0, session.specifiedWidth)
 	require.Equal(t, SubsequentAcrossMonitor, session.subsequentExecutionMode)
 	if len(session.disabledApps) != 1 || session.disabledApps[0] != "com.example.editor" {
-		require.FailNowf(t, "test failure", "exclusion policy not updated: %v", session.disabledApps)
+		t.Fatalf("exclusion policy not updated: %v", session.disabledApps)
 	}
 	for _, action := range []string{"tile-active-app", "cascade-active-app"} {
 		{
@@ -164,7 +164,7 @@ func TestUpdateSettingsPreservesSessionHistory(t *testing.T) {
 		require.Equalf(t, []string{"com.example.editor"}, policy, "batch callback policy after reload=%v", policy)
 	}
 	if len(session.states) != 1 || session.states[0] != state || state.restoreFrame.Width != 3 || state.halfCycleIndex != 2 {
-		require.FailNowf(t, "test failure", "history lost during update: %+v", session.states)
+		t.Fatalf("history lost during update: %+v", session.states)
 	}
 	{
 		_, err := session.open()

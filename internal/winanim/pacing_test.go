@@ -26,13 +26,13 @@ func TestPacingChoosesADivisorOfTheRefreshRate(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := newPacing(c.maxRate, c.initial)
 			if p.rate() != c.wantRate {
-				assert.Failf(t, "test failure", "%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
+				t.Errorf("%s: rate = %v, want %v", c.name, p.rate(), c.wantRate)
 			}
 		})
 	}
 	p := newPacing(240, nil)
 	if want := 2.0 / 240; p.interval() != want {
-		assert.Failf(t, "test failure", "interval = %v, want %v", p.interval(), want)
+		t.Errorf("interval = %v, want %v", p.interval(), want)
 	}
 }
 
@@ -65,14 +65,14 @@ func TestPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 		p.observe(slow)
 	}
 	if p.rate() != 30 {
-		require.FailNowf(t, "test failure", "after three slow frames rate = %v, want 30", p.rate())
+		t.Fatalf("after three slow frames rate = %v, want 30", p.rate())
 	}
 	// At 30 Hz there is no further halving.
 	for i := 0; i < 3; i++ {
 		p.observe(0.04)
 	}
 	if p.rate() != 30 {
-		require.FailNowf(t, "test failure", "rate fell below 30: %v", p.rate())
+		t.Fatalf("rate fell below 30: %v", p.rate())
 	}
 
 	q := newPacing(60, new(float64(30)))
@@ -83,7 +83,7 @@ func TestPacingSlowFramesHalveAndFastFramesRestore(t *testing.T) {
 			want = 60
 		}
 		if q.rate() != want {
-			require.FailNowf(t, "test failure", "after %d fast frames rate = %v, want %v", i, q.rate(), want)
+			t.Fatalf("after %d fast frames rate = %v, want %v", i, q.rate(), want)
 		}
 	}
 }
@@ -128,7 +128,7 @@ func TestResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testing.T) {
 	fi := 1.0 / 60
 	c := newResizeCadence(fi, 0)
 	if c.frames != 1 || c.interval() != 0 {
-		require.FailNowf(t, "test failure", "initial frames = %d, interval = %v", c.frames, c.interval())
+		t.Fatalf("initial frames = %d, interval = %v", c.frames, c.interval())
 	}
 	// 50 ms of cost needs ceil(0.05 / (fi * 0.8)) = 4 frames, capped at 3 (50 ms).
 	c.observe(0.05)
@@ -136,7 +136,7 @@ func TestResizeCadenceRaisesAfterTwoSlowFramesAndLowersAfterSix(t *testing.T) {
 	c.observe(0.05)
 	require.Equalf(t, 3, c.frames, "frames = %d, want 3", c.frames)
 	if want := 3 * fi; c.interval() != want {
-		assert.Failf(t, "test failure", "interval = %v, want %v", c.interval(), want)
+		t.Errorf("interval = %v, want %v", c.interval(), want)
 	}
 	for i := 0; i < 5; i++ {
 		c.observe(0)

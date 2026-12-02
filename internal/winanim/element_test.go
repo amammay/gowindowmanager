@@ -25,10 +25,10 @@ func TestElementConstrainedFinalFrameWritesSizeThenPosition(t *testing.T) {
 	got, ok := e.setConstrainedAnimationFrame(target, placement, geometry.Rect{X: 100, Y: 100, Width: 200, Height: 200}, 1, nil, 0)
 	require.True(t, ok, "final constrained write reported failure")
 	if !animSameRect(got, target) || !animSameRect(st.frame, target) {
-		require.FailNowf(t, "test failure", "achieved %+v, window %+v; want %+v", got, st.frame, target)
+		t.Fatalf("achieved %+v, window %+v; want %+v", got, st.frame, target)
 	}
 	if st.sizeWrites != 1 || st.positionWrites != 1 {
-		require.FailNowf(t, "test failure", "writes size=%d position=%d; want one each", st.sizeWrites, st.positionWrites)
+		t.Fatalf("writes size=%d position=%d; want one each", st.sizeWrites, st.positionWrites)
 	}
 }
 
@@ -48,7 +48,7 @@ func TestElementRebindReleasesTheOldHandle(t *testing.T) {
 	newRaw := &animFakeRaw{st: newState}
 	e.rebind(newRaw)
 	if !oldRaw.released || newRaw.released {
-		require.FailNowf(t, "test failure", "rebind: old released=%v new released=%v", oldRaw.released, newRaw.released)
+		t.Fatalf("rebind: old released=%v new released=%v", oldRaw.released, newRaw.released)
 	}
 	e.release()
 	require.False(t, !newRaw.released || e.raw != nil, "release did not drop the live handle")
@@ -83,7 +83,7 @@ func TestElementWritesCountAndReleaseCleansReads(t *testing.T) {
 	require.Equal(t, AXSuccess, e.writeAnimationSize(Size{Width: 20, Height: 20}), "size write failed")
 	require.False(t, reads.size != nil || reads.position != nil, "a size write left its readbacks cached")
 	if e.writeCount != 1 || st.sizeWrites != 1 {
-		require.FailNowf(t, "test failure", "writeCount=%d sizeWrites=%d", e.writeCount, st.sizeWrites)
+		t.Fatalf("writeCount=%d sizeWrites=%d", e.writeCount, st.sizeWrites)
 	}
 }
 
@@ -101,7 +101,7 @@ func TestElementWritesProceedWhileTheLaunchTimeIsStable(t *testing.T) {
 	require.False(t, e.writeAnimationPosition(Point{X: 10, Y: 20}) != AXSuccess ||
 		e.writeAnimationSize(Size{Width: 200, Height: 200}) != AXSuccess, "writes were refused while the launch time matched")
 	if st.positionWrites != 1 || st.sizeWrites != 1 || e.writeCount != 2 {
-		require.FailNowf(t, "test failure", "writes position=%d size=%d count=%d; want one each and two counted", st.positionWrites, st.sizeWrites, e.writeCount)
+		t.Fatalf("writes position=%d size=%d count=%d; want one each and two counted", st.positionWrites, st.sizeWrites, e.writeCount)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestElementRefusesWritesAfterThePIDIsReused(t *testing.T) {
 		require.Equalf(t, AXResult(AXCannotComplete), got, "size write result %v; want cannot-complete", got)
 	}
 	if st.positionWrites != 0 || st.sizeWrites != 0 || st.frame != before || e.writeCount != 0 {
-		require.FailNowf(t, "test failure", "a refused write reached the window: position=%d size=%d frame=%+v count=%d", st.positionWrites, st.sizeWrites, st.frame, e.writeCount)
+		t.Fatalf("a refused write reached the window: position=%d size=%d frame=%+v count=%d", st.positionWrites, st.sizeWrites, st.frame, e.writeCount)
 	}
 	require.False(t, e.setAnimationFrame(geometry.Rect{X: 1, Y: 1, Width: 10, Height: 10}, false), "setAnimationFrame reported success after the PID was reused")
 }
@@ -135,6 +135,6 @@ func TestElementWithoutALaunchTimeKeepsTheOldWrites(t *testing.T) {
 	require.False(t, e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXSuccess ||
 		e.writeAnimationSize(Size{Width: 60, Height: 60}) != AXSuccess, "a nil launch time refused writes")
 	if st.positionWrites != 1 || st.sizeWrites != 1 {
-		require.FailNowf(t, "test failure", "writes position=%d size=%d; want one each", st.positionWrites, st.sizeWrites)
+		t.Fatalf("writes position=%d size=%d; want one each", st.positionWrites, st.sizeWrites)
 	}
 }

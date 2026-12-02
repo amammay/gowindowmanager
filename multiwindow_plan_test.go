@@ -29,7 +29,7 @@ func TestPlanWindowFramesGridIsRowMajorAndCoversUnevenNegativeBounds(t *testing.
 	assertRectNear(t, got[3], Rect{X: -101, Y: -25.5, Width: 101.0 / 3, Height: 25.5})
 	assertRectNear(t, got[4], Rect{X: -101 + 101.0/3, Y: -25.5, Width: 101.0 / 3, Height: 25.5})
 	if got[0].X >= 0 || got[0].Y >= 0 {
-		require.FailNowf(t, "test failure", "negative origin was lost: %+v", got[0])
+		t.Fatalf("negative origin was lost: %+v", got[0])
 	}
 }
 
@@ -160,7 +160,7 @@ func TestPlanCascadeAllFramesDoesNotClampOversizedTargets(t *testing.T) {
 	got, err := PlanCascadeAllFrames(bounds, []Rect{{Width: 90, Height: 90}, {Width: 90, Height: 90}}, 30)
 	require.NoError(t, err)
 	if got[1] != (Rect{X: 30, Y: 30, Width: 90, Height: 90}) {
-		require.FailNowf(t, "test failure", "second frame = %+v; upstream keeps own size and offset without clamping", got[1])
+		t.Fatalf("second frame = %+v; upstream keeps own size and offset without clamping", got[1])
 	}
 }
 

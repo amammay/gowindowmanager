@@ -154,7 +154,7 @@ func TestSizeWarningShownOnRightDisplayWhenConstrainedWriteExceedsRequest(t *tes
 	// the notice is due, so the error is not checked.
 	_ = s.Perform("left-half")
 	if !reflect.DeepEqual(native.shows, []Rect{twoSizeWarningDisplays[1].Visible}) {
-		require.FailNowf(t, "test failure", "shows = %+v; want the right display's visible frame", native.shows)
+		t.Fatalf("shows = %+v; want the right display's visible frame", native.shows)
 	}
 	require.GreaterOrEqualf(t, native.hides, 1, "no hide at the start of the action")
 }
@@ -169,7 +169,7 @@ func TestSizeWarningNotShownWhenSettingOff(t *testing.T) {
 	defer s.Close()
 	_ = s.Perform("left-half")
 	if len(native.shows) != 0 {
-		require.FailNowf(t, "test failure", "shows = %+v with the setting off", native.shows)
+		t.Fatalf("shows = %+v with the setting off", native.shows)
 	}
 }
 
@@ -188,7 +188,7 @@ func TestSizeWarningNotShownForNonResizingOrWithinTolerance(t *testing.T) {
 	_ = s.Perform("center")
 	_ = s.Perform("left-half")
 	if len(native.shows) != 0 {
-		require.FailNowf(t, "test failure", "shows = %+v; want none", native.shows)
+		t.Fatalf("shows = %+v; want none", native.shows)
 	}
 }
 
@@ -203,7 +203,7 @@ func TestSizeWarningShownForReadBackFrameOverRequest(t *testing.T) {
 	}
 	mustPerform(t, s, "left-half")
 	if len(native.shows) != 1 || native.shows[0] != twoSizeWarningDisplays[0].Visible {
-		require.FailNowf(t, "test failure", "shows = %+v; want one notice on the display", native.shows)
+		t.Fatalf("shows = %+v; want one notice on the display", native.shows)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestSizeWarningHidesAtStartOfEveryAction(t *testing.T) {
 	_ = s.Perform("right-half")
 	_ = s.Perform("restore")
 	if native.hides < 3 {
-		require.FailNowf(t, "test failure", "hides = %d; want one per action", native.hides)
+		t.Fatalf("hides = %d; want one per action", native.hides)
 	}
 }
 
@@ -375,7 +375,7 @@ func TestSizeWarningToleratesTerminalCellRounding(t *testing.T) {
 			}
 			mustPerform(t, s, "left-half")
 			if len(native.shows) != tc.shows {
-				require.FailNowf(t, "test failure", "%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
+				t.Fatalf("%s: shows = %+v; want %d", tc.bundle, native.shows, tc.shows)
 			}
 		})
 	}

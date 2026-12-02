@@ -59,7 +59,7 @@ func TestSnapAreaOptionsForSixthsAndIgnored(t *testing.T) {
 	pair.IgnoredSnapAreas = int(snaparea.OptTopLeftShort | snaparea.OptBottomLeftShort)
 	got = snapAreaOptionsFor(pair)
 	if got.Landscape[snaparea.DirLeft].Action != snaparea.ActLeftHalf {
-		assert.Failf(t, "test failure", "short-edge pair left = %+v, want left-half", got.Landscape[snaparea.DirLeft])
+		t.Errorf("short-edge pair left = %+v, want left-half", got.Landscape[snaparea.DirLeft])
 	}
 
 	// The resolver reads the migrated maps: with top ignored, the top middle no longer snaps.
@@ -95,7 +95,7 @@ func TestSnapAreaOptionsForConfiguredMapsSkipMigration(t *testing.T) {
 		require.False(t, ok, "unconfigured portrait must still migrate the ignored top")
 	}
 	if got.Portrait[snaparea.DirLeft].Compound != snaparea.CompoundPortraitThirdsSide {
-		require.FailNowf(t, "test failure", "unconfigured portrait left changed: %+v", got.Portrait[snaparea.DirLeft])
+		t.Fatalf("unconfigured portrait left changed: %+v", got.Portrait[snaparea.DirLeft])
 	}
 	require.Equalf(t, snaparea.Option(snaparea.OptTop), got.Ignored, "Ignored = %b", got.Ignored)
 }

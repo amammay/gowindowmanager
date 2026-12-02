@@ -104,7 +104,7 @@ func TestRectangleExportGolden(t *testing.T) {
 func TestRectangleExportGoldenStdout(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "export must not run action %q", action)
+		t.Fatalf("export must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
@@ -117,7 +117,7 @@ func TestRectangleExportGoldenStdout(t *testing.T) {
 		require.True(t, bytes.Equal(out.Bytes(), want), "stdout differs from the rich golden document")
 	}
 	if errOut.Len() != 0 {
-		require.FailNowf(t, "test failure", "rich settings have no notes, stderr=%q", errOut.String())
+		t.Fatalf("rich settings have no notes, stderr=%q", errOut.String())
 	}
 }
 
@@ -159,7 +159,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 	for key, wantJSON := range want {
 		member, ok := defaults[key]
 		if !ok {
-			assert.Failf(t, "test failure", "%s missing from export", key)
+			t.Errorf("%s missing from export", key)
 			continue
 		}
 		got, err := json.Marshal(member)
@@ -172,7 +172,7 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 	for key := range rectangleImportableKeys {
 		member, ok := defaults[key]
 		if !ok {
-			assert.Failf(t, "test failure", "importable key %s not exported", key)
+			t.Errorf("importable key %s not exported", key)
 		} else {
 			assert.Falsef(t, unconfigured[key] && len(member) != 0, "unconfigured %s = %v; want {}", key, member)
 		}
@@ -270,7 +270,7 @@ func TestRectangleExportValueEncoding(t *testing.T) {
 		member, err := encodeRectangleDefault(rectSubsequentMode, mode)
 		require.NoError(t, err)
 		if member["int"] != n {
-			require.FailNowf(t, "test failure", "%s encoded as %v, want %d", mode, member["int"], n)
+			t.Fatalf("%s encoded as %v, want %d", mode, member["int"], n)
 		}
 		require.Equalf(t, mode, rectangleSubsequentModes[n], "%s does not invert through rectangleSubsequentModes", mode)
 	}
@@ -702,7 +702,7 @@ func TestRectangleExportLeavesExistingCommandsUnchanged(t *testing.T) {
 func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "export must not run action %q", action)
+		t.Fatalf("export must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
@@ -715,7 +715,7 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 		require.True(t, bytes.Equal(out.Bytes(), want), "stdout differs from the default golden document")
 	}
 	if errOut.Len() != 0 {
-		require.FailNowf(t, "test failure", "default settings have no notes, stderr=%q", errOut.String())
+		t.Fatalf("default settings have no notes, stderr=%q", errOut.String())
 	}
 
 	dir := t.TempDir()
@@ -730,10 +730,10 @@ func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
 	noErr(t, execute([]string{exportRectangleConfigCommand, "--config", path}, &out, &errOut, noAction, noListen))
 	lines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
 	if !contains(lines, `warning: shortcuts.leftHalf: action "left-half" is bound to more than one shortcut; the first binding is exported`) {
-		require.FailNowf(t, "test failure", "stderr missing duplicate warning:\n%s", errOut.String())
+		t.Fatalf("stderr missing duplicate warning:\n%s", errOut.String())
 	}
 	if !strings.Contains(out.String(), `"keyCode": 123`) {
-		require.FailNowf(t, "test failure", "stdout must hold the document:\n%s", out.String())
+		t.Fatalf("stdout must hold the document:\n%s", out.String())
 	}
 	require.Equal(t, entriesBefore, dirEntryCount(t, dir), "export must not create files")
 
@@ -811,7 +811,7 @@ func TestRectangleExportSnappingRoundTrip(t *testing.T) {
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoError(t, err)
 	if !reflect.DeepEqual(snapFieldsOf(got), snapFieldsOf(mustValidated(t, settings))) {
-		require.FailNowf(t, "test failure", "snapping round trip = %+v; want %+v", snapFieldsOf(got), snapFieldsOf(settings))
+		t.Fatalf("snapping round trip = %+v; want %+v", snapFieldsOf(got), snapFieldsOf(settings))
 	}
 }
 

@@ -37,7 +37,7 @@ func TestNativeTitleCopyKeepsLongTitlePrefix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := nativeUTF8PrefixForTest(tc.text, 256)
 			if got != tc.want {
-				assert.Failf(t, "test failure", "%s: got %d bytes %q, want %d bytes", tc.name, len(got), got[:min(len(got), 24)], len(tc.want))
+				t.Errorf("%s: got %d bytes %q, want %d bytes", tc.name, len(got), got[:min(len(got), 24)], len(tc.want))
 			}
 			assert.Truef(t, utf8.ValidString(got), "%s: invalid UTF-8", tc.name)
 		})

@@ -46,7 +46,7 @@ func TestSnapPerformSnapKeepsTrackedRestoreFrame(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if len(s.states) != 1 || s.states[0].restoreFrame != saved {
-		require.FailNowf(t, "test failure", "restore frame = %+v, want the saved frame kept", s.states[0].restoreFrame)
+		t.Fatalf("restore frame = %+v, want the saved frame kept", s.states[0].restoreFrame)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestSnapPerformSnapRoutesTodoToReflow(t *testing.T) {
 	err := s.performSnap(w, snaparea.Area{Screen: 0, Action: "left-todo"})
 	require.ErrorIsf(t, err, errTodoApplicationUnset, "err = %v, want the todo reflow's unset error", err)
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "the reflow owns and closes the window, closed = %d", st.closed)
+		t.Fatalf("the reflow owns and closes the window, closed = %d", st.closed)
 	}
 	require.Empty(t, st.applied, "a todo snap must not place the window")
 }
@@ -149,7 +149,7 @@ func TestSnapTodoUsesDragApplicationPolicy(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if len(todo.state.applied) != 1 {
-		require.FailNowf(t, "test failure", "placed %d Todo frames, want one", len(todo.state.applied))
+		t.Fatalf("placed %d Todo frames, want one", len(todo.state.applied))
 	}
 }
 
@@ -173,15 +173,15 @@ func TestSnapControllerReleaseCommitsOnceAndHandsOffWindow(t *testing.T) {
 	// The window's first handle went to performWindow, which closes it. The
 	// history keeps a second handle, which the session closes.
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed after commit = %d, want 1", st.closed)
+		t.Fatalf("closed after commit = %d, want 1", st.closed)
 	}
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "states = %d, want the committed window tracked", len(s.states))
+		t.Fatalf("states = %d, want the committed window tracked", len(s.states))
 	}
 	require.False(t, len(c.live) != 0 || c.machine.windowElement != nil, "the commit must leave no window held by the controller")
 	s.Close()
 	if st.closed != 2 {
-		require.FailNowf(t, "test failure", "closed after session close = %d, want exactly one close per handle (2)", st.closed)
+		t.Fatalf("closed after session close = %d, want exactly one close per handle (2)", st.closed)
 	}
 }
 
@@ -191,12 +191,12 @@ func TestSnapControllerGestureWithoutCommitClosesWindowOnce(t *testing.T) {
 	tap.events = []snapdrag.Event{dragDown(300, 250, 1), dragUp(300, 250, 1.2)}
 	c.Poll()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d, want the window closed once after a release with no zone", st.closed)
+		t.Fatalf("closed = %d, want the window closed once after a release with no zone", st.closed)
 	}
 	require.False(t, len(st.applied) != 0 || len(s.states) != 0, "a release with no zone and no move must not place or track the window")
 	c.Poll()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "a later poll must not close the window again, closed = %d", st.closed)
+		t.Fatalf("a later poll must not close the window again, closed = %d", st.closed)
 	}
 }
 
@@ -207,14 +207,14 @@ func TestSnapControllerStopReleasesHeldWindow(t *testing.T) {
 	c.Poll()
 	c.Stop()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d after stop, want the held window closed once", st.closed)
+		t.Fatalf("closed = %d after stop, want the held window closed once", st.closed)
 	}
 	if tap.stops != 1 || c.started {
-		require.FailNowf(t, "test failure", "stops = %d started %v", tap.stops, c.started)
+		t.Fatalf("stops = %d started %v", tap.stops, c.started)
 	}
 	c.Stop()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "a second stop must not close again, closed = %d", st.closed)
+		t.Fatalf("a second stop must not close again, closed = %d", st.closed)
 	}
 }
 
@@ -229,7 +229,7 @@ func releasedController(t *testing.T) (*snapDragController, *actionSession, *fak
 	tap.events = []snapdrag.Event{dragUp(300, 250, 1.5)}
 	c.Poll()
 	if c.machine.releasedRestore == nil || len(c.live) != 1 || st.closed != 0 {
-		require.FailNowf(t, "test failure", "after mouse-up: released=%v live=%d closed=%d; the handle must stay open", c.machine.releasedRestore != nil, len(c.live), st.closed)
+		t.Fatalf("after mouse-up: released=%v live=%d closed=%d; the handle must stay open", c.machine.releasedRestore != nil, len(c.live), st.closed)
 	}
 	return c, s, st, tap
 }
@@ -244,16 +244,16 @@ func TestSnapControllerReleasedRestoreKeepsHandleUntilRunThenClosesOnce(t *testi
 		require.Equalf(t, Rect{X: 200, Y: 200, Width: 800, Height: 600}, got, "frame = %+v, want the released size applied", got)
 	}
 	if len(tap.sets) != 1 {
-		require.FailNowf(t, "test failure", "sets = %d, want one released write", len(tap.sets))
+		t.Fatalf("sets = %d, want one released write", len(tap.sets))
 	}
 	if st.closed != 1 || len(c.live) != 0 {
-		require.FailNowf(t, "test failure", "closed = %d live = %d after the restore ran, want the handle closed once", st.closed, len(c.live))
+		t.Fatalf("closed = %d live = %d after the restore ran, want the handle closed once", st.closed, len(c.live))
 	}
 	c.Poll()
 	c.Stop()
 	s.Close()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d after later polls, stop and session close, want 1", st.closed)
+		t.Fatalf("closed = %d after later polls, stop and session close, want 1", st.closed)
 	}
 }
 
@@ -262,12 +262,12 @@ func TestSnapControllerStopClosesReleasedHandleOnce(t *testing.T) {
 	defer s.Close()
 	c.Stop()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d after stop, want the released handle closed once", st.closed)
+		t.Fatalf("closed = %d after stop, want the released handle closed once", st.closed)
 	}
 	require.Nil(t, c.machine.releasedRestore, "stop must clear the released restore")
 	c.Stop()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "second stop closed again, closed = %d", st.closed)
+		t.Fatalf("second stop closed again, closed = %d", st.closed)
 	}
 }
 
@@ -287,20 +287,20 @@ func TestSnapControllerCommitClearsSizeRestoreAndTransfersHandle(t *testing.T) {
 	tap.events = []snapdrag.Event{dragUp(1, 1, 1.5)}
 	c.Poll()
 	if len(st.applied) != 1 || st.applied[0] != (Rect{X: 0, Y: 0, Width: 500, Height: 400}) {
-		require.FailNowf(t, "test failure", "applied = %+v, want the top-left quarter once", st.applied)
+		t.Fatalf("applied = %+v, want the top-left quarter once", st.applied)
 	}
 	require.False(t, c.machine.nativeSizeRestore != nil || c.machine.releasedRestore != nil, "a commit must leave no size restore for after release")
 	// The handle now belongs to the session's history, so the controller does
 	// not close it, and the session closes it once when it closes.
 	if len(s.states) != 1 || len(c.live) != 0 || st.closed != 0 {
-		require.FailNowf(t, "test failure", "states = %d live = %d closed = %d after commit, want the handle held by history", len(s.states), len(c.live), st.closed)
+		t.Fatalf("states = %d live = %d closed = %d after commit, want the handle held by history", len(s.states), len(c.live), st.closed)
 	}
 	c.Poll()
 	if st.closed != 0 {
-		require.FailNowf(t, "test failure", "a later poll closed the transferred handle, closed = %d", st.closed)
+		t.Fatalf("a later poll closed the transferred handle, closed = %d", st.closed)
 	}
 	s.Close()
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d after session close, want the handle closed once", st.closed)
+		t.Fatalf("closed = %d after session close, want the handle closed once", st.closed)
 	}
 }

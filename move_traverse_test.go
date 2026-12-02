@@ -93,7 +93,7 @@ func TestMoveTraverseResizeModeRepeatStaysOnDisplay(t *testing.T) {
 	performSequence(t, s, w, "move-right", []Rect{{500, 262, 500, 300}})
 	mustPerform(t, s, "move-right")
 	if w.frame.X < 0 || w.frame.X+w.frame.Width > 1000 {
-		require.FailNowf(t, "test failure", "resize-mode repeat moved off display 0: %+v", w.frame)
+		t.Fatalf("resize-mode repeat moved off display 0: %+v", w.frame)
 	}
 }
 

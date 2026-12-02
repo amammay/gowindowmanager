@@ -319,7 +319,7 @@ func TestTitleBarNativeNotStartedWhenActionOff(t *testing.T) {
 	c := &titleBarController{native: native}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.starts != 0 || native.running {
-		assert.Failf(t, "test failure", "tap started %d times while the action is off", native.starts)
+		t.Errorf("tap started %d times while the action is off", native.starts)
 	}
 	c.Poll()
 	assert.Equal(t, 0, native.takes, "Poll consulted the tap while it was not installed")
@@ -331,20 +331,20 @@ func TestTitleBarSyncStartsAndStopsOnReload(t *testing.T) {
 	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
 	noErr(t, c.Sync(titleBarSettingsOn("left-half")))
 	if native.starts != 1 || !native.running {
-		require.FailNowf(t, "test failure", "starts = %d, running = %v; want one start that stays running", native.starts, native.running)
+		t.Fatalf("starts = %d, running = %v; want one start that stays running", native.starts, native.running)
 	}
 	noErr(t, c.Sync(DefaultSettings()))
 	if native.stops != 1 || native.running {
-		require.FailNowf(t, "test failure", "stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
+		t.Fatalf("stops = %d, running = %v; want the reload to stop the tap", native.stops, native.running)
 	}
 	noErr(t, c.Sync(titleBarSettingsOn("maximize")))
 	if native.starts != 2 || !native.running {
-		require.FailNowf(t, "test failure", "starts = %d; want a second start after re-enabling", native.starts)
+		t.Fatalf("starts = %d; want a second start after re-enabling", native.starts)
 	}
 	c.Stop()
 	c.Stop()
 	if native.stops != 2 {
-		assert.Failf(t, "test failure", "stops = %d after Stop twice; want 2", native.stops)
+		t.Errorf("stops = %d after Stop twice; want 2", native.stops)
 	}
 }
 
@@ -364,7 +364,7 @@ func TestTitleBarClickIgnoredWhenSystemSettingIsNotNone(t *testing.T) {
 	f.native.none = false
 	f.click(t)
 	if f.native.hits != 0 || f.backend.displayCalls != 0 || len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "click acted with the system setting not None: hits=%d applied=%v", f.native.hits, f.state.applied)
+		t.Errorf("click acted with the system setting not None: hits=%d applied=%v", f.native.hits, f.state.applied)
 	}
 }
 
@@ -376,7 +376,7 @@ func TestTitleBarClickSkippedWhenWindowNotFocused(t *testing.T) {
 	f.click(t)
 	assert.Falsef(t, len(f.state.applied) != 0 || len(other.applied) != 0, "a window was moved although the clicked window was not focused")
 	if f.state.closed == 0 || len(f.logs) == 0 {
-		assert.Failf(t, "test failure", "focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
+		t.Errorf("focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
 	}
 }
 
@@ -387,7 +387,7 @@ func TestTitleBarClickIgnoredForIgnoredApp(t *testing.T) {
 	f.backend.next = []string{"a"}
 	f.click(t)
 	if len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "ignored application was moved: %v", f.state.applied)
+		t.Errorf("ignored application was moved: %v", f.state.applied)
 	}
 }
 
@@ -396,7 +396,7 @@ func TestTitleBarClickNoHitIsSilent(t *testing.T) {
 	f.native.hitErr = errors.New("no window under the click")
 	f.click(t)
 	if len(f.state.applied) != 0 || len(f.logs) != 0 {
-		assert.Failf(t, "test failure", "unresolved click acted or logged: applied=%v logs=%v", f.state.applied, f.logs)
+		t.Errorf("unresolved click acted or logged: applied=%v logs=%v", f.state.applied, f.logs)
 	}
 }
 
@@ -465,7 +465,7 @@ func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
 	var keys map[string]json.RawMessage
 	noErr(t, json.Unmarshal(data, &keys))
 	if string(keys["doubleClickToolBarIgnoredApps"]) != "[]" {
-		assert.Failf(t, "test failure", "explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
+		t.Errorf("explicit empty toolbar list encoded as %s", keys["doubleClickToolBarIgnoredApps"])
 	}
 }
 
@@ -566,7 +566,7 @@ func TestTitleBarTabButtonPressSequenceVetoesDoubleClick(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
+		t.Errorf("double-click action ran (%v); want 0 due to tab button mouse-down sequence veto", f.state.applied)
 	}
 }
 
@@ -583,7 +583,7 @@ func TestTitleBarNormalPressDoesNotVetoDoubleClick(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		assert.Failf(t, "test failure", "double-click action applied %d times; want 1", len(f.state.applied))
+		t.Errorf("double-click action applied %d times; want 1", len(f.state.applied))
 	}
 }
 
@@ -596,7 +596,7 @@ func TestTitleBarTabChangeBeforeDoubleClickVetoes(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "double-click action ran (%v); want a veto from the tab-button change", f.state.applied)
+		t.Errorf("double-click action ran (%v); want a veto from the tab-button change", f.state.applied)
 	}
 }
 
@@ -609,12 +609,12 @@ func TestTitleBarTabChangeAfterDoubleClickWithinSettleVetoes(t *testing.T) {
 	f.native.tabChanges = []time.Time{f.clock.now}
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		require.FailNowf(t, "test failure", "double click decided before its settle time: %v", f.state.applied)
+		t.Fatalf("double click decided before its settle time: %v", f.state.applied)
 	}
 	f.clock.now = f.clock.now.Add(20 * time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "double-click action ran (%v); want a veto from a change within the settle time", f.state.applied)
+		t.Errorf("double-click action ran (%v); want a veto from a change within the settle time", f.state.applied)
 	}
 }
 
@@ -626,15 +626,15 @@ func TestTitleBarDoubleClickWaitsForSettleWithoutTabChange(t *testing.T) {
 	f.clock.now = f.clock.now.Add(titleBarSettle - time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 0 {
-		require.FailNowf(t, "test failure", "double click ran %v before the settle time", f.state.applied)
+		t.Fatalf("double click ran %v before the settle time", f.state.applied)
 	}
 	f.clock.now = f.clock.now.Add(time.Millisecond)
 	f.ctrl.Poll()
 	if len(f.state.applied) != 1 {
-		assert.Failf(t, "test failure", "double-click action applied %d times after the settle time; want 1", len(f.state.applied))
+		t.Errorf("double-click action applied %d times after the settle time; want 1", len(f.state.applied))
 	}
 	if f.native.settles != 1 {
-		assert.Failf(t, "test failure", "click sequence settled %d times; want 1", f.native.settles)
+		t.Errorf("click sequence settled %d times; want 1", f.native.settles)
 	}
 }
 
@@ -646,7 +646,7 @@ func TestTitleBarStaleTabChangeDoesNotVeto(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		assert.Failf(t, "test failure", "double-click action applied %d times after a stale change; want 1", len(f.state.applied))
+		t.Errorf("double-click action applied %d times after a stale change; want 1", len(f.state.applied))
 	}
 }
 
@@ -658,7 +658,7 @@ func TestTitleBarTabChangeAgingPastWindowDuringSettleDoesNotVeto(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		assert.Failf(t, "test failure", "double-click action applied %d times; want 1 once the change is older than the window", len(f.state.applied))
+		t.Errorf("double-click action applied %d times; want 1 once the change is older than the window", len(f.state.applied))
 	}
 }
 
@@ -671,7 +671,7 @@ func TestTitleBarStopClearsPendingDoubleClick(t *testing.T) {
 	noErr(t, f.ctrl.Sync(titleBarSettingsOn("maximize")))
 	f.settle()
 	if len(f.state.applied) != 0 {
-		assert.Failf(t, "test failure", "double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)
+		t.Errorf("double-click action ran (%v) after Stop; want the pending click dropped", f.state.applied)
 	}
 	{
 		_, ok := f.ctrl.NextDeadline()
@@ -696,6 +696,6 @@ func TestTitleBarSequenceResetForgetsTabButtonPress(t *testing.T) {
 	f.ctrl.Poll()
 	f.settle()
 	if len(f.state.applied) != 1 {
-		assert.Failf(t, "test failure", "double-click action applied %d times; want 1 after the sequence reset", len(f.state.applied))
+		t.Errorf("double-click action applied %d times; want 1 after the sequence reset", len(f.state.applied))
 	}
 }
