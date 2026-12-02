@@ -38,7 +38,7 @@ func TestRectangleImportSnapAreasFromSwiftEncoding(t *testing.T) {
 	require.Equalf(t, want, settings.LandscapeSnapAreas, "landscape = %+v; want %+v", settings.LandscapeSnapAreas, want)
 	require.Nilf(t, settings.PortraitSnapAreas, "an absent portrait map must stay unconfigured: %+v", settings.PortraitSnapAreas)
 	if note, ok := findRectangleNote(notes, importNoteImported, "defaults.landscapeSnapAreas"); !ok {
-		require.FailNowf(t, "test failure", "no imported note: %+v", notes)
+		t.Fatalf("no imported note: %+v", notes)
 	} else {
 		require.Truef(t, strings.HasPrefix(note.Message, "imported as "), "note = %+v", note)
 	}

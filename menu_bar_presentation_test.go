@@ -46,7 +46,7 @@ func presentationItem(t *testing.T, p menuPresentation, tag int) menuItemState {
 			return item
 		}
 	}
-	require.FailNowf(t, "test failure", "no presented item with tag %d", tag)
+	t.Fatalf("no presented item with tag %d", tag)
 	return menuItemState{}
 }
 

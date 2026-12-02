@@ -114,11 +114,11 @@ func TestAllowAnyShortcutListenerReloadRegistersModifierless(t *testing.T) {
 		require.NoErrorf(t, err, "replaceShortcutBindings: %v", err)
 	}
 	if len(f.registered) != 1 || f.registered[0].Key != "F13" || len(f.registered[0].Modifiers) != 0 {
-		require.FailNowf(t, "test failure", "registered = %+v; want one modifier-less F13", f.registered)
+		t.Fatalf("registered = %+v; want one modifier-less F13", f.registered)
 	}
 	keys, mods := carbonShortcutValues(f.registered)
 	if keys[0] != carbonKeys["F13"] || mods[0] != 0 {
-		require.FailNowf(t, "test failure", "carbon key/mask = %#x/%#x; want F13 with mask 0", keys[0], mods[0])
+		t.Fatalf("carbon key/mask = %#x/%#x; want F13 with mask 0", keys[0], mods[0])
 	}
 }
 
@@ -169,7 +169,7 @@ func TestAllowAnyShortcutExporterWritesZeroFlagsAndRoundTrips(t *testing.T) {
 	got := shortcuts["maximize"]
 	require.Falsef(t, got.ModifierFlags != 0 || got.KeyCode != 105, "maximize = %+v; want keyCode 105 and modifierFlags 0", got)
 	if defaults := exportedRectangleDefaults(t, s); string(defaults["allowAnyShortcut"]["bool"]) != "true" {
-		require.FailNowf(t, "test failure", "allowAnyShortcut default = %v; want bool true", defaults["allowAnyShortcut"])
+		t.Fatalf("allowAnyShortcut default = %v; want bool true", defaults["allowAnyShortcut"])
 	}
 
 	data, _, err := ExportRectangleConfig(s)

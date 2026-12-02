@@ -161,7 +161,7 @@ func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {
 			got[i] = shortcut.Action + "|" + shortcut.Key + "|" + strings.Join(shortcut.Modifiers, "+")
 		}
 		if strings.Join(got, "\n") != strings.Join(expected, "\n") {
-			assert.Failf(t, "test failure", "%s preset bindings differ:\n got %s\nwant %s", name, strings.Join(got, "\n"), strings.Join(expected, "\n"))
+			t.Errorf("%s preset bindings differ:\n got %s\nwant %s", name, strings.Join(got, "\n"), strings.Join(expected, "\n"))
 		}
 	}
 }

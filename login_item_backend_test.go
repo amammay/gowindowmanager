@@ -91,7 +91,7 @@ func TestSMAppServiceEnableRegistersWhenDisabled(t *testing.T) {
 	desc, err := backend.Enable("/some/settings.json", true)
 	require.NoError(t, err)
 	if !equalStrings(fake.calls, []string{"register"}) {
-		require.FailNowf(t, "test failure", "calls = %q; want one register", fake.calls)
+		t.Fatalf("calls = %q; want one register", fake.calls)
 	}
 	require.Equalf(t, string(smAppServiceDescription), desc, "description = %q; want %q", desc, smAppServiceDescription)
 	enabled, err := backend.Enabled()
@@ -106,7 +106,7 @@ func TestSMAppServiceEnableReregistersWhenEnabled(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if !equalStrings(fake.calls, []string{"unregister", "register"}) {
-		require.FailNowf(t, "test failure", "calls = %q; want unregister then register", fake.calls)
+		t.Fatalf("calls = %q; want unregister then register", fake.calls)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestSMAppServiceDisable(t *testing.T) {
 			removed, err := backend.Disable()
 			require.Falsef(t, err != nil || removed != tc.removed, "Disable = %v %v; want %v", removed, err, tc.removed)
 			if !equalStrings(fake.calls, tc.calls) {
-				require.FailNowf(t, "test failure", "calls = %q; want %q", fake.calls, tc.calls)
+				t.Fatalf("calls = %q; want %q", fake.calls, tc.calls)
 			}
 		})
 	}
@@ -162,7 +162,7 @@ func TestSMAppServiceErrorsPropagate(t *testing.T) {
 		require.ErrorIsf(t, err, boom, "Enable error = %v; want the unregister error", err)
 	}
 	if !equalStrings(fake.calls, []string{"unregister"}) {
-		require.FailNowf(t, "test failure", "a failed unregister still registered: %q", fake.calls)
+		t.Fatalf("a failed unregister still registered: %q", fake.calls)
 	}
 
 	fake = &fakeSMAppService{status: smAppServiceEnabled, unregisterErr: boom}
@@ -189,7 +189,7 @@ func TestSMAppServiceUnavailableIsAnError(t *testing.T) {
 		require.Error(t, err, "Disable reported no error without SMAppService")
 	}
 	if len(fake.calls) != 0 {
-		require.FailNowf(t, "test failure", "calls without SMAppService = %q", fake.calls)
+		t.Fatalf("calls without SMAppService = %q", fake.calls)
 	}
 }
 
@@ -207,7 +207,7 @@ func TestLaunchAgentBackendDelegatesToAgent(t *testing.T) {
 		require.Falsef(t, err != nil || !enabled, "Enabled after install = %v %v", enabled, err)
 	}
 	if !strings.HasPrefix(backend.Describe(), "LaunchAgent at ") {
-		require.FailNowf(t, "test failure", "Describe = %q", backend.Describe())
+		t.Fatalf("Describe = %q", backend.Describe())
 	}
 	{
 		removed, err := backend.Disable()
@@ -228,10 +228,10 @@ func TestLoginItemStatusSMAppServiceWithLeftoverAgent(t *testing.T) {
 	text := out.String()
 	require.Truef(t, strings.HasPrefix(text, "installed: login item (SMAppService)\n"), "status does not name the SMAppService login item:\n%s", text)
 	if !strings.Contains(text, agent.plistPath) || !strings.Contains(text, "LaunchAgent") {
-		require.FailNowf(t, "test failure", "status does not mention the leftover LaunchAgent at %s:\n%s", agent.plistPath, text)
+		t.Fatalf("status does not mention the leftover LaunchAgent at %s:\n%s", agent.plistPath, text)
 	}
 	if len(fake.calls) != 0 {
-		require.FailNowf(t, "test failure", "status changed the login item: %q", fake.calls)
+		t.Fatalf("status changed the login item: %q", fake.calls)
 	}
 	{
 		_, err := agent.Status()
@@ -247,7 +247,7 @@ func TestLoginItemStatusSMAppServiceApprovalAndNoLeftover(t *testing.T) {
 	noErr(t, runLoginItemCommand(loginItemArgs{verb: "status"}, agent, backend, &out))
 	want := "not installed\n" + smAppServiceApprovalNote + "\n"
 	if out.String() != want {
-		require.FailNowf(t, "test failure", "status = %q; want %q", out.String(), want)
+		t.Fatalf("status = %q; want %q", out.String(), want)
 	}
 }
 
@@ -259,12 +259,12 @@ func TestLoginItemCommandSMAppServiceInstallRemove(t *testing.T) {
 	var out bytes.Buffer
 	noErr(t, runLoginItemCommand(loginItemArgs{verb: "install"}, agent, backend, &out))
 	if out.String() != "installed: login item (SMAppService)\n" {
-		require.FailNowf(t, "test failure", "install output = %q", out.String())
+		t.Fatalf("install output = %q", out.String())
 	}
 	out.Reset()
 	noErr(t, runLoginItemCommand(loginItemArgs{verb: "remove"}, agent, backend, &out))
 	if out.String() != "removed: login item (SMAppService)\n" {
-		require.FailNowf(t, "test failure", "remove output = %q", out.String())
+		t.Fatalf("remove output = %q", out.String())
 	}
 	status, err := agent.Status()
 	require.Falsef(t, err != nil || status.Plist, "SMAppService install wrote a LaunchAgent: status=%+v err=%v", status, err)
@@ -280,19 +280,19 @@ func TestEnsureLaunchAtLoginWithSMAppService(t *testing.T) {
 
 	ensureLaunchAtLogin(backend, "/settings.json", true, config, &errOut, report)
 	if !equalStrings(fake.calls, []string{"register"}) || len(reported) != 0 {
-		require.FailNowf(t, "test failure", "first start calls = %q reports = %v", fake.calls, reported)
+		t.Fatalf("first start calls = %q reports = %v", fake.calls, reported)
 	}
 	if !strings.Contains(errOut.String(), "installed login item (SMAppService)") {
-		require.FailNowf(t, "test failure", "notice = %q", errOut.String())
+		t.Fatalf("notice = %q", errOut.String())
 	}
 	// An enabled login item is left alone on the next start.
 	ensureLaunchAtLogin(backend, "/settings.json", true, config, &errOut, report)
 	if !equalStrings(fake.calls, []string{"register"}) {
-		require.FailNowf(t, "test failure", "second start changed the login item: %q", fake.calls)
+		t.Fatalf("second start changed the login item: %q", fake.calls)
 	}
 	// Turning the setting off never disables the login item.
 	ensureLaunchAtLogin(backend, "/settings.json", true, listenerConfig{}, &errOut, report)
 	if !equalStrings(fake.calls, []string{"register"}) {
-		require.FailNowf(t, "test failure", "setting off changed the login item: %q", fake.calls)
+		t.Fatalf("setting off changed the login item: %q", fake.calls)
 	}
 }

@@ -80,7 +80,7 @@ func FuzzShortcutStrings(f *testing.F) {
 			typed := textutil.ASCIILower(strings.TrimSpace(given[i]))
 			def, ok := LookupAction(typed)
 			if !(ok && def.Name == name) && !(typed == "restore" && name == "restore") {
-				require.FailNowf(t, "test failure", "action %q was accepted as %q", given[i], name)
+				t.Fatalf("action %q was accepted as %q", given[i], name)
 			}
 		}
 		again, err := validateShortcuts(out)

@@ -202,7 +202,7 @@ func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
 			continue
 		}
 		if newWindowURLName(u.Upstream) != u.CLI {
-			assert.Failf(t, "test failure", "URL form of %s is %q; the CLI name is %q", u.Upstream, newWindowURLName(u.Upstream), u.CLI)
+			t.Errorf("URL form of %s is %q; the CLI name is %q", u.Upstream, newWindowURLName(u.Upstream), u.CLI)
 		}
 		d, known := LookupAction(u.CLI)
 		display := known && isDisplayActionKind(d.kind)
@@ -258,7 +258,7 @@ func TestNewWindowOffStartsNothing(t *testing.T) {
 	noErr(t, c.Sync(DefaultSettings()))
 	c.Poll()
 	if native.starts != 0 || native.appsCalls != 0 || native.takes != 0 {
-		require.FailNowf(t, "test failure", "off source touched the native layer: starts %d, apps %d, takes %d", native.starts, native.appsCalls, native.takes)
+		t.Fatalf("off source touched the native layer: starts %d, apps %d, takes %d", native.starts, native.appsCalls, native.takes)
 	}
 }
 
@@ -290,10 +290,10 @@ func TestNewWindowPreExistingAppsObservedWithoutEnqueue(t *testing.T) {
 	f.ctrl = &newWindowController{native: f.native, session: f.session, now: func() time.Time { return f.clock }}
 	noErr(t, f.ctrl.Sync(newWindowSettings("left-half")))
 	if f.native.observeCalls[100] != 1 || f.native.observeCalls[200] != 0 {
-		assert.Failf(t, "test failure", "observe calls 100=%d 200=%d; want 1 and 0", f.native.observeCalls[100], f.native.observeCalls[200])
+		t.Errorf("observe calls 100=%d 200=%d; want 1 and 0", f.native.observeCalls[100], f.native.observeCalls[200])
 	}
 	if len(f.native.enqueued) != 0 {
-		assert.Failf(t, "test failure", "pre-existing windows were enqueued: %v", f.native.enqueued)
+		t.Errorf("pre-existing windows were enqueued: %v", f.native.enqueued)
 	}
 }
 
@@ -307,13 +307,13 @@ func TestNewWindowNewAppObservedAndExistingWindowsQueued(t *testing.T) {
 	f.native.apps = []newWindowApp{{PID: 100, Finished: true}, {PID: 300, Finished: true}}
 	f.ctrl.Poll()
 	if f.native.observeCalls[300] != 1 {
-		require.FailNowf(t, "test failure", "new pid observed %d times; want 1", f.native.observeCalls[300])
+		t.Fatalf("new pid observed %d times; want 1", f.native.observeCalls[300])
 	}
 	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 300 {
-		require.FailNowf(t, "test failure", "enqueued %v; want the new app's windows only", f.native.enqueued)
+		t.Fatalf("enqueued %v; want the new app's windows only", f.native.enqueued)
 	}
 	if f.native.observeCalls[100] != 1 {
-		assert.Failf(t, "test failure", "pre-existing pid observed again: %d", f.native.observeCalls[100])
+		t.Errorf("pre-existing pid observed again: %d", f.native.observeCalls[100])
 	}
 }
 
@@ -327,7 +327,7 @@ func TestNewWindowExistingEnqueueWaitsForObserver(t *testing.T) {
 	f.advance(newWindowRetryBase)
 	f.ctrl.Poll()
 	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 100 {
-		require.FailNowf(t, "test failure", "existing windows after observation becomes ready: %v, want [100]", f.native.enqueued)
+		t.Fatalf("existing windows after observation becomes ready: %v, want [100]", f.native.enqueued)
 	}
 }
 
@@ -338,7 +338,7 @@ func TestNewWindowExistingEnqueueRetriesWithBackoffThenSucceeds(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if len(f.native.enqueueTimes) != 1 {
-		require.FailNowf(t, "test failure", "enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
+		t.Fatalf("enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
 	}
 	start := f.clock
 	for _, step := range []struct {
@@ -354,7 +354,7 @@ func TestNewWindowExistingEnqueueRetriesWithBackoffThenSucceeds(t *testing.T) {
 		f.advance(step.advance)
 		f.ctrl.Poll()
 		if len(f.native.enqueueTimes) != step.calls {
-			require.FailNowf(t, "test failure", "at %v: enqueue calls = %d; want %d", f.clock.Sub(start), len(f.native.enqueueTimes), step.calls)
+			t.Fatalf("at %v: enqueue calls = %d; want %d", f.clock.Sub(start), len(f.native.enqueueTimes), step.calls)
 		}
 	}
 	{
@@ -366,10 +366,10 @@ func TestNewWindowExistingEnqueueRetriesWithBackoffThenSucceeds(t *testing.T) {
 		assert.Equalf(t, time.Duration(400*time.Millisecond), got, "second retry after %v; want 400ms", got)
 	}
 	if len(f.native.enqueued) != 1 || f.native.enqueued[0] != 100 {
-		assert.Failf(t, "test failure", "enqueued %v; want [100] once", f.native.enqueued)
+		t.Errorf("enqueued %v; want [100] once", f.native.enqueued)
 	}
 	if len(f.logs) != 0 {
-		assert.Failf(t, "test failure", "logged on a retry that succeeded: %v", f.logs)
+		t.Errorf("logged on a retry that succeeded: %v", f.logs)
 	}
 }
 
@@ -388,7 +388,7 @@ func TestNewWindowExistingEnqueueGivesUpWithOneLog(t *testing.T) {
 		require.Equalf(t, int(newWindowAttachRetries+1), got, "enqueue calls = %d; want %d", got, newWindowAttachRetries+1)
 	}
 	if len(f.logs) != 1 || f.logs[0] != "new window action could not read the windows of pid 100 after 7 attempts: no window list" {
-		require.FailNowf(t, "test failure", "logs = %q; want one give-up line", f.logs)
+		t.Fatalf("logs = %q; want one give-up line", f.logs)
 	}
 	f.advance(time.Hour)
 	f.ctrl.Poll()
@@ -397,7 +397,7 @@ func TestNewWindowExistingEnqueueGivesUpWithOneLog(t *testing.T) {
 		assert.Equalf(t, int(newWindowAttachRetries+1), got, "enqueue retried after giving up: calls = %d", got)
 	}
 	if len(f.logs) != 1 {
-		assert.Failf(t, "test failure", "logs after giving up = %q; want still one line", f.logs)
+		t.Errorf("logs after giving up = %q; want still one line", f.logs)
 	}
 }
 
@@ -408,13 +408,13 @@ func TestNewWindowQuitDuringExistingRetryStopsRetries(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if len(f.native.enqueueTimes) != 1 {
-		require.FailNowf(t, "test failure", "enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
+		t.Fatalf("enqueue calls after scan = %d; want 1", len(f.native.enqueueTimes))
 	}
 	f.native.apps = nil
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if len(f.native.unobserved) != 1 || f.native.unobserved[0] != 100 {
-		require.FailNowf(t, "test failure", "unobserved %v; want [100]", f.native.unobserved)
+		t.Fatalf("unobserved %v; want [100]", f.native.unobserved)
 	}
 	f.advance(time.Hour)
 	f.ctrl.Poll()
@@ -423,7 +423,7 @@ func TestNewWindowQuitDuringExistingRetryStopsRetries(t *testing.T) {
 		assert.Equalf(t, 1, got, "enqueue retried after the app quit: calls = %d", got)
 	}
 	if len(f.logs) != 0 {
-		assert.Failf(t, "test failure", "logged for an app that quit: %v", f.logs)
+		t.Errorf("logged for an app that quit: %v", f.logs)
 	}
 }
 
@@ -435,7 +435,7 @@ func TestNewWindowAppLaunchingAtStartIsTreatedAsNew(t *testing.T) {
 	f.native.apps = []newWindowApp{{PID: 500, Finished: true}}
 	f.ctrl.Poll()
 	if f.native.observeCalls[500] != 1 || len(f.native.enqueued) != 1 || f.native.enqueued[0] != 500 {
-		require.FailNowf(t, "test failure", "observe %d, enqueued %v; want the finished launch treated as new", f.native.observeCalls[500], f.native.enqueued)
+		t.Fatalf("observe %d, enqueued %v; want the finished launch treated as new", f.native.observeCalls[500], f.native.enqueued)
 	}
 }
 
@@ -449,7 +449,7 @@ func TestNewWindowScanRunsAtMostOncePerSecond(t *testing.T) {
 	f.ctrl.Poll()
 	f.ctrl.Poll()
 	if f.native.observeCalls[300] != 1 {
-		require.FailNowf(t, "test failure", "observe calls = %d after one scan; want 1", f.native.observeCalls[300])
+		t.Fatalf("observe calls = %d after one scan; want 1", f.native.observeCalls[300])
 	}
 }
 
@@ -462,7 +462,7 @@ func TestNewWindowVanishedAppIsUnobserved(t *testing.T) {
 	f.native.apps = nil
 	f.ctrl.Poll()
 	if len(f.native.unobserved) != 1 || f.native.unobserved[0] != 300 {
-		require.FailNowf(t, "test failure", "unobserved %v; want [300]", f.native.unobserved)
+		t.Fatalf("unobserved %v; want [300]", f.native.unobserved)
 	}
 	{
 		_, ok := f.ctrl.observed[300]
@@ -477,25 +477,25 @@ func TestNewWindowObserveRetriesWithBackoffThenGivesUp(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if f.native.observeCalls[400] != 1 {
-		require.FailNowf(t, "test failure", "first attempt count = %d; want 1", f.native.observeCalls[400])
+		t.Fatalf("first attempt count = %d; want 1", f.native.observeCalls[400])
 	}
 	for i, delay := range []time.Duration{200, 400, 800, 1600, 3200, 6400} {
 		d := delay * time.Millisecond
 		f.advance(d - time.Millisecond)
 		f.ctrl.Poll()
 		if f.native.observeCalls[400] != i+1 {
-			require.FailNowf(t, "test failure", "retry %d ran early: calls = %d", i+1, f.native.observeCalls[400])
+			t.Fatalf("retry %d ran early: calls = %d", i+1, f.native.observeCalls[400])
 		}
 		f.advance(time.Millisecond)
 		f.ctrl.Poll()
 		if f.native.observeCalls[400] != i+2 {
-			require.FailNowf(t, "test failure", "retry %d did not run after %v: calls = %d", i+1, d, f.native.observeCalls[400])
+			t.Fatalf("retry %d did not run after %v: calls = %d", i+1, d, f.native.observeCalls[400])
 		}
 	}
 	f.advance(time.Hour)
 	f.ctrl.Poll()
 	if f.native.observeCalls[400] != 7 {
-		require.FailNowf(t, "test failure", "observe calls = %d; want 7 (one attempt and six retries)", f.native.observeCalls[400])
+		t.Fatalf("observe calls = %d; want 7 (one attempt and six retries)", f.native.observeCalls[400])
 	}
 	assert.NotEmpty(t, f.logs, "giving up was not logged")
 }
@@ -511,12 +511,12 @@ func TestNewWindowObserveSucceedsAfterRetry(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if f.native.observeCalls[400] != 3 {
-		require.FailNowf(t, "test failure", "observe calls = %d; want 3", f.native.observeCalls[400])
+		t.Fatalf("observe calls = %d; want 3", f.native.observeCalls[400])
 	}
 	f.advance(time.Hour)
 	f.ctrl.Poll()
 	if f.native.observeCalls[400] != 3 {
-		require.FailNowf(t, "test failure", "observed app retried after success: %d", f.native.observeCalls[400])
+		t.Fatalf("observed app retried after success: %d", f.native.observeCalls[400])
 	}
 }
 
@@ -529,7 +529,7 @@ func TestNewWindowObserveImpossibleIsNotRetried(t *testing.T) {
 	f.advance(time.Hour)
 	f.ctrl.Poll()
 	if f.native.observeCalls[400] != 1 {
-		require.FailNowf(t, "test failure", "observe calls = %d; want 1", f.native.observeCalls[400])
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[400])
 	}
 }
 
@@ -544,7 +544,7 @@ func TestNewWindowTakeRespectsMinimumAge(t *testing.T) {
 	f.advance(time.Millisecond)
 	f.ctrl.Poll()
 	if f.state.applyCalls != 1 {
-		require.FailNowf(t, "test failure", "window not placed at its minimum age; apply calls = %d", f.state.applyCalls)
+		t.Fatalf("window not placed at its minimum age; apply calls = %d", f.state.applyCalls)
 	}
 }
 
@@ -556,13 +556,13 @@ func TestNewWindowSkipsCandidatesDueWhileDragging(t *testing.T) {
 	f.native.buttonDown = true
 	f.ctrl.Poll()
 	if f.state.applyCalls != 0 || len(f.native.queue) != 1 || f.native.queue[0].state != young {
-		require.FailNowf(t, "test failure", "button down: applies %d, queued %v; want only the young candidate left", f.state.applyCalls, f.native.queue)
+		t.Fatalf("button down: applies %d, queued %v; want only the young candidate left", f.state.applyCalls, f.native.queue)
 	}
 	f.native.buttonDown = false
 	f.advance(newWindowMinAge)
 	f.ctrl.Poll()
 	if f.state.applyCalls != 0 || young.applyCalls != 1 {
-		require.FailNowf(t, "test failure", "after release: skipped candidate applied %d times, young candidate %d times", f.state.applyCalls, young.applyCalls)
+		t.Fatalf("after release: skipped candidate applied %d times, young candidate %d times", f.state.applyCalls, young.applyCalls)
 	}
 }
 
@@ -574,11 +574,11 @@ func TestNewWindowAppliedWindowGetsActionAndLogsBundle(t *testing.T) {
 	f.ctrl.Poll()
 	wantFrame(t, f.state, Rect{50, 0, 50, 100})
 	if len(f.logs) != 1 || f.logs[0] != "applying right-half to a new window of com.example.editor" {
-		require.FailNowf(t, "test failure", "logs = %q", f.logs)
+		t.Fatalf("logs = %q", f.logs)
 	}
 	f.session.Close()
 	if f.state.closed != 1 {
-		assert.Failf(t, "test failure", "handle closed %d times; want 1", f.state.closed)
+		t.Errorf("handle closed %d times; want 1", f.state.closed)
 	}
 }
 
@@ -590,13 +590,13 @@ func TestNewWindowDisabledAppIsNotMovedAndHandleIsClosed(t *testing.T) {
 	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
 	f.ctrl.Poll()
 	if f.state.applyCalls != 0 {
-		assert.Failf(t, "test failure", "disabled application was moved: %v", f.state.applied)
+		t.Errorf("disabled application was moved: %v", f.state.applied)
 	}
 	if f.state.closed != 1 {
-		assert.Failf(t, "test failure", "handle closed %d times; want 1", f.state.closed)
+		t.Errorf("handle closed %d times; want 1", f.state.closed)
 	}
 	if len(f.logs) != 1 || !strings.HasPrefix(f.logs[0], "new window action skipped for com.example.app") {
-		assert.Failf(t, "test failure", "refusal not logged as a skip: %v", f.logs)
+		t.Errorf("refusal not logged as a skip: %v", f.logs)
 	}
 }
 
@@ -606,10 +606,10 @@ func TestNewWindowRejectedVerdictDoesNothing(t *testing.T) {
 	f.native.queueWindow(f.clock.Add(-time.Second), f.state, true)
 	f.ctrl.Poll()
 	if f.state.applyCalls != 1 {
-		require.FailNowf(t, "test failure", "apply calls = %d; want only the accepted window placed", f.state.applyCalls)
+		t.Fatalf("apply calls = %d; want only the accepted window placed", f.state.applyCalls)
 	}
 	if f.native.takes < 2 {
-		assert.Failf(t, "test failure", "drain stopped at the rejected window: takes = %d", f.native.takes)
+		t.Errorf("drain stopped at the rejected window: takes = %d", f.native.takes)
 	}
 }
 
@@ -617,20 +617,20 @@ func TestNewWindowReloadToOffStops(t *testing.T) {
 	f := newNewWindowFixture(t, newWindowSettings("left-half"))
 	noErr(t, f.ctrl.Sync(newWindowSettings("left-half")))
 	if f.native.starts != 1 {
-		require.FailNowf(t, "test failure", "starts = %d; want one start across a same-action reload", f.native.starts)
+		t.Fatalf("starts = %d; want one start across a same-action reload", f.native.starts)
 	}
 	noErr(t, f.ctrl.Sync(DefaultSettings()))
 	if f.native.stops != 1 || f.native.running {
-		require.FailNowf(t, "test failure", "stops = %d, running = %v; want the reload to stop the source", f.native.stops, f.native.running)
+		t.Fatalf("stops = %d, running = %v; want the reload to stop the source", f.native.stops, f.native.running)
 	}
 	noErr(t, f.ctrl.Sync(newWindowSettings("maximize")))
 	if f.native.starts != 2 || !f.native.running || f.ctrl.action != "maximize" {
-		require.FailNowf(t, "test failure", "starts = %d, running = %v, action %q; want a restart with the new action", f.native.starts, f.native.running, f.ctrl.action)
+		t.Fatalf("starts = %d, running = %v, action %q; want a restart with the new action", f.native.starts, f.native.running, f.ctrl.action)
 	}
 	f.ctrl.Stop()
 	f.ctrl.Stop()
 	if f.native.stops != 2 {
-		assert.Failf(t, "test failure", "stops = %d after Stop twice; want 2", f.native.stops)
+		t.Errorf("stops = %d after Stop twice; want 2", f.native.stops)
 	}
 }
 
@@ -688,16 +688,16 @@ func TestNewWindowLaunchObservesUnknownAppAndQueuesExistingBeforeScan(t *testing
 	f.native.workspaceEvents(launchEvent(600))
 	f.ctrl.Poll()
 	if f.native.observeCalls[600] != 1 {
-		require.FailNowf(t, "test failure", "observe calls = %d; want 1", f.native.observeCalls[600])
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[600])
 	}
 	if !reflect.DeepEqual(f.native.enqueued, []int{600}) {
-		require.FailNowf(t, "test failure", "enqueued %v; want [600] in the same pass as the launch", f.native.enqueued)
+		t.Fatalf("enqueued %v; want [600] in the same pass as the launch", f.native.enqueued)
 	}
 	if f.native.appsCalls != scansBefore {
-		assert.Failf(t, "test failure", "scan ran %d times; the launch should not need one", f.native.appsCalls-scansBefore)
+		t.Errorf("scan ran %d times; the launch should not need one", f.native.appsCalls-scansBefore)
 	}
 	if !reflect.DeepEqual(f.logs, []string{"new window action: observing pid 600 after launch"}) {
-		assert.Failf(t, "test failure", "logs = %q", f.logs)
+		t.Errorf("logs = %q", f.logs)
 	}
 }
 
@@ -710,7 +710,7 @@ func TestNewWindowLaunchWaitsForObserverBeforeQueueingExisting(t *testing.T) {
 	f.advance(newWindowRetryBase)
 	f.ctrl.Poll()
 	if !reflect.DeepEqual(f.native.enqueued, []int{600}) {
-		require.FailNowf(t, "test failure", "enqueued %v after the observer became ready; want [600]", f.native.enqueued)
+		t.Fatalf("enqueued %v after the observer became ready; want [600]", f.native.enqueued)
 	}
 }
 
@@ -721,13 +721,13 @@ func TestNewWindowActivateObservesUnknownAppWithoutExisting(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if f.native.observeCalls[610] != 1 {
-		require.FailNowf(t, "test failure", "observe calls = %d; want 1", f.native.observeCalls[610])
+		t.Fatalf("observe calls = %d; want 1", f.native.observeCalls[610])
 	}
 	if len(f.native.enqueued) != 0 {
-		require.FailNowf(t, "test failure", "activation enqueued existing windows: %v", f.native.enqueued)
+		t.Fatalf("activation enqueued existing windows: %v", f.native.enqueued)
 	}
 	if !reflect.DeepEqual(f.logs, []string{"new window action: observing pid 610 after activation"}) {
-		assert.Failf(t, "test failure", "logs = %q", f.logs)
+		t.Errorf("logs = %q", f.logs)
 	}
 }
 
@@ -739,10 +739,10 @@ func TestNewWindowActivateThenLaunchUpgradesToExisting(t *testing.T) {
 	f.native.workspaceEvents(launchEvent(620))
 	f.ctrl.Poll()
 	if f.native.observeCalls[620] != 1 {
-		assert.Failf(t, "test failure", "observe calls = %d; the upgrade should not observe again", f.native.observeCalls[620])
+		t.Errorf("observe calls = %d; the upgrade should not observe again", f.native.observeCalls[620])
 	}
 	if !reflect.DeepEqual(f.native.enqueued, []int{620}) {
-		require.FailNowf(t, "test failure", "enqueued %v after launch; want [620]", f.native.enqueued)
+		t.Fatalf("enqueued %v after launch; want [620]", f.native.enqueued)
 	}
 }
 
@@ -755,10 +755,10 @@ func TestNewWindowGivenUpAppGetsFreshAttachOnActivate(t *testing.T) {
 	f.native.workspaceEvents(activateEvent(630))
 	f.ctrl.Poll()
 	if f.native.observeCalls[630] != 2 || f.ctrl.observed[630].state != attachActive {
-		require.FailNowf(t, "test failure", "observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[630], f.ctrl.observed[630].state)
+		t.Fatalf("observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[630], f.ctrl.observed[630].state)
 	}
 	if len(f.native.enqueued) != 0 {
-		assert.Failf(t, "test failure", "activation queued existing windows of a given-up app: %v", f.native.enqueued)
+		t.Errorf("activation queued existing windows of a given-up app: %v", f.native.enqueued)
 	}
 }
 
@@ -771,10 +771,10 @@ func TestNewWindowGivenUpAppGetsFreshAttachOnLaunch(t *testing.T) {
 	f.native.workspaceEvents(launchEvent(640))
 	f.ctrl.Poll()
 	if f.native.observeCalls[640] != 2 || f.ctrl.observed[640].state != attachActive {
-		require.FailNowf(t, "test failure", "observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[640], f.ctrl.observed[640].state)
+		t.Fatalf("observe calls %d, state %v; want a second attempt that succeeds", f.native.observeCalls[640], f.ctrl.observed[640].state)
 	}
 	if !reflect.DeepEqual(f.native.enqueued, []int{640}) {
-		require.FailNowf(t, "test failure", "enqueued %v; want [640] from the launch", f.native.enqueued)
+		t.Fatalf("enqueued %v; want [640] from the launch", f.native.enqueued)
 	}
 }
 
@@ -786,14 +786,14 @@ func TestNewWindowActiveOrRetryingAppIgnoresActivation(t *testing.T) {
 	f.native.workspaceEvents(activateEvent(650))
 	f.ctrl.Poll()
 	if f.native.observeCalls[650] != 1 {
-		require.FailNowf(t, "test failure", "activation attempted a retrying observer again: calls %d", f.native.observeCalls[650])
+		t.Fatalf("activation attempted a retrying observer again: calls %d", f.native.observeCalls[650])
 	}
 	f.advance(newWindowRetryBase)
 	f.ctrl.Poll()
 	f.native.workspaceEvents(activateEvent(650))
 	f.ctrl.Poll()
 	if f.native.observeCalls[650] != 2 || len(f.logs) != 1 {
-		require.FailNowf(t, "test failure", "active observer re-attached: calls %d, logs %q", f.native.observeCalls[650], f.logs)
+		t.Fatalf("active observer re-attached: calls %d, logs %q", f.native.observeCalls[650], f.logs)
 	}
 }
 
@@ -802,10 +802,10 @@ func TestNewWindowTerminateUnobservesAndForgets(t *testing.T) {
 	f.native.workspaceEvents(launchEvent(660), terminateEvent(660))
 	f.ctrl.Poll()
 	if f.native.observeCalls[660] != 1 {
-		require.FailNowf(t, "test failure", "launch before terminate: observe calls %d; want 1 (events apply in order)", f.native.observeCalls[660])
+		t.Fatalf("launch before terminate: observe calls %d; want 1 (events apply in order)", f.native.observeCalls[660])
 	}
 	if !reflect.DeepEqual(f.native.unobserved, []int{660}) {
-		require.FailNowf(t, "test failure", "unobserved %v; want [660]", f.native.unobserved)
+		t.Fatalf("unobserved %v; want [660]", f.native.unobserved)
 	}
 	{
 		_, ok := f.ctrl.observed[660]
@@ -814,7 +814,7 @@ func TestNewWindowTerminateUnobservesAndForgets(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if !reflect.DeepEqual(f.native.unobserved, []int{660}) {
-		assert.Failf(t, "test failure", "scan unobserved the terminated app again: %v", f.native.unobserved)
+		t.Errorf("scan unobserved the terminated app again: %v", f.native.unobserved)
 	}
 }
 
@@ -829,11 +829,11 @@ func TestNewWindowIgnoresOwnAndNonRegularEvents(t *testing.T) {
 	)
 	f.ctrl.Poll()
 	if len(f.ctrl.observed) != 0 || len(f.native.enqueued) != 0 || len(f.logs) != 0 {
-		require.FailNowf(t, "test failure", "observed %v, enqueued %v, logs %q; want nothing", f.ctrl.observed, f.native.enqueued, f.logs)
+		t.Fatalf("observed %v, enqueued %v, logs %q; want nothing", f.ctrl.observed, f.native.enqueued, f.logs)
 	}
 	for _, pid := range []int{os.Getpid(), 670, 671} {
 		if f.native.observeCalls[pid] != 0 {
-			assert.Failf(t, "test failure", "pid %d observed %d times", pid, f.native.observeCalls[pid])
+			t.Errorf("pid %d observed %d times", pid, f.native.observeCalls[pid])
 		}
 	}
 }
@@ -846,9 +846,9 @@ func TestNewWindowScanDoesNotTreatActivatedAppAsLaunched(t *testing.T) {
 	f.advance(time.Second)
 	f.ctrl.Poll()
 	if f.native.observeCalls[680] != 1 {
-		require.FailNowf(t, "test failure", "observe calls = %d; the scan should not observe a known app again", f.native.observeCalls[680])
+		t.Fatalf("observe calls = %d; the scan should not observe a known app again", f.native.observeCalls[680])
 	}
 	if len(f.native.enqueued) != 0 {
-		require.FailNowf(t, "test failure", "scan treated an activated app as launched: enqueued %v", f.native.enqueued)
+		t.Fatalf("scan treated an activated app as launched: enqueued %v", f.native.enqueued)
 	}
 }

@@ -93,7 +93,7 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 		t.Setenv("XDG_CACHE_HOME", "")
 		var out bytes.Buffer
 		if _, err := (diagnosticCapture{&out}).Write([]byte("record\n")); err != nil || out.String() != "record\n" {
-			assert.Failf(t, "test failure", "capture wrote %q, %v", out.String(), err)
+			t.Errorf("capture wrote %q, %v", out.String(), err)
 		}
 		{
 			err := exportDiagnostics(&out, exportFilter{})
@@ -106,14 +106,14 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 		t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
 		var out bytes.Buffer
 		if err := exportDiagnostics(&out, exportFilter{}); err != nil || out.Len() != 0 {
-			require.FailNowf(t, "test failure", "export of an absent store = %q, %v", out.String(), err)
+			t.Fatalf("export of an absent store = %q, %v", out.String(), err)
 		}
 		{
 			_, err := (diagnosticCapture{&bytes.Buffer{}}).Write([]byte(`{"status":"failed"}` + "\n"))
 			require.NoError(t, err)
 		}
 		if err := exportDiagnostics(&out, exportFilter{outcome: "failed"}); err != nil || !strings.Contains(out.String(), "failed") {
-			require.FailNowf(t, "test failure", "export = %q, %v", out.String(), err)
+			t.Fatalf("export = %q, %v", out.String(), err)
 		}
 		dir, err := diagnosticStoreDir()
 		require.Falsef(t, err != nil || !strings.HasPrefix(dir, home), "store directory %q, %v is outside the temp home", dir, err)

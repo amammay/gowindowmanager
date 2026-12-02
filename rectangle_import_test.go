@@ -243,7 +243,7 @@ func TestRectangleImportModifierFlags(t *testing.T) {
 			settings, notes := importRectangleString(t, input)
 			require.Falsef(t, len(settings.Shortcuts) != 1 || !reflect.DeepEqual(settings.Shortcuts[0].Modifiers, tc.want), "shortcuts=%+v", settings.Shortcuts)
 			if settings.Shortcuts[0].Key != "Left" || settings.Shortcuts[0].Action != "left-half" {
-				require.FailNowf(t, "test failure", "shortcut=%+v", settings.Shortcuts[0])
+				t.Fatalf("shortcut=%+v", settings.Shortcuts[0])
 			}
 			_, warned := findRectangleNote(notes, importNoteWarning, "shortcuts.leftHalf")
 			require.Equalf(t, tc.warn, warned, "warning=%v notes=%+v", warned, notes)
@@ -568,7 +568,7 @@ func TestRectangleImportTablesMatchPreferenceInventory(t *testing.T) {
 		case "supported", "partial":
 			assert.NotEqualf(t, notImported, importable, "%s (%s) must be in exactly one static table", key, status)
 			if importable && rectangleImportableKeys[key] != expectedKindFor(key, typ) {
-				assert.Failf(t, "test failure", "%s has type %s but the importer converts it as kind %d", key, typ, rectangleImportableKeys[key])
+				t.Errorf("%s has type %s but the importer converts it as kind %d", key, typ, rectangleImportableKeys[key])
 			}
 		default:
 			assert.Falsef(t, importable || notImported, "%s is %s and must not be imported", key, status)
@@ -644,7 +644,7 @@ func TestExistingCommandsParseUnchanged(t *testing.T) {
 func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 	var out, errOut bytes.Buffer
 	noAction := func(action string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "import must not run action %q", action)
+		t.Fatalf("import must not run action %q", action)
 		return nil
 	}
 	noListen := func(context.Context, listenerConfig, *listenerReload, listenOptions, func(error)) error {
@@ -663,7 +663,7 @@ func TestImportRectangleConfigCommandPrintsDocumentAndNotes(t *testing.T) {
 		"warning: shortcuts.lastThird: ignored modifier flag bits 0x800000; this project supports only Shift, Control, Option and Command",
 	} {
 		if !contains(lines, want) {
-			require.FailNowf(t, "test failure", "stderr missing %q in:\n%s", want, errOut.String())
+			t.Fatalf("stderr missing %q in:\n%s", want, errOut.String())
 		}
 	}
 

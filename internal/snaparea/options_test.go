@@ -88,7 +88,7 @@ func TestSnapAreaOptionBits(t *testing.T) {
 	}
 	assert.Equalf(t, want, got, "option bits = %v, want %v", got, want)
 	if OptAll() != 4095 {
-		assert.Failf(t, "test failure", "all = %d, want 4095", OptAll())
+		t.Errorf("all = %d, want 4095", OptAll())
 	}
 	assert.Falsef(t, !OptAll().contains(OptBottomRightShort) || OptTop.contains(OptBottom), "contains misbehaves")
 }

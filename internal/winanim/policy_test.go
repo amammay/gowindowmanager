@@ -52,7 +52,7 @@ func TestWritePolicyConfirmsThenPredicts(t *testing.T) {
 	assert.Truef(t, p.needsVerification(), "a new request needs its first readback")
 	p.observe(frame, &frame, 0.1)
 	if p.confirmations != 1 || p.needsVerification() {
-		assert.Failf(t, "test failure", "first confirmation = %d, needs verification = %v", p.confirmations, p.needsVerification())
+		t.Errorf("first confirmation = %d, needs verification = %v", p.confirmations, p.needsVerification())
 	}
 	p.observe(frame, &frame, 0.2)
 	require.Equalf(t, 2, p.confirmations, "confirmations = %d, want 2", p.confirmations)
@@ -167,7 +167,7 @@ func TestFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
 	applied = false
 	a.tick(0.5)
 	if !Nearly(a.remainingDuration(), 0.75, 1e-9) {
-		assert.Failf(t, "test failure", "remaining after a rolled-back frame = %v, want 0.75", a.remainingDuration())
+		t.Errorf("remaining after a rolled-back frame = %v, want 0.75", a.remainingDuration())
 	}
 	applied = true
 	a.finish()
@@ -184,7 +184,7 @@ func TestFrameAnimationCapsElapsedPerTick(t *testing.T) {
 	})
 	a.tick(1) // one second of wall time, but one tick may only advance 10 ms
 	if writes != 1 || !Nearly(a.elapsed, 0.01, 1e-12) {
-		assert.Failf(t, "test failure", "one tick advanced %v with %d writes, want 0.01 and 1", a.elapsed, writes)
+		t.Errorf("one tick advanced %v with %d writes, want 0.01 and 1", a.elapsed, writes)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestFrameAnimationFinishNotBeforeDelaysFinishing(t *testing.T) {
 	})
 	a.tick(1) // progress reaches 1, but the finish waits until 2 s
 	if a.isFinished || finished || writes != 1 {
-		assert.Failf(t, "test failure", "finished early: isFinished %v, cleanup %v, writes %d", a.isFinished, finished, writes)
+		t.Errorf("finished early: isFinished %v, cleanup %v, writes %d", a.isFinished, finished, writes)
 	}
 	a.tick(2.5)
 	assert.Falsef(t, !a.isFinished || !finished, "the animation should finish once finishNotBefore is reached")

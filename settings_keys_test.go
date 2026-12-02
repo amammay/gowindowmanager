@@ -27,7 +27,7 @@ func TestSettingsKeysAgree(t *testing.T) {
 		names := jsonFieldNames(typ)
 		delete(names, "version")
 		if want := slices.Sorted(maps.Keys(names)); !slices.Equal(table, want) {
-			assert.Failf(t, "test failure", "settingsKeys and %s differ:\n table %v\n type  %v", typ.Name(), table, want)
+			t.Errorf("settingsKeys and %s differ:\n table %v\n type  %v", typ.Name(), table, want)
 		}
 	}
 
@@ -41,7 +41,7 @@ func TestSettingsKeysAgree(t *testing.T) {
 	supported := func(key string) bool { return status[key] == "supported" || status[key] == "partial" }
 	for _, k := range settingsKeys {
 		if k.rect != 0 && !supported(k.key) {
-			assert.Failf(t, "test failure", "%s converts a Rectangle default but its inventory status is %q", k.key, status[k.key])
+			t.Errorf("%s converts a Rectangle default but its inventory status is %q", k.key, status[k.key])
 		}
 		assert.Falsef(t, k.rect == 0 && status[k.key] != "", "%s is in the inventory but has no Rectangle conversion", k.key)
 	}

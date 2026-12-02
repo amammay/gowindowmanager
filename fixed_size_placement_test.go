@@ -112,7 +112,7 @@ func TestFixedSizeWindowKeepsItsSizeInTheZone(t *testing.T) {
 	// size, moves to the right edge and centers vertically, in one write.
 	wantFrame(t, state, Rect{800, 250, 400, 300})
 	if state.applyCalls != 1 || len(state.applied) != 1 || state.applied[0] != (Rect{800, 250, 400, 300}) {
-		require.FailNowf(t, "test failure", "applied = %v; want one write of the aligned frame", state.applied)
+		t.Fatalf("applied = %v; want one write of the aligned frame", state.applied)
 	}
 }
 
@@ -127,11 +127,11 @@ func TestFixedSizeWindowIsNotAnimated(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	if last.applyCalls != 1 {
-		require.FailNowf(t, "test failure", "applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
+		t.Fatalf("applyCalls = %d; a fixed-size window must be written at once", last.applyCalls)
 	}
 	require.False(t, r.animator.Busy(), "a fixed-size window started an animation")
 	if want := (Rect{0, 300, 200, 200}); !animSameRect(r.ax.frame, want) {
-		require.FailNowf(t, "test failure", "window at %+v; want %+v", r.ax.frame, want)
+		t.Fatalf("window at %+v; want %+v", r.ax.frame, want)
 	}
 }
 
@@ -165,13 +165,13 @@ func TestOneShotFixedSizeSingleWrite(t *testing.T) {
 				warpCursor:     noWarp,
 			}, outcome))
 			if len(state.applied) != 1 || state.applied[0] != tc.want {
-				require.FailNowf(t, "test failure", "writes = %+v; want one write of %+v", state.applied, tc.want)
+				t.Fatalf("writes = %+v; want one write of %+v", state.applied, tc.want)
 			}
 			if fixed := outcome.Reason == reasonFixedSize && outcome.constrained; fixed != tc.wantFixed {
-				require.FailNowf(t, "test failure", "outcome reason=%q constrained=%v; want fixed=%v", outcome.Reason, outcome.constrained, tc.wantFixed)
+				t.Fatalf("outcome reason=%q constrained=%v; want fixed=%v", outcome.Reason, outcome.constrained, tc.wantFixed)
 			}
 			if outcome.RequestedFrame == nil || *outcome.RequestedFrame != *placementFrameFrom(Rect{0, 0, 600, 800}) {
-				require.FailNowf(t, "test failure", "requested frame = %+v; want the zone", outcome.RequestedFrame)
+				t.Fatalf("requested frame = %+v; want the zone", outcome.RequestedFrame)
 			}
 		})
 	}
@@ -192,7 +192,7 @@ func TestFixedSizeFailedWriteIsNotConstrained(t *testing.T) {
 		var out bytes.Buffer
 		writePlacementOutcome(&out, outcome, err)
 		if outcome.Status != "failed" || outcome.Reason != "" || outcome.Code == diagnosticConstrained {
-			require.FailNowf(t, "test failure", "record = %s", out.String())
+			t.Fatalf("record = %s", out.String())
 		}
 	}
 	t.Run("one-shot", func(t *testing.T) {

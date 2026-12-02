@@ -171,10 +171,10 @@ func TestTodoToggleFlipsModeAndRegistersReflow(t *testing.T) {
 	}
 	require.True(t, rig.r.s.todoModeOn, "toggle did not turn Todo mode on")
 	if !hasTodoMarker(rig.fake.registered, todoReflowMarker) {
-		require.FailNowf(t, "test failure", "reflow not registered after turning on: %+v", rig.fake.registered)
+		t.Fatalf("reflow not registered after turning on: %+v", rig.fake.registered)
 	}
 	if len(rig.todo.state.applied) != 1 {
-		require.FailNowf(t, "test failure", "todo window applied %v; want exactly one reflow", rig.todo.state.applied)
+		t.Fatalf("todo window applied %v; want exactly one reflow", rig.todo.state.applied)
 	}
 
 	{
@@ -183,11 +183,11 @@ func TestTodoToggleFlipsModeAndRegistersReflow(t *testing.T) {
 	}
 	require.False(t, rig.r.s.todoModeOn, "toggle did not turn Todo mode off")
 	if hasTodoMarker(rig.fake.registered, todoReflowMarker) {
-		require.FailNowf(t, "test failure", "reflow still registered after turning off: %+v", rig.fake.registered)
+		t.Fatalf("reflow still registered after turning off: %+v", rig.fake.registered)
 	}
 	require.True(t, hasTodoMarker(rig.fake.registered, todoToggleMarker), "toggle binding lost on re-registration")
 	if len(rig.todo.state.applied) != 1 {
-		require.FailNowf(t, "test failure", "turning Todo mode off ran a reflow: applied %v", rig.todo.state.applied)
+		t.Fatalf("turning Todo mode off ran a reflow: applied %v", rig.todo.state.applied)
 	}
 }
 
@@ -208,7 +208,7 @@ func TestTodoReflowPressRunsReflowWithoutChangingMode(t *testing.T) {
 		require.NoErrorf(t, err, "reflow: %v", err)
 	}
 	if len(rig.todo.state.applied) != 1 {
-		require.FailNowf(t, "test failure", "todo window applied %v; want one reflow", rig.todo.state.applied)
+		t.Fatalf("todo window applied %v; want one reflow", rig.todo.state.applied)
 	}
 	require.False(t, !rig.r.s.todoModeOn || len(rig.fake.startCalls) != starts, "reflow press changed the mode or re-registered the bindings")
 }
@@ -222,10 +222,10 @@ func TestTodoToggleFailureRestoresModeAndRegistration(t *testing.T) {
 	require.Falsef(t, err == nil || errors.As(err, &fatal), "toggle err = %v; want a recoverable error", err)
 	require.False(t, rig.r.s.todoModeOn, "failed toggle left Todo mode on")
 	if !reflect.DeepEqual(rig.fake.registered, before) || !reflect.DeepEqual(rig.h.registered, before) {
-		require.FailNowf(t, "test failure", "registration not restored: fake %+v, listener %+v; want %+v", rig.fake.registered, rig.h.registered, before)
+		t.Fatalf("registration not restored: fake %+v, listener %+v; want %+v", rig.fake.registered, rig.h.registered, before)
 	}
 	if len(rig.todo.state.applied) != 0 {
-		require.FailNowf(t, "test failure", "failed toggle ran the reflow: %v", rig.todo.state.applied)
+		t.Fatalf("failed toggle ran the reflow: %v", rig.todo.state.applied)
 	}
 }
 
@@ -322,7 +322,7 @@ func TestTodoToggleNeverWritesSettingsFile(t *testing.T) {
 	}, report: func(err error) { reports = append(reports, err) }})
 	require.NoErrorf(t, err, "listener: %v", err)
 	if len(reports) != 0 || !rig.r.s.todoModeOn {
-		require.FailNowf(t, "test failure", "reports = %v, todoModeOn = %v; want the toggle to apply", reports, rig.r.s.todoModeOn)
+		t.Fatalf("reports = %v, todoModeOn = %v; want the toggle to apply", reports, rig.r.s.todoModeOn)
 	}
 
 	after, err := os.ReadFile(path)
@@ -446,10 +446,10 @@ func TestTodoShortcutSettingsEncodeRoundTrip(t *testing.T) {
 	var doc map[string]json.RawMessage
 	noErr(t, json.Unmarshal(data, &doc))
 	if string(bytes.Join(bytes.Fields(doc["toggleTodo"]), nil)) != "{}" {
-		require.FailNowf(t, "test failure", "unbound toggleTodo encoded as %s; want {}", doc["toggleTodo"])
+		t.Fatalf("unbound toggleTodo encoded as %s; want {}", doc["toggleTodo"])
 	}
 	if got := decodeBytes(t, data); !reflect.DeepEqual(got, mustValidated(t, unbound)) {
-		require.FailNowf(t, "test failure", "round trip = %+v; want %+v", got, mustValidated(t, unbound))
+		t.Fatalf("round trip = %+v; want %+v", got, mustValidated(t, unbound))
 	}
 
 	bound := DefaultSettings()

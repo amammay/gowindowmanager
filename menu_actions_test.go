@@ -189,7 +189,7 @@ func TestFlattenWindowActionMenuBalancedAndUnique(t *testing.T) {
 			wantSubmenus = 8
 		}
 		if submenus != wantSubmenus {
-			require.FailNowf(t, "test failure", "showAll=%v showAdditional=%v: %d submenus, want %d", combo[1], combo[0], submenus, wantSubmenus)
+			t.Fatalf("showAll=%v showAdditional=%v: %d submenus, want %d", combo[1], combo[0], submenus, wantSubmenus)
 		}
 	}
 }
@@ -263,16 +263,16 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	}
 	for _, row := range windowMenuActionRows {
 		if display[row.upstream] != row.display {
-			assert.Failf(t, "test failure", "%s: display %q; upstream %q", row.upstream, row.display, display[row.upstream])
+			t.Errorf("%s: display %q; upstream %q", row.upstream, row.display, display[row.upstream])
 		}
 		if category[row.upstream] != row.category {
-			assert.Failf(t, "test failure", "%s: category %q; upstream %q", row.upstream, row.category, category[row.upstream])
+			t.Errorf("%s: category %q; upstream %q", row.upstream, row.category, category[row.upstream])
 		}
 		if firstInGroup[row.upstream] != row.firstInGroup {
-			assert.Failf(t, "test failure", "%s: firstInGroup %v; upstream %v", row.upstream, row.firstInGroup, firstInGroup[row.upstream])
+			t.Errorf("%s: firstInGroup %v; upstream %v", row.upstream, row.firstInGroup, firstInGroup[row.upstream])
 		}
 		if excluded[row.upstream] != row.excludedFromMenu {
-			assert.Failf(t, "test failure", "%s: excludedFromMenu %v; upstream %v", row.upstream, row.excludedFromMenu, excluded[row.upstream])
+			t.Errorf("%s: excludedFromMenu %v; upstream %v", row.upstream, row.excludedFromMenu, excluded[row.upstream])
 		}
 	}
 	require.Falsef(t, len(display) != 111 || len(firstInGroup) != 14 || len(excluded) != 23, "parsed %d display names, %d first-in-group and %d excluded cases", len(display), len(firstInGroup), len(excluded))
@@ -293,7 +293,7 @@ func TestWindowMenuTablesMatchUpstream(t *testing.T) {
 	}
 	for name, row := range windowMenuCategoryRows {
 		if names[name] != row.displayName || menuOrder[name] != row.menuOrder {
-			assert.Failf(t, "test failure", "category %s: %q/%d; upstream %q/%d", name, row.displayName, row.menuOrder, names[name], menuOrder[name])
+			t.Errorf("category %s: %q/%d; upstream %q/%d", name, row.displayName, row.menuOrder, names[name], menuOrder[name])
 		}
 	}
 	for name := range windowMenuAdditionalCategories {
@@ -340,7 +340,7 @@ func TestWindowActionKeyEquivalents(t *testing.T) {
 	require.Lenf(t, keys, len(want), "keys = %v", keys)
 	for action, w := range want {
 		if keys[action] != w {
-			assert.Failf(t, "test failure", "%s: %+v; want %+v", action, keys[action], w)
+			t.Errorf("%s: %+v; want %+v", action, keys[action], w)
 		}
 	}
 	{

@@ -47,7 +47,7 @@ func TestResolveWindowIDFrameMismatchFallsThroughToDerived(t *testing.T) {
 	}
 	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0x1234, true)
 	if !ok || id != derivedWindowID(0x1234) || !isDerivedWindowID(id) {
-		require.FailNowf(t, "test failure", "frame off by 0.5: got %#x, %v; want derived %#x", id, ok, derivedWindowID(0x1234))
+		t.Fatalf("frame off by 0.5: got %#x, %v; want derived %#x", id, ok, derivedWindowID(0x1234))
 	}
 }
 
@@ -131,7 +131,7 @@ func TestResolveWindowIDsBatchReadsListOnce(t *testing.T) {
 	require.Equalf(t, 1, reads, "list read %d times; want 1", reads)
 	for i := range want {
 		if got[i] != want[i] {
-			require.FailNowf(t, "test failure", "entry %d: got %#x, want %#x", i, got[i], want[i])
+			t.Fatalf("entry %d: got %#x, want %#x", i, got[i], want[i])
 		}
 	}
 }

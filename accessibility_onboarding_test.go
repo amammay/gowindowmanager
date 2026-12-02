@@ -66,13 +66,13 @@ func TestAccessibilityWaitProceedsWhenTrustedAfterPolls(t *testing.T) {
 	trusted, err := r.wait(context.Background())
 	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if r.trustPolls != 4 || r.pumps != 3 {
-		require.FailNowf(t, "test failure", "trust polls=%d pumps=%d, want 4 and 3", r.trustPolls, r.pumps)
+		t.Fatalf("trust polls=%d pumps=%d, want 4 and 3", r.trustPolls, r.pumps)
 	}
 	if r.prompts != 1 {
-		require.FailNowf(t, "test failure", "prompt called %d times, want 1", r.prompts)
+		t.Fatalf("prompt called %d times, want 1", r.prompts)
 	}
 	if len(r.logs) != 1 || r.logs[0] != accessibilityWaitingLine {
-		require.FailNowf(t, "test failure", "logs = %q, want the waiting line once", r.logs)
+		t.Fatalf("logs = %q, want the waiting line once", r.logs)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestAccessibilityWaitTrustedAtOnceDoesNotPump(t *testing.T) {
 	r := &onboardingRig{trustAfter: 0}
 	trusted, err := r.wait(context.Background())
 	if err != nil || !trusted || r.pumps != 0 {
-		require.FailNowf(t, "test failure", "trusted=%v err=%v pumps=%d", trusted, err, r.pumps)
+		t.Fatalf("trusted=%v err=%v pumps=%d", trusted, err, r.pumps)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestAccessibilityWaitQuitStopsCleanly(t *testing.T) {
 	trusted, err := r.wait(context.Background())
 	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop", trusted, err)
 	if r.pumps != 2 {
-		require.FailNowf(t, "test failure", "pumps = %d, want the wait to end on the Quit click", r.pumps)
+		t.Fatalf("pumps = %d, want the wait to end on the Quit click", r.pumps)
 	}
 }
 
@@ -111,7 +111,7 @@ func TestAccessibilityWaitContextCancelReturns(t *testing.T) {
 	trusted, err := r.wait(ctx)
 	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop on cancel", trusted, err)
 	if r.pumps != 1 {
-		require.FailNowf(t, "test failure", "pumps = %d, want no pump after cancel", r.pumps)
+		t.Fatalf("pumps = %d, want no pump after cancel", r.pumps)
 	}
 }
 
@@ -125,7 +125,7 @@ func TestAccessibilityWaitAuthorizeOpensSettingsAndKeepsWaiting(t *testing.T) {
 	trusted, err := r.wait(context.Background())
 	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if r.opened != 1 {
-		require.FailNowf(t, "test failure", "opener called %d times, want 1", r.opened)
+		t.Fatalf("opener called %d times, want 1", r.opened)
 	}
 }
 
@@ -139,7 +139,7 @@ func TestAccessibilityWaitOpenFailureIsLoggedAndWaitContinues(t *testing.T) {
 	trusted, err := r.wait(context.Background())
 	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
 	if len(r.logs) != 2 {
-		require.FailNowf(t, "test failure", "logs = %q, want the waiting line and the open failure", r.logs)
+		t.Fatalf("logs = %q, want the waiting line and the open failure", r.logs)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestAccessibilityWaitPromptsOnlyOnce(t *testing.T) {
 		require.Falsef(t, err != nil || !trusted, "wait = %v, %v", trusted, err)
 	}
 	if r.prompts != 1 || r.pumps != 5 {
-		require.FailNowf(t, "test failure", "prompts=%d pumps=%d", r.prompts, r.pumps)
+		t.Fatalf("prompts=%d pumps=%d", r.prompts, r.pumps)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	noErr(t, c.Start())
 	c.ShowUnauthorized()
 	if len(native.menus) != 1 {
-		require.FailNowf(t, "test failure", "menus sent = %d, want 1", len(native.menus))
+		t.Fatalf("menus sent = %d, want 1", len(native.menus))
 	}
 	got := native.menus[0]
 	want := []struct {
@@ -173,20 +173,20 @@ func TestMenuBarShowUnauthorizedReplacesMenuUntilAuthorized(t *testing.T) {
 	require.Lenf(t, got, len(want), "unauthorized menu has %d entries, want %d", len(got), len(want))
 	for i, w := range want {
 		if got[i].Tag != w.tag || got[i].Disabled != w.disabled {
-			require.FailNowf(t, "test failure", "entry %d = tag %d disabled %v, want tag %d disabled %v", i, got[i].Tag, got[i].Disabled, w.tag, w.disabled)
+			t.Fatalf("entry %d = tag %d disabled %v, want tag %d disabled %v", i, got[i].Tag, got[i].Disabled, w.tag, w.disabled)
 		}
 	}
 	if got[2].Kind != menuEntrySeparator {
-		require.FailNowf(t, "test failure", "entry 2 kind = %v, want a separator", got[2].Kind)
+		t.Fatalf("entry 2 kind = %v, want a separator", got[2].Kind)
 	}
 	// A reload while access is missing keeps the unauthorized menu.
 	c.Sync(menuTestSettings())
 	if len(native.menus) != 1 {
-		require.FailNowf(t, "test failure", "Sync replaced the unauthorized menu: %d menus", len(native.menus))
+		t.Fatalf("Sync replaced the unauthorized menu: %d menus", len(native.menus))
 	}
 	c.ShowAuthorized()
 	if !hasMenuTag(native.menus[len(native.menus)-1], menuTagIgnoreApp) || len(native.menus) != 2 {
-		require.FailNowf(t, "test failure", "ShowAuthorized did not send the main menu: %d menus", len(native.menus))
+		t.Fatalf("ShowAuthorized did not send the main menu: %d menus", len(native.menus))
 	}
 }
 

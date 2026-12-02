@@ -160,11 +160,11 @@ func ffAssertStates(t *testing.T, s *actionSession, before []historyState) {
 func ffAssertCloses(t *testing.T, b *ffBackend, want []int) {
 	t.Helper()
 	if len(b.handles) != len(want) {
-		require.FailNowf(t, "test failure", "opened %d handles, want %d", len(b.handles), len(want))
+		t.Fatalf("opened %d handles, want %d", len(b.handles), len(want))
 	}
 	for i, h := range b.handles {
 		if h.closes != want[i] {
-			require.FailNowf(t, "test failure", "handle %d (window %s) closed %d times, want %d", i, h.state.id, h.closes, want[i])
+			t.Fatalf("handle %d (window %s) closed %d times, want %d", i, h.state.id, h.closes, want[i])
 		}
 	}
 }
@@ -210,7 +210,7 @@ func ffRunScenario(t *testing.T, mode SubsequentExecutionMode, repeat bool, orig
 			frameBefore := w.frame
 			wantErrIs(t, s.Perform(st.action), errFFReject)
 			if w.frame != frameBefore {
-				require.FailNowf(t, "test failure", "%s: rejected write moved the window to %+v", st.action, w.frame)
+				t.Fatalf("%s: rejected write moved the window to %+v", st.action, w.frame)
 			}
 			ffAssertStates(t, s, before)
 			continue

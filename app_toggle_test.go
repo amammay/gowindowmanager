@@ -99,17 +99,17 @@ func TestPollSuspendsToTodoBindingsAndResumesFullSet(t *testing.T) {
 	require.True(t, rig.h.suspended, "listener not suspended for a disabled frontmost application")
 	requireOnlyTodoBindings(t, rig.fake.registered)
 	if len(rig.fake.registered) != 2 {
-		require.FailNowf(t, "test failure", "suspended registration = %+v, want the two Todo bindings", rig.fake.registered)
+		t.Fatalf("suspended registration = %+v, want the two Todo bindings", rig.fake.registered)
 	}
 	if got := rig.logs.lines[len(rig.logs.lines)-1]; got != `shortcuts paused while disabled application "com.example.disabled" is frontmost` {
-		require.FailNowf(t, "test failure", "suspend log = %q", rig.logs.lines)
+		t.Fatalf("suspend log = %q", rig.logs.lines)
 	}
 
 	front.bundleID = toggleAllowedApp
 	noErr(t, rig.h.Poll())
 	require.False(t, rig.h.suspended, "listener still suspended after an allowed application became frontmost")
 	if !reflect.DeepEqual(rig.fake.registered, full) {
-		require.FailNowf(t, "test failure", "resumed registration = %+v, want full set %+v", rig.fake.registered, full)
+		t.Fatalf("resumed registration = %+v, want full set %+v", rig.fake.registered, full)
 	}
 	{
 		got := rig.logs.lines[len(rig.logs.lines)-1]
@@ -126,7 +126,7 @@ func TestPollMakesNoNativeCallWhileStateUnchanged(t *testing.T) {
 		noErr(t, rig.h.Poll())
 	}
 	if len(rig.fake.startCalls) != starts || rig.fake.stopCalls != stops {
-		require.FailNowf(t, "test failure", "unchanged state made native calls: starts %d -> %d, stops %d -> %d", starts, len(rig.fake.startCalls), stops, rig.fake.stopCalls)
+		t.Fatalf("unchanged state made native calls: starts %d -> %d, stops %d -> %d", starts, len(rig.fake.startCalls), stops, rig.fake.stopCalls)
 	}
 
 	front.bundleID, front.available = toggleAllowedApp, true
@@ -165,7 +165,7 @@ func TestPollRecoverableFailureIsNotRetriedUntilFrontmostChanges(t *testing.T) {
 	}
 	require.False(t, rig.h.suspended, "failed suspension marked the listener suspended")
 	if !reflect.DeepEqual(rig.fake.registered, full) {
-		require.FailNowf(t, "test failure", "failed suspension did not restore the full set: %+v", rig.fake.registered)
+		t.Fatalf("failed suspension did not restore the full set: %+v", rig.fake.registered)
 	}
 
 	starts := len(rig.fake.startCalls)
@@ -176,7 +176,7 @@ func TestPollRecoverableFailureIsNotRetriedUntilFrontmostChanges(t *testing.T) {
 		}
 	}
 	if len(rig.fake.startCalls) != starts {
-		require.FailNowf(t, "test failure", "failed state retried %d times", len(rig.fake.startCalls)-starts)
+		t.Fatalf("failed state retried %d times", len(rig.fake.startCalls)-starts)
 	}
 
 	// A different disabled application is a new state, so the suspension is tried again.
@@ -219,13 +219,13 @@ func TestToggleWhileSuspendedRegistersOnlyTodoBindings(t *testing.T) {
 	noErr(t, rig.h.toggle())
 	requireOnlyTodoBindings(t, rig.fake.registered)
 	if !hasTodoMarker(rig.fake.registered, todoReflowMarker) {
-		require.FailNowf(t, "test failure", "reflow not registered while suspended after toggling on: %+v", rig.fake.registered)
+		t.Fatalf("reflow not registered while suspended after toggling on: %+v", rig.fake.registered)
 	}
 
 	noErr(t, rig.h.toggle())
 	requireOnlyTodoBindings(t, rig.fake.registered)
 	if hasTodoMarker(rig.fake.registered, todoReflowMarker) {
-		require.FailNowf(t, "test failure", "reflow still registered after toggling off: %+v", rig.fake.registered)
+		t.Fatalf("reflow still registered after toggling off: %+v", rig.fake.registered)
 	}
 }
 
@@ -252,7 +252,7 @@ func TestReloadRemovingAppFromDisabledAppsResumesOnNextPoll(t *testing.T) {
 	noErr(t, rig.h.Poll())
 	require.False(t, rig.h.suspended, "listener still suspended after the app left disabledApps")
 	if want := fullSetFor(t, rig, true); !reflect.DeepEqual(rig.fake.registered, want) {
-		require.FailNowf(t, "test failure", "resumed registration = %+v, want %+v", rig.fake.registered, want)
+		t.Fatalf("resumed registration = %+v, want %+v", rig.fake.registered, want)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestSuspendWithoutTodoBindingsUnregistersAndRestarts(t *testing.T) {
 
 	noErr(t, rig.h.Poll())
 	if !rig.h.suspended || rig.fake.stopCalls != 1 || len(rig.h.registered) != 0 {
-		require.FailNowf(t, "test failure", "suspension with no Todo bindings: suspended=%v stops=%d registered=%+v", rig.h.suspended, rig.fake.stopCalls, rig.h.registered)
+		t.Fatalf("suspension with no Todo bindings: suspended=%v stops=%d registered=%+v", rig.h.suspended, rig.fake.stopCalls, rig.h.registered)
 	}
 
 	front.bundleID = toggleAllowedApp

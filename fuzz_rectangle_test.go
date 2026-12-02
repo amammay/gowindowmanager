@@ -89,7 +89,7 @@ func checkRectangleExport(t *testing.T, settings SettingsSnapshot) {
 		if (field == "TodoToggleShortcut" || field == "TodoReflowShortcut") && value.IsNil() {
 			continue
 		}
-		require.FailNowf(t, "test failure", "export and import changed %s without a note: %#v became %#v\n%s", field, value.Interface(), reflect.ValueOf(first).FieldByName(field).Interface(), data)
+		t.Fatalf("export and import changed %s without a note: %#v became %#v\n%s", field, value.Interface(), reflect.ValueOf(first).FieldByName(field).Interface(), data)
 	}
 	checkSettingsRoundTrip(t, first)
 
@@ -102,7 +102,7 @@ func checkRectangleExport(t *testing.T, settings SettingsSnapshot) {
 	fourth, _, err := ImportRectangleConfig(bytes.NewReader(third))
 	require.NoError(t, err)
 	if !reflect.DeepEqual(second, fourth) {
-		require.FailNowf(t, "test failure", "import is not stable: fields %v changed\n%s\n%s", rectangleSettingsDiff(second, fourth), again, third)
+		t.Fatalf("import is not stable: fields %v changed\n%s\n%s", rectangleSettingsDiff(second, fourth), again, third)
 	}
 }
 

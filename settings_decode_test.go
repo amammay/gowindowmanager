@@ -31,7 +31,7 @@ func TestLegacyConfigCompatibilityForNullAndEmptyOptionalFields(t *testing.T) {
 	} {
 		got, err := DecodeSettings(strings.NewReader(input))
 		if err != nil {
-			assert.Failf(t, "test failure", "DecodeSettings(%s): %v", input, err)
+			t.Errorf("DecodeSettings(%s): %v", input, err)
 			continue
 		}
 		defaults := DefaultSettings()

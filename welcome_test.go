@@ -144,7 +144,7 @@ func TestRunWelcomeOnboardingShowsOnceAndWritesChoice(t *testing.T) {
 	require.NoError(t, err)
 	got := runWelcomeOnboarding(f.path, current, true, true, f.native())
 	if f.shows != 1 || f.writes != 1 {
-		require.FailNowf(t, "test failure", "shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
+		t.Fatalf("shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
 	}
 	file := f.fileSettings(t)
 	require.Falsef(t, !file.WasWelcomeDisplayed || file.ShortcutPreset != shortcutPresetRectangleRecommended || file.SubsequentExecutionMode != SubsequentAcrossMonitor, "file after Recommended = preset %q mode %q displayed %v", file.ShortcutPreset, file.SubsequentExecutionMode, file.WasWelcomeDisplayed)
@@ -153,7 +153,7 @@ func TestRunWelcomeOnboardingShowsOnceAndWritesChoice(t *testing.T) {
 	// A second launch with the flag saved does not show the window again.
 	again := runWelcomeOnboarding(f.path, file, true, true, f.native())
 	if f.shows != 1 || f.writes != 1 {
-		require.FailNowf(t, "test failure", "second launch shows=%d writes=%d; want no further window or write", f.shows, f.writes)
+		t.Fatalf("second launch shows=%d writes=%d; want no further window or write", f.shows, f.writes)
 	}
 	require.Equal(t, file, again, "second launch changed the settings")
 }
@@ -200,13 +200,13 @@ func TestRunWelcomeOnboardingSkipsWhenNotTriggered(t *testing.T) {
 			}
 			got := runWelcomeOnboarding(path, current, tc.waited, tc.menuBar, f.native())
 			if f.shows != 0 || f.writes != 0 {
-				require.FailNowf(t, "test failure", "shows=%d writes=%d; want none", f.shows, f.writes)
+				t.Fatalf("shows=%d writes=%d; want none", f.shows, f.writes)
 			}
 			require.Equal(t, current, got, "skipped welcome changed the settings")
 			after, _ := os.ReadFile(f.path)
 			require.Equal(t, string(after), string(before), "skipped welcome changed the file")
 			if tc.wantLogEntry != (len(f.logs) == 1) {
-				require.FailNowf(t, "test failure", "logs = %q; want a log entry %v", f.logs, tc.wantLogEntry)
+				t.Fatalf("logs = %q; want a log entry %v", f.logs, tc.wantLogEntry)
 			}
 		})
 	}
@@ -218,7 +218,7 @@ func TestRunWelcomeOnboardingUnavailableChangesNothing(t *testing.T) {
 	current, _ := loadListenerConfig(f.path)
 	got := runWelcomeOnboarding(f.path, current, true, true, f.native())
 	if f.shows != 1 || f.writes != 0 || !reflect.DeepEqual(got, current) {
-		require.FailNowf(t, "test failure", "unavailable window: shows=%d writes=%d; want one show and no change", f.shows, f.writes)
+		t.Fatalf("unavailable window: shows=%d writes=%d; want one show and no change", f.shows, f.writes)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestRunWelcomeOnboardingWriteFailureAppliesChoiceForSession(t *testing.T) {
 	current, _ := loadListenerConfig(f.path)
 	got := runWelcomeOnboarding(f.path, current, true, true, f.native())
 	if f.shows != 1 || f.writes != 1 {
-		require.FailNowf(t, "test failure", "shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
+		t.Fatalf("shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
 	}
 	require.Falsef(t, got.ShortcutPreset != shortcutPresetRectangleRecommended || !got.WasWelcomeDisplayed, "session settings after a failed write = preset %q displayed %v", got.ShortcutPreset, got.WasWelcomeDisplayed)
 	{
@@ -236,7 +236,7 @@ func TestRunWelcomeOnboardingWriteFailureAppliesChoiceForSession(t *testing.T) {
 		require.False(t, file.WasWelcomeDisplayed, "the failed write changed the file")
 	}
 	if len(f.logs) != 1 || !strings.Contains(f.logs[0], "disk full") {
-		require.FailNowf(t, "test failure", "logs = %q; want the write error", f.logs)
+		t.Fatalf("logs = %q; want the write error", f.logs)
 	}
 }
 

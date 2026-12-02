@@ -29,16 +29,16 @@ func TestDisplayMatchTransferLastActionCenters(t *testing.T) {
 				first = relativeOn(window, matchDisplays[0].Visible, matchDisplays[1].Visible)
 			}
 			if want := centerOn(first, matchDisplays[2].Visible); w.frame != want {
-				assert.Failf(t, "test failure", "%v centerAcross=%v frame = %+v; want centered %+v", actions, centerAcross, w.frame, want)
+				t.Errorf("%v centerAcross=%v frame = %+v; want centered %+v", actions, centerAcross, w.frame, want)
 			}
 			// The first transfer stays the last action, so a further move centers again.
 			if last := s.states[0].lastAction; last != actions[0] {
-				assert.Failf(t, "test failure", "%v recorded last action %q; want %q", actions, last, actions[0])
+				t.Errorf("%v recorded last action %q; want %q", actions, last, actions[0])
 			}
 			before := w.frame
 			mustPerform(t, s, "previous-display")
 			if want := centerOn(before, matchDisplays[1].Visible); w.frame != want {
-				assert.Failf(t, "test failure", "%v then previous-display = %+v; want centered %+v", actions, w.frame, want)
+				t.Errorf("%v then previous-display = %+v; want centered %+v", actions, w.frame, want)
 			}
 			s.Close()
 		}
@@ -62,13 +62,13 @@ func TestIndexedMoveToCurrentDisplayKeepsHistory(t *testing.T) {
 	// An untracked window gains no last action, so the next move is the ordinary transfer.
 	got = performMatch(t, true, SubsequentNone, matchDisplays, window, "display-one", "next-display")
 	if want := mustPlacement(t, window, matchDisplays, "next-display"); got[1] != want {
-		require.FailNowf(t, "test failure", "next-display after a current-display move = %+v; want %+v", got[1], want)
+		t.Fatalf("next-display after a current-display move = %+v; want %+v", got[1], want)
 	}
 	// A repeat cycle carries on across the press.
 	thirds := performMatch(t, false, SubsequentResize, matchDisplays, window, "left-half", "left-half")
 	got = performMatch(t, false, SubsequentResize, matchDisplays, window, "left-half", "display-one", "left-half")
 	if got[2] != thirds[1] {
-		require.FailNowf(t, "test failure", "left-half after a current-display move = %+v; want the next cycle size %+v", got[2], thirds[1])
+		t.Fatalf("left-half after a current-display move = %+v; want the next cycle size %+v", got[2], thirds[1])
 	}
 }
 
@@ -101,7 +101,7 @@ func TestDisplayMoveCenteredOversizeCountsAsMaximize(t *testing.T) {
 				s, w := moveSession(tc.cfg, small, tc.window, 1)
 				mustPerform(t, s, action)
 				if w.frame != small[1].Visible || s.states[0].lastAction != "maximize" {
-					assert.Failf(t, "test failure", "%s %s = %+v recorded %q; want %+v recorded maximize", tc.name, action, w.frame, s.states[0].lastAction, small[1].Visible)
+					t.Errorf("%s %s = %+v recorded %q; want %+v recorded maximize", tc.name, action, w.frame, s.states[0].lastAction, small[1].Visible)
 				}
 				s.Close()
 			}
@@ -140,7 +140,7 @@ func TestDisplayMoveMaximizeTakesMaximizeGaps(t *testing.T) {
 		s.gapSize = settings.GapSize
 		mustPerform(t, s, action)
 		if w.frame != want {
-			assert.Failf(t, "test failure", "listener %s = %+v; want gapped maximize %+v", action, w.frame, want)
+			t.Errorf("listener %s = %+v; want gapped maximize %+v", action, w.frame, want)
 		}
 		s.Close()
 	}

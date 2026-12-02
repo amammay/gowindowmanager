@@ -230,7 +230,7 @@ func TestSnapDragExcludedActionsMatchUpstream(t *testing.T) {
 			continue
 		}
 		if snapDragExcludedActions[project] != notSnappable[project] {
-			assert.Failf(t, "test failure", "%s: excluded=%v but upstream isDragSnappable=%v", project, snapDragExcludedActions[project], !notSnappable[project])
+			t.Errorf("%s: excluded=%v but upstream isDragSnappable=%v", project, snapDragExcludedActions[project], !notSnappable[project])
 		}
 	}
 	for name := range snapDragExcludedActions {

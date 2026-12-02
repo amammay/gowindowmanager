@@ -23,12 +23,12 @@ func TestDiagnosticReporterRedactsUnderlyingDetails(t *testing.T) {
 		diagnosticReporter(&out, structured)(err)
 		if !structured {
 			if want := "gowindowmanager: " + err.Error() + "\n"; out.String() != want {
-				require.FailNowf(t, "test failure", "human diagnostics = %q, want %q", out.String(), want)
+				t.Fatalf("human diagnostics = %q, want %q", out.String(), want)
 			}
 			continue
 		}
 		if strings.Contains(out.String(), "private") || strings.Contains(out.String(), "confidential") {
-			require.FailNowf(t, "test failure", "JSON exposed underlying details: %s", out.String())
+			t.Fatalf("JSON exposed underlying details: %s", out.String())
 		}
 		var entry cliDiagnostic
 		{
@@ -153,12 +153,12 @@ func TestListenerPlacementOutcomePreservesUnreportedErrors(t *testing.T) {
 	var placement error = &reportedPlacementError{&constrainedPlacementError{msg: "window title"}}
 	report(fmt.Errorf("placement: %w", placement))
 	if out.Len() != 0 {
-		require.FailNowf(t, "test failure", "placement error was reported twice: %s", out.String())
+		t.Fatalf("placement error was reported twice: %s", out.String())
 	}
 	report(errors.Join(placement, &classifiedDiagnosticError{diagnosticConfigRead, errors.New("private path")}))
 	var entry cliDiagnostic
 	if err := json.Unmarshal(out.Bytes(), &entry); err != nil || entry.Code != diagnosticConfigRead || strings.Contains(out.String(), "private") {
-		require.FailNowf(t, "test failure", "joined diagnostics = %s, error %v", out.String(), err)
+		t.Fatalf("joined diagnostics = %s, error %v", out.String(), err)
 	}
 }
 
@@ -178,7 +178,7 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 			}
 			mustPerform(t, s, "left-half")
 			if mode != "immediate" && mode != "invalid settlement" && out.Len() != 0 {
-				require.FailNowf(t, "test failure", "outcome emitted before settlement: %s", out.String())
+				t.Fatalf("outcome emitted before settlement: %s", out.String())
 			}
 			want := []string{"applied"}
 			switch mode {

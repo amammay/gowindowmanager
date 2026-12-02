@@ -52,14 +52,14 @@ func TestSnapControllerResetDropsGestureAndIgnoresUntilDown(t *testing.T) {
 	c.Poll()
 	require.False(t, c.machine.windowElement != nil || len(c.live) != 0, "suspension must reset the gesture and release its window")
 	if st.closed != 1 {
-		require.FailNowf(t, "test failure", "closed = %d, want the reset window closed once", st.closed)
+		t.Fatalf("closed = %d, want the reset window closed once", st.closed)
 	}
 	apps = "com.example.plain"
 	// A drag without a down after the reset does not start a lookup.
 	tap.events = []snapdrag.Event{dragDragged(320, 270, 1.2)}
 	c.Poll()
 	if tap.hits != 1 {
-		require.FailNowf(t, "test failure", "hits = %d; a drag after a reset must not look up a window", tap.hits)
+		t.Fatalf("hits = %d; a drag after a reset must not look up a window", tap.hits)
 	}
 }
 
@@ -137,16 +137,16 @@ func TestSnapControllerFullScreenOnOnlyDisplaySuspendsListening(t *testing.T) {
 	tap.events = gesture
 	c.Poll()
 	if tap.hits != 0 || c.machine.windowElement != nil {
-		require.FailNowf(t, "test failure", "hits = %d, window held = %v: the batch must be dropped", tap.hits, c.machine.windowElement != nil)
+		t.Fatalf("hits = %d, window held = %v: the batch must be dropped", tap.hits, c.machine.windowElement != nil)
 	}
 	if tap.fullReads != 1 {
-		require.FailNowf(t, "test failure", "fullscreen reads = %d, want one for the batch with a mouse-down", tap.fullReads)
+		t.Fatalf("fullscreen reads = %d, want one for the batch with a mouse-down", tap.fullReads)
 	}
 	// A later gesture is dropped the same way while the window stays fullscreen.
 	tap.events = gesture
 	c.Poll()
 	if tap.hits != 0 || tap.fullReads != 2 {
-		require.FailNowf(t, "test failure", "hits = %d, reads = %d; the next press must be refreshed and dropped", tap.hits, tap.fullReads)
+		t.Fatalf("hits = %d, reads = %d; the next press must be refreshed and dropped", tap.hits, tap.fullReads)
 	}
 }
 
@@ -157,12 +157,12 @@ func TestSnapControllerFullScreenOnOneOfTwoDisplaysIgnoresOnlyItsDisplay(t *test
 	tap.events = []snapdrag.Event{dragDown(1500, 400, 1)}
 	c.Poll()
 	if tap.hits != 0 {
-		require.FailNowf(t, "test failure", "a press on the fullscreen display must be ignored, hits = %d", tap.hits)
+		t.Fatalf("a press on the fullscreen display must be ignored, hits = %d", tap.hits)
 	}
 	tap.events = []snapdrag.Event{dragDown(500, 400, 2)}
 	c.Poll()
 	if tap.hits != 1 || c.machine.windowElement == nil {
-		require.FailNowf(t, "test failure", "a press on the other display must be tracked, hits = %d", tap.hits)
+		t.Fatalf("a press on the other display must be tracked, hits = %d", tap.hits)
 	}
 	require.False(t, c.machine.fullScreenGate.SuspendsListening, "two displays must not suspend listening")
 }
@@ -175,7 +175,7 @@ func TestSnapControllerNotFullScreenOrReadFailureTracksPress(t *testing.T) {
 		tap.events = []snapdrag.Event{dragDown(500, 400, 1)}
 		c.Poll()
 		if tap.hits != 1 {
-			require.FailNowf(t, "test failure", "hits = %d, want the press tracked", tap.hits)
+			t.Fatalf("hits = %d, want the press tracked", tap.hits)
 		}
 	})
 	t.Run("read failure counts as not fullscreen", func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestSnapControllerNotFullScreenOrReadFailureTracksPress(t *testing.T) {
 		tap.events = []snapdrag.Event{dragDown(500, 400, 1)}
 		c.Poll()
 		if tap.hits != 1 {
-			require.FailNowf(t, "test failure", "hits = %d, want the press tracked after a failed read", tap.hits)
+			t.Fatalf("hits = %d, want the press tracked after a failed read", tap.hits)
 		}
 	})
 }
@@ -198,12 +198,12 @@ func TestSnapControllerGateReadOnlyForBatchesWithMouseDown(t *testing.T) {
 	tap.events = []snapdrag.Event{dragDragged(10, 10, 2), dragUp(10, 10, 3)}
 	c.Poll()
 	if tap.fullReads != 0 {
-		require.FailNowf(t, "test failure", "reads = %d for batches without a mouse-down, want 0", tap.fullReads)
+		t.Fatalf("reads = %d for batches without a mouse-down, want 0", tap.fullReads)
 	}
 	tap.events = []snapdrag.Event{dragDown(500, 400, 4)}
 	c.Poll()
 	if tap.fullReads != 1 {
-		require.FailNowf(t, "test failure", "reads = %d after a mouse-down, want 1", tap.fullReads)
+		t.Fatalf("reads = %d after a mouse-down, want 1", tap.fullReads)
 	}
 }
 

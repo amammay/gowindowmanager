@@ -11,7 +11,7 @@ func TestSnapScreenFramesSinglePrimary(t *testing.T) {
 	frames, top := snapScreenFrames([]Display{{Frame: Rect{0, 0, 1000, 800}}}, 0)
 	require.Equalf(t, float64(800), top, "top = %g, want 800", top)
 	if frames[0] != (snaparea.Frame{X: 0, Y: 0, W: 1000, H: 800}) {
-		require.FailNowf(t, "test failure", "frame = %+v", frames[0])
+		t.Fatalf("frame = %+v", frames[0])
 	}
 	{
 		p := snapFlippedToCocoa(snaparea.Point{X: 10, Y: 20}, top)
@@ -29,10 +29,10 @@ func TestSnapScreenFramesAbovePrimaryAndLeftOfIt(t *testing.T) {
 	}
 	frames, top := snapScreenFrames(ds, 0)
 	if frames[1] != (snaparea.Frame{X: 0, Y: 800, W: 1200, H: 600}) {
-		require.FailNowf(t, "test failure", "display above = %+v, want Y 800", frames[1])
+		t.Fatalf("display above = %+v, want Y 800", frames[1])
 	}
 	if frames[2] != (snaparea.Frame{X: -1280, Y: 0, W: 1280, H: 800}) {
-		require.FailNowf(t, "test failure", "display left = %+v", frames[2])
+		t.Fatalf("display left = %+v", frames[2])
 	}
 	// A point on the display above, at flipped (100, -100), is Cocoa (100, 900),
 	// inside its Cocoa frame and outside the primary's.
@@ -51,10 +51,10 @@ func TestSnapScreenFramesBelowAndNonZeroPrimary(t *testing.T) {
 	frames, top := snapScreenFrames(ds, 1)
 	require.Equalf(t, float64(800), top, "top = %g, want the primary's flipped maxY 800", top)
 	if frames[0].Y != 800 || frames[2].Y != -600 {
-		require.FailNowf(t, "test failure", "above Y = %g, below Y = %g; want 800 and -600", frames[0].Y, frames[2].Y)
+		t.Fatalf("above Y = %g, below Y = %g; want 800 and -600", frames[0].Y, frames[2].Y)
 	}
 	if frames[1] != (snaparea.Frame{X: 0, Y: 0, W: 1000, H: 800}) {
-		require.FailNowf(t, "test failure", "primary = %+v", frames[1])
+		t.Fatalf("primary = %+v", frames[1])
 	}
 }
 

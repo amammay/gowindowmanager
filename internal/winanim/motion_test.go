@@ -108,11 +108,11 @@ func TestResizePauseHoldsARefusedShrink(t *testing.T) {
 	observe(400, t0+0.04) // third request, confirmed refusal after 30 ms
 	require.NotNilf(t, p.motion, "a repeated refusal should hold the width")
 	if p.motion.width == nil || *p.motion.width != 700 {
-		assert.Failf(t, "test failure", "held width = %v, want 700", p.motion.width)
+		t.Errorf("held width = %v, want 700", p.motion.width)
 	}
 	assert.Nilf(t, p.motion.height, "the accepted height must keep following the trajectory")
 	if want := endingAt; !Nearly(p.motion.endsAt(), want, 1e-9) {
-		assert.Failf(t, "test failure", "endsAt = %v, want %v", p.motion.endsAt(), want)
+		t.Errorf("endsAt = %v, want %v", p.motion.endsAt(), want)
 	}
 	frame, velocity := p.motion.sample(dest, endingAt)
 	assert.Falsef(t, frame.Width != 700 || velocity[2] == nil || *velocity[2] != 0, "sample at end: width %v, velocity %v", frame.Width, velocity)

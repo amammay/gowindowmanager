@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/stretchr/testify/require"
 	"io"
 	"io/fs"
 	"os"
@@ -11,9 +12,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // errMenuOpened is returned by the fake session's focused-window open, so a test
@@ -136,7 +134,7 @@ func (r *menuRig) presentedItem(t *testing.T, input menuOpenInput, tag int) menu
 			return item
 		}
 	}
-	require.FailNowf(t, "test failure", "no presented item with tag %d", tag)
+	t.Fatalf("no presented item with tag %d", tag)
 	return menuItemState{}
 }
 
@@ -230,7 +228,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 		require.Equalf(t, []string{"com.example.app"}, got, "disabledApps after ignore = %v", got)
 	}
 	if r.reloads != 1 || !slices.Equal(r.session.disabledApps, []string{"com.example.app"}) {
-		require.FailNowf(t, "test failure", "reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
+		t.Fatalf("reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
 	}
 	{
 		item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
@@ -242,7 +240,7 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 		require.Emptyf(t, got, "disabledApps after unignore = %v", got)
 	}
 	if r.reloads != 2 || len(r.session.disabledApps) != 0 {
-		require.FailNowf(t, "test failure", "reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
+		t.Fatalf("reloads=%d session disabled=%v", r.reloads, r.session.disabledApps)
 	}
 }
 
@@ -250,7 +248,7 @@ func TestMenuBarIgnoreRefusedWithoutConfig(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	if r.reloads != 0 || len(r.logs) == 0 {
-		require.FailNowf(t, "test failure", "reloads=%d logs=%v", r.reloads, r.logs)
+		t.Fatalf("reloads=%d logs=%v", r.reloads, r.logs)
 	}
 	{
 		item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
@@ -268,7 +266,7 @@ func TestMenuBarUseTodoAppWritesFileAndReflowsOnlyInTodoMode(t *testing.T) {
 		require.Equalf(t, string("com.example.new"), got, "todoApplication = %q", got)
 	}
 	if r.reloads != 1 || r.session.todoApplication != "com.example.new" {
-		require.FailNowf(t, "test failure", "reloads=%d session todoApplication=%q", r.reloads, r.session.todoApplication)
+		t.Fatalf("reloads=%d session todoApplication=%q", r.reloads, r.session.todoApplication)
 	}
 	require.Equal(t, 0, r.opened, "reflow ran while todoMode was off")
 
@@ -277,7 +275,7 @@ func TestMenuBarUseTodoAppWritesFileAndReflowsOnlyInTodoMode(t *testing.T) {
 	r = newMenuRig(t, true, settings)
 	err := r.click(menuTagUseTodoApp, "com.example.new")
 	if !errors.Is(err, errMenuOpened) || r.opened != 1 {
-		require.FailNowf(t, "test failure", "err=%v opened=%d; want the reflow to reach the window lookup", err, r.opened)
+		t.Fatalf("err=%v opened=%d; want the reflow to reach the window lookup", err, r.opened)
 	}
 }
 
@@ -285,7 +283,7 @@ func TestMenuBarUseTodoAppRefusedWithoutConfig(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	noErr(t, r.click(menuTagUseTodoApp, "com.example.new"))
 	if r.reloads != 0 || r.opened != 0 || len(r.logs) == 0 {
-		require.FailNowf(t, "test failure", "reloads=%d opened=%d logs=%v", r.reloads, r.opened, r.logs)
+		t.Fatalf("reloads=%d opened=%d logs=%v", r.reloads, r.opened, r.logs)
 	}
 }
 
@@ -293,7 +291,7 @@ func TestMenuBarEnableTodoModeTogglesSessionOnly(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	err := r.click(menuTagTodoMode, "")
 	if !errors.Is(err, errMenuOpened) || !r.session.todoModeOn {
-		require.FailNowf(t, "test failure", "err=%v todoMode=%v; turning on runs the reflow", err, r.session.todoModeOn)
+		t.Fatalf("err=%v todoMode=%v; turning on runs the reflow", err, r.session.todoModeOn)
 	}
 	require.False(t, r.fileSettings(t).TodoMode, "Enable Todo Mode wrote the configuration file")
 	{
@@ -301,7 +299,7 @@ func TestMenuBarEnableTodoModeTogglesSessionOnly(t *testing.T) {
 		require.Equalf(t, 1, item.State, "Todo Mode item after toggle = %+v; want it checked", item)
 	}
 	if err := r.click(menuTagTodoMode, ""); err != nil || r.session.todoModeOn {
-		require.FailNowf(t, "test failure", "second toggle err=%v todoMode=%v", err, r.session.todoModeOn)
+		t.Fatalf("second toggle err=%v todoMode=%v", err, r.session.todoModeOn)
 	}
 }
 
@@ -316,10 +314,10 @@ func TestMenuBarTodoItemsIgnoredWhileTodoOff(t *testing.T) {
 		}
 	}
 	if r.opened != 0 || r.session.todoModeOn {
-		require.FailNowf(t, "test failure", "opened=%d todoMode=%v", r.opened, r.session.todoModeOn)
+		t.Fatalf("opened=%d todoMode=%v", r.opened, r.session.todoModeOn)
 	}
 	if len(r.logs) != 2 {
-		require.FailNowf(t, "test failure", "logs=%v", r.logs)
+		t.Fatalf("logs=%v", r.logs)
 	}
 }
 
@@ -344,7 +342,7 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 		input.FocusedWindowID = 9
 		item := r.presentedItem(t, input, menuTagUseTodoWindow)
 		if !r.session.todoWindow.known || r.session.todoWindow.id != 8 || item.WindowID != 9 || item.Hidden {
-			require.FailNowf(t, "test failure", "selected id=%d known=%v Todo window item=%+v", r.session.todoWindow.id, r.session.todoWindow.known, item)
+			t.Fatalf("selected id=%d known=%v Todo window item=%+v", r.session.todoWindow.id, r.session.todoWindow.known, item)
 		}
 		selected := frontmostMenuInput(todoTestApp)
 		{
@@ -369,14 +367,14 @@ func TestMenuBarUseTodoWindowKeepsSelectionAfterWindowCloses(t *testing.T) {
 	r.native.clicks = []menuBarClick{{Tag: menuTagUseTodoWindow, BundleID: todoTestApp, WindowID: 8}}
 	noErr(t, r.c.Poll())
 	if !r.session.todoWindow.known || r.session.todoWindow.id != 7 || r.opened != 0 {
-		require.FailNowf(t, "test failure", "stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindow.id, r.opened)
+		t.Fatalf("stale click changed selection or attempted reflow: selected=%d opened=%d", r.session.todoWindow.id, r.opened)
 	}
 }
 
 func TestMenuBarReflowTodoRunsReflow(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	if err := r.click(menuTagReflowTodo, ""); !errors.Is(err, errMenuOpened) || r.opened != 1 {
-		require.FailNowf(t, "test failure", "err=%v opened=%d", err, r.opened)
+		t.Fatalf("err=%v opened=%d", err, r.opened)
 	}
 }
 
@@ -384,7 +382,7 @@ func TestMenuBarQuitCancelsListener(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	noErr(t, r.click(menuTagQuit, ""))
 	if r.quits != 1 || r.reloads != 0 || r.opened != 0 {
-		require.FailNowf(t, "test failure", "quits=%d reloads=%d opened=%d", r.quits, r.reloads, r.opened)
+		t.Fatalf("quits=%d reloads=%d opened=%d", r.quits, r.reloads, r.opened)
 	}
 }
 
@@ -393,7 +391,7 @@ func TestMenuBarUnknownTagIgnored(t *testing.T) {
 	before := r.fileSettings(t)
 	noErr(t, r.click(99, "com.example.app"))
 	if r.quits != 0 || r.reloads != 0 || r.opened != 0 || r.session.todoModeOn {
-		require.FailNowf(t, "test failure", "quits=%d reloads=%d opened=%d todoMode=%v", r.quits, r.reloads, r.opened, r.session.todoModeOn)
+		t.Fatalf("quits=%d reloads=%d opened=%d todoMode=%v", r.quits, r.reloads, r.opened, r.session.todoModeOn)
 	}
 	{
 		after := r.fileSettings(t)
@@ -406,7 +404,7 @@ func TestMenuBarSyncRegistersPresenterForTheSentMenu(t *testing.T) {
 	settings.DisabledApps = []string{"com.example.app"}
 	r := newMenuRig(t, true, settings)
 	if r.native.presenters != 1 || r.native.present == nil {
-		require.FailNowf(t, "test failure", "presenters=%d; Sync must register the presenter once", r.native.presenters)
+		t.Fatalf("presenters=%d; Sync must register the presenter once", r.native.presenters)
 	}
 	item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
 	require.Falsef(t, item.State != 1 || !item.Enabled, "Ignore item after Sync = %+v; want it checked and enabled", item)
@@ -441,7 +439,7 @@ func TestMenuBarStartFailureLeavesControllerInert(t *testing.T) {
 	noErr(t, c.Poll())
 	c.Stop()
 	if native.presenters != 0 || native.takes != 0 || native.stops != 0 {
-		require.FailNowf(t, "test failure", "inert controller touched the native item: presenters=%d takes=%d stops=%d", native.presenters, native.takes, native.stops)
+		t.Fatalf("inert controller touched the native item: presenters=%d takes=%d stops=%d", native.presenters, native.takes, native.stops)
 	}
 }
 
@@ -450,7 +448,7 @@ func TestMenuBarStopIsIdempotent(t *testing.T) {
 	r.c.Stop()
 	r.c.Stop()
 	if r.native.stops != 1 {
-		require.FailNowf(t, "test failure", "stops=%d", r.native.stops)
+		t.Fatalf("stops=%d", r.native.stops)
 	}
 }
 
@@ -474,9 +472,9 @@ func TestRunListenerReloadAppliesThroughSharedPath(t *testing.T) {
 		load:   func() (listenerConfig, error) { return listenerConfig{Shortcuts: []Shortcut{next}}, nil },
 		apply:  func(listenerConfig) { applied++ },
 	}
-	stop, err := runListenerReload(context.Background(), f, reload, func(err error) { assert.Failf(t, "test failure", "unexpected report: %v", err) })
+	stop, err := runListenerReload(context.Background(), f, reload, func(err error) { t.Errorf("unexpected report: %v", err) })
 	if stop || err != nil || applied != 1 || reload.config.Shortcuts[0].Key != "B" || len(f.startCalls) != 1 {
-		require.FailNowf(t, "test failure", "stop=%v err=%v applied=%d config=%+v starts=%d", stop, err, applied, reload.config, len(f.startCalls))
+		t.Fatalf("stop=%v err=%v applied=%d config=%+v starts=%d", stop, err, applied, reload.config, len(f.startCalls))
 	}
 }
 
@@ -494,7 +492,7 @@ func TestRunListenerReloadCancelledDuringLoadAppliesNothing(t *testing.T) {
 	}
 	stop, err := runListenerReload(ctx, f, reload, func(error) {})
 	if !stop || err != nil || len(f.startCalls) != 0 {
-		require.FailNowf(t, "test failure", "stop=%v err=%v starts=%d", stop, err, len(f.startCalls))
+		t.Fatalf("stop=%v err=%v starts=%d", stop, err, len(f.startCalls))
 	}
 }
 
@@ -521,14 +519,14 @@ func menuTagFor(t *testing.T, action string) int {
 			return item.tag
 		}
 	}
-	require.FailNowf(t, "test failure", "no menu item for %s", action)
+	t.Fatalf("no menu item for %s", action)
 	return 0
 }
 
 func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	if len(r.native.menus) != 1 {
-		require.FailNowf(t, "test failure", "Sync sent %d menus; want 1", len(r.native.menus))
+		t.Fatalf("Sync sent %d menus; want 1", len(r.native.menus))
 	}
 	menu := r.native.menus[0]
 	{
@@ -547,14 +545,14 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 
 	r.c.Sync(menuTestSettings())
 	if len(r.native.menus) != 1 {
-		require.FailNowf(t, "test failure", "Sync with unchanged entries sent a menu; menus=%d", len(r.native.menus))
+		t.Fatalf("Sync with unchanged entries sent a menu; menus=%d", len(r.native.menus))
 	}
 
 	all := menuTestSettings()
 	all.ShowAllActionsInMenu = true
 	r.c.Sync(all)
 	if len(r.native.menus) != 2 {
-		require.FailNowf(t, "test failure", "showAllActionsInMenu change sent %d menus; want 2", len(r.native.menus))
+		t.Fatalf("showAllActionsInMenu change sent %d menus; want 2", len(r.native.menus))
 	}
 	for _, e := range r.native.menus[1] {
 		require.NotEqual(t, menuEntryKind(menuEntrySubmenuBegin), e.Kind, "show-all menu has a submenu")
@@ -565,7 +563,7 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 	shortcuts.Shortcuts = []Shortcut{{Key: "Left", Modifiers: []string{"Command", "Option"}, Action: "left-half"}}
 	r.c.Sync(shortcuts)
 	if len(r.native.menus) != 3 {
-		require.FailNowf(t, "test failure", "shortcut change sent %d menus; want 3", len(r.native.menus))
+		t.Fatalf("shortcut change sent %d menus; want 3", len(r.native.menus))
 	}
 	var keyed menuEntry
 	for _, e := range r.native.menus[2] {
@@ -588,17 +586,17 @@ func TestMenuBarWindowActionClickRunsMenuPathWithoutCursorMove(t *testing.T) {
 
 	noErr(t, r.click(menuTagFor(t, "left-half"), ""))
 	if len(window.applied) != 1 || !sameFrame(window.applied[0], Rect{0, 0, 50, 100}) {
-		require.FailNowf(t, "test failure", "menu click applied %+v; want the left half", window.applied)
+		t.Fatalf("menu click applied %+v; want the left half", window.applied)
 	}
 	if len(rec.calls) != 0 {
-		require.FailNowf(t, "test failure", "menu click warped the cursor %v; the menu source does not move it", rec.calls)
+		t.Fatalf("menu click warped the cursor %v; the menu source does not move it", rec.calls)
 	}
 
 	// The same action from a keyboard source does move the cursor, which is the
 	// difference the menu path keeps.
 	mustPerform(t, r.session, "right-half")
 	if len(rec.calls) != 1 {
-		require.FailNowf(t, "test failure", "keyboard-source action warped %d times; want 1", len(rec.calls))
+		t.Fatalf("keyboard-source action warped %d times; want 1", len(rec.calls))
 	}
 }
 
@@ -609,7 +607,7 @@ func TestMenuBarWindowActionClickErrorIsReturned(t *testing.T) {
 		require.ErrorIsf(t, err, errMenuOpened, "err=%v; want the window lookup error", err)
 	}
 	if r.opened != 1 {
-		require.FailNowf(t, "test failure", "opened=%d", r.opened)
+		t.Fatalf("opened=%d", r.opened)
 	}
 }
 
@@ -652,7 +650,7 @@ func TestMenuBarSyncWithoutStartSendsNothing(t *testing.T) {
 	_ = c.Start()
 	c.Sync(menuTestSettings())
 	if len(native.menus) != 0 {
-		require.FailNowf(t, "test failure", "menus=%d", len(native.menus))
+		t.Fatalf("menus=%d", len(native.menus))
 	}
 }
 
@@ -671,7 +669,7 @@ func TestMenuBarLaunchAtLoginItemPlacedBeforeQuit(t *testing.T) {
 	menu := r.native.menus[0]
 	n := len(menu)
 	if menu[n-1].Tag != menuTagQuit || menu[n-2].Tag != menuTagSeparatorLogin || menu[n-3].Tag != menuTagLaunchAtLogin {
-		require.FailNowf(t, "test failure", "the menu does not end with Launch at Login, a separator and Quit: %+v", menu[n-3:])
+		t.Fatalf("the menu does not end with Launch at Login, a separator and Quit: %+v", menu[n-3:])
 	}
 	{
 		item := menu[n-3]
@@ -690,7 +688,7 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	status, err := agent.Status()
 	require.Falsef(t, err != nil || !status.Installed, "agent after toggle on: status=%+v err=%v", status, err)
 	if item := r.presentedItem(t, input, menuTagLaunchAtLogin); item.State != 1 || r.reloads != 1 {
-		require.FailNowf(t, "test failure", "after toggle on: item=%+v reloads=%d", item, r.reloads)
+		t.Fatalf("after toggle on: item=%+v reloads=%d", item, r.reloads)
 	}
 
 	noErr(t, r.click(menuTagLaunchAtLogin, ""))
@@ -700,7 +698,7 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 		require.ErrorIsf(t, err, fs.ErrNotExist, "second toggle left the agent: %v", err)
 	}
 	if item := r.presentedItem(t, input, menuTagLaunchAtLogin); item.State != 0 || r.reloads != 2 {
-		require.FailNowf(t, "test failure", "after toggle off: item=%+v reloads=%d", item, r.reloads)
+		t.Fatalf("after toggle off: item=%+v reloads=%d", item, r.reloads)
 	}
 }
 
@@ -727,7 +725,7 @@ func TestMenuBarLaunchAtLoginRefusedWithoutConfig(t *testing.T) {
 		require.ErrorIsf(t, err, fs.ErrNotExist, "refused toggle installed the agent: %v", err)
 	}
 	if r.reloads != 0 || !slices.ContainsFunc(r.logs, func(s string) bool { return strings.Contains(s, "needs --config") }) {
-		require.FailNowf(t, "test failure", "refused toggle reloads=%d logs=%v", r.reloads, r.logs)
+		t.Fatalf("refused toggle reloads=%d logs=%v", r.reloads, r.logs)
 	}
 }
 
@@ -741,7 +739,7 @@ func TestMenuBarLaunchAtLoginAgentFailureIsReturnedAfterReload(t *testing.T) {
 	}
 	require.True(t, r.fileSettings(t).LaunchOnLogin, "the setting was not written before the agent failed")
 	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagLaunchAtLogin); r.reloads != 1 || item.State != 0 {
-		require.FailNowf(t, "test failure", "after failed install: reloads=%d item=%+v", r.reloads, item)
+		t.Fatalf("after failed install: reloads=%d item=%+v", r.reloads, item)
 	}
 }
 

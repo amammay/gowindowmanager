@@ -23,7 +23,7 @@ func TestMenuBarSettingsExportAndImport(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if r.reloads != 0 {
-		require.FailNowf(t, "test failure", "export reloaded %d times", r.reloads)
+		t.Fatalf("export reloaded %d times", r.reloads)
 	}
 	data, err := os.ReadFile(exported)
 	require.Falsef(t, err != nil || !strings.Contains(string(data), `"gapSize"`), "export: err=%v data=%.200s", err, data)
@@ -40,7 +40,7 @@ func TestMenuBarSettingsExportAndImport(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if got := r.fileSettings(t).GapSize; got != 9 || r.reloads != 2 {
-		require.FailNowf(t, "test failure", "after import gap=%v reloads=%d", got, r.reloads)
+		t.Fatalf("after import gap=%v reloads=%d", got, r.reloads)
 	}
 
 	// A file that is not a Rectangle export leaves the config as it was.
@@ -77,7 +77,7 @@ func TestMenuBarSettingsExportWorksWithoutConfig(t *testing.T) {
 		require.NoErrorf(t, err, "export without --config: %v", err)
 	}
 	if r.reloads != 0 || !slices.ContainsFunc(r.logs, func(s string) bool { return strings.Contains(s, "need --config") }) {
-		require.FailNowf(t, "test failure", "import without --config: reloads=%d logs=%q", r.reloads, r.logs)
+		t.Fatalf("import without --config: reloads=%d logs=%q", r.reloads, r.logs)
 	}
 }
 
@@ -116,7 +116,7 @@ func TestMenuBarSettingsClickShowsWindow(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if len(window.shows) != 1 {
-		require.FailNowf(t, "test failure", "shows = %d", len(window.shows))
+		t.Fatalf("shows = %d", len(window.shows))
 	}
 	{
 		got := settingsControlByID(t, window.last(t), settingsIDGapSize).Number
@@ -124,7 +124,7 @@ func TestMenuBarSettingsClickShowsWindow(t *testing.T) {
 	}
 	// A second click brings the same window forward with the model again.
 	if err := r.click(menuTagSettings, ""); err != nil || len(window.shows) != 2 {
-		require.FailNowf(t, "test failure", "second click: err=%v shows=%d", err, len(window.shows))
+		t.Fatalf("second click: err=%v shows=%d", err, len(window.shows))
 	}
 }
 
@@ -140,7 +140,7 @@ func TestMenuBarSettingsChangeWritesFileReloadsAndUpdates(t *testing.T) {
 	}
 	file := r.fileSettings(t)
 	if file.GapSize != 10 || file.SubsequentExecutionMode != SubsequentCycleMonitor || r.reloads != 2 {
-		require.FailNowf(t, "test failure", "file gap=%v mode=%v reloads=%d", file.GapSize, file.SubsequentExecutionMode, r.reloads)
+		t.Fatalf("file gap=%v mode=%v reloads=%d", file.GapSize, file.SubsequentExecutionMode, r.reloads)
 	}
 	// The rig's reload updates the session, not the controller, so Sync shows the
 	// reloaded settings as the listener's reload does.
@@ -155,7 +155,7 @@ func TestMenuBarSettingsUnchangedValueDoesNotReload(t *testing.T) {
 	r, window := newSettingsRig(t, true, menuTestSettings())
 	window.changes = []settingsWindowChange{{settingsIDWindowSnapping, "true"}}
 	if err := r.c.Poll(); err != nil || r.reloads != 0 || len(window.updates) == 0 {
-		require.FailNowf(t, "test failure", "err=%v reloads=%d updates=%d", err, r.reloads, len(window.updates))
+		t.Fatalf("err=%v reloads=%d updates=%d", err, r.reloads, len(window.updates))
 	}
 }
 
@@ -170,7 +170,7 @@ func TestMenuBarSettingsInvalidChangeLeavesFileAndRefreshes(t *testing.T) {
 	}
 	after, _ := os.ReadFile(r.path)
 	if string(after) != string(before) || r.reloads != 0 || len(window.updates) == 0 {
-		require.FailNowf(t, "test failure", "file changed=%v reloads=%d updates=%d", string(after) != string(before), r.reloads, len(window.updates))
+		t.Fatalf("file changed=%v reloads=%d updates=%d", string(after) != string(before), r.reloads, len(window.updates))
 	}
 }
 
@@ -178,10 +178,10 @@ func TestMenuBarSettingsRefusedWithoutConfig(t *testing.T) {
 	r, window := newSettingsRig(t, false, menuTestSettings())
 	window.changes = []settingsWindowChange{{settingsIDGapSize, "10"}}
 	if err := r.c.Poll(); err != nil || r.reloads != 0 {
-		require.FailNowf(t, "test failure", "err=%v reloads=%d", err, r.reloads)
+		t.Fatalf("err=%v reloads=%d", err, r.reloads)
 	}
 	if !slices.ContainsFunc(r.logs, func(s string) bool { return strings.Contains(s, "need --config") }) {
-		require.FailNowf(t, "test failure", "logs = %q", r.logs)
+		t.Fatalf("logs = %q", r.logs)
 	}
 	{
 		err := r.click(menuTagSettings, "")
@@ -203,7 +203,7 @@ func TestMenuBarSettingsHideIconKeepsWindowWorking(t *testing.T) {
 	file := r.fileSettings(t)
 	r.c.Sync(file)
 	if r.c.started || !file.HideMenubarIcon {
-		require.FailNowf(t, "test failure", "item started=%v hide=%v", r.c.started, file.HideMenubarIcon)
+		t.Fatalf("item started=%v hide=%v", r.c.started, file.HideMenubarIcon)
 	}
 	require.True(t, settingsControlByID(t, window.last(t), settingsIDHideMenubarIcon).On, "the window does not show the hidden icon")
 	// With the item hidden the window's changes still apply.
@@ -215,7 +215,7 @@ func TestMenuBarSettingsHideIconKeepsWindowWorking(t *testing.T) {
 	file = r.fileSettings(t)
 	r.c.Sync(file)
 	if !r.c.started || file.HideMenubarIcon {
-		require.FailNowf(t, "test failure", "after showing again: started=%v hide=%v", r.c.started, file.HideMenubarIcon)
+		t.Fatalf("after showing again: started=%v hide=%v", r.c.started, file.HideMenubarIcon)
 	}
 }
 
@@ -259,7 +259,7 @@ func TestMenuBarSettingsFatalReloadStops(t *testing.T) {
 	err := r.c.Poll()
 	var got *fatalShortcutReloadError
 	if !errors.As(err, &got) || len(window.changes) != 1 {
-		require.FailNowf(t, "test failure", "err=%v remaining=%d", err, len(window.changes))
+		t.Fatalf("err=%v remaining=%d", err, len(window.changes))
 	}
 }
 
@@ -267,7 +267,7 @@ func TestMenuBarCloseClosesSettingsWindow(t *testing.T) {
 	r, window := newSettingsRig(t, true, menuTestSettings())
 	r.c.Close()
 	if window.closes != 1 || r.c.started {
-		require.FailNowf(t, "test failure", "closes=%d started=%v", window.closes, r.c.started)
+		t.Fatalf("closes=%d started=%v", window.closes, r.c.started)
 	}
 }
 

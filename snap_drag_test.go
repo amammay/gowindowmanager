@@ -36,7 +36,7 @@ func TestSnapDragPreviewShowsOncePerZone(t *testing.T) {
 	f.send(dragUp(520, 180, 1.16))
 	f.expect(t, "resolve 520,180 prior=rightHalf", "hide", "commit rightHalf id=7")
 	if f.m.currentSnapArea != nil {
-		require.FailNowf(t, "test failure", "currentSnapArea after commit = %+v, want nil", *f.m.currentSnapArea)
+		t.Fatalf("currentSnapArea after commit = %+v, want nil", *f.m.currentSnapArea)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	f.send(dragKey(snapdrag.EscapeKeyCode, 1.06))
 	f.expect(t, "hide")
 	if f.m.currentSnapArea != nil || !f.m.nativeGesture.Cancelled {
-		require.FailNowf(t, "test failure", "after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.Cancelled)
+		t.Fatalf("after escape: currentSnapArea=%v cancelled=%v", f.m.currentSnapArea, f.m.nativeGesture.Cancelled)
 	}
 
 	// Later drags and the release do nothing.
@@ -114,7 +114,7 @@ func TestSnapDragEscapeCancelsUntilNextDown(t *testing.T) {
 	f.send(dragDown(150, 110, 2.00))
 	f.expect(t, "lookup 150,110 eid=0")
 	if f.m.nativeGesture.Cancelled || !f.m.nativeGesture.Held {
-		require.FailNowf(t, "test failure", "new gesture: cancelled=%v held=%v", f.m.nativeGesture.Cancelled, f.m.nativeGesture.Held)
+		t.Fatalf("new gesture: cancelled=%v held=%v", f.m.nativeGesture.Cancelled, f.m.nativeGesture.Held)
 	}
 }
 

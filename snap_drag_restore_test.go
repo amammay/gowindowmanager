@@ -109,7 +109,7 @@ func TestRetryNativeSizeRestoreRules(t *testing.T) {
 			f.m.retryNativeSizeRestore(tc.cursor)
 			f.expect(t, tc.want...)
 			if (f.m.nativeSizeRestore != nil) != tc.pending {
-				require.FailNowf(t, "test failure", "pending = %v, want %v", f.m.nativeSizeRestore != nil, tc.pending)
+				t.Fatalf("pending = %v, want %v", f.m.nativeSizeRestore != nil, tc.pending)
 			}
 		})
 	}
@@ -149,7 +149,7 @@ func releasedFixture(t *testing.T, screens []snapDragScreen) *dragFixture {
 	f.send(dragUp(150, 110, 1.10))
 	f.expect(t)
 	if f.m.nativeSizeRestore != nil || f.m.releasedRestore == nil {
-		require.FailNowf(t, "test failure", "mouse-up: nativeSizeRestore=%+v releasedRestore=%+v", f.m.nativeSizeRestore, f.m.releasedRestore)
+		t.Fatalf("mouse-up: nativeSizeRestore=%+v releasedRestore=%+v", f.m.nativeSizeRestore, f.m.releasedRestore)
 	}
 	return f
 }
@@ -201,7 +201,7 @@ func TestRunDeferredSkipsWhenGuardsFail(t *testing.T) {
 			f.m.RunDeferred()
 			for _, call := range f.rec.calls {
 				if len(call) >= 8 && call[:8] == "setframe" {
-					require.FailNowf(t, "test failure", "released restore ran: %v", f.rec.calls)
+					t.Fatalf("released restore ran: %v", f.rec.calls)
 				}
 			}
 			f.rec.calls = nil

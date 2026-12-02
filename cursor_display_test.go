@@ -95,7 +95,7 @@ func TestCursorScreenDetectionPlacesOnCursorDisplay(t *testing.T) {
 			defer s.Close()
 			performCursorAction(t, s, tc.action)
 			if w.frame != tc.want {
-				require.FailNowf(t, "test failure", "%s with cursor on B = %+v; want %+v", tc.action, w.frame, tc.want)
+				t.Fatalf("%s with cursor on B = %+v; want %+v", tc.action, w.frame, tc.want)
 			}
 		})
 	}
@@ -110,10 +110,10 @@ func TestCursorScreenDetectionGridUsesCursorDisplay(t *testing.T) {
 	want, _ := gridNinthPlacement(action, "", false, window, cursorTwoDisplays[1].Visible)
 	performCursorAction(t, s, action)
 	if w.frame != want {
-		require.FailNowf(t, "test failure", "%s with cursor on B = %+v; want %+v on B", action, w.frame, want)
+		t.Fatalf("%s with cursor on B = %+v; want %+v on B", action, w.frame, want)
 	}
 	if w.frame.X < 1000 {
-		require.FailNowf(t, "test failure", "%s landed on A: %+v", action, w.frame)
+		t.Fatalf("%s landed on A: %+v", action, w.frame)
 	}
 }
 
@@ -127,7 +127,7 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 		performCursorAction(t, s, "next-display")
 		s.Close()
 		if w.frame.X < 1000 || w.frame.X >= 2000 {
-			require.FailNowf(t, "test failure", "next-display (setting %v) with cursor on B = %+v; want a frame on B", enabled, w.frame)
+			t.Fatalf("next-display (setting %v) with cursor on B = %+v; want a frame on B", enabled, w.frame)
 		}
 	}
 	// A one-shot display action ignores the cursor too.
@@ -188,7 +188,7 @@ func TestCursorScreenDetectionPointingElsewhereIsNotARepeatResize(t *testing.T) 
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{1000, 0, 500, 800}, "left-half with cursor moved to B")
 	if len(s.states) != 1 || s.states[0].actionCount != 1 {
-		require.FailNowf(t, "test failure", "states = %+v; want one window with count 1", s.states)
+		t.Fatalf("states = %+v; want one window with count 1", s.states)
 	}
 }
 
@@ -213,10 +213,10 @@ func TestCursorScreenDetectionRepeatWithoutMovingCursorCyclesSizes(t *testing.T)
 	performCursorAction(t, s, "left-half")
 	performCursorAction(t, s, "left-half")
 	if w.frame.X != 1000 || w.frame.Width == 500 {
-		require.FailNowf(t, "test failure", "repeated left-half = %+v; want a cycled size on B", w.frame)
+		t.Fatalf("repeated left-half = %+v; want a cycled size on B", w.frame)
 	}
 	if s.states[0].actionCount != 2 {
-		require.FailNowf(t, "test failure", "count = %d; want 2", s.states[0].actionCount)
+		t.Fatalf("count = %d; want 2", s.states[0].actionCount)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestCursorScreenDetectionAnotherCommandAfterCyclingGoesToCursorDisplay(t *t
 	performCursorAction(t, s, "top-left")
 	performCursorAction(t, s, "top-left")
 	if w.frame.X < 1000 {
-		require.FailNowf(t, "test failure", "repeated top-left = %+v; want it cycled onto B", w.frame)
+		t.Fatalf("repeated top-left = %+v; want it cycled onto B", w.frame)
 	}
 	performCursorAction(t, s, "top-right")
 	wantFrame(t, w, Rect{500, 0, 500, 400}, "top-right after cycling")
@@ -273,15 +273,15 @@ func TestCursorScreenDetectionWarpedCursorCountsAsSameDisplay(t *testing.T) {
 	performCursorAction(t, s, "top-left")
 	performCursorAction(t, s, "top-left")
 	if warps != 1 || w.frame.X < 1000 || w.frame.X >= 2000 {
-		require.FailNowf(t, "test failure", "after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
+		t.Fatalf("after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
 	}
 	if !s.states[0].cursorScreenSet || s.states[0].cursorScreenFrame != cursorThreeDisplays[1].Frame {
-		require.FailNowf(t, "test failure", "recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
+		t.Fatalf("recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
 	}
 	// The cursor followed the window, so the next press still cycles on to C.
 	performCursorAction(t, s, "top-left")
 	if w.frame.X < 2000 {
-		require.FailNowf(t, "test failure", "third top-left = %+v; want it cycled onto C", w.frame)
+		t.Fatalf("third top-left = %+v; want it cycled onto C", w.frame)
 	}
 }
 
@@ -343,7 +343,7 @@ func TestCursorScreenDetectionUsesInsetCursorDisplay(t *testing.T) {
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, want, "left-half on inset B")
 	if w.frame.X < 1050 || w.frame.Y < 20 {
-		require.FailNowf(t, "test failure", "left-half ignored B's edge gaps: %+v", w.frame)
+		t.Fatalf("left-half ignored B's edge gaps: %+v", w.frame)
 	}
 }
 

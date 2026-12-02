@@ -38,10 +38,10 @@ func TestMissionControlSuppressesKeyboardShortcut(t *testing.T) {
 	}
 	wantFrame(t, w, original, "suppressed shortcut moved window to")
 	if len(b.next) != 3 {
-		require.FailNowf(t, "test failure", "suppressed shortcut opened the focused window (%d presses left)", len(b.next))
+		t.Fatalf("suppressed shortcut opened the focused window (%d presses left)", len(b.next))
 	}
 	if len(s.states) != 0 {
-		require.FailNowf(t, "test failure", "suppressed shortcut recorded history: %d states", len(s.states))
+		t.Fatalf("suppressed shortcut recorded history: %d states", len(s.states))
 	}
 	{
 		want := []string{"ignoring left-half while Mission Control is active"}
@@ -56,7 +56,7 @@ func TestMissionControlSuppressesWholeActionGroup(t *testing.T) {
 	original := w.frame
 	mustShortcut(t, s, group)
 	if w.frame != original || len(b.next) != 3 {
-		require.FailNowf(t, "test failure", "suppressed action group touched the window: frame %+v, presses left %d", w.frame, len(b.next))
+		t.Fatalf("suppressed action group touched the window: frame %+v, presses left %d", w.frame, len(b.next))
 	}
 }
 
@@ -133,7 +133,7 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	before := w.frame
 	mustShortcut(t, s, Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"})
 	if w.frame != before || len(logs) != 1 {
-		require.FailNowf(t, "test failure", "after enabling: frame %+v (was %+v), logs %q", w.frame, before, logs)
+		t.Fatalf("after enabling: frame %+v (was %+v), logs %q", w.frame, before, logs)
 	}
 
 	off := DefaultSettings()

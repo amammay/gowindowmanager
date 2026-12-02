@@ -79,12 +79,12 @@ func assertOwnership(t *testing.T, got historyWindow, ok bool, all []cursorWindo
 	for _, w := range all {
 		if ok && got != nil && w.Window == got {
 			if closes(w) != 0 {
-				require.FailNowf(t, "test failure", "returned window %v was closed %d times; want 0", w.ID, closes(w))
+				t.Fatalf("returned window %v was closed %d times; want 0", w.ID, closes(w))
 			}
 			continue
 		}
 		if closes(w) != 1 {
-			require.FailNowf(t, "test failure", "window %d closed %d times; want 1", w.ID, closes(w))
+			t.Fatalf("window %d closed %d times; want 1", w.ID, closes(w))
 		}
 	}
 }
@@ -130,7 +130,7 @@ func TestSystemWideFirstDecision(t *testing.T) {
 	src := &fakeCursorSource{bundleID: "com.microsoft.teams2", bundleOK: true}
 	systemWideMouseDownFirst(src, cursorLookupOptions{SystemWideMouseDown: boolPtr(false), SystemWideMouseDownApps: apps})
 	if src.bundleRead != 0 {
-		require.FailNowf(t, "test failure", "explicit setting read the frontmost application %d times", src.bundleRead)
+		t.Fatalf("explicit setting read the frontmost application %d times", src.bundleRead)
 	}
 }
 
@@ -145,10 +145,10 @@ func TestSystemWideFirstSelectsElementWindow(t *testing.T) {
 	got, ok := windowUnderCursor(src, cursorLookupOptions{SystemWideMouseDown: boolPtr(true)}, cursorAt, 0)
 	require.Falsef(t, !ok || got != element.Window, "got %v, %v; want the element window", got, ok)
 	if src.listCalls != 0 {
-		require.FailNowf(t, "test failure", "window server list read %d times; system-wide first must return the element window before it", src.listCalls)
+		t.Fatalf("window server list read %d times; system-wide first must return the element window before it", src.listCalls)
 	}
 	if len(src.appCalls) != 0 {
-		require.FailNowf(t, "test failure", "app windows read for %v; want none", src.appCalls)
+		t.Fatalf("app windows read for %v; want none", src.appCalls)
 	}
 	assertOwnership(t, got, ok, []cursorWindow{element})
 }
@@ -185,7 +185,7 @@ func TestElementWindowAcceptance(t *testing.T) {
 			got, ok := elementWindowUnderCursor(src, cursorAt, tt.event)
 			require.Equalf(t, tt.wantOK, ok, "ok = %v; want %v", ok, tt.wantOK)
 			if tt.closed != (closes(element) == 1) {
-				require.FailNowf(t, "test failure", "closed = %d; want closed %v", closes(element), tt.closed)
+				t.Fatalf("closed = %d; want closed %v", closes(element), tt.closed)
 			}
 			if ok {
 				closeCursorWindow(got)
@@ -206,7 +206,7 @@ func TestWindowServerInfoResolvesByIdentifier(t *testing.T) {
 	got, ok := windowUnderCursor(src, cursorLookupOptions{SystemWideMouseDown: boolPtr(false)}, cursorAt, 0)
 	require.Falsef(t, !ok || got != b.Window, "got %v, %v; want window 12 by identifier", got, ok)
 	if !reflect.DeepEqual(src.appCalls, []int{300}) {
-		require.FailNowf(t, "test failure", "app windows read for %v; want [300]", src.appCalls)
+		t.Fatalf("app windows read for %v; want [300]", src.appCalls)
 	}
 	assertOwnership(t, got, ok, []cursorWindow{a, b})
 }
@@ -287,7 +287,7 @@ func TestWindowServerListDecisionAndOwnership(t *testing.T) {
 	got, ok := windowUnderCursor(src, cursorLookupOptions{SystemWideMouseDown: boolPtr(false)}, cursorAt, 0)
 	require.Falsef(t, !ok || got != a.Window, "got %v, %v; want window 21 under the overlay", got, ok)
 	if len(src.appCalls) != 1 || src.appCalls[0] != 400 {
-		require.FailNowf(t, "test failure", "app windows read for %v; want only the window's process 400", src.appCalls)
+		t.Fatalf("app windows read for %v; want only the window's process 400", src.appCalls)
 	}
 	assertOwnership(t, got, ok, []cursorWindow{a})
 }
@@ -296,7 +296,7 @@ func TestWindowServerListReceivesEventWindow(t *testing.T) {
 	src := &fakeCursorSource{}
 	windowUnderCursor(src, cursorLookupOptions{SystemWideMouseDown: boolPtr(false)}, cursorAt, 42)
 	if !reflect.DeepEqual(src.listedIDs, []uint32{42}) {
-		require.FailNowf(t, "test failure", "list asked for %v; want [42]", src.listedIDs)
+		t.Fatalf("list asked for %v; want [42]", src.listedIDs)
 	}
 }
 
@@ -384,7 +384,7 @@ func TestWindowUnderCursorNil(t *testing.T) {
 		require.Falsef(t, ok || got != nil, "systemWide %v: got %v, %v; want nil", systemWide, got, ok)
 		// The window server's window lies elsewhere, so its process is never read.
 		if len(src.appCalls) != 1 || src.appCalls[0] != 100 {
-			require.FailNowf(t, "test failure", "systemWide %v: app windows read for %v; want only the frontmost 100", systemWide, src.appCalls)
+			t.Fatalf("systemWide %v: app windows read for %v; want only the frontmost 100", systemWide, src.appCalls)
 		}
 		assertOwnership(t, nil, false, []cursorWindow{front})
 	}
@@ -401,7 +401,7 @@ func TestWindowUnderCursorSystemWideNotSetUsesApplicationList(t *testing.T) {
 		list: []cursorWindowInfo{winInfo(8, 200, cursorBig)}, apps: map[int][]cursorWindow{200: {info}}}
 	got, ok := windowUnderCursor(listed, cursorLookupOptions{SystemWideMouseDownApps: apps}, cursorAt, 0)
 	if !ok || got != element.Window || listed.listCalls != 0 {
-		require.FailNowf(t, "test failure", "listed app: got %v, %v with %d list reads; want the element first", got, ok, listed.listCalls)
+		t.Fatalf("listed app: got %v, %v with %d list reads; want the element first", got, ok, listed.listCalls)
 	}
 	got.Close()
 
@@ -420,7 +420,7 @@ func TestCursorLookupOptionsFor(t *testing.T) {
 	s := DefaultSettings()
 	opts := cursorLookupOptionsFor(s)
 	if opts.SystemWideMouseDown != nil {
-		require.FailNowf(t, "test failure", "default SystemWideMouseDown = %v; want nil (not set)", *opts.SystemWideMouseDown)
+		t.Fatalf("default SystemWideMouseDown = %v; want nil (not set)", *opts.SystemWideMouseDown)
 	}
 	require.Equalf(t, []string{"com.microsoft.teams2", "org.languagetool.desktop"}, opts.SystemWideMouseDownApps, "default apps = %v", opts.SystemWideMouseDownApps)
 	s.SystemWideMouseDown = boolPtr(false)

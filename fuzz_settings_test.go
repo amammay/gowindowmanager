@@ -56,7 +56,7 @@ func checkSettingsRoundTrip(t *testing.T, s SettingsSnapshot) []byte {
 	again, err := DecodeSettings(bytes.NewReader(encoded))
 	require.NoErrorf(t, err, "written settings do not decode: %v\n%s", err, encoded)
 	if !reflect.DeepEqual(s, again) {
-		require.FailNowf(t, "test failure", "round trip changed fields %v\n%s", rectangleSettingsDiff(s, again), encoded)
+		t.Fatalf("round trip changed fields %v\n%s", rectangleSettingsDiff(s, again), encoded)
 	}
 	second, err := EncodeSettings(again)
 	require.Falsef(t, err != nil || !bytes.Equal(encoded, second), "second write differs (%v)\n%s\n%s", err, encoded, second)
@@ -126,7 +126,7 @@ func checkNoSilentDefaults(t *testing.T, input, encoded []byte) {
 			continue
 		}
 		if !reflect.DeepEqual(written[name], value) {
-			require.FailNowf(t, "test failure", "%q was given as %#v and written as %#v\n%q", name, value, written[name], input)
+			t.Fatalf("%q was given as %#v and written as %#v\n%q", name, value, written[name], input)
 		}
 	}
 }

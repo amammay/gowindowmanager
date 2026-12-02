@@ -330,7 +330,7 @@ func TestGapLeftHalfCycleAdvancesWithGaps(t *testing.T) {
 	}
 	for i := range want {
 		if got[i] != want[i] {
-			require.FailNowf(t, "test failure", "left-half press %d = %+v; want %+v", i+1, got[i], want[i])
+			t.Fatalf("left-half press %d = %+v; want %+v", i+1, got[i], want[i])
 		}
 	}
 }
@@ -356,7 +356,7 @@ func TestGapRepeatsAdvanceLikeUngapped(t *testing.T) {
 			for i := range plain {
 				for j := range plain {
 					if rectNear(plain[i], plain[j]) != rectNear(gapped[i], gapped[j]) {
-						require.FailNowf(t, "test failure", "press %d and %d: ungapped repeat=%v, gapped repeat=%v\nungapped %+v\ngapped %+v", i+1, j+1, rectNear(plain[i], plain[j]), rectNear(gapped[i], gapped[j]), plain, gapped)
+						t.Fatalf("press %d and %d: ungapped repeat=%v, gapped repeat=%v\nungapped %+v\ngapped %+v", i+1, j+1, rectNear(plain[i], plain[j]), rectNear(gapped[i], gapped[j]), plain, gapped)
 					}
 				}
 			}

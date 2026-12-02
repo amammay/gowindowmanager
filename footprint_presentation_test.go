@@ -129,13 +129,13 @@ func TestFootprintPresentationAlphaIsTintWithBlur(t *testing.T) {
 	s.FootprintAlpha = footprintFloat(0.4)
 	p := footprintPresentationFor(s, footprintAccessibility{})
 	if p.Alpha != 1 || p.Fill[footprintLight].Alpha != 0.4 || p.Fill[footprintDark].Alpha != 0.4 {
-		require.FailNowf(t, "test failure", "blur presentation alpha %v tint %v/%v, want window 1 and tint 0.4", p.Alpha, p.Fill[footprintLight].Alpha, p.Fill[footprintDark].Alpha)
+		t.Fatalf("blur presentation alpha %v tint %v/%v, want window 1 and tint 0.4", p.Alpha, p.Fill[footprintLight].Alpha, p.Fill[footprintDark].Alpha)
 	}
 
 	s.FootprintBlur = false
 	p = footprintPresentationFor(s, footprintAccessibility{})
 	if p.Alpha != 0.4 || p.Fill[footprintLight].Alpha != 1 {
-		require.FailNowf(t, "test failure", "non-blur presentation alpha %v tint %v, want window 0.4 and opaque fill", p.Alpha, p.Fill[footprintLight].Alpha)
+		t.Fatalf("non-blur presentation alpha %v tint %v, want window 0.4 and opaque fill", p.Alpha, p.Fill[footprintLight].Alpha)
 	}
 }
 
@@ -200,7 +200,7 @@ func TestFootprintFillByAppearance(t *testing.T) {
 	s.FootprintAlpha = footprintFloat(0.3)
 	p := footprintPresentationFor(s, footprintAccessibility{})
 	if p.Fill[footprintLight] != white || p.Fill[footprintDark] != black {
-		require.FailNowf(t, "test failure", "blur unset fill light %+v dark %+v, want white and black at tint 0.3", p.Fill[footprintLight], p.Fill[footprintDark])
+		t.Fatalf("blur unset fill light %+v dark %+v, want white and black at tint 0.3", p.Fill[footprintLight], p.Fill[footprintDark])
 	}
 
 	s.FootprintBlur = false
@@ -208,7 +208,7 @@ func TestFootprintFillByAppearance(t *testing.T) {
 	p = footprintPresentationFor(s, footprintAccessibility{})
 	opaqueBlack := footprintRGBA{Alpha: 1}
 	if p.Fill[footprintLight] != opaqueBlack || p.Fill[footprintDark] != opaqueBlack {
-		require.FailNowf(t, "test failure", "without blur the unset fill is black in both appearances, got %+v and %+v", p.Fill[footprintLight], p.Fill[footprintDark])
+		t.Fatalf("without blur the unset fill is black in both appearances, got %+v and %+v", p.Fill[footprintLight], p.Fill[footprintDark])
 	}
 
 	s.FootprintBlur = true
@@ -217,7 +217,7 @@ func TestFootprintFillByAppearance(t *testing.T) {
 	p = footprintPresentationFor(s, footprintAccessibility{})
 	want := footprintRGBA{Red: 0.2, Green: 0.4, Blue: 0.6, Alpha: 0.5}
 	if p.Fill[footprintLight] != want || p.Fill[footprintDark] != want {
-		require.FailNowf(t, "test failure", "set color fill light %+v dark %+v, want %+v in both", p.Fill[footprintLight], p.Fill[footprintDark], want)
+		t.Fatalf("set color fill light %+v dark %+v, want %+v in both", p.Fill[footprintLight], p.Fill[footprintDark], want)
 	}
 }
 
@@ -229,7 +229,7 @@ func TestFootprintBordersAndShadow(t *testing.T) {
 	p := footprintPresentationFor(s, footprintAccessibility{})
 	if p.Border[footprintLight] != (footprintRGBA{Red: 0.35, Green: 0.35, Blue: 0.35, Alpha: 0.35}) ||
 		p.Border[footprintDark] != (footprintRGBA{Red: 0.7, Green: 0.7, Blue: 0.7, Alpha: 0.35}) {
-		require.FailNowf(t, "test failure", "blur borders %+v and %+v", p.Border[footprintLight], p.Border[footprintDark])
+		t.Fatalf("blur borders %+v and %+v", p.Border[footprintLight], p.Border[footprintDark])
 	}
 	require.Equalf(t, [2]float64{0.42, 0.65}, p.ShadowOpacity, "shadow opacity %v, want light 0.42 and dark 0.65", p.ShadowOpacity)
 
@@ -237,7 +237,7 @@ func TestFootprintBordersAndShadow(t *testing.T) {
 	p = footprintPresentationFor(s, footprintAccessibility{})
 	gray := footprintRGBA{Red: footprintLightGray, Green: footprintLightGray, Blue: footprintLightGray, Alpha: 1}
 	if p.Border[footprintLight] != gray || p.Border[footprintDark] != gray {
-		require.FailNowf(t, "test failure", "non-blur border %+v and %+v, want light gray in both", p.Border[footprintLight], p.Border[footprintDark])
+		t.Fatalf("non-blur border %+v and %+v, want light gray in both", p.Border[footprintLight], p.Border[footprintDark])
 	}
 }
 

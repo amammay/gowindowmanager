@@ -331,7 +331,7 @@ func TestCompoundRawValuesAndCompatibility(t *testing.T) {
 	wantRaw := []int{-2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12}
 	for i, c := range allCompounds {
 		if int(c) != wantRaw[i] {
-			assert.Failf(t, "test failure", "compound %d raw value = %d, want %d", i, int(c), wantRaw[i])
+			t.Errorf("compound %d raw value = %d, want %d", i, int(c), wantRaw[i])
 		}
 	}
 	{

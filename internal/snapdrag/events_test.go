@@ -24,11 +24,11 @@ func TestSnapCoalesceKeepsLastDraggedOfEachRun(t *testing.T) {
 	require.Lenf(t, got, len(want), "coalesced to %d events, want %d: %+v", len(got), len(want), got)
 	for i, w := range want {
 		if got[i].Kind != w.kind || got[i].Timestamp != w.ts {
-			require.FailNowf(t, "test failure", "event %d = kind %d at %g, want kind %d at %g", i, got[i].Kind, got[i].Timestamp, w.kind, w.ts)
+			t.Fatalf("event %d = kind %d at %g, want kind %d at %g", i, got[i].Kind, got[i].Timestamp, w.kind, w.ts)
 		}
 	}
 	if got[0].Modifiers != 0x100000 {
-		require.FailNowf(t, "test failure", "the last event of a run must keep its modifiers, got %#x", got[0].Modifiers)
+		t.Fatalf("the last event of a run must keep its modifiers, got %#x", got[0].Modifiers)
 	}
 	require.Empty(t, CoalesceEvents(nil), "no events must coalesce to none")
 }

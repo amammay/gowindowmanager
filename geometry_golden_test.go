@@ -28,7 +28,7 @@ func TestGridGeometryMatchesUpstreamFormulas(t *testing.T) {
 	for name, rows := range golden {
 		d, ok := LookupAction(name)
 		if !ok {
-			assert.Failf(t, "test failure", "%s: not an action", name)
+			t.Errorf("%s: not an action", name)
 			continue
 		}
 		for _, row := range rows {

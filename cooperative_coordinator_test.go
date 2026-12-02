@@ -119,7 +119,7 @@ func (d *coopFakeDesktop) act(w *coopFakeWindow, action string) {
 	d.t.Helper()
 	d.focused = w
 	if err := d.session.Perform(action); err != nil {
-		require.FailNowf(d.t, "test failure", "Perform(%s) on %d: %v", action, w.id, err)
+		d.t.Fatalf("Perform(%s) on %d: %v", action, w.id, err)
 	}
 }
 
@@ -148,10 +148,10 @@ func TestCooperativeKeyboardRepeatShrinksRightNeighbour(t *testing.T) {
 	d.act(left, "left-half")
 
 	if want := (Rect{0, 0, 1706, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 	}
 	if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
-		require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v", right.frame, want)
+		t.Fatalf("right neighbour frame = %+v; want %+v", right.frame, want)
 	}
 }
 
@@ -167,10 +167,10 @@ func TestCooperativeKeyboardRepeatKeepsGapsBetweenWindows(t *testing.T) {
 	d.act(left, "left-half")
 
 	if got := right.frame.X - (left.frame.X + left.frame.Width); math.Abs(got-10) > 1 {
-		require.FailNowf(t, "test failure", "gap between windows = %g; want 10 (left %+v, right %+v)", got, left.frame, right.frame)
+		t.Fatalf("gap between windows = %g; want 10 (left %+v, right %+v)", got, left.frame, right.frame)
 	}
 	if right.frame.Y != left.frame.Y || right.frame.Height != left.frame.Height {
-		require.FailNowf(t, "test failure", "right span y=%g h=%g; want the focused span y=%g h=%g", right.frame.Y, right.frame.Height, left.frame.Y, left.frame.Height)
+		t.Fatalf("right span y=%g h=%g; want the focused span y=%g h=%g", right.frame.Y, right.frame.Height, left.frame.Y, left.frame.Height)
 	}
 	{
 		got := right.frame.X + right.frame.Width
@@ -190,13 +190,13 @@ func TestCooperativeNeighbourMinimumClampsFocusedWindow(t *testing.T) {
 	d.act(left, "left-half")
 
 	if right.frame.Width < 1000 {
-		require.FailNowf(t, "test failure", "right neighbour width = %g; below its minimum 1000", right.frame.Width)
+		t.Fatalf("right neighbour width = %g; below its minimum 1000", right.frame.Width)
 	}
 	if want := (Rect{0, 0, 1560, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want the clamped %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want the clamped %+v", left.frame, want)
 	}
 	if want := (Rect{1560, 0, 1000, 1600}); right.frame != want {
-		require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v", right.frame, want)
+		t.Fatalf("right neighbour frame = %+v; want %+v", right.frame, want)
 	}
 }
 
@@ -222,16 +222,16 @@ func TestCooperativeCornerRepeatAdjustsQuadrantNeighbours(t *testing.T) {
 		d.act(topLeft, "top-left")
 
 		if want := (Rect{0, 0, 1706, 800}); topLeft.frame != want {
-			require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", topLeft.frame, want)
+			t.Fatalf("focused frame = %+v; want %+v", topLeft.frame, want)
 		}
 		if want := (Rect{1706, 0, 854, 800}); topRight.frame != want {
-			require.FailNowf(t, "test failure", "top-right frame = %+v; want %+v", topRight.frame, want)
+			t.Fatalf("top-right frame = %+v; want %+v", topRight.frame, want)
 		}
 		if len(bottomRight.writes) != 0 {
-			require.FailNowf(t, "test failure", "bottom-right was written %v; it does not share the focused span", bottomRight.writes)
+			t.Fatalf("bottom-right was written %v; it does not share the focused span", bottomRight.writes)
 		}
 		if len(bottomLeft.writes) != 0 {
-			require.FailNowf(t, "test failure", "bottom-left was written %v; it is not on the moved edge", bottomLeft.writes)
+			t.Fatalf("bottom-left was written %v; it is not on the moved edge", bottomLeft.writes)
 		}
 	})
 
@@ -245,16 +245,16 @@ func TestCooperativeCornerRepeatAdjustsQuadrantNeighbours(t *testing.T) {
 		d.act(topLeft, "top-left")
 
 		if topLeft.frame.Height <= 800 {
-			require.FailNowf(t, "test failure", "focused frame = %+v; want it taller than a quadrant", topLeft.frame)
+			t.Fatalf("focused frame = %+v; want it taller than a quadrant", topLeft.frame)
 		}
 		if want := topLeft.frame.Height; bottomLeft.frame.Y != want {
-			require.FailNowf(t, "test failure", "bottom-left top = %g; want the focused bottom %g", bottomLeft.frame.Y, want)
+			t.Fatalf("bottom-left top = %g; want the focused bottom %g", bottomLeft.frame.Y, want)
 		}
 		if len(bottomRight.writes) != 0 {
-			require.FailNowf(t, "test failure", "bottom-right was written %v; it does not share the focused span", bottomRight.writes)
+			t.Fatalf("bottom-right was written %v; it does not share the focused span", bottomRight.writes)
 		}
 		if len(topRight.writes) != 0 {
-			require.FailNowf(t, "test failure", "top-right was written %v; it is not on the moved edge", topRight.writes)
+			t.Fatalf("top-right was written %v; it is not on the moved edge", topRight.writes)
 		}
 	})
 }
@@ -270,10 +270,10 @@ func TestCooperativeMenuSourceWritesNoNeighbour(t *testing.T) {
 	noErr(t, d.session.PerformMenu("left-half"))
 
 	if want := (Rect{0, 0, 1706, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 	}
 	if len(right.writes) != 0 {
-		require.FailNowf(t, "test failure", "right neighbour was written %v; a menu item must not resize it", right.writes)
+		t.Fatalf("right neighbour was written %v; a menu item must not resize it", right.writes)
 	}
 }
 
@@ -287,7 +287,7 @@ func TestCooperativeDragSnapResizesNeighbour(t *testing.T) {
 	noErr(t, d.session.performWindow(&coopFakeHandle{window: left}, "left-half", nil, "", coop.SourceDragToSnap))
 
 	if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
-		require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v after a drag snap", right.frame, want)
+		t.Fatalf("right neighbour frame = %+v; want %+v after a drag snap", right.frame, want)
 	}
 }
 
@@ -302,7 +302,7 @@ func TestCooperativeFixedSizeFocusedWindowPlansNothing(t *testing.T) {
 	d.act(left, "left-half")
 
 	if len(right.writes) != 0 {
-		require.FailNowf(t, "test failure", "right neighbour was written %v; a fixed-size focused window must not cooperate", right.writes)
+		t.Fatalf("right neighbour was written %v; a fixed-size focused window must not cooperate", right.writes)
 	}
 }
 
@@ -322,10 +322,10 @@ func TestCooperativeNeighbourOnAnotherDisplayIgnored(t *testing.T) {
 	d.act(left, "left-half")
 
 	if want := (Rect{0, 0, 853, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 	}
 	if len(other.writes) != 0 {
-		require.FailNowf(t, "test failure", "window on the other display was written %v", other.writes)
+		t.Fatalf("window on the other display was written %v", other.writes)
 	}
 }
 
@@ -342,10 +342,10 @@ func TestCooperativeRefusedNeighbourWriteSettles(t *testing.T) {
 
 	require.NotEmpty(t, right.writes, "right neighbour was never asked to shrink")
 	if want := (Rect{1280, 0, 1280, 1600}); right.frame != want {
-		require.FailNowf(t, "test failure", "right neighbour frame = %+v; it refused the write, so it should keep %+v", right.frame, want)
+		t.Fatalf("right neighbour frame = %+v; it refused the write, so it should keep %+v", right.frame, want)
 	}
 	if left.frame.Width != 1280 {
-		require.FailNowf(t, "test failure", "focused width = %g; want 1280, the edge the neighbour kept", left.frame.Width)
+		t.Fatalf("focused width = %g; want 1280, the edge the neighbour kept", left.frame.Width)
 	}
 }
 
@@ -363,19 +363,19 @@ func TestCooperativeNeighbourHistoryCyclesOnRepeat(t *testing.T) {
 	require.GreaterOrEqual(t, idx, 0, "right neighbour has no history state after cooperating")
 	state := d.session.states[idx]
 	if state.lastAction != "right-half" {
-		require.FailNowf(t, "test failure", "neighbour lastAction = %q; want right-half", state.lastAction)
+		t.Fatalf("neighbour lastAction = %q; want right-half", state.lastAction)
 	}
 	if state.lastFrame != right.frame {
-		require.FailNowf(t, "test failure", "neighbour lastFrame = %+v; want its frame %+v", state.lastFrame, right.frame)
+		t.Fatalf("neighbour lastFrame = %+v; want its frame %+v", state.lastFrame, right.frame)
 	}
 
 	d.act(right, "right-half")
 
 	if want := (Rect{854, 0, 1706, 1600}); right.frame != want {
-		require.FailNowf(t, "test failure", "right neighbour repeat frame = %+v; want %+v", right.frame, want)
+		t.Fatalf("right neighbour repeat frame = %+v; want %+v", right.frame, want)
 	}
 	if want := (Rect{0, 0, 854, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame after the neighbour's repeat = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame after the neighbour's repeat = %+v; want %+v", left.frame, want)
 	}
 }
 
@@ -406,10 +406,10 @@ func TestCooperativeWithoutWindowSourceMovesFocusedOnly(t *testing.T) {
 	d.act(left, "left-half")
 
 	if want := (Rect{0, 0, 1706, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 	}
 	if len(right.writes) != 0 {
-		require.FailNowf(t, "test failure", "right neighbour was written %v without a window source", right.writes)
+		t.Fatalf("right neighbour was written %v without a window source", right.writes)
 	}
 }
 

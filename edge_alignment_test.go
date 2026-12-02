@@ -120,7 +120,7 @@ func TestRealignRightHalfCappedWidthAlignsRightAndSucceeds(t *testing.T) {
 	}
 	wantFrame(t, a, Rect{800, 0, 400, 800})
 	if got := s.states[0].lastFrame; got != a.frame {
-		require.FailNowf(t, "test failure", "lastFrame=%+v want the realigned frame %+v", got, a.frame)
+		t.Fatalf("lastFrame=%+v want the realigned frame %+v", got, a.frame)
 	}
 	require.False(t, s.states[0].constrainedValid, "constrained marker still set after a realigned success")
 	s.Close()
@@ -170,7 +170,7 @@ func TestRealignSkipsNonResizingCenter(t *testing.T) {
 	}
 	wantFrame(t, a, constrained, "center moved the constrained window to")
 	if len(s.states) != 1 {
-		require.FailNowf(t, "test failure", "center tracked %d windows, want 1", len(s.states))
+		t.Fatalf("center tracked %d windows, want 1", len(s.states))
 	}
 	s.Close()
 }

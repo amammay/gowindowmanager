@@ -45,13 +45,13 @@ func TestCurvesFixEndpointsAndClampProgress(t *testing.T) {
 	}
 	for name, curve := range curves {
 		if curve(0) != 0 {
-			assert.Failf(t, "test failure", "%s(0) = %v, want 0", name, curve(0))
+			t.Errorf("%s(0) = %v, want 0", name, curve(0))
 		}
 		if curve(1) != 1 {
-			assert.Failf(t, "test failure", "%s(1) = %v, want 1", name, curve(1))
+			t.Errorf("%s(1) = %v, want 1", name, curve(1))
 		}
 		if curve(-3) != 0 || curve(7) != 1 {
-			assert.Failf(t, "test failure", "%s does not clamp progress: %v, %v", name, curve(-3), curve(7))
+			t.Errorf("%s does not clamp progress: %v, %v", name, curve(-3), curve(7))
 		}
 	}
 }
@@ -59,7 +59,7 @@ func TestCurvesFixEndpointsAndClampProgress(t *testing.T) {
 func TestCurveTimingConstants(t *testing.T) {
 	assert.Equalf(t, 0.24, curveDuration, "duration = %v", curveDuration)
 	if d := unsnapDuration() - 0.15; d > CurveTolerance || d < -CurveTolerance {
-		assert.Failf(t, "test failure", "unsnapDuration = %.12f, want 0.15", unsnapDuration())
+		t.Errorf("unsnapDuration = %.12f, want 0.15", unsnapDuration())
 	}
 }
 
@@ -83,7 +83,7 @@ func TestProfileConstraintCorrectionRampsOverOneSixtieth(t *testing.T) {
 func TestPreviewDecelerationSolvesTheBezierX(t *testing.T) {
 	assert.Equalf(t, 0.20, PreviewDecelerationDuration, "duration = %v", PreviewDecelerationDuration)
 	if PreviewDecelerationValue(0) != 0 || PreviewDecelerationValue(1) != 1 {
-		assert.Failf(t, "test failure", "endpoints: %v, %v", PreviewDecelerationValue(0), PreviewDecelerationValue(1))
+		t.Errorf("endpoints: %v, %v", PreviewDecelerationValue(0), PreviewDecelerationValue(1))
 	}
 	// Reference values from a Newton solve of the x coordinate, independent of the bisection.
 	cases := map[float64]float64{
@@ -93,7 +93,7 @@ func TestPreviewDecelerationSolvesTheBezierX(t *testing.T) {
 	}
 	for x, want := range cases {
 		if d := PreviewDecelerationValue(x) - want; d > 1e-9 || d < -1e-9 {
-			assert.Failf(t, "test failure", "value(%v) = %.12f, want %.12f", x, PreviewDecelerationValue(x), want)
+			t.Errorf("value(%v) = %.12f, want %.12f", x, PreviewDecelerationValue(x), want)
 		}
 	}
 }

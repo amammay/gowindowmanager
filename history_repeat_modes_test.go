@@ -1,10 +1,8 @@
 package main
 
 import (
-	"testing"
-
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"testing"
 )
 
 func TestSubsequentResizeCyclesHalfSizesAndResets(t *testing.T) {
@@ -17,7 +15,7 @@ func TestSubsequentResizeCyclesHalfSizesAndResets(t *testing.T) {
 	for i, action := range []string{"left-half", "left", "left-half", "left-half"} {
 		mustPerform(t, s, action)
 		if a.frame != want[i] {
-			require.FailNowf(t, "test failure", "step %d got %+v want %+v", i, a.frame, want[i])
+			t.Fatalf("step %d got %+v want %+v", i, a.frame, want[i])
 		}
 	}
 	// A different half action resets its own cycle to the first half.
@@ -40,7 +38,7 @@ func TestSubsequentResizeVerticalHalvesAndFailedCycle(t *testing.T) {
 		t.Run(tt.action, func(t *testing.T) {
 			mustPerform(t, s, tt.action)
 			if a.frame != tt.want {
-				require.FailNowf(t, "test failure", "%s frame %+v want %+v", tt.action, a.frame, tt.want)
+				t.Fatalf("%s frame %+v want %+v", tt.action, a.frame, tt.want)
 			}
 		})
 	}
@@ -69,7 +67,7 @@ func TestSubsequentSwitchSidesAlternatesAndIsTransactional(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		mustPerform(t, s, "left")
 		if a.frame != want[i] {
-			require.FailNowf(t, "test failure", "step %d got %+v want %+v", i, a.frame, want[i])
+			t.Fatalf("step %d got %+v want %+v", i, a.frame, want[i])
 		}
 	}
 	// A failed switch does not store the opposite resulting action.
@@ -95,7 +93,7 @@ func TestCycleMonitorWrapsOrderedDisplaysAndUsesDestinationFrames(t *testing.T) 
 	for i := range want {
 		mustPerform(t, s, "left-half")
 		if a.frame != want[i] {
-			require.FailNowf(t, "test failure", "cycle %d got %+v want %+v", i, a.frame, want[i])
+			t.Fatalf("cycle %d got %+v want %+v", i, a.frame, want[i])
 		}
 	}
 }
@@ -126,7 +124,7 @@ func TestCycleMonitorSingleDisplayAndPrecedenceAndExclusions(t *testing.T) {
 		ss.subsequentExecutionMode = SubsequentCycleMonitor
 		mustPerform(t, ss, action, action)
 		if w.frame.X >= 400 {
-			assert.Failf(t, "test failure", "%s unexpectedly cycled displays: %+v", action, w.frame)
+			t.Errorf("%s unexpectedly cycled displays: %+v", action, w.frame)
 		}
 		ss.Close()
 	}
@@ -145,7 +143,7 @@ func TestCycleMonitorSkipsExplicitDisplayActionsAndRestore(t *testing.T) {
 	dsesh.subsequentExecutionMode = SubsequentCycleMonitor
 	mustPerform(t, dsesh, "display-two", "display-two")
 	if d.frame.X < 400 {
-		require.FailNowf(t, "test failure", "explicit display action was cycle-monitored: %+v", d.frame)
+		t.Fatalf("explicit display action was cycle-monitored: %+v", d.frame)
 	}
 	dsesh.Close()
 
@@ -156,7 +154,7 @@ func TestCycleMonitorSkipsExplicitDisplayActionsAndRestore(t *testing.T) {
 	zs.subsequentExecutionMode = SubsequentCycleMonitor
 	mustPerform(t, zs, "double-width-right", "double-width-right")
 	if z.frame.X != 400 {
-		require.FailNowf(t, "test failure", "half/double action did not cycle monitor: %+v", z.frame)
+		t.Fatalf("half/double action did not cycle monitor: %+v", z.frame)
 	}
 	zs.Close()
 }
@@ -171,7 +169,7 @@ func TestSubsequentModesRejectEmptyDisplayList(t *testing.T) {
 		require.Error(t, err, "expected empty display error")
 	}
 	if len(s.states) != 0 || a.closed != 1 {
-		require.FailNowf(t, "test failure", "empty display retained history: states=%d closes=%d", len(s.states), a.closed)
+		t.Fatalf("empty display retained history: states=%d closes=%d", len(s.states), a.closed)
 	}
 }
 
@@ -190,7 +188,7 @@ func TestAcrossMonitorHorizontalTraversalAndWrap(t *testing.T) {
 	for i := range want {
 		mustPerform(t, s, "left")
 		if a.frame != want[i] {
-			require.FailNowf(t, "test failure", "step %d got %+v want %+v", i, a.frame, want[i])
+			t.Fatalf("step %d got %+v want %+v", i, a.frame, want[i])
 		}
 	}
 }
@@ -220,7 +218,7 @@ func TestAcrossAndResizeHorizontalBoundaryAndInterior(t *testing.T) {
 			for i, action := range tc.actions {
 				mustPerform(t, s, action)
 				if a.frame != tc.want[i] {
-					require.FailNowf(t, "test failure", "step %d got %+v want %+v", i, a.frame, tc.want[i])
+					t.Fatalf("step %d got %+v want %+v", i, a.frame, tc.want[i])
 				}
 			}
 		})
@@ -250,7 +248,7 @@ func TestAcrossModesSingleDisplayBehavior(t *testing.T) {
 			s.subsequentExecutionMode = tc.mode
 			mustPerform(t, s, "left-half", "left-half")
 			if a.frame != tc.want {
-				assert.Failf(t, "test failure", "%s got %+v want %+v", tc.mode, a.frame, tc.want)
+				t.Errorf("%s got %+v want %+v", tc.mode, a.frame, tc.want)
 			}
 			s.Close()
 		})
@@ -267,7 +265,7 @@ func TestAcrossVerticalNearestTieNoOverlapAndWrap(t *testing.T) {
 		require.True(t, ok, "expected vertical neighbor")
 		ordered := OrderedDisplays(ds)
 		if ordered[idx].Frame != near.Frame {
-			require.FailNowf(t, "test failure", "selected %+v instead of nearest %+v", ordered[idx].Frame, near.Frame)
+			t.Fatalf("selected %+v instead of nearest %+v", ordered[idx].Frame, near.Frame)
 		}
 	})
 	t.Run("tie favors overlap", func(t *testing.T) {
@@ -366,7 +364,7 @@ func TestResizeAndCycleQuadrantsRowMajorSequence(t *testing.T) {
 	for i := range want {
 		mustPerform(t, s, "top-left")
 		if a.frame != want[i] {
-			require.FailNowf(t, "test failure", "position %d got %+v want %+v", i, a.frame, want[i])
+			t.Fatalf("position %d got %+v want %+v", i, a.frame, want[i])
 		}
 	}
 }
@@ -422,7 +420,7 @@ func TestResizeModeCyclesCornerWidthsAnchoredAtEachCorner(t *testing.T) {
 				}
 				want := Rect{x, y, width, 300}
 				if a.frame != want {
-					require.FailNowf(t, "test failure", "step %d got %+v want %+v", i, a.frame, want)
+					t.Fatalf("step %d got %+v want %+v", i, a.frame, want)
 				}
 			}
 		})

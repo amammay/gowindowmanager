@@ -137,7 +137,7 @@ func TestHalvesPreserveOtherAxisSizeInListener(t *testing.T) {
 		require.Lenf(t, got, len(want), "got %d frames; want %d", len(got), len(want))
 		for i := range want {
 			if got[i] != want[i] {
-				require.FailNowf(t, "test failure", "frame %d = %+v; want %+v (all: %+v)", i, got[i], want[i], got)
+				t.Fatalf("frame %d = %+v; want %+v (all: %+v)", i, got[i], want[i], got)
 			}
 		}
 	}

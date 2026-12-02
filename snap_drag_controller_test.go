@@ -21,7 +21,7 @@ func TestSnapControllerSyncStartsStopsWithoutRestarting(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if tap.starts != 1 || !c.started {
-		require.FailNowf(t, "test failure", "starts = %d started %v; a repeated sync must not restart the tap", tap.starts, c.started)
+		t.Fatalf("starts = %d started %v; a repeated sync must not restart the tap", tap.starts, c.started)
 	}
 	off := snapSettings(func(s *SettingsSnapshot) { s.WindowSnapping = false })
 	{
@@ -29,10 +29,10 @@ func TestSnapControllerSyncStartsStopsWithoutRestarting(t *testing.T) {
 		require.NoError(t, err)
 	}
 	if tap.stops != 1 || c.started {
-		require.FailNowf(t, "test failure", "stops = %d started %v; turning snapping off stops the tap", tap.stops, c.started)
+		t.Fatalf("stops = %d started %v; turning snapping off stops the tap", tap.stops, c.started)
 	}
 	if err := c.Sync(off); err != nil || tap.stops != 1 {
-		require.FailNowf(t, "test failure", "a second stop must not call the tap again, stops = %d err %v", tap.stops, err)
+		t.Fatalf("a second stop must not call the tap again, stops = %d err %v", tap.stops, err)
 	}
 }
 
@@ -53,11 +53,11 @@ func TestSnapControllerDeliversAnimationMouseDownWithSnappingOff(t *testing.T) {
 	tap.events = []snapdrag.Event{{Kind: snapdrag.KindDown}}
 	c.Poll()
 	if tap.starts != 1 || tap.lastStart.Filter || downs != 1 || tap.hits != 0 {
-		require.FailNowf(t, "test failure", "starts=%d filter=%v downs=%d drag lookups=%d", tap.starts, tap.lastStart.Filter, downs, tap.hits)
+		t.Fatalf("starts=%d filter=%v downs=%d drag lookups=%d", tap.starts, tap.lastStart.Filter, downs, tap.hits)
 	}
 	settings.ExperimentalWindowAnimations = false
 	if err := c.Sync(settings); err != nil || tap.stops != 1 {
-		require.FailNowf(t, "test failure", "disabling animation: stops=%d err=%v", tap.stops, err)
+		t.Fatalf("disabling animation: stops=%d err=%v", tap.stops, err)
 	}
 }
 

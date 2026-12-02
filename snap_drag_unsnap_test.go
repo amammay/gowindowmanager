@@ -51,7 +51,7 @@ func TestSnapDragUnsnapRestoreAppliesSavedSize(t *testing.T) {
 		require.Falsef(t, ok, "last action still recorded after restore")
 	}
 	if f.m.nativeSizeRestore != nil {
-		require.FailNowf(t, "test failure", "nativeSizeRestore = %+v, want nil when the size was achieved", *f.m.nativeSizeRestore)
+		t.Fatalf("nativeSizeRestore = %+v, want nil when the size was achieved", *f.m.nativeSizeRestore)
 	}
 }
 

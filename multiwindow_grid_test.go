@@ -78,14 +78,14 @@ func TestTileRowsOneShotPlacesOneWindowPerRow(t *testing.T) {
 	}
 	for _, state := range states[:3] {
 		if state.frame != want[state.id] {
-			assert.Failf(t, "test failure", "%s frame %+v; want %+v", state.id, state.frame, want[state.id])
+			t.Errorf("%s frame %+v; want %+v", state.id, state.frame, want[state.id])
 		}
 	}
 	if states[3].applyCalls != 0 {
-		require.FailNowf(t, "test failure", "window on the other display was placed %d times", states[3].applyCalls)
+		t.Fatalf("window on the other display was placed %d times", states[3].applyCalls)
 	}
 	if focus.allWindowsCalls != 1 || focus.enumerationCalls != 0 {
-		require.FailNowf(t, "test failure", "enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
+		t.Fatalf("enumeration all=%d active=%d", focus.allWindowsCalls, focus.enumerationCalls)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestTileColumnsOneShotPlacesOneWindowPerColumnInSpatialOrder(t *testing.T) 
 	}
 	for _, state := range states[:3] {
 		if state.frame != want[state.id] {
-			assert.Failf(t, "test failure", "%s frame %+v; want %+v", state.id, state.frame, want[state.id])
+			t.Errorf("%s frame %+v; want %+v", state.id, state.frame, want[state.id])
 		}
 	}
 }
@@ -124,7 +124,7 @@ func TestListenerRepeatCyclesStagesPerDisplay(t *testing.T) {
 		syncSnapshots(t, focus)
 	}
 	if options.states[0].subdivision != 1 {
-		require.FailNowf(t, "test failure", "retained stage %d after wrap; want 1", options.states[0].subdivision)
+		t.Fatalf("retained stage %d after wrap; want 1", options.states[0].subdivision)
 	}
 }
 
@@ -136,7 +136,7 @@ func TestGridStageStateIsNotSharedAcrossActions(t *testing.T) {
 	// Columns after rows is a new direction, so it starts a fresh layout at stage 1.
 	noErr(t, runGrid("tile-columns", focus, displays, options))
 	if options.states[0].direction != gridColumns || options.states[0].subdivision != 1 {
-		require.FailNowf(t, "test failure", "state after tile-columns = %+v", options.states[0])
+		t.Fatalf("state after tile-columns = %+v", options.states[0])
 	}
 }
 
@@ -147,7 +147,7 @@ func TestGridLimitOfOneNeverAdvances(t *testing.T) {
 		noErr(t, runGrid("tile-rows", focus, displays, options))
 		syncSnapshots(t, focus)
 		if options.states[0].subdivision != 1 {
-			require.FailNowf(t, "test failure", "call %d stage %d; a limit of 1 has only stage 1", call+1, options.states[0].subdivision)
+			t.Fatalf("call %d stage %d; a limit of 1 has only stage 1", call+1, options.states[0].subdivision)
 		}
 	}
 }
@@ -165,7 +165,7 @@ func TestGridConstrainedWindowIsLearnedAndNotAFailure(t *testing.T) {
 	got := [3]Rect{states[0].frame, states[1].frame, states[2].frame}
 	require.Equalf(t, want, got, "frames %+v; want %+v", got, want)
 	if states[0].closed != 1 || states[1].closed != 1 || states[2].closed != 1 || focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "handles closed a=%d b=%d c=%d focus=%d", states[0].closed, states[1].closed, states[2].closed, focus.state.closed)
+		t.Fatalf("handles closed a=%d b=%d c=%d focus=%d", states[0].closed, states[1].closed, states[2].closed, focus.state.closed)
 	}
 }
 
@@ -176,14 +176,14 @@ func TestGridPlacementFailureReportedAfterOthersApplied(t *testing.T) {
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "tile-rows placement failures") || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "error = %v; want the second window's failure", err)
 	for _, state := range states[:3] {
 		if state.applyCalls != 1 {
-			assert.Failf(t, "test failure", "%s applied %d times; the batch must continue past a failure", state.id, state.applyCalls)
+			t.Errorf("%s applied %d times; the batch must continue past a failure", state.id, state.applyCalls)
 		}
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "%s closed %d times", state.id, state.closed)
+			t.Errorf("%s closed %d times", state.id, state.closed)
 		}
 	}
 	if states[0].frame != (Rect{0, 0, 200, 34}) || states[2].frame != (Rect{0, 67, 200, 33}) {
-		require.FailNowf(t, "test failure", "other windows not placed: a=%+v c=%+v", states[0].frame, states[2].frame)
+		t.Fatalf("other windows not placed: a=%+v c=%+v", states[0].frame, states[2].frame)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestGridPlacementFailureLeavesNoLearnedStateAndRetries(t *testing.T) {
 	options := gridTilingOptions{rowsLimit: 3, columnsLimit: 3, states: map[int]gridState{}}
 	_ = runGrid("tile-rows", focus, displays, options)
 	if !isUnknownFrame(options.states[0].frames[1]) {
-		require.FailNowf(t, "test failure", "failed window recorded as %+v; want unknown", options.states[0].frames[1])
+		t.Fatalf("failed window recorded as %+v; want unknown", options.states[0].frames[1])
 	}
 	syncSnapshots(t, focus)
 	// The failed window's snapshot is its old frame, so the next run reapplies the stage.
@@ -202,7 +202,7 @@ func TestGridPlacementFailureLeavesNoLearnedStateAndRetries(t *testing.T) {
 		require.NoErrorf(t, err, "retry: %v", err)
 	}
 	if options.states[0].subdivision != 1 {
-		require.FailNowf(t, "test failure", "stage %d after a failed run; a failure must not advance the cycle", options.states[0].subdivision)
+		t.Fatalf("stage %d after a failed run; a failure must not advance the cycle", options.states[0].subdivision)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestGridFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
 		}, nil, gridTilingOptions{})
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.focus"), "expected focused-app exclusion, got %v", err)
 	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
+		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestGridNoEligibleWindowsIsErrorAndClosesHandles(t *testing.T) {
 	err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
 	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "tile-rows found no eligible windows"), "error = %v", err)
 	if states[3].applyCalls != 0 || states[3].closed != 1 || focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "elsewhere window applies=%d closed=%d focus closed=%d", states[3].applyCalls, states[3].closed, focus.state.closed)
+		t.Fatalf("elsewhere window applies=%d closed=%d focus closed=%d", states[3].applyCalls, states[3].closed, focus.state.closed)
 	}
 }
 
@@ -237,7 +237,7 @@ func TestGridEnumerationErrorIsPropagated(t *testing.T) {
 	focus.allWindowsErr = errors.New("window server unavailable")
 	err := runGrid("tile-columns", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
 	if err == nil || !strings.Contains(err.Error(), "window server unavailable") || focus.state.closed != 1 {
-		require.FailNowf(t, "test failure", "enumeration error = %v closed=%d", err, focus.state.closed)
+		t.Fatalf("enumeration error = %v closed=%d", err, focus.state.closed)
 	}
 }
 
@@ -262,14 +262,14 @@ func TestGridListenerRoutingRetainsStagesAndSurvivesReload(t *testing.T) {
 	mustPerform(t, s, "tile-rows")
 	wantFrame(t, states[0], Rect{0, 0, 100, 50}, "second listener repeat a")
 	if s.gridStates[0].subdivision != 2 {
-		require.FailNowf(t, "test failure", "retained subdivision %d; want 2", s.gridStates[0].subdivision)
+		t.Fatalf("retained subdivision %d; want 2", s.gridStates[0].subdivision)
 	}
 }
 
 func TestGridListenerLimitsComeFromSettings(t *testing.T) {
 	s := newActionSession(DefaultSettings())
 	if s.tileRowsMaxWindows != 3 || s.tileColumnsMaxWindows != 3 {
-		require.FailNowf(t, "test failure", "default limits rows=%d columns=%d; want 3", s.tileRowsMaxWindows, s.tileColumnsMaxWindows)
+		t.Fatalf("default limits rows=%d columns=%d; want 3", s.tileRowsMaxWindows, s.tileColumnsMaxWindows)
 	}
 	settings := DefaultSettings()
 	settings.TileRowsMaxWindows, settings.TileColumnsMaxWindows = 2, 4
@@ -355,7 +355,7 @@ func TestGridMinimumAboveDisplayPlacesEveryWindow(t *testing.T) {
 	}
 	for _, state := range states[:3] {
 		if state.applyCalls != 1 {
-			assert.Failf(t, "test failure", "%s applied %d times; want once", state.id, state.applyCalls)
+			t.Errorf("%s applied %d times; want once", state.id, state.applyCalls)
 		}
 	}
 }
@@ -441,25 +441,25 @@ func TestTileRowsAndColumnsSkipWindowsOnAnotherSpace(t *testing.T) {
 	}
 	for key, frame := range want {
 		if states[key].frame != frame {
-			assert.Failf(t, "test failure", "%s frame %+v; want %+v", key, states[key].frame, frame)
+			t.Errorf("%s frame %+v; want %+v", key, states[key].frame, frame)
 		}
 	}
 	if states["c"].applyCalls != 0 || states["c"].frame != (Rect{20, 60, 50, 30}) {
-		require.FailNowf(t, "test failure", "window on another Space was placed: calls %d frame %+v", states["c"].applyCalls, states["c"].frame)
+		t.Fatalf("window on another Space was placed: calls %d frame %+v", states["c"].applyCalls, states["c"].frame)
 	}
 	for key, state := range states {
 		if state.closed != 1 {
-			assert.Failf(t, "test failure", "%s closed %d times; want once", key, state.closed)
+			t.Errorf("%s closed %d times; want once", key, state.closed)
 		}
 	}
 	if focus.state.closed != 1 {
-		assert.Failf(t, "test failure", "focused handle closed %d times; want once", focus.state.closed)
+		t.Errorf("focused handle closed %d times; want once", focus.state.closed)
 	}
 
 	focus, displays, states = spaceFixture(t, spaceFocusedVisible, true)
 	noErr(t, runSpaceGrid("tile-columns", focus, displays))
 	if states["c"].applyCalls != 0 {
-		require.FailNowf(t, "test failure", "tile-columns placed the window on another Space %d times", states["c"].applyCalls)
+		t.Fatalf("tile-columns placed the window on another Space %d times", states["c"].applyCalls)
 	}
 }
 
@@ -475,11 +475,11 @@ func TestTileRowsKeepsFocusedWindowAbsentFromTheList(t *testing.T) {
 	}
 	for key, frame := range want {
 		if states[key].frame != frame {
-			assert.Failf(t, "test failure", "%s frame %+v; want %+v", key, states[key].frame, frame)
+			t.Errorf("%s frame %+v; want %+v", key, states[key].frame, frame)
 		}
 	}
 	if states["c"].applyCalls != 0 {
-		require.FailNowf(t, "test failure", "window on another Space was placed %d times", states["c"].applyCalls)
+		t.Fatalf("window on another Space was placed %d times", states["c"].applyCalls)
 	}
 }
 
@@ -505,7 +505,7 @@ func TestTileRowsSpaceFilterLeavingNoWindowsIsTheNoEligibleError(t *testing.T) {
 	for _, key := range []string{"a", "b", "c"} {
 		assert.Equalf(t, 0, states[key].applyCalls, "%s placed although the Space filter dropped it", key)
 		if states[key].closed != 1 {
-			assert.Failf(t, "test failure", "%s closed %d times; want once", key, states[key].closed)
+			t.Errorf("%s closed %d times; want once", key, states[key].closed)
 		}
 	}
 }

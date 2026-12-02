@@ -58,7 +58,7 @@ func TestCombinedDisplaysSingleDisplayUnchanged(t *testing.T) {
 	single := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 775}}}
 	got := applyScreenEdgeGaps(single, 0, screenEdgeGaps{CombinedDisplays: true})
 	if got[0].Visible != single[0].Visible {
-		require.FailNowf(t, "test failure", "single display Visible = %+v; want unchanged %+v", got[0].Visible, single[0].Visible)
+		t.Fatalf("single display Visible = %+v; want unchanged %+v", got[0].Visible, single[0].Visible)
 	}
 }
 
@@ -70,13 +70,13 @@ func TestCombinedDisplaysSingleDisplayCorrectedForDock(t *testing.T) {
 	dock := combinedDock{Frame: Rect{300, 730, 400, 70}, Known: true}
 	got := applyScreenEdgeGaps(single, 0, screenEdgeGaps{CombinedDisplays: true, Dock: dock})
 	if want := (Rect{0, 25, 1000, 705}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "single display Visible = %+v; want %+v", got[0].Visible, want)
+		t.Fatalf("single display Visible = %+v; want %+v", got[0].Visible, want)
 	}
 	// A usable frame that already carries the Dock's inset is left as it is.
 	corrected := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 25, 1000, 705}}}
 	got = applyScreenEdgeGaps(corrected, 0, screenEdgeGaps{CombinedDisplays: true, Dock: dock})
 	if got[0].Visible != corrected[0].Visible {
-		require.FailNowf(t, "test failure", "corrected single display Visible = %+v; want %+v", got[0].Visible, corrected[0].Visible)
+		t.Fatalf("corrected single display Visible = %+v; want %+v", got[0].Visible, corrected[0].Visible)
 	}
 }
 
@@ -93,10 +93,10 @@ func TestCombinedDisplaysMainScreenOnlyGapsPrimaryOnly(t *testing.T) {
 	g := screenEdgeGaps{Top: 10, TopNotch: -1, MainScreenOnly: true, CombinedDisplays: true}
 	got := applyScreenEdgeGaps(combinedSideBySide, 1, g)
 	if want := (Rect{0, 0, 2000, 800}); got[0].Visible != want {
-		require.FailNowf(t, "test failure", "non-primary Visible = %+v; want union %+v", got[0].Visible, want)
+		t.Fatalf("non-primary Visible = %+v; want union %+v", got[0].Visible, want)
 	}
 	if want := (Rect{0, 10, 2000, 790}); got[1].Visible != want {
-		require.FailNowf(t, "test failure", "primary Visible = %+v; want union with top gap %+v", got[1].Visible, want)
+		t.Fatalf("primary Visible = %+v; want union with top gap %+v", got[1].Visible, want)
 	}
 }
 
@@ -122,7 +122,7 @@ func TestCombinedDisplaysDerivation(t *testing.T) {
 		calls := withSeparateSpaces(t, false)
 		require.False(t, screenEdgeGapsFromSettings(off).CombinedDisplays || newActionSession(off).edgeGaps.CombinedDisplays, "CombinedDisplays derived as true with the setting off")
 		if *calls != 0 {
-			require.FailNowf(t, "test failure", "native Spaces query called %d times with the setting off", *calls)
+			t.Fatalf("native Spaces query called %d times with the setting off", *calls)
 		}
 	})
 	t.Run("reload recomputes", func(t *testing.T) {
@@ -206,7 +206,7 @@ func TestCombinedDisplaysTileRowsTakesWindowsFromEveryDisplay(t *testing.T) {
 	union := Rect{0, 0, 400, 100}
 	for _, s := range states {
 		if s.frame.X < union.X || s.frame.Y < union.Y || s.frame.X+s.frame.Width > union.Width || s.frame.Y+s.frame.Height > union.Height {
-			require.FailNowf(t, "test failure", "%s frame %+v lies outside the union %+v", s.id, s.frame, union)
+			t.Fatalf("%s frame %+v lies outside the union %+v", s.id, s.frame, union)
 		}
 	}
 }
@@ -253,7 +253,7 @@ func TestCombinedDisplaysUnionCorrectedForDock(t *testing.T) {
 func TestCombinedDisplaysUnknownDockLeavesUnion(t *testing.T) {
 	got := applyScreenEdgeGaps(combinedSideBySide, 0, screenEdgeGaps{CombinedDisplays: true})
 	if got[0].Visible != combinedUnion {
-		require.FailNowf(t, "test failure", "Visible = %+v; want %+v", got[0].Visible, combinedUnion)
+		t.Fatalf("Visible = %+v; want %+v", got[0].Visible, combinedUnion)
 	}
 }
 

@@ -202,7 +202,7 @@ func TestOpenURLDispatchesCanonicalActionWithSettings(t *testing.T) {
 		want, err := loadListenerConfig(path)
 		require.NoError(t, err)
 		if !reflect.DeepEqual(got[0], want) || !reflect.DeepEqual(got[0].DisabledApps, []string{"com.example.Skipped"}) {
-			require.FailNowf(t, "test failure", "settings %+v do not match the config file", got[0])
+			t.Fatalf("settings %+v do not match the config file", got[0])
 		}
 	})
 }
@@ -219,7 +219,7 @@ func TestOpenURLInvalidNeverDispatches(t *testing.T) {
 	}
 	for _, args := range cases {
 		fake := func(action string, _ SettingsSnapshot) error {
-			require.FailNowf(t, "test failure", "%v: must not dispatch %q", args, action)
+			t.Fatalf("%v: must not dispatch %q", args, action)
 			return nil
 		}
 		{
@@ -233,7 +233,7 @@ func TestOpenURLConfigLoadFailureNeverDispatches(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	noErr(t, os.WriteFile(bad, []byte("{not json"), 0o600))
 	fake := func(action string, _ SettingsSnapshot) error {
-		require.FailNowf(t, "test failure", "config failure must not dispatch %q", action)
+		t.Fatalf("config failure must not dispatch %q", action)
 		return nil
 	}
 	{

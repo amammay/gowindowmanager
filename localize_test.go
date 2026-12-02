@@ -77,7 +77,7 @@ func TestStatusMenuEntriesInEnglishAreUnchanged(t *testing.T) {
 	}
 	for tag, title := range want {
 		if titles[tag] != title {
-			assert.Failf(t, "test failure", "tag %d title = %q; want %q", tag, titles[tag], title)
+			t.Errorf("tag %d title = %q; want %q", tag, titles[tag], title)
 		}
 	}
 	{
@@ -110,13 +110,13 @@ func TestStatusMenuEntriesInGerman(t *testing.T) {
 	}
 	for tag, title := range want {
 		if titles[tag] != title {
-			assert.Failf(t, "test failure", "tag %d title = %q; want %q", tag, titles[tag], title)
+			t.Errorf("tag %d title = %q; want %q", tag, titles[tag], title)
 		}
 	}
 	// The brand word in Quit is this CLI's name, and Launch at Login stays English
 	// because the catalog has no entry for it.
 	if titles[menuTagLaunchAtLogin] != "Launch at Login" {
-		assert.Failf(t, "test failure", "Launch at Login = %q", titles[menuTagLaunchAtLogin])
+		t.Errorf("Launch at Login = %q", titles[menuTagLaunchAtLogin])
 	}
 	assert.Truef(t, slices.Contains(windowTitles, "Zentrieren"), "window actions in German do not include Zentrieren: %q", windowTitles)
 }
@@ -125,7 +125,7 @@ func TestUnauthorizedMenuInJapanese(t *testing.T) {
 	withDisplayLanguage(t, "ja")
 	entries := unauthorizedMenuEntries()
 	if entries[0].Title != "コンピューターを制御する権限がありません" || entries[1].Title != "許可…" {
-		require.FailNowf(t, "test failure", "unauthorized menu = %q, %q", entries[0].Title, entries[1].Title)
+		t.Fatalf("unauthorized menu = %q, %q", entries[0].Title, entries[1].Title)
 	}
 	require.True(t, entries[0].Disabled, "the notice is not disabled")
 }

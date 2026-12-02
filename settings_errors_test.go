@@ -151,7 +151,7 @@ func TestWriteSettingsFileFollowsSymlinks(t *testing.T) {
 			info, err := os.Lstat(target)
 			require.Falsef(t, err != nil || !info.Mode().IsRegular(), "target = %v, %v", info, err)
 			if tc.targetExists && info.Mode().Perm() != 0o640 {
-				assert.Failf(t, "test failure", "target mode = %v; want it preserved", info.Mode().Perm())
+				t.Errorf("target mode = %v; want it preserved", info.Mode().Perm())
 			}
 			got, err := loadListenerConfig(target)
 			assert.Falsef(t, err != nil || got.GapSize != 7, "target holds gapSize %v, %v", got.GapSize, err)

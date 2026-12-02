@@ -2,8 +2,6 @@ package main
 
 import (
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 func acrossDisplaysForThirdFourth() []Display {
@@ -34,12 +32,12 @@ func TestThirdsAndFourthsAcrossDisplaysUsesConfiguredOrderAndCrossRequest(t *tes
 		mustPerform(t, session, "first-third", "first-third")
 		wantFrame(t, state, Rect{X: 200, Y: 267, Width: 100, Height: 33}, "first-third across target")
 		if got := session.states[0]; got.lastAction != "last-third" || got.lastSubPosition != "third-end" {
-			require.FailNowf(t, "test failure", "recorded cross result action=%q sub=%q", got.lastAction, got.lastSubPosition)
+			t.Fatalf("recorded cross result action=%q sub=%q", got.lastAction, got.lastSubPosition)
 		}
 		mustPerform(t, session, "last-third")
 		wantFrame(t, state, Rect{X: 0, Y: 0, Width: 100, Height: 33}, "opposite cross request")
 		if got := session.states[0]; got.lastAction != "first-third" || got.lastSubPosition != "third-start" {
-			require.FailNowf(t, "test failure", "recorded reverse result action=%q sub=%q", got.lastAction, got.lastSubPosition)
+			t.Fatalf("recorded reverse result action=%q sub=%q", got.lastAction, got.lastSubPosition)
 		}
 	})
 	t.Run("minimum-x ordering selects B as previous", func(t *testing.T) {
@@ -48,7 +46,7 @@ func TestThirdsAndFourthsAcrossDisplaysUsesConfiguredOrderAndCrossRequest(t *tes
 		mustPerform(t, session, "first-fourth", "first-fourth")
 		wantFrame(t, state, Rect{X: -200, Y: 275, Width: 100, Height: 25}, "first-fourth in configured previous display")
 		if got := session.states[0]; got.lastAction != "last-fourth" || got.lastSubPosition != "fourth-end" {
-			require.FailNowf(t, "test failure", "recorded fourth result action=%q sub=%q", got.lastAction, got.lastSubPosition)
+			t.Fatalf("recorded fourth result action=%q sub=%q", got.lastAction, got.lastSubPosition)
 		}
 	})
 }
@@ -66,7 +64,7 @@ func TestThirdsAndFourthsAcrossDisplaysUsesDestinationOrientationAndReverseEdge(
 	mustPerform(t, session, "last-fourth", "last-fourth")
 	wantFrame(t, state, Rect{X: 0, Y: 0, Width: 25, Height: 80}, "last-fourth forward target")
 	if got := session.states[0]; got.lastAction != "first-fourth" || got.lastSubPosition != "fourth-start" {
-		require.FailNowf(t, "test failure", "recorded reverse edge action=%q sub=%q", got.lastAction, got.lastSubPosition)
+		t.Fatalf("recorded reverse edge action=%q sub=%q", got.lastAction, got.lastSubPosition)
 	}
 }
 
@@ -112,7 +110,7 @@ func TestThirdsAndFourthsAcrossDisplaysFallbacksAndFailedApply(t *testing.T) {
 		before := *session.states[0]
 		mustFail(t, session, state, "first-third")
 		if session.states[0].lastAction != before.lastAction || session.states[0].lastSubPosition != before.lastSubPosition || state.frame != before.lastFrame {
-			require.FailNowf(t, "test failure", "failed cross advanced state: last=%q/%q frame=%+v", session.states[0].lastAction, session.states[0].lastSubPosition, state.frame)
+			t.Fatalf("failed cross advanced state: last=%q/%q frame=%+v", session.states[0].lastAction, session.states[0].lastSubPosition, state.frame)
 		}
 		mustPerform(t, session, "first-third")
 		wantFrame(t, state, Rect{X: 200, Y: 267, Width: 100, Height: 33}, "retry cross target")

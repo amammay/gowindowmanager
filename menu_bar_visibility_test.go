@@ -42,7 +42,7 @@ func setHideMenubarIcon(t *testing.T, path string, hide bool) {
 func TestMenuBarHiddenSettingCreatesNoItem(t *testing.T) {
 	r := newMenuRig(t, false, hiddenMenuSettings())
 	if r.native.starts != 0 || len(r.native.menus) != 0 || r.native.presenters != 0 || r.native.stops != 0 {
-		require.FailNowf(t, "test failure", "hidden item touched the native side: starts=%d menus=%d presenters=%d stops=%d", r.native.starts, len(r.native.menus), r.native.presenters, r.native.stops)
+		t.Fatalf("hidden item touched the native side: starts=%d menus=%d presenters=%d stops=%d", r.native.starts, len(r.native.menus), r.native.presenters, r.native.stops)
 	}
 	require.False(t, r.c.started, "controller started a hidden item")
 }
@@ -50,21 +50,21 @@ func TestMenuBarHiddenSettingCreatesNoItem(t *testing.T) {
 func TestMenuBarReloadTogglesItem(t *testing.T) {
 	r := newMenuRig(t, true, menuTestSettings())
 	if r.native.starts != 1 || len(r.native.menus) != 1 {
-		require.FailNowf(t, "test failure", "visible item: starts=%d menus=%d", r.native.starts, len(r.native.menus))
+		t.Fatalf("visible item: starts=%d menus=%d", r.native.starts, len(r.native.menus))
 	}
 	setHideMenubarIcon(t, r.path, true)
 	hidden, err := loadListenerConfig(r.path)
 	require.NoError(t, err)
 	r.c.Sync(hidden)
 	if r.c.started || r.native.stops != 1 {
-		require.FailNowf(t, "test failure", "reload to hidden: started=%v stops=%d", r.c.started, r.native.stops)
+		t.Fatalf("reload to hidden: started=%v stops=%d", r.c.started, r.native.stops)
 	}
 	setHideMenubarIcon(t, r.path, false)
 	shown, err := loadListenerConfig(r.path)
 	require.NoError(t, err)
 	r.c.Sync(shown)
 	if !r.c.started || r.native.starts != 2 || len(r.native.menus) != 2 {
-		require.FailNowf(t, "test failure", "reload to shown: started=%v starts=%d menus=%d", r.c.started, r.native.starts, len(r.native.menus))
+		t.Fatalf("reload to shown: started=%v starts=%d menus=%d", r.c.started, r.native.starts, len(r.native.menus))
 	}
 }
 
@@ -73,11 +73,11 @@ func TestMenuBarRemovalWritesSettingAndReloads(t *testing.T) {
 	r.native.removed = true
 	noErr(t, r.c.Poll())
 	if r.reloads != 1 {
-		require.FailNowf(t, "test failure", "reloads = %d, want 1", r.reloads)
+		t.Fatalf("reloads = %d, want 1", r.reloads)
 	}
 	require.True(t, r.fileSettings(t).HideMenubarIcon, "removal did not write hideMenubarIcon")
 	if r.c.started || r.native.stops != 1 {
-		require.FailNowf(t, "test failure", "removed item still started: started=%v stops=%d", r.c.started, r.native.stops)
+		t.Fatalf("removed item still started: started=%v stops=%d", r.c.started, r.native.stops)
 	}
 	starts := r.native.starts
 	noErr(t, r.c.Poll())
@@ -89,14 +89,14 @@ func TestMenuBarRemovalWithoutConfigStaysHiddenForSession(t *testing.T) {
 	r.native.removed = true
 	noErr(t, r.c.Poll())
 	if r.reloads != 0 || r.c.started || r.native.stops != 1 {
-		require.FailNowf(t, "test failure", "reloads=%d started=%v stops=%d", r.reloads, r.c.started, r.native.stops)
+		t.Fatalf("reloads=%d started=%v stops=%d", r.reloads, r.c.started, r.native.stops)
 	}
 	if !logsContain(r.logs, "stays hidden for this session") {
-		require.FailNowf(t, "test failure", "logs = %q, want the session-only notice", r.logs)
+		t.Fatalf("logs = %q, want the session-only notice", r.logs)
 	}
 	noErr(t, r.c.Poll())
 	if r.native.starts != 1 {
-		require.FailNowf(t, "test failure", "starts = %d; the item came back without a settings change", r.native.starts)
+		t.Fatalf("starts = %d; the item came back without a settings change", r.native.starts)
 	}
 }
 
@@ -118,16 +118,16 @@ func TestMenuBarOpenMenuAddsHiddenItemForOneClick(t *testing.T) {
 	}
 	noErr(t, r.c.OpenMenu())
 	if r.native.starts != 1 || len(r.native.menus) != 1 {
-		require.FailNowf(t, "test failure", "opening the hidden item: starts=%d menus=%d", r.native.starts, len(r.native.menus))
+		t.Fatalf("opening the hidden item: starts=%d menus=%d", r.native.starts, len(r.native.menus))
 	}
 	if r.native.buttonClicks != 1 {
-		require.FailNowf(t, "test failure", "buttonClicks = %d, want 1", r.native.buttonClicks)
+		t.Fatalf("buttonClicks = %d, want 1", r.native.buttonClicks)
 	}
 	if !logsContain(r.logs, "Launch at Login unavailable") {
-		require.FailNowf(t, "test failure", "the queued click did not run: logs = %q", r.logs)
+		t.Fatalf("the queued click did not run: logs = %q", r.logs)
 	}
 	if r.c.started || r.native.stops != 1 {
-		require.FailNowf(t, "test failure", "hidden item left in the menu bar: started=%v stops=%d", r.c.started, r.native.stops)
+		t.Fatalf("hidden item left in the menu bar: started=%v stops=%d", r.c.started, r.native.stops)
 	}
 }
 
@@ -135,7 +135,7 @@ func TestMenuBarOpenMenuKeepsVisibleItem(t *testing.T) {
 	r := newMenuRig(t, false, menuTestSettings())
 	noErr(t, r.c.OpenMenu())
 	if r.native.buttonClicks != 1 || r.native.stops != 0 || !r.c.started {
-		require.FailNowf(t, "test failure", "visible item: clicks=%d stops=%d started=%v", r.native.buttonClicks, r.native.stops, r.c.started)
+		t.Fatalf("visible item: clicks=%d stops=%d started=%v", r.native.buttonClicks, r.native.stops, r.c.started)
 	}
 }
 
@@ -147,7 +147,7 @@ func TestMenuBarOpenMenuStartFailureOpensNothing(t *testing.T) {
 		require.Error(t, err, "expected the start failure")
 	}
 	if r.native.buttonClicks != 0 {
-		require.FailNowf(t, "test failure", "clicked an item that did not start: %d", r.native.buttonClicks)
+		t.Fatalf("clicked an item that did not start: %d", r.native.buttonClicks)
 	}
 }
 

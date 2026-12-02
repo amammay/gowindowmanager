@@ -69,7 +69,7 @@ func TestCornerThirdRepeatUsesConfiguredVisibleFrame(t *testing.T) {
 		mustPlacement(t, window.frame, displays, "top-left-third"),
 	})
 	if window.frame.X < display.Visible.X || window.frame.Y < display.Visible.Y || window.frame.EndX() > display.Visible.EndX() || window.frame.EndY() > display.Visible.EndY() {
-		require.FailNowf(t, "test failure", "repeat escaped configured visible frame: %+v", window.frame)
+		t.Fatalf("repeat escaped configured visible frame: %+v", window.frame)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestCornerThirdActionGroupUsesSelectedRequest(t *testing.T) {
 	for _, action := range []string{"top-left-third", "bottom-right-third", "top-left-third"} {
 		mustShortcut(t, s, group)
 		if want := mustPlacement(t, window.frame, displays, action); window.frame != want {
-			require.FailNowf(t, "test failure", "group action %s = %+v; want %+v", action, window.frame, want)
+			t.Fatalf("group action %s = %+v; want %+v", action, window.frame, want)
 		}
 	}
 }

@@ -94,6 +94,6 @@ func TestRegainedTrustDoesNotAddRemovedItem(t *testing.T) {
 	r.setTrust(false)
 	r.setTrust(true)
 	if r.c.started || r.native.starts != 1 {
-		require.FailNowf(t, "test failure", "the removed item came back: started=%v starts=%d", r.c.started, r.native.starts)
+		t.Fatalf("the removed item came back: started=%v starts=%d", r.c.started, r.native.starts)
 	}
 }

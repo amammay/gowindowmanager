@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/amammay/gowindowmanager/internal/localize"
-
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -75,7 +73,7 @@ func TestLocalizeKeysInCodeAreInCatalogList(t *testing.T) {
 	slices.Sort(missing)
 	missing = slices.Compact(missing)
 	for _, m := range missing {
-		assert.Failf(t, "test failure", "localize key %s is not in localizationKeys (internal/localize/keys.go); add it and run scripts/gen_localizations.py", m)
+		t.Errorf("localize key %s is not in localizationKeys (internal/localize/keys.go); add it and run scripts/gen_localizations.py", m)
 	}
 }
 

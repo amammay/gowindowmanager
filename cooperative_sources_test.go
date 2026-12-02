@@ -67,16 +67,16 @@ func TestCooperativeSourcesRepeatedHalf(t *testing.T) {
 
 			if entry.cooperates {
 				if want := (Rect{1706, 0, 854, 1600}); right.frame != want {
-					require.FailNowf(t, "test failure", "right neighbour frame = %+v; want %+v", right.frame, want)
+					t.Fatalf("right neighbour frame = %+v; want %+v", right.frame, want)
 				}
 				require.NotEqual(t, 0, d.source.calls, "the coordinator never enumerated windows")
 				return
 			}
 			if len(right.writes) != 0 {
-				require.FailNowf(t, "test failure", "right neighbour was written %v; this source must not cooperate", right.writes)
+				t.Fatalf("right neighbour was written %v; this source must not cooperate", right.writes)
 			}
 			if d.source.calls != 0 {
-				require.FailNowf(t, "test failure", "the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
+				t.Fatalf("the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
 			}
 		})
 	}
@@ -104,17 +104,17 @@ func TestCooperativeSourcesCleanupAfterSplit(t *testing.T) {
 			entry.run(t, d, left, "maximize")
 
 			if want := (Rect{0, 0, 2560, 1600}); left.frame != want {
-				require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+				t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 			}
 			if entry.cooperates {
 				require.NotEqual(t, 0, d.source.calls, "the cleanup pass never enumerated windows")
 				return
 			}
 			if len(right.writes) != 0 {
-				require.FailNowf(t, "test failure", "right neighbour was written %v; this source must not run cleanup", right.writes)
+				t.Fatalf("right neighbour was written %v; this source must not run cleanup", right.writes)
 			}
 			if d.source.calls != 0 {
-				require.FailNowf(t, "test failure", "the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
+				t.Fatalf("the coordinator enumerated windows %d times; this source must not reach it", d.source.calls)
 			}
 		})
 	}
@@ -140,9 +140,9 @@ func TestCooperativeOneShotPlacesFocusedOnly(t *testing.T) {
 		}, nil))
 	}
 	if want := (Rect{0, 0, 1280, 1600}); left.frame != want {
-		require.FailNowf(t, "test failure", "focused frame = %+v; want %+v", left.frame, want)
+		t.Fatalf("focused frame = %+v; want %+v", left.frame, want)
 	}
 	if len(right.writes) != 0 {
-		require.FailNowf(t, "test failure", "one-shot wrote the neighbour %v", right.writes)
+		t.Fatalf("one-shot wrote the neighbour %v", right.writes)
 	}
 }

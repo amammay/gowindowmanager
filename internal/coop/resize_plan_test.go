@@ -48,7 +48,7 @@ func expectAdjustments(t *testing.T, got []Adjustment, want map[uint32]Rect) {
 	for _, adj := range got {
 		wantFrame, ok := want[adj.ID]
 		if !ok {
-			assert.Failf(t, "test failure", "window %d adjusted unexpectedly to %+v", adj.ID, adj.NewFrame)
+			t.Errorf("window %d adjusted unexpectedly to %+v", adj.ID, adj.NewFrame)
 			continue
 		}
 		expectRect(t, "adjustment for window", adj.NewFrame, wantFrame)
@@ -397,7 +397,7 @@ func TestCoopPlanSideBySideNeighborGivesWayAndTakesRoom(t *testing.T) {
 			expectRect(t, "focused", plan.FocusedFrame, tt.wantFocused)
 			expectAdjustments(t, plan.Adjustments, map[uint32]Rect{1: tt.wantNeighbor})
 			if plan.Adjustments[0].Kind != KindAdjacent {
-				assert.Failf(t, "test failure", "neighbor kind = %v, want adjacent", plan.Adjustments[0].Kind)
+				t.Errorf("neighbor kind = %v, want adjacent", plan.Adjustments[0].Kind)
 			}
 		})
 	}
@@ -427,13 +427,13 @@ func TestCoopPlanMatchingWindowAndAdjacentNeighborOrder(t *testing.T) {
 	require.NotNil(t, plan, "plan = nil, want a plan")
 	expectRect(t, "focused", plan.FocusedFrame, Rect{X: 0, Y: 0, Width: 800, Height: 900})
 	if len(plan.Adjustments) != 2 {
-		require.FailNowf(t, "test failure", "got %d adjustments, want 2", len(plan.Adjustments))
+		t.Fatalf("got %d adjustments, want 2", len(plan.Adjustments))
 	}
 	if plan.Adjustments[0].ID != 3 || plan.Adjustments[0].Kind != KindMatchingFocusedFrame {
-		assert.Failf(t, "test failure", "first adjustment = %+v, want matching window 3", plan.Adjustments[0])
+		t.Errorf("first adjustment = %+v, want matching window 3", plan.Adjustments[0])
 	}
 	if plan.Adjustments[1].ID != 2 || plan.Adjustments[1].Kind != KindAdjacent {
-		assert.Failf(t, "test failure", "second adjustment = %+v, want adjacent window 2", plan.Adjustments[1])
+		t.Errorf("second adjustment = %+v, want adjacent window 2", plan.Adjustments[1])
 	}
 	expectRect(t, "matching window", plan.Adjustments[0].NewFrame, Rect{X: 0, Y: 0, Width: 800, Height: 900})
 	expectRect(t, "adjacent window", plan.Adjustments[1].NewFrame, Rect{X: 800, Y: 0, Width: 400, Height: 900})
