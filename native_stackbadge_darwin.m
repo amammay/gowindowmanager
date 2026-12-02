@@ -19,6 +19,7 @@ static void stackBadgeQueuePush(int kind, int index, int keyCode, uint64_t modif
     int tail = (stackBadgeQueueHead + stackBadgeQueueCount) % RG_STACK_BADGE_QUEUE_CAPACITY;
     stackBadgeQueue[tail] = (RGStackBadgeEvent){kind, index, keyCode, modifiers};
     stackBadgeQueueCount++;
+    rg_listener_wake();
 }
 
 @implementation RGStackBadgePanel

@@ -107,6 +107,7 @@ static bool gbMouseUp(CGEventRef event) {
     gbPendingPID = pid;
     gbHasPending = true;
     pthread_mutex_unlock(&gbMutex);
+    rg_listener_wake();
     return true;
 }
 

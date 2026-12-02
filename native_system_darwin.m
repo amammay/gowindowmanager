@@ -191,6 +191,7 @@ static pid_t urlPreviousPID;
         urlCount++;
     }
     pthread_mutex_unlock(&urlMutex);
+    rg_listener_wake();
 }
 
 - (void)applicationActivated:(NSNotification *)notification {

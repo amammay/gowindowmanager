@@ -16,6 +16,10 @@ import (
 
 type darwinHotkeys struct{ shortcuts []Shortcut }
 
+// listenerWake makes the listener loop's current or next wait return early. It is
+// safe from any goroutine.
+func listenerWake() { C.rg_listener_wake() }
+
 func newHotkeySource(shortcuts []Shortcut) hotkeySource {
 	copied := make([]Shortcut, len(shortcuts))
 	for i, s := range shortcuts {

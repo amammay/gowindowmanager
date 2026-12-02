@@ -442,19 +442,21 @@ func (c *titleBarController) NextDeadline() (time.Duration, bool) {
 	return d, true
 }
 
-// earliestWake combines two wake sources, reporting the nearer deadline.
-func earliestWake(a, b func() (time.Duration, bool)) func() (time.Duration, bool) {
+// earliestWake combines wake sources, reporting the nearest deadline. A nil source
+// is skipped.
+func earliestWake(sources ...func() (time.Duration, bool)) func() (time.Duration, bool) {
 	return func() (time.Duration, bool) {
-		da, oka := a()
-		db, okb := b()
-		switch {
-		case oka && okb:
-			return min(da, db), true
-		case oka:
-			return da, true
-		default:
-			return db, okb
+		var earliest time.Duration
+		found := false
+		for _, source := range sources {
+			if source == nil {
+				continue
+			}
+			if d, ok := source(); ok && (!found || d < earliest) {
+				earliest, found = d, true
+			}
 		}
+		return earliest, found
 	}
 }
 

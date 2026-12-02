@@ -109,12 +109,17 @@ func newListener(textDiagnostics, outcomeSink io.Writer) listenFunc {
 		l.startHotkeySource()
 		l.startURLActions(ctx, urlSource)
 		l.attachMenuBar(ctx, config)
+		// The relaunch signal wakes the loop, as the reload signal does in runListener.
+		if l.options.relaunch != nil {
+			l.options.relaunch = forwardSignalsWithWake(ctx, l.options.relaunch, listenerWake)
+		}
 		return runListener(ctx, l.source, listenerLoop{
 			action:   l.todo.PerformShortcut,
 			report:   l.report,
 			poll:     l.poll,
-			nextWake: earliestWake(l.session.animator.NextDeadline, l.titleBar.NextDeadline),
+			nextWake: l.nextWake(),
 			reload:   reload,
+			wake:     listenerWake,
 		})
 	}
 }
@@ -370,6 +375,24 @@ func (l *listenerRuntime) attachMenuBar(ctx context.Context, config listenerConf
 	l.menuBar.reload = l.reloadFromFile(ctx)
 	l.menuBar.watchTrust(l.trustMonitor)
 	l.menuBar.Sync(config)
+}
+
+// nextWake reports the nearest timed work of the controllers. Everything else they
+// poll is queued by a native source that wakes the loop, or changes only during a
+// pass.
+func (l *listenerRuntime) nextWake() func() (time.Duration, bool) {
+	return earliestWake(
+		l.session.animator.NextDeadline,
+		l.titleBar.NextDeadline,
+		l.frontApp.NextDeadline,
+		l.trustMonitor.NextDeadline,
+		l.enhancedUI.NextDeadline,
+		l.todoDisplays.NextDeadline,
+		l.stackBadge.NextDeadline,
+		l.newWindow.NextDeadline,
+		l.snapDrag.NextDeadline,
+		l.mouseButtons.NextDeadline,
+	)
 }
 
 // poll runs one pass of every controller in the listener loop.

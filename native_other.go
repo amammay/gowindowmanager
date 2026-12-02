@@ -16,6 +16,9 @@ import (
 type unavailableHotkeys struct{}
 
 func newHotkeySource([]Shortcut) hotkeySource { return &unavailableHotkeys{} }
+
+// listenerWake does nothing without the native listener.
+func listenerWake() {}
 func (*unavailableHotkeys) Start() error {
 	return errors.New("global hotkeys require macOS with cgo enabled")
 }

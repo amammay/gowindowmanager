@@ -62,6 +62,7 @@ static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEve
         titleBarMouseDownPending = true;
         titleBarResetPending = false;
         titleBarTrackMouseDown(event);
+        rg_listener_wake();
     } else if (type == kCGEventLeftMouseDragged || type == kCGEventRightMouseDown || type == kCGEventKeyDown) {
         titleBarClick.active = false;
         titleBarTabChangePending = false;
@@ -70,6 +71,7 @@ static CGEventRef onTitleBarEvent(CGEventTapProxy proxy, CGEventType type, CGEve
     } else if (type == kCGEventLeftMouseUp && CGEventGetIntegerValueField(event, kCGMouseEventClickState) == 2) {
         titleBarPoint = CGEventGetLocation(event);
         titleBarPending = true;
+        rg_listener_wake();
     }
     return event;
 }
@@ -259,6 +261,7 @@ static void onTitleBarValueChanged(AXObserverRef observer, AXUIElementRef elemen
     titleBarClick.confirmed = true;
     titleBarTabChangePending = true;
     titleBarTabChangeTime = received;
+    rg_listener_wake();
 }
 
 int rg_title_bar_take_tab_change(double *age) {
