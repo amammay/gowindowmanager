@@ -95,6 +95,7 @@ static CGEventRef onMouseButtonEvent(CGEventTapProxy proxy, CGEventType type, CG
         queued.generation = mbGeneration;
         mbQueue[(mbQueueHead + mbQueueCount) % RG_MOUSE_QUEUE] = queued;
         mbQueueCount++;
+        rg_listener_wake();
     }
     return decision == RG_MOUSE_PASS ? event : NULL;
 }

@@ -155,6 +155,11 @@ void rg_size_warning_show(RGRect visible, const char *text);
 void rg_size_warning_hide(void);
 int rg_hotkeys_start(const unsigned int *keys, const unsigned int *mods, int count, char *err, int errlen);
 int rg_hotkeys_next(int timeout_ms);
+// rg_listener_wake makes a pending or the next rg_hotkeys_next return early, so the
+// listener loop runs its controllers now instead of after its idle wait. A native
+// source calls it after it queues something for the loop. It is safe on any thread,
+// and a burst of calls before the loop wakes queues one wake event.
+void rg_listener_wake(void);
 int rg_hotkeys_stop(char *err, int errlen);
 // URL events (upstream issue #18). rg_url_events_start makes NSApplication exist
 // and installs the kAEGetURL handler, once. The listener calls it before its first

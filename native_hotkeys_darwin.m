@@ -1,4 +1,5 @@
 #include "native_darwin_internal.h"
+#include <stdatomic.h>
 
 static EventHandlerRef hotkeyHandler;
 // 32 configured shortcuts plus the three internal bindings: toggleTodo, reflowTodo and
@@ -117,6 +118,38 @@ int rg_hotkeys_start(const unsigned int *keycodes, const unsigned int *modifiers
     }
 }
 
+// The listener wake (see rg_listener_wake in native_darwin.h). listenerWakePosted is
+// set while a wake event is queued, so a burst of producers posts one event. The
+// pump clears it when it dequeues that event, and also whenever a wait times out
+// with nothing queued, so a wake event that another pump consumed (a modal panel,
+// the onboarding pump) costs at most one idle wait instead of every later wake.
+static atomic_bool listenerWakePosted;
+static const short listenerWakeSubtype = 0x5247; // 'RG'
+static const OSType listenerWakeClass = 'RGwk';
+static const UInt32 listenerWakeKind = 1;
+
+void rg_listener_wake(void) {
+    if (atomic_exchange(&listenerWakePosted, true)) return;
+    @autoreleasepool {
+        if (NSApp != nil) {
+            NSEvent *ev = [NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
+                                            timestamp:0 windowNumber:0 context:nil subtype:listenerWakeSubtype data1:0 data2:0];
+            if (ev) {
+                [NSApp postEvent:ev atStart:NO];
+                return;
+            }
+        } else {
+            EventRef ev = NULL;
+            if (CreateEvent(NULL, listenerWakeClass, listenerWakeKind, 0, kEventAttributeNone, &ev) == noErr) {
+                OSStatus status = PostEventToQueue(GetMainEventQueue(), ev, kEventPriorityStandard);
+                ReleaseEvent(ev);
+                if (status == noErr) return;
+            }
+        }
+        atomic_store(&listenerWakePosted, false);
+    }
+}
+
 int rg_hotkeys_next(int timeout_ms) {
     @autoreleasepool {
         if (NSApp != nil) {
@@ -126,7 +159,13 @@ int rg_hotkeys_next(int timeout_ms) {
             // events to their handler, as Cocoa apps using RegisterEventHotKey rely on.
             NSDate *until = [NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)timeout_ms / 1000.0];
             NSEvent *ev = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
-            if (ev) [NSApp sendEvent:ev];
+            if (!ev) {
+                atomic_store(&listenerWakePosted, false);
+            } else if (ev.type == NSEventTypeApplicationDefined && ev.subtype == listenerWakeSubtype) {
+                atomic_store(&listenerWakePosted, false);
+            } else {
+                [NSApp sendEvent:ev];
+            }
             int action = pendingHotkey;
             pendingHotkey = 0;
             return action;
@@ -135,10 +174,17 @@ int rg_hotkeys_next(int timeout_ms) {
         EventTimeout timeout = (EventTimeout)timeout_ms / 1000.0;
         OSStatus status = ReceiveNextEvent(0, NULL, timeout, true, &event);
         if (status == noErr && event) {
-            status = SendEventToEventTarget(event, GetEventDispatcherTarget());
-            ReleaseEvent(event);
-            if (status != noErr && status != eventNotHandledErr) return (int)status;
-        } else if (status != eventLoopTimedOutErr) {
+            if (GetEventClass(event) == listenerWakeClass && GetEventKind(event) == listenerWakeKind) {
+                atomic_store(&listenerWakePosted, false);
+                ReleaseEvent(event);
+            } else {
+                status = SendEventToEventTarget(event, GetEventDispatcherTarget());
+                ReleaseEvent(event);
+                if (status != noErr && status != eventNotHandledErr) return (int)status;
+            }
+        } else if (status == eventLoopTimedOutErr) {
+            atomic_store(&listenerWakePosted, false);
+        } else {
             return (int)status;
         }
         int action = pendingHotkey;

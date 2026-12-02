@@ -14,7 +14,17 @@ type hotkeySource interface {
 	Stop() error
 }
 
+// hotkeyPollInterval is the loop's pace while a controller has timed work, such as
+// a Todo display sample or a stack badge hover. Controllers ask for it through
+// their NextDeadline.
 const hotkeyPollInterval = 100 * time.Millisecond
+
+// listenerIdleWait is the longest the loop waits when no controller has timed work.
+// Native sources wake the loop as soon as they queue something (rg_listener_wake),
+// so an idle listener sleeps instead of polling. It matches the one-second
+// fallback reads of the frontmost application and the Accessibility trust state,
+// which report their own deadlines anyway.
+const listenerIdleWait = time.Second
 
 type listenerReload struct {
 	signals <-chan os.Signal
@@ -115,11 +125,11 @@ func runListenerReload(ctx context.Context, source hotkeySource, reload *listene
 	return false, nil
 }
 
-// listenerWait is how long the loop waits for input. It is the hotkey poll interval,
-// shortened to nextWake when that reports an earlier deadline, such as the next frame of a
-// running window animation. It never returns less than a millisecond, the source's unit.
+// listenerWait is how long the loop waits for input. It is the idle wait, shortened to
+// nextWake when that reports an earlier deadline, such as the next frame of a running
+// window animation. It never returns less than a millisecond, the source's unit.
 func listenerWait(nextWake func() (time.Duration, bool)) time.Duration {
-	wait := hotkeyPollInterval
+	wait := listenerIdleWait
 	if nextWake != nil {
 		if d, ok := nextWake(); ok && d < wait {
 			wait = d
@@ -146,6 +156,10 @@ type listenerLoop struct {
 	nextWake func() (time.Duration, bool)
 	// reload, when set, applies the configuration file on each of its signals.
 	reload *listenerReload
+	// wake, when set, makes the source's current wait return early. The loop calls it
+	// when its context ends or a reload signal arrives, so neither waits out the idle
+	// wait.
+	wake func()
 }
 
 // runListener starts source and, until ctx ends, applies pending reloads, waits
@@ -157,6 +171,13 @@ func runListener(ctx context.Context, source hotkeySource, loop listenerLoop) (r
 	reload := loop.reload
 	if err := source.Start(); err != nil {
 		return err
+	}
+	if loop.wake != nil {
+		stopWake := wakeOnDone(ctx, loop.wake)
+		defer stopWake()
+		if reload != nil && reload.signals != nil {
+			reload.signals = forwardSignalsWithWake(ctx, reload.signals, loop.wake)
+		}
 	}
 	defer func() {
 		if err := source.Stop(); err != nil {
@@ -210,4 +231,47 @@ func runListener(ctx context.Context, source hotkeySource, loop listenerLoop) (r
 		}
 	}
 	return nil
+}
+
+// wakeOnDone calls wake once ctx ends, so a loop blocked in its idle wait stops at
+// once. The returned function releases the goroutine when the loop returns first.
+func wakeOnDone(ctx context.Context, wake func()) (stop func()) {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			wake()
+		case <-done:
+		}
+	}()
+	return func() { close(done) }
+}
+
+// forwardSignalsWithWake returns a channel that carries the signals of in, in order,
+// and calls wake after each one is ready, so the loop handles it without waiting out
+// its idle wait. The returned channel closes when in closes. Forwarding stops when
+// ctx ends.
+func forwardSignalsWithWake(ctx context.Context, in <-chan os.Signal, wake func()) <-chan os.Signal {
+	out := make(chan os.Signal, 1)
+	go func() {
+		defer close(out)
+		for {
+			select {
+			case sig, ok := <-in:
+				if !ok {
+					wake()
+					return
+				}
+				select {
+				case out <- sig:
+					wake()
+				case <-ctx.Done():
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return out
 }

@@ -346,11 +346,11 @@ func TestUpdateSettingsKeepsTheAnimatorAndItsSources(t *testing.T) {
 func TestListenerWaitShortensOnlyWhileAnimating(t *testing.T) {
 	{
 		got := listenerWait(nil)
-		require.Equalf(t, time.Duration(100*time.Millisecond), got, "no wake: wait %v, want 100ms", got)
+		require.Equalf(t, listenerIdleWait, got, "no wake: wait %v, want the idle wait", got)
 	}
 	{
 		got := listenerWait(func() (time.Duration, bool) { return 0, false })
-		require.Equalf(t, time.Duration(100*time.Millisecond), got, "idle wake: wait %v, want 100ms", got)
+		require.Equalf(t, listenerIdleWait, got, "idle wake: wait %v, want the idle wait", got)
 	}
 	frame := time.Second / 60
 	{
@@ -359,7 +359,11 @@ func TestListenerWaitShortensOnlyWhileAnimating(t *testing.T) {
 	}
 	{
 		got := listenerWait(func() (time.Duration, bool) { return 500 * time.Millisecond, true })
-		require.Equalf(t, time.Duration(100*time.Millisecond), got, "long wake: wait %v, want the 100ms cap", got)
+		require.Equalf(t, 500*time.Millisecond, got, "timed wake: wait %v, want 500ms", got)
+	}
+	{
+		got := listenerWait(func() (time.Duration, bool) { return 5 * time.Second, true })
+		require.Equalf(t, listenerIdleWait, got, "long wake: wait %v, want the idle wait cap", got)
 	}
 	{
 		got := listenerWait(func() (time.Duration, bool) { return 0, true })
@@ -398,8 +402,8 @@ func TestListenerLoopUsesTheNextWakeWhileAnimating(t *testing.T) {
 		return 0, false
 	}
 	noErr(t, runListener(ctx, source, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}, nextWake: wake}))
-	if len(source.waits) != 3 || source.waits[0] != frame || source.waits[1] != frame || source.waits[2] != 100*time.Millisecond {
-		t.Fatalf("waits = %v, want a frame while animating and 100ms once idle", source.waits)
+	if len(source.waits) != 3 || source.waits[0] != frame || source.waits[1] != frame || source.waits[2] != listenerIdleWait {
+		t.Fatalf("waits = %v, want a frame while animating and the idle wait once idle", source.waits)
 	}
 }
 

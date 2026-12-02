@@ -315,7 +315,7 @@ One leak remains in every run and is not this repository's code: **one 48-byte `
 
 ## Idle listener cost
 
-An idle `listen --menu-bar` should cost almost nothing. The listener loop waits up to 100 ms for a shortcut and then runs every source's `Poll`, so a poll that makes a native call on every pass costs 10 calls a second. The list below shows what each poll does while idle.
+An idle `listen --menu-bar` should cost almost nothing. The listener loop waits for a shortcut and then runs every source's `Poll`. Since 2026-12-01 it waits up to 1 s instead of 100 ms: each native source calls `rg_listener_wake` when it queues something (a tap event, a click, a notification, a URL), which posts one coalesced event to the AppKit or Carbon pump, and the SIGHUP, SIGUSR1 and quit signals wake it the same way. A controller with timed work reports it through its `NextDeadline` (`listener_deadlines.go`), so the loop keeps its 100 ms pace only while such work is pending, such as the stack badge, the new-window action, a Todo display sample or an Enhanced UI read after an activation. The list below shows what each poll does while idle.
 - `stackBadge`, the new-window action, the title bar, the green button, the mouse buttons, drag snapping and the window animator each return at once while their feature is off. The animator shortens the wait only during a motion.
 - The menu bar sync and the relaunch and reload checks are Go-only.
 - The workspace activation observer is notification-driven, with one Accessibility read a second as its fallback.
@@ -348,6 +348,18 @@ All rows were measured on one display, with the user's own applications running.
 | --- | --- | --- | --- | --- |
 | 2026-11-27 | `f8c485f` (before) / 27.2.1 (26B131) | 0.47 s, 0.24 s, 0.25 s (0.4 to 0.8%) | 1425, 0, 3 | 51,903, 52,869, 53,330 (about 880 a second) |
 | 2026-11-27 | `f8c485f` + idle polls gated (after) / 27.2.1 (26B131) | 0.10 s, 0.10 s (0.17%) | 1, 0 | 13,013, 15,818 (about 240 a second) |
+
+On 2026-12-01 the comparison was repeated with the default drag snapping on, beside a running Rectangle 0.86, on macOS 27.2 (one 60 s interval each, `top` idle wakeups, `ps` CPU time). The config had eight Control+Option+F13…F20 shortcuts and no other settings. The listener woke about 20 to 30 times a second at 100 ms and about once a second with the wake.
+
+| Date | Build | Drag snapping | CPU time in 60 s | Idle wakeups |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | `b53504a` (100 ms poll) | on | 0.45 s, 0.45 s | 1203, 1809 |
+| 2026-12-01 | `b53504a` (100 ms poll) | off | 0.22 s | 375 |
+| 2026-12-01 | `b53504a` + listener wake | on | 0.10 s | 57 |
+| 2026-12-01 | `b53504a` + listener wake | off | 0.08 s | 41 |
+| 2026-12-01 | Rectangle 0.86, for reference | on | 0.00 to 0.01 s | 31 to 32 |
+
+`TestNativeListenerWake` (`GOWINDOWMANAGER_NATIVE_WAKE=1`) checks the wake on both pumps: a wake from another goroutine ends a 3 s wait after about 51 ms when sent at 50 ms, a burst of 100 wakes ends one wait only, and a wake after a timed-out wait still works.
 
 The first run of the before build was taken with other activity on the machine, and its numbers are higher than its two later runs. Ablation builds were also measured over 30 s from the same commit, on scratch builds that were not committed. The full poll had 30,691 context switches. Without the Enhanced UI poll it had 15,401, about half the idle cost: that poll made 10 Accessibility focused-application reads a second. Also without the trust and Todo display polls it had 9,072. With no poll at all it had 5,460, and so did a loop that waited 1 s instead of 100 ms. The loop's own wake costs little, and what remains is the 1 s activation fallback read, the 1 s trust sample, and the runtime's and AppKit's own threads.
 

@@ -179,7 +179,7 @@ static void rgStatusRefresh(NSMenu *menu) {
     }
     BOOL wasVisible = [change[NSKeyValueChangeOldKey] boolValue];
     BOOL nowVisible = [change[NSKeyValueChangeNewKey] boolValue];
-    if (wasVisible && !nowVisible) { statusRemovedByUser = true; }
+    if (wasVisible && !nowVisible) { statusRemovedByUser = true; rg_listener_wake(); }
 }
 
 - (void)menuWillOpen:(NSMenu *)menu {
@@ -205,6 +205,7 @@ static void rgStatusRefresh(NSMenu *menu) {
     if (statusQueueCount < RG_STATUS_QUEUE_CAPACITY) {
         statusQueue[(statusQueueHead + statusQueueCount) % RG_STATUS_QUEUE_CAPACITY] = click;
         statusQueueCount++;
+        rg_listener_wake();
     }
 }
 @end

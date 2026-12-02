@@ -108,6 +108,7 @@ static void rgSettingsQueue(NSString *controlID, NSString *value) {
     if (!settingsQueue) settingsQueue = [[NSMutableArray alloc] init];
     if (settingsQueue.count >= RG_SETTINGS_QUEUE_CAPACITY || !controlID || !value) return;
     [settingsQueue addObject:@[controlID, value]];
+    rg_listener_wake();
 }
 
 static NSString *rgSettingsString(id value) {

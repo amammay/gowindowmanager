@@ -74,6 +74,7 @@ static void nwEnqueueLocked(AXUIElementRef element, nwObserver *observation, CFA
     nwQueue[nwQueueCount++] = (nwQueued){
         (AXUIElementRef)CFRetain(element), observation->pid, when, observation->generation
     };
+    rg_listener_wake();
 }
 
 // The observer refcon is the process identifier.
@@ -158,6 +159,7 @@ void rg_app_activation_start(void) {
                 activationBundleID = identifier; // owned
                 activationPending = true;
                 pthread_mutex_unlock(&activationMutex);
+                rg_listener_wake();
             }];
     }
 }
@@ -205,6 +207,7 @@ static void nwPushEvent(int kind, pid_t pid, bool regular) {
     nwEvents[(nwEventHead + nwEventCount) % NW_EVENT_CAP] = (RGWorkspaceEvent){kind, (int)pid, regular};
     nwEventCount++;
     pthread_mutex_unlock(&nwEventMutex);
+    rg_listener_wake();
 }
 
 static void nwObserveWorkspace(void) {

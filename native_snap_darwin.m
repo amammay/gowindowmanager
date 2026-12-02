@@ -42,6 +42,9 @@ static void snapRecord(RGSnapEvent ev) {
     snapRing[(snapHead + snapCount) % RG_SNAP_RING] = ev;
     snapCount++;
     pthread_mutex_unlock(&snapMutex);
+    // A key press only ends a waiting preview, which the next pass does, so it does
+    // not wake the listener on every keystroke.
+    if (ev.kind != RG_SNAP_KEYDOWN) rg_listener_wake();
 }
 
 // Mission Control drag filter (upstream issue #9). A port of upstream

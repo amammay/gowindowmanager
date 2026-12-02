@@ -20,9 +20,9 @@ import (
 // layout are in internal/stackbadge; this file is the state machine that drives
 // them from the natives.
 //
-// The manager is driven by Tick from the listener loop, about every 100 ms, in
-// place of upstream's timer. Its natives are an interface, so tests drive it
-// with fakes.
+// The manager is driven by Tick from the listener loop, about every 100 ms while
+// the badge is on (its NextDeadline), in place of upstream's timer. Its natives are
+// an interface, so tests drive it with fakes.
 
 // stackBadgeManager is the badge's state machine. It holds the list while it is
 // shown and the dwell state of the pointer.
