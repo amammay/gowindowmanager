@@ -13,7 +13,7 @@ func animElement(frame geometry.Rect) (*axWindow, *animAXState, *animFakeRaw) {
 	st := &animAXState{frame: frame}
 	raw := &animFakeRaw{st: st}
 	clock := &animClock{}
-	e := newAXWindow(raw, elementOptions{pid: 4242, hasPID: true, bundle: "com.example.app", hasBundle: true,
+	e := newAXWindow(raw, elementOptions{pid: 4242, bundle: some("com.example.app"),
 		windowID: 7, clock: clock.read, displayRate: 1.0 / 60})
 	return e, st, raw
 }
@@ -95,8 +95,8 @@ func launchElement(frame geometry.Rect, launch float64, launchTime func(pid int3
 	st := &animAXState{frame: frame}
 	raw := &animFakeRaw{st: st}
 	clock := &animClock{}
-	e := newAXWindow(raw, elementOptions{pid: 4242, hasPID: true, windowID: 7,
-		clock: clock.read, displayRate: 1.0 / 60, launch: launch, hasLaunch: true, launchTime: launchTime})
+	e := newAXWindow(raw, elementOptions{pid: 4242, windowID: 7,
+		clock: clock.read, displayRate: 1.0 / 60, launch: some(launch), launchTime: launchTime})
 	return e, st
 }
 
@@ -139,7 +139,7 @@ func TestElementRefusesWritesWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 
 func TestElementWithoutALaunchTimeKeepsTheOldWrites(t *testing.T) {
 	st := &animAXState{frame: geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}}
-	e := newAXWindow(&animFakeRaw{st: st}, elementOptions{pid: 4242, hasPID: true, windowID: 7})
+	e := newAXWindow(&animFakeRaw{st: st}, elementOptions{pid: 4242, windowID: 7})
 	if e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXSuccess ||
 		e.writeAnimationSize(Size{Width: 60, Height: 60}) != AXSuccess {
 		t.Fatal("a nil launch time refused writes")

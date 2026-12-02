@@ -51,20 +51,18 @@ type WindowRaw interface {
 	Release()
 }
 
-// elementOptions holds the identity of a window the element drives.
+// elementOptions holds the identity of a window the element drives. pid is the
+// window's process ID; one that is not positive is unknown.
 type elementOptions struct {
 	pid         int32
-	hasPID      bool
-	bundle      string
-	hasBundle   bool
+	bundle      optional[string]
 	windowID    uint32
 	clock       func() float64
 	displayRate float64 // the display's frame interval, which seeds the resize cadence
-	// launch is the process launch time read when the motion started, and hasLaunch
-	// reports that it was read. launchTime reads the launch time of pid now; nil disables
-	// the identity check, as upstream's mayWrite does not apply to a fake.
-	launch     float64
-	hasLaunch  bool
+	// launch is the process launch time read when the motion started, absent when it
+	// was not read. launchTime reads the launch time of pid now; nil disables the
+	// identity check, as upstream's mayWrite does not apply to a fake.
+	launch     optional[float64]
 	launchTime func(pid int32) (float64, bool)
 }
 
@@ -72,15 +70,13 @@ type elementOptions struct {
 // WindowAnimationWorkerElement with its AX handle behind WindowRaw. It is not safe
 // for concurrent use; the listener loop is its only owner.
 type axWindow struct {
-	raw       WindowRaw
-	pidValue  int32
-	hasPID    bool
-	bundle    string
-	hasBundle bool
-	id        uint32
-	clock     func() float64
-	launch    float64
-	hasLaunch bool
+	raw WindowRaw
+	// pidValue is the window's process ID; one that is not positive is unknown.
+	pidValue int32
+	bundle   optional[string]
+	id       uint32
+	clock    func() float64
+	launch   optional[float64]
 	// launchTime reads the launch time of pid now; nil disables the identity check.
 	launchTime func(pid int32) (float64, bool)
 
@@ -108,13 +104,10 @@ func newAXWindow(raw WindowRaw, opts elementOptions) *axWindow {
 	e := &axWindow{
 		raw:        raw,
 		pidValue:   opts.pid,
-		hasPID:     opts.hasPID,
 		bundle:     opts.bundle,
-		hasBundle:  opts.hasBundle,
 		id:         opts.windowID,
 		clock:      clock,
 		launch:     opts.launch,
-		hasLaunch:  opts.hasLaunch,
 		launchTime: opts.launchTime,
 		st:         newWindowState(),
 		budget:     newFrameBudget(),
@@ -190,9 +183,9 @@ func (e *axWindow) measure(operation string, body func() AXResult) AXResult {
 
 func (e *axWindow) windowID() uint32 { return e.id }
 
-func (e *axWindow) pid() (int32, bool) { return e.pidValue, e.hasPID }
+func (e *axWindow) pid() (int32, bool) { return e.pidValue, e.pidValue > 0 }
 
-func (e *axWindow) bundleIdentifier() (string, bool) { return e.bundle, e.hasBundle }
+func (e *axWindow) bundleIdentifier() (string, bool) { return e.bundle.get() }
 
 func (e *axWindow) isFullScreen() bool {
 	if e.raw == nil {
@@ -329,7 +322,8 @@ func (e *axWindow) mayWrite() bool {
 		return true
 	}
 	current, ok := e.launchTime(e.pidValue)
-	return e.hasLaunch && ok && current == e.launch
+	launch, read := e.launch.get()
+	return read && ok && current == launch
 }
 
 // writeAnimationPosition ports WindowAnimationElement.writeAnimationPosition. It clears the
@@ -625,10 +619,9 @@ type observedFrame struct {
 	now          float64
 	current      geometry.Rect // the observed origin at the planned size
 	currentSize  Size
-	room         Point
-	hasRoom      bool
-	size         Size // the requested size, trimmed to the room the window has
-	safeSize     Size // the size the position may be planned against
+	room         optional[Point] // where the window can grow from, if it has room
+	size         Size            // the requested size, trimmed to the room the window has
+	safeSize     Size            // the size the position may be planned against
 	grows        bool
 	freshSize    bool
 	resizeDue    bool
@@ -673,9 +666,9 @@ func (e *axWindow) planObservedFrame(requested, observed geometry.Rect, placemen
 	st.sizeDeferred = true
 	currentSize := st.resizeResponse.planningSize(sizeOf(observed), now)
 	current := geometry.Rect{X: observed.X, Y: observed.Y, Width: currentSize.Width, Height: currentSize.Height}
-	room, hasRoom := placement.positionBeforeGrowing(current, requested)
+	room := optionalOf(placement.positionBeforeGrowing(current, requested))
 	size := sizeOf(requested)
-	if hasRoom {
+	if room.isSet() {
 		size.Width = swiftMin(size.Width, swiftMax(currentSize.Width, placement.screenFrame.EndX()-observed.X))
 		size.Height = swiftMin(size.Height, swiftMax(currentSize.Height, placement.screenFrame.EndY()-observed.Y))
 	}
@@ -701,7 +694,6 @@ func (e *axWindow) planObservedFrame(requested, observed geometry.Rect, placemen
 		current:      current,
 		currentSize:  currentSize,
 		room:         room,
-		hasRoom:      hasRoom,
 		size:         size,
 		safeSize:     safeSize,
 		grows:        grows,
@@ -727,10 +719,11 @@ func (e *axWindow) planSafePosition(o *observedFrame) {
 	}
 	coordinated := o.placement.coordinatedPosition(o.position, coupledSize, o.previous, o.origin, *st.destination)
 	// At a screen edge, movement may be necessary before growth can fit.
-	if !o.hasRoom || o.room.X == o.observed.X || o.size.Width > o.current.Width {
+	room, hasRoom := o.room.get()
+	if !hasRoom || room.X == o.observed.X || o.size.Width > o.current.Width {
 		o.position.X = coordinated.X
 	}
-	if !o.hasRoom || o.room.Y == o.observed.Y || o.size.Height > o.current.Height {
+	if !hasRoom || room.Y == o.observed.Y || o.size.Height > o.current.Height {
 		o.position.Y = coordinated.Y
 	}
 	moved := o.intermediate.frame(geometry.Rect{X: o.position.X, Y: o.position.Y, Width: o.safeSize.Width, Height: o.safeSize.Height}, o.safeSize, o.origin, 0)
