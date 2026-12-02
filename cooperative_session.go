@@ -172,11 +172,11 @@ func (state *historyState) resetCycles(base int) {
 	state.moveCycleIndex = base
 	state.centerHalfCycleIndex = base
 	state.cornerCycleIndex = base
-	state.cornerSubValid = false
+	state.cornerSub.clear()
 	state.lastSubPosition = ""
 	state.lastShortcutGroup = ""
 	state.lastShortcutAction = ""
-	state.preMaxValid = false
+	state.preMax.clear()
 }
 
 // cooperativeLastAction returns the window's last action when it has one and has

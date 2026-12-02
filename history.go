@@ -12,36 +12,39 @@ type historyWindow interface {
 }
 
 type historyState struct {
-	window               historyWindow
-	restoreFrame         Rect
-	lastFrame            Rect
-	lastAction           string
-	lastShortcutGroup    string
-	lastShortcutAction   string
-	preMaxFrame          Rect
-	preMaxValid          bool
+	window             historyWindow
+	restoreFrame       Rect
+	lastFrame          Rect
+	lastAction         string
+	lastShortcutGroup  string
+	lastShortcutAction string
+	// preMax is the frame a maximize or almost-maximize was planned from, kept
+	// until another placement or a user move invalidates it.
+	preMax               optional[Rect]
 	halfCycleIndex       int
 	moveCycleIndex       int
 	centerHalfCycleIndex int
 	cornerCycleIndex     int
 	cycleSizes           int
-	cornerSubPosition    int
-	cornerSubValid       bool
-	lastSubPosition      string
-	// constrainedFrame is the frame our last failed, app-constrained write left
-	// this window at; constrainedValid is false when no such write is pending.
-	constrainedFrame Rect
-	constrainedValid bool
+	// cornerSub is the quadrant a repeated corner action last moved to.
+	cornerSub       optional[int]
+	lastSubPosition string
+	// constrained is the frame our last failed, app-constrained write left this
+	// window at, absent when no such write is pending.
+	constrained optional[Rect]
 	// actionCount is how many times lastAction has run in a row on this window,
 	// as upstream's RectangleAction.count, which cooperative cleanup reads.
 	actionCount int
-	// cursorScreenFrame and cursorCommand are upstream 2.0.5 CursorScreenHistory for
-	// this window: the frame of the display under the cursor and the command pressed
-	// when cursor screen detection last chose the window's display. cursorScreenSet
-	// is false until the first such press.
-	cursorScreenFrame Rect
-	cursorCommand     string
-	cursorScreenSet   bool
+	// cursorScreen is upstream 2.0.5 CursorScreenHistory for this window, absent
+	// until cursor screen detection first chooses the window's display.
+	cursorScreen optional[cursorScreenRecord]
+}
+
+// cursorScreenRecord is the frame of the display under the cursor and the command
+// pressed when cursor screen detection last chose a window's display.
+type cursorScreenRecord struct {
+	frame   Rect
+	command string
 }
 
 func (s *actionSession) Close() {

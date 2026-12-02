@@ -73,11 +73,10 @@ func ffAssertStatesExceptMarker(t *testing.T, s *actionSession, before []history
 	after := ffSnapshot(s)
 	require.Lenf(t, after, len(before), "tracked %d windows, want %d", len(after), len(before))
 	for i := range after {
-		if !after[i].constrainedValid || after[i].constrainedFrame != marker {
-			t.Fatalf("marker valid=%v frame=%+v, want valid at %+v", after[i].constrainedValid, after[i].constrainedFrame, marker)
+		if got, ok := after[i].constrained.get(); !ok || got != marker {
+			t.Fatalf("marker valid=%v frame=%+v, want valid at %+v", ok, got, marker)
 		}
-		after[i].constrainedValid = false
-		after[i].constrainedFrame = Rect{}
+		after[i].constrained.clear()
 	}
 	require.Equalf(t, after, before, "history changed by constrained failure beyond the marker:\nbefore=%+v\nafter =%+v", before, after)
 }
@@ -88,7 +87,7 @@ func ffMarker(t *testing.T, s *actionSession) (Rect, bool) {
 	if len(s.states) != 1 {
 		t.Fatalf("tracked %d windows, want 1", len(s.states))
 	}
-	return s.states[0].constrainedFrame, s.states[0].constrainedValid
+	return s.states[0].constrained.get()
 }
 
 // (a) A constrained failure, then a genuine user move to a third frame: the next

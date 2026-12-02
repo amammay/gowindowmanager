@@ -279,8 +279,8 @@ func TestCursorScreenDetectionWarpedCursorCountsAsSameDisplay(t *testing.T) {
 	if warps != 1 || w.frame.X < 1000 || w.frame.X >= 2000 {
 		t.Fatalf("after the cycle: warps = %d, frame = %+v; want one warp and the window on B", warps, w.frame)
 	}
-	if !s.states[0].cursorScreenSet || s.states[0].cursorScreenFrame != cursorThreeDisplays[1].Frame {
-		t.Fatalf("recorded cursor display = %+v; want B", s.states[0].cursorScreenFrame)
+	if got, ok := s.states[0].cursorScreen.get(); !ok || got.frame != cursorThreeDisplays[1].Frame {
+		t.Fatalf("recorded cursor display = %+v; want B", got.frame)
 	}
 	// The cursor followed the window, so the next press still cycles on to C.
 	performCursorAction(t, s, "top-left")
@@ -295,7 +295,7 @@ func TestCursorScreenDetectionOffRecordsNothing(t *testing.T) {
 	defer s.Close()
 	performCursorAction(t, s, "left-half")
 	wantFrame(t, w, Rect{0, 0, 500, 800}, "left-half")
-	require.False(t, s.states[0].cursorScreenSet, "cursor display recorded with the setting off")
+	require.False(t, s.states[0].cursorScreen.isSet(), "cursor display recorded with the setting off")
 }
 
 func TestCursorScreenDetectionFallsBackToWindowDisplay(t *testing.T) {

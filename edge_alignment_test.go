@@ -122,7 +122,7 @@ func TestRealignRightHalfCappedWidthAlignsRightAndSucceeds(t *testing.T) {
 	if got := s.states[0].lastFrame; got != a.frame {
 		t.Fatalf("lastFrame=%+v want the realigned frame %+v", got, a.frame)
 	}
-	require.False(t, s.states[0].constrainedValid, "constrained marker still set after a realigned success")
+	require.False(t, s.states[0].constrained.isSet(), "constrained marker still set after a realigned success")
 	s.Close()
 }
 

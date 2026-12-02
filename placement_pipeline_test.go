@@ -54,8 +54,8 @@ func TestForgetUserMoveKeepsConstrainedFrame(t *testing.T) {
 			context: placementContext{frame: moved},
 			history: placementHistory{index: 0, baseCycleIndex: 2, state: &historyState{
 				restoreFrame: Rect{Width: 100, Height: 100}, lastFrame: Rect{Width: 50, Height: 50},
-				lastAction: "left-half", preMaxValid: true, halfCycleIndex: 1, lastSubPosition: "x",
-				constrainedFrame: moved, constrainedValid: constrained,
+				lastAction: "left-half", preMax: some(Rect{}), halfCycleIndex: 1, lastSubPosition: "x",
+				constrained: optional[Rect]{value: moved, ok: constrained},
 			}},
 		}
 		p.forgetUserMove()
@@ -67,7 +67,7 @@ func TestForgetUserMoveKeepsConstrainedFrame(t *testing.T) {
 			t.Fatalf("constrained=%v restore=%v, want %v", constrained, p.history.state.restoreFrame, wantRestore)
 		}
 		state := p.history.state
-		if state.lastAction != "" || state.preMaxValid || state.halfCycleIndex != 2 || state.lastSubPosition != "" {
+		if state.lastAction != "" || state.preMax.isSet() || state.halfCycleIndex != 2 || state.lastSubPosition != "" {
 			t.Fatalf("constrained=%v repeat state kept: %+v", constrained, *state)
 		}
 	}
