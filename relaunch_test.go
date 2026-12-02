@@ -53,25 +53,28 @@ func withSettingsWindow(h *relaunchHandler, rec *relaunchRecord) {
 
 func TestRelaunchRouteTable(t *testing.T) {
 	cases := []struct {
+		name                                       string
 		hasMenu, hasSettings, opensMenu, hasConfig bool
 		want                                       relaunchAction
 		note                                       bool
 	}{
-		{true, true, true, true, relaunchOpenMenu, false},
-		{true, true, true, false, relaunchOpenMenu, false},
-		{true, true, false, true, relaunchOpenSettings, false},
-		{true, true, false, false, relaunchOpenSettings, false},
-		{true, false, true, true, relaunchOpenMenu, false},
-		{true, false, false, true, relaunchOpenConfig, true},
-		{true, false, false, false, relaunchOpenMenu, true},
-		{false, false, true, true, relaunchNothing, true},
-		{false, false, true, false, relaunchNothing, true},
-		{false, false, false, true, relaunchOpenConfig, true},
-		{false, false, false, false, relaunchNothing, true},
+		{"menu settings opens-menu config", true, true, true, true, relaunchOpenMenu, false},
+		{"menu settings opens-menu", true, true, true, false, relaunchOpenMenu, false},
+		{"menu settings config", true, true, false, true, relaunchOpenSettings, false},
+		{"menu settings", true, true, false, false, relaunchOpenSettings, false},
+		{"menu opens-menu config", true, false, true, true, relaunchOpenMenu, false},
+		{"menu config", true, false, false, true, relaunchOpenConfig, true},
+		{"menu only", true, false, false, false, relaunchOpenMenu, true},
+		{"opens-menu config", false, false, true, true, relaunchNothing, true},
+		{"opens-menu only", false, false, true, false, relaunchNothing, true},
+		{"config only", false, false, false, true, relaunchOpenConfig, true},
+		{"nothing", false, false, false, false, relaunchNothing, true},
 	}
 	for _, c := range cases {
-		got, note := relaunchRoute(c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig)
-		assert.Falsef(t, got != c.want || (note != "") != c.note, "route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v", c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
+		t.Run(c.name, func(t *testing.T) {
+			got, note := relaunchRoute(c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig)
+			assert.Falsef(t, got != c.want || (note != "") != c.note, "route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v", c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
+		})
 	}
 }
 

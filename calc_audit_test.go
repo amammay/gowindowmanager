@@ -12,18 +12,21 @@ import (
 // The expectations below are hand-derived from upstream's formulas.
 
 func TestCenterOffsetYMirrorsBottomOriginRounding(t *testing.T) {
-	for _, tc := range []struct{ span, size, want float64 }{
-		{800, 300, 250},   // even leftover: no rounding
-		{801, 300, 250},   // 501: bottom offset round(250.5)=251, top 250
-		{1055, 950, 52},   // 105: bottom 53, top 52
-		{800, 1050, -125}, // -250
-		{800, 1049, -124}, // -249: round(-124.5) = -125, top = -249+125
-		{1055, 527.5, 263.5},
+	for _, tc := range []struct {
+		name             string
+		span, size, want float64
+	}{
+		{"even leftover", 800, 300, 250},                     // even leftover: no rounding
+		{"odd leftover", 801, 300, 250},                      // 501: bottom offset round(250.5)=251, top 250
+		{"odd leftover on a larger span", 1055, 950, 52},     // 105: bottom 53, top 52
+		{"window taller than the span", 800, 1050, -125},     // -250
+		{"window taller with odd overflow", 800, 1049, -124}, // -249: round(-124.5) = -125, top = -249+125
+		{"fractional size", 1055, 527.5, 263.5},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := centerOffsetY(tc.span, tc.size)
 			assert.Equalf(t, tc.want, got, "centerOffsetY(%v, %v) = %v; want %v", tc.span, tc.size, got, tc.want)
-		}
+		})
 	}
 }
 

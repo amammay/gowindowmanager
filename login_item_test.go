@@ -327,21 +327,24 @@ func TestDefaultLoginItemAgentUsesHome(t *testing.T) {
 
 func TestParseLoginItemArgs(t *testing.T) {
 	valid := []struct {
+		name string
 		args []string
 		want loginItemArgs
 	}{
-		{[]string{"login-item", "install"}, loginItemArgs{verb: "install"}},
-		{[]string{"login-item", "install", "--menu-bar"}, loginItemArgs{verb: "install", menuBar: true}},
-		{[]string{"login-item", "install", "--config", "a.json", "--menu-bar"}, loginItemArgs{verb: "install", configPath: "a.json", menuBar: true}},
-		{[]string{"login-item", "install", "--menu-bar", "--config", "a.json"}, loginItemArgs{verb: "install", configPath: "a.json", menuBar: true}},
-		{[]string{"login-item", "remove"}, loginItemArgs{verb: "remove"}},
-		{[]string{"login-item", "status"}, loginItemArgs{verb: "status"}},
+		{"install", []string{"login-item", "install"}, loginItemArgs{verb: "install"}},
+		{"install with menu bar", []string{"login-item", "install", "--menu-bar"}, loginItemArgs{verb: "install", menuBar: true}},
+		{"install with config before menu bar", []string{"login-item", "install", "--config", "a.json", "--menu-bar"}, loginItemArgs{verb: "install", configPath: "a.json", menuBar: true}},
+		{"install with menu bar before config", []string{"login-item", "install", "--menu-bar", "--config", "a.json"}, loginItemArgs{verb: "install", configPath: "a.json", menuBar: true}},
+		{"remove", []string{"login-item", "remove"}, loginItemArgs{verb: "remove"}},
+		{"status", []string{"login-item", "status"}, loginItemArgs{verb: "status"}},
 	}
 	for _, tc := range valid {
-		got, err := parseLoginItemArgs(tc.args)
-		require.Falsef(t, err != nil || got != tc.want, "parseLoginItemArgs(%q) = %+v %v; want %+v", tc.args, got, err, tc.want)
-		command, path, help, err := parseCommand(tc.args)
-		require.Falsef(t, err != nil || help || command != loginItemCommand || path != tc.want.configPath, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseLoginItemArgs(tc.args)
+			require.Falsef(t, err != nil || got != tc.want, "parseLoginItemArgs(%q) = %+v %v; want %+v", tc.args, got, err, tc.want)
+			command, path, help, err := parseCommand(tc.args)
+			require.Falsef(t, err != nil || help || command != loginItemCommand || path != tc.want.configPath, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+		})
 	}
 	invalid := [][]string{
 		{"login-item"},

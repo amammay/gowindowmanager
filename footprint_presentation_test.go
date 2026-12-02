@@ -35,23 +35,24 @@ func TestFootprintAnimationFrame(t *testing.T) {
 func TestFootprintAnimationStart(t *testing.T) {
 	target := Rect{X: -600, Y: -300, Width: 600, Height: 400}
 	for _, tc := range []struct {
+		name      string
 		direction snaparea.Directional
 		want      Rect
 	}{
-		{snaparea.DirTopLeft, Rect{-600, -300, 1, 1}},
-		{snaparea.DirTop, Rect{-300, -300, 1, 1}},
-		{snaparea.DirTopRight, Rect{-1, -300, 1, 1}},
-		{snaparea.DirLeft, Rect{-600, -100, 1, 1}},
-		{snaparea.DirRight, Rect{-1, -100, 1, 1}},
-		{snaparea.DirBottomLeft, Rect{-600, 99, 1, 1}},
-		{snaparea.DirBottom, Rect{-300, 99, 1, 1}},
-		{snaparea.DirBottomRight, Rect{-1, 99, 1, 1}},
-		{snaparea.DirCenter, Rect{}},
+		{"top left", snaparea.DirTopLeft, Rect{-600, -300, 1, 1}},
+		{"top", snaparea.DirTop, Rect{-300, -300, 1, 1}},
+		{"top right", snaparea.DirTopRight, Rect{-1, -300, 1, 1}},
+		{"left", snaparea.DirLeft, Rect{-600, -100, 1, 1}},
+		{"right", snaparea.DirRight, Rect{-1, -100, 1, 1}},
+		{"bottom left", snaparea.DirBottomLeft, Rect{-600, 99, 1, 1}},
+		{"bottom", snaparea.DirBottom, Rect{-300, 99, 1, 1}},
+		{"bottom right", snaparea.DirBottomRight, Rect{-1, 99, 1, 1}},
+		{"center", snaparea.DirCenter, Rect{}},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := footprintAnimationStart(target, tc.direction)
 			assert.Equalf(t, tc.want, got, "direction %v: initial frame = %+v, want %+v", tc.direction, got, tc.want)
-		}
+		})
 	}
 	tiny := Rect{X: 10, Y: 20, Width: 0.5, Height: 0.5}
 	{

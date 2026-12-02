@@ -49,20 +49,23 @@ func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
 	displays := []Display{a, b, c}
 	window := Rect{X: 10, Y: 110, Width: 20, Height: 20}
 	for _, tc := range []struct {
+		name     string
 		ordering int
 		next     Display
 		previous Display
 		indexed  Display
-	}{{screenOrderingMidX, c, b, c}, {screenOrderingMinX, b, c, b}, {screenOrderingYThenMinX, b, c, a}} {
-		for _, route := range []struct {
-			action string
-			dest   Display
-		}{{"next-display", tc.next}, {"previous-display", tc.previous}, {"display-two", tc.indexed}} {
-			got, err := PlacementWithScreenOrdering(window, displays, 0, route.action, tc.ordering)
-			require.NoErrorf(t, err, "ordering %d %s: %v", tc.ordering, route.action, err)
-			want := transferRect(window, a.Visible, route.dest.Visible, 4)
-			assert.Equalf(t, want, got, "ordering %d %s = %+v, want %+v", tc.ordering, route.action, got, want)
-		}
+	}{{"mid x", screenOrderingMidX, c, b, c}, {"min x", screenOrderingMinX, b, c, b}, {"y then min x", screenOrderingYThenMinX, b, c, a}} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, route := range []struct {
+				action string
+				dest   Display
+			}{{"next-display", tc.next}, {"previous-display", tc.previous}, {"display-two", tc.indexed}} {
+				got, err := PlacementWithScreenOrdering(window, displays, 0, route.action, tc.ordering)
+				require.NoErrorf(t, err, "ordering %d %s: %v", tc.ordering, route.action, err)
+				want := transferRect(window, a.Visible, route.dest.Visible, 4)
+				assert.Equalf(t, want, got, "ordering %d %s = %+v, want %+v", tc.ordering, route.action, got, want)
+			}
+		})
 	}
 	defaultGot, err := Placement(window, displays, 0, "next-display")
 	require.NoError(t, err)

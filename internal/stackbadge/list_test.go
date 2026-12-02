@@ -10,22 +10,25 @@ import (
 
 func TestSelectionTable(t *testing.T) {
 	tests := []struct {
+		name                  string
 		current, delta, count int
 		want                  int
 		ok                    bool
 	}{
-		{0, -1, 3, 0, true},
-		{0, 1, 3, 1, true},
-		{2, 1, 3, 2, true},
-		{1, 1, 3, 2, true},
-		{2, -5, 3, 0, true},
-		{1, 0, 1, 0, true},
-		{0, 1, 0, 0, false},
-		{0, -1, 0, 0, false},
+		{"up from the first row stays", 0, -1, 3, 0, true},
+		{"down from the first row", 0, 1, 3, 1, true},
+		{"down from the last row stays", 2, 1, 3, 2, true},
+		{"down from the middle row", 1, 1, 3, 2, true},
+		{"large step up clamps to the first row", 2, -5, 3, 0, true},
+		{"no step in a single row", 1, 0, 1, 0, true},
+		{"down in an empty list", 0, 1, 0, 0, false},
+		{"up in an empty list", 0, -1, 0, 0, false},
 	}
 	for _, tt := range tests {
-		got, ok := Selection(tt.current, tt.delta, tt.count)
-		assert.Falsef(t, got != tt.want || ok != tt.ok, "Selection(%d, %d, %d) = %d, %v; want %d, %v", tt.current, tt.delta, tt.count, got, ok, tt.want, tt.ok)
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := Selection(tt.current, tt.delta, tt.count)
+			assert.Falsef(t, got != tt.want || ok != tt.ok, "Selection(%d, %d, %d) = %d, %v; want %d, %v", tt.current, tt.delta, tt.count, got, ok, tt.want, tt.ok)
+		})
 	}
 }
 

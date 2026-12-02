@@ -143,19 +143,20 @@ func TestSkipReasons(t *testing.T) {
 
 func TestExitCodes(t *testing.T) {
 	for _, tc := range []struct {
+		name string
 		err  error
 		want int
 	}{
-		{errors.New("x"), exitFailed},
-		{skipped(skipDisabledApp, errors.New("x")), exitSkipped},
-		{skipped(skipNoEligibleWindow, errors.New("x")), exitSkipped},
-		{&classifiedDiagnosticError{diagnosticAccessibility, errors.New("x")}, exitNotAuthorized},
-		{fmt.Errorf("w: %w", &constrainedPlacementError{msg: "x"}), exitConstrained},
+		{"plain error fails", errors.New("x"), exitFailed},
+		{"skipped for a disabled app", skipped(skipDisabledApp, errors.New("x")), exitSkipped},
+		{"skipped with no eligible window", skipped(skipNoEligibleWindow, errors.New("x")), exitSkipped},
+		{"accessibility is not authorized", &classifiedDiagnosticError{diagnosticAccessibility, errors.New("x")}, exitNotAuthorized},
+		{"wrapped constrained placement", fmt.Errorf("w: %w", &constrainedPlacementError{msg: "x"}), exitConstrained},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := exitCodeFor(tc.err)
 			assert.Equalf(t, tc.want, got, "exitCodeFor(%v) = %d, want %d", tc.err, got, tc.want)
-		}
+		})
 	}
 }
 
@@ -200,22 +201,25 @@ func TestExportFilters(t *testing.T) {
 		rec(now.Add(-time.Minute), "shortcut", "applied") +
 		`{"code":"invalid_config","message":"m"}` + "\n")
 	for _, tc := range []struct {
+		name string
 		args []string
 		want int
 	}{
-		{nil, 4},
-		{[]string{"--since", "1h"}, 2},
-		{[]string{"--since=" + now.Add(-2*time.Minute).Format(time.RFC3339)}, 1},
-		{[]string{"--source", "shortcut"}, 2},
-		{[]string{"--outcome", "skipped"}, 1},
-		{[]string{"--source", "shortcut", "--outcome", "applied", "--since", "1h"}, 1},
+		{"no filters", nil, 4},
+		{"since one hour", []string{"--since", "1h"}, 2},
+		{"since a timestamp", []string{"--since=" + now.Add(-2*time.Minute).Format(time.RFC3339)}, 1},
+		{"source", []string{"--source", "shortcut"}, 2},
+		{"outcome", []string{"--outcome", "skipped"}, 1},
+		{"source outcome and since together", []string{"--source", "shortcut", "--outcome", "applied", "--since", "1h"}, 1},
 	} {
-		f, err := parseExportFilter(tc.args, now)
-		require.NoError(t, err)
-		{
-			got := bytes.Count(filterDiagnostics(data, f), []byte("\n"))
-			assert.Equalf(t, tc.want, got, "%v kept %d lines, want %d", tc.args, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			f, err := parseExportFilter(tc.args, now)
+			require.NoError(t, err)
+			{
+				got := bytes.Count(filterDiagnostics(data, f), []byte("\n"))
+				assert.Equalf(t, tc.want, got, "%v kept %d lines, want %d", tc.args, got, tc.want)
+			}
+		})
 	}
 	for _, bad := range []struct {
 		args []string

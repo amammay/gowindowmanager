@@ -83,16 +83,19 @@ func TestApplyScreenEdgeGapsMainScreenOnly(t *testing.T) {
 	}
 	g := screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40, MainScreenOnly: true}
 	for _, tc := range []struct {
+		name    string
 		primary int
 		want    [2]Rect
 	}{
-		{0, [2]Rect{{30, 10, 930, 770}, {1000, 0, 1000, 800}}},
-		{1, [2]Rect{{0, 0, 1000, 800}, {1030, 10, 930, 770}}},
+		{"first display is primary", 0, [2]Rect{{30, 10, 930, 770}, {1000, 0, 1000, 800}}},
+		{"second display is primary", 1, [2]Rect{{0, 0, 1000, 800}, {1030, 10, 930, 770}}},
 	} {
-		got := applyScreenEdgeGaps(displays, tc.primary, g)
-		if got[0].Visible != tc.want[0] || got[1].Visible != tc.want[1] {
-			require.FailNowf(t, "test failure", "primary %d: Visible = %+v, %+v; want %+v", tc.primary, got[0].Visible, got[1].Visible, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got := applyScreenEdgeGaps(displays, tc.primary, g)
+			if got[0].Visible != tc.want[0] || got[1].Visible != tc.want[1] {
+				require.FailNowf(t, "test failure", "primary %d: Visible = %+v, %+v; want %+v", tc.primary, got[0].Visible, got[1].Visible, tc.want)
+			}
+		})
 	}
 	all := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{Top: 10, Bottom: 20, Left: 30, Right: 40})
 	if all[1].Visible != (Rect{1030, 10, 930, 770}) {

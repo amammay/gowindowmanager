@@ -316,20 +316,21 @@ func TestRepeatedCornersUseDisplayOrientationForExpansionAxis(t *testing.T) {
 func TestCornerCycleExpansionModeResolvesAxis(t *testing.T) {
 	landscape, portrait, square := Rect{0, 0, 1200, 900}, Rect{0, 0, 900, 1200}, Rect{0, 0, 1000, 1000}
 	for _, tc := range []struct {
+		name   string
 		mode   int
 		screen Rect
 		want   int
 	}{
-		{cornerCycleExpansionHorizontal, portrait, cornerCycleExpansionHorizontal},
-		{cornerCycleExpansionVertical, landscape, cornerCycleExpansionVertical},
-		{cornerCycleExpansionDisplayOrientation, landscape, cornerCycleExpansionHorizontal},
-		{cornerCycleExpansionDisplayOrientation, portrait, cornerCycleExpansionVertical},
-		{cornerCycleExpansionDisplayOrientation, square, cornerCycleExpansionVertical},
+		{"horizontal on portrait", cornerCycleExpansionHorizontal, portrait, cornerCycleExpansionHorizontal},
+		{"vertical on landscape", cornerCycleExpansionVertical, landscape, cornerCycleExpansionVertical},
+		{"orientation on landscape", cornerCycleExpansionDisplayOrientation, landscape, cornerCycleExpansionHorizontal},
+		{"orientation on portrait", cornerCycleExpansionDisplayOrientation, portrait, cornerCycleExpansionVertical},
+		{"orientation on square", cornerCycleExpansionDisplayOrientation, square, cornerCycleExpansionVertical},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := coop.CornerCycleAxisFor(tc.mode, coop.Rect(tc.screen))
 			assert.Equalf(t, tc.want, got, "coop.CornerCycleAxisFor(%d, coop.Rect(%v)) = %d; want %d", tc.mode, tc.screen, got, tc.want)
-		}
+		})
 	}
 	require.False(t, cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2, "corner cycle expansion mode values changed")
 }

@@ -46,18 +46,21 @@ func TestVerticalBandsMatchUpstreamFormulas(t *testing.T) {
 
 func TestCenterHalfMatchesUpstreamRounding(t *testing.T) {
 	d, _ := LookupAction("center-half")
-	for _, tc := range []struct{ frame, want Rect }{
+	for _, tc := range []struct {
+		name        string
+		frame, want Rect
+	}{
 		// landscape: width round(1001/2)=501 (half away from zero), x = round(500/2)+minX.
-		{Rect{-11, 4, 1001, 1000}, Rect{239, 4, 501, 1000}},
+		{"landscape odd width", Rect{-11, 4, 1001, 1000}, Rect{239, 4, 501, 1000}},
 		// 1366.5/2 = 683.25 -> 683; (1366.5-683)/2 = 341.75 -> 342; +13.
-		{Rect{13, 9, 1366.5, 727.25}, Rect{355, 9, 683, 727.25}},
+		{"landscape fractional width", Rect{13, 9, 1366.5, 727.25}, Rect{355, 9, 683, 727.25}},
 		// portrait: height round(1003/2)=502; bottom offset round(501/2=250.5)=251, so top offset 1003-251-502=250.
-		{Rect{0, 0, 1001, 1003}, Rect{0, 250, 1001, 502}},
+		{"portrait odd height", Rect{0, 0, 1001, 1003}, Rect{0, 250, 1001, 502}},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := placeOn(Rect{}, tc.frame, d)
 			assert.Equalf(t, tc.want, got, "center-half on %v = %v; want %v", tc.frame, got, tc.want)
-		}
+		})
 	}
 }
 

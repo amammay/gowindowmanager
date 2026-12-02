@@ -239,18 +239,21 @@ func TestAcrossAndResizeFailedBoundaryDoesNotAdvanceSize(t *testing.T) {
 func TestAcrossModesSingleDisplayBehavior(t *testing.T) {
 	displays := []Display{{Visible: Rect{0, 0, 800, 600}}}
 	for _, tc := range []struct {
+		name string
 		mode SubsequentExecutionMode
 		want Rect
-	}{{SubsequentAcrossMonitor, Rect{0, 0, 400, 600}}, {SubsequentAcrossAndResize, Rect{0, 0, 533, 600}}} {
-		a := fakeState(string(tc.mode), Rect{10, 10, 100, 100})
-		b := windowBackend(a, 2, displays)
-		s := newFakeSession(b, false)
-		s.subsequentExecutionMode = tc.mode
-		mustPerform(t, s, "left-half", "left-half")
-		if a.frame != tc.want {
-			assert.Failf(t, "test failure", "%s got %+v want %+v", tc.mode, a.frame, tc.want)
-		}
-		s.Close()
+	}{{"across monitor", SubsequentAcrossMonitor, Rect{0, 0, 400, 600}}, {"across and resize", SubsequentAcrossAndResize, Rect{0, 0, 533, 600}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := fakeState(string(tc.mode), Rect{10, 10, 100, 100})
+			b := windowBackend(a, 2, displays)
+			s := newFakeSession(b, false)
+			s.subsequentExecutionMode = tc.mode
+			mustPerform(t, s, "left-half", "left-half")
+			if a.frame != tc.want {
+				assert.Failf(t, "test failure", "%s got %+v want %+v", tc.mode, a.frame, tc.want)
+			}
+			s.Close()
+		})
 	}
 }
 

@@ -18,31 +18,34 @@ func TestDiagnosticClassification(t *testing.T) {
 	secret := errors.New("/Users/someone/secret window title")
 	classified := func(code diagnosticCode) error { return &classifiedDiagnosticError{code, secret} }
 	for _, tc := range []struct {
+		name string
 		err  error
 		code diagnosticCode
 		exit int
 	}{
-		{classified(diagnosticInvalidArguments), diagnosticInvalidArguments, exitFailed},
-		{classified(diagnosticConfigRead), diagnosticConfigRead, exitFailed},
-		{classified(diagnosticInvalidConfig), diagnosticInvalidConfig, exitFailed},
-		{classified(diagnosticAccessibility), diagnosticAccessibility, exitNotAuthorized},
-		{classified(diagnosticRegistration), diagnosticRegistration, exitFailed},
-		{classified("a code without a message"), diagnosticUnknown, exitFailed},
-		{skipped(skipDisabledApp, secret), diagnosticSkipped, exitSkipped},
-		{skipped(skipNotAuthorized, secret), diagnosticSkipped, exitNotAuthorized},
-		{&constrainedPlacementError{msg: secret.Error()}, diagnosticConstrained, exitConstrained},
-		{&listenerRunningError{}, diagnosticAlreadyRunning, exitFailed},
-		{errNoDisplays, diagnosticNoDisplays, exitFailed},
-		{secret, diagnosticUnknown, exitFailed},
+		{"invalid arguments", classified(diagnosticInvalidArguments), diagnosticInvalidArguments, exitFailed},
+		{"config read", classified(diagnosticConfigRead), diagnosticConfigRead, exitFailed},
+		{"invalid config", classified(diagnosticInvalidConfig), diagnosticInvalidConfig, exitFailed},
+		{"accessibility", classified(diagnosticAccessibility), diagnosticAccessibility, exitNotAuthorized},
+		{"registration", classified(diagnosticRegistration), diagnosticRegistration, exitFailed},
+		{"code without a message", classified("a code without a message"), diagnosticUnknown, exitFailed},
+		{"skipped for a disabled app", skipped(skipDisabledApp, secret), diagnosticSkipped, exitSkipped},
+		{"skipped when not authorized", skipped(skipNotAuthorized, secret), diagnosticSkipped, exitNotAuthorized},
+		{"constrained placement", &constrainedPlacementError{msg: secret.Error()}, diagnosticConstrained, exitConstrained},
+		{"listener already running", &listenerRunningError{}, diagnosticAlreadyRunning, exitFailed},
+		{"no displays", errNoDisplays, diagnosticNoDisplays, exitFailed},
+		{"unclassified error", secret, diagnosticUnknown, exitFailed},
 	} {
-		for _, err := range []error{tc.err, fmt.Errorf("while placing: %w", tc.err)} {
-			got := describeDiagnostic(err)
-			assert.Falsef(t, got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret"), "describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
-			{
-				exit := exitCodeFor(err)
-				assert.Equalf(t, tc.exit, exit, "exitCodeFor(%T %s) = %d; want %d", tc.err, tc.code, exit, tc.exit)
+		t.Run(tc.name, func(t *testing.T) {
+			for _, err := range []error{tc.err, fmt.Errorf("while placing: %w", tc.err)} {
+				got := describeDiagnostic(err)
+				assert.Falsef(t, got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret"), "describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
+				{
+					exit := exitCodeFor(err)
+					assert.Equalf(t, tc.exit, exit, "exitCodeFor(%T %s) = %d; want %d", tc.err, tc.code, exit, tc.exit)
+				}
 			}
-		}
+		})
 	}
 }
 
