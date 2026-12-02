@@ -303,7 +303,7 @@ func (w *focusedWindow) windowID() (uint32, bool) {
 	}
 	hash, hasHash := elementHash(w.handle)
 	runtime.KeepAlive(w)
-	return resolveWindowID(0, false, w.processID, frame, hasFrame, onScreenSpaceRecords, hash, hasHash)
+	return resolveWindowID(windowIDInput{PID: w.processID, Frame: frame, HasFrame: hasFrame, Hash: hash, HasHash: hasHash}, onScreenSpaceRecords)
 }
 
 // elementHash is CFHash of a retained Accessibility window handle.
@@ -383,7 +383,7 @@ func (darwinCooperativeWindows) Windows() ([]coopLiveWindow, error) {
 				processID: int(record.processID),
 			},
 		}
-		inputs[i] = windowIDInput{ID: out[i].ID, PID: int(record.processID), Frame: frame, Hash: hash, HasHash: hasHash}
+		inputs[i] = windowIDInput{ID: out[i].ID, PID: int(record.processID), Frame: frame, HasFrame: true, Hash: hash, HasHash: hasHash}
 	}
 	// A window whose CGWindowID is unavailable takes the same chain as windowID, with one
 	// shared on-screen list read for the whole enumeration.

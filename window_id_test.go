@@ -11,7 +11,7 @@ func TestResolveWindowIDRealIDWins(t *testing.T) {
 		require.FailNow(t, "list must not be read when the real ID exists")
 		return nil
 	}
-	id, ok := resolveWindowID(42, true, 7, Rect{1, 2, 3, 4}, true, list, 99, true)
+	id, ok := resolveWindowID(windowIDInput{ID: 42, PID: 7, Frame: Rect{1, 2, 3, 4}, HasFrame: true, Hash: 99, HasHash: true}, list)
 	require.True(t, ok, "real ID unavailable")
 	require.Equal(t, uint32(42), id)
 }
@@ -25,7 +25,7 @@ func TestResolveWindowIDListMatch(t *testing.T) {
 			{id: 9, pid: 7, frame: frame},
 		}
 	}
-	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0, false)
+	id, ok := resolveWindowID(windowIDInput{PID: 7, Frame: frame, HasFrame: true}, list)
 	require.True(t, ok, "list match unavailable")
 	require.Equal(t, uint32(9), id, "first record of pid 7 with the frame")
 }
@@ -35,7 +35,7 @@ func TestResolveWindowIDFirstMatchWins(t *testing.T) {
 	list := func() []spaceWindowRecord {
 		return []spaceWindowRecord{{id: 11, pid: 3, frame: frame}, {id: 12, pid: 3, frame: frame}}
 	}
-	id, ok := resolveWindowID(0, false, 3, frame, true, list, 0, false)
+	id, ok := resolveWindowID(windowIDInput{PID: 3, Frame: frame, HasFrame: true}, list)
 	require.True(t, ok, "first match unavailable")
 	require.Equal(t, uint32(11), id)
 }
@@ -45,7 +45,7 @@ func TestResolveWindowIDFrameMismatchFallsThroughToDerived(t *testing.T) {
 	list := func() []spaceWindowRecord {
 		return []spaceWindowRecord{{id: 9, pid: 7, frame: Rect{X: 10.5, Y: 20, Width: 300, Height: 400}}}
 	}
-	id, ok := resolveWindowID(0, false, 7, frame, true, list, 0x1234, true)
+	id, ok := resolveWindowID(windowIDInput{PID: 7, Frame: frame, HasFrame: true, Hash: 0x1234, HasHash: true}, list)
 	if !ok || id != derivedWindowID(0x1234) || !isDerivedWindowID(id) {
 		t.Fatalf("frame off by 0.5: got %#x, %v; want derived %#x", id, ok, derivedWindowID(0x1234))
 	}
@@ -57,7 +57,7 @@ func TestResolveWindowIDPIDZeroSkipsList(t *testing.T) {
 		require.FailNow(t, "list must not be read without a pid")
 		return nil
 	}
-	id, ok := resolveWindowID(0, false, 0, frame, true, list, 5, true)
+	id, ok := resolveWindowID(windowIDInput{Frame: frame, HasFrame: true, Hash: 5, HasHash: true}, list)
 	require.True(t, ok, "pid 0 derived ID unavailable")
 	require.Equal(t, derivedWindowID(5), id)
 }
@@ -68,7 +68,7 @@ func TestResolveWindowIDNoFrameNoIDUsesNothing(t *testing.T) {
 		return nil
 	}
 	{
-		id, ok := resolveWindowID(0, false, 7, Rect{}, false, list, 5, true)
+		id, ok := resolveWindowID(windowIDInput{PID: 7, Hash: 5, HasHash: true}, list)
 		require.False(t, ok, "no frame resolved")
 		require.Zero(t, id)
 	}
@@ -76,19 +76,19 @@ func TestResolveWindowIDNoFrameNoIDUsesNothing(t *testing.T) {
 
 func TestResolveWindowIDNullFrameHasNoDerivedID(t *testing.T) {
 	null := coopNullRect()
-	id, ok := resolveWindowID(0, false, 0, null, true, nil, 5, true)
+	id, ok := resolveWindowID(windowIDInput{Frame: null, HasFrame: true, Hash: 5, HasHash: true}, nil)
 	require.False(t, ok, "null frame: got %#x; want none", id)
 }
 
 func TestResolveWindowIDNoHashNoDerivedID(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	id, ok := resolveWindowID(0, false, 0, frame, true, nil, 0, false)
+	id, ok := resolveWindowID(windowIDInput{Frame: frame, HasFrame: true}, nil)
 	require.False(t, ok, "no hash: got %#x; want none", id)
 }
 
 func TestResolveWindowIDNilListIsSafe(t *testing.T) {
 	frame := Rect{X: 1, Y: 1, Width: 2, Height: 2}
-	id, ok := resolveWindowID(0, false, 7, frame, true, nil, 5, true)
+	id, ok := resolveWindowID(windowIDInput{PID: 7, Frame: frame, HasFrame: true, Hash: 5, HasHash: true}, nil)
 	require.True(t, ok, "nil list derived ID unavailable")
 	require.Equal(t, derivedWindowID(5), id)
 }
@@ -123,10 +123,10 @@ func TestResolveWindowIDsBatchReadsListOnce(t *testing.T) {
 		return []spaceWindowRecord{{id: 77, pid: 4, frame: frame}}
 	}
 	inputs := []windowIDInput{
-		{ID: 0, PID: 4, Frame: frame, Hash: 1, HasHash: true},
-		{ID: 0, PID: 4, Frame: Rect{X: 9, Y: 9, Width: 9, Height: 9}, Hash: 2, HasHash: true},
-		{ID: 31, PID: 4, Frame: frame},
-		{ID: 0, PID: 0, Frame: frame},
+		{PID: 4, Frame: frame, HasFrame: true, Hash: 1, HasHash: true},
+		{PID: 4, Frame: Rect{X: 9, Y: 9, Width: 9, Height: 9}, HasFrame: true, Hash: 2, HasHash: true},
+		{ID: 31, PID: 4, Frame: frame, HasFrame: true},
+		{Frame: frame, HasFrame: true},
 	}
 	got := resolveWindowIDs(inputs, list)
 	want := []uint32{77, derivedWindowID(2), 31, 0}

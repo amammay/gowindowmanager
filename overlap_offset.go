@@ -119,14 +119,13 @@ func overlapCascadedRect(r Rect, occupied []Point, screen Rect, offset float64, 
 
 // applyOverlapOffset ports OverlapOffsetGeometry.applyOverlapOffsetIfNeeded. rect
 // is the placement, screen the visible frame it lands on, and windows the
-// on-screen windows. hasWindowID is false when the focused window's identifier is
-// unknown, which upstream treats as no offset. windowID is the focused window,
-// which is never an obstacle to itself. primaryHeight is the height of the
+// on-screen windows. windowID is the focused window, which is never an obstacle
+// to itself; a caller without it applies no offset, as upstream does. primaryHeight is the height of the
 // primary display, which the AppKit flip uses. offsetSize and maxCascade are the
 // cyclingOverlapOffsetSize and cyclingOverlapMaxCascade settings; the cascade
 // count is clamped to 1 through 5 as upstream clamps it.
-func applyOverlapOffset(rect Rect, windowID stackWindowID, hasWindowID bool, screen Rect, windows []overlapWindow, primaryHeight, offsetSize float64, maxCascade int) Rect {
-	if offsetSize <= 0 || !hasWindowID {
+func applyOverlapOffset(rect Rect, windowID stackWindowID, screen Rect, windows []overlapWindow, primaryHeight, offsetSize float64, maxCascade int) Rect {
+	if offsetSize <= 0 {
 		return rect
 	}
 	screenA := flipOverlapRect(screen, primaryHeight)

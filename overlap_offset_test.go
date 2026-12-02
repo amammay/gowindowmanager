@@ -19,7 +19,7 @@ var overlapScreen = Rect{0, 0, 1000, 800}
 const overlapPrimaryHeight = 800
 
 func overlapOffsetOf(rect Rect, windows []overlapWindow, offset float64, maxCascade int) Rect {
-	return applyOverlapOffset(rect, 1, true, overlapScreen, windows, overlapPrimaryHeight, offset, maxCascade)
+	return applyOverlapOffset(rect, 1, overlapScreen, windows, overlapPrimaryHeight, offset, maxCascade)
 }
 
 func TestOverlapOffsetAppliesOnExactOverlap(t *testing.T) {
@@ -129,17 +129,13 @@ func TestOverlapOffsetIgnoresOwnWindow(t *testing.T) {
 	}
 }
 
-func TestOverlapOffsetNeedsFocusedWindowID(t *testing.T) {
+// TestOverlapOffsetNeedsPositiveSize covers a zero offset size. An unknown
+// focused window ID is covered by TestOverlapOffsetSessionSkipsWithoutWindowListOrIdentifier.
+func TestOverlapOffsetNeedsPositiveSize(t *testing.T) {
 	placed := Rect{0, 0, 500, 400}
 	stack := []overlapWindow{{ID: 2, Frame: placed}}
-	{
-		got := applyOverlapOffset(placed, 0, false, overlapScreen, stack, overlapPrimaryHeight, 11, 1)
-		require.Equalf(t, placed, got, "unknown window id: got %+v", got)
-	}
-	{
-		got := applyOverlapOffset(placed, 1, true, overlapScreen, stack, overlapPrimaryHeight, 0, 1)
-		require.Equalf(t, placed, got, "zero offset size: got %+v", got)
-	}
+	got := applyOverlapOffset(placed, 1, overlapScreen, stack, overlapPrimaryHeight, 0, 1)
+	require.Equalf(t, placed, got, "zero offset size: got %+v", got)
 }
 
 func TestOverlapOffsetTolerance(t *testing.T) {
