@@ -13,19 +13,22 @@ var badgeScreen = Rect{X: 0, Y: 0, Width: 1200, Height: 1200}
 
 func TestRowsThatFitTable(t *testing.T) {
 	tests := []struct {
+		name        string
 		top, bottom float64
 		want        int
 	}{
-		{100, 400, 13}, // 292 / 22 = 13.27
-		{100, 130, 1},  // 22 / 22
-		{100, 129, 0},  // 21 / 22
-		{100, 100, 0},  // no room for the padding
-		{100, 50, 0},   // list below the screen edge
-		{100, 100 + 8 + 22*5, 5},
+		{"thirteen rows", 100, 400, 13},            // 292 / 22 = 13.27
+		{"exactly one row", 100, 130, 1},           // 22 / 22
+		{"just short of one row", 100, 129, 0},     // 21 / 22
+		{"no room for padding", 100, 100, 0},       // no room for the padding
+		{"list below the screen edge", 100, 50, 0}, // list below the screen edge
+		{"exactly five rows", 100, 100 + 8 + 22*5, 5},
 	}
 	for _, tt := range tests {
-		got := RowsThatFit(tt.top, tt.bottom)
-		assert.Equalf(t, tt.want, got, "RowsThatFit(%v, %v) = %d; want %d", tt.top, tt.bottom, got, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			got := RowsThatFit(tt.top, tt.bottom)
+			assert.Equalf(t, tt.want, got, "RowsThatFit(%v, %v) = %d; want %d", tt.top, tt.bottom, got, tt.want)
+		})
 	}
 }
 

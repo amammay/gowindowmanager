@@ -39,18 +39,19 @@ func TestWelcomeChoiceSettingsRecommendedAndSpectacle(t *testing.T) {
 
 func TestWelcomeChoiceMapping(t *testing.T) {
 	cases := []struct {
+		name   string
 		choice welcomeChoice
 		want   bool
 	}{
-		{welcomeRecommended, true},
-		{welcomeClosed, true},
-		{welcomeSpectacle, false},
+		{"recommended", welcomeRecommended, true},
+		{"closed", welcomeClosed, true},
+		{"spectacle", welcomeSpectacle, false},
 	}
 	for _, tc := range cases {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := tc.choice.recommended()
 			assert.Equalf(t, tc.want, got, "choice %d recommended = %v; want %v", tc.choice, got, tc.want)
-		}
+		})
 	}
 }
 

@@ -18,22 +18,23 @@ func resizableAll(width, height int) gridWindowConstraints {
 
 func TestGridSubdivisions(t *testing.T) {
 	tests := []struct {
+		name           string
 		windows, limit int
 		want           []int
 	}{
-		{5, 3, []int{1, 2, 3}},
-		{4, 3, []int{1, 2}},
-		{3, 3, []int{1, 2, 3}},
-		{3, 1, []int{1}},
-		{1, 3, []int{1}},
-		{6, 6, []int{1, 2, 3, 6}},
-		{0, 3, nil},
+		{"five windows limit three", 5, 3, []int{1, 2, 3}},
+		{"four windows limit three", 4, 3, []int{1, 2}},
+		{"three windows limit three", 3, 3, []int{1, 2, 3}},
+		{"three windows limit one", 3, 1, []int{1}},
+		{"one window", 1, 3, []int{1}},
+		{"six windows limit six", 6, 6, []int{1, 2, 3, 6}},
+		{"no windows", 0, 3, nil},
 	}
 	for _, tc := range tests {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := gridSubdivisions(tc.windows, tc.limit)
 			assert.Equalf(t, tc.want, got, "gridSubdivisions(%d, %d) = %v; want %v", tc.windows, tc.limit, got, tc.want)
-		}
+		})
 	}
 }
 

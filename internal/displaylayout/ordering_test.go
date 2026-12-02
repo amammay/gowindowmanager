@@ -43,22 +43,28 @@ func TestDisplayOrderingValuesAndStableTies(t *testing.T) {
 	c := Display{Frame: Rect{X: 150, Y: 0, Width: 80, Height: 80}, Visible: Rect{X: 150, Y: 0, Width: 80, Height: 80}}
 	displays := []Display{a, b, c}
 	for _, tc := range []struct {
+		name     string
 		ordering Ordering
 		want     []Display
-	}{{OrderMidX, []Display{a, c, b}}, {OrderMinX, []Display{a, b, c}}, {OrderYThenMinX, []Display{c, a, b}}} {
-		got := Ordered(displays, tc.ordering, displayFrame)
-		for i := range tc.want {
-			if got[i].Frame != tc.want[i].Frame {
-				assert.Failf(t, "test failure", "ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
+	}{{"mid x", OrderMidX, []Display{a, c, b}}, {"min x", OrderMinX, []Display{a, b, c}}, {"y then min x", OrderYThenMinX, []Display{c, a, b}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Ordered(displays, tc.ordering, displayFrame)
+			for i := range tc.want {
+				if got[i].Frame != tc.want[i].Frame {
+					assert.Failf(t, "test failure", "ordering %d position %d = %+v, want %+v", tc.ordering, i, got[i].Frame, tc.want[i].Frame)
+				}
 			}
-		}
+		})
 	}
 	for _, tc := range []struct {
+		name     string
 		ordering Ordering
 		tied     []Display
-	}{{OrderMidX, []Display{{Frame: Rect{X: 25, Width: 50, Height: 100}}, {Frame: Rect{Width: 100, Height: 100}}}}, {OrderMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}, {OrderYThenMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}} {
-		got := Ordered(tc.tied, tc.ordering, displayFrame)
-		assert.Falsef(t, got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame, "ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
+	}{{"mid x tie", OrderMidX, []Display{{Frame: Rect{X: 25, Width: 50, Height: 100}}, {Frame: Rect{Width: 100, Height: 100}}}}, {"min x tie", OrderMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}, {"y then min x tie", OrderYThenMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Ordered(tc.tied, tc.ordering, displayFrame)
+			assert.Falsef(t, got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame, "ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
+		})
 	}
 }
 
@@ -84,8 +90,13 @@ func TestBestBoundsAndOrderedIdentity(t *testing.T) {
 		{Frame: Rect{Width: 100, Height: 100}},
 		{Frame: Rect{Width: 100, Height: 100}, TopInset: 30},
 	}
-	for _, tc := range []struct{ primary, want int }{{-1, 0}, {0, 0}, {1, 1}, {2, 0}} {
-		assert.Equal(t, tc.want, Best(window, displays, tc.primary, OrderMinX, displayFrame))
+	for _, tc := range []struct {
+		name          string
+		primary, want int
+	}{{"negative primary", -1, 0}, {"primary zero", 0, 0}, {"primary one", 1, 1}, {"primary out of range", 2, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, Best(window, displays, tc.primary, OrderMinX, displayFrame))
+		})
 	}
 	ordered := Ordered(displays, OrderMinX, displayFrame)
 	assert.Equal(t, 1, OrderedIndex(displays, ordered, 1), "safe-area metadata distinguishes otherwise identical records")

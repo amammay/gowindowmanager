@@ -133,11 +133,14 @@ func TestCooperativeCycleEmptySizesAndInvalidIndex(t *testing.T) {
 		fraction, next := cooperativeCycleStep(Rect{}, cycleTable{sizeRect: sizeRect}, true, cycleFrameMatch{})
 		require.Falsef(t, fraction != .5 || next != -1, "empty sizes = (%v, %d); want (.5, -1)", fraction, next)
 	}
-	for _, tc := range []struct{ last, n, want int }{{-1, 3, 0}, {3, 3, 0}, {0, 3, 1}, {2, 3, 0}, {1, 1, 0}} {
-		{
+	for _, tc := range []struct {
+		name          string
+		last, n, want int
+	}{{"no previous index", -1, 3, 0}, {"previous index past the end", 3, 3, 0}, {"advances", 0, 3, 1}, {"wraps after the last", 2, 3, 0}, {"single size", 1, 1, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
 			got := cycleNextIndex(tc.last, tc.n)
 			assert.Equalf(t, tc.want, got, "cycleNextIndex(%d, %d) = %d; want %d", tc.last, tc.n, got, tc.want)
-		}
+		})
 	}
 }
 

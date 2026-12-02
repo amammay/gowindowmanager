@@ -9,21 +9,24 @@ import (
 )
 
 func TestMinimumWindowFraction(t *testing.T) {
-	for _, tc := range []struct{ in, want float64 }{
-		{0.25, 0.25},
-		{0, 0},
-		{1, 1},
-		{0.5, 0.5},
-		{-0.1, 0.25},
-		{1.5, 0.25},
-		{math.NaN(), 0.25},
-		{math.Inf(1), 0.25},
-		{math.Inf(-1), 0.25},
+	for _, tc := range []struct {
+		name     string
+		in, want float64
+	}{
+		{"quarter", 0.25, 0.25},
+		{"zero", 0, 0},
+		{"one", 1, 1},
+		{"half", 0.5, 0.5},
+		{"negative", -0.1, 0.25},
+		{"above one", 1.5, 0.25},
+		{"NaN", math.NaN(), 0.25},
+		{"positive infinity", math.Inf(1), 0.25},
+		{"negative infinity", math.Inf(-1), 0.25},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := minimumWindowFraction(tc.in)
 			assert.Falsef(t, got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)), "minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
-		}
+		})
 	}
 }
 

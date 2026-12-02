@@ -24,23 +24,26 @@ func Nearly(a, b, tolerance float64) bool { return math.Abs(a-b) <= tolerance }
 func TestMinimumSizeKeepsEverySelectedEdgeAndCorner(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	cases := []struct {
+		name   string
 		zone   geometry.Rect
 		size   Size
 		origin Point
 	}{
-		{geometry.Rect{X: 702, Y: 29, Width: 701, Height: 869}, Size{913, 869}, Point{490, 29}},
-		{geometry.Rect{X: 0, Y: 29, Width: 701, Height: 869}, Size{913, 869}, Point{0, 29}},
-		{geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 434}, Size{1403, 600}, Point{0, 29}},
-		{geometry.Rect{X: 0, Y: 464, Width: 1403, Height: 434}, Size{1403, 600}, Point{0, 298}},
-		{geometry.Rect{X: 0, Y: 29, Width: 701, Height: 434}, Size{913, 600}, Point{0, 29}},
-		{geometry.Rect{X: 702, Y: 29, Width: 701, Height: 434}, Size{913, 600}, Point{490, 29}},
-		{geometry.Rect{X: 0, Y: 464, Width: 701, Height: 434}, Size{913, 600}, Point{0, 298}},
-		{geometry.Rect{X: 702, Y: 464, Width: 701, Height: 434}, Size{913, 600}, Point{490, 298}},
+		{"right half", geometry.Rect{X: 702, Y: 29, Width: 701, Height: 869}, Size{913, 869}, Point{490, 29}},
+		{"left half", geometry.Rect{X: 0, Y: 29, Width: 701, Height: 869}, Size{913, 869}, Point{0, 29}},
+		{"top half", geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 434}, Size{1403, 600}, Point{0, 29}},
+		{"bottom half", geometry.Rect{X: 0, Y: 464, Width: 1403, Height: 434}, Size{1403, 600}, Point{0, 298}},
+		{"top left quarter", geometry.Rect{X: 0, Y: 29, Width: 701, Height: 434}, Size{913, 600}, Point{0, 29}},
+		{"top right quarter", geometry.Rect{X: 702, Y: 29, Width: 701, Height: 434}, Size{913, 600}, Point{490, 29}},
+		{"bottom left quarter", geometry.Rect{X: 0, Y: 464, Width: 701, Height: 434}, Size{913, 600}, Point{0, 298}},
+		{"bottom right quarter", geometry.Rect{X: 702, Y: 464, Width: 701, Height: 434}, Size{913, 600}, Point{490, 298}},
 	}
 	for i, c := range cases {
-		got := PlacementFor(c.zone, screen).frame(c.zone, c.size, screen, 1)
-		assert.Falsef(t, got.X != c.origin.X || got.Y != c.origin.Y, "case %d: origin = (%v, %v), want (%v, %v)", i, got.X, got.Y, c.origin.X, c.origin.Y)
-		assert.Falsef(t, got.Width != c.size.Width || got.Height != c.size.Height, "case %d: size = (%v, %v), want (%v, %v)", i, got.Width, got.Height, c.size.Width, c.size.Height)
+		t.Run(c.name, func(t *testing.T) {
+			got := PlacementFor(c.zone, screen).frame(c.zone, c.size, screen, 1)
+			assert.Falsef(t, got.X != c.origin.X || got.Y != c.origin.Y, "case %d: origin = (%v, %v), want (%v, %v)", i, got.X, got.Y, c.origin.X, c.origin.Y)
+			assert.Falsef(t, got.Width != c.size.Width || got.Height != c.size.Height, "case %d: size = (%v, %v), want (%v, %v)", i, got.Width, got.Height, c.size.Width, c.size.Height)
+		})
 	}
 }
 

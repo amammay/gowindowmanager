@@ -141,15 +141,18 @@ func TestDockScreenFrameRejectsTiesAndSmallOverlaps(t *testing.T) {
 
 func TestCorrectedDisplayVisibleKeepsDegenerateInputs(t *testing.T) {
 	dock := Rect{0, 1035, 1920, 45}
-	for _, tc := range []struct{ screen, visible Rect }{
-		{Rect{}, dockTestVisible},
-		{dockTestScreen, Rect{}},
-		{dockTestScreen, Rect{0, 25, 0, 1010}},
+	for _, tc := range []struct {
+		name            string
+		screen, visible Rect
+	}{
+		{"empty screen", Rect{}, dockTestVisible},
+		{"empty visible frame", dockTestScreen, Rect{}},
+		{"zero-width visible frame", dockTestScreen, Rect{0, 25, 0, 1010}},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := correctedDisplayVisible(tc.screen, tc.visible, []Rect{dockTestScreen}, &dock, false)
 			require.Equalf(t, tc.visible, got, "degenerate input corrected to %+v; want %+v", got, tc.visible)
-		}
+		})
 	}
 	// A hidden Dock cannot grow a frame past the screen's top edge.
 	{

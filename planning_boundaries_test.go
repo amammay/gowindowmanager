@@ -56,15 +56,18 @@ func TestCycleSizeBoundaries(t *testing.T) {
 	}
 	fractions := []float64{.5, .75}
 	for _, tc := range []struct {
+		name           string
 		current, index int
 		fraction       float64
 	}{
-		{-1, 0, .5}, {0, 1, .75}, {1, 0, .5}, {2, 0, .5},
+		{"no current size", -1, 0, .5}, {"from the first size", 0, 1, .75}, {"wraps after the last size", 1, 0, .5}, {"current past the end", 2, 0, .5},
 	} {
-		fraction, index, ok := nextCycleSize(fractions, tc.current)
-		assert.Truef(t, ok, "nextCycleSize(%d) unavailable", tc.current)
-		assert.Equal(t, tc.index, index)
-		assert.Equal(t, tc.fraction, fraction)
+		t.Run(tc.name, func(t *testing.T) {
+			fraction, index, ok := nextCycleSize(fractions, tc.current)
+			assert.Truef(t, ok, "nextCycleSize(%d) unavailable", tc.current)
+			assert.Equal(t, tc.index, index)
+			assert.Equal(t, tc.fraction, fraction)
+		})
 	}
 	{
 		fraction, index, ok := nextCycleSize(nil, 0)
@@ -175,17 +178,18 @@ func TestStackHelperBoundaries(t *testing.T) {
 		assert.Nilf(t, got, "no frames = %v", got)
 	}
 	for _, tc := range []struct {
+		name string
 		a, b []stackWindowID
 		want bool
 	}{
-		{nil, nil, true},
-		{[]stackWindowID{1, 2}, []stackWindowID{2, 1}, true},
-		{[]stackWindowID{1}, []stackWindowID{1, 2}, false},
-		{[]stackWindowID{1, 2}, []stackWindowID{1}, false},
+		{"both empty", nil, nil, true},
+		{"same members in another order", []stackWindowID{1, 2}, []stackWindowID{2, 1}, true},
+		{"extra member in the second", []stackWindowID{1}, []stackWindowID{1, 2}, false},
+		{"missing member in the second", []stackWindowID{1, 2}, []stackWindowID{1}, false},
 	} {
-		{
+		t.Run(tc.name, func(t *testing.T) {
 			got := sameStackIDSet(tc.a, tc.b)
 			assert.Equalf(t, tc.want, got, "sameStackIDSet(%v, %v) = %v", tc.a, tc.b, got)
-		}
+		})
 	}
 }
