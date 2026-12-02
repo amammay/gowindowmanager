@@ -153,7 +153,9 @@ func TestResponseHistoryExpiresAndEvictsDeterministically(t *testing.T) {
 	h.record(key, pacing, 0.01, 100)
 	{
 		e, ok := h.entry(key, 129.9)
-		assert.Falsef(t, !ok || e.resizeCost != 0.01, "entry at 29.9 s = %v, %v", e, ok)
+		if !ok || e.resizeCost != 0.01 {
+			t.Errorf("entry at 29.9 s = %v, %v", e, ok)
+		}
 	}
 	{
 		_, ok := h.entry(key, 130)

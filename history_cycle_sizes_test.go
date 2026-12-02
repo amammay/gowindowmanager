@@ -1,11 +1,9 @@
 package main
 
 import (
+	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestConfiguredOneShotPlacementUsesSharedSettings(t *testing.T) {
@@ -35,7 +33,9 @@ func TestConfiguredOneShotPlacementUsesDecodedPreferences(t *testing.T) {
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			got, err := newActionSession(settings).staticPlacement(window, displays, 0, tc.action)
-			assert.Falsef(t, err != nil || got != tc.want, "%s: got %+v, err %v; want %+v", tc.action, got, err, tc.want)
+			if err != nil || got != tc.want {
+				t.Errorf("%s: got %+v, err %v; want %+v", tc.action, got, err, tc.want)
+			}
 		})
 	}
 }
@@ -52,7 +52,9 @@ func TestSelectedCycleSizesFollowUpstreamOrderAndAllowNoHalf(t *testing.T) {
 	}
 	{
 		value, next, ok := nextCycleSize(withoutHalf, firstCycleSizeIndex(withoutHalf))
-		require.Falsef(t, !ok || value != 2.0/3 || next != 0, "first repeat without half = (%v, %d, %v); want (2/3, 0, true)", value, next, ok)
+		if !ok || value != 2.0/3 || next != 0 {
+			t.Fatalf("first repeat without half = (%v, %d, %v); want (2/3, 0, true)", value, next, ok)
+		}
 	}
 }
 

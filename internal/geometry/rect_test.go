@@ -38,7 +38,9 @@ func TestRectCoreGraphicsSemantics(t *testing.T) {
 		assert.Truef(t, got.IsNull(), "disjoint intersection = %+v, want null", got)
 	})
 	t.Run("null rect intersects nothing", func(t *testing.T) {
-		assert.False(t, !NullRect().Intersection(a).IsNull() || NullRect().Intersects(a) || a.Intersects(NullRect()), "null rect should intersect nothing")
+		if !NullRect().Intersection(a).IsNull() || NullRect().Intersects(a) || a.Intersects(NullRect()) {
+			t.Error("null rect should intersect nothing")
+		}
 	})
 	t.Run("negative width standardizes", func(t *testing.T) {
 		neg := Rect{10, 0, -5, 10}
@@ -59,9 +61,13 @@ func TestRectCoreGraphicsSemantics(t *testing.T) {
 	})
 	t.Run("contains includes edges", func(t *testing.T) {
 		outer := Rect{0, 0, 100, 100}
-		assert.False(t, !outer.Contains(Rect{10, 10, 20, 20}) || !outer.Contains(outer), "rect inside and rect equal to the container should be contained")
+		if !outer.Contains(Rect{10, 10, 20, 20}) || !outer.Contains(outer) {
+			t.Error("rect inside and rect equal to the container should be contained")
+		}
 		assert.False(t, outer.Contains(Rect{90, 0, 20, 10}), "rect crossing the right edge should not be contained")
-		assert.False(t, outer.Contains(NullRect()) || NullRect().Contains(outer), "null rects should not contain or be contained")
+		if outer.Contains(NullRect()) || NullRect().Contains(outer) {
+			t.Error("null rects should not contain or be contained")
+		}
 	})
 	t.Run("stdMin and stdMax are the same for positive sizes", func(t *testing.T) {
 		r := Rect{3, 4, 5, 6}

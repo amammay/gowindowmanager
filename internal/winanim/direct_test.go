@@ -240,7 +240,9 @@ func TestDirectMoveFollowsCurveAndSettles(t *testing.T) {
 		Completion: func(r geometry.Rect) { got = append(got, r) }})
 	{
 		d, ok := c.destination(w)
-		require.Falsef(t, !ok || d != destination, "destination = %+v, %v; want %+v", d, ok, destination)
+		if !ok || d != destination {
+			t.Fatalf("destination = %+v, %v; want %+v", d, ok, destination)
+		}
 	}
 	checked := testRunCurve(t, c, w, &now, 0, origin, destination, 5, func() bool { return len(got) > 0 })
 	assert.GreaterOrEqualf(t, checked, 10, "checked %d curve positions, want the animation to write many frames", checked)
@@ -253,7 +255,9 @@ func TestDirectMoveFollowsCurveAndSettles(t *testing.T) {
 	}
 	{
 		_, ok := c.destination(w)
-		assert.Falsef(t, ok || c.activity.window != nil, "the core still holds the window after completion")
+		if ok || c.activity.window != nil {
+			t.Errorf("the core still holds the window after completion")
+		}
 	}
 	if w.adjustments != 1 || w.restores != 1 {
 		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
@@ -304,7 +308,9 @@ func TestDirectCancelStopsWritesWithoutStaleWrite(t *testing.T) {
 	c.cancelFor(newFakeWindow(geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}))
 	require.NotNilf(t, c.activity.animation, "cancelling another window stopped this animation")
 	c.cancelFor(w)
-	require.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "cancel left the animation or the window attached")
+	if c.activity.animation != nil || c.activity.window != nil {
+		t.Fatalf("cancel left the animation or the window attached")
+	}
 	writes := len(w.positions) + len(w.sizes)
 	frozen := w.ax
 	for range 30 {
@@ -354,13 +360,17 @@ func TestDirectRapidReplacementContinuesFromCurrentFrame(t *testing.T) {
 	}
 	{
 		d, ok := c.destination(w)
-		assert.Falsef(t, !ok || d != second, "destination after replacement = %+v, %v; want %+v", d, ok, second)
+		if !ok || d != second {
+			t.Errorf("destination after replacement = %+v, %v; want %+v", d, ok, second)
+		}
 	}
 	checked := testRunCurve(t, c, w, &now, replacedAt, replacedFrom, second, 5,
 		func() bool { return len(secondDone) > 0 })
 	assert.GreaterOrEqualf(t, checked, 5, "checked %d curve positions after replacement, want the second move to write frames", checked)
 	assert.Emptyf(t, firstDone, "the replaced animation completed: %+v", firstDone)
-	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != second, "second completion = %+v, want one at %+v", secondDone, second)
+	if len(secondDone) != 1 || secondDone[0] != second {
+		t.Errorf("second completion = %+v, want one at %+v", secondDone, second)
+	}
 	if w.ax != second {
 		t.Errorf("window frame = %+v, want %+v", w.ax, second)
 	}
@@ -381,11 +391,15 @@ func TestDirectFinishJumpsToDestination(t *testing.T) {
 	}
 	require.Emptyf(t, got, "completed before finish: %+v", got)
 	c.finish()
-	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
+	if len(got) != 1 || got[0] != destination {
+		t.Errorf("completions = %+v, want one at %+v", got, destination)
+	}
 	if w.ax != destination {
 		t.Errorf("window frame = %+v, want %+v", w.ax, destination)
 	}
-	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "finish left the animation attached")
+	if c.activity.animation != nil || c.activity.window != nil {
+		t.Errorf("finish left the animation attached")
+	}
 	if w.adjustments != 1 || w.restores != 1 {
 		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
@@ -408,7 +422,9 @@ func TestDirectWindowDisappearsFailsCleanly(t *testing.T) {
 	w.gone = true
 	writes := len(w.positions) + len(w.sizes)
 	testRun(t, c, &now, 2, func() bool { return len(got) > 0 })
-	require.Falsef(t, len(got) != 1 || Valid(got[0]), "completions = %+v, want one null frame", got)
+	if len(got) != 1 || Valid(got[0]) {
+		t.Fatalf("completions = %+v, want one null frame", got)
+	}
 	{
 		after := len(w.positions) + len(w.sizes)
 		assert.Equalf(t, writes, after, "writes after the window vanished = %d, want none", after-writes)
@@ -416,7 +432,9 @@ func TestDirectWindowDisappearsFailsCleanly(t *testing.T) {
 	if w.restores != 1 {
 		t.Errorf("restores = %d, want 1", w.restores)
 	}
-	assert.Falsef(t, c.activity.window != nil || c.activity.animation != nil, "the core still holds the window after failure")
+	if c.activity.window != nil || c.activity.animation != nil {
+		t.Errorf("the core still holds the window after failure")
+	}
 }
 
 // TestDirectKeyboardPathUsesKeyboardMotion checks that the keyboard profile moves
@@ -431,7 +449,9 @@ func TestDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 	var got []geometry.Rect
 	c.animate(w, AnimateRequest{To: destination, Placement: &placement, Profile: ProfileKeyboard,
 		Completion: func(r geometry.Rect) { got = append(got, r) }})
-	require.Falsef(t, c.activity.keyboard == nil || c.activity.animation != nil, "the keyboard profile did not start a keyboard session")
+	if c.activity.keyboard == nil || c.activity.animation != nil {
+		t.Fatalf("the keyboard profile did not start a keyboard session")
+	}
 	now += 1.0 / 60
 	c.advance(now, nil)
 	sample := newKeyboardMotion(origin, destination, [4]float64{}, 0, [4]float64{2, 2, 2, 2}).sample(1.0 / 60)
@@ -444,11 +464,15 @@ func TestDirectKeyboardPathUsesKeyboardMotion(t *testing.T) {
 		t.Fatalf("first keyboard size = %+v, want %+v", w.sizes, wantSize)
 	}
 	testRun(t, c, &now, 5, func() bool { return len(got) > 0 })
-	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
+	if len(got) != 1 || got[0] != destination {
+		t.Errorf("completions = %+v, want one at %+v", got, destination)
+	}
 	if w.ax != destination {
 		t.Errorf("window frame = %+v, want %+v", w.ax, destination)
 	}
-	assert.Falsef(t, c.activity.keyboard != nil || c.activity.window != nil, "the keyboard session is still attached after completion")
+	if c.activity.keyboard != nil || c.activity.window != nil {
+		t.Errorf("the keyboard session is still attached after completion")
+	}
 	if w.adjustments != 1 || w.restores != 1 {
 		t.Errorf("adjustments = %d, restores = %d; want one each", w.adjustments, w.restores)
 	}
@@ -476,10 +500,14 @@ func TestDirectRepeatedKeyboardActionRetargetsSession(t *testing.T) {
 	if w.adjustments != 1 {
 		t.Errorf("adjustments = %d, want 1: a retarget must not begin another adjustment", w.adjustments)
 	}
-	require.Falsef(t, c.activity.keyboard == nil || c.activity.keyboard.motion.destination != secondDestination, "keyboard session did not retarget to %+v", secondDestination)
+	if c.activity.keyboard == nil || c.activity.keyboard.motion.destination != secondDestination {
+		t.Fatalf("keyboard session did not retarget to %+v", secondDestination)
+	}
 	testRun(t, c, &now, 5, func() bool { return len(secondDone) > 0 })
 	assert.Emptyf(t, firstDone, "the superseded completion ran: %+v", firstDone)
-	assert.Falsef(t, len(secondDone) != 1 || secondDone[0] != secondDestination, "completion = %+v, want one at %+v", secondDone, secondDestination)
+	if len(secondDone) != 1 || secondDone[0] != secondDestination {
+		t.Errorf("completion = %+v, want one at %+v", secondDone, secondDestination)
+	}
 	if w.restores != 1 {
 		t.Errorf("restores = %d, want 1", w.restores)
 	}
@@ -499,7 +527,9 @@ func TestDirectMouseDownRule(t *testing.T) {
 		now += 1.0 / 60
 		c.advance(now, nil)
 		c.mouseDown()
-		assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
+		if len(got) != 1 || got[0] != destination {
+			t.Errorf("completions = %+v, want one at %+v", got, destination)
+		}
 	})
 	t.Run("pending released snap cancels", func(t *testing.T) {
 		now := 0.0
@@ -512,7 +542,9 @@ func TestDirectMouseDownRule(t *testing.T) {
 			ReleasedSnap: true, Completion: func(r geometry.Rect) { got = append(got, r) }})
 		require.NotNilf(t, c.activity.pendingRelease, "released snap did not wait")
 		c.mouseDown()
-		assert.Falsef(t, c.activity.pendingRelease != nil || c.activity.window != nil, "mouse down left the released snap pending")
+		if c.activity.pendingRelease != nil || c.activity.window != nil {
+			t.Errorf("mouse down left the released snap pending")
+		}
 		assert.Emptyf(t, got, "cancelled released snap completed: %+v", got)
 		if w.adjustments != 0 {
 			t.Errorf("adjustments = %d, want none before the snap starts", w.adjustments)
@@ -522,7 +554,9 @@ func TestDirectMouseDownRule(t *testing.T) {
 		now := 0.0
 		c := newTestDirect(&now, nil)
 		c.mouseDown()
-		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "idle mouse down attached state")
+		if c.activity.animation != nil || c.activity.window != nil {
+			t.Errorf("idle mouse down attached state")
+		}
 	})
 }
 
@@ -544,7 +578,9 @@ func TestDirectCancelIfTargetDiffersByPID(t *testing.T) {
 	c.cancelIfTargetDiffers(&same)
 	require.NotNilf(t, c.activity.animation, "a matching or unknown pid cancelled the animation")
 	c.cancelIfTargetDiffers(&other)
-	assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "a different pid did not cancel the animation")
+	if c.activity.animation != nil || c.activity.window != nil {
+		t.Errorf("a different pid did not cancel the animation")
+	}
 }
 
 // TestDirectReleasedSnapStartsWhenStable checks that a released snap waits for
@@ -559,7 +595,9 @@ func TestDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	var got []geometry.Rect
 	c.animate(w, AnimateRequest{To: destination, Placement: &placement, ReleasedSnap: true,
 		Completion: func(r geometry.Rect) { got = append(got, r) }})
-	require.Falsef(t, c.activity.pendingRelease == nil || w.adjustments != 0, "released snap started before WindowServer settled")
+	if c.activity.pendingRelease == nil || w.adjustments != 0 {
+		t.Fatalf("released snap started before WindowServer settled")
+	}
 	// The motion starts when the snap is ready, so the curve clock starts there.
 	for c.activity.animation == nil {
 		require.Lessf(t, now, 5.0, "released snap never started")
@@ -568,7 +606,9 @@ func TestDirectReleasedSnapStartsWhenStable(t *testing.T) {
 	}
 	start := now
 	testRunCurve(t, c, w, &now, start, origin, destination, 5, func() bool { return len(got) > 0 })
-	assert.Falsef(t, len(got) != 1 || got[0] != destination, "completions = %+v, want one at %+v", got, destination)
+	if len(got) != 1 || got[0] != destination {
+		t.Errorf("completions = %+v, want one at %+v", got, destination)
+	}
 }
 
 // TestDirectReleasedSnapFallsBackWithoutWindowServer checks that a released snap
@@ -583,7 +623,9 @@ func TestDirectReleasedSnapFallsBackWithoutWindowServer(t *testing.T) {
 	c.animate(w, AnimateRequest{To: geometry.Rect{X: 500, Y: 200, Width: 600, Height: 400}, Placement: &placement,
 		ReleasedSnap: true, Completion: func(r geometry.Rect) { got = append(got, r) }})
 	testRun(t, c, &now, 2, func() bool { return len(got) > 0 })
-	require.Falsef(t, len(got) != 1 || Valid(got[0]), "completions = %+v, want one null frame", got)
+	if len(got) != 1 || Valid(got[0]) {
+		t.Fatalf("completions = %+v, want one null frame", got)
+	}
 	if w.adjustments != 0 || len(w.positions) != 0 {
 		t.Errorf("the window was moved after the snap gave up: adjustments %d, positions %v", w.adjustments, w.positions)
 	}
@@ -625,7 +667,9 @@ func TestDirectMissionControlCancelsAtNextCheck(t *testing.T) {
 			now += 1.0 / 60
 			c.advance(now, nil)
 		}
-		assert.Falsef(t, c.activity.animation != nil || c.activity.window != nil, "Mission Control did not cancel the running motion")
+		if c.activity.animation != nil || c.activity.window != nil {
+			t.Errorf("Mission Control did not cancel the running motion")
+		}
 		assert.Emptyf(t, got, "a cancelled motion completed: %+v", got)
 		if w.restores != 1 {
 			t.Errorf("restores = %d, want 1", w.restores)
@@ -645,8 +689,12 @@ func TestDirectDisabledCompletesWithoutWriting(t *testing.T) {
 	var got []geometry.Rect
 	c.animate(w, AnimateRequest{To: geometry.Rect{X: 500, Y: 200, Width: 600, Height: 400}, Placement: &placement,
 		Completion: func(r geometry.Rect) { got = append(got, r) }})
-	assert.Falsef(t, len(got) != 1 || Valid(got[0]), "completions = %+v, want one null frame", got)
-	assert.Falsef(t, w.adjustments != 0 || len(w.positions) != 0 || len(w.sizes) != 0, "a disabled core wrote to the window")
+	if len(got) != 1 || Valid(got[0]) {
+		t.Errorf("completions = %+v, want one null frame", got)
+	}
+	if w.adjustments != 0 || len(w.positions) != 0 || len(w.sizes) != 0 {
+		t.Errorf("a disabled core wrote to the window")
+	}
 }
 
 // TestDirectDriverHooks checks the driving hooks: a driven core starts its driver
@@ -672,10 +720,14 @@ func TestDirectDriverHooks(t *testing.T) {
 	c.drive(nil)
 	now = 0.004
 	c.drive(nil)
-	assert.Falsef(t, c.lastDrivenAt == nil || *c.lastDrivenAt != 0, "a drive call inside 90%% of the interval was not throttled")
+	if c.lastDrivenAt == nil || *c.lastDrivenAt != 0 {
+		t.Errorf("a drive call inside 90%% of the interval was not throttled")
+	}
 	now = 0.01
 	c.drive(nil)
-	assert.Falsef(t, c.lastDrivenAt == nil || *c.lastDrivenAt != 0.01, "drive after the interval did not run")
+	if c.lastDrivenAt == nil || *c.lastDrivenAt != 0.01 {
+		t.Errorf("drive after the interval did not run")
+	}
 	stopsBefore := driver.stops
 	c.cancel()
 	if driver.stops != stopsBefore+1 {

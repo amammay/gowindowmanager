@@ -1,14 +1,12 @@
 package main
 
 import (
+	"github.com/stretchr/testify/require"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // settingsKeys must list every preference exactly once, agreeing with the
@@ -43,10 +41,14 @@ func TestSettingsKeysAgree(t *testing.T) {
 		if k.rect != 0 && !supported(k.key) {
 			t.Errorf("%s converts a Rectangle default but its inventory status is %q", k.key, status[k.key])
 		}
-		assert.Falsef(t, k.rect == 0 && status[k.key] != "", "%s is in the inventory but has no Rectangle conversion", k.key)
+		if k.rect == 0 && status[k.key] != "" {
+			t.Errorf("%s is in the inventory but has no Rectangle conversion", k.key)
+		}
 	}
 	for key := range status {
-		assert.Falsef(t, supported(key) && rectangleNotImportedKeys[key] == "" && !slices.Contains(table, key), "inventory preference %s is not in settingsKeys", key)
+		if supported(key) && rectangleNotImportedKeys[key] == "" && !slices.Contains(table, key) {
+			t.Errorf("inventory preference %s is not in settingsKeys", key)
+		}
 	}
 }
 
@@ -58,6 +60,8 @@ func TestSettingsKeysHaveDecoders(t *testing.T) {
 		}
 		var s SettingsSnapshot
 		err := decodeSettingsField(k.key, []byte("null"), settingsField(&s, k.key))
-		assert.Falsef(t, err == nil || !strings.HasPrefix(err.Error(), k.key+" must be "), "%s: null gave %v", k.key, err)
+		if err == nil || !strings.HasPrefix(err.Error(), k.key+" must be ") {
+			t.Errorf("%s: null gave %v", k.key, err)
+		}
 	}
 }

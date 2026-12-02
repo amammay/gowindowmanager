@@ -30,7 +30,9 @@ func TestDiagnosticStoreRejectsBadRecords(t *testing.T) {
 			require.Equalf(t, tc.ok, err == nil, "append error = %v; want success %v", err, tc.ok)
 			{
 				_, statErr := os.Stat(dir)
-				assert.Falsef(t, !tc.ok && !os.IsNotExist(statErr), "a rejected record created the store: %v", statErr)
+				if !tc.ok && !os.IsNotExist(statErr) {
+					t.Errorf("a rejected record created the store: %v", statErr)
+				}
 			}
 		})
 	}
@@ -116,7 +118,9 @@ func TestDiagnosticCaptureAndExport(t *testing.T) {
 			t.Fatalf("export = %q, %v", out.String(), err)
 		}
 		dir, err := diagnosticStoreDir()
-		require.Falsef(t, err != nil || !strings.HasPrefix(dir, home), "store directory %q, %v is outside the temp home", dir, err)
+		if err != nil || !strings.HasPrefix(dir, home) {
+			t.Fatalf("store directory %q, %v is outside the temp home", dir, err)
+		}
 		noErr(t, os.Chmod(dir, 0o755))
 		{
 			err := exportDiagnostics(&out, exportFilter{})

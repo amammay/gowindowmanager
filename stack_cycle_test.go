@@ -185,7 +185,9 @@ func TestCycleStackedWindowsRefusesDisabledApp(t *testing.T) {
 	s := newStackTestSession(native, state)
 	s.disabledApps = []string{"com.example.blocked"}
 	err := s.cycleStackedWindows(true)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "disabledApps"), "error = %v, want disabledApps refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "disabledApps") {
+		t.Fatalf("error = %v, want disabledApps refusal", err)
+	}
 	if native.raiseCalls != 0 {
 		t.Errorf("raised %d windows for a disabled app", native.raiseCalls)
 	}
@@ -212,7 +214,9 @@ func TestCycleStackedWindowsRaiseErrorClearsSession(t *testing.T) {
 	native := &fakeStackNative{order: stackTestThree(), raiseErr: errors.New("raise refused")}
 	s := newStackTestSession(native, stackTestState())
 	err := s.cycleStackedWindows(true)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "raise refused"), "error = %v, want the raise error", err)
+	if err == nil || !strings.Contains(err.Error(), "raise refused") {
+		t.Fatalf("error = %v, want the raise error", err)
+	}
 	assert.Nil(t, s.stack.walk, "session kept after a raise error")
 }
 
@@ -259,7 +263,9 @@ func TestUpdateSettingsKeepsNativeAndResetsWalk(t *testing.T) {
 	next.StackSameSizeOnly = true
 	s.UpdateSettings(next)
 	assert.Nil(t, s.stack.walk, "reload kept the stacked walk")
-	assert.False(t, s.stack.native == nil || !s.stackSameSizeOnly, "reload dropped the stack source or the new setting")
+	if s.stack.native == nil || !s.stackSameSizeOnly {
+		t.Error("reload dropped the stack source or the new setting")
+	}
 }
 
 func TestPlainCycleStackedWindowsOneShotStartsFresh(t *testing.T) {
@@ -302,26 +308,36 @@ func TestTitleBarStackCycleActionCyclesFocusedStack(t *testing.T) {
 	}
 	{
 		got, ok := titleBarActionName(131)
-		assert.Falsef(t, !ok || got != "cycle-stacked-windows", "upstream cycleStackedWindows resolves to %q, %v", got, ok)
+		if !ok || got != "cycle-stacked-windows" {
+			t.Errorf("upstream cycleStackedWindows resolves to %q, %v", got, ok)
+		}
 	}
 }
 
 func TestStackCycleCatalogue(t *testing.T) {
 	forward, ok := LookupAction("cycle-stacked-windows")
-	assert.Falsef(t, !ok || forward.kind != kindStackCycle || forward.direction != "forward", "cycle-stacked-windows = %+v, %v", forward, ok)
+	if !ok || forward.kind != kindStackCycle || forward.direction != "forward" {
+		t.Errorf("cycle-stacked-windows = %+v, %v", forward, ok)
+	}
 	backward, ok := LookupAction("cycle-stacked-windows-backward")
-	assert.Falsef(t, !ok || backward.kind != kindStackCycle || backward.direction != "backward", "cycle-stacked-windows-backward = %+v, %v", backward, ok)
+	if !ok || backward.kind != kindStackCycle || backward.direction != "backward" {
+		t.Errorf("cycle-stacked-windows-backward = %+v, %v", backward, ok)
+	}
 	for _, name := range []string{"cycle-stacked-windows", "cycle-stacked-windows-backward"} {
 		assert.Truef(t, IsAction(name), "IsAction(%q) = false", name)
 		assert.Containsf(t, FormatActionList(), name+" ", "actions listing omits %q", name)
 	}
 	{
 		name, rejected, _, ok := rectangleActionFor("cycleStackedWindowsBackward")
-		assert.Falsef(t, !ok || name != "cycle-stacked-windows-backward" || !rejected, "rectangleActionFor(cycleStackedWindowsBackward) = %q, rejected %v, %v", name, rejected, ok)
+		if !ok || name != "cycle-stacked-windows-backward" || !rejected {
+			t.Errorf("rectangleActionFor(cycleStackedWindowsBackward) = %q, rejected %v, %v", name, rejected, ok)
+		}
 	}
 	{
 		name, _, _, ok := rectangleActionFor("cycleStackedWindows")
-		assert.Falsef(t, !ok || name != "cycle-stacked-windows", "rectangleActionFor(cycleStackedWindows) = %q, %v", name, ok)
+		if !ok || name != "cycle-stacked-windows" {
+			t.Errorf("rectangleActionFor(cycleStackedWindows) = %q, %v", name, ok)
+		}
 	}
 	for _, name := range []string{"cycle-stacked-windows", "cycle-stacked-windows-backward", "cycleStackedWindows", "cycleStackedWindowsBackward"} {
 		{
@@ -335,7 +351,9 @@ func TestStackCycleCatalogue(t *testing.T) {
 	}
 	for _, group := range [][]string{{"left-half", "cycle-stacked-windows"}, {"cycle-stacked-windows-backward", "right-half"}} {
 		_, err := validateShortcuts([]Shortcut{{Key: "Left", Modifiers: []string{"Control"}, Actions: group}})
-		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle"), "group %v error = %v, want cycle rejection", group, err)
+		if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+			t.Errorf("group %v error = %v, want cycle rejection", group, err)
+		}
 	}
 	{
 		_, err := placementWithCurrentDisplay(Rect{0, 0, 10, 10}, []Display{{Visible: Rect{0, 0, 100, 100}}}, 0, "cycle-stacked-windows", 0, 0)
@@ -349,7 +367,9 @@ func TestStackCycleCatalogue(t *testing.T) {
 
 func TestStackCycleSettingsDefaults(t *testing.T) {
 	d := DefaultSettings()
-	assert.Falsef(t, d.CyclingOverlapOffsetSize != 11 || d.CyclingOverlapMaxCascade != 1 || d.StackSameSizeOnly, "defaults = %v, %d, %v; want 11, 1, false", d.CyclingOverlapOffsetSize, d.CyclingOverlapMaxCascade, d.StackSameSizeOnly)
+	if d.CyclingOverlapOffsetSize != 11 || d.CyclingOverlapMaxCascade != 1 || d.StackSameSizeOnly {
+		t.Errorf("defaults = %v, %d, %v; want 11, 1, false", d.CyclingOverlapOffsetSize, d.CyclingOverlapMaxCascade, d.StackSameSizeOnly)
+	}
 }
 
 func decodeStackSettings(t *testing.T, body string) (SettingsSnapshot, error) {
@@ -360,7 +380,9 @@ func decodeStackSettings(t *testing.T, body string) (SettingsSnapshot, error) {
 func TestStackCycleSettingsDecode(t *testing.T) {
 	s, err := decodeStackSettings(t, `"cyclingOverlapOffsetSize":20,"cyclingOverlapMaxCascade":3,"stackSameSizeOnly":true`)
 	require.NoError(t, err)
-	assert.Falsef(t, s.CyclingOverlapOffsetSize != 20 || s.CyclingOverlapMaxCascade != 3 || !s.StackSameSizeOnly, "decoded %v, %d, %v", s.CyclingOverlapOffsetSize, s.CyclingOverlapMaxCascade, s.StackSameSizeOnly)
+	if s.CyclingOverlapOffsetSize != 20 || s.CyclingOverlapMaxCascade != 3 || !s.StackSameSizeOnly {
+		t.Errorf("decoded %v, %d, %v", s.CyclingOverlapOffsetSize, s.CyclingOverlapMaxCascade, s.StackSameSizeOnly)
+	}
 	// Any integer is accepted; the planner clamps it.
 	for _, value := range []string{"0", "9", "-3"} {
 		{
@@ -391,7 +413,9 @@ func TestStackCycleSettingsValidationRejectsNonFinite(t *testing.T) {
 		s.CyclingOverlapOffsetSize = value
 		{
 			_, err := EncodeSettings(s)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "cyclingOverlapOffsetSize"), "offset %v: error = %v, want cyclingOverlapOffsetSize rejection", value, err)
+			if err == nil || !strings.Contains(err.Error(), "cyclingOverlapOffsetSize") {
+				t.Errorf("offset %v: error = %v, want cyclingOverlapOffsetSize rejection", value, err)
+			}
 		}
 	}
 }
@@ -405,7 +429,9 @@ func TestStackCycleSettingsRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	got, err := DecodeSettings(strings.NewReader(string(data)))
 	require.NoError(t, err)
-	assert.Falsef(t, got.CyclingOverlapOffsetSize != 17.5 || got.CyclingOverlapMaxCascade != 4 || !got.StackSameSizeOnly, "round trip = %v, %d, %v", got.CyclingOverlapOffsetSize, got.CyclingOverlapMaxCascade, got.StackSameSizeOnly)
+	if got.CyclingOverlapOffsetSize != 17.5 || got.CyclingOverlapMaxCascade != 4 || !got.StackSameSizeOnly {
+		t.Errorf("round trip = %v, %d, %v", got.CyclingOverlapOffsetSize, got.CyclingOverlapMaxCascade, got.StackSameSizeOnly)
+	}
 }
 
 // A window under the pointer that is not at the front of its stack counts as the

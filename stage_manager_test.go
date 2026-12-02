@@ -107,21 +107,29 @@ func TestStageStripVisibilityNeedsTwoWindowsOnTheDisplay(t *testing.T) {
 	two := stripAt(0)
 	{
 		got := stageStripVisibility(two, displays, stageStripLeft)
-		require.Falsef(t, !got[0] || got[1], "two windows at the left of display 0: visible %v; want [true false]", got)
+		if !got[0] || got[1] {
+			t.Fatalf("two windows at the left of display 0: visible %v; want [true false]", got)
+		}
 	}
 	{
 		got := stageStripVisibility(two[:1], displays, stageStripLeft)
-		require.Falsef(t, got[0] || got[1], "a single window (the one dragged) shows a strip: %v", got)
+		if got[0] || got[1] {
+			t.Fatalf("a single window (the one dragged) shows a strip: %v", got)
+		}
 	}
 	right := []Rect{{X: 1850, Y: 100, Width: 150, Height: 300}, {X: 1850, Y: 420, Width: 150, Height: 300}}
 	{
 		got := stageStripVisibility(right, displays, stageStripRight)
-		require.Falsef(t, got[0] || !got[1], "two windows at the right of display 1: visible %v; want [false true]", got)
+		if got[0] || !got[1] {
+			t.Fatalf("two windows at the right of display 1: visible %v; want [false true]", got)
+		}
 	}
 	outside := []Rect{{X: 10, Y: 900, Width: 150, Height: 300}, {X: 10, Y: 950, Width: 150, Height: 300}}
 	{
 		got := stageStripVisibility(outside, displays, stageStripLeft)
-		require.Falsef(t, got[0] || got[1], "windows below every display counted: %v", got)
+		if got[0] || got[1] {
+			t.Fatalf("windows below every display counted: %v", got)
+		}
 	}
 }
 
@@ -129,7 +137,9 @@ func TestStageGroupContainingWindow(t *testing.T) {
 	groups := [][]uint32{{11, 12}, {21}}
 	{
 		g, ok := stageGroupContaining(groups, 12)
-		require.Falsef(t, !ok || len(g) != 2 || g[0] != 11, "group of 12 = %v %v; want [11 12]", g, ok)
+		if !ok || len(g) != 2 || g[0] != 11 {
+			t.Fatalf("group of 12 = %v %v; want [11 12]", g, ok)
+		}
 	}
 	{
 		_, ok := stageGroupContaining(groups, 99)
@@ -239,10 +249,14 @@ func TestCenterActionsAreTheCenterKinds(t *testing.T) {
 
 func TestStageSettingsDefaultsAndDecoding(t *testing.T) {
 	d := DefaultSettings()
-	require.Falsef(t, d.StageSize != 190 || !d.DragFromStage || d.AlwaysAccountForStage, "defaults stageSize %v dragFromStage %v alwaysAccountForStage %v; want 190 true false", d.StageSize, d.DragFromStage, d.AlwaysAccountForStage)
+	if d.StageSize != 190 || !d.DragFromStage || d.AlwaysAccountForStage {
+		t.Fatalf("defaults stageSize %v dragFromStage %v alwaysAccountForStage %v; want 190 true false", d.StageSize, d.DragFromStage, d.AlwaysAccountForStage)
+	}
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"stageSize":0.3,"alwaysAccountForStage":true,"dragFromStage":false}`))
 	require.NoError(t, err)
-	require.Falsef(t, s.StageSize != 0.3 || !s.AlwaysAccountForStage || s.DragFromStage, "decoded stageSize %v alwaysAccountForStage %v dragFromStage %v", s.StageSize, s.AlwaysAccountForStage, s.DragFromStage)
+	if s.StageSize != 0.3 || !s.AlwaysAccountForStage || s.DragFromStage {
+		t.Fatalf("decoded stageSize %v alwaysAccountForStage %v dragFromStage %v", s.StageSize, s.AlwaysAccountForStage, s.DragFromStage)
+	}
 	for _, bad := range []string{`{"version":1,"stageSize":-1}`, `{"version":1,"stageSize":null}`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(bad))
@@ -283,19 +297,25 @@ func TestDragFromStageUsesTheGroupsFirstWindow(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{20, 10}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{}, cursorAt, 0)
-		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
+		if !ok || got != inStrip.Window {
+			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
+		}
 	})
 	t.Run("a window that is first in its group keeps the normal lookup", func(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{10, 20}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
-		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
+		if !ok || got != inStrip.Window {
+			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
+		}
 	})
 	t.Run("a window in no group keeps the normal lookup", func(t *testing.T) {
 		f := newFake()
 		src := stageCursorSource{fakeCursorSource: f, group: []uint32{30, 40}}
 		got, ok := windowUnderCursor(src, cursorLookupOptions{DragFromStage: true}, cursorAt, 0)
-		require.Falsef(t, !ok || got != inStrip.Window, "got %v %v; want the window under the pointer", got, ok)
+		if !ok || got != inStrip.Window {
+			t.Fatalf("got %v %v; want the window under the pointer", got, ok)
+		}
 	})
 }
 
@@ -317,5 +337,7 @@ func TestStageStripContainsReadsTheGroupsOnlyWhenEnabled(t *testing.T) {
 	fake.groups = [][]uint32{{7, 8}}
 	require.False(t, stageStripContains(7), "Stage Manager off reported a strip group")
 	fake.state = stageOn
-	require.False(t, !stageStripContains(7) || stageStripContains(9), "Stage Manager on did not find the group of 7 alone")
+	if !stageStripContains(7) || stageStripContains(9) {
+		t.Fatal("Stage Manager on did not find the group of 7 alone")
+	}
 }

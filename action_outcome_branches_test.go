@@ -39,7 +39,9 @@ func TestDiagnosticClassification(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, err := range []error{tc.err, fmt.Errorf("while placing: %w", tc.err)} {
 				got := describeDiagnostic(err)
-				assert.Falsef(t, got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret"), "describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
+				if got.Code != tc.code || got.Message == "" || strings.Contains(got.Message, "secret") {
+					t.Errorf("describeDiagnostic(%T) = %+v; want code %s with a fixed message", tc.err, got, tc.code)
+				}
 				{
 					exit := exitCodeFor(err)
 					assert.Equalf(t, tc.exit, exit, "exitCodeFor(%T %s) = %d; want %d", tc.err, tc.code, exit, tc.exit)
@@ -55,7 +57,9 @@ func TestDescribeSkipMessagesAreDistinct(t *testing.T) {
 		message := describeSkip(reason)
 		{
 			previous, ok := seen[message]
-			assert.Falsef(t, ok || message == "", "%s and %s share the message %q", previous, reason, message)
+			if ok || message == "" {
+				t.Errorf("%s and %s share the message %q", previous, reason, message)
+			}
 		}
 		seen[message] = reason
 	}
@@ -102,7 +106,9 @@ func TestWritePlacementOutcomeStatus(t *testing.T) {
 			writePlacementOutcome(&out, outcome, tc.err)
 			var got placementOutcome
 			noErr(t, json.Unmarshal(out.Bytes(), &got))
-			assert.Falsef(t, got.Status != tc.status || got.Reason != tc.reason || got.Type != "placement_outcome" || got.Time == "", "record = %+v; want status %q reason %q", got, tc.status, tc.reason)
+			if got.Status != tc.status || got.Reason != tc.reason || got.Type != "placement_outcome" || got.Time == "" {
+				t.Errorf("record = %+v; want status %q reason %q", got, tc.status, tc.reason)
+			}
 		})
 	}
 }
@@ -122,7 +128,9 @@ func TestPlacementFrameFromRejectsUnusableFrames(t *testing.T) {
 	}
 	{
 		got := placementFrameFrom(Rect{-10, 0, 20, 30})
-		assert.Falsef(t, got == nil || *got != (placementFrame{-10, 0, 20, 30}), "frame = %+v", got)
+		if got == nil || *got != (placementFrame{-10, 0, 20, 30}) {
+			t.Errorf("frame = %+v", got)
+		}
 	}
 }
 
@@ -149,10 +157,14 @@ func TestParseExportFilterBoundaries(t *testing.T) {
 		t.Run(tc.wantErr, func(t *testing.T) {
 			got, err := parseExportFilter(tc.args, now)
 			if tc.wantErr != "" {
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr), "%q: error = %v; want %q", tc.args, err, tc.wantErr)
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("%q: error = %v; want %q", tc.args, err, tc.wantErr)
+				}
 				return
 			}
-			assert.Falsef(t, err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome, "%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
+			if err != nil || !got.since.Equal(tc.want.since) || got.source != tc.want.source || got.outcome != tc.want.outcome {
+				t.Errorf("%q = %+v, %v; want %+v", tc.args, got, err, tc.want)
+			}
 		})
 	}
 }

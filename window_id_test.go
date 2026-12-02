@@ -99,7 +99,9 @@ func TestDerivedWindowIDHighBit(t *testing.T) {
 		require.Truef(t, isDerivedWindowID(id), "hash %#x: id %#x is not derived", hash, id)
 		require.NotZero(t, id&0x80000000)
 	}
-	require.False(t, isDerivedWindowID(12345) || isDerivedWindowID(0x7fffffff), "real-looking IDs must not read as derived")
+	if isDerivedWindowID(12345) || isDerivedWindowID(0x7fffffff) {
+		t.Fatal("real-looking IDs must not read as derived")
+	}
 }
 
 func TestDerivedWindowIDTruncatesHash(t *testing.T) {

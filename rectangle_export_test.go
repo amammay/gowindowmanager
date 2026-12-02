@@ -174,7 +174,9 @@ func TestRectangleExportDefaultValues(t *testing.T) {
 		if !ok {
 			t.Errorf("importable key %s not exported", key)
 		} else {
-			assert.Falsef(t, unconfigured[key] && len(member) != 0, "unconfigured %s = %v; want {}", key, member)
+			if unconfigured[key] && len(member) != 0 {
+				t.Errorf("unconfigured %s = %v; want {}", key, member)
+			}
 		}
 	}
 	{
@@ -222,7 +224,9 @@ func TestRectangleExportOptionalBoolsAreAlwaysExplicit(t *testing.T) {
 				Int int `json:"int"`
 			}
 			noErr(t, json.Unmarshal(encodeRectangleTestMember(t, defaults[key]), &got))
-			assert.Falsef(t, got.Int < 0 || got.Int > 2, "%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
+			if got.Int < 0 || got.Int > 2 {
+				t.Errorf("%s encoded as int %d; optional bools must be 0, 1 or 2", key, got.Int)
+			}
 		}
 	}
 }
@@ -360,7 +364,9 @@ func TestRectangleExportModifierFlags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			shortcuts, _ := exportedRectangleShortcuts(t, snapshotWithShortcuts(Shortcut{Key: "Left", Modifiers: tc.modifiers, Action: "left-half"}))
 			got := shortcuts["leftHalf"]
-			require.Falsef(t, got.ModifierFlags != tc.want || got.KeyCode != 123, "leftHalf=%+v, want flags %d and keyCode 123", got, tc.want)
+			if got.ModifierFlags != tc.want || got.KeyCode != 123 {
+				t.Fatalf("leftHalf=%+v, want flags %d and keyCode 123", got, tc.want)
+			}
 		})
 	}
 }
@@ -447,7 +453,9 @@ func TestRectangleUpstreamNameRoundTripsEveryAction(t *testing.T) {
 			assert.Equalf(t, name, back, "%s -> %s -> %s", name, upstream, back)
 		}
 		resolved, _, _, ok := rectangleActionFor(upstream)
-		assert.Falsef(t, !ok || resolved != name, "importer does not accept %s (upstream %s): resolved %q ok=%v", name, upstream, resolved, ok)
+		if !ok || resolved != name {
+			t.Errorf("importer does not accept %s (upstream %s): resolved %q ok=%v", name, upstream, resolved, ok)
+		}
 	}
 	{
 		got := rectangleUpstreamName("left-half")
@@ -473,11 +481,15 @@ func TestRectangleExportFormat(t *testing.T) {
 	var bundle, version string
 	{
 		err := json.Unmarshal(doc["bundleId"], &bundle)
-		require.Falsef(t, err != nil || bundle != rectangleBundleID, "bundleId=%q err=%v", bundle, err)
+		if err != nil || bundle != rectangleBundleID {
+			t.Fatalf("bundleId=%q err=%v", bundle, err)
+		}
 	}
 	{
 		err := json.Unmarshal(doc["version"], &version)
-		require.Falsef(t, err != nil || version != "0" || rectangleExportVersion != "0", "version=%q err=%v", version, err)
+		if err != nil || version != "0" || rectangleExportVersion != "0" {
+			t.Fatalf("version=%q err=%v", version, err)
+		}
 	}
 	var defaults map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["defaults"], &defaults))
@@ -487,7 +499,9 @@ func TestRectangleExportFormat(t *testing.T) {
 	var shortcuts map[string]map[string]json.RawMessage
 	noErr(t, json.Unmarshal(doc["shortcuts"], &shortcuts))
 	for action, entry := range shortcuts {
-		assert.Falsef(t, len(entry) != 2 || entry["keyCode"] == nil || entry["modifierFlags"] == nil, "shortcuts.%s must have exactly keyCode and modifierFlags, got %v", action, entry)
+		if len(entry) != 2 || entry["keyCode"] == nil || entry["modifierFlags"] == nil {
+			t.Errorf("shortcuts.%s must have exactly keyCode and modifierFlags, got %v", action, entry)
+		}
 	}
 
 	// Re-encoding the decoded document with sorted keys must reproduce the bytes.
@@ -509,7 +523,9 @@ func TestRectangleExportIsDeterministic(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		again, notes, err := ExportRectangleConfig(settings)
 		require.NoError(t, err)
-		require.False(t, !bytes.Equal(first, again) || !reflect.DeepEqual(firstNotes, notes), "repeated export differs")
+		if !bytes.Equal(first, again) || !reflect.DeepEqual(firstNotes, notes) {
+			t.Fatal("repeated export differs")
+		}
 	}
 }
 
@@ -529,7 +545,9 @@ func TestRectangleExportInvalidSnapshotReturnsNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			data, notes, err := ExportRectangleConfig(settings)
 			require.Error(t, err, "expected error")
-			require.Falsef(t, data != nil || notes != nil, "error must return nil bytes and notes, got %q %v", data, notes)
+			if data != nil || notes != nil {
+				t.Fatalf("error must return nil bytes and notes, got %q %v", data, notes)
+			}
 		})
 	}
 }
@@ -624,7 +642,9 @@ func TestRectangleExportRoundTrip(t *testing.T) {
 				diff := rectangleSettingsDiff(tc.settings, got)
 				require.Equalf(t, tc.fields, diff, "differing fields %v, want %v", diff, tc.fields)
 			}
-			require.Falsef(t, containsString(tc.fields, "Shortcuts") && !reflect.DeepEqual(importerShortcutOrder(tc.settings.Shortcuts), importerShortcutOrder(got.Shortcuts)), "shortcuts differ beyond order:\n%+v\n%+v", tc.settings.Shortcuts, got.Shortcuts)
+			if containsString(tc.fields, "Shortcuts") && !reflect.DeepEqual(importerShortcutOrder(tc.settings.Shortcuts), importerShortcutOrder(got.Shortcuts)) {
+				t.Fatalf("shortcuts differ beyond order:\n%+v\n%+v", tc.settings.Shortcuts, got.Shortcuts)
+			}
 
 			var problems []string
 			for _, note := range notes {
@@ -659,16 +679,24 @@ func TestRectangleExportRoundTripRichValues(t *testing.T) {
 	require.NoError(t, err)
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoError(t, err)
-	require.Falsef(t, got.SelectedCycleSizes != 5 || got.SubsequentExecutionMode != SubsequentAcrossAndResize, "cycle sizes or mode lost: %d %q", got.SelectedCycleSizes, got.SubsequentExecutionMode)
+	if got.SelectedCycleSizes != 5 || got.SubsequentExecutionMode != SubsequentAcrossAndResize {
+		t.Fatalf("cycle sizes or mode lost: %d %q", got.SelectedCycleSizes, got.SubsequentExecutionMode)
+	}
 	require.Equalf(t, []string{"com.example.alpha", "com.example.beta"}, got.DisabledApps, "disabledApps=%v", got.DisabledApps)
-	require.Falsef(t, got.ScreenEdgeGapBottom != -2 || got.ScreenEdgeGapRight != 6.5, "negative or fractional gaps lost: %v %v", got.ScreenEdgeGapBottom, got.ScreenEdgeGapRight)
+	if got.ScreenEdgeGapBottom != -2 || got.ScreenEdgeGapRight != 6.5 {
+		t.Fatalf("negative or fractional gaps lost: %v %v", got.ScreenEdgeGapBottom, got.ScreenEdgeGapRight)
+	}
 }
 
 func TestRectangleExportCommandParsing(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{exportRectangleConfigCommand})
-	require.Falsef(t, err != nil || help || cmd != exportRectangleConfigCommand || path != "", "no config: got %q %q %v %v", cmd, path, help, err)
+	if err != nil || help || cmd != exportRectangleConfigCommand || path != "" {
+		t.Fatalf("no config: got %q %q %v %v", cmd, path, help, err)
+	}
 	cmd, path, help, err = parseCommand([]string{exportRectangleConfigCommand, "--config", "settings.json"})
-	require.Falsef(t, err != nil || help || cmd != exportRectangleConfigCommand || path != "settings.json", "with config: got %q %q %v %v", cmd, path, help, err)
+	if err != nil || help || cmd != exportRectangleConfigCommand || path != "settings.json" {
+		t.Fatalf("with config: got %q %q %v %v", cmd, path, help, err)
+	}
 	for _, args := range [][]string{
 		{exportRectangleConfigCommand, "--config"},
 		{exportRectangleConfigCommand, "--config", ""},
@@ -693,10 +721,14 @@ func TestRectangleExportCommandParsing(t *testing.T) {
 func TestRectangleExportLeavesExistingCommandsUnchanged(t *testing.T) {
 	for _, def := range ActionList() {
 		cmd, path, help, err := parseCommand([]string{def.Name, "--config", "s.json"})
-		require.Falsef(t, err != nil || help || cmd != def.Name || path != "s.json", "%s: got %q %q %v %v", def.Name, cmd, path, help, err)
+		if err != nil || help || cmd != def.Name || path != "s.json" {
+			t.Fatalf("%s: got %q %q %v %v", def.Name, cmd, path, help, err)
+		}
 	}
 	cmd, _, _, err := parseCommand([]string{"actions"})
-	require.Falsef(t, err != nil || cmd != "actions", "actions: %q %v", cmd, err)
+	if err != nil || cmd != "actions" {
+		t.Fatalf("actions: %q %v", cmd, err)
+	}
 }
 
 func TestRectangleExportCommandWritesDocumentAndNotes(t *testing.T) {
@@ -862,7 +894,9 @@ func TestRectangleExportFootprint(t *testing.T) {
 	// An unset color is the empty object, as upstream encodes an unset string.
 	{
 		got, ok := exportedRectangleDefaults(t, DefaultSettings())["footprintColor"]
-		require.Falsef(t, !ok || string(got["string"]) != "" || len(got) != 0, "unset footprintColor = %v; want {}", got)
+		if !ok || string(got["string"]) != "" || len(got) != 0 {
+			t.Fatalf("unset footprintColor = %v; want {}", got)
+		}
 	}
 }
 
@@ -909,9 +943,13 @@ func TestRectangleExportFootprintRoundTrip(t *testing.T) {
 		require.NoError(t, err)
 		got, _, err := ImportRectangleConfig(bytes.NewReader(data))
 		require.NoError(t, err)
-		require.Falsef(t, got.FootprintAlpha == nil || *got.FootprintAlpha != 0.6 || got.FootprintBorderWidth == nil || *got.FootprintBorderWidth != 0 ||
-			!reflect.DeepEqual(got.FootprintColor, color), "footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v", got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
-		require.Falsef(t, got.FootprintFade || !got.FootprintBlur || got.BlurAppearance != blurAppearanceLight, "blur round trip = fade %v blur %v appearance %v", got.FootprintFade, got.FootprintBlur, got.BlurAppearance)
+		if got.FootprintAlpha == nil || *got.FootprintAlpha != 0.6 || got.FootprintBorderWidth == nil || *got.FootprintBorderWidth != 0 ||
+			!reflect.DeepEqual(got.FootprintColor, color) {
+			t.Fatalf("footprint round trip = alpha %v border %v color %+v; want alpha 0.6 border 0 color %+v", got.FootprintAlpha, got.FootprintBorderWidth, got.FootprintColor, color)
+		}
+		if got.FootprintFade || !got.FootprintBlur || got.BlurAppearance != blurAppearanceLight {
+			t.Fatalf("blur round trip = fade %v blur %v appearance %v", got.FootprintFade, got.FootprintBlur, got.BlurAppearance)
+		}
 	}
 }
 
@@ -969,7 +1007,9 @@ func TestRectangleExportTodoAndStackBadgeShortcuts(t *testing.T) {
 	require.NoError(t, err)
 	got, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoError(t, err)
-	assert.Falsef(t, !reflect.DeepEqual(got.TodoToggleShortcut, s.TodoToggleShortcut) || !reflect.DeepEqual(got.StackBadgeToggleShortcut, s.StackBadgeToggleShortcut), "round trip: toggleTodo %+v, toggleStackBadge %+v", got.TodoToggleShortcut, got.StackBadgeToggleShortcut)
+	if !reflect.DeepEqual(got.TodoToggleShortcut, s.TodoToggleShortcut) || !reflect.DeepEqual(got.StackBadgeToggleShortcut, s.StackBadgeToggleShortcut) {
+		t.Errorf("round trip: toggleTodo %+v, toggleStackBadge %+v", got.TodoToggleShortcut, got.StackBadgeToggleShortcut)
+	}
 	// An absent reflowTodo imports as the default, as in Rectangle where an unbound
 	// key is registered again at its default.
 	assert.Equalf(t, DefaultSettings().TodoReflowShortcut, got.TodoReflowShortcut, "reflowTodo = %+v; want the default", got.TodoReflowShortcut)

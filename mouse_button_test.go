@@ -237,7 +237,9 @@ func TestMouseButtonUnderCursorCycleStaysOnThatWindow(t *testing.T) {
 		t.Fatalf("applies on the window under the pointer = %d; want 2", f.under.applyCalls)
 	}
 	first, second := f.under.applied[0], f.under.applied[1]
-	require.Falsef(t, first.X != 0 || first.Width != 500 || second.X != 500 || second.Width != 500, "cycle applied %+v then %+v; want left half then right half", first, second)
+	if first.X != 0 || first.Width != 500 || second.X != 500 || second.Width != 500 {
+		t.Fatalf("cycle applied %+v then %+v; want left half then right half", first, second)
+	}
 	if f.focused.applyCalls != 0 || f.focusedOpens != 0 {
 		t.Fatalf("cycle touched the focused window: applies=%d opens=%d", f.focused.applyCalls, f.focusedOpens)
 	}
@@ -250,7 +252,9 @@ func TestMouseButtonUnderCursorWithNoWindowBeeps(t *testing.T) {
 	if f.native.beeps != 1 {
 		t.Fatalf("beeps = %d; want 1", f.native.beeps)
 	}
-	require.False(t, f.under.applyCalls != 0 || f.focused.applyCalls != 0 || f.focusedOpens != 0, "a press with no window still acted on a window")
+	if f.under.applyCalls != 0 || f.focused.applyCalls != 0 || f.focusedOpens != 0 {
+		t.Fatal("a press with no window still acted on a window")
+	}
 }
 
 func TestMouseButtonTodoBindingUsesFocusedPath(t *testing.T) {
@@ -262,7 +266,9 @@ func TestMouseButtonTodoBindingUsesFocusedPath(t *testing.T) {
 	}
 	toggle := Shortcut{Key: "Button4", Action: todoToggleMarker}
 	f.bindAndPress(t, []Shortcut{toggle}, 0, 77)
-	require.Falsef(t, len(got) != 1 || got[0].Action != todoToggleMarker, "Todo binding was not handed to the Todo path: %+v", got)
+	if len(got) != 1 || got[0].Action != todoToggleMarker {
+		t.Fatalf("Todo binding was not handed to the Todo path: %+v", got)
+	}
 	if len(f.native.lookups) != 0 {
 		t.Fatalf("Todo binding looked up a window under the pointer: %+v", f.native.lookups)
 	}
@@ -425,11 +431,15 @@ func TestMouseButtonsOnlyConfigStartsWithNoCarbonShortcut(t *testing.T) {
 func TestMouseButtonUnderCursorSettingRoundTrip(t *testing.T) {
 	require.False(t, DefaultSettings().MouseButtonShortcutsUseWindowUnderCursor, "default mouseButtonShortcutsUseWindowUnderCursor = true; want false")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":true}`))
-	require.Falsef(t, err != nil || !got.MouseButtonShortcutsUseWindowUnderCursor, "true decoded as %v, err %v", got.MouseButtonShortcutsUseWindowUnderCursor, err)
+	if err != nil || !got.MouseButtonShortcutsUseWindowUnderCursor {
+		t.Fatalf("true decoded as %v, err %v", got.MouseButtonShortcutsUseWindowUnderCursor, err)
+	}
 	for _, input := range []string{`{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":null}`, `{"version":1,"mouseButtonShortcutsUseWindowUnderCursor":"yes"}`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "mouseButtonShortcutsUseWindowUnderCursor"), "DecodeSettings(%s) error = %v; want rejection naming the key", input, err)
+			if err == nil || !strings.Contains(err.Error(), "mouseButtonShortcutsUseWindowUnderCursor") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want rejection naming the key", input, err)
+			}
 		}
 	}
 }

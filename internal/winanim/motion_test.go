@@ -14,15 +14,21 @@ func TestAxisRestAtRestIsSmoothstepWithHandComputedVelocity(t *testing.T) {
 	a := newAxis(0, 100, 0, 0.18, 2)
 	{
 		p, v := a.sample(0)
-		assert.Falsef(t, p != 0 || v != 0, "sample(0) = %v, %v; want 0, 0", p, v)
+		if p != 0 || v != 0 {
+			t.Errorf("sample(0) = %v, %v; want 0, 0", p, v)
+		}
 	}
 	// At the midpoint, 3t^2 - 2t^3 = 0.5, so the position is 50, and the velocity is
 	// 6 * delta * u * (1 - u) / duration = 6 * 100 * 0.25 / 0.18 = 150 / 0.18.
 	p, v := a.sample(0.09)
-	assert.Falsef(t, !Nearly(p, 50, 1e-9) || !Nearly(v, 150/0.18, 1e-9), "sample(0.09) = %v, %v; want 50, %v", p, v, 150/0.18)
+	if !Nearly(p, 50, 1e-9) || !Nearly(v, 150/0.18, 1e-9) {
+		t.Errorf("sample(0.09) = %v, %v; want 50, %v", p, v, 150/0.18)
+	}
 	{
 		p, v := a.sample(0.18)
-		assert.Falsef(t, p != 100 || v != 0, "sample(duration) = %v, %v; want 100, 0", p, v)
+		if p != 100 || v != 0 {
+			t.Errorf("sample(duration) = %v, %v; want 100, 0", p, v)
+		}
 	}
 	{
 		p, _ := a.sample(-1)
@@ -32,19 +38,27 @@ func TestAxisRestAtRestIsSmoothstepWithHandComputedVelocity(t *testing.T) {
 
 func TestAxisBrakesAgainstOpposingVelocity(t *testing.T) {
 	a := newAxis(0, 100, -30, 0.18, 2)
-	require.Falsef(t, a.brakingDuration != 0.03 || a.initialVelocity != -30, "braking = %v, initial velocity = %v", a.brakingDuration, a.initialVelocity)
+	if a.brakingDuration != 0.03 || a.initialVelocity != -30 {
+		t.Fatalf("braking = %v, initial velocity = %v", a.brakingDuration, a.initialVelocity)
+	}
 	{
 		p, v := a.sample(0)
-		assert.Falsef(t, p != 0 || v != -30, "sample(0) = %v, %v; want 0, -30", p, v)
+		if p != 0 || v != -30 {
+			t.Errorf("sample(0) = %v, %v; want 0, -30", p, v)
+		}
 	}
 	// Half way through braking, u = 0.5: displacement = -30 * 0.03 * (0.5 - 0.25 + 0.125 / 3).
 	p, v := a.sample(0.015)
 	wantP := -30 * 0.03 * (0.5 - 0.25 + 0.125/3)
-	assert.Falsef(t, !Nearly(p, wantP, 1e-9) || !Nearly(v, -7.5, 1e-9), "sample(0.015) = %v, %v; want %v, -7.5", p, v, wantP)
+	if !Nearly(p, wantP, 1e-9) || !Nearly(v, -7.5, 1e-9) {
+		t.Errorf("sample(0.015) = %v, %v; want %v, -7.5", p, v, wantP)
+	}
 	// At the end of braking the trajectory continues from -0.3 with zero velocity.
 	{
 		p, v := a.sample(0.03)
-		assert.Falsef(t, !Nearly(p, -0.3, 1e-9) || v != 0, "sample(0.03) = %v, %v; want -0.3, 0", p, v)
+		if !Nearly(p, -0.3, 1e-9) || v != 0 {
+			t.Errorf("sample(0.03) = %v, %v; want -0.3, 0", p, v)
+		}
 	}
 	{
 		p, _ := a.sample(0.18)
@@ -57,7 +71,9 @@ func TestAxisLimitsSpeedOnAShortDistance(t *testing.T) {
 	a := newAxis(0, 1, 100, 0.18, 2)
 	{
 		want := 3.0 / 0.18
-		assert.Falsef(t, !Nearly(a.initialVelocity, want, 1e-9) || a.brakingDuration != 0, "initial velocity = %v (braking %v), want %v with no braking", a.initialVelocity, a.brakingDuration, want)
+		if !Nearly(a.initialVelocity, want, 1e-9) || a.brakingDuration != 0 {
+			t.Errorf("initial velocity = %v (braking %v), want %v with no braking", a.initialVelocity, a.brakingDuration, want)
+		}
 	}
 	// A non-finite or zero-distance velocity is dropped.
 	{
@@ -75,16 +91,24 @@ func TestKeyboardMotionSamplesEveryFrameComponent(t *testing.T) {
 	to := geometry.Rect{X: 100, Y: 0, Width: 200, Height: 100}
 	m := newKeyboardMotion(from, to, [4]float64{}, 1, [4]float64{2, 2, 2, 2})
 	s := m.sample(1.09)
-	assert.Falsef(t, !Nearly(s.Frame.X, 50, 1e-9) || s.Frame.Y != 0, "origin = (%v, %v), want (50, 0)", s.Frame.X, s.Frame.Y)
+	if !Nearly(s.Frame.X, 50, 1e-9) || s.Frame.Y != 0 {
+		t.Errorf("origin = (%v, %v), want (50, 0)", s.Frame.X, s.Frame.Y)
+	}
 	// Width moves 100 -> 200 with the same smoothstep: 100 + 100 * 0.5 = 150.
-	assert.Falsef(t, !Nearly(s.Frame.Width, 150, 1e-9) || s.Frame.Height != 100, "size = (%v, %v), want (150, 100)", s.Frame.Width, s.Frame.Height)
+	if !Nearly(s.Frame.Width, 150, 1e-9) || s.Frame.Height != 100 {
+		t.Errorf("size = (%v, %v), want (150, 100)", s.Frame.Width, s.Frame.Height)
+	}
 	assert.Truef(t, Nearly(s.Progress, 0.5, 1e-9), "progress = %v, want 0.5", s.Progress)
 	assert.NotEqualf(t, float64(0), s.Velocity[2], "width velocity should be non-zero mid-motion")
 	end := m.sample(1.5)
-	assert.Falsef(t, end.Frame != to || end.Progress != 1, "end sample = %+v, want frame %v progress 1", end, to)
+	if end.Frame != to || end.Progress != 1 {
+		t.Errorf("end sample = %+v, want frame %v progress 1", end, to)
+	}
 	{
 		before := m.sample(0.5)
-		assert.Falsef(t, before.Frame != from || before.Progress != 0, "sample before start = %+v, want frame %v", before, from)
+		if before.Frame != from || before.Progress != 0 {
+			t.Errorf("sample before start = %+v, want frame %v", before, from)
+		}
 	}
 }
 
@@ -115,7 +139,9 @@ func TestResizePauseHoldsARefusedShrink(t *testing.T) {
 		t.Errorf("endsAt = %v, want %v", p.motion.endsAt(), want)
 	}
 	frame, velocity := p.motion.sample(dest, endingAt)
-	assert.Falsef(t, frame.Width != 700 || velocity[2] == nil || *velocity[2] != 0, "sample at end: width %v, velocity %v", frame.Width, velocity)
+	if frame.Width != 700 || velocity[2] == nil || *velocity[2] != 0 {
+		t.Errorf("sample at end: width %v, velocity %v", frame.Width, velocity)
+	}
 }
 
 func TestResizePauseWithoutTimeLeftHoldsNothing(t *testing.T) {
@@ -140,7 +166,9 @@ func TestResizeResponseAcknowledgesAndPlans(t *testing.T) {
 	assert.Falsef(t, r.mayRequest(0), "a request must wait for its response interval")
 	assert.Truef(t, r.mayRequest(0.04), "after the response interval a new request is allowed")
 	require.Truef(t, r.acknowledge(want, 0.01), "delivered size should acknowledge")
-	assert.Falsef(t, !r.hasRecentAcceptance(0.01) || r.hasRecentAcceptance(0.05), "freshness should last 1.25 frame periods")
+	if !r.hasRecentAcceptance(0.01) || r.hasRecentAcceptance(0.05) {
+		t.Errorf("freshness should last 1.25 frame periods")
+	}
 	{
 		got := r.planningSize(prev, 0.1)
 		assert.Equalf(t, want, got, "planningSize = %v, want the accepted %v", got, want)

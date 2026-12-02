@@ -69,7 +69,9 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 	withDisplayLanguage(t, "")
 	model := settingsWindowModelFor(DefaultSettings(), settingsWindowEnv{HasConfig: true})
 	tab := model.Tabs[0]
-	require.Falsef(t, tab.ID != "shortcuts" || tab.Title != "Shortcuts", "first tab = %s %q", tab.ID, tab.Title)
+	if tab.ID != "shortcuts" || tab.Title != "Shortcuts" {
+		t.Fatalf("first tab = %s %q", tab.ID, tab.Title)
+	}
 	var recorders []string
 	for _, c := range tab.Controls {
 		if c.Kind == settingsControlShortcut {
@@ -101,7 +103,9 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 		assert.Falsef(t, slices.Contains(recorders, name), "%s is on the Shortcuts tab; upstream has it on Behavior", name)
 	}
 	left := settingsControlByID(t, model, "shortcut:left-half")
-	require.Falsef(t, left.Title != "Left" || left.Text != "⌃⌥←" || !left.Enabled || left.Placeholder != "Record Shortcut" || left.Prompt != "Type Shortcut", "left-half row = %+v", left)
+	if left.Title != "Left" || left.Text != "⌃⌥←" || !left.Enabled || left.Placeholder != "Record Shortcut" || left.Prompt != "Type Shortcut" {
+		t.Fatalf("left-half row = %+v", left)
+	}
 	{
 		got := settingsControlByID(t, model, "shortcut:top-left-ninth").Title
 		assert.Equalf(t, string("Ninths (3x3)"), got, "top-left-ninth title = %q", got)
@@ -121,11 +125,15 @@ func TestSettingsShortcutsTabFollowsUpstream(t *testing.T) {
 	}
 	{
 		i := slices.Index(ids, "shortcut:tile-columns")
-		assert.Falsef(t, i < 0 || ids[i+1] != settingsIDTileRowsMax || ids[i+2] != settingsIDTileColumnsMax, "tile settings do not follow tile-columns: %q", ids)
+		if i < 0 || ids[i+1] != settingsIDTileRowsMax || ids[i+2] != settingsIDTileColumnsMax {
+			t.Errorf("tile settings do not follow tile-columns: %q", ids)
+		}
 	}
 	{
 		i := slices.Index(ids, "shortcut:smaller-width")
-		assert.Falsef(t, i < 0 || ids[i+1] != settingsIDWidthStepSize, "width step does not follow smaller-width")
+		if i < 0 || ids[i+1] != settingsIDWidthStepSize {
+			t.Errorf("width step does not follow smaller-width")
+		}
 	}
 	if ids[len(ids)-1] != settingsIDRestoreShortcuts {
 		t.Errorf("last control = %s", ids[len(ids)-1])
@@ -141,9 +149,13 @@ func TestSettingsShortcutsTabShowsExtraBindingsAndCycles(t *testing.T) {
 	)
 	model := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true})
 	left := settingsControlByID(t, model, "shortcut:left-half")
-	require.Falsef(t, left.Text != "⌃⌥←" || left.Note != "Also bound to ⌃⌥F", "left-half row = %q, note %q", left.Text, left.Note)
+	if left.Text != "⌃⌥←" || left.Note != "Also bound to ⌃⌥F" {
+		t.Fatalf("left-half row = %q, note %q", left.Text, left.Note)
+	}
 	cycle := settingsControlByID(t, model, "shortcuts.cycle.1")
-	require.Falsef(t, cycle.Kind != settingsControlLabel || cycle.Title != "Left → Right" || cycle.Text != "⌃⌥G", "cycle row = %+v", cycle)
+	if cycle.Kind != settingsControlLabel || cycle.Title != "Left → Right" || cycle.Text != "⌃⌥G" {
+		t.Fatalf("cycle row = %+v", cycle)
+	}
 }
 
 func TestApplySettingsShortcutChangeRecords(t *testing.T) {
@@ -155,26 +167,36 @@ func TestApplySettingsShortcutChangeRecords(t *testing.T) {
 
 	// A new chord replaces the action's entry in place.
 	s, changed, err := apply(threeShortcutSettings(), "shortcut:left-half", recorded(testKeyF, testCtrlOpt|testFlagCommand))
-	require.Falsef(t, err != nil || !changed, "record: changed=%v err=%v", changed, err)
+	if err != nil || !changed {
+		t.Fatalf("record: changed=%v err=%v", changed, err)
+	}
 	{
 		got := s.Shortcuts[0]
-		require.Falsef(t, got.Key != "F" || !slices.Equal(got.Modifiers, []string{"Control", "Option", "Command"}) || got.Action != "left-half" || len(s.Shortcuts) != 3, "shortcuts after record = %+v", s.Shortcuts)
+		if got.Key != "F" || !slices.Equal(got.Modifiers, []string{"Control", "Option", "Command"}) || got.Action != "left-half" || len(s.Shortcuts) != 3 {
+			t.Fatalf("shortcuts after record = %+v", s.Shortcuts)
+		}
 	}
 
 	// An unbound action gets a new entry.
 	s, changed, err = apply(threeShortcutSettings(), "shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand))
-	require.Falsef(t, err != nil || !changed || len(s.Shortcuts) != 4 || s.Shortcuts[3].Action != "first-third" || s.Shortcuts[3].Key != "F20", "append: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
+	if err != nil || !changed || len(s.Shortcuts) != 4 || s.Shortcuts[3].Action != "first-third" || s.Shortcuts[3].Key != "F20" {
+		t.Fatalf("append: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
+	}
 
 	// The same chord again changes nothing.
 	{
 		_, changed, err := apply(threeShortcutSettings(), "shortcut:left-half", recorded(testKeyLeft, testCtrlOpt))
-		require.Falsef(t, changed || err != nil, "same chord: changed=%v err=%v", changed, err)
+		if changed || err != nil {
+			t.Fatalf("same chord: changed=%v err=%v", changed, err)
+		}
 	}
 
 	// Caps lock, fn and the numeric pad bit are not modifiers.
 	{
 		s, _, err := apply(threeShortcutSettings(), "shortcut:first-third", recorded(testKeyLeft, testFlagControl|1<<16|1<<21|1<<23))
-		require.Falsef(t, err != nil || !slices.Equal(s.Shortcuts[3].Modifiers, []string{"Control"}), "extra flag bits: err=%v shortcuts=%+v", err, s.Shortcuts)
+		if err != nil || !slices.Equal(s.Shortcuts[3].Modifiers, []string{"Control"}) {
+			t.Fatalf("extra flag bits: err=%v shortcuts=%+v", err, s.Shortcuts)
+		}
 	}
 
 	// Clearing removes every single-action entry, and keeps cycles.
@@ -184,10 +206,14 @@ func TestApplySettingsShortcutChangeRecords(t *testing.T) {
 		Shortcut{Key: "G", Modifiers: []string{"Control", "Option"}, Actions: []string{"left-half", "right-half"}},
 	)
 	s, changed, err = apply(withCycle, "shortcut:left-half", "")
-	require.Falsef(t, err != nil || !changed || len(s.Shortcuts) != 3 || s.Shortcuts[0].Action != "right-half" || len(s.Shortcuts[2].Actions) != 2, "clear: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
+	if err != nil || !changed || len(s.Shortcuts) != 3 || s.Shortcuts[0].Action != "right-half" || len(s.Shortcuts[2].Actions) != 2 {
+		t.Fatalf("clear: changed=%v err=%v shortcuts=%+v", changed, err, s.Shortcuts)
+	}
 	{
 		_, changed, err := apply(threeShortcutSettings(), "shortcut:first-third", "")
-		require.Falsef(t, changed || err != nil, "clearing an unbound action: changed=%v err=%v", changed, err)
+		if changed || err != nil {
+			t.Fatalf("clearing an unbound action: changed=%v err=%v", changed, err)
+		}
 	}
 }
 
@@ -227,14 +253,18 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 			s := tc.settings
 			before := fmt.Sprintf("%+v", s)
 			changed, err := applySettingsWindowChange(&s, settingsWindowChange{tc.id, tc.value})
-			assert.Falsef(t, changed || err == nil || settingsRowError(err) != tc.want, "%s: changed=%v err=%v; want %q", tc.name, changed, err, tc.want)
+			if changed || err == nil || settingsRowError(err) != tc.want {
+				t.Errorf("%s: changed=%v err=%v; want %q", tc.name, changed, err, tc.want)
+			}
 			assert.Equalf(t, before, fmt.Sprintf("%+v", s), "%s: settings changed on a refusal", tc.name)
 		})
 	}
 	// With allowAnyShortcut a bare key is accepted.
 	{
 		changed, err := applySettingsWindowChange(&bare, settingsWindowChange{"shortcut:first-third", recorded(testKeyF, 0)})
-		require.Falsef(t, err != nil || !changed || len(bare.Shortcuts[3].Modifiers) != 0, "bare key with allowAnyShortcut: changed=%v err=%v", changed, err)
+		if err != nil || !changed || len(bare.Shortcuts[3].Modifiers) != 0 {
+			t.Fatalf("bare key with allowAnyShortcut: changed=%v err=%v", changed, err)
+		}
 	}
 	// Malformed values and unknown actions are errors the window does not word.
 	for _, change := range []settingsWindowChange{
@@ -247,7 +277,9 @@ func TestApplySettingsShortcutChangeRefuses(t *testing.T) {
 		s := threeShortcutSettings()
 		{
 			changed, err := applySettingsWindowChange(&s, change)
-			assert.Falsef(t, changed || err == nil || settingsRowError(err) != "", "%+v: changed=%v err=%v", change, changed, err)
+			if changed || err == nil || settingsRowError(err) != "" {
+				t.Errorf("%+v: changed=%v err=%v", change, changed, err)
+			}
 		}
 	}
 }
@@ -256,7 +288,9 @@ func TestApplySettingsAppShortcutChange(t *testing.T) {
 	withDisplayLanguage(t, "")
 	s := DefaultSettings()
 	changed, err := applySettingsWindowChange(&s, settingsWindowChange{"appShortcut:toggleStackBadge", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand)})
-	require.Falsef(t, err != nil || !changed || s.StackBadgeToggleShortcut == nil || s.StackBadgeToggleShortcut.Key != "F20" || len(s.StackBadgeToggleShortcut.Modifiers) != 4, "record toggleStackBadge: changed=%v err=%v %+v", changed, err, s.StackBadgeToggleShortcut)
+	if err != nil || !changed || s.StackBadgeToggleShortcut == nil || s.StackBadgeToggleShortcut.Key != "F20" || len(s.StackBadgeToggleShortcut.Modifiers) != 4 {
+		t.Fatalf("record toggleStackBadge: changed=%v err=%v %+v", changed, err, s.StackBadgeToggleShortcut)
+	}
 	// Recording the same chord for an action is then refused.
 	{
 		_, err := applySettingsWindowChange(&s, settingsWindowChange{"shortcut:first-third", recorded(testKeyF20, testCtrlOpt|testFlagShift|testFlagCommand)})
@@ -264,11 +298,15 @@ func TestApplySettingsAppShortcutChange(t *testing.T) {
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"appShortcut:toggleTodo", ""})
-		require.Falsef(t, err != nil || !changed || s.TodoToggleShortcut != nil, "clear toggleTodo: changed=%v err=%v", changed, err)
+		if err != nil || !changed || s.TodoToggleShortcut != nil {
+			t.Fatalf("clear toggleTodo: changed=%v err=%v", changed, err)
+		}
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"appShortcut:toggleTodo", ""})
-		require.Falsef(t, err != nil || changed, "clear unbound toggleTodo: changed=%v err=%v", changed, err)
+		if err != nil || changed {
+			t.Fatalf("clear unbound toggleTodo: changed=%v err=%v", changed, err)
+		}
 	}
 	model := settingsWindowModelFor(s, settingsWindowEnv{HasConfig: true})
 	{
@@ -277,7 +315,9 @@ func TestApplySettingsAppShortcutChange(t *testing.T) {
 	}
 	{
 		row := settingsControlByID(t, model, "appShortcut:reflowTodo")
-		assert.Falsef(t, row.Text != "⌃⌥N" || !row.Hidden, "reflowTodo row with todo off = %+v", row)
+		if row.Text != "⌃⌥N" || !row.Hidden {
+			t.Errorf("reflowTodo row with todo off = %+v", row)
+		}
 	}
 	s.Todo = true
 	assert.False(t, settingsControlByID(t, settingsWindowModelFor(s, settingsWindowEnv{HasConfig: true}), "appShortcut:toggleTodo").Hidden, "toggleTodo row hidden with todo on")
@@ -291,13 +331,17 @@ func TestApplySettingsRestoreDefaults(t *testing.T) {
 	keep := s
 	changed, err := applySettingsWindowChange(&s, settingsWindowChange{settingsIDRestoreShortcuts, ""})
 	spectacle, _ := shortcutPresetShortcuts(shortcutPresetSpectacle)
-	require.Falsef(t, err != nil || !changed || len(s.Shortcuts) != len(spectacle) || s.LandscapeSnapAreas == nil, "restore shortcuts: changed=%v err=%v %d shortcuts, landscape %v", changed, err, len(s.Shortcuts), s.LandscapeSnapAreas)
+	if err != nil || !changed || len(s.Shortcuts) != len(spectacle) || s.LandscapeSnapAreas == nil {
+		t.Fatalf("restore shortcuts: changed=%v err=%v %d shortcuts, landscape %v", changed, err, len(s.Shortcuts), s.LandscapeSnapAreas)
+	}
 	{
 		changed, _ := applySettingsWindowChange(&s, settingsWindowChange{settingsIDRestoreShortcuts, ""})
 		assert.False(t, changed, "restoring defaults twice changed again")
 	}
 	changed, err = applySettingsWindowChange(&keep, settingsWindowChange{settingsIDRestoreDefaults, ""})
-	require.Falsef(t, err != nil || !changed || keep.LandscapeSnapAreas != nil || keep.PortraitSnapAreas != nil || len(keep.Shortcuts) != len(spectacle), "restore all: changed=%v err=%v %+v %+v", changed, err, keep.LandscapeSnapAreas, keep.PortraitSnapAreas)
+	if err != nil || !changed || keep.LandscapeSnapAreas != nil || keep.PortraitSnapAreas != nil || len(keep.Shortcuts) != len(spectacle) {
+		t.Fatalf("restore all: changed=%v err=%v %+v %+v", changed, err, keep.LandscapeSnapAreas, keep.PortraitSnapAreas)
+	}
 }
 
 func TestApplySettingsTileAndWidthNumbers(t *testing.T) {
@@ -305,14 +349,20 @@ func TestApplySettingsTileAndWidthNumbers(t *testing.T) {
 	for _, change := range []settingsWindowChange{{settingsIDTileRowsMax, "5"}, {settingsIDTileColumnsMax, "2"}, {settingsIDWidthStepSize, "45"}} {
 		{
 			changed, err := applySettingsWindowChange(&s, change)
-			require.Falsef(t, err != nil || !changed, "%+v: changed=%v err=%v", change, changed, err)
+			if err != nil || !changed {
+				t.Fatalf("%+v: changed=%v err=%v", change, changed, err)
+			}
 		}
 	}
-	require.Falsef(t, s.TileRowsMaxWindows != 5 || s.TileColumnsMaxWindows != 2 || s.WidthStepSize != 45, "rows=%d columns=%d step=%v", s.TileRowsMaxWindows, s.TileColumnsMaxWindows, s.WidthStepSize)
+	if s.TileRowsMaxWindows != 5 || s.TileColumnsMaxWindows != 2 || s.WidthStepSize != 45 {
+		t.Fatalf("rows=%d columns=%d step=%v", s.TileRowsMaxWindows, s.TileColumnsMaxWindows, s.WidthStepSize)
+	}
 	for _, change := range []settingsWindowChange{{settingsIDTileRowsMax, "0"}, {settingsIDTileColumnsMax, "x"}, {settingsIDWidthStepSize, "0"}} {
 		{
 			changed, err := applySettingsWindowChange(&s, change)
-			assert.Falsef(t, err == nil || changed, "%+v accepted", change)
+			if err == nil || changed {
+				t.Errorf("%+v accepted", change)
+			}
 		}
 	}
 	model := settingsWindowModelFor(s, settingsWindowEnv{HasConfig: true})
@@ -344,9 +394,13 @@ func TestSettingsSnapAreaPickersFollowUpstream(t *testing.T) {
 		got := settingsControlByID(t, model, "snapAreas.landscape").Title
 		assert.Equalf(t, string("Snap Areas"), got, "landscape heading without a portrait display = %q", got)
 	}
-	assert.False(t, !settingsControlByID(t, model, "snapArea:portrait:top").Hidden || !settingsControlByID(t, model, "snapAreas.portrait").Hidden, "portrait pickers shown without a portrait display")
+	if !settingsControlByID(t, model, "snapArea:portrait:top").Hidden || !settingsControlByID(t, model, "snapAreas.portrait").Hidden {
+		t.Error("portrait pickers shown without a portrait display")
+	}
 	portrait := settingsWindowModelFor(settings, settingsWindowEnv{HasConfig: true, PortraitConnected: true})
-	assert.False(t, settingsControlByID(t, portrait, "snapArea:portrait:top").Hidden || settingsControlByID(t, portrait, "snapAreas.landscape").Title != "Landscape Snap Areas", "portrait pickers hidden with a portrait display")
+	if settingsControlByID(t, portrait, "snapArea:portrait:top").Hidden || settingsControlByID(t, portrait, "snapAreas.landscape").Title != "Landscape Snap Areas" {
+		t.Error("portrait pickers hidden with a portrait display")
+	}
 
 	// The options: none, the compounds for the directional and orientation, then
 	// the drag-snappable actions.
@@ -361,13 +415,17 @@ func TestSettingsSnapAreaPickersFollowUpstream(t *testing.T) {
 	}
 	for _, v := range values {
 		name := strings.TrimPrefix(v, "action:")
-		assert.Falsef(t, snapDragExcludedActions[name] || name == "restore" || v == "action:left-todo", "bottom offers %s", v)
+		if snapDragExcludedActions[name] || name == "restore" || v == "action:left-todo" {
+			t.Errorf("bottom offers %s", v)
+		}
 	}
 	if bottom.Options[1].Title != "Thirds, drag toward center for two thirds" || bottom.Options[6].Title != "Left" {
 		t.Errorf("titles %q %q", bottom.Options[1].Title, bottom.Options[6].Title)
 	}
 	left := settingsControlByID(t, model, "snapArea:portrait:left")
-	assert.Falsef(t, !containsOptionValue(left.Options, "compound:portrait-thirds-side") || containsOptionValue(left.Options, "compound:thirds"), "portrait left options = %+v", left.Options)
+	if !containsOptionValue(left.Options, "compound:portrait-thirds-side") || containsOptionValue(left.Options, "compound:thirds") {
+		t.Errorf("portrait left options = %+v", left.Options)
+	}
 
 	// The sixths migration shows in the default landscape map.
 	settings.SixthsSnapArea = true
@@ -380,18 +438,26 @@ func TestSettingsSnapAreaPickersFollowUpstream(t *testing.T) {
 func TestApplySettingsSnapAreaChange(t *testing.T) {
 	s := DefaultSettings()
 	changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:landscape:top", "action:left-half"})
-	require.Falsef(t, err != nil || !changed, "set top: changed=%v err=%v", changed, err)
+	if err != nil || !changed {
+		t.Fatalf("set top: changed=%v err=%v", changed, err)
+	}
 	// The whole map in effect is written, with top changed.
 	want := snaparea.DefaultLandscape()
 	want[snaparea.DirTop] = snaparea.Config{Action: "left-half"}
-	require.Falsef(t, fmt.Sprint(s.LandscapeSnapAreas) != fmt.Sprint(want) || s.PortraitSnapAreas != nil, "landscape = %v portrait = %v", s.LandscapeSnapAreas, s.PortraitSnapAreas)
+	if fmt.Sprint(s.LandscapeSnapAreas) != fmt.Sprint(want) || s.PortraitSnapAreas != nil {
+		t.Fatalf("landscape = %v portrait = %v", s.LandscapeSnapAreas, s.PortraitSnapAreas)
+	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:landscape:top", "action:left-half"})
-		require.Falsef(t, changed || err != nil, "same choice: changed=%v err=%v", changed, err)
+		if changed || err != nil {
+			t.Fatalf("same choice: changed=%v err=%v", changed, err)
+		}
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:landscape:bottom-left", ""})
-		require.Falsef(t, !changed || err != nil, "none: changed=%v err=%v", changed, err)
+		if !changed || err != nil {
+			t.Fatalf("none: changed=%v err=%v", changed, err)
+		}
 	}
 	{
 		_, ok := s.LandscapeSnapAreas[snaparea.DirBottomLeft]
@@ -399,7 +465,9 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 	}
 	{
 		changed, err := applySettingsWindowChange(&s, settingsWindowChange{"snapArea:portrait:right", "compound:portrait-top-bottom-halves"})
-		require.Falsef(t, !changed || err != nil || s.PortraitSnapAreas[snaparea.DirRight].Compound != snaparea.CompoundPortraitTopBottomHalves, "portrait right: changed=%v err=%v %v", changed, err, s.PortraitSnapAreas)
+		if !changed || err != nil || s.PortraitSnapAreas[snaparea.DirRight].Compound != snaparea.CompoundPortraitTopBottomHalves {
+			t.Fatalf("portrait right: changed=%v err=%v %v", changed, err, s.PortraitSnapAreas)
+		}
 	}
 	before := fmt.Sprint(s.LandscapeSnapAreas, s.PortraitSnapAreas)
 	for _, change := range []settingsWindowChange{
@@ -414,7 +482,9 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 	} {
 		{
 			changed, err := applySettingsWindowChange(&s, change)
-			assert.Falsef(t, changed || err == nil, "%+v: changed=%v err=%v", change, changed, err)
+			if changed || err == nil {
+				t.Errorf("%+v: changed=%v err=%v", change, changed, err)
+			}
 		}
 	}
 	require.Equal(t, before, fmt.Sprint(s.LandscapeSnapAreas, s.PortraitSnapAreas), "a refused choice changed the maps")
@@ -423,7 +493,9 @@ func TestApplySettingsSnapAreaChange(t *testing.T) {
 func TestPortraitDisplayConnected(t *testing.T) {
 	landscape := Display{Frame: Rect{Width: 1920, Height: 1080}}
 	portrait := Display{Frame: Rect{X: 1920, Width: 1080, Height: 1920}}
-	require.False(t, portraitDisplayConnected([]Display{landscape}) || !portraitDisplayConnected([]Display{landscape, portrait}), "portrait detection")
+	if portraitDisplayConnected([]Display{landscape}) || !portraitDisplayConnected([]Display{landscape, portrait}) {
+		t.Fatal("portrait detection")
+	}
 	// Upstream's test is !frame.isLandscape, and the snap areas of a square display
 	// use the portrait map (snaparea.Frame.IsLandscape), so its pickers must show.
 	square := Display{Frame: Rect{Width: 1920, Height: 1920}}
@@ -471,7 +543,9 @@ func TestMenuBarSettingsShortcutRefusalShownOnRow(t *testing.T) {
 	}
 	{
 		got := singleActionShortcuts(file.Shortcuts, "first-third")
-		require.Falsef(t, len(got) != 1 || got[0].Key != "F20", "file shortcuts = %+v", file.Shortcuts)
+		if len(got) != 1 || got[0].Key != "F20" {
+			t.Fatalf("file shortcuts = %+v", file.Shortcuts)
+		}
 	}
 }
 
@@ -483,12 +557,16 @@ func TestMenuBarSettingsSnapPickerWritesFile(t *testing.T) {
 	window.changes = []settingsWindowChange{{"snapArea:portrait:top", "action:top-half"}}
 	noErr(t, r.c.Poll())
 	file := r.fileSettings(t)
-	require.Falsef(t, file.PortraitSnapAreas[snaparea.DirTop].Action != "top-half" || len(file.PortraitSnapAreas) != 8 || file.LandscapeSnapAreas != nil, "file portrait=%v landscape=%v", file.PortraitSnapAreas, file.LandscapeSnapAreas)
+	if file.PortraitSnapAreas[snaparea.DirTop].Action != "top-half" || len(file.PortraitSnapAreas) != 8 || file.LandscapeSnapAreas != nil {
+		t.Fatalf("file portrait=%v landscape=%v", file.PortraitSnapAreas, file.LandscapeSnapAreas)
+	}
 	r.c.Sync(file)
 	model := window.last(t)
 	{
 		row := settingsControlByID(t, model, "snapArea:portrait:top")
-		require.Falsef(t, row.Hidden || row.Selected != "action:top-half", "portrait top row = %+v", row)
+		if row.Hidden || row.Selected != "action:top-half" {
+			t.Fatalf("portrait top row = %+v", row)
+		}
 	}
 }
 
@@ -515,8 +593,12 @@ func TestRestoreDefaultShortcutsOutranksInternalBindings(t *testing.T) {
 		}
 		validated, err := validateSettings(settings)
 		require.NoErrorf(t, err, "%s: %v", preset, err)
-		require.Falsef(t, validated.TodoToggleShortcut == nil || validated.TodoReflowShortcut == nil || validated.StackBadgeToggleShortcut == nil, "%s: an internal binding was cleared", preset)
+		if validated.TodoToggleShortcut == nil || validated.TodoReflowShortcut == nil || validated.StackBadgeToggleShortcut == nil {
+			t.Fatalf("%s: an internal binding was cleared", preset)
+		}
 		set, skipped := listenerShortcutSet(validated, true)
-		require.Falsef(t, len(set) != len(defaults) || len(skipped) != 3, "%s: registered %d of %d, skipped %q", preset, len(set), len(defaults), skipped)
+		if len(set) != len(defaults) || len(skipped) != 3 {
+			t.Fatalf("%s: registered %d of %d, skipped %q", preset, len(set), len(defaults), skipped)
+		}
 	}
 }

@@ -172,7 +172,9 @@ func TestSnapFootprintZoneChangeReshowsNewTarget(t *testing.T) {
 	}
 	{
 		got := fp.calls
-		require.Falsef(t, len(got) != 2 || got[0] != "show" || got[1] != "show", "calls = %v, want the zone change to show again without hiding", got)
+		if len(got) != 2 || got[0] != "show" || got[1] != "show" {
+			t.Fatalf("calls = %v, want the zone change to show again without hiding", got)
+		}
 	}
 }
 
@@ -300,14 +302,18 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			tap := c.native.(*animatedFootprintTap)
 			tap.events = []snapdrag.Event{{Kind: snapdrag.KindKeyDown, KeyCode: 0}}
 			c.Poll()
-			require.False(t, c.footprintHeld || !r.animator.Busy(), "a key press did not dismiss the waiting preview while the animation continued")
+			if c.footprintHeld || !r.animator.Busy() {
+				t.Fatal("a key press did not dismiss the waiting preview while the animation continued")
+			}
 			r.settle(t)
 		}, false},
 		{"new immediate action", func(t *testing.T, r *animRig, c *snapDragController) {
 			frame := Rect{240, 180, 300, 260}
 			other := &animTestWindow{id: 8, pid: 4242, ax: &animAXState{frame: frame}, snapshot: frame, fixedSize: true}
 			noErr(t, c.session.performWindow(other, "center", nil, "", coop.SourceMenuItem))
-			require.False(t, c.footprintHeld || !r.animator.Busy(), "new action did not dismiss the preview while the old animation continued")
+			if c.footprintHeld || !r.animator.Busy() {
+				t.Fatal("new action did not dismiss the preview while the old animation continued")
+			}
 			r.settle(t)
 		}, false},
 		{"replacement snap", func(t *testing.T, r *animRig, c *snapDragController) {
@@ -317,7 +323,9 @@ func TestBlurredSnapFootprintPlacementHandoff(t *testing.T) {
 			c.machine.windowID = &id
 			c.machine.showPreview(area, r.ax.frame)
 			c.machine.commitSnap(area)
-			require.False(t, !c.footprintHeld || !r.animator.Busy(), "old cleanup dismissed the replacement preview")
+			if !c.footprintHeld || !r.animator.Busy() {
+				t.Fatal("old cleanup dismissed the replacement preview")
+			}
 			r.settle(t)
 		}, false},
 		{"new preview", func(t *testing.T, r *animRig, c *snapDragController) {

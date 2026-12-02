@@ -174,7 +174,9 @@ func TestCoopMovedEdgeFrom(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := movedEdgeFrom(tt.old, tt.new, tt.axis, tol)
-			assert.Falsef(t, ok != tt.ok || (ok && got != tt.want), "movedEdgeFrom = (%v, %v), want (%v, %v)", got, ok, tt.want, tt.ok)
+			if ok != tt.ok || (ok && got != tt.want) {
+				t.Errorf("movedEdgeFrom = (%v, %v), want (%v, %v)", got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
@@ -698,6 +700,8 @@ func TestCoopObservedCornerBoundaryTieBreaksByLowestID(t *testing.T) {
 	} {
 		got, ok := observedCornerBoundary(Rect{X: 0, Y: 0, Width: 800, Height: 900}, testScreen, order,
 			ExpansionHorizontal, edgeRight, 800, 13.5, 0)
-		assert.Falsef(t, !ok || got.edge != 600 || got.id != 4, "observed boundary = %+v, ok %v; want edge 600 from window 4", got, ok)
+		if !ok || got.edge != 600 || got.id != 4 {
+			t.Errorf("observed boundary = %+v, ok %v; want edge 600 from window 4", got, ok)
+		}
 	}
 }

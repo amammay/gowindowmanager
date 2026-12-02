@@ -80,14 +80,22 @@ func (f *greenButtonFixture) press(frame Rect) {
 func TestGreenButtonSettingsDecodeEncode(t *testing.T) {
 	require.False(t, DefaultSettings().GreenButtonOverride, "DefaultSettings greenButtonOverride = true; want false")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	require.Falsef(t, err != nil || got.GreenButtonOverride, "omitted greenButtonOverride = %v, err %v; want false", got.GreenButtonOverride, err)
+	if err != nil || got.GreenButtonOverride {
+		t.Fatalf("omitted greenButtonOverride = %v, err %v; want false", got.GreenButtonOverride, err)
+	}
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"greenButtonOverride":true}`))
-	require.Falsef(t, err != nil || !got.GreenButtonOverride, "true decoded as %v, err %v", got.GreenButtonOverride, err)
+	if err != nil || !got.GreenButtonOverride {
+		t.Fatalf("true decoded as %v, err %v", got.GreenButtonOverride, err)
+	}
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"greenButtonOverride":false}`))
-	require.Falsef(t, err != nil || got.GreenButtonOverride, "false decoded as %v, err %v", got.GreenButtonOverride, err)
+	if err != nil || got.GreenButtonOverride {
+		t.Fatalf("false decoded as %v, err %v", got.GreenButtonOverride, err)
+	}
 	for _, input := range []string{`{"version":1,"greenButtonOverride":null}`, `{"version":1,"greenButtonOverride":"yes"}`, `{"version":1,"greenButtonOverride":1}`} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "greenButtonOverride"), "DecodeSettings(%s) error = %v; want error mentioning greenButtonOverride", input, err)
+		if err == nil || !strings.Contains(err.Error(), "greenButtonOverride") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning greenButtonOverride", input, err)
+		}
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"greenButtonOverride":true}`))
@@ -98,7 +106,9 @@ func TestGreenButtonSettingsDecodeEncode(t *testing.T) {
 	data := mustEncode(t, on)
 	require.Containsf(t, string(data), `"greenButtonOverride": true`, "encoded settings lack greenButtonOverride: %s", data)
 	back, err := DecodeSettings(strings.NewReader(string(data)))
-	require.Falsef(t, err != nil || !back.GreenButtonOverride, "round trip = %v, err %v; want true", back.GreenButtonOverride, err)
+	if err != nil || !back.GreenButtonOverride {
+		t.Fatalf("round trip = %v, err %v; want true", back.GreenButtonOverride, err)
+	}
 }
 
 func TestGreenButtonNotStartedWhenOverrideOff(t *testing.T) {

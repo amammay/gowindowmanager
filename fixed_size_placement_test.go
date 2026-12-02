@@ -45,7 +45,9 @@ func TestFixedSizeTargetAlignment(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, applies := fixedSizeTargetCase(t, fixed, tc.action, tc.zone, tc.zone, tc.mode, 0)
-			require.Falsef(t, !applies || got != tc.want, "fixedSizeTarget = %+v (%v); want %+v", got, applies, tc.want)
+			if !applies || got != tc.want {
+				t.Fatalf("fixedSizeTarget = %+v (%v); want %+v", got, applies, tc.want)
+			}
 		})
 	}
 }
@@ -57,7 +59,9 @@ func TestFixedSizeTargetClampsIntoTheVisibleFrame(t *testing.T) {
 	s := &actionSession{moveFixedSizeToEdge: defaultEdgeAlignment, gapSize: 10}
 	zone := Rect{600, 0, 700, 800}
 	got, applies := s.fixedSizeTarget(fixed, "right-half", zone, zone, Rect{300, 300, 700, 300}, []Display{{Visible: alignBounds}}, 0)
-	require.Falsef(t, !applies || got != (Rect{490, 250, 700, 300}), "fixedSizeTarget = %+v (%v); want it clamped to 490 with the gap", got, applies)
+	if !applies || got != (Rect{490, 250, 700, 300}) {
+		t.Fatalf("fixedSizeTarget = %+v (%v); want it clamped to 490 with the gap", got, applies)
+	}
 }
 
 func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
@@ -66,7 +70,9 @@ func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
 	zone := Rect{0, 0, 600, 800}
 	{
 		got, applies := fixedSizeTargetCase(t, resizable, "left-half", zone, zone, defaultEdgeAlignment, 0)
-		require.Falsef(t, applies || got != zone, "a resizable window took the fixed-size mover: %+v (%v)", got, applies)
+		if applies || got != zone {
+			t.Fatalf("a resizable window took the fixed-size mover: %+v (%v)", got, applies)
+		}
 	}
 	{
 		_, applies := fixedSizeTargetCase(t, dialog, "left-half", zone, zone, defaultEdgeAlignment, 0)
@@ -78,7 +84,9 @@ func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
 	fixed := traitsWindow{&fakeWindow{}, windowTraits{resizable: false}}
 	{
 		got, applies := fixedSizeTargetCase(t, fixed, "center", sameSize, sameSize, defaultEdgeAlignment, 0)
-		require.Falsef(t, applies || got != sameSize, "a same-size non-resizing target took the fixed-size mover: %+v (%v)", got, applies)
+		if applies || got != sameSize {
+			t.Fatalf("a same-size non-resizing target took the fixed-size mover: %+v (%v)", got, applies)
+		}
 	}
 	// A target that differs in size applies it even for an action that does not resize.
 	larger := Rect{400, 250, 500, 300}
@@ -95,7 +103,9 @@ func TestFixedSizeTargetAppliesOnlyWhenUpstreamMovesIt(t *testing.T) {
 	s := &actionSession{}
 	{
 		got, applies := s.fixedSizeTarget(fixed, "left-half", zone, zone, Rect{300, 300, 400, 300}, nil, 0)
-		require.Falsef(t, applies || got != zone, "fixedSizeTarget without displays = %+v (%v)", got, applies)
+		if applies || got != zone {
+			t.Fatalf("fixedSizeTarget without displays = %+v (%v)", got, applies)
+		}
 	}
 }
 

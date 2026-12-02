@@ -269,7 +269,9 @@ func TestStackBadgeDismissesWhenSystemHidesList(t *testing.T) {
 	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.shown = false
 	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
-	require.False(t, len(m.visible) != 0 || m.shown, "the manager still holds a list the system hid")
+	if len(m.visible) != 0 || m.shown {
+		t.Fatal("the manager still holds a list the system hid")
+	}
 }
 
 func TestStackBadgeDismissesWhenStackLeavesScreen(t *testing.T) {
@@ -327,7 +329,9 @@ func TestStackBadgeModifiedNavigationKeyDismisses(t *testing.T) {
 	dwellAt(t, m, stackbadge.Point{X: 410, Y: 410}, 0)
 	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x24, Modifiers: 1 << 17}}
 	noErr(t, m.Tick(1, stackbadge.Point{X: 410, Y: 410}))
-	require.False(t, f.shown || len(f.focused) != 0, "shift-Return reached the list; it belongs to the window underneath")
+	if f.shown || len(f.focused) != 0 {
+		t.Fatal("shift-Return reached the list; it belongs to the window underneath")
+	}
 }
 
 func TestStackBadgeClickFocusesRow(t *testing.T) {
@@ -379,7 +383,9 @@ func TestStackBadgeFocusFailureIsReported(t *testing.T) {
 	f.events = []stackbadge.Event{{Kind: stackbadge.EventKey, KeyCode: 0x24}}
 	{
 		err := m.Tick(1, stackbadge.Point{X: 410, Y: 410})
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "closed"), "focus failure = %v; want the native error", err)
+		if err == nil || !strings.Contains(err.Error(), "closed") {
+			t.Fatalf("focus failure = %v; want the native error", err)
+		}
 	}
 }
 
@@ -435,12 +441,16 @@ func TestStackBadgeListenerShortcutSet(t *testing.T) {
 	config := DefaultSettings()
 	config.StackBadgeToggleShortcut = toggle
 	set, skipped := listenerShortcutSet(config, false)
-	require.Falsef(t, len(skipped) != 0 || !hasTodoMarker(set, stackBadgeToggleMarker), "set = %+v skipped = %q; want the toggle bound", set, skipped)
+	if len(skipped) != 0 || !hasTodoMarker(set, stackBadgeToggleMarker) {
+		t.Fatalf("set = %+v skipped = %q; want the toggle bound", set, skipped)
+	}
 
 	config.Shortcuts = append(config.Shortcuts, Shortcut{Key: "S", Modifiers: []string{"Control", "Option"}, Action: "left-half"})
 	set, skipped = listenerShortcutSet(config, false)
 	require.False(t, hasTodoMarker(set, stackBadgeToggleMarker), "a toggle that conflicts with a configured shortcut was bound")
-	require.Falsef(t, len(skipped) != 1 || !strings.Contains(skipped[0], "toggleStackBadge") || !strings.Contains(skipped[0], "configured shortcut"), "skipped = %q; want one toggleStackBadge message", skipped)
+	if len(skipped) != 1 || !strings.Contains(skipped[0], "toggleStackBadge") || !strings.Contains(skipped[0], "configured shortcut") {
+		t.Fatalf("skipped = %q; want one toggleStackBadge message", skipped)
+	}
 
 	unbound := DefaultSettings()
 	{
@@ -496,10 +506,14 @@ func TestStackBadgeMarkerCannotBeConfigured(t *testing.T) {
 
 func TestStackBadgeSettingsDefaultsAndParse(t *testing.T) {
 	d := DefaultSettings()
-	require.Falsef(t, d.StackBadge || d.StackBadgeToggleShortcut != nil, "defaults = %v, %+v; want off and unbound", d.StackBadge, d.StackBadgeToggleShortcut)
+	if d.StackBadge || d.StackBadgeToggleShortcut != nil {
+		t.Fatalf("defaults = %v, %+v; want off and unbound", d.StackBadge, d.StackBadgeToggleShortcut)
+	}
 	s, err := decodeStackSettings(t, `"stackBadge":true,"toggleStackBadge":{"key":"S","modifiers":["Control","Option"]}`)
 	require.NoError(t, err)
-	require.Falsef(t, !s.StackBadge || s.StackBadgeToggleShortcut == nil || s.StackBadgeToggleShortcut.Key != "S", "decoded %v, %+v", s.StackBadge, s.StackBadgeToggleShortcut)
+	if !s.StackBadge || s.StackBadgeToggleShortcut == nil || s.StackBadgeToggleShortcut.Key != "S" {
+		t.Fatalf("decoded %v, %+v", s.StackBadge, s.StackBadgeToggleShortcut)
+	}
 	s, err = decodeStackSettings(t, `"toggleStackBadge":{}`)
 	require.NoError(t, err)
 	require.Nil(t, s.StackBadgeToggleShortcut, "an empty toggleStackBadge object did not unbind")

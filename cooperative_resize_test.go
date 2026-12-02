@@ -29,7 +29,9 @@ func TestCooperativeCycleSettingDecodeAndEncode(t *testing.T) {
 	}
 	for _, input := range []string{`{"version":1,"cooperativeCornerResize":null}`, `{"version":1,"cooperativeCornerResize":"yes"}`, `{"version":1,"cooperativeCornerResize":1}`} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cooperativeCornerResize"), "DecodeSettings(%s) error = %v; want error mentioning cooperativeCornerResize", input, err)
+		if err == nil || !strings.Contains(err.Error(), "cooperativeCornerResize") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning cooperativeCornerResize", input, err)
+		}
 	}
 	custom := DefaultSettings()
 	custom.CooperativeCornerResize = true
@@ -58,15 +60,21 @@ func TestCooperativeCycleAdvancesFromManualTwoThirdsFrame(t *testing.T) {
 	match := cycleFrameMatch{action: "top-left", axis: cornerCycleExpansionHorizontal, gapped: coopIdentityGap}
 
 	fraction, next := cooperativeCycleStep(manual, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
-	require.Falsef(t, fraction != 1.0/3 || next != 2, "cooperative step from manual 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+	if fraction != 1.0/3 || next != 2 {
+		t.Fatalf("cooperative step from manual 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+	}
 
 	s := &actionSession{cooperativeCornerResize: true, cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
 	fraction, next, ok := s.repeatCycleStep(repeatCycleRequest{current: manual, bounds: Rect{0, 0, 1600, 900}, table: cycleTable{fractions: coopFractions, sizeRect: sizeRect}, action: "top-left", gapped: coopIdentityGap})
-	require.Falsef(t, !ok || fraction != 1.0/3 || next != 2, "session repeatCycleStep on = (%v, %d, %v); want (1/3, 2, true)", fraction, next, ok)
+	if !ok || fraction != 1.0/3 || next != 2 {
+		t.Fatalf("session repeatCycleStep on = (%v, %d, %v); want (1/3, 2, true)", fraction, next, ok)
+	}
 
 	off := &actionSession{cornerCycleExpansionAxis: cornerCycleExpansionHorizontal}
 	fraction, next, ok = off.repeatCycleStep(repeatCycleRequest{current: manual, bounds: Rect{0, 0, 1600, 900}, table: cycleTable{fractions: coopFractions, sizeRect: sizeRect}, action: "top-left", gapped: coopIdentityGap})
-	require.Falsef(t, !ok || fraction != 2.0/3 || next != 1, "repeatCycleStep off = (%v, %d, %v); want the stored-index step (2/3, 1, true)", fraction, next, ok)
+	if !ok || fraction != 2.0/3 || next != 1 {
+		t.Fatalf("repeatCycleStep off = (%v, %d, %v); want the stored-index step (2/3, 1, true)", fraction, next, ok)
+	}
 }
 
 func TestCooperativeCycleMatchesGapAndTolerance(t *testing.T) {
@@ -92,7 +100,9 @@ func TestCooperativeCycleMatchesGapAndTolerance(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fraction, next := cooperativeCycleStep(tc.current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match(tc.gapSize))
-			assert.Falsef(t, fraction != tc.fraction || next != tc.next, "%s: got (%v, %d); want (%v, %d)", tc.name, fraction, next, tc.fraction, tc.next)
+			if fraction != tc.fraction || next != tc.next {
+				t.Errorf("%s: got (%v, %d); want (%v, %d)", tc.name, fraction, next, tc.fraction, tc.next)
+			}
 		})
 	}
 }
@@ -106,12 +116,16 @@ func TestCooperativeCycleNonCornerMatchesOnlyExactFrames(t *testing.T) {
 
 	{
 		fraction, next := cooperativeCycleStep(exact, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
-		require.Falsef(t, fraction != 1.0/3 || next != 2, "exact center 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+		if fraction != 1.0/3 || next != 2 {
+			t.Fatalf("exact center 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+		}
 	}
 	off := Rect{151, 0, 600, 600}
 	{
 		fraction, next := cooperativeCycleStep(off, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, false, match)
-		require.Falsef(t, fraction != 2.0/3 || next != 1, "off-by-one center frame = (%v, %d); want stored-index fallback (2/3, 1)", fraction, next)
+		if fraction != 2.0/3 || next != 1 {
+			t.Fatalf("off-by-one center frame = (%v, %d); want stored-index fallback (2/3, 1)", fraction, next)
+		}
 	}
 }
 
@@ -121,17 +135,23 @@ func TestCooperativeCycleHalfSkipsSizeTheWindowAlreadyHas(t *testing.T) {
 	current := sizeRect(2.0 / 3)
 
 	fraction, next := cooperativeCycleStep(current, cycleTable{fractions: coopFractions, sizeRect: sizeRect}, true, cycleFrameMatch{})
-	require.Falsef(t, fraction != 1.0/3 || next != 2, "half past a window already at 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+	if fraction != 1.0/3 || next != 2 {
+		t.Fatalf("half past a window already at 2/3 = (%v, %d); want (1/3, 2)", fraction, next)
+	}
 	// Every size equal to the current frame falls back to the 1/2 base.
 	fraction, next = cooperativeCycleStep(sizeRect(.5), cycleTable{fractions: []float64{.5}, sizeRect: sizeRect}, true, cycleFrameMatch{})
-	require.Falsef(t, fraction != .5 || next != 0, "all sizes equal = (%v, %d); want the 1/2 base (.5, 0)", fraction, next)
+	if fraction != .5 || next != 0 {
+		t.Fatalf("all sizes equal = (%v, %d); want the 1/2 base (.5, 0)", fraction, next)
+	}
 }
 
 func TestCooperativeCycleEmptySizesAndInvalidIndex(t *testing.T) {
 	sizeRect := func(f float64) Rect { return Rect{} }
 	{
 		fraction, next := cooperativeCycleStep(Rect{}, cycleTable{sizeRect: sizeRect}, true, cycleFrameMatch{})
-		require.Falsef(t, fraction != .5 || next != -1, "empty sizes = (%v, %d); want (.5, -1)", fraction, next)
+		if fraction != .5 || next != -1 {
+			t.Fatalf("empty sizes = (%v, %d); want (.5, -1)", fraction, next)
+		}
 	}
 	for _, tc := range []struct {
 		name          string
@@ -227,7 +247,9 @@ func TestSessionSplitForUsesLearnedRatioOnlyWhenCooperative(t *testing.T) {
 	on.sideRatioStore().recordSideAction("left-half", Rect{0, 0, 600, 800}, a, on.configuredSplitPercents())
 	{
 		got := on.splitFor(a)
-		require.Falsef(t, got.horizontal != .6 || got.vertical != .5, "cooperative on splitFor(A) = %+v; want horizontal .6, vertical .5", got)
+		if got.horizontal != .6 || got.vertical != .5 {
+			t.Fatalf("cooperative on splitFor(A) = %+v; want horizontal .6, vertical .5", got)
+		}
 	}
 	{
 		got := on.splitFor(b)
@@ -297,5 +319,7 @@ func TestCooperativeResizeLearnedSplitDrivesHalfPlacement(t *testing.T) {
 			t.Fatalf("cooperative on frame %d = %+v; want %+v", i, frames[i], want[i])
 		}
 	}
-	require.False(t, s.sideRatios == nil || len(s.sideRatios.ratiosByScreen) == 0, "cooperative on learned no ratios")
+	if s.sideRatios == nil || len(s.sideRatios.ratiosByScreen) == 0 {
+		t.Fatal("cooperative on learned no ratios")
+	}
 }

@@ -44,7 +44,9 @@ func TestSettlementOddGapCompletesAfterOneRoundedPositionWrite(t *testing.T) {
 	s := newSettlement(0, settlementOptions{AlignmentTolerance: 0.001})
 	first := s.observe(actual, &actual, target, p, actual, 1.0/60)
 	require.Equalf(t, settlementKind(settlementAlign), first.kind, "first decision = %v, want an exact final position write", first.kind)
-	require.Falsef(t, first.frame.X != target.X || first.frame.Y != target.Y, "requested origin = (%v, %v), want (%v, %v)", first.frame.X, first.frame.Y, target.X, target.Y)
+	if first.frame.X != target.X || first.frame.Y != target.Y {
+		t.Fatalf("requested origin = (%v, %v), want (%v, %v)", first.frame.X, first.frame.Y, target.X, target.Y)
+	}
 	second := s.observe(actual, &actual, target, p, actual, 2.0/60)
 	require.Equalf(t, settlementKind(settlementComplete), second.kind, "second decision = %v, want complete: a rounded placement must not retry", second.kind)
 	assert.Equalf(t, actual, second.frame, "achieved = %+v, want %+v", second.frame, actual)
@@ -75,7 +77,9 @@ func TestSettlementExactFractionalPositionIsUsedWhenAppAcceptsIt(t *testing.T) {
 	requested := first.frame
 	result := s.observe(requested, &requested, target, p, before, 2.0/60)
 	require.Equalf(t, settlementKind(settlementComplete), result.kind, "decision = %v, want complete", result.kind)
-	assert.Falsef(t, result.frame.X != target.X || result.frame.Y != target.Y, "achieved origin = (%v, %v), want (%v, %v)", result.frame.X, result.frame.Y, target.X, target.Y)
+	if result.frame.X != target.X || result.frame.Y != target.Y {
+		t.Errorf("achieved origin = (%v, %v), want (%v, %v)", result.frame.X, result.frame.Y, target.X, target.Y)
+	}
 }
 
 // TestSettlementDisagreeingServerGeometryDoesNotEstablishRounding ports
@@ -111,7 +115,9 @@ func TestSettlementSettledImmediately(t *testing.T) {
 	dest := geometry.Rect{X: 100, Y: 100, Width: 400, Height: 300}
 	s := newSettlement(0, SettlementDefaults())
 	result := s.observe(dest, &dest, dest, SettlementPlainPlacement(), dest, 0.05)
-	require.Falsef(t, result.kind != settlementComplete || result.frame != dest, "decision = %+v, want complete at the destination", result)
+	if result.kind != settlementComplete || result.frame != dest {
+		t.Fatalf("decision = %+v, want complete at the destination", result)
+	}
 }
 
 // TestSettlementWaitsForTheAppThenRetriesTheSize covers waiting for a
@@ -136,7 +142,9 @@ func TestSettlementWaitsForTheAppThenRetriesTheSize(t *testing.T) {
 	}
 	{
 		r := s.observe(dest, &dest, dest, p, dest, 0.2)
-		require.Falsef(t, r.kind != settlementComplete || r.frame != dest, "after the application resized = %+v, want complete", r)
+		if r.kind != settlementComplete || r.frame != dest {
+			t.Fatalf("after the application resized = %+v, want complete", r)
+		}
 	}
 }
 
@@ -162,7 +170,9 @@ func TestSettlementConstrainedWindowIsAcceptedAtItsAchievedFrame(t *testing.T) {
 	for _, step := range steps {
 		r := s.observe(stuck, &stuck, dest, p, stuck, step.at)
 		require.Equalf(t, step.want, r.kind, "at %v: decision = %v, want %v", step.at, r.kind, step.want)
-		assert.Falsef(t, r.kind == settlementComplete && r.frame != stuck, "accepted frame = %+v, want the achieved %+v", r.frame, stuck)
+		if r.kind == settlementComplete && r.frame != stuck {
+			t.Errorf("accepted frame = %+v, want the achieved %+v", r.frame, stuck)
+		}
 	}
 }
 
@@ -288,11 +298,15 @@ func TestSettlementRepeatedRequestsReplaceTheUnsettledOne(t *testing.T) {
 		r := s.observe(ax, &ax, dest, p, ax, now)
 		switch r.kind {
 		case settlementAlign:
-			require.Falsef(t, r.frame.X > lastX || r.frame.X < -1e-9, "step %d: aligned X = %v after %v, want a non-increasing path to 0", step, r.frame.X, lastX)
+			if r.frame.X > lastX || r.frame.X < -1e-9 {
+				t.Fatalf("step %d: aligned X = %v after %v, want a non-increasing path to 0", step, r.frame.X, lastX)
+			}
 			lastX = r.frame.X
 			ax = r.frame
 		case settlementComplete:
-			require.Falsef(t, math.Abs(r.frame.X-dest.X) > 1 || math.Abs(r.frame.Y-dest.Y) > 1, "complete at %+v, want the destination %+v", r.frame, dest)
+			if math.Abs(r.frame.X-dest.X) > 1 || math.Abs(r.frame.Y-dest.Y) > 1 {
+				t.Fatalf("complete at %+v, want the destination %+v", r.frame, dest)
+			}
 			return
 		case settlementWaiting:
 		default:

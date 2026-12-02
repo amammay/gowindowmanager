@@ -50,7 +50,9 @@ func TestSnapControllerResetDropsGestureAndIgnoresUntilDown(t *testing.T) {
 	apps = "com.example.game"
 	tap.events = []snapdrag.Event{dragDragged(310, 260, 1.1)}
 	c.Poll()
-	require.False(t, c.machine.windowElement != nil || len(c.live) != 0, "suspension must reset the gesture and release its window")
+	if c.machine.windowElement != nil || len(c.live) != 0 {
+		t.Fatal("suspension must reset the gesture and release its window")
+	}
 	if st.closed != 1 {
 		t.Fatalf("closed = %d, want the reset window closed once", st.closed)
 	}

@@ -57,7 +57,9 @@ func TestDocumentedCommandsParse(t *testing.T) {
 		args := strings.Fields(line)
 		{
 			_, _, help, err := parseCommand(args)
-			assert.Falsef(t, err != nil || help, "%q: help=%v err=%v", line, help, err)
+			if err != nil || help {
+				t.Errorf("%q: help=%v err=%v", line, help, err)
+			}
 		}
 	}
 }
@@ -82,7 +84,9 @@ func TestCommandHelpRunsNothing(t *testing.T) {
 		for _, args := range [][]string{{command, "--help"}, append(strings.Fields(line), "-h")} {
 			{
 				_, _, help, err := parseCommand(args)
-				assert.Falsef(t, err != nil || !help, "%q: help=%v err=%v", args, help, err)
+				if err != nil || !help {
+					t.Errorf("%q: help=%v err=%v", args, help, err)
+				}
 			}
 		}
 	}
@@ -210,6 +214,8 @@ func TestReadmeDocumentsEverySettingsKey(t *testing.T) {
 	document := reflect.TypeOf(settingsDocument{})
 	for i := range document.NumField() {
 		key, _, _ := strings.Cut(document.Field(i).Tag.Get("json"), ",")
-		assert.Falsef(t, key != "" && !strings.Contains(readme, "`"+key+"`") && !strings.Contains(readme, `"`+key+`"`), "README does not document the settings key %q", key)
+		if key != "" && !strings.Contains(readme, "`"+key+"`") && !strings.Contains(readme, `"`+key+`"`) {
+			t.Errorf("README does not document the settings key %q", key)
+		}
 	}
 }

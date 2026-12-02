@@ -129,7 +129,9 @@ func TestMissionControlSurvivesSettingsReload(t *testing.T) {
 	on := DefaultSettings()
 	on.IgnoreShortcutsInMissionControl = true
 	s.UpdateSettings(on)
-	require.False(t, s.missionControlActive == nil || s.logf == nil, "UpdateSettings dropped the detector or log sink")
+	if s.missionControlActive == nil || s.logf == nil {
+		t.Fatal("UpdateSettings dropped the detector or log sink")
+	}
 	before := w.frame
 	mustShortcut(t, s, Shortcut{Key: "Right", Modifiers: []string{"Control", "Option"}, Action: "right-half"})
 	if w.frame != before || len(logs) != 1 {
@@ -147,7 +149,9 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 	const key = "ignoreShortcutsInMissionControl"
 	{
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		require.Falsef(t, err != nil || !got.IgnoreShortcutsInMissionControl, "omitted %s = %v, err %v; want true", key, got.IgnoreShortcutsInMissionControl, err)
+		if err != nil || !got.IgnoreShortcutsInMissionControl {
+			t.Fatalf("omitted %s = %v, err %v; want true", key, got.IgnoreShortcutsInMissionControl, err)
+		}
 	}
 	require.Truef(t, DefaultSettings().IgnoreShortcutsInMissionControl, "DefaultSettings %s = false; want true", key)
 	for _, tc := range []struct {
@@ -159,7 +163,9 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			got, err := DecodeSettings(strings.NewReader(tc.input))
-			require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
+			if err != nil || got.IgnoreShortcutsInMissionControl != tc.want {
+				t.Fatalf("DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.IgnoreShortcutsInMissionControl, err, tc.want)
+			}
 		})
 	}
 	for _, input := range []string{
@@ -168,7 +174,9 @@ func TestMissionControlSettingDecoding(t *testing.T) {
 		`{"version":1,"` + key + `":1}`,
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+		if err == nil || !strings.Contains(err.Error(), key) {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+		}
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"` + key + `":true}`))
@@ -186,6 +194,8 @@ func TestMissionControlSettingEncodeRoundTrip(t *testing.T) {
 		s := DefaultSettings()
 		s.IgnoreShortcutsInMissionControl = want
 		got, err := DecodeSettings(strings.NewReader(string(mustEncode(t, s))))
-		require.Falsef(t, err != nil || got.IgnoreShortcutsInMissionControl != want, "round trip of %v = %v, err %v", want, got.IgnoreShortcutsInMissionControl, err)
+		if err != nil || got.IgnoreShortcutsInMissionControl != want {
+			t.Fatalf("round trip of %v = %v, err %v", want, got.IgnoreShortcutsInMissionControl, err)
+		}
 	}
 }

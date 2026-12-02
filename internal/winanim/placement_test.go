@@ -41,8 +41,12 @@ func TestMinimumSizeKeepsEverySelectedEdgeAndCorner(t *testing.T) {
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := PlacementFor(c.zone, screen).frame(c.zone, c.size, screen, 1)
-			assert.Falsef(t, got.X != c.origin.X || got.Y != c.origin.Y, "case %d: origin = (%v, %v), want (%v, %v)", i, got.X, got.Y, c.origin.X, c.origin.Y)
-			assert.Falsef(t, got.Width != c.size.Width || got.Height != c.size.Height, "case %d: size = (%v, %v), want (%v, %v)", i, got.Width, got.Height, c.size.Width, c.size.Height)
+			if got.X != c.origin.X || got.Y != c.origin.Y {
+				t.Errorf("case %d: origin = (%v, %v), want (%v, %v)", i, got.X, got.Y, c.origin.X, c.origin.Y)
+			}
+			if got.Width != c.size.Width || got.Height != c.size.Height {
+				t.Errorf("case %d: size = (%v, %v), want (%v, %v)", i, got.Width, got.Height, c.size.Width, c.size.Height)
+			}
 		})
 	}
 }
@@ -83,7 +87,9 @@ func TestMaximumAndAspectRatioSizesKeepTheRightEdgeAndVerticalCenter(t *testing.
 			t.Errorf("size %v: maxX = %v, want %v", size, got.EndX(), screen.EndX())
 		}
 		assert.Truef(t, Nearly(got.Y+got.Height/2, screen.Y+screen.Height/2, 0.5), "size %v: midY = %v, want about %v", size, got.Y+got.Height/2, screen.Y+screen.Height/2)
-		assert.Falsef(t, got.Width != size.Width || got.Height != size.Height, "size %v: got size (%v, %v)", size, got.Width, got.Height)
+		if got.Width != size.Width || got.Height != size.Height {
+			t.Errorf("size %v: got size (%v, %v)", size, got.Width, got.Height)
+		}
 	}
 }
 
@@ -138,7 +144,9 @@ func TestInitiallyOutOfBoundsWindowIsNotClippedOnItsFirstFrame(t *testing.T) {
 func TestConstrainFrameMatchesNormalWindowBounds(t *testing.T) {
 	screen := geometry.Rect{X: 0, Y: 29, Width: 1403, Height: 869}
 	got := constrainFrame(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 500}, screen, 10)
-	assert.Falsef(t, got.X != 793 || got.Y != 39, "origin = (%v, %v), want (793, 39)", got.X, got.Y)
+	if got.X != 793 || got.Y != 39 {
+		t.Errorf("origin = (%v, %v), want (793, 39)", got.X, got.Y)
+	}
 	nonFinite := geometry.Rect{X: math.Inf(1), Y: math.Inf(1)}
 	{
 		got := constrainFrame(nonFinite, screen, 10)
@@ -168,7 +176,9 @@ func TestAlignedInZoneTolerancePinsAndCenters(t *testing.T) {
 	assert.Equalf(t, float64(400), bottom.Y, "top-shared Y = %v, want 400", bottom.Y)
 	// No shared edges centers both axes with the rounding of upstream round().
 	centered := alignedInZone(geometry.Rect{X: 1000, Y: 0, Width: 600, Height: 801}, zone, Edges{})
-	assert.Falsef(t, centered.X != 1200 || centered.Y != 200, "centered origin = (%v, %v), want (1200, 200)", centered.X, centered.Y)
+	if centered.X != 1200 || centered.Y != 200 {
+		t.Errorf("centered origin = (%v, %v), want (1200, 200)", centered.X, centered.Y)
+	}
 }
 
 func TestPositionBeforeGrowing(t *testing.T) {
@@ -179,7 +189,9 @@ func TestPositionBeforeGrowing(t *testing.T) {
 		assert.Falsef(t, moves, "growing to the right without moving the origin should not move")
 	}
 	pos, moves := p.positionBeforeGrowing(previous, geometry.Rect{X: 600, Y: 100, Width: 500, Height: 200})
-	assert.Falsef(t, !moves || pos != (Point{600, 100}), "positionBeforeGrowing = %v, %v; want (600,100), true", pos, moves)
+	if !moves || pos != (Point{600, 100}) {
+		t.Errorf("positionBeforeGrowing = %v, %v; want (600,100), true", pos, moves)
+	}
 	unconstrained := Placement{screenFrame: geometry.Rect{X: 0, Y: 0, Width: 1000, Height: 800}}
 	{
 		_, moves := unconstrained.positionBeforeGrowing(previous, geometry.Rect{X: 600, Y: 100, Width: 500, Height: 200})
@@ -275,7 +287,9 @@ func TestSizeFeedbackAspectRatio(t *testing.T) {
 	}
 	got := f.size(Size{700, 500})
 	// The 4:3 ratio caps the width at 500 * 4 / 3 and the height follows the width.
-	assert.Falsef(t, !Nearly(got.Width, 500*4.0/3, 1e-9) || !Nearly(got.Height, 500, 1e-9), "size = %v, want about {666.667 500}", got)
+	if !Nearly(got.Width, 500*4.0/3, 1e-9) || !Nearly(got.Height, 500, 1e-9) {
+		t.Errorf("size = %v, want about {666.667 500}", got)
+	}
 }
 
 func TestSizeFeedbackResetsWithoutServerAgreement(t *testing.T) {

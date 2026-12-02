@@ -33,7 +33,9 @@ func TestDiagnosticReporterRedactsUnderlyingDetails(t *testing.T) {
 		var entry cliDiagnostic
 		{
 			err := json.Unmarshal(out.Bytes(), &entry)
-			require.Falsef(t, err != nil || entry.Code != diagnosticConfigRead || entry.Message == "", "JSON diagnostic = %+v, decode error %v", entry, err)
+			if err != nil || entry.Code != diagnosticConfigRead || entry.Message == "" {
+				t.Fatalf("JSON diagnostic = %+v, decode error %v", entry, err)
+			}
 		}
 	}
 }
@@ -58,7 +60,9 @@ func TestExecuteAndListenerDiagnostics(t *testing.T) {
 		var entry cliDiagnostic
 		{
 			err := decoder.Decode(&entry)
-			require.Falsef(t, err != nil || entry.Code != want || strings.Contains(entry.Message, "private"), "JSON diagnostic = %+v, want code %q, decode error %v", entry, want, err)
+			if err != nil || entry.Code != want || strings.Contains(entry.Message, "private") {
+				t.Fatalf("JSON diagnostic = %+v, want code %q, decode error %v", entry, want, err)
+			}
 		}
 	}
 	var extra cliDiagnostic
@@ -110,14 +114,18 @@ func TestOneShotPlacementOutcomes(t *testing.T) {
 			}, nil, report, outcome)
 			require.Equalf(t, tc.wantError, err != nil, "execute error = %v, wanted error = %t", err, tc.wantError)
 			reportCommandResult(&stderr, report, outcome, err)
-			require.Falsef(t, stdout.Len() != 0 || strings.Contains(stderr.String(), "private"), "unexpected output: stdout=%q stderr=%q", &stdout, &stderr)
+			if stdout.Len() != 0 || strings.Contains(stderr.String(), "private") {
+				t.Fatalf("unexpected output: stdout=%q stderr=%q", &stdout, &stderr)
+			}
 			var got placementOutcome
 			{
 				err := json.Unmarshal(stderr.Bytes(), &got)
 				require.NoErrorf(t, err, "expected one outcome: %v", err)
 			}
-			require.Falsef(t, got.Type != "placement_outcome" || got.Action != tc.canonical || got.Status != tc.status ||
-				!reflect.DeepEqual(got.RequestedFrame, placementFrameFrom(tc.requested)) || !reflect.DeepEqual(got.ObservedFrame, placementFrameFrom(tc.observed)), "unexpected outcome: %s", &stderr)
+			if got.Type != "placement_outcome" || got.Action != tc.canonical || got.Status != tc.status ||
+				!reflect.DeepEqual(got.RequestedFrame, placementFrameFrom(tc.requested)) || !reflect.DeepEqual(got.ObservedFrame, placementFrameFrom(tc.observed)) {
+				t.Fatalf("unexpected outcome: %s", &stderr)
+			}
 		})
 	}
 }
@@ -141,8 +149,10 @@ func TestOneShotOutcomeCLISelection(t *testing.T) {
 			reportCommandResult(&stderr, report, outcome, err)
 			var got placementOutcome
 			noErr(t, json.Unmarshal(stderr.Bytes(), &got))
-			require.Falsef(t, got.Action != tc.action || got.Status != tc.status || got.Code != tc.code ||
-				got.RequestedFrame != nil || got.ObservedFrame != nil || strings.Contains(stderr.String(), "private"), "unexpected diagnostic: %s", &stderr)
+			if got.Action != tc.action || got.Status != tc.status || got.Code != tc.code ||
+				got.RequestedFrame != nil || got.ObservedFrame != nil || strings.Contains(stderr.String(), "private") {
+				t.Fatalf("unexpected diagnostic: %s", &stderr)
+			}
 		})
 	}
 }
@@ -210,7 +220,9 @@ func TestListenerPlacementOutcomeLifecycle(t *testing.T) {
 				var got placementOutcome
 				{
 					err := dec.Decode(&got)
-					require.Falsef(t, err != nil || got.Action != action || got.Status != status || got.Source != "shortcut" || got.RequestedFrame == nil, "outcome = %+v, want %s %s shortcut, error %v", got, action, status, err)
+					if err != nil || got.Action != action || got.Status != status || got.Source != "shortcut" || got.RequestedFrame == nil {
+						t.Fatalf("outcome = %+v, want %s %s shortcut, error %v", got, action, status, err)
+					}
 				}
 				verified := status == "applied" && mode != "immediate"
 				require.Equalf(t, verified, got.ObservedFrame != nil, "unexpected frame verification %+v", got)

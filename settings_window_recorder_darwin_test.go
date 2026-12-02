@@ -138,19 +138,25 @@ func checkSettingsRecorders(t *recorder) {
 
 	expectRow := func(step, id, title, note string, recording bool) {
 		gotTitle, gotNote, gotRecording, ok := settingsWindowRow(id)
-		assert.Falsef(t, !ok || gotTitle != title || gotNote != note || gotRecording != recording, "%s: %s title %q note %q recording %v (found %v); want %q, %q, %v", step, id, gotTitle, gotNote, gotRecording, ok, title, note, recording)
+		if !ok || gotTitle != title || gotNote != note || gotRecording != recording {
+			t.Errorf("%s: %s title %q note %q recording %v (found %v); want %q, %q, %v", step, id, gotTitle, gotNote, gotRecording, ok, title, note, recording)
+		}
 	}
 	idle := func(step, id string) {
 		{
 			_, _, recording, ok := settingsWindowRow(id)
-			assert.Falsef(t, !ok || recording, "%s: %s still records (found %v)", step, id, ok)
+			if !ok || recording {
+				t.Errorf("%s: %s still records (found %v)", step, id, ok)
+			}
 		}
 	}
 	start := func(step, id string) {
 		assert.Truef(t, settingsWindowClick(id), "%s: could not click %s", step, id)
 		{
 			title, _, recording, _ := settingsWindowRow(id)
-			assert.Falsef(t, !recording || title != prompt, "%s: after a click %s title %q recording %v; want recording with %q", step, id, title, recording, prompt)
+			if !recording || title != prompt {
+				t.Errorf("%s: after a click %s title %q recording %v; want recording with %q", step, id, title, recording, prompt)
+			}
 		}
 	}
 	key := func(code int, flags uint, chars string) int {
@@ -176,7 +182,9 @@ func checkSettingsRecorders(t *recorder) {
 		before := reloads
 		{
 			err := poll(step)
-			assert.Falsef(t, err != nil || reloads != before, "%s: err %v, reloads %d to %d", step, err, before, reloads)
+			if err != nil || reloads != before {
+				t.Errorf("%s: err %v, reloads %d to %d", step, err, before, reloads)
+			}
 		}
 	}
 	chordOf := func(id string) *Shortcut {
@@ -204,15 +212,21 @@ func checkSettingsRecorders(t *recorder) {
 		before := reloads
 		{
 			err := poll(step, settingsWindowChange{id, value})
-			assert.Falsef(t, err != nil || reloads != before+1, "%s: err %v, reloads %d to %d", step, err, before, reloads)
+			if err != nil || reloads != before+1 {
+				t.Errorf("%s: err %v, reloads %d to %d", step, err, before, reloads)
+			}
 		}
 		{
 			gotKey, gotMods, err := parseRecordedChord(value)
-			assert.Falsef(t, err != nil || shortcutChord(gotKey, gotMods) != shortcutChord(keyName, mods), "%s: %q parses to %s %v %v; want %s %v", step, value, gotKey, gotMods, err, keyName, mods)
+			if err != nil || shortcutChord(gotKey, gotMods) != shortcutChord(keyName, mods) {
+				t.Errorf("%s: %q parses to %s %v %v; want %s %v", step, value, gotKey, gotMods, err, keyName, mods)
+			}
 		}
 		{
 			got := chordOf(id)
-			assert.Falsef(t, got == nil || shortcutChord(got.Key, got.Modifiers) != shortcutChord(keyName, mods), "%s: file binds %s to %+v; want %s %v", step, id, got, keyName, mods)
+			if got == nil || shortcutChord(got.Key, got.Modifiers) != shortcutChord(keyName, mods) {
+				t.Errorf("%s: file binds %s to %+v; want %s %v", step, id, got, keyName, mods)
+			}
 		}
 		display := shortcutDisplay(keyName, mods)
 		expectRow(step, id, display, "", false)
@@ -228,10 +242,14 @@ func checkSettingsRecorders(t *recorder) {
 		idle(step, id)
 		err := poll(step, settingsWindowChange{id, recorded(code, int(flags))})
 		var refused *settingsShortcutError
-		assert.Falsef(t, !errors.As(err, &refused) || refused.message != note, "%s: err %v; want %q", step, err, note)
+		if !errors.As(err, &refused) || refused.message != note {
+			t.Errorf("%s: err %v; want %q", step, err, note)
+		}
 		{
 			after, _ := os.ReadFile(path)
-			assert.Falsef(t, string(after) != string(before) || reloads != count, "%s: a refused chord changed the file or reloaded", step)
+			if string(after) != string(before) || reloads != count {
+				t.Errorf("%s: a refused chord changed the file or reloaded", step)
+			}
 		}
 		expectRow(step, id, title, note, false)
 		t.Logf("%s: %s refused with %q", step, id, note)
@@ -276,7 +294,9 @@ func checkSettingsRecorders(t *recorder) {
 	before := reloads
 	{
 		err := poll("same chord", settingsWindowChange{row, recorded(testKeyF, testCtrlOpt)})
-		assert.Falsef(t, err != nil || reloads != before, "same chord: err %v, reloads %d to %d", err, before, reloads)
+		if err != nil || reloads != before {
+			t.Errorf("same chord: err %v, reloads %d to %d", err, before, reloads)
+		}
 	}
 	expectRow("same chord", row, "⌃⌥F", "", false)
 
@@ -311,7 +331,9 @@ func checkSettingsRecorders(t *recorder) {
 		count := reloads
 		{
 			err := poll(del.name, settingsWindowChange{row, ""})
-			assert.Falsef(t, err != nil || reloads != count+1, "%s: err %v, reloads %d to %d", del.name, err, count, reloads)
+			if err != nil || reloads != count+1 {
+				t.Errorf("%s: err %v, reloads %d to %d", del.name, err, count, reloads)
+			}
 		}
 		{
 			got := chordOf(row)
@@ -355,7 +377,9 @@ func checkSettingsRecorders(t *recorder) {
 		recording := func(step string) {
 			{
 				title, _, recording, _ := settingsWindowRow(otherRow)
-				assert.Falsef(t, !recording || title != prompt, "%s: title %q recording %v; want recording with %q", step, title, recording, prompt)
+				if !recording || title != prompt {
+					t.Errorf("%s: title %q recording %v; want recording with %q", step, title, recording, prompt)
+				}
 			}
 		}
 		recording(step)

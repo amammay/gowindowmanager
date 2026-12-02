@@ -458,14 +458,18 @@ func TestGapSettingsDefaults(t *testing.T) {
 	for _, input := range []string{`{"version":1}`, `{}`} {
 		s, err := DecodeSettings(strings.NewReader(input))
 		require.NoErrorf(t, err, "DecodeSettings(%s): %v", input, err)
-		require.Falsef(t, s.GapSize != 0 || s.SkipGapTopEdge || !s.ApplyGapsToMaximize || !s.ApplyGapsToMaximizeHeight, "DecodeSettings(%s) gaps = size %v skip %v max %v maxH %v; want 0 false true true", input, s.GapSize, s.SkipGapTopEdge, s.ApplyGapsToMaximize, s.ApplyGapsToMaximizeHeight)
+		if s.GapSize != 0 || s.SkipGapTopEdge || !s.ApplyGapsToMaximize || !s.ApplyGapsToMaximizeHeight {
+			t.Fatalf("DecodeSettings(%s) gaps = size %v skip %v max %v maxH %v; want 0 false true true", input, s.GapSize, s.SkipGapTopEdge, s.ApplyGapsToMaximize, s.ApplyGapsToMaximizeHeight)
+		}
 	}
 }
 
 func TestGapSettingsExplicitValues(t *testing.T) {
 	s, err := DecodeSettings(strings.NewReader(`{"version":1,"gapSize":12.5,"skipGapTopEdge":true,"applyGapsToMaximize":false,"applyGapsToMaximizeHeight":false}`))
 	require.NoError(t, err)
-	require.Falsef(t, s.GapSize != 12.5 || !s.SkipGapTopEdge || s.ApplyGapsToMaximize || s.ApplyGapsToMaximizeHeight, "explicit gap settings decoded as %+v", s)
+	if s.GapSize != 12.5 || !s.SkipGapTopEdge || s.ApplyGapsToMaximize || s.ApplyGapsToMaximizeHeight {
+		t.Fatalf("explicit gap settings decoded as %+v", s)
+	}
 }
 
 func TestGapSettingsNegativeGapSizeAccepted(t *testing.T) {
@@ -478,7 +482,9 @@ func TestGapSettingsRejectsInvalidValues(t *testing.T) {
 	for _, input := range []string{`{"version":1,"gapSize":1e400}`, `{"version":1,"gapSize":null}`, `{"version":1,"gapSize":"10"}`, `{"version":1,"gapSize":true}`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "gapSize"), "DecodeSettings(%s) error = %v; want error naming gapSize", input, err)
+			if err == nil || !strings.Contains(err.Error(), "gapSize") {
+				t.Errorf("DecodeSettings(%s) error = %v; want error naming gapSize", input, err)
+			}
 		}
 	}
 	for _, key := range []string{"skipGapTopEdge", "applyGapsToMaximize", "applyGapsToMaximizeHeight"} {
@@ -486,7 +492,9 @@ func TestGapSettingsRejectsInvalidValues(t *testing.T) {
 			input := fmt.Sprintf(`{"version":1,"%s":%s}`, key, value)
 			{
 				_, err := DecodeSettings(strings.NewReader(input))
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+				if err == nil || !strings.Contains(err.Error(), key) {
+					t.Errorf("DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+				}
 			}
 		}
 	}
@@ -498,7 +506,9 @@ func TestGapSettingsNonFiniteRejectedNamingKey(t *testing.T) {
 		s.GapSize = v
 		{
 			_, err := validateSettings(s)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "gapSize"), "validateSettings(gapSize=%v) error = %v; want error naming gapSize", v, err)
+			if err == nil || !strings.Contains(err.Error(), "gapSize") {
+				t.Errorf("validateSettings(gapSize=%v) error = %v; want error naming gapSize", v, err)
+			}
 		}
 	}
 }
@@ -521,6 +531,8 @@ func TestGapSettingsEncodeRoundTrip(t *testing.T) {
 	data := mustEncode(t, want)
 	got, err := DecodeSettings(strings.NewReader(string(data)))
 	require.NoErrorf(t, err, "decode encoded settings: %v\n%s", err, data)
-	require.Falsef(t, got.GapSize != want.GapSize || got.SkipGapTopEdge != want.SkipGapTopEdge ||
-		got.ApplyGapsToMaximize != want.ApplyGapsToMaximize || got.ApplyGapsToMaximizeHeight != want.ApplyGapsToMaximizeHeight, "round trip = %+v; want gap fields from %+v\n%s", got, want, data)
+	if got.GapSize != want.GapSize || got.SkipGapTopEdge != want.SkipGapTopEdge ||
+		got.ApplyGapsToMaximize != want.ApplyGapsToMaximize || got.ApplyGapsToMaximizeHeight != want.ApplyGapsToMaximizeHeight {
+		t.Fatalf("round trip = %+v; want gap fields from %+v\n%s", got, want, data)
+	}
 }

@@ -179,7 +179,9 @@ func TestNewWindowActionNameResolution(t *testing.T) {
 	}
 	for in, want := range accepted {
 		got, ok := newWindowActionName(in)
-		assert.Falsef(t, !ok || got != want, "newWindowActionName(%q) = %q, %v; want %q", in, got, ok, want)
+		if !ok || got != want {
+			t.Errorf("newWindowActionName(%q) = %q, %v; want %q", in, got, ok, want)
+		}
 	}
 	rejected := []string{
 		"", "   ", "no-such-action", "left", "max", "tile-all", "tileAll", "tile-rows",
@@ -209,21 +211,27 @@ func TestNewWindowActionNameMatchesCatalogueRows(t *testing.T) {
 		multi := known && (d.kind == kindMultiWindow || d.kind == kindStackCycle || d.kind == kindTodo)
 		want := !excluded[u.CLI] && !display && !multi && known
 		got, ok := newWindowActionName(u.Upstream)
-		assert.Falsef(t, ok != want || (ok && got != u.CLI), "newWindowActionName(%s) = %q, %v; want accepted=%v for %s", u.Upstream, got, ok, want, u.CLI)
+		if ok != want || (ok && got != u.CLI) {
+			t.Errorf("newWindowActionName(%s) = %q, %v; want accepted=%v for %s", u.Upstream, got, ok, want, u.CLI)
+		}
 	}
 }
 
 func TestNewWindowSettingsDecodeEncode(t *testing.T) {
 	require.Empty(t, DefaultSettings().NewWindowAction, "DefaultSettings newWindowAction is not off")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	require.Falsef(t, err != nil || got.NewWindowAction != "", "omitted newWindowAction = %q, err %v; want off", got.NewWindowAction, err)
+	if err != nil || got.NewWindowAction != "" {
+		t.Fatalf("omitted newWindowAction = %q, err %v; want off", got.NewWindowAction, err)
+	}
 	for in, want := range map[string]string{
 		`{"version":1,"newWindowAction":"leftHalf"}`:    "left-half",
 		`{"version":1,"newWindowAction":"  Maximize "}`: "maximize",
 		`{"version":1,"newWindowAction":""}`:            "",
 	} {
 		got, err := DecodeSettings(strings.NewReader(in))
-		assert.Falsef(t, err != nil || got.NewWindowAction != want, "DecodeSettings(%s) = %q, err %v; want %q", in, got.NewWindowAction, err, want)
+		if err != nil || got.NewWindowAction != want {
+			t.Errorf("DecodeSettings(%s) = %q, err %v; want %q", in, got.NewWindowAction, err, want)
+		}
 	}
 	for _, input := range []string{
 		`{"version":1,"newWindowAction":null}`,
@@ -234,7 +242,9 @@ func TestNewWindowSettingsDecodeEncode(t *testing.T) {
 		`{"version":1,"newWindowAction":"no-such-action"}`,
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "newWindowAction"), "DecodeSettings(%s) error = %v; want error naming newWindowAction", input, err)
+		if err == nil || !strings.Contains(err.Error(), "newWindowAction") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error naming newWindowAction", input, err)
+		}
 	}
 	{
 		_, err := DecodeSettings(strings.NewReader(`{"newWindowAction":"left-half"}`))
@@ -245,7 +255,9 @@ func TestNewWindowSettingsDecodeEncode(t *testing.T) {
 	data := mustEncode(t, on)
 	require.Containsf(t, string(data), `"newWindowAction": "right-half"`, "encoded settings lack newWindowAction: %s", data)
 	back, err := DecodeSettings(strings.NewReader(string(data)))
-	require.Falsef(t, err != nil || back.NewWindowAction != "right-half", "round trip = %q, err %v; want right-half", back.NewWindowAction, err)
+	if err != nil || back.NewWindowAction != "right-half" {
+		t.Fatalf("round trip = %q, err %v; want right-half", back.NewWindowAction, err)
+	}
 	{
 		_, err := EncodeSettings(SettingsSnapshot{ShortcutPreset: shortcutPresetGo, NewWindowAction: "tile-all"})
 		require.Error(t, err, "EncodeSettings accepted an unusable newWindowAction")
@@ -270,7 +282,9 @@ func TestNewWindowSyncStartFailureIsReported(t *testing.T) {
 		require.Error(t, err, "start failure was not reported")
 	}
 	c.Poll()
-	assert.False(t, native.appsCalls != 0 || native.takes != 0, "Poll ran after a failed start")
+	if native.appsCalls != 0 || native.takes != 0 {
+		t.Error("Poll ran after a failed start")
+	}
 }
 
 func TestNewWindowSyncRejectsUnusableActionWithoutStarting(t *testing.T) {
@@ -660,7 +674,9 @@ func TestNewWindowEligibilityShortCircuitsProbes(t *testing.T) {
 			}
 			got := newWindowEligible(tc.window, tc.standard, tc.sheet,
 				read("m", tc.minimized), read("f", tc.fullscreen), read("r", tc.readable))
-			require.Falsef(t, got != tc.eligible || probes != tc.probes, "eligible=%t probes=%q, want eligible=%t probes=%q", got, probes, tc.eligible, tc.probes)
+			if got != tc.eligible || probes != tc.probes {
+				t.Fatalf("eligible=%t probes=%q, want eligible=%t probes=%q", got, probes, tc.eligible, tc.probes)
+			}
 		})
 	}
 }

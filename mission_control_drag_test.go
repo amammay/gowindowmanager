@@ -3,11 +3,9 @@ package main
 import (
 	"bytes"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
+	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // mcDragCase is one event of the Mission Control drag filter, with the y the
@@ -77,7 +75,9 @@ func TestMCDragFilterSequences(t *testing.T) {
 			f = newMCDragFilter(25, 250)
 		}
 		y, moved := f.Step(c.kind, c.y, c.deltaY, c.minY, c.nowMs)
-		assert.Falsef(t, y != c.wantY || moved != c.wantMoved, "%s: Step = (%v, %v); want (%v, %v)", c.name, y, moved, c.wantY, c.wantMoved)
+		if y != c.wantY || moved != c.wantMoved {
+			t.Errorf("%s: Step = (%v, %v); want (%v, %v)", c.name, y, moved, c.wantY, c.wantMoved)
+		}
 	}
 }
 
@@ -89,7 +89,9 @@ func TestMCDragFilterStrictBoundaries(t *testing.T) {
 	f.Step(snapdrag.KindDragged, 0, 0, 0, 0)
 	{
 		y, moved := f.Step(snapdrag.KindDragged, 0, -25, 0, 10)
-		require.Falsef(t, moved || y != 0, "a delta equal to the allowed distance is not a push: (%v, %v)", y, moved)
+		if moved || y != 0 {
+			t.Fatalf("a delta equal to the allowed distance is not a push: (%v, %v)", y, moved)
+		}
 	}
 	{
 		_, moved := f.Step(snapdrag.KindDragged, 0, -26, 0, 10)
@@ -111,7 +113,9 @@ func TestMCDragFilterStrictBoundaries(t *testing.T) {
 
 func TestMCDragSettingsDefaultsAndTapConfig(t *testing.T) {
 	defaults := DefaultSettings()
-	require.Falsef(t, !defaults.MissionControlDragging || defaults.MissionControlDraggingAllowedOffscreenDistance != 25 || defaults.MissionControlDraggingDisallowedDuration != 250, "defaults = %+v", defaults)
+	if !defaults.MissionControlDragging || defaults.MissionControlDraggingAllowedOffscreenDistance != 25 || defaults.MissionControlDraggingDisallowedDuration != 250 {
+		t.Fatalf("defaults = %+v", defaults)
+	}
 	{
 		mc := snapMissionControlFor(defaults)
 		require.Equalf(t, snapMissionControl{}, mc, "default tap config = %+v; want passive listening", mc)
@@ -144,7 +148,9 @@ func TestMCDragSettingsRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	back, err := DecodeSettings(bytes.NewReader(data))
 	require.NoErrorf(t, err, "decode %s: %v", data, err)
-	require.Falsef(t, back.MissionControlDragging || back.MissionControlDraggingAllowedOffscreenDistance != 12.5 || back.MissionControlDraggingDisallowedDuration != 400, "round trip = %+v", back)
+	if back.MissionControlDragging || back.MissionControlDraggingAllowedOffscreenDistance != 12.5 || back.MissionControlDraggingDisallowedDuration != 400 {
+		t.Fatalf("round trip = %+v", back)
+	}
 }
 
 func TestMCDragSettingsValidation(t *testing.T) {
@@ -160,7 +166,9 @@ func TestMCDragSettingsValidation(t *testing.T) {
 	for _, c := range ok {
 		t.Run(c.name, func(t *testing.T) {
 			s, err := DecodeSettings(strings.NewReader(c.json))
-			assert.Falsef(t, err != nil || !c.want(s), "%s: err %v settings %+v", c.name, err, s)
+			if err != nil || !c.want(s) {
+				t.Errorf("%s: err %v settings %+v", c.name, err, s)
+			}
 		})
 	}
 	for _, c := range []struct{ json, key string }{
@@ -174,7 +182,9 @@ func TestMCDragSettingsValidation(t *testing.T) {
 	} {
 		t.Run(c.key, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(c.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), c.key), "%s: err %v; want one naming %s", c.json, err, c.key)
+			if err == nil || !strings.Contains(err.Error(), c.key) {
+				t.Errorf("%s: err %v; want one naming %s", c.json, err, c.key)
+			}
 		})
 	}
 }
@@ -184,7 +194,9 @@ func TestRectangleImportMissionControlDragging(t *testing.T) {
 		"missionControlDragging":{"int":2},
 		"missionControlDraggingAllowedOffscreenDistance":{"float":30},
 		"missionControlDraggingDisallowedDuration":{"int":400}`))
-	require.Falsef(t, settings.MissionControlDragging || settings.MissionControlDraggingAllowedOffscreenDistance != 30 || settings.MissionControlDraggingDisallowedDuration != 400, "imported = %+v", settings)
+	if settings.MissionControlDragging || settings.MissionControlDraggingAllowedOffscreenDistance != 30 || settings.MissionControlDraggingDisallowedDuration != 400 {
+		t.Fatalf("imported = %+v", settings)
+	}
 	// An unset optional bool keeps the default, which allows dragging.
 	settings, _ = importRectangleString(t, rectangleExport("", `"missionControlDragging":{"int":0}`))
 	require.True(t, settings.MissionControlDragging, "an unset missionControlDragging must keep dragging allowed")

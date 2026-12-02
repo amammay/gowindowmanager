@@ -21,7 +21,9 @@ func TestBundleLaunchArgs(t *testing.T) {
 
 	// Without the settings file the bundle launch uses the defaults and creates nothing.
 	got, err := bundleLaunchArgs(nil, bundleExe, homeFn)
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got, []string{"listen", menuBarFlag}), "missing config: args=%q err=%v", got, err)
+	if err != nil || !reflect.DeepEqual(got, []string{"listen", menuBarFlag}) {
+		t.Fatalf("missing config: args=%q err=%v", got, err)
+	}
 	{
 		_, statErr := os.Stat(configPath)
 		require.ErrorIsf(t, statErr, os.ErrNotExist, "bundle launch created or found a settings file: %v", statErr)
@@ -31,7 +33,9 @@ func TestBundleLaunchArgs(t *testing.T) {
 	noErr(t, os.MkdirAll(filepath.Dir(configPath), 0o755))
 	noErr(t, WriteSettingsFile(configPath, DefaultSettings()))
 	got, err = bundleLaunchArgs(nil, bundleExe, homeFn)
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got, []string{"listen", "--config", configPath, menuBarFlag}), "with config: args=%q err=%v", got, err)
+	if err != nil || !reflect.DeepEqual(got, []string{"listen", "--config", configPath, menuBarFlag}) {
+		t.Fatalf("with config: args=%q err=%v", got, err)
+	}
 
 	// Any argument, or a binary outside a bundle, leaves the launch unchanged.
 	for _, tc := range []struct {
@@ -48,7 +52,9 @@ func TestBundleLaunchArgs(t *testing.T) {
 				require.FailNow(t, "home directory read for a launch that is not a bundle double click")
 				return "", nil
 			})
-			require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.args), "bundleLaunchArgs(%q, %q) = %q %v", tc.args, tc.exe, got, err)
+			if err != nil || !reflect.DeepEqual(got, tc.args) {
+				t.Fatalf("bundleLaunchArgs(%q, %q) = %q %v", tc.args, tc.exe, got, err)
+			}
 		})
 	}
 }
@@ -86,7 +92,9 @@ func TestIsAppBundleExecutable(t *testing.T) {
 func TestVersionCommand(t *testing.T) {
 	for _, args := range [][]string{{"version"}, {"--version"}} {
 		command, path, help, err := parseCommand(args)
-		require.Falsef(t, err != nil || help || command != versionCommand || path != "", "parseCommand(%q) = %q %q %v %v", args, command, path, help, err)
+		if err != nil || help || command != versionCommand || path != "" {
+			t.Fatalf("parseCommand(%q) = %q %q %v %v", args, command, path, help, err)
+		}
 	}
 	{
 		_, _, _, err := parseCommand([]string{"version", "extra"})

@@ -15,12 +15,18 @@ func TestFullScreenSnapGate(t *testing.T) {
 
 	t.Run("not fullscreen ignores nothing", func(t *testing.T) {
 		g := NewFullScreenGate(false, on(two[0]), two)
-		require.Falsef(t, g.IgnoresGesture(at(500, 400)) || g.IgnoresGesture(nil) || g.SuspendsListening || g.displayFrame != nil, "inactive gate: %+v", g)
+		if g.IgnoresGesture(at(500, 400)) || g.IgnoresGesture(nil) || g.SuspendsListening || g.displayFrame != nil {
+			t.Fatalf("inactive gate: %+v", g)
+		}
 	})
 	t.Run("fullscreen on one of two displays", func(t *testing.T) {
 		g := NewFullScreenGate(true, on(geometry.Rect{X: 1100, Y: 100, Width: 300, Height: 300}), two)
-		require.Falsef(t, g.displayFrame == nil || *g.displayFrame != two[1] || g.SuspendsListening, "gate = %+v", g)
-		require.Falsef(t, !g.IgnoresGesture(at(1500, 400)) || g.IgnoresGesture(at(500, 400)), "gesture on the fullscreen display should be ignored and the other display kept")
+		if g.displayFrame == nil || *g.displayFrame != two[1] || g.SuspendsListening {
+			t.Fatalf("gate = %+v", g)
+		}
+		if !g.IgnoresGesture(at(1500, 400)) || g.IgnoresGesture(at(500, 400)) {
+			t.Fatalf("gesture on the fullscreen display should be ignored and the other display kept")
+		}
 	})
 	t.Run("the edge at maxX is outside its display", func(t *testing.T) {
 		g := NewFullScreenGate(true, on(two[0]), two)
@@ -28,11 +34,15 @@ func TestFullScreenSnapGate(t *testing.T) {
 	})
 	t.Run("one display suspends listening", func(t *testing.T) {
 		g := NewFullScreenGate(true, on(one[0]), one)
-		require.Falsef(t, !g.SuspendsListening || !g.IgnoresGesture(at(500, 400)), "gate = %+v", g)
+		if !g.SuspendsListening || !g.IgnoresGesture(at(500, 400)) {
+			t.Fatalf("gate = %+v", g)
+		}
 	})
 	t.Run("unknown window frame ignores everything and suspends", func(t *testing.T) {
 		g := NewFullScreenGate(true, nil, two)
-		require.Falsef(t, g.displayFrame != nil || !g.SuspendsListening || !g.IgnoresGesture(at(500, 400)), "gate = %+v", g)
+		if g.displayFrame != nil || !g.SuspendsListening || !g.IgnoresGesture(at(500, 400)) {
+			t.Fatalf("gate = %+v", g)
+		}
 	})
 	t.Run("gesture without a location is ignored", func(t *testing.T) {
 		g := NewFullScreenGate(true, on(two[0]), two)
@@ -40,7 +50,9 @@ func TestFullScreenSnapGate(t *testing.T) {
 	})
 	t.Run("the display with the largest overlap wins", func(t *testing.T) {
 		d, ok := DisplayContaining(on(geometry.Rect{X: 900, Y: 0, Width: 400, Height: 800}), two)
-		require.Falsef(t, !ok || d != two[1], "display = %+v ok=%v, want the second display", d, ok)
+		if !ok || d != two[1] {
+			t.Fatalf("display = %+v ok=%v, want the second display", d, ok)
+		}
 	})
 	t.Run("an empty window frame has no display", func(t *testing.T) {
 		_, ok := DisplayContaining(on(geometry.Rect{X: 10, Y: 10}), two)

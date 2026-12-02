@@ -92,7 +92,9 @@ func TestDisablesEnhancedUIOnActivationAcrossModes(t *testing.T) {
 
 func TestUnknownEnhancedUIModeDoesNothing(t *testing.T) {
 	m := enhancedUIMode(9)
-	require.False(t, m.restoresEnhancedUI(testChrome, false) || m.disablesEnhancedUIOnActivation(testChrome, false), "unknown mode must neither restore nor disable")
+	if m.restoresEnhancedUI(testChrome, false) || m.disablesEnhancedUIOnActivation(testChrome, false) {
+		t.Fatal("unknown mode must neither restore nor disable")
+	}
 }
 
 // fakeEnhancedUI is one AXEnhancedUserInterface attribute with a log of writes.
@@ -338,13 +340,17 @@ func TestEnhancedUISettingDecodeAndRoundTrip(t *testing.T) {
 	}
 	for _, doc := range rejected {
 		_, err := DecodeSettings(strings.NewReader(doc))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "enhancedUI"), "DecodeSettings(%s) err=%v; want rejection naming enhancedUI", doc, err)
+		if err == nil || !strings.Contains(err.Error(), "enhancedUI") {
+			t.Fatalf("DecodeSettings(%s) err=%v; want rejection naming enhancedUI", doc, err)
+		}
 	}
 	bad := DefaultSettings()
 	bad.EnhancedUI = 5
 	{
 		_, err := EncodeSettings(bad)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "enhancedUI"), "EncodeSettings(enhancedUI 5) err=%v; want rejection", err)
+		if err == nil || !strings.Contains(err.Error(), "enhancedUI") {
+			t.Fatalf("EncodeSettings(enhancedUI 5) err=%v; want rejection", err)
+		}
 	}
 }
 

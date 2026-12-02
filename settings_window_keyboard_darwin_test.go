@@ -68,7 +68,9 @@ func checkSettingsWindowKeyboard() {
 		assert.Truef(t, slices.Contains(loop, want), "key view loop %q lacks %q", loop, want)
 	}
 	for _, label := range loop {
-		assert.Falsef(t, len(label) > 3 && label[:2] == "NS" && label != "NSScroller", "key view loop has an unlabeled %s", label)
+		if len(label) > 3 && label[:2] == "NS" && label != "NSScroller" {
+			t.Errorf("key view loop has an unlabeled %s", label)
+		}
 	}
 
 	const (
@@ -86,10 +88,14 @@ func checkSettingsWindowKeyboard() {
 	// A recording recorder takes the window's own keys: Command-W is recorded for
 	// left-half instead of closing, and Escape then only cancels a new recording.
 	assert.True(t, settingsWindowPressFocused(), "the focused control is not a button")
-	assert.False(t, !settingsWindowSendKey(keyW, flagCommand, "w") || !settingsWindowVisible(), "Command-W while recording was not recorded")
+	if !settingsWindowSendKey(keyW, flagCommand, "w") || !settingsWindowVisible() {
+		t.Error("Command-W while recording was not recorded")
+	}
 	{
 		change, ok := native.Take()
-		assert.Falsef(t, !ok || change.ID != "shortcut:left-half" || change.Value != fmt.Sprintf("%d %d", keyW, flagCommand), "recorded change = %+v, %v", change, ok)
+		if !ok || change.ID != "shortcut:left-half" || change.Value != fmt.Sprintf("%d %d", keyW, flagCommand) {
+			t.Errorf("recorded change = %+v, %v", change, ok)
+		}
 	}
 	settingsWindowPressFocused()
 	assert.True(t, settingsWindowSendKey(keyEscape, 0, "\x1b"), "Escape while recording was not taken")
@@ -108,7 +114,9 @@ func checkSettingsWindowKeyboard() {
 		t.Logf("%s key view loop: %q", tab, loop)
 		assert.GreaterOrEqualf(t, len(loop), 5, "%s: key view loop has %d controls", tab, len(loop))
 		for _, label := range loop {
-			assert.Falsef(t, (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "", "%s: control without an accessibility label: %q", tab, label)
+			if (strings.HasPrefix(label, "NS") && label != "NSScroller") || strings.HasPrefix(label, "RG") || label == "" {
+				t.Errorf("%s: control without an accessibility label: %q", tab, label)
+			}
 		}
 	}
 	checkLabels("Behavior")
@@ -127,7 +135,9 @@ func checkSettingsWindowKeyboard() {
 		assert.Fail(t, "settings window is not visible")
 		return
 	}
-	assert.False(t, !settingsWindowSendKey(keyW, flagCommand, "w") || settingsWindowVisible(), "Command-W did not close the settings window")
+	if !settingsWindowSendKey(keyW, flagCommand, "w") || settingsWindowVisible() {
+		t.Error("Command-W did not close the settings window")
+	}
 }
 
 // recorder is the part of testing.T the check uses, as the check runs outside a test.

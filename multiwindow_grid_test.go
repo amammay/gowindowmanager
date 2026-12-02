@@ -173,7 +173,9 @@ func TestGridPlacementFailureReportedAfterOthersApplied(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	states[1].applyErr = errors.New("window disappeared")
 	err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "tile-rows placement failures") || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "error = %v; want the second window's failure", err)
+	if err == nil || !strings.Contains(err.Error(), "tile-rows placement failures") || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("error = %v; want the second window's failure", err)
+	}
 	for _, state := range states[:3] {
 		if state.applyCalls != 1 {
 			t.Errorf("%s applied %d times; the batch must continue past a failure", state.id, state.applyCalls)
@@ -216,7 +218,9 @@ func TestGridFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
 			displayCalls++
 			return displays, 0, nil
 		}, nil, gridTilingOptions{})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.focus"), "expected focused-app exclusion, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "com.example.focus") {
+		t.Fatalf("expected focused-app exclusion, got %v", err)
+	}
 	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
 		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
 	}
@@ -226,7 +230,9 @@ func TestGridNoEligibleWindowsIsErrorAndClosesHandles(t *testing.T) {
 	focus, displays, states := gridFixture(t)
 	focus.allWindows = focus.allWindows[3:]
 	err := runGrid("tile-rows", focus, displays, gridTilingOptions{rowsLimit: 3, columnsLimit: 3})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "tile-rows found no eligible windows"), "error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "tile-rows found no eligible windows") {
+		t.Fatalf("error = %v", err)
+	}
 	if states[3].applyCalls != 0 || states[3].closed != 1 || focus.state.closed != 1 {
 		t.Fatalf("elsewhere window applies=%d closed=%d focus closed=%d", states[3].applyCalls, states[3].closed, focus.state.closed)
 	}
@@ -246,7 +252,9 @@ func TestGridRequiresAllApplicationProvider(t *testing.T) {
 	err := performMultiWindowActionWithGrid("tile-rows", nil, defaultCascadeDelta, screenEdgeGaps{},
 		func() (historyWindow, error) { return plainWindow{focus}, nil },
 		func() ([]Display, int, error) { return displays, 0, nil }, nil, gridTilingOptions{})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration"), "provider error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration") {
+		t.Fatalf("provider error = %v", err)
+	}
 }
 
 func TestGridListenerRoutingRetainsStagesAndSurvivesReload(t *testing.T) {
@@ -276,7 +284,9 @@ func TestGridListenerLimitsComeFromSettings(t *testing.T) {
 	s = newActionSession(settings)
 	{
 		got := s.gridOptions()
-		require.Falsef(t, got.rowsLimit != 2 || got.columnsLimit != 4 || got.states == nil, "gridOptions() = %+v", got)
+		if got.rowsLimit != 2 || got.columnsLimit != 4 || got.states == nil {
+			t.Fatalf("gridOptions() = %+v", got)
+		}
 	}
 }
 
@@ -289,7 +299,9 @@ func TestTileRowsAndColumnsAreCatalogueMultiWindowActions(t *testing.T) {
 		}
 		{
 			_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}})
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle"), "%s cycle err=%v", action, err)
+			if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+				t.Fatalf("%s cycle err=%v", action, err)
+			}
 		}
 	}
 	s := newActionSession(DefaultSettings())
@@ -501,7 +513,9 @@ func TestTileRowsSpaceFilterLeavingNoWindowsIsTheNoEligibleError(t *testing.T) {
 	// Drop the focused entry so that nothing enumerated is on screen.
 	focus.allWindows = focus.allWindows[1:]
 	err := runSpaceGrid("tile-rows", focus, displays)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "found no eligible windows"), "error %v; want the no-eligible-windows error", err)
+	if err == nil || !strings.Contains(err.Error(), "found no eligible windows") {
+		t.Fatalf("error %v; want the no-eligible-windows error", err)
+	}
 	for _, key := range []string{"a", "b", "c"} {
 		assert.Equalf(t, 0, states[key].applyCalls, "%s placed although the Space filter dropped it", key)
 		if states[key].closed != 1 {

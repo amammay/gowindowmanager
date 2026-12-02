@@ -332,8 +332,12 @@ func TestUpdateSettingsKeepsTheAnimatorAndItsSources(t *testing.T) {
 	settings.ExperimentalWindowAnimations = false
 	settings.DirectAnimationNativeResizeApps = []string{"com.example.resizer"}
 	s.UpdateSettings(settings)
-	require.False(t, s.animator != r.animator || s.animationAccessibility == nil, "UpdateSettings dropped the animator or its accessibility gate")
-	require.False(t, s.experimentalWindowAnimations || s.animationEnabled(), "UpdateSettings did not apply the disabled setting")
+	if s.animator != r.animator || s.animationAccessibility == nil {
+		t.Fatal("UpdateSettings dropped the animator or its accessibility gate")
+	}
+	if s.experimentalWindowAnimations || s.animationEnabled() {
+		t.Fatal("UpdateSettings did not apply the disabled setting")
+	}
 	if len(s.directAnimationNativeResizeApps) != 1 || s.directAnimationNativeResizeApps[0] != "com.example.resizer" {
 		t.Fatalf("native resize apps = %v", s.directAnimationNativeResizeApps)
 	}

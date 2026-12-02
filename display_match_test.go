@@ -298,12 +298,16 @@ func TestDisplayMatchSettingDecoding(t *testing.T) {
 	t.Run("omitted uses default false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 		require.NoError(t, err)
-		require.False(t, got.AttemptMatchOnNextPrevDisplay || DefaultSettings().AttemptMatchOnNextPrevDisplay, "attemptMatchOnNextPrevDisplay defaulted to true; want false")
+		if got.AttemptMatchOnNextPrevDisplay || DefaultSettings().AttemptMatchOnNextPrevDisplay {
+			t.Fatal("attemptMatchOnNextPrevDisplay defaulted to true; want false")
+		}
 	})
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"attemptMatchOnNextPrevDisplay":null}`, `{"version":1,"attemptMatchOnNextPrevDisplay":"yes"}`, `{"version":1,"attemptMatchOnNextPrevDisplay":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "attemptMatchOnNextPrevDisplay"), "DecodeSettings(%s) error = %v; want error mentioning attemptMatchOnNextPrevDisplay", input, err)
+			if err == nil || !strings.Contains(err.Error(), "attemptMatchOnNextPrevDisplay") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning attemptMatchOnNextPrevDisplay", input, err)
+			}
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {
@@ -455,8 +459,12 @@ func TestDisplayMoveRectDecisions(t *testing.T) {
 				lastWasMaximize: tc.lastMax,
 				tolerance:       displayMoveTolerance,
 			})
-			require.Falsef(t, changed != tc.wantChanged || maxed != tc.wantMaximized, "changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
-			require.Falsef(t, changed && target != tc.wantTarget, "target = %+v; want %+v", target, tc.wantTarget)
+			if changed != tc.wantChanged || maxed != tc.wantMaximized {
+				t.Fatalf("changed=%v maximized=%v; want changed=%v maximized=%v", changed, maxed, tc.wantChanged, tc.wantMaximized)
+			}
+			if changed && target != tc.wantTarget {
+				t.Fatalf("target = %+v; want %+v", target, tc.wantTarget)
+			}
 		})
 	}
 }
@@ -625,7 +633,9 @@ func TestDisplayMoveCenterAcrossSingleAndSameDisplayMatchToday(t *testing.T) {
 	defer s.Close()
 	mustPerform(t, s, "left-half")
 	err := s.Perform("next-display")
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "at least two displays"), "single-display next-display error = %v; want transfer error", err)
+	if err == nil || !strings.Contains(err.Error(), "at least two displays") {
+		t.Fatalf("single-display next-display error = %v; want transfer error", err)
+	}
 	wantFrame(t, w, Rect{-400, 0, 500, 800}, "single-display frame changed to")
 
 	today, todayErrs := runMatchSteps(t, false, SubsequentNone, matchDisplays, window, []matchStep{{action: "left-half"}, {action: "display-one"}})
@@ -684,27 +694,37 @@ func TestDisplayMoveSettingDecoding(t *testing.T) {
 	t.Run("centerAcrossDisplays omitted defaults to false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 		require.NoError(t, err)
-		require.False(t, got.CenterAcrossDisplays || DefaultSettings().CenterAcrossDisplays, "centerAcrossDisplays defaulted to true; want false")
+		if got.CenterAcrossDisplays || DefaultSettings().CenterAcrossDisplays {
+			t.Fatal("centerAcrossDisplays defaulted to true; want false")
+		}
 	})
 	t.Run("autoMaximize omitted defaults to true", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 		require.NoError(t, err)
-		require.False(t, !got.AutoMaximize || !DefaultSettings().AutoMaximize, "autoMaximize defaulted to false; want true")
+		if !got.AutoMaximize || !DefaultSettings().AutoMaximize {
+			t.Fatal("autoMaximize defaulted to false; want true")
+		}
 	})
 	t.Run("explicit values accepted", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":true,"autoMaximize":false}`))
 		require.NoError(t, err)
-		require.Falsef(t, !got.CenterAcrossDisplays || got.AutoMaximize, "decoded centerAcrossDisplays=%v autoMaximize=%v; want true and false", got.CenterAcrossDisplays, got.AutoMaximize)
+		if !got.CenterAcrossDisplays || got.AutoMaximize {
+			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want true and false", got.CenterAcrossDisplays, got.AutoMaximize)
+		}
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"centerAcrossDisplays":false,"autoMaximize":true}`))
 		require.NoError(t, err)
-		require.Falsef(t, got.CenterAcrossDisplays || !got.AutoMaximize, "decoded centerAcrossDisplays=%v autoMaximize=%v; want false and true", got.CenterAcrossDisplays, got.AutoMaximize)
+		if got.CenterAcrossDisplays || !got.AutoMaximize {
+			t.Fatalf("decoded centerAcrossDisplays=%v autoMaximize=%v; want false and true", got.CenterAcrossDisplays, got.AutoMaximize)
+		}
 	})
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, key := range []string{"centerAcrossDisplays", "autoMaximize"} {
 			for _, value := range []string{`null`, `"yes"`, `1`} {
 				input := `{"version":1,"` + key + `":` + value + `}`
 				_, err := DecodeSettings(strings.NewReader(input))
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+				if err == nil || !strings.Contains(err.Error(), key) {
+					t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+				}
 			}
 		}
 	})
@@ -724,19 +744,27 @@ func TestDisplayMoveSettingDecoding(t *testing.T) {
 		require.NoError(t, err)
 		got, err := DecodeSettings(strings.NewReader(string(data)))
 		require.NoError(t, err)
-		require.Falsef(t, !got.CenterAcrossDisplays || got.AutoMaximize, "round-trip centerAcrossDisplays=%v autoMaximize=%v; want true and false: %s", got.CenterAcrossDisplays, got.AutoMaximize, data)
+		if !got.CenterAcrossDisplays || got.AutoMaximize {
+			t.Fatalf("round-trip centerAcrossDisplays=%v autoMaximize=%v; want true and false: %s", got.CenterAcrossDisplays, got.AutoMaximize, data)
+		}
 	})
 	t.Run("session reload applies both settings", func(t *testing.T) {
 		settings := DefaultSettings()
 		session := newActionSession(settings)
-		require.False(t, session.centerAcrossDisplays || session.disableAutoMaximize, "default session has centerAcrossDisplays or disabled autoMaximize")
+		if session.centerAcrossDisplays || session.disableAutoMaximize {
+			t.Fatal("default session has centerAcrossDisplays or disabled autoMaximize")
+		}
 		settings.CenterAcrossDisplays = true
 		settings.AutoMaximize = false
 		session.UpdateSettings(settings)
-		require.False(t, !session.centerAcrossDisplays || !session.disableAutoMaximize, "UpdateSettings did not apply both settings")
+		if !session.centerAcrossDisplays || !session.disableAutoMaximize {
+			t.Fatal("UpdateSettings did not apply both settings")
+		}
 		{
 			zero := (&actionSession{})
-			require.False(t, zero.centerAcrossDisplays || zero.disableAutoMaximize, "zero-value session should keep centering off and auto-maximize on")
+			if zero.centerAcrossDisplays || zero.disableAutoMaximize {
+				t.Fatal("zero-value session should keep centering off and auto-maximize on")
+			}
 		}
 	})
 }

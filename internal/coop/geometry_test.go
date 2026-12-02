@@ -73,15 +73,21 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 	for _, r := range rows {
 		cfg := GeometryConfig{CornerAxis: r.cornerAxis}
 		axis, ok := AxisFor(r.action, cfg, landscape)
-		assert.Falsef(t, !ok || axis != r.axis, "AxisFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, axis, ok, r.axis)
+		if !ok || axis != r.axis {
+			t.Errorf("AxisFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, axis, ok, r.axis)
+		}
 		{
 			portraitAxis, _ := AxisFor(r.action, cfg, portrait)
 			assert.Equalf(t, axis, portraitAxis, "AxisFor(%s, corner %d) on a portrait screen = %d; want %d", r.action, r.cornerAxis, portraitAxis, axis)
 		}
 		side, ok := sideFor(r.action, axis)
-		assert.Falsef(t, !ok || side != r.side, "sideFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, side, ok, r.side)
+		if !ok || side != r.side {
+			t.Errorf("sideFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, side, ok, r.side)
+		}
 		edge, ok := MovedEdgeFor(r.action, axis)
-		assert.Falsef(t, !ok || edge != r.edge, "MovedEdgeFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, edge, ok, r.edge)
+		if !ok || edge != r.edge {
+			t.Errorf("MovedEdgeFor(%s, corner %d) = %d, %v; want %d", r.action, r.cornerAxis, edge, ok, r.edge)
+		}
 	}
 
 	// The display orientation mode (#1962) resolves per screen: a corner
@@ -104,10 +110,14 @@ func TestCoopAxisSideAndMovedEdgeTables(t *testing.T) {
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			axis, ok := AxisFor(tc.action, orientation, tc.screen)
-			assert.Falsef(t, !ok || axis != tc.axis, "AxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
+			if !ok || axis != tc.axis {
+				t.Errorf("AxisFor(%s, orientation, %v) = %d, %v; want %d", tc.action, tc.screen, axis, ok, tc.axis)
+			}
 			{
 				edge, ok := MovedEdgeFor(tc.action, axis)
-				assert.Falsef(t, !ok || edge != tc.edge, "MovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
+				if !ok || edge != tc.edge {
+					t.Errorf("MovedEdgeFor(%s, %d) = %d, %v; want %d", tc.action, axis, edge, ok, tc.edge)
+				}
 			}
 		})
 	}
@@ -307,7 +317,9 @@ func TestCoopCycleFractionsSetOrder(t *testing.T) {
 	cfg := geomCfg(geomSplit, 0)
 	cfg.CycleFractions = []float64{1.0 / 3, 0.5}
 	frames := cycleTargetFrames(cfg, "left-half", geomScreen, ExpansionHorizontal)
-	require.Falsef(t, len(frames) != 2 || frames[0].fraction != 1.0/3 || frames[1].fraction != 0.5, "cycle order = %+v, want 1/3 then 1/2", frames)
+	if len(frames) != 2 || frames[0].fraction != 1.0/3 || frames[1].fraction != 0.5 {
+		t.Fatalf("cycle order = %+v, want 1/3 then 1/2", frames)
+	}
 	copied := sortedCycleFractions(cfg)
 	copied[0] = 99
 	assert.Equalf(t, float64(1.0/3), cfg.CycleFractions[0], "sortedCycleFractions returned an alias of the config")
@@ -511,7 +523,9 @@ func TestCoopCycleLookAheadTarget(t *testing.T) {
 	require.Truef(t, ok, "look-ahead found no target")
 	expectRect(t, "look-ahead raw", got.RawFrame, Rect{X: 0, Y: 600, Width: 666, Height: 200})
 	expectRect(t, "look-ahead gapped", got.GappedFrame, Rect{X: 0, Y: 600, Width: 666, Height: 200})
-	assert.Falsef(t, got.SkippedFraction != 0.5 || got.TargetFraction != 2.0/3, "look-ahead skipped %v to %v, want 0.5 to 2/3", got.SkippedFraction, got.TargetFraction)
+	if got.SkippedFraction != 0.5 || got.TargetFraction != 2.0/3 {
+		t.Errorf("look-ahead skipped %v to %v, want 0.5 to 2/3", got.SkippedFraction, got.TargetFraction)
+	}
 	assert.Equalf(t, uint32(7), got.RestrictedAdjacentID, "restricted neighbor = %d, want 7", got.RestrictedAdjacentID)
 
 	// A neighbor 300 wide is outside the band between the two smallest adjacent
@@ -537,12 +551,16 @@ func TestCoopNearestTargetSize(t *testing.T) {
 	// 600 is 100 from 500 and 66 from 666, so 666 is nearest.
 	{
 		size, ok := nearestTargetSize(600, frames, axis, tol)
-		assert.Falsef(t, !ok || size != 666, "nearest to 600 = %v, %v; want 666", size, ok)
+		if !ok || size != 666 {
+			t.Errorf("nearest to 600 = %v, %v; want 666", size, ok)
+		}
 	}
 	// 583 is 83 from each. The earlier frame, 500, keeps the tie.
 	{
 		size, ok := nearestTargetSize(583, frames, axis, tol)
-		assert.Falsef(t, !ok || size != 500, "tie at 583 = %v, %v; want the earlier 500", size, ok)
+		if !ok || size != 500 {
+			t.Errorf("tie at 583 = %v, %v; want the earlier 500", size, ok)
+		}
 	}
 	// Exactly 500 is within the tolerance of the nearest target, so there is nothing
 	// to move to.
@@ -630,7 +648,9 @@ func TestCoopAdjacentCycleActionTable(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			got, ok := AdjacentCycleAction(tc.action, tc.edge)
-			assert.Falsef(t, ok != tc.ok || got != tc.want, "AdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
+			if ok != tc.ok || got != tc.want {
+				t.Errorf("AdjacentCycleAction(%s, %d) = %q, %v; want %q, %v", tc.action, tc.edge, got, ok, tc.want, tc.ok)
+			}
 		})
 	}
 }
@@ -727,8 +747,12 @@ func TestCoopFrameResizedToSize(t *testing.T) {
 }
 
 func TestCoopMovedEdgeMatchesAndSourceOrdering(t *testing.T) {
-	assert.Falsef(t, !movedEdgeMatches(ExpansionHorizontal, edgeLeft) || movedEdgeMatches(ExpansionHorizontal, edgeTop), "horizontal axis pairing is wrong")
-	assert.Falsef(t, !movedEdgeMatches(ExpansionVertical, edgeBottom) || movedEdgeMatches(ExpansionVertical, edgeRight), "vertical axis pairing is wrong")
+	if !movedEdgeMatches(ExpansionHorizontal, edgeLeft) || movedEdgeMatches(ExpansionHorizontal, edgeTop) {
+		t.Errorf("horizontal axis pairing is wrong")
+	}
+	if !movedEdgeMatches(ExpansionVertical, edgeBottom) || movedEdgeMatches(ExpansionVertical, edgeRight) {
+		t.Errorf("vertical axis pairing is wrong")
+	}
 	// Sizes are read raw, as upstream reads them, so a negative height is kept.
 	{
 		got := frameAxisSize(Rect{X: 0, Y: 0, Width: 10, Height: -20}, ExpansionVertical)

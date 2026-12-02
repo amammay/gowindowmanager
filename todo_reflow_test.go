@@ -269,7 +269,9 @@ func TestTodoReflowNoTodoApplicationIsError(t *testing.T) {
 		err := r.s.reflowTodo(true)
 		require.ErrorIsf(t, err, errTodoApplicationUnset, "error = %v; want errTodoApplicationUnset", err)
 	}
-	assert.False(t, r.native.listCalls != 0 || len(todo.state.applied) != 0, "reflow touched windows without a Todo application")
+	if r.native.listCalls != 0 || len(todo.state.applied) != 0 {
+		t.Error("reflow touched windows without a Todo application")
+	}
 }
 
 func TestTodoReflowAppWithoutWindowsIsError(t *testing.T) {
@@ -277,7 +279,9 @@ func TestTodoReflowAppWithoutWindowsIsError(t *testing.T) {
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo)
 	r.native.windows = map[string][]historyWindow{}
 	err := r.s.reflowTodo(true)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "todo application com.todo has no window"), "error = %v; want no-window error", err)
+	if err == nil || !strings.Contains(err.Error(), "todo application com.todo has no window") {
+		t.Fatalf("error = %v; want no-window error", err)
+	}
 	if r.focused.closed != 1 {
 		t.Errorf("focused window closed %d times; want 1", r.focused.closed)
 	}
@@ -334,7 +338,9 @@ func TestTodoReflowListErrorIsReturned(t *testing.T) {
 	r.native.listErr = errors.New("accessibility off")
 	{
 		err := r.s.reflowTodo(true)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "accessibility off"), "error = %v; want the listing error", err)
+		if err == nil || !strings.Contains(err.Error(), "accessibility off") {
+			t.Fatalf("error = %v; want the listing error", err)
+		}
 	}
 }
 
@@ -345,8 +351,12 @@ func TestTodoReflowDisabledFocusedAppRefused(t *testing.T) {
 	shifted := newTodoTestWindow("a", Rect{0, 0, 800, 800})
 	r := newTodoTestRig(settings, todoOneDisplay, 0, todo, shifted)
 	err := r.s.reflowTodo(true)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "disabledApps"), "error = %v; want the disabledApps refusal", err)
-	assert.False(t, len(todo.state.applied) != 0 || len(shifted.state.applied) != 0 || todo.brings != 0, "refused reflow still moved or brought windows to front")
+	if err == nil || !strings.Contains(err.Error(), "disabledApps") {
+		t.Fatalf("error = %v; want the disabledApps refusal", err)
+	}
+	if len(todo.state.applied) != 0 || len(shifted.state.applied) != 0 || todo.brings != 0 {
+		t.Error("refused reflow still moved or brought windows to front")
+	}
 	if r.focused.closed != 1 {
 		t.Errorf("focused window closed %d times; want 1", r.focused.closed)
 	}
@@ -375,7 +385,9 @@ func TestTodoReflowPartialFailureKeepsGoing(t *testing.T) {
 	good := newTodoTestWindow("good", Rect{100, 0, 800, 800})
 	r := newTodoTestRig(todoTestSettings(), todoOneDisplay, 0, todo, bad, good)
 	err := r.s.reflowTodo(false)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "write refused") || !strings.Contains(err.Error(), "todo placement failures"), "error = %v; want the joined placement failure", err)
+	if err == nil || !strings.Contains(err.Error(), "write refused") || !strings.Contains(err.Error(), "todo placement failures") {
+		t.Fatalf("error = %v; want the joined placement failure", err)
+	}
 	if len(good.state.applied) != 1 || len(todo.state.applied) != 1 {
 		t.Errorf("good window %d and todo %d placements; want both attempted", len(good.state.applied), len(todo.state.applied))
 	}
@@ -499,7 +511,9 @@ func TestTodoSettingsLeaveSessionEdgeGapsUnreserved(t *testing.T) {
 func TestTodoIsCatalogueKindRejectedWhereStackCycleIs(t *testing.T) {
 	for _, name := range []string{"left-todo", "right-todo"} {
 		d, ok := LookupAction(name)
-		require.Falsef(t, !ok || d.kind != kindTodo, "%s = %+v, %v; want kindTodo", name, d, ok)
+		if !ok || d.kind != kindTodo {
+			t.Fatalf("%s = %+v, %v; want kindTodo", name, d, ok)
+		}
 		{
 			_, err := placementWithCurrentDisplay(Rect{0, 0, 10, 10}, todoOneDisplay, 0, name, 0, 0)
 			require.Errorf(t, err, "%s placed a window", name)
@@ -525,16 +539,22 @@ func TestTodoIsCatalogueKindRejectedWhereStackCycleIs(t *testing.T) {
 		upstream := map[string]string{"left-todo": "leftTodo", "right-todo": "rightTodo"}[name]
 		{
 			_, rejected, _, ok := rectangleActionFor(upstream)
-			assert.Falsef(t, !ok || !rejected, "rectangle import %s = rejected %v, ok %v; want rejected in cycles", upstream, rejected, ok)
+			if !ok || !rejected {
+				t.Errorf("rectangle import %s = rejected %v, ok %v; want rejected in cycles", upstream, rejected, ok)
+			}
 		}
 	}
 	{
 		name, ok := titleBarActionName(68)
-		assert.Falsef(t, !ok || name != "left-todo", "title bar raw 68 = %q, %v", name, ok)
+		if !ok || name != "left-todo" {
+			t.Errorf("title bar raw 68 = %q, %v", name, ok)
+		}
 	}
 	{
 		name, ok := titleBarActionName(69)
-		assert.Falsef(t, !ok || name != "right-todo", "title bar raw 69 = %q, %v", name, ok)
+		if !ok || name != "right-todo" {
+			t.Errorf("title bar raw 69 = %q, %v", name, ok)
+		}
 	}
 }
 
@@ -597,7 +617,9 @@ func TestTodoReflowConstrainedRightSidebarAlignsToZoneEdge(t *testing.T) {
 	}
 	{
 		got := todo.state.frame
-		assert.Falsef(t, got.EndX() > 1000 || got.X < 0, "todo window ends at %+v, not on screen", got)
+		if got.EndX() > 1000 || got.X < 0 {
+			t.Errorf("todo window ends at %+v, not on screen", got)
+		}
 	}
 }
 

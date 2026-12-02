@@ -190,7 +190,9 @@ func TestVerticalSixthSubPosition(t *testing.T) {
 	} {
 		t.Run(tc.sub, func(t *testing.T) {
 			ordinal, suffix, ok := verticalSixthSubPosition(tc.sub)
-			assert.Falsef(t, ordinal != tc.ordinal || suffix != tc.suffix || ok != tc.ok, "verticalSixthSubPosition(%q) = %d, %q, %v; want %d, %q, %v", tc.sub, ordinal, suffix, ok, tc.ordinal, tc.suffix, tc.ok)
+			if ordinal != tc.ordinal || suffix != tc.suffix || ok != tc.ok {
+				t.Errorf("verticalSixthSubPosition(%q) = %d, %q, %v; want %d, %q, %v", tc.sub, ordinal, suffix, ok, tc.ordinal, tc.suffix, tc.ok)
+			}
 		})
 	}
 }
@@ -198,7 +200,9 @@ func TestVerticalSixthSubPosition(t *testing.T) {
 func TestVerticalSixthsCycleTwelfthsSettingDecoding(t *testing.T) {
 	require.False(t, DefaultSettings().VerticalSixthsCycleTwelfths, "default verticalSixthsCycleTwelfths = true; want false")
 	got, err := decodeSettingsString(`{"version":1,"verticalSixthsCycleTwelfths":true}`)
-	require.Falsef(t, err != nil || !got.VerticalSixthsCycleTwelfths, "enabled setting = %v err=%v", got.VerticalSixthsCycleTwelfths, err)
+	if err != nil || !got.VerticalSixthsCycleTwelfths {
+		t.Fatalf("enabled setting = %v err=%v", got.VerticalSixthsCycleTwelfths, err)
+	}
 	require.True(t, newActionSession(got).verticalSixthsCycleTwelfths, "session did not take verticalSixthsCycleTwelfths")
 	for _, input := range []string{
 		`{"version":1,"verticalSixthsCycleTwelfths":null}`,
@@ -215,7 +219,9 @@ func TestVerticalSixthsCycleTwelfthsSettingDecoding(t *testing.T) {
 	require.NoError(t, err)
 	{
 		decoded, err := decodeSettingsString(string(data))
-		require.Falsef(t, err != nil || !decoded.VerticalSixthsCycleTwelfths, "round trip = %v err=%v", decoded.VerticalSixthsCycleTwelfths, err)
+		if err != nil || !decoded.VerticalSixthsCycleTwelfths {
+			t.Fatalf("round trip = %v err=%v", decoded.VerticalSixthsCycleTwelfths, err)
+		}
 	}
 }
 

@@ -58,7 +58,9 @@ func TestMigrateSnapAreas(t *testing.T) {
 			gotLand, gotPort := Migrate(defLand, defPort, tt.sixths, tt.ignored)
 			assert.Equalf(t, tt.wantLand, gotLand, "landscape = %v\nwant %v", gotLand, tt.wantLand)
 			assert.Equalf(t, tt.wantPort, gotPort, "portrait = %v\nwant %v", gotPort, tt.wantPort)
-			assert.Falsef(t, !reflect.DeepEqual(defLand, landBefore) || !reflect.DeepEqual(defPort, portBefore), "migrate modified its inputs")
+			if !reflect.DeepEqual(defLand, landBefore) || !reflect.DeepEqual(defPort, portBefore) {
+				t.Errorf("migrate modified its inputs")
+			}
 		})
 	}
 }
@@ -90,15 +92,25 @@ func TestSnapAreaOptionBits(t *testing.T) {
 	if OptAll() != 4095 {
 		t.Errorf("all = %d, want 4095", OptAll())
 	}
-	assert.Falsef(t, !OptAll().contains(OptBottomRightShort) || OptTop.contains(OptBottom), "contains misbehaves")
+	if !OptAll().contains(OptBottomRightShort) || OptTop.contains(OptBottom) {
+		t.Errorf("contains misbehaves")
+	}
 }
 
 func TestDefaultSnapAreaOptions(t *testing.T) {
 	o := DefaultOptions()
-	assert.Falsef(t, o.MarginTop != 5 || o.MarginBottom != 5 || o.MarginLeft != 5 || o.MarginRight != 5, "margins = %+v", o)
-	assert.Falsef(t, o.CornerSize != 20 || o.ShortEdgeSize != 145 || o.EarlyDistance != 0 || o.Ignored != 0, "sizes = %+v", o)
-	assert.Falsef(t, o.TodoActive || o.TodoSide != TodoSideRight, "todo = %v side %v", o.TodoActive, o.TodoSide)
-	assert.Falsef(t, !reflect.DeepEqual(o.Landscape, DefaultLandscape()) || !reflect.DeepEqual(o.Portrait, DefaultPortrait()), "default maps differ")
+	if o.MarginTop != 5 || o.MarginBottom != 5 || o.MarginLeft != 5 || o.MarginRight != 5 {
+		t.Errorf("margins = %+v", o)
+	}
+	if o.CornerSize != 20 || o.ShortEdgeSize != 145 || o.EarlyDistance != 0 || o.Ignored != 0 {
+		t.Errorf("sizes = %+v", o)
+	}
+	if o.TodoActive || o.TodoSide != TodoSideRight {
+		t.Errorf("todo = %v side %v", o.TodoActive, o.TodoSide)
+	}
+	if !reflect.DeepEqual(o.Landscape, DefaultLandscape()) || !reflect.DeepEqual(o.Portrait, DefaultPortrait()) {
+		t.Errorf("default maps differ")
+	}
 	// Each call returns fresh maps, so changing one set of options leaves the next unchanged.
 	o.Landscape[DirTop] = Config{Action: ActTopHalf}
 	assert.Equalf(t, ActMaximize, DefaultOptions().Landscape[DirTop].Action, "defaults share a map between calls")

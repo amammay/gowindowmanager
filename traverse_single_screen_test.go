@@ -184,7 +184,9 @@ func TestTraverseSingleScreenSettingDecoding(t *testing.T) {
 	t.Run("null and non-boolean values are rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"traverseSingleScreen":null}`, `{"version":1,"traverseSingleScreen":"yes"}`, `{"version":1,"traverseSingleScreen":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "traverseSingleScreen"), "DecodeSettings(%s) error = %v; want error mentioning traverseSingleScreen", input, err)
+			if err == nil || !strings.Contains(err.Error(), "traverseSingleScreen") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning traverseSingleScreen", input, err)
+			}
 		}
 	})
 	t.Run("legacy document containing the key is rejected", func(t *testing.T) {

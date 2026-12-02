@@ -164,7 +164,9 @@ func TestOverlapOffsetIgnoresWindowsOffScreen(t *testing.T) {
 		got := overlapOffsetOf(placed, stack, 11, 1)
 		require.Equalf(t, placed, got, "window on another display counted: got %+v", got)
 	}
-	require.False(t, !overlapIntersects(Rect{0, 0, 10, 10}, Rect{5, 5, 10, 10}) || overlapIntersects(Rect{0, 0, 10, 10}, Rect{10, 0, 10, 10}), "intersects must be false for rects that only touch")
+	if !overlapIntersects(Rect{0, 0, 10, 10}, Rect{5, 5, 10, 10}) || overlapIntersects(Rect{0, 0, 10, 10}, Rect{10, 0, 10, 10}) {
+		t.Fatal("intersects must be false for rects that only touch")
+	}
 }
 
 func TestOverlapOffsetFullScreenWindowsAreSkippedUnlessPlacementCoversScreen(t *testing.T) {
@@ -345,7 +347,9 @@ func upstreamWindowActionNames(t *testing.T) (positionFalse map[string]bool, act
 			positionFalse[toKebab(m[1])] = true
 		}
 	}
-	require.False(t, !strings.Contains(body, "return false") || len(positionFalse) == 0, "positionCycles false cases not parsed")
+	if !strings.Contains(body, "return false") || len(positionFalse) == 0 {
+		t.Fatal("positionCycles false cases not parsed")
+	}
 
 	activeBlock := strings.SplitN(source, "static let active = [", 2)
 	require.Len(t, activeBlock, 2, "WindowAction.active not found")

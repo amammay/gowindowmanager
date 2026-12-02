@@ -73,7 +73,9 @@ func TestCursorDisplayIndexContainment(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := cursorDisplayIndex(tc.x, tc.y, tc.displays)
-			require.Falsef(t, got != tc.wantIndex || ok != tc.wantOK, "cursorDisplayIndex(%v, %v) = (%d, %v); want (%d, %v)", tc.x, tc.y, got, ok, tc.wantIndex, tc.wantOK)
+			if got != tc.wantIndex || ok != tc.wantOK {
+				t.Fatalf("cursorDisplayIndex(%v, %v) = (%d, %v); want (%d, %v)", tc.x, tc.y, got, ok, tc.wantIndex, tc.wantOK)
+			}
 		})
 	}
 }
@@ -142,7 +144,9 @@ func TestCursorScreenDetectionNextDisplayCountsFromWindowDisplay(t *testing.T) {
 	}, nil))
 	{
 		got := b.states["w"].frame
-		require.Falsef(t, got.X < 1000 || got.X >= 2000, "one-shot next-display with cursor on B = %+v; want a frame on B", got)
+		if got.X < 1000 || got.X >= 2000 {
+			t.Fatalf("one-shot next-display with cursor on B = %+v; want a frame on B", got)
+		}
 	}
 }
 
@@ -402,19 +406,27 @@ func TestCursorScreenDetectionSurvivesSettingsReload(t *testing.T) {
 func TestCursorScreenDetectionSettingDecoding(t *testing.T) {
 	t.Run("omitted defaults to false", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		require.Falsef(t, err != nil || got.UseCursorScreenDetection, "omitted useCursorScreenDetection = %v, err %v; want false", got.UseCursorScreenDetection, err)
+		if err != nil || got.UseCursorScreenDetection {
+			t.Fatalf("omitted useCursorScreenDetection = %v, err %v; want false", got.UseCursorScreenDetection, err)
+		}
 		require.False(t, DefaultSettings().UseCursorScreenDetection, "DefaultSettings useCursorScreenDetection = true; want false")
 	})
 	t.Run("booleans accepted", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"useCursorScreenDetection":true}`))
-		require.Falsef(t, err != nil || !got.UseCursorScreenDetection, "true decoded as %v, err %v", got.UseCursorScreenDetection, err)
+		if err != nil || !got.UseCursorScreenDetection {
+			t.Fatalf("true decoded as %v, err %v", got.UseCursorScreenDetection, err)
+		}
 		got, err = DecodeSettings(strings.NewReader(`{"version":1,"useCursorScreenDetection":false}`))
-		require.Falsef(t, err != nil || got.UseCursorScreenDetection, "false decoded as %v, err %v", got.UseCursorScreenDetection, err)
+		if err != nil || got.UseCursorScreenDetection {
+			t.Fatalf("false decoded as %v, err %v", got.UseCursorScreenDetection, err)
+		}
 	})
 	t.Run("null and non-boolean rejected", func(t *testing.T) {
 		for _, input := range []string{`{"version":1,"useCursorScreenDetection":null}`, `{"version":1,"useCursorScreenDetection":"yes"}`, `{"version":1,"useCursorScreenDetection":1}`} {
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "useCursorScreenDetection"), "DecodeSettings(%s) error = %v; want error mentioning useCursorScreenDetection", input, err)
+			if err == nil || !strings.Contains(err.Error(), "useCursorScreenDetection") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning useCursorScreenDetection", input, err)
+			}
 		}
 	})
 	t.Run("legacy document rejected", func(t *testing.T) {
@@ -427,7 +439,9 @@ func TestCursorScreenDetectionSettingDecoding(t *testing.T) {
 		data := mustEncode(t, on)
 		require.Containsf(t, string(data), `"useCursorScreenDetection": true`, "encoded settings omit the enabled key: %s", data)
 		got, err := DecodeSettings(strings.NewReader(string(data)))
-		require.Falsef(t, err != nil || !got.UseCursorScreenDetection, "round trip = %v, err %v; want true", got.UseCursorScreenDetection, err)
+		if err != nil || !got.UseCursorScreenDetection {
+			t.Fatalf("round trip = %v, err %v; want true", got.UseCursorScreenDetection, err)
+		}
 		require.True(t, newActionSession(got).useCursorScreenDetection, "newActionSession did not apply useCursorScreenDetection")
 	})
 }

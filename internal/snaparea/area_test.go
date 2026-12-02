@@ -51,7 +51,9 @@ func TestSnapEdgeDetectionRegions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := snapEdge(tt.p, frame, []Frame{frame}, 0)
-			assert.Falsef(t, got != tt.want || ok != tt.ok, "snapEdge(%v) = (%v, %v), want (%v, %v)", tt.p, got, ok, tt.want, tt.ok)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("snapEdge(%v) = (%v, %v), want (%v, %v)", tt.p, got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
@@ -86,7 +88,9 @@ func TestSnapEdgeDetectionEarlyDistance(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := snapEdge(tt.p, frame, tt.screens, tt.early)
-			assert.Falsef(t, got != tt.want || ok != tt.ok, "snapEdge(%v, early %v) = (%v, %v), want (%v, %v)", tt.p, tt.early, got, ok, tt.want, tt.ok)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("snapEdge(%v, early %v) = (%v, %v), want (%v, %v)", tt.p, tt.early, got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
@@ -129,7 +133,9 @@ func TestDefaultMapsSelectByOrientation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ResolveAt([]Frame{tt.frame}, tt.p, nil, DefaultOptions())
-			assert.Falsef(t, got == nil || got.Action != tt.want || got.Screen != 0, "ResolveAt(%v) = %+v, want action %q on screen 0", tt.p, got, tt.want)
+			if got == nil || got.Action != tt.want || got.Screen != 0 {
+				t.Errorf("ResolveAt(%v) = %+v, want action %q on screen 0", tt.p, got, tt.want)
+			}
 		})
 	}
 }
@@ -141,14 +147,18 @@ func TestResolverActionsOverrideAndPrior(t *testing.T) {
 		opts := DefaultOptions()
 		opts.Landscape[DirLeft] = Config{Action: ActTopHalf, Compound: CompoundLeftTopBottomHalf}
 		got := ResolveAt([]Frame{frame}, Point{2, 400}, nil, opts)
-		assert.Falsef(t, got == nil || got.Action != ActTopHalf, "got %+v, want top-half", got)
+		if got == nil || got.Action != ActTopHalf {
+			t.Errorf("got %+v, want top-half", got)
+		}
 	})
 	t.Run("missing config continues to the next screen", func(t *testing.T) {
 		// Orientation selects the map, so the second (portrait) frame still has a left config.
 		opts := DefaultOptions()
 		delete(opts.Landscape, DirLeft)
 		got := ResolveAt([]Frame{frame, {0, 0, 500, 800}}, Point{2, 400}, nil, opts)
-		assert.Falsef(t, got == nil || got.Action != ActCenterThird || got.Screen != 1, "got %+v, want center-third (portrait left) on screen 1", got)
+		if got == nil || got.Action != ActCenterThird || got.Screen != 1 {
+			t.Errorf("got %+v, want center-third (portrait left) on screen 1", got)
+		}
 	})
 	t.Run("missing config on the only screen is nil", func(t *testing.T) {
 		opts := DefaultOptions()
@@ -165,7 +175,9 @@ func TestResolverActionsOverrideAndPrior(t *testing.T) {
 	t.Run("prior area reaches the calculation", func(t *testing.T) {
 		prior := &Area{Screen: 0, Directional: DirBottom, Action: ActFirstThird}
 		got := ResolveAt([]Frame{frame}, Point{450, 2}, prior, DefaultOptions())
-		assert.Falsef(t, got == nil || got.Action != ActFirstTwoThirds || got.Directional != DirBottom, "got %+v, want first-two-thirds on bottom", got)
+		if got == nil || got.Action != ActFirstTwoThirds || got.Directional != DirBottom {
+			t.Errorf("got %+v, want first-two-thirds on bottom", got)
+		}
 	})
 }
 
@@ -186,7 +198,9 @@ func TestResolverScreenOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ResolveAt(screens, tt.p, nil, opts)
-			assert.Falsef(t, got == nil || got.Action != tt.want || got.Screen != tt.screen, "got %+v, want %q on screen %d", got, tt.want, tt.screen)
+			if got == nil || got.Action != tt.want || got.Screen != tt.screen {
+				t.Errorf("got %+v, want %q on screen %d", got, tt.want, tt.screen)
+			}
 		})
 	}
 }
@@ -219,7 +233,9 @@ func TestResolverTodoException(t *testing.T) {
 			opts.TodoActive = tt.active
 			opts.TodoSide = tt.side
 			got := ResolveAt([]Frame{tt.screen}, tt.p, &Area{Action: ActTopLeft}, opts)
-			assert.Falsef(t, got == nil || got.Action != tt.want, "got %+v, want %q", got, tt.want)
+			if got == nil || got.Action != tt.want {
+				t.Errorf("got %+v, want %q", got, tt.want)
+			}
 		})
 	}
 }

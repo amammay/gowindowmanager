@@ -64,7 +64,9 @@ func (r *onboardingRig) wait(ctx context.Context) (bool, error) {
 func TestAccessibilityWaitProceedsWhenTrustedAfterPolls(t *testing.T) {
 	r := &onboardingRig{trustAfter: 3}
 	trusted, err := r.wait(context.Background())
-	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
+	if err != nil || !trusted {
+		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
+	}
 	if r.trustPolls != 4 || r.pumps != 3 {
 		t.Fatalf("trust polls=%d pumps=%d, want 4 and 3", r.trustPolls, r.pumps)
 	}
@@ -93,7 +95,9 @@ func TestAccessibilityWaitQuitStopsCleanly(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop", trusted, err)
+	if err != nil || trusted {
+		t.Fatalf("wait = %v, %v; want a clean stop", trusted, err)
+	}
 	if r.pumps != 2 {
 		t.Fatalf("pumps = %d, want the wait to end on the Quit click", r.pumps)
 	}
@@ -109,7 +113,9 @@ func TestAccessibilityWaitContextCancelReturns(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(ctx)
-	require.Falsef(t, err != nil || trusted, "wait = %v, %v; want a clean stop on cancel", trusted, err)
+	if err != nil || trusted {
+		t.Fatalf("wait = %v, %v; want a clean stop on cancel", trusted, err)
+	}
 	if r.pumps != 1 {
 		t.Fatalf("pumps = %d, want no pump after cancel", r.pumps)
 	}
@@ -123,7 +129,9 @@ func TestAccessibilityWaitAuthorizeOpensSettingsAndKeepsWaiting(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
+	if err != nil || !trusted {
+		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
+	}
 	if r.opened != 1 {
 		t.Fatalf("opener called %d times, want 1", r.opened)
 	}
@@ -137,7 +145,9 @@ func TestAccessibilityWaitOpenFailureIsLoggedAndWaitContinues(t *testing.T) {
 		}
 	}
 	trusted, err := r.wait(context.Background())
-	require.Falsef(t, err != nil || !trusted, "wait = %v, %v; want trusted", trusted, err)
+	if err != nil || !trusted {
+		t.Fatalf("wait = %v, %v; want trusted", trusted, err)
+	}
 	if len(r.logs) != 2 {
 		t.Fatalf("logs = %q, want the waiting line and the open failure", r.logs)
 	}
@@ -147,7 +157,9 @@ func TestAccessibilityWaitPromptsOnlyOnce(t *testing.T) {
 	r := &onboardingRig{trustAfter: 5}
 	{
 		trusted, err := r.wait(context.Background())
-		require.Falsef(t, err != nil || !trusted, "wait = %v, %v", trusted, err)
+		if err != nil || !trusted {
+			t.Fatalf("wait = %v, %v", trusted, err)
+		}
 	}
 	if r.prompts != 1 || r.pumps != 5 {
 		t.Fatalf("prompts=%d pumps=%d", r.prompts, r.pumps)
@@ -224,7 +236,9 @@ func TestMenuBarAuthorizeOpensSettingsWhileListening(t *testing.T) {
 		err := c.handle(menuBarClick{Tag: menuTagAuthorize})
 		require.NoErrorf(t, err, "Authorize with a failing open = %v, want nil", err)
 	}
-	require.Falsef(t, opens != 2 || len(logged) != 1 || !strings.Contains(logged[0], "no System Settings"), "opens=%d logged=%q", opens, logged)
+	if opens != 2 || len(logged) != 1 || !strings.Contains(logged[0], "no System Settings") {
+		t.Fatalf("opens=%d logged=%q", opens, logged)
+	}
 	// Without a backend the item does nothing.
 	c.openAccessibility = nil
 	{

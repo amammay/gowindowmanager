@@ -22,7 +22,9 @@ var gapInset = Rect{30, 10, 930, 770}
 func TestApplyScreenEdgeGapsZeroReturnsSameSlice(t *testing.T) {
 	displays := []Display{{Frame: Rect{0, 0, 1000, 800}, Visible: Rect{0, 0, 1000, 800}}}
 	got := applyScreenEdgeGaps(displays, 0, screenEdgeGaps{TopNotch: -1, MainScreenOnly: true})
-	require.False(t, len(got) != 1 || &got[0] != &displays[0], "zero gaps did not return the input slice")
+	if len(got) != 1 || &got[0] != &displays[0] {
+		t.Fatal("zero gaps did not return the input slice")
+	}
 	if got[0].Visible != (Rect{0, 0, 1000, 800}) {
 		t.Fatalf("zero gaps changed Visible to %+v", got[0].Visible)
 	}
@@ -261,7 +263,9 @@ func TestScreenEdgeGapsMultiWindowUsesInsetBounds(t *testing.T) {
 	for i, st := range states {
 		require.NotEmptyf(t, st.applied, "window %d was not tiled", i)
 		got := st.applied[len(st.applied)-1]
-		require.Falsef(t, got.X < gapInset.X || got.Y < gapInset.Y || got.X+got.Width > gapInset.X+gapInset.Width || got.Y+got.Height > gapInset.Y+gapInset.Height, "window %d tiled to %+v; want inside inset %+v", i, got, gapInset)
+		if got.X < gapInset.X || got.Y < gapInset.Y || got.X+got.Width > gapInset.X+gapInset.Width || got.Y+got.Height > gapInset.Y+gapInset.Height {
+			t.Fatalf("window %d tiled to %+v; want inside inset %+v", i, got, gapInset)
+		}
 	}
 }
 
@@ -283,7 +287,9 @@ func TestScreenEdgeGapsCascadeListenerPathReceivesGaps(t *testing.T) {
 func TestDecodeScreenEdgeGapsDefaults(t *testing.T) {
 	s, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, !withoutStage(screenEdgeGapsFromSettings(s)).isZero() || s.ScreenEdgeGapsOnMainScreenOnly, "omitted gap keys decoded to %+v", s)
+	if !withoutStage(screenEdgeGapsFromSettings(s)).isZero() || s.ScreenEdgeGapsOnMainScreenOnly {
+		t.Fatalf("omitted gap keys decoded to %+v", s)
+	}
 }
 
 func TestDecodeScreenEdgeGapsValues(t *testing.T) {
@@ -301,14 +307,18 @@ func TestDecodeScreenEdgeGapsRejectsInvalidValues(t *testing.T) {
 		for _, value := range []string{`1e400`, `null`, `"10"`, `true`} {
 			input := `{"version":1,"` + key + `":` + value + `}`
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			}
 		}
 	}
 	for _, key := range []string{"screenEdgeGapsOnMainScreenOnly", "ignoreMenuBar"} {
 		for _, value := range []string{`null`, `"yes"`, `1`} {
 			input := `{"version":1,"` + key + `":` + value + `}`
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error naming %s", input, err, key)
+			}
 		}
 	}
 }
@@ -330,7 +340,9 @@ func TestValidateScreenEdgeGapsRejectsNonFiniteNamingKey(t *testing.T) {
 				tc.set(&s, v)
 				{
 					_, err := validateSettings(s)
-					require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%s=%v) error = %v; want error naming %s", tc.field, v, err, tc.field)
+					if err == nil || !strings.Contains(err.Error(), tc.field) {
+						t.Fatalf("validateSettings(%s=%v) error = %v; want error naming %s", tc.field, v, err, tc.field)
+					}
 				}
 			}
 		})
@@ -499,10 +511,14 @@ func TestIgnoreMenuBarAndNotchGapAreNotZero(t *testing.T) {
 func TestDecodeNotchAndMenuBarDefaults(t *testing.T) {
 	s, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, s.ScreenEdgeGapTopNotch != -1 || s.IgnoreMenuBar, "omitted keys decoded to TopNotch=%v IgnoreMenuBar=%v; want -1 and false", s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar)
+	if s.ScreenEdgeGapTopNotch != -1 || s.IgnoreMenuBar {
+		t.Fatalf("omitted keys decoded to TopNotch=%v IgnoreMenuBar=%v; want -1 and false", s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar)
+	}
 	{
 		got := screenEdgeGapsFromSettings(s)
-		require.Falsef(t, got.TopNotch != -1 || got.IgnoreMenuBar, "projection = %+v", got)
+		if got.TopNotch != -1 || got.IgnoreMenuBar {
+			t.Fatalf("projection = %+v", got)
+		}
 	}
 }
 
@@ -519,7 +535,9 @@ func TestDecodeNotchAndMenuBarValues(t *testing.T) {
 		t.Run(tc.json, func(t *testing.T) {
 			s, err := DecodeSettings(strings.NewReader(tc.json))
 			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.json, err)
-			require.Falsef(t, s.ScreenEdgeGapTopNotch != tc.notch || s.IgnoreMenuBar != tc.menu, "DecodeSettings(%s) = TopNotch %v IgnoreMenuBar %v; want %v %v", tc.json, s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar, tc.notch, tc.menu)
+			if s.ScreenEdgeGapTopNotch != tc.notch || s.IgnoreMenuBar != tc.menu {
+				t.Fatalf("DecodeSettings(%s) = TopNotch %v IgnoreMenuBar %v; want %v %v", tc.json, s.ScreenEdgeGapTopNotch, s.IgnoreMenuBar, tc.notch, tc.menu)
+			}
 		})
 	}
 }
@@ -530,9 +548,13 @@ func TestNotchAndMenuBarEncodeRoundTrip(t *testing.T) {
 	want.IgnoreMenuBar = true
 	data := mustEncode(t, want)
 	got := decodeBytes(t, data)
-	require.Falsef(t, got.ScreenEdgeGapTopNotch != 7 || !got.IgnoreMenuBar, "round trip = TopNotch %v IgnoreMenuBar %v\n%s", got.ScreenEdgeGapTopNotch, got.IgnoreMenuBar, data)
+	if got.ScreenEdgeGapTopNotch != 7 || !got.IgnoreMenuBar {
+		t.Fatalf("round trip = TopNotch %v IgnoreMenuBar %v\n%s", got.ScreenEdgeGapTopNotch, got.IgnoreMenuBar, data)
+	}
 	defaults := decodeBytes(t, mustEncode(t, DefaultSettings()))
-	require.Falsef(t, defaults.ScreenEdgeGapTopNotch != -1 || defaults.IgnoreMenuBar, "default round trip = TopNotch %v IgnoreMenuBar %v", defaults.ScreenEdgeGapTopNotch, defaults.IgnoreMenuBar)
+	if defaults.ScreenEdgeGapTopNotch != -1 || defaults.IgnoreMenuBar {
+		t.Fatalf("default round trip = TopNotch %v IgnoreMenuBar %v", defaults.ScreenEdgeGapTopNotch, defaults.IgnoreMenuBar)
+	}
 }
 
 func todoReservationGaps(display int, width float64, unit todoWidthUnit, side todoSide) screenEdgeGaps {

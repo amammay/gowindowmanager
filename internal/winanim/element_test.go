@@ -51,7 +51,9 @@ func TestElementRebindReleasesTheOldHandle(t *testing.T) {
 		t.Fatalf("rebind: old released=%v new released=%v", oldRaw.released, newRaw.released)
 	}
 	e.release()
-	require.False(t, !newRaw.released || e.raw != nil, "release did not drop the live handle")
+	if !newRaw.released || e.raw != nil {
+		t.Fatal("release did not drop the live handle")
+	}
 }
 
 func TestElementFrameIsNullWhenTheWindowCannotBeRead(t *testing.T) {
@@ -81,7 +83,9 @@ func TestElementWritesCountAndReleaseCleansReads(t *testing.T) {
 	reads := &readCache{}
 	e.st.reads = reads
 	require.Equal(t, AXSuccess, e.writeAnimationSize(Size{Width: 20, Height: 20}), "size write failed")
-	require.False(t, reads.size != nil || reads.position != nil, "a size write left its readbacks cached")
+	if reads.size != nil || reads.position != nil {
+		t.Fatal("a size write left its readbacks cached")
+	}
 	if e.writeCount != 1 || st.sizeWrites != 1 {
 		t.Fatalf("writeCount=%d sizeWrites=%d", e.writeCount, st.sizeWrites)
 	}
@@ -98,8 +102,10 @@ func launchElement(frame geometry.Rect, launch float64, launchTime func(pid int3
 
 func TestElementWritesProceedWhileTheLaunchTimeIsStable(t *testing.T) {
 	e, st := launchElement(geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, 500, func(int32) (float64, bool) { return 500, true })
-	require.False(t, e.writeAnimationPosition(Point{X: 10, Y: 20}) != AXSuccess ||
-		e.writeAnimationSize(Size{Width: 200, Height: 200}) != AXSuccess, "writes were refused while the launch time matched")
+	if e.writeAnimationPosition(Point{X: 10, Y: 20}) != AXSuccess ||
+		e.writeAnimationSize(Size{Width: 200, Height: 200}) != AXSuccess {
+		t.Fatal("writes were refused while the launch time matched")
+	}
 	if st.positionWrites != 1 || st.sizeWrites != 1 || e.writeCount != 2 {
 		t.Fatalf("writes position=%d size=%d count=%d; want one each and two counted", st.positionWrites, st.sizeWrites, e.writeCount)
 	}
@@ -126,14 +132,18 @@ func TestElementRefusesWritesAfterThePIDIsReused(t *testing.T) {
 
 func TestElementRefusesWritesWhenTheLaunchTimeIsUnreadable(t *testing.T) {
 	e, st := launchElement(geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}, 500, func(int32) (float64, bool) { return 0, false })
-	require.False(t, e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXCannotComplete || st.positionWrites != 0, "a position write went through with an unreadable launch time")
+	if e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXCannotComplete || st.positionWrites != 0 {
+		t.Fatal("a position write went through with an unreadable launch time")
+	}
 }
 
 func TestElementWithoutALaunchTimeKeepsTheOldWrites(t *testing.T) {
 	st := &animAXState{frame: geometry.Rect{X: 0, Y: 0, Width: 100, Height: 100}}
 	e := newAXWindow(&animFakeRaw{st: st}, elementOptions{pid: 4242, hasPID: true, windowID: 7})
-	require.False(t, e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXSuccess ||
-		e.writeAnimationSize(Size{Width: 60, Height: 60}) != AXSuccess, "a nil launch time refused writes")
+	if e.writeAnimationPosition(Point{X: 5, Y: 5}) != AXSuccess ||
+		e.writeAnimationSize(Size{Width: 60, Height: 60}) != AXSuccess {
+		t.Fatal("a nil launch time refused writes")
+	}
 	if st.positionWrites != 1 || st.sizeWrites != 1 {
 		t.Fatalf("writes position=%d size=%d; want one each", st.positionWrites, st.sizeWrites)
 	}

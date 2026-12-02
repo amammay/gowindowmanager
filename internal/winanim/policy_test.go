@@ -26,18 +26,26 @@ func TestRequestCancelRunsOnceAndCompleteSuppressesIt(t *testing.T) {
 
 func TestRequestGeometryChangesAreConsumed(t *testing.T) {
 	r := newRequest(nil)
-	assert.Falsef(t, r.consumeGeometryChange() || r.consumeResizeChange(), "a new request has no changes")
+	if r.consumeGeometryChange() || r.consumeResizeChange() {
+		t.Errorf("a new request has no changes")
+	}
 	r.geometryChanged(false)
 	r.geometryChanged(true)
 	r.geometryChanged(false)
-	assert.Falsef(t, !r.consumeGeometryChange() || r.consumeGeometryChange(), "geometry change should be reported once")
-	assert.Falsef(t, !r.consumeResizeChange() || r.consumeResizeChange(), "resize change should be reported once")
+	if !r.consumeGeometryChange() || r.consumeGeometryChange() {
+		t.Errorf("geometry change should be reported once")
+	}
+	if !r.consumeResizeChange() || r.consumeResizeChange() {
+		t.Errorf("resize change should be reported once")
+	}
 	assert.Truef(t, r.isCurrent(), "an uncompleted request is current")
 }
 
 func TestInterruptionPolicy(t *testing.T) {
 	assert.Truef(t, isMissionControlElement("AXGroup", "mc"), "the mc group should be Mission Control")
-	assert.Falsef(t, isMissionControlElement("AXGroup", "") || isMissionControlElement("AXButton", "mc"), "an ordinary Dock group must not match")
+	if isMissionControlElement("AXGroup", "") || isMissionControlElement("AXButton", "mc") {
+		t.Errorf("an ordinary Dock group must not match")
+	}
 	pid := int32(42)
 	assert.Falsef(t, shouldCancel(nil, 7), "no activated application must not cancel")
 	assert.Falsef(t, shouldCancel(&pid, 42), "the target staying active must not cancel")
@@ -63,7 +71,9 @@ func TestWritePolicyConfirmsThenPredicts(t *testing.T) {
 	// A readback that disagrees with the request resets the policy.
 	other := geometry.Rect{X: 300, Y: 300, Width: 200, Height: 200}
 	p.observe(frame, &other, 0.3)
-	assert.Falsef(t, p.confirmations != 0 || p.lastRequest != nil, "a disagreeing readback must reset: %d confirmations", p.confirmations)
+	if p.confirmations != 0 || p.lastRequest != nil {
+		t.Errorf("a disagreeing readback must reset: %d confirmations", p.confirmations)
+	}
 }
 
 func TestWritePolicyDoesNotPredictAMovingEdgeAtTheBoundary(t *testing.T) {
@@ -89,11 +99,15 @@ func TestDisplayTransition(t *testing.T) {
 	displays := []geometry.Rect{left, right}
 	{
 		d, ok := displayContaining(geometry.Rect{X: 950, Y: 0, Width: 200, Height: 100}, displays)
-		assert.Falsef(t, !ok || d != right, "largest overlap should win, got %v", d)
+		if !ok || d != right {
+			t.Errorf("largest overlap should win, got %v", d)
+		}
 	}
 	{
 		d, ok := displayContaining(geometry.Rect{X: 900, Y: 0, Width: 200, Height: 100}, displays)
-		assert.Falsef(t, !ok || d != left, "a tie keeps the first display, got %v", d)
+		if !ok || d != left {
+			t.Errorf("a tie keeps the first display, got %v", d)
+		}
 	}
 	{
 		_, ok := displayContaining(geometry.Rect{X: 5000, Y: 0, Width: 10, Height: 10}, displays)
@@ -138,7 +152,9 @@ func TestFrameAnimationCancellationDoesNotWriteTheDestination(t *testing.T) {
 	})
 	animation.cancel()
 	animation.finish()
-	assert.Falsef(t, len(events) != 1 || events[0] != "cleanup", "events = %v, want [cleanup]", events)
+	if len(events) != 1 || events[0] != "cleanup" {
+		t.Errorf("events = %v, want [cleanup]", events)
+	}
 }
 
 func TestFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
@@ -161,7 +177,9 @@ func TestFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
 	a.tick(0.25)
 	{
 		got := frames[0]
-		assert.Falsef(t, got.X != 35 || got.Y != 5 || got.Width != 125, "frame at 0.25 = %v, want X 35, Y 5, width 125 (offset applied)", got)
+		if got.X != 35 || got.Y != 5 || got.Width != 125 {
+			t.Errorf("frame at 0.25 = %v, want X 35, Y 5, width 125 (offset applied)", got)
+		}
 	}
 	// A frame the window did not apply is retried: elapsed time is rolled back.
 	applied = false
@@ -171,7 +189,9 @@ func TestFrameAnimationLinearStepsOffsetsAndRollback(t *testing.T) {
 	}
 	applied = true
 	a.finish()
-	assert.Falsef(t, len(finals) != 1 || finals[0] != (geometry.Rect{X: 110, Y: 5, Width: 200, Height: 100}), "final = %v, want the destination offset by (10, 5)", finals)
+	if len(finals) != 1 || finals[0] != (geometry.Rect{X: 110, Y: 5, Width: 200, Height: 100}) {
+		t.Errorf("final = %v, want the destination offset by (10, 5)", finals)
+	}
 }
 
 func TestFrameAnimationCapsElapsedPerTick(t *testing.T) {
@@ -202,7 +222,9 @@ func TestFrameAnimationFinishNotBeforeDelaysFinishing(t *testing.T) {
 		t.Errorf("finished early: isFinished %v, cleanup %v, writes %d", a.isFinished, finished, writes)
 	}
 	a.tick(2.5)
-	assert.Falsef(t, !a.isFinished || !finished, "the animation should finish once finishNotBefore is reached")
+	if !a.isFinished || !finished {
+		t.Errorf("the animation should finish once finishNotBefore is reached")
+	}
 }
 
 func TestFrameAnimationMaximumDurationFinishesWithoutWriting(t *testing.T) {
@@ -215,5 +237,7 @@ func TestFrameAnimationMaximumDurationFinishesWithoutWriting(t *testing.T) {
 		cleanup:         func() { finished = true },
 	})
 	a.tick(0.6)
-	assert.Falsef(t, writes != 0 || !finished, "writes = %d, finished = %v; want 0, true", writes, finished)
+	if writes != 0 || !finished {
+		t.Errorf("writes = %d, finished = %v; want 0, true", writes, finished)
+	}
 }

@@ -27,7 +27,9 @@ func TestRectangleImportIgnoresOtherSpellingsOfAnAction(t *testing.T) {
 	chord := `{"keyCode":123,"modifierFlags":786432}`
 	settings, notes := importRectangleString(t, rectangleExport(
 		`"leftHalf":`+chord+`,"left-half":`+chord+`,"LeftHalf":`+chord+`,"max":`+chord+`,"Restore":`+chord, ""))
-	require.Falsef(t, len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half", "shortcuts=%+v", settings.Shortcuts)
+	if len(settings.Shortcuts) != 1 || settings.Shortcuts[0].Action != "left-half" {
+		t.Fatalf("shortcuts=%+v", settings.Shortcuts)
+	}
 	for _, name := range []string{"left-half", "LeftHalf", "max", "Restore"} {
 		{
 			_, ok := findRectangleNote(notes, importNoteUnsupported, "shortcuts."+name)
@@ -43,7 +45,9 @@ func TestRectangleActionForAcceptsEveryUpstreamSpelling(t *testing.T) {
 		}
 		{
 			name, _, _, ok := rectangleActionFor(u.Upstream)
-			assert.Falsef(t, !ok || name != u.CLI, "%s resolved to %q, %v; want %q", u.Upstream, name, ok, u.CLI)
+			if !ok || name != u.CLI {
+				t.Errorf("%s resolved to %q, %v; want %q", u.Upstream, name, ok, u.CLI)
+			}
 		}
 	}
 }
@@ -60,7 +64,9 @@ func TestRectangleImportCapsOneActionCycle(t *testing.T) {
 		entries = append(entries, fmt.Sprintf(`%q:{"keyCode":123,"modifierFlags":786432}`, rectangleUpstreamName(def.Name)))
 	}
 	settings, notes := importRectangleString(t, rectangleExport(strings.Join(entries, ","), ""))
-	require.Falsef(t, len(settings.Shortcuts) != 1 || len(settings.Shortcuts[0].Actions) != rectangleMaxCycleActions, "shortcuts=%+v", settings.Shortcuts)
+	if len(settings.Shortcuts) != 1 || len(settings.Shortcuts[0].Actions) != rectangleMaxCycleActions {
+		t.Fatalf("shortcuts=%+v", settings.Shortcuts)
+	}
 	skipped := 0
 	for _, note := range notes {
 		if note.Kind == importNoteSkipped && strings.Contains(note.Message, "action cycle holds at most") {
@@ -95,11 +101,15 @@ func TestNamesIgnoreCaseForASCIIOnly(t *testing.T) {
 
 func TestExportSinceZeroTimeStillFilters(t *testing.T) {
 	f, err := parseExportFilter([]string{"--since", "0001-01-01T00:00:00Z"}, time.Now())
-	require.Falsef(t, err != nil || !f.active(), "filter=%+v err=%v", f, err)
+	if err != nil || !f.active() {
+		t.Fatalf("filter=%+v err=%v", f, err)
+	}
 	data := []byte(`{"time":"2026-01-02T03:04:05Z","status":"failed"}` + "\nnot a record\n")
 	{
 		got := filterDiagnostics(data, f)
-		require.Falsef(t, bytes.Contains(got, []byte("not a record")) || !bytes.Contains(got, []byte("failed")), "filtered %q", got)
+		if bytes.Contains(got, []byte("not a record")) || !bytes.Contains(got, []byte("failed")) {
+			t.Fatalf("filtered %q", got)
+		}
 	}
 }
 
@@ -109,6 +119,8 @@ func TestLoginItemPlistKeepsCarriageReturns(t *testing.T) {
 	require.NoError(t, err)
 	{
 		got, err := loginItemProgram(data)
-		require.Falsef(t, err != nil || got != program, "program %q, %v", got, err)
+		if err != nil || got != program {
+			t.Fatalf("program %q, %v", got, err)
+		}
 	}
 }

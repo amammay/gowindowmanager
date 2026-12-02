@@ -95,11 +95,15 @@ func TestParseURLBothSchemesIdentical(t *testing.T) {
 		t.Run(p.a, func(t *testing.T) {
 			a, errA := ParseURL(p.a)
 			b, errB := ParseURL(p.b)
-			require.Falsef(t, errA != nil || errB != nil || !reflect.DeepEqual(a, b), "%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
+			if errA != nil || errB != nil || !reflect.DeepEqual(a, b) {
+				t.Fatalf("%q = %+v, %v; %q = %+v, %v", p.a, a, errA, p.b, b, errB)
+			}
 		})
 	}
 	got, err := ParseActionURL("gowindowmanager://execute-action?name=max")
-	require.Falsef(t, err != nil || got != "maximize", "ParseActionURL gowindowmanager: %q, %v", got, err)
+	if err != nil || got != "maximize" {
+		t.Fatalf("ParseActionURL gowindowmanager: %q, %v", got, err)
+	}
 }
 
 func TestParseURLRejectsOtherSchemesNamedLikeOurs(t *testing.T) {
@@ -111,7 +115,9 @@ func TestParseURLRejectsOtherSchemesNamedLikeOurs(t *testing.T) {
 	} {
 		{
 			_, err := ParseURL(raw)
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "scheme"), "ParseURL(%q) = %v; want a scheme error", raw, err)
+			if err == nil || !strings.Contains(err.Error(), "scheme") {
+				t.Fatalf("ParseURL(%q) = %v; want a scheme error", raw, err)
+			}
 		}
 	}
 }
@@ -137,7 +143,9 @@ func TestURLControllerActionErrorIsReturned(t *testing.T) {
 	h.source.queue = []urlEvent{{URL: "rectangle://execute-action?name=max"}}
 	{
 		err := h.ctrl.Poll()
-		require.Falsef(t, err == nil || err.Error() != "no window", "Poll = %v; want the session error", err)
+		if err == nil || err.Error() != "no window" {
+			t.Fatalf("Poll = %v; want the session error", err)
+		}
 	}
 }
 
@@ -362,7 +370,9 @@ func TestBundlePlistRegistersOnlyGoWindowManagerScheme(t *testing.T) {
 			continue
 		}
 		arr := dict.children[i+1]
-		require.Falsef(t, len(arr.children) != 1 || arr.children[0].name != "dict", "CFBundleURLTypes must hold one dict")
+		if len(arr.children) != 1 || arr.children[0].name != "dict" {
+			t.Fatalf("CFBundleURLTypes must hold one dict")
+		}
 		entry := arr.children[0]
 		for j := 0; j+1 < len(entry.children); j += 2 {
 			if entry.children[j].text != "CFBundleURLSchemes" {

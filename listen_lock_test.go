@@ -93,7 +93,9 @@ func TestListenLockOmitsPIDWhenUnreadable(t *testing.T) {
 	// read a PID from the file.
 	noErr(t, os.WriteFile(path, []byte("not a pid\n"), 0o600))
 	_, err = acquireListenLock(path)
-	require.Falsef(t, err == nil || err.Error() != "another gowindowmanager listener is already running", "error = %v", err)
+	if err == nil || err.Error() != "another gowindowmanager listener is already running" {
+		t.Fatalf("error = %v", err)
+	}
 }
 
 func TestListenLockNilReleaseIsSafe(t *testing.T) {
@@ -117,6 +119,8 @@ func TestExecuteListenRefusesSecondInstanceBeforeListening(t *testing.T) {
 		listened = true
 		return nil
 	})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "another gowindowmanager listener is already running"), "execute error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "another gowindowmanager listener is already running") {
+		t.Fatalf("execute error = %v", err)
+	}
 	require.False(t, listened, "listener started while another holds the lock")
 }

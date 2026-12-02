@@ -23,18 +23,24 @@ func TestAccessibilityMonitorReportsTransitionsOnce(t *testing.T) {
 	step := func() { clock = clock.Add(300 * time.Millisecond); m.Poll() }
 	m.Poll() // baseline, no report
 	step()
-	require.Falsef(t, lost+regained != 0 || len(logs) != 0, "steady trust reported: %v", logs)
+	if lost+regained != 0 || len(logs) != 0 {
+		t.Fatalf("steady trust reported: %v", logs)
+	}
 	trusted = false
 	clock = clock.Add(100 * time.Millisecond)
 	m.Poll() // inside the interval: not sampled
 	require.Equal(t, 0, lost, "sampled before the interval elapsed")
 	step()
 	step()
-	require.Falsef(t, lost != 1 || regained != 0 || len(logs) != 1, "loss reported %d times, logs %v", lost, logs)
+	if lost != 1 || regained != 0 || len(logs) != 1 {
+		t.Fatalf("loss reported %d times, logs %v", lost, logs)
+	}
 	trusted = true
 	step()
 	step()
-	require.Falsef(t, lost != 1 || regained != 1 || len(logs) != 2, "recovery: lost %d regained %d logs %v", lost, regained, logs)
+	if lost != 1 || regained != 1 || len(logs) != 2 {
+		t.Fatalf("recovery: lost %d regained %d logs %v", lost, regained, logs)
+	}
 }
 
 func TestAccessibilityMonitorStartingUntrustedIsNotALoss(t *testing.T) {

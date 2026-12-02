@@ -22,9 +22,13 @@ func TestSettingsWindowTakeKeepsLongValues(t *testing.T) {
 	settingsWindowQueueForTest(id, path)
 	settingsWindowQueueForTest(settingsIDGapSize, "5")
 	got, ok := native.Take()
-	require.Falsef(t, !ok || got.ID != id || got.Value != path, "Take = %v, %q (%d bytes) %q (%d bytes), want the %d-byte id and %d-byte path", ok, got.ID, len(got.ID), got.Value, len(got.Value), len(id), len(path))
+	if !ok || got.ID != id || got.Value != path {
+		t.Fatalf("Take = %v, %q (%d bytes) %q (%d bytes), want the %d-byte id and %d-byte path", ok, got.ID, len(got.ID), got.Value, len(got.Value), len(id), len(path))
+	}
 	got, ok = native.Take()
-	require.Falsef(t, !ok || got.ID != settingsIDGapSize || got.Value != "5", "second Take = %v, %+v", ok, got)
+	if !ok || got.ID != settingsIDGapSize || got.Value != "5" {
+		t.Fatalf("second Take = %v, %+v", ok, got)
+	}
 	{
 		_, ok := native.Take()
 		require.False(t, ok, "the queue holds a change it was not given")

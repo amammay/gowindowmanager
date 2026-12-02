@@ -10,12 +10,16 @@ import (
 
 func TestRepeatedMaximizeSettingDecodes(t *testing.T) {
 	c, err := decodeListenerConfig(strings.NewReader(`{"repeatedMaximizeRestoresPrevious":true,"shortcuts":[{"key":"A","modifiers":["Control"],"action":"restore"}]}`))
-	require.Falsef(t, err != nil || !c.RepeatedMaximizeRestoresPrevious, "config=%+v err=%v", c, err)
+	if err != nil || !c.RepeatedMaximizeRestoresPrevious {
+		t.Fatalf("config=%+v err=%v", c, err)
+	}
 }
 
 func TestConfigCanOmitShortcutsButRejectNull(t *testing.T) {
 	c, err := decodeListenerConfig(strings.NewReader(`{"repeatedMaximizeRestoresPrevious":true}`))
-	require.Falsef(t, err != nil || !c.RepeatedMaximizeRestoresPrevious || len(c.Shortcuts) != len(DefaultSettings().Shortcuts) || c.SubsequentExecutionMode != SubsequentNone, "config=%+v err=%v", c, err)
+	if err != nil || !c.RepeatedMaximizeRestoresPrevious || len(c.Shortcuts) != len(DefaultSettings().Shortcuts) || c.SubsequentExecutionMode != SubsequentNone {
+		t.Fatalf("config=%+v err=%v", c, err)
+	}
 	{
 		_, err := decodeListenerConfig(strings.NewReader(`{"shortcuts":null}`))
 		require.Error(t, err, "expected null shortcuts to be rejected")
@@ -35,13 +39,17 @@ func TestLegacyConfigCompatibilityForNullAndEmptyOptionalFields(t *testing.T) {
 			continue
 		}
 		defaults := DefaultSettings()
-		assert.Falsef(t, len(got.Shortcuts) != len(defaults.Shortcuts) || got.RepeatedMaximizeRestoresPrevious || got.SubsequentExecutionMode != SubsequentNone, "DecodeSettings(%s) = %+v; want legacy defaults %+v", input, got, defaults)
+		if len(got.Shortcuts) != len(defaults.Shortcuts) || got.RepeatedMaximizeRestoresPrevious || got.SubsequentExecutionMode != SubsequentNone {
+			t.Errorf("DecodeSettings(%s) = %+v; want legacy defaults %+v", input, got, defaults)
+		}
 	}
 }
 
 func TestLegacyNestedShortcutPropertiesRemainCompatible(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"shortcuts":[{"key":"A","modifiers":["Control"],"action":"left-half","futureField":true}]}`))
-	require.Falsef(t, err != nil || len(got.Shortcuts) != 1 || got.Shortcuts[0].Action != "left-half", "legacy shortcut config = %+v err=%v", got, err)
+	if err != nil || len(got.Shortcuts) != 1 || got.Shortcuts[0].Action != "left-half" {
+		t.Fatalf("legacy shortcut config = %+v err=%v", got, err)
+	}
 }
 
 func TestLegacyDuplicateScalarDecodingPreservesGoCompatibility(t *testing.T) {
@@ -50,7 +58,9 @@ func TestLegacyDuplicateScalarDecodingPreservesGoCompatibility(t *testing.T) {
 		require.Error(t, err, "legacy wrong-typed duplicate scalar was accepted")
 	}
 	got, err := DecodeSettings(strings.NewReader(`{"subsequentExecutionMode":"resize","subsequentExecutionMode":null}`))
-	require.Falsef(t, err != nil || got.SubsequentExecutionMode != SubsequentResize, "legacy null duplicate = %+v err=%v", got, err)
+	if err != nil || got.SubsequentExecutionMode != SubsequentResize {
+		t.Fatalf("legacy null duplicate = %+v err=%v", got, err)
+	}
 }
 
 func TestVersionedSettingsDefaultsAndExplicitValues(t *testing.T) {
@@ -58,12 +68,16 @@ func TestVersionedSettingsDefaultsAndExplicitValues(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 		require.NoError(t, err)
 		defaults := DefaultSettings()
-		require.Falsef(t, got.SubsequentExecutionMode != SubsequentNone || got.RepeatedMaximizeRestoresPrevious || len(got.Shortcuts) != len(defaults.Shortcuts), "versioned defaults = %+v; want %+v", got, defaults)
+		if got.SubsequentExecutionMode != SubsequentNone || got.RepeatedMaximizeRestoresPrevious || len(got.Shortcuts) != len(defaults.Shortcuts) {
+			t.Fatalf("versioned defaults = %+v; want %+v", got, defaults)
+		}
 	})
 	t.Run("normalized values", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcuts":[{"key":"enter","modifiers":["cmd"],"action":"left"}],"repeatedMaximizeRestoresPrevious":true,"subsequentExecutionMode":"resize"}`))
 		require.NoError(t, err)
-		require.Falsef(t, len(got.Shortcuts) != 1 || got.Shortcuts[0].Key != "Return" || got.Shortcuts[0].Action != "left-half" || !got.RepeatedMaximizeRestoresPrevious || got.SubsequentExecutionMode != SubsequentResize, "decoded versioned settings = %+v", got)
+		if len(got.Shortcuts) != 1 || got.Shortcuts[0].Key != "Return" || got.Shortcuts[0].Action != "left-half" || !got.RepeatedMaximizeRestoresPrevious || got.SubsequentExecutionMode != SubsequentResize {
+			t.Fatalf("decoded versioned settings = %+v", got)
+		}
 	})
 }
 
@@ -94,7 +108,9 @@ func TestVersionedSettingsRejectInvalidVersionsAndFields(t *testing.T) {
 func TestSubsequentExecutionModeConfigValidation(t *testing.T) {
 	for _, mode := range []SubsequentExecutionMode{SubsequentNone, SubsequentResize, SubsequentSwitchSides, SubsequentCycleMonitor, SubsequentResizeAndCycleQuadrants, SubsequentAcrossMonitor, SubsequentAcrossAndResize} {
 		c, err := decodeListenerConfig(strings.NewReader(`{"subsequentExecutionMode":"` + string(mode) + `"}`))
-		assert.Falsef(t, err != nil || c.SubsequentExecutionMode != mode, "mode %q decoded as %+v, err=%v", mode, c, err)
+		if err != nil || c.SubsequentExecutionMode != mode {
+			t.Errorf("mode %q decoded as %+v, err=%v", mode, c, err)
+		}
 	}
 	{
 		_, err := decodeListenerConfig(strings.NewReader(`{"subsequentExecutionMode":"across-and-resize-all"}`))

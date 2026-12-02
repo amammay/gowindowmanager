@@ -53,7 +53,9 @@ func TestCornerThirdRepeatedLayoutsStayWithinVisibleBounds(t *testing.T) {
 					want := order[(start+i+1)%len(order)]
 					require.Equalf(t, want, sub, "bounds=%+v action=%s cycle=%d sub-action=%s; want %s", bounds, action, i, sub, want)
 				}
-				require.Falsef(t, got.X < bounds.X || got.Y < bounds.Y || got.EndX() > bounds.EndX() || got.EndY() > bounds.EndY(), "bounds=%+v action=%s cycle=%d escaped: %+v", bounds, action, i, got)
+				if got.X < bounds.X || got.Y < bounds.Y || got.EndX() > bounds.EndX() || got.EndY() > bounds.EndY() {
+					t.Fatalf("bounds=%+v action=%s cycle=%d escaped: %+v", bounds, action, i, got)
+				}
 				lastSub = sub
 			}
 		}

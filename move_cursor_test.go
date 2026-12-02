@@ -72,7 +72,9 @@ func TestCursorWarpPointTable(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x, y, ok := cursorWarpPoint(before, tc.after, tc.ds, 0, tc.keyboard, tc.moveCursor, tc.acrossDisplays)
-			require.Falsef(t, ok != tc.wantOK || x != tc.wantX || y != tc.wantY, "cursorWarpPoint = (%v, %v, %v); want (%v, %v, %v)", x, y, ok, tc.wantX, tc.wantY, tc.wantOK)
+			if ok != tc.wantOK || x != tc.wantX || y != tc.wantY {
+				t.Fatalf("cursorWarpPoint = (%v, %v, %v); want (%v, %v, %v)", x, y, ok, tc.wantX, tc.wantY, tc.wantOK)
+			}
 		})
 	}
 }
@@ -362,7 +364,9 @@ func TestMoveCursorSettingDecoding(t *testing.T) {
 			t.Run("null and non-boolean rejected", func(t *testing.T) {
 				for _, input := range []string{`{"version":1,"` + key + `":null}`, `{"version":1,"` + key + `":"yes"}`, `{"version":1,"` + key + `":1}`} {
 					_, err := DecodeSettings(strings.NewReader(input))
-					require.Falsef(t, err == nil || !strings.Contains(err.Error(), key), "DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+					if err == nil || !strings.Contains(err.Error(), key) {
+						t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning %s", input, err, key)
+					}
 				}
 			})
 			t.Run("legacy document rejected", func(t *testing.T) {

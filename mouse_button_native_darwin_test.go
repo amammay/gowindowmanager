@@ -15,7 +15,9 @@ func TestMouseButtonRouterCMatchesGo(t *testing.T) {
 	var held uint32
 	for _, c := range mouseRouteSequence {
 		got, index := nativeMouseRoute(c.event, c.button, c.mods, mouseRouteBindings, &held)
-		assert.Falsef(t, got != c.want || index != c.index, "%s: C returned (%d, %d); want (%d, %d)", c.name, got, index, c.want, c.index)
+		if got != c.want || index != c.index {
+			t.Errorf("%s: C returned (%d, %d); want (%d, %d)", c.name, got, index, c.want, c.index)
+		}
 	}
 	assert.Equalf(t, uint32(0), held, "C held = %#x after the sequence; want none", held)
 }

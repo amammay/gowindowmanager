@@ -49,14 +49,20 @@ func FuzzShortcutStrings(f *testing.F) {
 		// A key is accepted only as its own name, ignoring ASCII case and
 		// surrounding space, or as Enter for Return.
 		typed := textutil.ASCIILower(strings.TrimSpace(key))
-		require.Falsef(t, typed != textutil.ASCIILower(s.Key) && !(typed == "enter" && s.Key == "Return"), "key %q was accepted as %q", key, s.Key)
+		if typed != textutil.ASCIILower(s.Key) && !(typed == "enter" && s.Key == "Return") {
+			t.Fatalf("key %q was accepted as %q", key, s.Key)
+		}
 		{
 			_, ok := carbonKeys[s.Key]
-			require.Falsef(t, !ok && !isMouseButtonKey(s.Key), "unknown canonical key %q", s.Key)
+			if !ok && !isMouseButtonKey(s.Key) {
+				t.Fatalf("unknown canonical key %q", s.Key)
+			}
 		}
 		{
 			code, ok := rectangleKeyName(int64(rectangleKeyCode(s.Key)))
-			require.Falsef(t, !ok || code != s.Key, "key %q does not survive its keycode: %q", s.Key, code)
+			if !ok || code != s.Key {
+				t.Fatalf("key %q does not survive its keycode: %q", s.Key, code)
+			}
 		}
 		require.Lenf(t, s.Modifiers, len(in.Modifiers), "modifiers %q became %v", modifiers, s.Modifiers)
 		for _, raw := range in.Modifiers {
@@ -72,7 +78,9 @@ func FuzzShortcutStrings(f *testing.F) {
 		if flags := rectangleExportFlags(s.Modifiers); flags != 0 {
 			{
 				back, unknown := rectangleModifiers(flags)
-				require.Falsef(t, unknown != 0 || !slices.Equal(back, s.Modifiers), "modifiers %v do not survive their flags: %v", s.Modifiers, back)
+				if unknown != 0 || !slices.Equal(back, s.Modifiers) {
+					t.Fatalf("modifiers %v do not survive their flags: %v", s.Modifiers, back)
+				}
 			}
 		}
 		given := shortcutActionList(in)
@@ -84,7 +92,9 @@ func FuzzShortcutStrings(f *testing.F) {
 			}
 		}
 		again, err := validateShortcuts(out)
-		require.Falsef(t, err != nil || !reflect.DeepEqual(out, again), "validation is not stable: %+v then %+v, %v", out, again, err)
+		if err != nil || !reflect.DeepEqual(out, again) {
+			t.Fatalf("validation is not stable: %+v then %+v, %v", out, again, err)
+		}
 	})
 }
 
@@ -96,13 +106,17 @@ func FuzzRecordedChord(f *testing.F) {
 	f.Fuzz(func(t *testing.T, value string) {
 		key, mods, err := parseRecordedChord(value)
 		if err != nil {
-			require.Falsef(t, key != "" || mods != nil, "rejected %q returned %q %v", value, key, mods)
+			if key != "" || mods != nil {
+				t.Fatalf("rejected %q returned %q %v", value, key, mods)
+			}
 			return
 		}
 		fields := strings.Fields(value)
 		code, err1 := strconv.ParseUint(fields[0], 10, 32)
 		flags, err2 := strconv.ParseUint(fields[1], 10, 64)
-		require.Falsef(t, len(fields) != 2 || err1 != nil || err2 != nil || carbonKeys[key] != uint32(code) || mods == nil, "%q parsed as %q %v", value, key, mods)
+		if len(fields) != 2 || err1 != nil || err2 != nil || carbonKeys[key] != uint32(code) || mods == nil {
+			t.Fatalf("%q parsed as %q %v", value, key, mods)
+		}
 		{
 			want, _ := rectangleModifiers(flags)
 			require.Truef(t, slices.Equal(mods, want), "%q: modifiers %v, want %v", value, mods, want)

@@ -21,7 +21,9 @@ func TestAllowAnyShortcutDecodeRejectsModifierlessByDefault(t *testing.T) {
 		allowAnyDoc("false", allowAnyF13Maximize),
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "shortcut 1: at least one modifier is required"), "DecodeSettings(%s) error = %v; want the modifier requirement", input, err)
+		if err == nil || !strings.Contains(err.Error(), "shortcut 1: at least one modifier is required") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want the modifier requirement", input, err)
+		}
 	}
 }
 
@@ -29,7 +31,9 @@ func TestAllowAnyShortcutDecodeAcceptsModifierless(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(allowAnyDoc("true", allowAnyF13Maximize)))
 	require.NoErrorf(t, err, "DecodeSettings: %v", err)
 	require.True(t, got.AllowAnyShortcut, "AllowAnyShortcut = false; want true")
-	require.Falsef(t, len(got.Shortcuts) != 1 || got.Shortcuts[0].Key != "F13" || len(got.Shortcuts[0].Modifiers) != 0 || got.Shortcuts[0].Action != "maximize", "Shortcuts = %+v; want one F13 maximize with no modifiers", got.Shortcuts)
+	if len(got.Shortcuts) != 1 || got.Shortcuts[0].Key != "F13" || len(got.Shortcuts[0].Modifiers) != 0 || got.Shortcuts[0].Action != "maximize" {
+		t.Fatalf("Shortcuts = %+v; want one F13 maximize with no modifiers", got.Shortcuts)
+	}
 }
 
 func TestAllowAnyShortcutKeepsOtherRules(t *testing.T) {
@@ -52,7 +56,9 @@ func TestAllowAnyShortcutKeepsOtherRules(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "error = %v; want one containing %q", err, tc.want)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v; want one containing %q", err, tc.want)
+			}
 		})
 	}
 }
@@ -68,7 +74,9 @@ func TestAllowAnyShortcutSettingRejectsNonBoolean(t *testing.T) {
 	for _, value := range []string{`null`, `"yes"`, `1`} {
 		input := allowAnyDoc(value, `{"key":"Left","modifiers":["Control"],"action":"left-half"}`)
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "allowAnyShortcut"), "allowAnyShortcut=%s error = %v; want error naming allowAnyShortcut", value, err)
+		if err == nil || !strings.Contains(err.Error(), "allowAnyShortcut") {
+			t.Fatalf("allowAnyShortcut=%s error = %v; want error naming allowAnyShortcut", value, err)
+		}
 	}
 }
 
@@ -88,11 +96,15 @@ func TestAllowAnyShortcutEncodeRoundTrip(t *testing.T) {
 		{Key: "Left", Modifiers: []string{"Control", "Option"}, Action: "left-half"},
 	}
 	data := mustEncode(t, s)
-	require.Falsef(t, !strings.Contains(string(data), `"allowAnyShortcut": true`) || !strings.Contains(string(data), `"modifiers": []`), "encoded settings missing the flag or an empty modifier list:\n%s", data)
+	if !strings.Contains(string(data), `"allowAnyShortcut": true`) || !strings.Contains(string(data), `"modifiers": []`) {
+		t.Fatalf("encoded settings missing the flag or an empty modifier list:\n%s", data)
+	}
 	got, err := DecodeSettings(bytes.NewReader(data))
 	require.NoErrorf(t, err, "DecodeSettings(EncodeSettings) error = %v", err)
 	require.True(t, got.AllowAnyShortcut, "round trip lost allowAnyShortcut")
-	require.Falsef(t, len(got.Shortcuts) != 2 || got.Shortcuts[0].Key != "F13" || len(got.Shortcuts[0].Modifiers) != 0, "round trip Shortcuts = %+v; want the modifier-less F13 preserved", got.Shortcuts)
+	if len(got.Shortcuts) != 2 || got.Shortcuts[0].Key != "F13" || len(got.Shortcuts[0].Modifiers) != 0 {
+		t.Fatalf("round trip Shortcuts = %+v; want the modifier-less F13 preserved", got.Shortcuts)
+	}
 }
 
 func TestAllowAnyShortcutEncodeRejectsModifierlessWhenDisallowed(t *testing.T) {
@@ -100,7 +112,9 @@ func TestAllowAnyShortcutEncodeRejectsModifierlessWhenDisallowed(t *testing.T) {
 	s.Shortcuts = []Shortcut{{Key: "F13", Modifiers: []string{}, Action: "maximize"}}
 	{
 		_, err := EncodeSettings(s)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "at least one modifier is required"), "EncodeSettings error = %v; want the modifier requirement", err)
+		if err == nil || !strings.Contains(err.Error(), "at least one modifier is required") {
+			t.Fatalf("EncodeSettings error = %v; want the modifier requirement", err)
+		}
 	}
 }
 
@@ -167,7 +181,9 @@ func TestAllowAnyShortcutExporterWritesZeroFlagsAndRoundTrips(t *testing.T) {
 
 	shortcuts, _ := exportedRectangleShortcuts(t, s)
 	got := shortcuts["maximize"]
-	require.Falsef(t, got.ModifierFlags != 0 || got.KeyCode != 105, "maximize = %+v; want keyCode 105 and modifierFlags 0", got)
+	if got.ModifierFlags != 0 || got.KeyCode != 105 {
+		t.Fatalf("maximize = %+v; want keyCode 105 and modifierFlags 0", got)
+	}
 	if defaults := exportedRectangleDefaults(t, s); string(defaults["allowAnyShortcut"]["bool"]) != "true" {
 		t.Fatalf("allowAnyShortcut default = %v; want bool true", defaults["allowAnyShortcut"])
 	}
@@ -176,5 +192,7 @@ func TestAllowAnyShortcutExporterWritesZeroFlagsAndRoundTrips(t *testing.T) {
 	require.NoErrorf(t, err, "ExportRectangleConfig: %v", err)
 	back, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoErrorf(t, err, "ImportRectangleConfig(export): %v", err)
-	require.Falsef(t, !back.AllowAnyShortcut || len(back.Shortcuts) != 1 || back.Shortcuts[0].Key != "F13" || len(back.Shortcuts[0].Modifiers) != 0, "round trip = allow %v shortcuts %+v; want the modifier-less F13 preserved", back.AllowAnyShortcut, back.Shortcuts)
+	if !back.AllowAnyShortcut || len(back.Shortcuts) != 1 || back.Shortcuts[0].Key != "F13" || len(back.Shortcuts[0].Modifiers) != 0 {
+		t.Fatalf("round trip = allow %v shortcuts %+v; want the modifier-less F13 preserved", back.AllowAnyShortcut, back.Shortcuts)
+	}
 }

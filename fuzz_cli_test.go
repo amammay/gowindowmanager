@@ -39,32 +39,46 @@ func FuzzParseCommand(f *testing.F) {
 		args := fuzzArgs(joined)
 		command, configPath, help, err := parseCommand(args)
 		if err != nil {
-			require.Falsef(t, command != "" || configPath != "" || help, "rejected %q returned %q %q %v", args, command, configPath, help)
+			if command != "" || configPath != "" || help {
+				t.Fatalf("rejected %q returned %q %q %v", args, command, configPath, help)
+			}
 			require.NotEmpty(t, err.Error(), "empty error")
 			return
 		}
 		if help {
-			require.Falsef(t, command != "" || configPath != "", "help for %q also returned %q %q", args, command, configPath)
+			if command != "" || configPath != "" {
+				t.Fatalf("help for %q also returned %q %q", args, command, configPath)
+			}
 			return
 		}
 		// Every argument is accounted for: the command word is the first one.
-		require.Falsef(t, len(args) == 0 || args[0] != command && !(args[0] == "--version" && command == versionCommand), "%q parsed as %q", args, command)
+		if len(args) == 0 || args[0] != command && !(args[0] == "--version" && command == versionCommand) {
+			t.Fatalf("%q parsed as %q", args, command)
+		}
 		for i, arg := range args {
 			if arg == "--config" && command != diagnosticsCommand {
-				require.Falsef(t, i+1 >= len(args) || configPath == "" || args[i+1] != configPath && command != importRectangleConfigCommand, "%q: config %q does not follow --config", args, configPath)
+				if i+1 >= len(args) || configPath == "" || args[i+1] != configPath && command != importRectangleConfigCommand {
+					t.Fatalf("%q: config %q does not follow --config", args, configPath)
+				}
 			}
 		}
 		// The parsers that execute calls again must agree with this result.
 		switch command {
 		case "listen":
 			path, _, err := parseListenArgs(args)
-			require.Falsef(t, err != nil || path != configPath, "listen %q: %q %v", args, path, err)
+			if err != nil || path != configPath {
+				t.Fatalf("listen %q: %q %v", args, path, err)
+			}
 		case loginItemCommand:
 			parsed, err := parseLoginItemArgs(args)
-			require.Falsef(t, err != nil || parsed.configPath != configPath, "login-item %q: %+v %v", args, parsed, err)
+			if err != nil || parsed.configPath != configPath {
+				t.Fatalf("login-item %q: %+v %v", args, parsed, err)
+			}
 		case openURLCommand:
 			raw, path, err := parseOpenURLArgs(args)
-			require.Falsef(t, err != nil || path != configPath || raw != args[1], "open-url %q: %q %q %v", args, raw, path, err)
+			if err != nil || path != configPath || raw != args[1] {
+				t.Fatalf("open-url %q: %q %q %v", args, raw, path, err)
+			}
 		case diagnosticsCommand:
 			{
 				_, err := parseExportFilter(args[2:], outcomeClock())
@@ -72,7 +86,9 @@ func FuzzParseCommand(f *testing.F) {
 			}
 		case "restore":
 		default:
-			require.Falsef(t, command != "actions" && command != versionCommand && command != importRectangleConfigCommand && command != exportRectangleConfigCommand && !IsAction(command), "%q parsed as unknown command %q", args, command)
+			if command != "actions" && command != versionCommand && command != importRectangleConfigCommand && command != exportRectangleConfigCommand && !IsAction(command) {
+				t.Fatalf("%q parsed as unknown command %q", args, command)
+			}
 		}
 	})
 }
@@ -140,7 +156,9 @@ func FuzzLoginItemPlist(f *testing.F) {
 		}
 		{
 			got, err := loginItemProgram(written)
-			require.Falsef(t, err != nil || got != program, "program %q read back as %q, %v", program, got, err)
+			if err != nil || got != program {
+				t.Fatalf("program %q read back as %q, %v", program, got, err)
+			}
 		}
 	})
 }

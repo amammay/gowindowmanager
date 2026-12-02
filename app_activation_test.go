@@ -71,7 +71,9 @@ func newActivationRig(startErr error) *activationRig {
 func (rig *activationRig) requireCurrent(t *testing.T, bundleID string) {
 	t.Helper()
 	got, available := rig.tracker.Current()
-	require.Falsef(t, got != bundleID || available != (bundleID != ""), "Current = %q, %v, want %q", got, available, bundleID)
+	if got != bundleID || available != (bundleID != "") {
+		t.Fatalf("Current = %q, %v, want %q", got, available, bundleID)
+	}
 }
 
 // later advances the clock past the next fallback read and polls.

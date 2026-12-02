@@ -12,7 +12,9 @@ import (
 func TestMouseButtonNamesFollowUpstreamNumbering(t *testing.T) {
 	for button, want := range map[int]string{2: "MiddleButton", 3: "Button4", 4: "Button5", 31: "Button32"} {
 		got, ok := mouseButtonName(button)
-		assert.Falsef(t, !ok || got != want, "mouseButtonName(%d) = %q, %v; want %q", button, got, ok, want)
+		if !ok || got != want {
+			t.Errorf("mouseButtonName(%d) = %q, %v; want %q", button, got, ok, want)
+		}
 	}
 	for _, button := range []int{-1, 0, 1, 32} {
 		{
@@ -26,7 +28,9 @@ func TestMouseButtonNumberParsing(t *testing.T) {
 	valid := map[string]int{"MiddleButton": 2, "middlebutton": 2, "Button4": 3, "button4": 3, " Button32 ": 31}
 	for name, want := range valid {
 		got, ok := mouseButtonNumber(name)
-		assert.Falsef(t, !ok || got != want, "mouseButtonNumber(%q) = %d, %v; want %d", name, got, ok, want)
+		if !ok || got != want {
+			t.Errorf("mouseButtonNumber(%q) = %d, %v; want %d", name, got, ok, want)
+		}
 	}
 	// Button1 and Button2 are the left and right buttons, and Button3 would be the
 	// middle one, which has its own name. None of them can be a shortcut.
@@ -42,18 +46,24 @@ func TestMouseButtonNumberParsing(t *testing.T) {
 func TestMouseButtonKeyCodesMatchRectangle(t *testing.T) {
 	{
 		code, ok := mouseButtonKeyCode("MiddleButton")
-		require.Falsef(t, !ok || code != 0xFFC2, "MiddleButton code = %#x, %v; want 0xFFC2", code, ok)
+		if !ok || code != 0xFFC2 {
+			t.Fatalf("MiddleButton code = %#x, %v; want 0xFFC2", code, ok)
+		}
 	}
 	{
 		code, ok := mouseButtonKeyCode("Button4")
-		require.Falsef(t, !ok || code != 0xFFC3, "Button4 code = %#x, %v; want 0xFFC3", code, ok)
+		if !ok || code != 0xFFC3 {
+			t.Fatalf("Button4 code = %#x, %v; want 0xFFC3", code, ok)
+		}
 	}
 	for button := 2; button <= 31; button++ {
 		name, _ := mouseButtonName(button)
 		code, ok := mouseButtonKeyCode(name)
 		require.Truef(t, ok, "%s has no code", name)
 		back, ok := mouseButtonForKeyCode(int64(code))
-		require.Falsef(t, !ok || back != name, "code %#x maps back to %q, %v; want %q", code, back, ok, name)
+		if !ok || back != name {
+			t.Fatalf("code %#x maps back to %q, %v; want %q", code, back, ok, name)
+		}
 	}
 	// Codes outside the mouse range, including the left and right buttons, have no name.
 	for _, code := range []int64{0xFFC0, 0xFFC1, 0xFFE0, 0xFFC0 + 32, 0x7B, 0xFFFF} {
@@ -64,7 +74,9 @@ func TestMouseButtonKeyCodesMatchRectangle(t *testing.T) {
 	}
 	{
 		name, ok := rectangleKeyName(0xFFC0 + 3)
-		assert.Falsef(t, !ok || name != "Button4", "rectangleKeyName(0xFFC3) = %q, %v; want Button4", name, ok)
+		if !ok || name != "Button4" {
+			t.Errorf("rectangleKeyName(0xFFC3) = %q, %v; want Button4", name, ok)
+		}
 	}
 }
 
@@ -101,7 +113,9 @@ func TestMouseButtonModifierPolicyMirrorsUpstream(t *testing.T) {
 	keyboard.Shortcuts = []Shortcut{{Key: "A", Action: "left-half"}}
 	{
 		_, err := validateSettings(keyboard)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "modifier"), "bare key shortcut accepted without allowAnyShortcut: %v", err)
+		if err == nil || !strings.Contains(err.Error(), "modifier") {
+			t.Fatalf("bare key shortcut accepted without allowAnyShortcut: %v", err)
+		}
 	}
 }
 
@@ -173,8 +187,12 @@ func TestSplitMouseButtonShortcuts(t *testing.T) {
 		{Key: "MiddleButton", Modifiers: []string{"Command"}, Actions: []string{"left-half", "right-half"}},
 	}
 	keyboard, mouse := splitMouseButtonShortcuts(set)
-	require.Falsef(t, len(keyboard) != 1 || keyboard[0].Key != "A", "keyboard = %+v", keyboard)
-	require.Falsef(t, len(mouse) != 2 || mouse[0].Key != "Button4" || mouse[1].Key != "MiddleButton", "mouse = %+v", mouse)
+	if len(keyboard) != 1 || keyboard[0].Key != "A" {
+		t.Fatalf("keyboard = %+v", keyboard)
+	}
+	if len(mouse) != 2 || mouse[0].Key != "Button4" || mouse[1].Key != "MiddleButton" {
+		t.Fatalf("mouse = %+v", mouse)
+	}
 }
 
 func TestRectangleImportsMouseButtonKeyCodes(t *testing.T) {
@@ -198,15 +216,21 @@ func TestRectangleImportsMouseButtonKeyCodes(t *testing.T) {
 	}
 	{
 		s := byAction["left-half"]
-		assert.Falsef(t, s.Key != "Button4" || len(s.Modifiers) != 0, "keyCode 65475 imported as %+v; want bare Button4", s)
+		if s.Key != "Button4" || len(s.Modifiers) != 0 {
+			t.Errorf("keyCode 65475 imported as %+v; want bare Button4", s)
+		}
 	}
 	{
 		s := byAction["right-half"]
-		assert.Falsef(t, s.Key != "Button7" || len(s.Modifiers) != 1 || s.Modifiers[0] != "Option", "keyCode 65478 with Option imported as %+v; want Option+Button7", s)
+		if s.Key != "Button7" || len(s.Modifiers) != 1 || s.Modifiers[0] != "Option" {
+			t.Errorf("keyCode 65478 with Option imported as %+v; want Option+Button7", s)
+		}
 	}
 	{
 		s := byAction["maximize"]
-		assert.Falsef(t, s.Key != "MiddleButton" || len(s.Modifiers) != 0, "keyCode 65474 imported as %+v; want bare MiddleButton", s)
+		if s.Key != "MiddleButton" || len(s.Modifiers) != 0 {
+			t.Errorf("keyCode 65474 imported as %+v; want bare MiddleButton", s)
+		}
 	}
 	{
 		_, ok := byAction["center"]
@@ -254,11 +278,15 @@ func TestRectangleExportsAndReimportsMouseButtons(t *testing.T) {
 	}
 	{
 		s := byAction["left-half"]
-		assert.Falsef(t, s.Key != "Button4" || len(s.Modifiers) != 1 || s.Modifiers[0] != "Option", "Button4 round trip = %+v", s)
+		if s.Key != "Button4" || len(s.Modifiers) != 1 || s.Modifiers[0] != "Option" {
+			t.Errorf("Button4 round trip = %+v", s)
+		}
 	}
 	{
 		s := byAction["right-half"]
-		assert.Falsef(t, s.Key != "MiddleButton" || len(s.Modifiers) != 0, "MiddleButton round trip = %+v", s)
+		if s.Key != "MiddleButton" || len(s.Modifiers) != 0 {
+			t.Errorf("MiddleButton round trip = %+v", s)
+		}
 	}
 }
 
@@ -278,7 +306,9 @@ func TestMouseButtonShortcutsHaveNoMenuKeyEquivalent(t *testing.T) {
 	}
 	{
 		k, ok := keys["maximize"]
-		assert.False(t, !ok || k.key == "", "a keyboard shortcut lost its menu key equivalent")
+		if !ok || k.key == "" {
+			t.Error("a keyboard shortcut lost its menu key equivalent")
+		}
 	}
 }
 
@@ -323,7 +353,9 @@ func TestMouseButtonRouterSemantics(t *testing.T) {
 	var r mouseButtonRouter
 	for _, c := range mouseRouteSequence {
 		got, index := r.Route(c.event, c.button, c.mods, mouseRouteBindings)
-		assert.Falsef(t, got != c.want || index != c.index, "%s: got (%d, %d); want (%d, %d)", c.name, got, index, c.want, c.index)
+		if got != c.want || index != c.index {
+			t.Errorf("%s: got (%d, %d); want (%d, %d)", c.name, got, index, c.want, c.index)
+		}
 	}
 	assert.Equalf(t, uint32(0), r.held, "held = %#x after a complete sequence; want none", r.held)
 }
@@ -344,7 +376,9 @@ func TestMouseButtonRouterDropsHeldWithoutBindings(t *testing.T) {
 
 func TestMouseButtonBindingFor(t *testing.T) {
 	b, ok := mouseButtonBindingFor(Shortcut{Key: "Button4", Modifiers: []string{"Control", "Command"}, Action: "left-half"})
-	require.Falsef(t, !ok || b.Button != 3 || b.Mods != carbonModifierMask([]string{"Control", "Command"}), "binding = %+v, %v", b, ok)
+	if !ok || b.Button != 3 || b.Mods != carbonModifierMask([]string{"Control", "Command"}) {
+		t.Fatalf("binding = %+v, %v", b, ok)
+	}
 	{
 		_, ok := mouseButtonBindingFor(Shortcut{Key: "A", Action: "left-half"})
 		require.False(t, ok, "a keyboard shortcut produced a mouse binding")

@@ -139,7 +139,9 @@ func TestWelcomeTextsInLanguage(t *testing.T) {
 	withDisplayLanguage(t, "")
 	{
 		english := localizedWelcomeTexts()
-		require.Falsef(t, english.recommended != "Recommended" || english.subtitle != "Please select your default shortcuts and behavior", "English welcome texts = %+v", english)
+		if english.recommended != "Recommended" || english.subtitle != "Please select your default shortcuts and behavior" {
+			t.Fatalf("English welcome texts = %+v", english)
+		}
 	}
 }
 
@@ -153,11 +155,15 @@ func TestSizeWarningTitleInLanguage(t *testing.T) {
 
 func TestURLTaskAlertText(t *testing.T) {
 	title, message, allow, cancel := urlTaskAlertText("tile", "com.example.App")
-	require.Falsef(t, title != "Allow Rectangle URL action?" || allow != "Allow" || cancel != "Cancel" ||
-		message != `An external source asked Rectangle to perform "tile" on app bundle id "com.example.App". Allow?`, "English alert = %q %q %q %q", title, message, allow, cancel)
+	if title != "Allow Rectangle URL action?" || allow != "Allow" || cancel != "Cancel" ||
+		message != `An external source asked Rectangle to perform "tile" on app bundle id "com.example.App". Allow?` {
+		t.Fatalf("English alert = %q %q %q %q", title, message, allow, cancel)
+	}
 	withDisplayLanguage(t, "es")
 	title, message, _, _ = urlTaskAlertText("tile", "com.example.App")
-	require.Falsef(t, title == "Allow Rectangle URL action?" || !strings.Contains(message, "tile") || !strings.Contains(message, "com.example.App") || strings.Contains(message, "%"), "Spanish alert = %q %q", title, message)
+	if title == "Allow Rectangle URL action?" || !strings.Contains(message, "tile") || !strings.Contains(message, "com.example.App") || strings.Contains(message, "%") {
+		t.Fatalf("Spanish alert = %q %q", title, message)
+	}
 }
 
 func TestDesktopLanguagesOverride(t *testing.T) {

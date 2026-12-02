@@ -34,7 +34,9 @@ func TestCurveValuesMatchHandComputedPolynomials(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			d := c.got - c.want
-			assert.Falsef(t, d > CurveTolerance || d < -CurveTolerance, "%s = %.12f, want %.12f", c.name, c.got, c.want)
+			if d > CurveTolerance || d < -CurveTolerance {
+				t.Errorf("%s = %.12f, want %.12f", c.name, c.got, c.want)
+			}
 		})
 	}
 }

@@ -122,7 +122,9 @@ func TestTodoShiftOffSidebar(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := todoShiftOffSidebar(tt.frame, tt.reserved, tt.side, tt.gap)
-			assert.Falsef(t, ok != tt.ok || got != tt.want, "todoShiftOffSidebar = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
+			if ok != tt.ok || got != tt.want {
+				t.Errorf("todoShiftOffSidebar = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
@@ -153,7 +155,9 @@ func TestTodoKeepOnScreen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := todoKeepOnScreen(tt.achieved, tt.zone, visible, tt.isRight, tt.gap)
-			assert.Falsef(t, ok != tt.ok || got != tt.want, "todoKeepOnScreen = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
+			if ok != tt.ok || got != tt.want {
+				t.Errorf("todoKeepOnScreen = (%+v, %v), want (%+v, %v)", got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
