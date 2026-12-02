@@ -7,10 +7,8 @@ import "math"
 // window, and a process ID is needed to match an ID-less window to a CG record.
 type spaceCandidate struct {
 	frame    Rect
-	windowID uint32
-	hasID    bool
-	pid      int
-	hasPID   bool
+	windowID optional[uint32]
+	pid      optional[int]
 	focused  bool
 }
 
@@ -75,8 +73,8 @@ func visibleWindowIDs(visible []spaceWindowRecord) map[uint32]bool {
 func identifiedWindowIDs(candidates []spaceCandidate, visibleIDs map[uint32]bool) map[uint32]bool {
 	identified := make(map[uint32]bool)
 	for _, candidate := range candidates {
-		if candidate.hasID && visibleIDs[candidate.windowID] {
-			identified[candidate.windowID] = true
+		if id, ok := candidate.windowID.get(); ok && visibleIDs[id] {
+			identified[id] = true
 		}
 	}
 	return identified
@@ -102,7 +100,7 @@ func unclaimedRecords(visible []spaceWindowRecord, identified map[uint32]bool) [
 func idlessCandidateIndices(candidates []spaceCandidate) []int {
 	var idless []int
 	for index, candidate := range candidates {
-		if !candidate.hasID && candidate.hasPID {
+		if !candidate.windowID.isSet() && candidate.pid.isSet() {
 			idless = append(idless, index)
 		}
 	}
@@ -115,8 +113,9 @@ func idlessCandidateMatches(candidates []spaceCandidate, idless []int, unmatched
 	matches := make([][]int, len(idless))
 	for ax, index := range idless {
 		candidate := candidates[index]
+		pid, _ := candidate.pid.get()
 		for cg, record := range unmatched {
-			if record.pid == candidate.pid && framesMatch(record.frame, candidate.frame, tolerance) {
+			if record.pid == pid && framesMatch(record.frame, candidate.frame, tolerance) {
 				matches[ax] = append(matches[ax], cg)
 			}
 		}
@@ -200,11 +199,12 @@ func optionalMatches(matches [][]int, matchedCGForAX, matchedAXForCG []int) []bo
 func keepOnCurrentSpace(candidates []spaceCandidate, visibleIDs map[uint32]bool, established []bool) []int {
 	keep := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
+		id, identified := candidate.windowID.get()
 		switch {
 		case candidate.focused:
 			keep = append(keep, index)
-		case candidate.hasID:
-			if visibleIDs[candidate.windowID] {
+		case identified:
+			if visibleIDs[id] {
 				keep = append(keep, index)
 			}
 		case established[index]:
@@ -240,12 +240,12 @@ func windowsOnCurrentSpace(windows []historyWindow, focused historyWindow, visib
 		// window is matched by process ID and frame instead, as an ID-less window is.
 		if identified, ok := window.(interface{ windowID() (uint32, bool) }); ok {
 			if id, known := identified.windowID(); known && !isDerivedWindowID(id) {
-				candidate.windowID, candidate.hasID = id, true
+				candidate.windowID = some(id)
 			}
 		}
 		if process, ok := window.(interface{ ProcessIdentifier() int }); ok {
 			if pid := process.ProcessIdentifier(); pid > 0 {
-				candidate.pid, candidate.hasPID = pid, true
+				candidate.pid = some(pid)
 			}
 		}
 		candidates[index] = candidate

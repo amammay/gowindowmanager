@@ -9,11 +9,11 @@ import (
 // Helpers mirror upstream's test candidates: a window with an ID, a window with
 // only a PID and frame, and the focused flag.
 func spaceIDCand(id uint32, pid int, frame Rect) spaceCandidate {
-	return spaceCandidate{frame: frame, windowID: id, hasID: true, pid: pid, hasPID: true}
+	return spaceCandidate{frame: frame, windowID: some(id), pid: some(pid)}
 }
 
 func spacePIDCand(pid int, frame Rect) spaceCandidate {
-	return spaceCandidate{frame: frame, pid: pid, hasPID: true}
+	return spaceCandidate{frame: frame, pid: some(pid)}
 }
 
 func spaceFocused(c spaceCandidate) spaceCandidate {
