@@ -120,7 +120,9 @@ func TestSelectedCycleSizesDefaultsAndValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := DecodeSettings(strings.NewReader(tc.json))
-			require.Falsef(t, err != nil || got.SelectedCycleSizes != tc.want, "decoded selectedCycleSizes=%d, err=%v; want %d", got.SelectedCycleSizes, err, tc.want)
+			if err != nil || got.SelectedCycleSizes != tc.want {
+				t.Fatalf("decoded selectedCycleSizes=%d, err=%v; want %d", got.SelectedCycleSizes, err, tc.want)
+			}
 		})
 	}
 	for _, raw := range []string{`{"version":1,"selectedCycleSizes":-1}`, `{"version":1,"selectedCycleSizes":32}`, `{"version":1,"selectedCycleSizes":1.5}`, `{"version":1,"selectedCycleSizes":null}`} {
@@ -182,7 +184,9 @@ func TestValidateSettingsMinimumWindowFractions(t *testing.T) {
 		t.Run(tc.field, func(t *testing.T) {
 			{
 				_, err := validateSettings(tc.settings)
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+				if err == nil || !strings.Contains(err.Error(), tc.field) {
+					t.Errorf("validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+				}
 			}
 			{
 				_, err := EncodeSettings(tc.settings)
@@ -213,7 +217,9 @@ func TestValidateSettingsNamesInvalidSpecifiedField(t *testing.T) {
 	} {
 		t.Run(tc.field, func(t *testing.T) {
 			_, err := validateSettings(tc.settings)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+			if err == nil || !strings.Contains(err.Error(), tc.field) {
+				t.Errorf("validateSettings(%+v) error = %v; want mention of %s", tc.settings, err, tc.field)
+			}
 		})
 	}
 }
@@ -250,10 +256,14 @@ func TestWriteSettingsFileRejectsInvalidSnapshotWithoutTouchingFiles(t *testing.
 		require.Error(t, err, "WriteSettingsFile unexpectedly succeeded")
 	}
 	got, err := os.ReadFile(path)
-	require.Falsef(t, err != nil || !bytes.Equal(got, original), "existing file changed: %q, err=%v", got, err)
+	if err != nil || !bytes.Equal(got, original) {
+		t.Fatalf("existing file changed: %q, err=%v", got, err)
+	}
 	{
 		names := dirNames(t, dir)
-		require.Falsef(t, len(names) != 1 || names[0] != "settings.json", "directory contents = %v; want only settings.json", names)
+		if len(names) != 1 || names[0] != "settings.json" {
+			t.Fatalf("directory contents = %v; want only settings.json", names)
+		}
 	}
 }
 
@@ -314,10 +324,14 @@ func TestWriteSettingsFileRenameFailureKeepsOriginal(t *testing.T) {
 	require.ErrorIsf(t, err, errInjectedRename, "WriteSettingsFile error = %v; want wrapped rename failure", err)
 	require.Truef(t, strings.HasPrefix(err.Error(), "write settings: "), "error %q lacks write settings prefix", err)
 	got, readErr := os.ReadFile(path)
-	require.Falsef(t, readErr != nil || !bytes.Equal(got, original), "original file changed: %q, err=%v", got, readErr)
+	if readErr != nil || !bytes.Equal(got, original) {
+		t.Fatalf("original file changed: %q, err=%v", got, readErr)
+	}
 	{
 		names := dirNames(t, dir)
-		require.Falsef(t, len(names) != 1 || names[0] != "settings.json", "leftover temp files: %v", names)
+		if len(names) != 1 || names[0] != "settings.json" {
+			t.Fatalf("leftover temp files: %v", names)
+		}
 	}
 }
 
@@ -329,11 +343,15 @@ func TestCascadeAllDeltaSizeWriteRoundTrip(t *testing.T) {
 	require.Containsf(t, string(data), `"cascadeAllDeltaSize": 45`, "encoded settings missing configured cascadeAllDeltaSize: %s", data)
 	got, err := DecodeSettings(bytes.NewReader(data))
 	require.NoError(t, err)
-	require.Falsef(t, got.CascadeAllDeltaSize != 45 || cascadeDelta(got.CascadeAllDeltaSize) != 45, "round trip cascadeAllDeltaSize = %v; want 45", got.CascadeAllDeltaSize)
+	if got.CascadeAllDeltaSize != 45 || cascadeDelta(got.CascadeAllDeltaSize) != 45 {
+		t.Fatalf("round trip cascadeAllDeltaSize = %v; want 45", got.CascadeAllDeltaSize)
+	}
 	s.CascadeAllDeltaSize = -1
 	{
 		_, err := EncodeSettings(s)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cascadeAllDeltaSize"), "EncodeSettings(-1) error = %v; want one naming cascadeAllDeltaSize", err)
+		if err == nil || !strings.Contains(err.Error(), "cascadeAllDeltaSize") {
+			t.Fatalf("EncodeSettings(-1) error = %v; want one naming cascadeAllDeltaSize", err)
+		}
 	}
 }
 
@@ -355,7 +373,9 @@ func TestValidateSettingsRejectsInvalidResizeSteps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			{
 				_, err := validateSettings(tc.settings)
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings error = %v; want one naming %s", err, tc.field)
+				if err == nil || !strings.Contains(err.Error(), tc.field) {
+					t.Fatalf("validateSettings error = %v; want one naming %s", err, tc.field)
+				}
 			}
 			{
 				_, err := EncodeSettings(tc.settings)
@@ -386,7 +406,9 @@ func TestValidateSettingsRejectsNonFiniteAlmostMaximize(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			{
 				_, err := validateSettings(tc.settings)
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.field), "validateSettings error = %v; want one naming %s", err, tc.field)
+				if err == nil || !strings.Contains(err.Error(), tc.field) {
+					t.Fatalf("validateSettings error = %v; want one naming %s", err, tc.field)
+				}
 			}
 			{
 				_, err := EncodeSettings(tc.settings)
@@ -418,14 +440,18 @@ func TestResizeCurtainSettingsEncodeDecode(t *testing.T) {
 	require.NoError(t, err)
 	got, err := DecodeSettings(bytes.NewReader(data))
 	require.NoError(t, err)
-	require.Falsef(t, !got.CurtainChangeSize || got.SmallerShrinksMaximizedHeight, "default round trip curtain/flag = %v / %v; want true / false", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+	if !got.CurtainChangeSize || got.SmallerShrinksMaximizedHeight {
+		t.Fatalf("default round trip curtain/flag = %v / %v; want true / false", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+	}
 	custom := DefaultSettings()
 	custom.CurtainChangeSize, custom.SmallerShrinksMaximizedHeight = false, true
 	data, err = EncodeSettings(custom)
 	require.NoError(t, err)
 	got, err = DecodeSettings(bytes.NewReader(data))
 	require.NoError(t, err)
-	require.Falsef(t, got.CurtainChangeSize || !got.SmallerShrinksMaximizedHeight, "custom round trip curtain/flag = %v / %v; want false / true", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+	if got.CurtainChangeSize || !got.SmallerShrinksMaximizedHeight {
+		t.Fatalf("custom round trip curtain/flag = %v / %v; want false / true", got.CurtainChangeSize, got.SmallerShrinksMaximizedHeight)
+	}
 }
 
 func TestCenteredDirectionalMoveSettingEncodeDecode(t *testing.T) {
@@ -517,7 +543,9 @@ func TestMoveFixedSizeToEdgeDecode(t *testing.T) {
 	}
 	for _, doc := range rejected {
 		_, err := DecodeSettings(strings.NewReader(doc))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge"), "DecodeSettings(%s) err=%v; want rejection naming moveFixedSizeToEdge", doc, err)
+		if err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge") {
+			t.Fatalf("DecodeSettings(%s) err=%v; want rejection naming moveFixedSizeToEdge", doc, err)
+		}
 	}
 }
 
@@ -544,7 +572,9 @@ func TestMoveFixedSizeToEdgeEncodeRoundTrip(t *testing.T) {
 	}
 	{
 		_, err := validateSettings(withMoveFixedSizeToEdge(5))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge"), "validateSettings(5) err=%v; want rejection naming moveFixedSizeToEdge", err)
+		if err == nil || !strings.Contains(err.Error(), "moveFixedSizeToEdge") {
+			t.Fatalf("validateSettings(5) err=%v; want rejection naming moveFixedSizeToEdge", err)
+		}
 	}
 }
 
@@ -556,7 +586,9 @@ func withMoveFixedSizeToEdge(v int) SettingsSnapshot {
 
 func TestTileMaxWindowsDecode(t *testing.T) {
 	defaults := decodeBytes(t, []byte(`{"version":1}`))
-	require.Falsef(t, defaults.TileRowsMaxWindows != 3 || defaults.TileColumnsMaxWindows != 3, "omitted tile limits rows=%d columns=%d; want 3", defaults.TileRowsMaxWindows, defaults.TileColumnsMaxWindows)
+	if defaults.TileRowsMaxWindows != 3 || defaults.TileColumnsMaxWindows != 3 {
+		t.Fatalf("omitted tile limits rows=%d columns=%d; want 3", defaults.TileRowsMaxWindows, defaults.TileColumnsMaxWindows)
+	}
 	tests := []struct {
 		json               string
 		wantRows, wantCols int
@@ -568,7 +600,9 @@ func TestTileMaxWindowsDecode(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.json, func(t *testing.T) {
 			got := decodeBytes(t, []byte(tc.json))
-			assert.Falsef(t, got.TileRowsMaxWindows != tc.wantRows || got.TileColumnsMaxWindows != tc.wantCols, "DecodeSettings(%s) rows=%d columns=%d; want %d and %d", tc.json, got.TileRowsMaxWindows, got.TileColumnsMaxWindows, tc.wantRows, tc.wantCols)
+			if got.TileRowsMaxWindows != tc.wantRows || got.TileColumnsMaxWindows != tc.wantCols {
+				t.Errorf("DecodeSettings(%s) rows=%d columns=%d; want %d and %d", tc.json, got.TileRowsMaxWindows, got.TileColumnsMaxWindows, tc.wantRows, tc.wantCols)
+			}
 		})
 	}
 	rejected := []string{
@@ -582,7 +616,9 @@ func TestTileMaxWindowsDecode(t *testing.T) {
 	}
 	for _, doc := range rejected {
 		_, err := DecodeSettings(strings.NewReader(doc))
-		assert.Falsef(t, err == nil || !(strings.Contains(err.Error(), "tileRowsMaxWindows") || strings.Contains(err.Error(), "tileColumnsMaxWindows")), "DecodeSettings(%s) err=%v; want rejection naming the key", doc, err)
+		if err == nil || !(strings.Contains(err.Error(), "tileRowsMaxWindows") || strings.Contains(err.Error(), "tileColumnsMaxWindows")) {
+			t.Errorf("DecodeSettings(%s) err=%v; want rejection naming the key", doc, err)
+		}
 	}
 }
 
@@ -590,9 +626,13 @@ func TestTileMaxWindowsEncodeRoundTrip(t *testing.T) {
 	s := DefaultSettings()
 	s.TileRowsMaxWindows, s.TileColumnsMaxWindows = 5, 2
 	data := mustEncode(t, s)
-	require.Falsef(t, !strings.Contains(string(data), `"tileRowsMaxWindows": 5`) || !strings.Contains(string(data), `"tileColumnsMaxWindows": 2`), "encoded settings omit tile limits:\n%s", data)
+	if !strings.Contains(string(data), `"tileRowsMaxWindows": 5`) || !strings.Contains(string(data), `"tileColumnsMaxWindows": 2`) {
+		t.Fatalf("encoded settings omit tile limits:\n%s", data)
+	}
 	got := decodeBytes(t, data)
-	require.Falsef(t, got.TileRowsMaxWindows != 5 || got.TileColumnsMaxWindows != 2, "round trip rows=%d columns=%d", got.TileRowsMaxWindows, got.TileColumnsMaxWindows)
+	if got.TileRowsMaxWindows != 5 || got.TileColumnsMaxWindows != 2 {
+		t.Fatalf("round trip rows=%d columns=%d", got.TileRowsMaxWindows, got.TileColumnsMaxWindows)
+	}
 	zero := DefaultSettings()
 	zero.TileRowsMaxWindows = 0
 	{
@@ -604,8 +644,10 @@ func TestTileMaxWindowsEncodeRoundTrip(t *testing.T) {
 func TestTodoSettingsDecodeAndValidate(t *testing.T) {
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, defaults.Todo || defaults.TodoMode || defaults.TodoApplication != "" ||
-		defaults.TodoSidebarWidth != 400 || defaults.TodoSidebarWidthUnit != todoWidthPixels || defaults.TodoSidebarSide != todoSideRight, "todo defaults = %+v", defaults)
+	if defaults.Todo || defaults.TodoMode || defaults.TodoApplication != "" ||
+		defaults.TodoSidebarWidth != 400 || defaults.TodoSidebarWidthUnit != todoWidthPixels || defaults.TodoSidebarSide != todoSideRight {
+		t.Fatalf("todo defaults = %+v", defaults)
+	}
 
 	ok := []struct {
 		name string
@@ -627,7 +669,9 @@ func TestTodoSettingsDecodeAndValidate(t *testing.T) {
 	// An empty application is the valid "none" value.
 	{
 		got, err := DecodeSettings(strings.NewReader(`{"version":1,"todoApplication":""}`))
-		require.Falsef(t, err != nil || got.TodoApplication != "", "empty todoApplication = %q, err=%v; want none", got.TodoApplication, err)
+		if err != nil || got.TodoApplication != "" {
+			t.Fatalf("empty todoApplication = %q, err=%v; want none", got.TodoApplication, err)
+		}
 	}
 	for _, tc := range ok {
 		t.Run(tc.name, func(t *testing.T) {
@@ -659,7 +703,9 @@ func TestTodoSettingsDecodeAndValidate(t *testing.T) {
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
 		})
 	}
 }
@@ -683,24 +729,30 @@ func TestTodoSettingsEncodeRoundTrip(t *testing.T) {
 	zero.TodoSidebarWidthUnit = 0
 	zero.TodoSidebarSide = 0
 	got := decodeBytes(t, mustEncode(t, zero))
-	require.Falsef(t, got.TodoSidebarWidthUnit != todoWidthPixels || got.TodoSidebarSide != todoSideRight, "zero enum round trip = unit %d, side %d; want pixels and right", got.TodoSidebarWidthUnit, got.TodoSidebarSide)
+	if got.TodoSidebarWidthUnit != todoWidthPixels || got.TodoSidebarSide != todoSideRight {
+		t.Fatalf("zero enum round trip = unit %d, side %d; want pixels and right", got.TodoSidebarWidthUnit, got.TodoSidebarSide)
+	}
 
 	bad := DefaultSettings()
 	bad.TodoSidebarSide = 9
 	{
 		_, err := EncodeSettings(bad)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "todoSidebarSide"), "EncodeSettings(side 9) err=%v; want rejection naming todoSidebarSide", err)
+		if err == nil || !strings.Contains(err.Error(), "todoSidebarSide") {
+			t.Fatalf("EncodeSettings(side 9) err=%v; want rejection naming todoSidebarSide", err)
+		}
 	}
 }
 
 func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, !defaults.WindowSnapping || defaults.SnapEdgeMarginTop != 5 || defaults.SnapEdgeMarginBottom != 5 ||
+	if !defaults.WindowSnapping || defaults.SnapEdgeMarginTop != 5 || defaults.SnapEdgeMarginBottom != 5 ||
 		defaults.SnapEdgeMarginLeft != 5 || defaults.SnapEdgeMarginRight != 5 || defaults.CornerSnapAreaSize != 20 ||
 		defaults.ShortEdgeSnapAreaSize != 145 || defaults.SnapBeforeReachingEdges != 0 || defaults.IgnoredSnapAreas != 0 ||
 		defaults.SixthsSnapArea || defaults.SnapModifiers != 0 || !defaults.UnsnapRestore ||
-		!defaults.UnsnapRestoreFromSizeChange || !defaults.IgnoreDragSnapToo, "snap defaults = %+v", defaults)
+		!defaults.UnsnapRestoreFromSizeChange || !defaults.IgnoreDragSnapToo {
+		t.Fatalf("snap defaults = %+v", defaults)
+	}
 
 	ok := []struct {
 		name string
@@ -784,7 +836,9 @@ func TestSnapSettingsDecodeAndValidate(t *testing.T) {
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
 		})
 	}
 
@@ -840,7 +894,9 @@ func TestSnapSettingsEncodeRoundTrip(t *testing.T) {
 			tc.mutate(&bad)
 			{
 				_, err := EncodeSettings(bad)
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+				}
 			}
 		})
 	}
@@ -850,8 +906,10 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
 	// Alpha and border are unset, so their effective values come from footprintBlur.
-	require.Falsef(t, defaults.FootprintAlpha != nil || defaults.FootprintBorderWidth != nil || defaults.FootprintColor != nil ||
-		!defaults.FootprintFade || defaults.FootprintBlur || defaults.BlurAppearance != blurAppearanceSystem, "footprint defaults = %+v", defaults)
+	if defaults.FootprintAlpha != nil || defaults.FootprintBorderWidth != nil || defaults.FootprintColor != nil ||
+		!defaults.FootprintFade || defaults.FootprintBlur || defaults.BlurAppearance != blurAppearanceSystem {
+		t.Fatalf("footprint defaults = %+v", defaults)
+	}
 
 	ok := []struct {
 		name string
@@ -905,7 +963,9 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 	for _, tc := range rejected {
 		t.Run(tc.key, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Errorf("DecodeSettings(%s) err=%v; want rejection naming %s", tc.json, err, tc.key)
+			}
 		})
 	}
 	for _, key := range []string{"footprintAlpha", "footprintBorderWidth", "footprintColor", "footprintFade", "footprintBlur", "blurAppearance"} {
@@ -953,7 +1013,9 @@ func TestFootprintSettingsDecodeValidateEncode(t *testing.T) {
 			tc.mutate(&bad)
 			{
 				_, err := EncodeSettings(bad)
-				require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.key), "EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("EncodeSettings err=%v; want rejection naming %s", err, tc.key)
+				}
 			}
 		})
 	}
@@ -967,7 +1029,9 @@ func TestFullIgnoreBundleIdsDefaults(t *testing.T) {
 	}
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, !reflect.DeepEqual(got.FullIgnoreBundleIDs, want) || !got.ObtainWindowOnClick || got.HapticFeedbackOnSnap, "absent keys = %v obtain %v haptic %v; want the upstream list, obtain on, haptic off", got.FullIgnoreBundleIDs, got.ObtainWindowOnClick, got.HapticFeedbackOnSnap)
+	if !reflect.DeepEqual(got.FullIgnoreBundleIDs, want) || !got.ObtainWindowOnClick || got.HapticFeedbackOnSnap {
+		t.Fatalf("absent keys = %v obtain %v haptic %v; want the upstream list, obtain on, haptic off", got.FullIgnoreBundleIDs, got.ObtainWindowOnClick, got.HapticFeedbackOnSnap)
+	}
 	// Each default is a fresh slice, so one snapshot cannot change another.
 	a := DefaultSettings()
 	a.FullIgnoreBundleIDs[0] = "changed"
@@ -981,7 +1045,9 @@ func TestFullIgnoreBundleIdsEncodeKeepsEmptyAndOrder(t *testing.T) {
 	require.Containsf(t, string(data), `"fullIgnoreBundleIds": []`, "empty list not encoded as []: %s", data)
 	{
 		got := decodeBytes(t, data).FullIgnoreBundleIDs
-		require.Falsef(t, got == nil || len(got) != 0, "empty list decoded as %v; want a non-nil empty list", got)
+		if got == nil || len(got) != 0 {
+			t.Fatalf("empty list decoded as %v; want a non-nil empty list", got)
+		}
 	}
 
 	s.FullIgnoreBundleIDs = []string{"com.zeta", "com.alpha"}

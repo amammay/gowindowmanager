@@ -5,15 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/stretchr/testify/require"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // relaunchRecord is what a relaunch handler did.
@@ -73,7 +71,9 @@ func TestRelaunchRouteTable(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, note := relaunchRoute(c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig)
-			assert.Falsef(t, got != c.want || (note != "") != c.note, "route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v", c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
+			if got != c.want || (note != "") != c.note {
+				t.Errorf("route(menu=%v settings=%v opens=%v config=%v) = %v note=%q; want %v note=%v", c.hasMenu, c.hasSettings, c.opensMenu, c.hasConfig, got, note, c.want, c.note)
+			}
 		})
 	}
 }
@@ -300,7 +300,9 @@ func TestAskRunningListenerWrapsFailedSignal(t *testing.T) {
 
 func TestListenLockHolderMissingFileIsNotHeld(t *testing.T) {
 	pid, held, err := listenLockHolder(lockPathIn(t))
-	require.Falsef(t, err != nil || held || pid != 0, "pid=%d held=%v err=%v", pid, held, err)
+	if err != nil || held || pid != 0 {
+		t.Fatalf("pid=%d held=%v err=%v", pid, held, err)
+	}
 }
 
 func TestExecuteSecondLaunchAsksHolder(t *testing.T) {

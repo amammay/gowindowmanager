@@ -39,7 +39,9 @@ func TestDisplayOrderingTransfersAndSpecificDisplay(t *testing.T) {
 	}
 	portrait := Rect{X: 2440, Y: 0, Width: 900, Height: 1440}
 	got = transferRect(Rect{X: 0, Y: 0, Width: 720, Height: 900}, Rect{X: 0, Y: 0, Width: 1440, Height: 900}, portrait, 4)
-	require.Falsef(t, got.Y != 270 || got.Height != 900, "orientation transfer: %#v", got)
+	if got.Y != 270 || got.Height != 900 {
+		t.Fatalf("orientation transfer: %#v", got)
+	}
 }
 
 func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
@@ -70,7 +72,9 @@ func TestDisplayTransfersUseConfiguredOrdering(t *testing.T) {
 	defaultGot, err := Placement(window, displays, 0, "next-display")
 	require.NoError(t, err)
 	configuredDefault, err := PlacementWithScreenOrdering(window, displays, 0, "next-display", screenOrderingYThenMinX)
-	require.Falsef(t, err != nil || defaultGot != configuredDefault, "default transfer %+v differs from configured default %+v, err=%v", defaultGot, configuredDefault, err)
+	if err != nil || defaultGot != configuredDefault {
+		t.Fatalf("default transfer %+v differs from configured default %+v, err=%v", defaultGot, configuredDefault, err)
+	}
 }
 
 func TestDisplayOrderingPicksFirstOrderedContainingDisplay(t *testing.T) {

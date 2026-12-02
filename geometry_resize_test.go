@@ -25,7 +25,9 @@ func TestMinimumWindowFraction(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := minimumWindowFraction(tc.in)
-			assert.Falsef(t, got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)), "minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
+			if got != tc.want && !(math.IsNaN(got) && math.IsNaN(tc.want)) {
+				t.Errorf("minimumWindowFraction(%v) = %v; want %v", tc.in, got, tc.want)
+			}
 		})
 	}
 }

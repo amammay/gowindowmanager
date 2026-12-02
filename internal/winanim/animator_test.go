@@ -168,7 +168,9 @@ func TestAnimatorMovesWindowToDestination(t *testing.T) {
 	require.True(t, r.animator.Busy(), "animator is idle after Animate")
 	{
 		got, ok := r.animator.LogicalFrame(w)
-		require.Falsef(t, !ok || got != dest, "logical frame = %+v (%v), want destination %+v", got, ok, dest)
+		if !ok || got != dest {
+			t.Fatalf("logical frame = %+v (%v), want destination %+v", got, ok, dest)
+		}
 	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
@@ -200,9 +202,13 @@ func TestAnimatorRetargetsTheSameWindow(t *testing.T) {
 	require.Same(t, r.animator.element, element, "retargeting the same window made a new element")
 	{
 		got, ok := r.animator.LogicalFrame(second)
-		require.Falsef(t, !ok || got != dest, "after retarget logical frame = %+v (%v), want %+v", got, ok, dest)
+		if !ok || got != dest {
+			t.Fatalf("after retarget logical frame = %+v (%v), want %+v", got, ok, dest)
+		}
 	}
-	require.False(t, element.raw == nil || element.raw.(*animFakeRaw).released, "the live element's handle was released by the retarget")
+	if element.raw == nil || element.raw.(*animFakeRaw).released {
+		t.Fatal("the live element's handle was released by the retarget")
+	}
 	r.settle(t)
 	if !animSameRect(r.ax.frame, dest) {
 		t.Fatalf("window ended at %+v, want retargeted %+v", r.ax.frame, dest)
@@ -312,10 +318,14 @@ func TestAnimatorNextDeadlineFollowsTheFrameLoop(t *testing.T) {
 	}
 	r.animator.Animate(r.window(7), AnimateRequest{To: geometry.Rect{X: 300, Y: 150, Width: 400, Height: 300}})
 	wait, ok := r.animator.NextDeadline()
-	require.Falsef(t, !ok || wait < 0 || wait > time.Second/60, "NextDeadline = %v, %v; want a wait within one frame", wait, ok)
+	if !ok || wait < 0 || wait > time.Second/60 {
+		t.Fatalf("NextDeadline = %v, %v; want a wait within one frame", wait, ok)
+	}
 	r.tick()
 	wait, ok = r.animator.NextDeadline()
-	require.Falsef(t, !ok || wait <= 0 || wait > time.Second/60, "after a frame NextDeadline = %v, %v; want a wait within one frame", wait, ok)
+	if !ok || wait <= 0 || wait > time.Second/60 {
+		t.Fatalf("after a frame NextDeadline = %v, %v; want a wait within one frame", wait, ok)
+	}
 }
 
 func TestAnimatorLogicalFrameIsNotReadForAnotherWindow(t *testing.T) {

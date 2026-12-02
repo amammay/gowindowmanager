@@ -14,9 +14,13 @@ import (
 // native layer: it must be readable, stable across reads, and in the past.
 func TestProcessLaunchTimeOfThisProcess(t *testing.T) {
 	first, ok := processLaunchTime(os.Getpid())
-	require.Falsef(t, !ok || first <= 0, "launch time of this process = %v, readable %v", first, ok)
+	if !ok || first <= 0 {
+		t.Fatalf("launch time of this process = %v, readable %v", first, ok)
+	}
 	second, ok := processLaunchTime(os.Getpid())
-	require.Falsef(t, !ok || second != first, "second read = %v, readable %v; want %v", second, ok, first)
+	if !ok || second != first {
+		t.Fatalf("second read = %v, readable %v; want %v", second, ok, first)
+	}
 	{
 		now := float64(time.Now().UnixNano()) / 1e9
 		require.Lessf(t, first, now, "launch time %v is not before now %v", first, now)

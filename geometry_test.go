@@ -19,7 +19,9 @@ func TestPlacementNegativeOriginAndOddWidth(t *testing.T) {
 	ds := []Display{{Frame: Rect{-1441, -20, 1441, 900}, Visible: Rect{-1441, -20, 1441, 900}}}
 	left, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "left")
 	right, _ := Placement(Rect{-1441, 0, 400, 500}, ds, 0, "right")
-	require.Falsef(t, left.X != -1441 || left.Width != 720 || right.X != -720 || right.Width != 720, "unexpected split: %#v %#v", left, right)
+	if left.X != -1441 || left.Width != 720 || right.X != -720 || right.Width != 720 {
+		t.Fatalf("unexpected split: %#v %#v", left, right)
+	}
 }
 
 func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
@@ -48,7 +50,9 @@ func TestPlacementUsesAXVisibleFrameWithVerticalOffset(t *testing.T) {
 }
 
 func TestActionCatalogAndOrientationGeometry(t *testing.T) {
-	require.False(t, !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways"), "action aliases or validation are incorrect")
+	if !IsAction("left") || !IsAction("display-1") || !IsAction("display-nine") || IsAction("left-sideways") {
+		t.Fatal("action aliases or validation are incorrect")
+	}
 	if len(ActionList()) < 100 {
 		t.Fatalf("catalog unexpectedly small: %d", len(ActionList()))
 	}
@@ -73,7 +77,9 @@ func TestActionCatalogAndOrientationGeometry(t *testing.T) {
 	}
 	for _, action := range []string{"top-left-third", "top-right-third"} {
 		r := grid(portrait, action)
-		require.Falsef(t, r.X < portrait.X || r.Y < portrait.Y || r.EndX() > portrait.EndX() || r.EndY() > portrait.EndY(), "%s escaped its visible frame: %#v", action, r)
+		if r.X < portrait.X || r.Y < portrait.Y || r.EndX() > portrait.EndX() || r.EndY() > portrait.EndY() {
+			t.Fatalf("%s escaped its visible frame: %#v", action, r)
+		}
 	}
 	{
 		got := grid(portrait, "top-center-sixth")

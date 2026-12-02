@@ -24,8 +24,10 @@ func TestFootprintAnimationFrame(t *testing.T) {
 	got := footprintAnimationFrame(from, target, 0.5)
 	want := Rect{X: -3.37635661, Y: 103.37635661, Width: 106.62364339, Height: 53.37635661}
 	const tolerance = 1e-6
-	assert.Falsef(t, math.Abs(got.X-want.X) > tolerance || math.Abs(got.Y-want.Y) > tolerance ||
-		math.Abs(got.Width-want.Width) > tolerance || math.Abs(got.Height-want.Height) > tolerance, "frame halfway through duration = %+v, want %+v", got, want)
+	if math.Abs(got.X-want.X) > tolerance || math.Abs(got.Y-want.Y) > tolerance ||
+		math.Abs(got.Width-want.Width) > tolerance || math.Abs(got.Height-want.Height) > tolerance {
+		t.Errorf("frame halfway through duration = %+v, want %+v", got, want)
+	}
 	{
 		retargeted := footprintAnimationFrame(got, from, 0)
 		assert.Equalf(t, got, retargeted, "retarget starts at %+v, want current frame %+v", retargeted, got)
@@ -87,7 +89,9 @@ func TestFootprintPresentationTable(t *testing.T) {
 					if wantFades {
 						wantIn, wantOut = 0.12, 0.09
 					}
-					assert.Falsef(t, p.FadeInSeconds != wantIn || p.FadeOutSeconds != wantOut, "fades in %v out %v, want %v and %v", p.FadeInSeconds, p.FadeOutSeconds, wantIn, wantOut)
+					if p.FadeInSeconds != wantIn || p.FadeOutSeconds != wantOut {
+						t.Errorf("fades in %v out %v, want %v and %v", p.FadeInSeconds, p.FadeOutSeconds, wantIn, wantOut)
+					}
 				}
 			}
 		}

@@ -237,6 +237,8 @@ func TestOneShotConstrainedWriteWithoutRealignReturnsError(t *testing.T) {
 		displays: b.displays,
 	}, nil)
 	var ce *constrainedPlacementError
-	require.Falsef(t, !errors.As(err, &ce) || ce.Actual != constrained, "one-shot center err=%v; want constrained error at %+v", err, constrained)
+	if !errors.As(err, &ce) || ce.Actual != constrained {
+		t.Fatalf("one-shot center err=%v; want constrained error at %+v", err, constrained)
+	}
 	wantFrame(t, a, constrained)
 }

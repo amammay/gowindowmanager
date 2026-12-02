@@ -17,22 +17,30 @@ func TestWindowDragGeometrySelectsSource(t *testing.T) {
 
 	t.Run("server frames when both valid", func(t *testing.T) {
 		g, ok := NewWindowDragGeometry(&initial, &initialServer, &server, axFrame)
-		require.Falsef(t, !ok || g.CurrentFrame != server || *g.InitialFrame != initialServer, "got %+v ok=%v, want server frames", g, ok)
+		if !ok || g.CurrentFrame != server || *g.InitialFrame != initialServer {
+			t.Fatalf("got %+v ok=%v, want server frames", g, ok)
+		}
 		require.Truef(t, g.IsMoving(), "server move not seen as moving")
 	})
 	t.Run("AX when the server frame is missing", func(t *testing.T) {
 		g, ok := NewWindowDragGeometry(&initial, &initialServer, nil, axFrame)
-		require.Falsef(t, !ok || g.CurrentFrame != ax || *g.InitialFrame != initial, "got %+v ok=%v, want AX frames", g, ok)
+		if !ok || g.CurrentFrame != ax || *g.InitialFrame != initial {
+			t.Fatalf("got %+v ok=%v, want AX frames", g, ok)
+		}
 	})
 	t.Run("AX when the server frame is empty", func(t *testing.T) {
 		empty := geometry.Rect{X: 200, Y: 150}
 		g, ok := NewWindowDragGeometry(&initial, &initialServer, &empty, axFrame)
-		require.Falsef(t, !ok || g.CurrentFrame != ax, "got %+v ok=%v, want AX frames", g, ok)
+		if !ok || g.CurrentFrame != ax {
+			t.Fatalf("got %+v ok=%v, want AX frames", g, ok)
+		}
 	})
 	t.Run("AX empty frame is still accepted", func(t *testing.T) {
 		zero := geometry.Rect{X: 5, Y: 5}
 		g, ok := NewWindowDragGeometry(&initial, nil, nil, func() (geometry.Rect, bool) { return zero, true })
-		require.Falsef(t, !ok || g.CurrentFrame != zero, "got %+v ok=%v, want the AX frame", g, ok)
+		if !ok || g.CurrentFrame != zero {
+			t.Fatalf("got %+v ok=%v, want the AX frame", g, ok)
+		}
 	})
 	t.Run("no frame at all", func(t *testing.T) {
 		_, ok := NewWindowDragGeometry(&initial, nil, nil, func() (geometry.Rect, bool) { return geometry.Rect{}, false })
@@ -40,7 +48,9 @@ func TestWindowDragGeometrySelectsSource(t *testing.T) {
 	})
 	t.Run("server initial frame is used even when the AX initial is nil", func(t *testing.T) {
 		g, ok := NewWindowDragGeometry(nil, &initialServer, &server, axFrame)
-		require.Falsef(t, !ok || *g.InitialFrame != initialServer, "got %+v ok=%v, want the server initial frame", g, ok)
+		if !ok || *g.InitialFrame != initialServer {
+			t.Fatalf("got %+v ok=%v, want the server initial frame", g, ok)
+		}
 	})
 	t.Run("AX without an initial frame is never moving or restored", func(t *testing.T) {
 		g, ok := NewWindowDragGeometry(nil, nil, nil, func() (geometry.Rect, bool) { return server, true })
@@ -139,7 +149,9 @@ func TestDragRestorePlacement(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := RestoreFrame(current, size, tt.cursor)
-			require.Falsef(t, got.X != tt.wantX || got.Y != 50 || got.Width != 600 || got.Height != 300, "frame = %+v, want x=%v with size 600x300", got, tt.wantX)
+			if got.X != tt.wantX || got.Y != 50 || got.Width != 600 || got.Height != 300 {
+				t.Fatalf("frame = %+v, want x=%v with size 600x300", got, tt.wantX)
+			}
 		})
 	}
 }

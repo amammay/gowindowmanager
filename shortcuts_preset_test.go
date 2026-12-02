@@ -30,7 +30,9 @@ func TestVersionedShortcutPresetsAndExplicitPrecedence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"` + tc.name + `"}`))
 			require.NoError(t, err)
-			require.Falsef(t, settings.ShortcutPreset != tc.name || len(settings.Shortcuts) != tc.count, "preset=%q shortcuts=%d", settings.ShortcutPreset, len(settings.Shortcuts))
+			if settings.ShortcutPreset != tc.name || len(settings.Shortcuts) != tc.count {
+				t.Fatalf("preset=%q shortcuts=%d", settings.ShortcutPreset, len(settings.Shortcuts))
+			}
 			found := false
 			for _, shortcut := range settings.Shortcuts {
 				if shortcut.Action == tc.action {
@@ -43,11 +45,15 @@ func TestVersionedShortcutPresetsAndExplicitPrecedence(t *testing.T) {
 	}
 	defaultSettings, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
-	require.Falsef(t, defaultSettings.ShortcutPreset != shortcutPresetGo || !reflect.DeepEqual(defaultSettings.Shortcuts, DefaultSettings().Shortcuts), "omitted preset changed existing defaults: %+v", defaultSettings)
+	if defaultSettings.ShortcutPreset != shortcutPresetGo || !reflect.DeepEqual(defaultSettings.Shortcuts, DefaultSettings().Shortcuts) {
+		t.Fatalf("omitted preset changed existing defaults: %+v", defaultSettings)
+	}
 
 	explicit, err := DecodeSettings(strings.NewReader(`{"version":1,"shortcutPreset":"spectacle","shortcuts":[{"key":"A","modifiers":["Control"],"action":"center"}]}`))
 	require.NoError(t, err)
-	require.Falsef(t, explicit.ShortcutPreset != shortcutPresetSpectacle || len(explicit.Shortcuts) != 1 || explicit.Shortcuts[0].Key != "A" || explicit.Shortcuts[0].Action != "center", "explicit shortcut list did not take precedence: %+v", explicit)
+	if explicit.ShortcutPreset != shortcutPresetSpectacle || len(explicit.Shortcuts) != 1 || explicit.Shortcuts[0].Key != "A" || explicit.Shortcuts[0].Action != "center" {
+		t.Fatalf("explicit shortcut list did not take precedence: %+v", explicit)
+	}
 }
 
 func TestShortcutPresetEncodeDecodeAndValidation(t *testing.T) {
@@ -58,7 +64,9 @@ func TestShortcutPresetEncodeDecodeAndValidation(t *testing.T) {
 		require.NoError(t, err)
 		decoded, err := DecodeSettings(strings.NewReader(string(encoded)))
 		require.NoError(t, err)
-		require.Falsef(t, decoded.ShortcutPreset != settings.ShortcutPreset || !reflect.DeepEqual(decoded.Shortcuts, settings.Shortcuts), "%s round-trip changed: %+v", preset, decoded)
+		if decoded.ShortcutPreset != settings.ShortcutPreset || !reflect.DeepEqual(decoded.Shortcuts, settings.Shortcuts) {
+			t.Fatalf("%s round-trip changed: %+v", preset, decoded)
+		}
 		if preset != shortcutPresetGo {
 			var encodedDoc map[string]json.RawMessage
 			noErr(t, json.Unmarshal(encoded, &encodedDoc))
@@ -95,7 +103,9 @@ func TestEncodedPresetKeepsResolvedBindingsWhenTagChanges(t *testing.T) {
 	edited := strings.Replace(string(encoded), `"shortcutPreset": "spectacle"`, `"shortcutPreset": "rectangle-recommended"`, 1)
 	require.NotEqual(t, string(encoded), edited, "preset tag was not present in encoded document")
 	got, err := DecodeSettings(strings.NewReader(edited))
-	require.Falsef(t, err != nil || got.ShortcutPreset != shortcutPresetRectangleRecommended || !reflect.DeepEqual(got.Shortcuts, settings.Shortcuts), "edited snapshot = %+v err=%v", got, err)
+	if err != nil || got.ShortcutPreset != shortcutPresetRectangleRecommended || !reflect.DeepEqual(got.Shortcuts, settings.Shortcuts) {
+		t.Fatalf("edited snapshot = %+v err=%v", got, err)
+	}
 }
 
 func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
@@ -117,8 +127,12 @@ func TestShortcutPresetReloadReadsUpdatedResolvedBindings(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
-	require.Falsef(t, listenerErr == nil || listenerErr.Error() != "test end", "listener error=%v; want fake poll completion", listenerErr)
-	require.Falsef(t, len(registered) != 22 || registered[4].Key != "J" || applied.ShortcutPreset != shortcutPresetRectangleRecommended, "reload did not update preset bindings/settings: registered=%d applied=%q", len(registered), applied.ShortcutPreset)
+	if listenerErr == nil || listenerErr.Error() != "test end" {
+		t.Fatalf("listener error=%v; want fake poll completion", listenerErr)
+	}
+	if len(registered) != 22 || registered[4].Key != "J" || applied.ShortcutPreset != shortcutPresetRectangleRecommended {
+		t.Fatalf("reload did not update preset bindings/settings: registered=%d applied=%q", len(registered), applied.ShortcutPreset)
+	}
 }
 
 func TestInvalidShortcutPresetRejectedBeforeListenerStarts(t *testing.T) {
@@ -129,7 +143,9 @@ func TestInvalidShortcutPresetRejectedBeforeListenerStarts(t *testing.T) {
 		started = true
 		return nil
 	})
-	require.Falsef(t, err == nil || started, "error=%v listenerStarted=%v", err, started)
+	if err == nil || started {
+		t.Fatalf("error=%v listenerStarted=%v", err, started)
+	}
 }
 
 func TestBuiltInPresetBindingsMatchPinnedShortcutSubsets(t *testing.T) {

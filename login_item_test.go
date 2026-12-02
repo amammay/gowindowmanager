@@ -86,7 +86,9 @@ func TestLoginItemPlistLayout(t *testing.T) {
 	} {
 		require.Containsf(t, text, want, "plist lacks %q:\n%s", want, text)
 	}
-	require.Falsef(t, strings.Contains(text, "--config") || strings.Contains(text, "--menu-bar"), "plist without options names one:\n%s", text)
+	if strings.Contains(text, "--config") || strings.Contains(text, "--menu-bar") {
+		t.Fatalf("plist without options names one:\n%s", text)
+	}
 }
 
 func TestLoginItemPlistEscapesValues(t *testing.T) {
@@ -96,7 +98,9 @@ func TestLoginItemPlistEscapesValues(t *testing.T) {
 	requireWellFormedXML(t, data)
 	text := string(data)
 	want := `<string>/Users/a&amp;b/&lt;tools&gt;/&quot;rect&apos;go&quot;</string>`
-	require.Falsef(t, !strings.Contains(text, want) || !strings.Contains(text, "<string>/x/y &amp; z.json</string>"), "values are not escaped:\n%s", text)
+	if !strings.Contains(text, want) || !strings.Contains(text, "<string>/x/y &amp; z.json</string>") {
+		t.Fatalf("values are not escaped:\n%s", text)
+	}
 	require.NotContainsf(t, text, "a&b", "a raw ampersand reached the plist:\n%s", text)
 	got, err := loginItemProgram(data)
 	require.NoError(t, err)
@@ -120,9 +124,13 @@ func TestLoginItemPlistRejectsValuesXMLCannotCarry(t *testing.T) {
 func TestLoginItemArguments(t *testing.T) {
 	exe := "/opt/gowindowmanager"
 	got, err := loginItemArguments(exe, "", false)
-	require.Falsef(t, err != nil || !equalStrings(got, []string{exe, "listen"}), "no options = %q %v", got, err)
+	if err != nil || !equalStrings(got, []string{exe, "listen"}) {
+		t.Fatalf("no options = %q %v", got, err)
+	}
 	got, err = loginItemArguments(exe, "", true)
-	require.Falsef(t, err != nil || !equalStrings(got, []string{exe, "listen", "--menu-bar"}), "menu bar only = %q %v", got, err)
+	if err != nil || !equalStrings(got, []string{exe, "listen", "--menu-bar"}) {
+		t.Fatalf("menu bar only = %q %v", got, err)
+	}
 	got, err = loginItemArguments(exe, "settings.json", true)
 	require.NoError(t, err)
 	absolute, err := filepath.Abs("settings.json")
@@ -263,36 +271,48 @@ func TestLoginItemFailedPublishKeepsPreviousPlist(t *testing.T) {
 func TestLoginItemRemove(t *testing.T) {
 	agent, _ := newTestLoginItemAgent(t)
 	removed, err := agent.Remove()
-	require.Falsef(t, err != nil || removed, "Remove with no plist = %v %v; want false and no error", removed, err)
+	if err != nil || removed {
+		t.Fatalf("Remove with no plist = %v %v; want false and no error", removed, err)
+	}
 	{
 		_, err := agent.Install("", false)
 		require.NoError(t, err)
 	}
 	removed, err = agent.Remove()
-	require.Falsef(t, err != nil || !removed, "Remove = %v %v; want true", removed, err)
+	if err != nil || !removed {
+		t.Fatalf("Remove = %v %v; want true", removed, err)
+	}
 	{
 		_, err := os.Stat(agent.plistPath)
 		require.ErrorIsf(t, err, fs.ErrNotExist, "plist still present after remove: %v", err)
 	}
 	{
 		removed, err := agent.Remove()
-		require.Falsef(t, err != nil || removed, "second Remove = %v %v; want false and no error", removed, err)
+		if err != nil || removed {
+			t.Fatalf("second Remove = %v %v; want false and no error", removed, err)
+		}
 	}
 }
 
 func TestLoginItemStatus(t *testing.T) {
 	agent, exe := newTestLoginItemAgent(t)
 	status, err := agent.Status()
-	require.Falsef(t, err != nil || status.Plist || status.Installed, "no plist: status=%+v err=%v", status, err)
+	if err != nil || status.Plist || status.Installed {
+		t.Fatalf("no plist: status=%+v err=%v", status, err)
+	}
 	{
 		_, err := agent.Install("", false)
 		require.NoError(t, err)
 	}
 	status, err = agent.Status()
-	require.Falsef(t, err != nil || !status.Installed || !status.Plist || status.Program != exe || status.PlistPath != agent.plistPath, "installed: status=%+v err=%v", status, err)
+	if err != nil || !status.Installed || !status.Plist || status.Program != exe || status.PlistPath != agent.plistPath {
+		t.Fatalf("installed: status=%+v err=%v", status, err)
+	}
 	noErr(t, os.Remove(exe))
 	status, err = agent.Status()
-	require.Falsef(t, err != nil || status.Installed || !status.Plist || status.Program != exe, "program missing: status=%+v err=%v; want the plist without an installed agent", status, err)
+	if err != nil || status.Installed || !status.Plist || status.Program != exe {
+		t.Fatalf("program missing: status=%+v err=%v; want the plist without an installed agent", status, err)
+	}
 }
 
 func TestLoginItemStatusRejectsMalformedPlist(t *testing.T) {
@@ -341,9 +361,13 @@ func TestParseLoginItemArgs(t *testing.T) {
 	for _, tc := range valid {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := parseLoginItemArgs(tc.args)
-			require.Falsef(t, err != nil || got != tc.want, "parseLoginItemArgs(%q) = %+v %v; want %+v", tc.args, got, err, tc.want)
+			if err != nil || got != tc.want {
+				t.Fatalf("parseLoginItemArgs(%q) = %+v %v; want %+v", tc.args, got, err, tc.want)
+			}
 			command, path, help, err := parseCommand(tc.args)
-			require.Falsef(t, err != nil || help || command != loginItemCommand || path != tc.want.configPath, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+			if err != nil || help || command != loginItemCommand || path != tc.want.configPath {
+				t.Fatalf("parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+			}
 		})
 	}
 	invalid := [][]string{
@@ -392,33 +416,47 @@ func TestLoginItemCommandInstallStatusRemove(t *testing.T) {
 
 	{
 		out, err := run("status")
-		require.Falsef(t, err != nil || out != "not installed\n", "status before install = %q %v", out, err)
+		if err != nil || out != "not installed\n" {
+			t.Fatalf("status before install = %q %v", out, err)
+		}
 	}
 	{
 		out, err := run("remove")
-		require.Falsef(t, err != nil || out != "not installed\n", "remove when absent = %q %v", out, err)
+		if err != nil || out != "not installed\n" {
+			t.Fatalf("remove when absent = %q %v", out, err)
+		}
 	}
 	{
 		out, err := run("install", "--config", config, "--menu-bar")
-		require.Falsef(t, err != nil || out != "installed: "+plist+"\n", "install = %q %v", out, err)
+		if err != nil || out != "installed: "+plist+"\n" {
+			t.Fatalf("install = %q %v", out, err)
+		}
 	}
 	{
 		out, err := run("status")
-		require.Falsef(t, err != nil || out != "installed: "+plist+"\n", "status after install = %q %v", out, err)
+		if err != nil || out != "installed: "+plist+"\n" {
+			t.Fatalf("status after install = %q %v", out, err)
+		}
 	}
 	data, err := os.ReadFile(plist)
 	require.NoError(t, err)
 	{
 		args := plistArguments(t, data)
-		require.Falsef(t, args[len(args)-1] != "--menu-bar" || args[2] != "--config", "installed arguments = %q", args)
+		if args[len(args)-1] != "--menu-bar" || args[2] != "--config" {
+			t.Fatalf("installed arguments = %q", args)
+		}
 	}
 	{
 		out, err := run("remove")
-		require.Falsef(t, err != nil || out != "removed: "+plist+"\n", "remove = %q %v", out, err)
+		if err != nil || out != "removed: "+plist+"\n" {
+			t.Fatalf("remove = %q %v", out, err)
+		}
 	}
 	{
 		out, err := run("status")
-		require.Falsef(t, err != nil || out != "not installed\n", "status after remove = %q %v", out, err)
+		if err != nil || out != "not installed\n" {
+			t.Fatalf("status after remove = %q %v", out, err)
+		}
 	}
 	{
 		_, err := os.Stat(plist)
@@ -539,13 +577,19 @@ func TestListenWithoutConfigNeverInstallsLaunchAgent(t *testing.T) {
 
 func TestLaunchOnLoginSettingRoundTripsAndIsVersionedOnly(t *testing.T) {
 	on, err := DecodeSettings(strings.NewReader(`{"version":1,"launchOnLogin":true}`))
-	require.Falsef(t, err != nil || !on.LaunchOnLogin, "decode launchOnLogin true = %+v %v", on.LaunchOnLogin, err)
+	if err != nil || !on.LaunchOnLogin {
+		t.Fatalf("decode launchOnLogin true = %+v %v", on.LaunchOnLogin, err)
+	}
 	def, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	require.Falsef(t, err != nil || def.LaunchOnLogin, "default launchOnLogin = %v %v; want false", def.LaunchOnLogin, err)
+	if err != nil || def.LaunchOnLogin {
+		t.Fatalf("default launchOnLogin = %v %v; want false", def.LaunchOnLogin, err)
+	}
 	for _, value := range []string{`"yes"`, `1`, `null`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(`{"version":1,"launchOnLogin":` + value + `}`))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "launchOnLogin"), "launchOnLogin=%s error = %v; want an error naming launchOnLogin", value, err)
+			if err == nil || !strings.Contains(err.Error(), "launchOnLogin") {
+				t.Fatalf("launchOnLogin=%s error = %v; want an error naming launchOnLogin", value, err)
+			}
 		}
 	}
 	{
@@ -558,5 +602,7 @@ func TestLaunchOnLoginSettingRoundTripsAndIsVersionedOnly(t *testing.T) {
 	require.NoError(t, err)
 	require.Containsf(t, string(data), `"launchOnLogin": true`, "encoded settings lack launchOnLogin: %s", data)
 	back, err := DecodeSettings(bytes.NewReader(data))
-	require.Falsef(t, err != nil || !back.LaunchOnLogin, "round trip = %v %v", back.LaunchOnLogin, err)
+	if err != nil || !back.LaunchOnLogin {
+		t.Fatalf("round trip = %v %v", back.LaunchOnLogin, err)
+	}
 }

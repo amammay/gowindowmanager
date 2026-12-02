@@ -209,6 +209,8 @@ func TestEnglishOnlyKeysHaveNoTranslation(t *testing.T) {
 		assert.Emptyf(t, localizationTable[key], "%q is listed as English-only but upstream has translations; remove it from englishOnlyKeys", key)
 	}
 	for _, key := range localizationKeys {
-		assert.Falsef(t, !listed[key] && len(localizationTable[key]) == 0, "localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)
+		if !listed[key] && len(localizationTable[key]) == 0 {
+			t.Errorf("localization key %q has no translations: add it to englishOnlyKeys if upstream lacks them", key)
+		}
 	}
 }

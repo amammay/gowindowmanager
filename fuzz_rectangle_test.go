@@ -110,7 +110,9 @@ func checkRectangleImport(t *testing.T, input []byte) {
 	t.Helper()
 	settings, notes, err := ImportRectangleConfig(bytes.NewReader(input))
 	if err != nil {
-		require.Falsef(t, !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil, "a rejected import returned settings or notes: %v", err)
+		if !reflect.DeepEqual(settings, SettingsSnapshot{}) || notes != nil {
+			t.Fatalf("a rejected import returned settings or notes: %v", err)
+		}
 		return
 	}
 	checkSettingsRoundTrip(t, settings)

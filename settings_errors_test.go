@@ -9,7 +9,6 @@ import (
 	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestDecodeSettingsRejectsMalformedDocuments(t *testing.T) {
@@ -48,7 +47,9 @@ func TestDecodeSettingsRejectsMalformedDocuments(t *testing.T) {
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.input))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%s: error = %v; want it to contain %q", tc.input, err, tc.want)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%s: error = %v; want it to contain %q", tc.input, err, tc.want)
+			}
 		})
 	}
 	{
@@ -74,7 +75,9 @@ func TestValidateShortcutsActionFields(t *testing.T) {
 			tc.shortcut.Key, tc.shortcut.Modifiers = "A", []string{"cmd"}
 			{
 				_, err := validateShortcuts([]Shortcut{tc.shortcut})
-				assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "%+v: error = %v; want %q", tc.shortcut, err, tc.want)
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("%+v: error = %v; want %q", tc.shortcut, err, tc.want)
+				}
 			}
 		})
 	}
@@ -99,7 +102,9 @@ func TestShortcutChangeIDsAndPresetName(t *testing.T) {
 	settings := SettingsSnapshot{ShortcutPreset: "unknown", Shortcuts: DefaultSettings().Shortcuts}
 	{
 		changed, err := restoreDefaultShortcuts(&settings, true)
-		assert.Falsef(t, err == nil || changed, "restore with an unknown preset = %v, %v", changed, err)
+		if err == nil || changed {
+			t.Errorf("restore with an unknown preset = %v, %v", changed, err)
+		}
 	}
 	assert.Len(t, settings.Shortcuts, len(DefaultSettings().Shortcuts), "a failed restore changed the shortcuts")
 }
@@ -146,15 +151,21 @@ func TestWriteSettingsFileFollowsSymlinks(t *testing.T) {
 
 			{
 				info, err := os.Lstat(link)
-				require.Falsef(t, err != nil || info.Mode()&os.ModeSymlink == 0, "the link was replaced: %v, %v", info, err)
+				if err != nil || info.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("the link was replaced: %v, %v", info, err)
+				}
 			}
 			info, err := os.Lstat(target)
-			require.Falsef(t, err != nil || !info.Mode().IsRegular(), "target = %v, %v", info, err)
+			if err != nil || !info.Mode().IsRegular() {
+				t.Fatalf("target = %v, %v", info, err)
+			}
 			if tc.targetExists && info.Mode().Perm() != 0o640 {
 				t.Errorf("target mode = %v; want it preserved", info.Mode().Perm())
 			}
 			got, err := loadListenerConfig(target)
-			assert.Falsef(t, err != nil || got.GapSize != 7, "target holds gapSize %v, %v", got.GapSize, err)
+			if err != nil || got.GapSize != 7 {
+				t.Errorf("target holds gapSize %v, %v", got.GapSize, err)
+			}
 		})
 	}
 }
@@ -168,15 +179,21 @@ func TestWriteSettingsFileUnusablePaths(t *testing.T) {
 	for _, path := range []string{filepath.Join(file, "settings.json"), loop, dir} {
 		{
 			err := WriteSettingsFile(path, DefaultSettings())
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "write settings"), "%s: error = %v", path, err)
+			if err == nil || !strings.Contains(err.Error(), "write settings") {
+				t.Errorf("%s: error = %v", path, err)
+			}
 		}
 	}
 	{
 		data, err := os.ReadFile(file)
-		assert.Falsef(t, err != nil || string(data) != "keep", "unrelated file = %q, %v", data, err)
+		if err != nil || string(data) != "keep" {
+			t.Errorf("unrelated file = %q, %v", data, err)
+		}
 	}
 	entries, err := os.ReadDir(dir)
-	assert.Falsef(t, err != nil || len(entries) != 2, "leftover files: %v, %v", entries, err)
+	if err != nil || len(entries) != 2 {
+		t.Errorf("leftover files: %v, %v", entries, err)
+	}
 }
 
 // A link whose target steps through ".." after another link leads where the system
@@ -204,11 +221,15 @@ func TestWriteSettingsFileDotDotThroughLink(t *testing.T) {
 
 		{
 			got, err := loadListenerConfig(link)
-			assert.Falsef(t, err != nil || got.GapSize != 7, "relative=%v: the link reads gapSize %v, %v", relative, got.GapSize, err)
+			if err != nil || got.GapSize != 7 {
+				t.Errorf("relative=%v: the link reads gapSize %v, %v", relative, got.GapSize, err)
+			}
 		}
 		{
 			entries, err := os.ReadDir(configDir)
-			assert.Falsef(t, err != nil || len(entries) != 2, "relative=%v: stray files beside the link: %v, %v", relative, entries, err)
+			if err != nil || len(entries) != 2 {
+				t.Errorf("relative=%v: stray files beside the link: %v, %v", relative, entries, err)
+			}
 		}
 	}
 }

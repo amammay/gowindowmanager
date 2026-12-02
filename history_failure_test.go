@@ -401,7 +401,9 @@ func TestFFUnknownActionNeverOpensWindow(t *testing.T) {
 	b.queue("a")
 	s := ffSession(b, false, SubsequentNone)
 	err := s.Perform("not-a-real-action")
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "invalid action"), "err=%v want invalid action", err)
+	if err == nil || !strings.Contains(err.Error(), "invalid action") {
+		t.Fatalf("err=%v want invalid action", err)
+	}
 	if b.opens != 0 || len(b.handles) != 0 || b.displayCalls != 0 || len(s.states) != 0 {
 		t.Fatalf("opens=%d handles=%d displayCalls=%d states=%d", b.opens, len(b.handles), b.displayCalls, len(s.states))
 	}

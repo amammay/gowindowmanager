@@ -215,10 +215,14 @@ func TestCascadeAllDeltaSizeDecoding(t *testing.T) {
 func TestScreensOrderedByXSettingsDecoding(t *testing.T) {
 	for _, value := range []int{1, 2, 3} {
 		got, err := DecodeSettings(strings.NewReader(fmt.Sprintf(`{"version":1,"screensOrderedByX":%d}`, value)))
-		assert.Falsef(t, err != nil || got.ScreensOrderedByX != value, "screensOrderedByX %d decoded as %d, err=%v", value, got.ScreensOrderedByX, err)
+		if err != nil || got.ScreensOrderedByX != value {
+			t.Errorf("screensOrderedByX %d decoded as %d, err=%v", value, got.ScreensOrderedByX, err)
+		}
 	}
 	defaults, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	require.Falsef(t, err != nil || defaults.ScreensOrderedByX != screenOrderingYThenMinX, "default screensOrderedByX = %d, err=%v", defaults.ScreensOrderedByX, err)
+	if err != nil || defaults.ScreensOrderedByX != screenOrderingYThenMinX {
+		t.Fatalf("default screensOrderedByX = %d, err=%v", defaults.ScreensOrderedByX, err)
+	}
 	for _, input := range []string{
 		`{"version":1,"screensOrderedByX":null}`,
 		`{"version":1,"screensOrderedByX":0}`,

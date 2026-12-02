@@ -27,14 +27,18 @@ func TestParseURLTaskValid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseURL(tc.raw)
-			require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.want), "ParseURL(%q) = %+v, %v; want %+v", tc.raw, got, err, tc.want)
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("ParseURL(%q) = %+v, %v; want %+v", tc.raw, got, err, tc.want)
+			}
 		})
 	}
 }
 
 func TestParseURLExecuteActionUnchanged(t *testing.T) {
 	got, err := ParseURL("rectangle://execute-action?name=max&app-bundle-id=com.example.App")
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got, urlRequest{Action: "maximize"}), "got %+v, %v", got, err)
+	if err != nil || !reflect.DeepEqual(got, urlRequest{Action: "maximize"}) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
 }
 
 func TestParseURLTaskInvalid(t *testing.T) {
@@ -115,7 +119,9 @@ func disabledAppsOf(t *testing.T, path string) []string {
 func TestOpenURLTaskRequiresConfig(t *testing.T) {
 	var rec taskRecorder
 	_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app&app-bundle-id=com.example.App"}, rec.deps(noFrontmost(t)))
-	require.Falsef(t, err == nil || err.Error() != "ignore-app requires --config so the change can be saved", "got %v", err)
+	if err == nil || err.Error() != "ignore-app requires --config so the change can be saved" {
+		t.Fatalf("got %v", err)
+	}
 	require.Equal(t, 0, rec.writes, "nothing may be written without --config")
 }
 
@@ -213,7 +219,9 @@ func TestOpenURLTaskFrontmostUnavailable(t *testing.T) {
 	var rec taskRecorder
 	for _, front := range []func() (string, bool){fixedFrontmost("", false), fixedFrontmost("com.example.x", false), fixedFrontmost("", true)} {
 		_, err := runTaskForTest(t, []string{openURLCommand, "rectangle://execute-task?name=ignore-app", "--config", path}, rec.deps(front))
-		require.Falsef(t, err == nil || err.Error() != "could not identify the frontmost application; pass app-bundle-id", "got %v", err)
+		if err == nil || err.Error() != "could not identify the frontmost application; pass app-bundle-id" {
+			t.Fatalf("got %v", err)
+		}
 	}
 	require.Equalf(t, 0, rec.writes, "writes = %d; want 0", rec.writes)
 	after, _ := os.ReadFile(path)
@@ -268,7 +276,11 @@ func TestOpenURLTaskInvalidURLWritesNothing(t *testing.T) {
 func TestApplyDisabledAppTaskDoesNotAlias(t *testing.T) {
 	original := []string{"a", "b"}
 	got, changed := applyDisabledAppTask(original, taskIgnoreApp, "c")
-	require.Falsef(t, !changed || !reflect.DeepEqual(got, []string{"a", "b", "c"}) || !reflect.DeepEqual(original, []string{"a", "b"}), "ignore: got %v, %v; original %v", got, changed, original)
+	if !changed || !reflect.DeepEqual(got, []string{"a", "b", "c"}) || !reflect.DeepEqual(original, []string{"a", "b"}) {
+		t.Fatalf("ignore: got %v, %v; original %v", got, changed, original)
+	}
 	got, changed = applyDisabledAppTask(original, taskUnignoreApp, "a")
-	require.Falsef(t, !changed || !reflect.DeepEqual(got, []string{"b"}) || !reflect.DeepEqual(original, []string{"a", "b"}), "unignore: got %v, %v; original %v", got, changed, original)
+	if !changed || !reflect.DeepEqual(got, []string{"b"}) || !reflect.DeepEqual(original, []string{"a", "b"}) {
+		t.Fatalf("unignore: got %v, %v; original %v", got, changed, original)
+	}
 }

@@ -47,7 +47,9 @@ func TestRectangleImportSnapAreasFromSwiftEncoding(t *testing.T) {
 func TestRectangleImportSnapAreasEmptyAndUnsetValues(t *testing.T) {
 	// An empty dictionary is a configured map with no areas, so nothing snaps.
 	settings, _ := importRectangleString(t, rectangleExport("", `"portraitSnapAreas":`+snapAreaRectangleString(`[]`)))
-	require.Falsef(t, settings.PortraitSnapAreas == nil || len(settings.PortraitSnapAreas) != 0, "empty dictionary must import as configured and empty: %+v", settings.PortraitSnapAreas)
+	if settings.PortraitSnapAreas == nil || len(settings.PortraitSnapAreas) != 0 {
+		t.Fatalf("empty dictionary must import as configured and empty: %+v", settings.PortraitSnapAreas)
+	}
 
 	// A null string is Rectangle's unset value, which keeps this project's default.
 	settings, notes := importRectangleString(t, rectangleExport("", `"landscapeSnapAreas":{"string":null}`))
@@ -126,7 +128,9 @@ func TestRectangleExportSnapAreasFormat(t *testing.T) {
 	// An unconfigured map is the empty object, as upstream encodes an unset string.
 	{
 		member, ok := exportedRectangleDefaults(t, DefaultSettings())["landscapeSnapAreas"]
-		require.Falsef(t, !ok || len(member) != 0, "unconfigured landscape map = %v; want {}", member)
+		if !ok || len(member) != 0 {
+			t.Fatalf("unconfigured landscape map = %v; want {}", member)
+		}
 	}
 }
 

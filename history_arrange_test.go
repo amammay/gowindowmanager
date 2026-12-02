@@ -50,7 +50,9 @@ func TestTileActiveAppExclusionStopsBeforeDisplayAndEnumeration(t *testing.T) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.blocked"), "expected exclusion error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "com.example.blocked") {
+		t.Fatalf("expected exclusion error, got %v", err)
+	}
 	if displayCalls != 0 || focus.enumerationCalls != 0 || state.closed != 1 {
 		t.Fatalf("excluded tile side effects displays=%d enumerate=%d closed=%d", displayCalls, focus.enumerationCalls, state.closed)
 	}
@@ -69,7 +71,9 @@ func TestTileActiveAppContinuesAfterDisappearingWindowAndClosesAllHandles(t *tes
 	}
 	displays := []Display{{Frame: Rect{Width: 90, Height: 60}, Visible: Rect{Width: 90, Height: 60}}}
 	err := tileApplicationWindows(windows, displays, 0, 0, displays[0].Visible, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected partial placement error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected partial placement error, got %v", err)
+	}
 	for i, state := range states {
 		if state.closed != 1 {
 			t.Errorf("window %d closed %d times", i, state.closed)
@@ -134,7 +138,9 @@ func TestTileActiveAppShortcutDispatchesBatch(t *testing.T) {
 	s.activeAppArrangement = func(_ string, _ []string, _ float64, _ screenEdgeGaps) error { calls++; return nil }
 	{
 		err := s.PerformShortcut(Shortcut{Key: "A", Modifiers: []string{"Command"}, Action: "tile-active-app"})
-		require.Falsef(t, err != nil || calls != 1, "shortcut: calls=%d err=%v", calls, err)
+		if err != nil || calls != 1 {
+			t.Fatalf("shortcut: calls=%d err=%v", calls, err)
+		}
 	}
 	{
 		_, err := Placement(Rect{Width: 10, Height: 10}, singleDisplay, 0, "tile-active-app")
@@ -153,7 +159,9 @@ func TestTileActiveAppCleansPartialEnumerationOnError(t *testing.T) {
 		displayCalls++
 		return singleDisplay, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "stopped responding"), "expected enumeration error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "stopped responding") {
+		t.Fatalf("expected enumeration error, got %v", err)
+	}
 	if focusState.closed != 1 || childState.closed != 1 || displayCalls != 1 {
 		t.Fatalf("partial enumeration cleanup focus=%d child=%d displays=%d", focusState.closed, childState.closed, displayCalls)
 	}
@@ -179,7 +187,9 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 	session := newActionSession(DefaultSettings())
 	session.states = tracked
 	err := arrangeApplicationWindows(applicationArrangement{action: "cascade-active-app", windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30, applied: session.recordBatchPlacement})
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected second cascade write failure, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected second cascade write failure, got %v", err)
+	}
 	// The first AX window is placed last. The middle entry fails, while the
 	// final planned entry still runs; all targets use first AX window's size.
 	if states[1].applied[0] != (Rect{X: -120, Y: -60, Width: 120, Height: 100}) || len(states[2].applied) != 1 || states[0].applied[0] != (Rect{X: -180, Y: 0, Width: 120, Height: 100}) {
@@ -210,7 +220,9 @@ func TestCascadeActiveAppUsesFocusedIdentityAndIsCatalogueAction(t *testing.T) {
 	s.activeAppArrangement = func(action string, _ []string, _ float64, _ screenEdgeGaps) error { gotAction = action; return nil }
 	{
 		err := s.Perform("cascade-active-app")
-		require.Falsef(t, err != nil || gotAction != "cascade-active-app", "dispatch action=%q err=%v", gotAction, err)
+		if err != nil || gotAction != "cascade-active-app" {
+			t.Fatalf("dispatch action=%q err=%v", gotAction, err)
+		}
 	}
 	require.True(t, IsAction("cascade-active-app"), "cascade-active-app is missing from action catalogue")
 	{
@@ -307,11 +319,15 @@ func TestCascadeActiveAppConfiguredDeltaReachesPlanner(t *testing.T) {
 	session.activeAppArrangement = func(_ string, _ []string, delta float64, _ screenEdgeGaps) error { gotDelta = delta; return nil }
 	{
 		err := session.Perform("cascade-active-app")
-		require.Falsef(t, err != nil || gotDelta != 50, "configured delta = %v, err=%v; want 50", gotDelta, err)
+		if err != nil || gotDelta != 50 {
+			t.Fatalf("configured delta = %v, err=%v; want 50", gotDelta, err)
+		}
 	}
 	session.UpdateSettings(DefaultSettings())
 	{
 		err := session.Perform("cascade-active-app")
-		require.Falsef(t, err != nil || gotDelta != 30, "reloaded delta = %v, err=%v; want 30", gotDelta, err)
+		if err != nil || gotDelta != 30 {
+			t.Fatalf("reloaded delta = %v, err=%v; want 30", gotDelta, err)
+		}
 	}
 }

@@ -37,10 +37,14 @@ func FuzzParseURL(f *testing.F) {
 		req, err := ParseURL(raw)
 		action, actionErr := ParseActionURL(raw)
 		if err != nil {
-			require.Falsef(t, req != (urlRequest{}) || action != "" || actionErr == nil, "rejected %q still returned %+v, %q, %v", raw, req, action, actionErr)
+			if req != (urlRequest{}) || action != "" || actionErr == nil {
+				t.Fatalf("rejected %q still returned %+v, %q, %v", raw, req, action, actionErr)
+			}
 			return
 		}
-		require.Falsef(t, len(raw) > maxActionURLBytes || strings.Contains(raw, "#"), "accepted an over-long URL or a fragment: %q", raw)
+		if len(raw) > maxActionURLBytes || strings.Contains(raw, "#") {
+			t.Fatalf("accepted an over-long URL or a fragment: %q", raw)
+		}
 		u, err := url.Parse(raw)
 		require.NoErrorf(t, err, "accepted an unparsable URL %q: %v", raw, err)
 		host := "execute-action"
@@ -58,17 +62,25 @@ func FuzzParseURL(f *testing.F) {
 		if req.Task == "" {
 			{
 				_, ok := LookupAction(req.Action)
-				require.Falsef(t, !ok && req.Action != "restore", "%q resolved to unknown action %q", raw, req.Action)
+				if !ok && req.Action != "restore" {
+					t.Fatalf("%q resolved to unknown action %q", raw, req.Action)
+				}
 			}
-			require.Falsef(t, action != req.Action || actionErr != nil || req.BundleID != "" || req.HasBundleID, "%q: action request %+v, ParseActionURL %q %v", raw, req, action, actionErr)
+			if action != req.Action || actionErr != nil || req.BundleID != "" || req.HasBundleID {
+				t.Fatalf("%q: action request %+v, ParseActionURL %q %v", raw, req, action, actionErr)
+			}
 			{
 				canonical := LookupName(req.Action)
 				require.Equalf(t, req.Action, canonical, "%q resolved to the non-canonical name %q", raw, req.Action)
 			}
 			query.Set("name", req.Action)
 		} else {
-			require.Falsef(t, !slices.Contains([]string{taskIgnoreApp, taskUnignoreApp}, req.Task) || req.Action != "" || action != "" || actionErr == nil, "%q: bad task request %+v", raw, req)
-			require.Falsef(t, req.HasBundleID != (req.BundleID != "") || req.HasBundleID && !validBundleID(req.BundleID), "%q: bad bundle identifier %+v", raw, req)
+			if !slices.Contains([]string{taskIgnoreApp, taskUnignoreApp}, req.Task) || req.Action != "" || action != "" || actionErr == nil {
+				t.Fatalf("%q: bad task request %+v", raw, req)
+			}
+			if req.HasBundleID != (req.BundleID != "") || req.HasBundleID && !validBundleID(req.BundleID) {
+				t.Fatalf("%q: bad bundle identifier %+v", raw, req)
+			}
 			// A bundle-id parameter that was given is never replaced by the frontmost app.
 			require.Equalf(t, u.Query().Has("app-bundle-id"), req.HasBundleID, "%q: app-bundle-id was ignored", raw)
 			query.Set("name", req.Task)
@@ -83,7 +95,9 @@ func FuzzParseURL(f *testing.F) {
 			}
 			{
 				again, err := ParseURL(rebuilt)
-				require.Falsef(t, err != nil || again != req, "%q rebuilt as %q gave %+v, %v; want %+v", raw, rebuilt, again, err, req)
+				if err != nil || again != req {
+					t.Fatalf("%q rebuilt as %q gave %+v, %v; want %+v", raw, rebuilt, again, err, req)
+				}
 			}
 		}
 		// The task edit on its own: applying it twice changes nothing more.
@@ -91,7 +105,9 @@ func FuzzParseURL(f *testing.F) {
 			once, _ := applyDisabledAppTask([]string{"com.example.other"}, req.Task, req.BundleID)
 			{
 				twice, changed := applyDisabledAppTask(once, req.Task, req.BundleID)
-				require.Falsef(t, changed || !slices.Equal(once, twice), "task %+v is not idempotent: %v then %v", req, once, twice)
+				if changed || !slices.Equal(once, twice) {
+					t.Fatalf("task %+v is not idempotent: %v then %v", req, once, twice)
+				}
 			}
 		}
 	})

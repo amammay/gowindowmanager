@@ -95,7 +95,9 @@ func TestSMAppServiceEnableRegistersWhenDisabled(t *testing.T) {
 	}
 	require.Equalf(t, string(smAppServiceDescription), desc, "description = %q; want %q", desc, smAppServiceDescription)
 	enabled, err := backend.Enabled()
-	require.Falsef(t, err != nil || !enabled, "Enabled after enable = %v %v", enabled, err)
+	if err != nil || !enabled {
+		t.Fatalf("Enabled after enable = %v %v", enabled, err)
+	}
 }
 
 func TestSMAppServiceEnableReregistersWhenEnabled(t *testing.T) {
@@ -119,7 +121,9 @@ func TestSMAppServiceEnableReportsApprovalNeeded(t *testing.T) {
 	require.Containsf(t, desc, "System Settings > General > Login Items", "description %q does not name the Login Items pane", desc)
 	// Upstream reads only .enabled as on, so a pending approval is not enabled.
 	enabled, err := backend.Enabled()
-	require.Falsef(t, err != nil || enabled, "Enabled with approval pending = %v %v; want false", enabled, err)
+	if err != nil || enabled {
+		t.Fatalf("Enabled with approval pending = %v %v; want false", enabled, err)
+	}
 }
 
 func TestSMAppServiceDisable(t *testing.T) {
@@ -138,7 +142,9 @@ func TestSMAppServiceDisable(t *testing.T) {
 			fake := &fakeSMAppService{status: tc.status}
 			backend := &smAppServiceBackend{native: fake.native()}
 			removed, err := backend.Disable()
-			require.Falsef(t, err != nil || removed != tc.removed, "Disable = %v %v; want %v", removed, err, tc.removed)
+			if err != nil || removed != tc.removed {
+				t.Fatalf("Disable = %v %v; want %v", removed, err, tc.removed)
+			}
 			if !equalStrings(fake.calls, tc.calls) {
 				t.Fatalf("calls = %q; want %q", fake.calls, tc.calls)
 			}
@@ -169,7 +175,9 @@ func TestSMAppServiceErrorsPropagate(t *testing.T) {
 	backend = &smAppServiceBackend{native: fake.native()}
 	{
 		removed, err := backend.Disable()
-		require.Falsef(t, !errors.Is(err, boom) || removed, "Disable = %v %v; want the unregister error and false", removed, err)
+		if !errors.Is(err, boom) || removed {
+			t.Fatalf("Disable = %v %v; want the unregister error and false", removed, err)
+		}
 	}
 }
 
@@ -198,20 +206,28 @@ func TestLaunchAgentBackendDelegatesToAgent(t *testing.T) {
 	backend := &launchAgentBackend{agent: agent}
 	{
 		enabled, err := backend.Enabled()
-		require.Falsef(t, err != nil || enabled, "Enabled before install = %v %v", enabled, err)
+		if err != nil || enabled {
+			t.Fatalf("Enabled before install = %v %v", enabled, err)
+		}
 	}
 	desc, err := backend.Enable("", true)
-	require.Falsef(t, err != nil || desc != agent.plistPath, "Enable = %q %v; want the plist path", desc, err)
+	if err != nil || desc != agent.plistPath {
+		t.Fatalf("Enable = %q %v; want the plist path", desc, err)
+	}
 	{
 		enabled, err := backend.Enabled()
-		require.Falsef(t, err != nil || !enabled, "Enabled after install = %v %v", enabled, err)
+		if err != nil || !enabled {
+			t.Fatalf("Enabled after install = %v %v", enabled, err)
+		}
 	}
 	if !strings.HasPrefix(backend.Describe(), "LaunchAgent at ") {
 		t.Fatalf("Describe = %q", backend.Describe())
 	}
 	{
 		removed, err := backend.Disable()
-		require.Falsef(t, err != nil || !removed, "Disable = %v %v; want true", removed, err)
+		if err != nil || !removed {
+			t.Fatalf("Disable = %v %v; want true", removed, err)
+		}
 	}
 }
 
@@ -267,7 +283,9 @@ func TestLoginItemCommandSMAppServiceInstallRemove(t *testing.T) {
 		t.Fatalf("remove output = %q", out.String())
 	}
 	status, err := agent.Status()
-	require.Falsef(t, err != nil || status.Plist, "SMAppService install wrote a LaunchAgent: status=%+v err=%v", status, err)
+	if err != nil || status.Plist {
+		t.Fatalf("SMAppService install wrote a LaunchAgent: status=%+v err=%v", status, err)
+	}
 }
 
 func TestEnsureLaunchAtLoginWithSMAppService(t *testing.T) {

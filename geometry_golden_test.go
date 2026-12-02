@@ -2,12 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/stretchr/testify/require"
 	"math"
 	"os"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // TestGridGeometryMatchesUpstreamFormulas compares placeOn with the landscape
@@ -39,7 +37,9 @@ func TestGridGeometryMatchesUpstreamFormulas(t *testing.T) {
 				// The deliberate difference: upstream's portrait top cell starts above the display.
 				want[1] = frame.Y
 			}
-			assert.Falsef(t, math.Abs(got.X-want[0]) > 1e-6 || math.Abs(got.Y-want[1]) > 1e-6 || math.Abs(got.Width-want[2]) > 1e-6 || math.Abs(got.Height-want[3]) > 1e-6, "%s on %v: got %v, want %v", name, frame, got, want)
+			if math.Abs(got.X-want[0]) > 1e-6 || math.Abs(got.Y-want[1]) > 1e-6 || math.Abs(got.Width-want[2]) > 1e-6 || math.Abs(got.Height-want[3]) > 1e-6 {
+				t.Errorf("%s on %v: got %v, want %v", name, frame, got, want)
+			}
 		}
 	}
 }

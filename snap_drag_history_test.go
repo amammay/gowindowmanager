@@ -17,7 +17,9 @@ func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
 	h := snapDragHistoryEnv{c: c}
 
 	rect, size, ok := h.LastAction(7)
-	require.Falsef(t, !ok || !size || rect != (Rect{5, 6, 7, 8}), "LastAction = %+v size %v ok %v; want the larger frame, size category", rect, size, ok)
+	if !ok || !size || rect != (Rect{5, 6, 7, 8}) {
+		t.Fatalf("LastAction = %+v size %v ok %v; want the larger frame, size category", rect, size, ok)
+	}
 	{
 		_, _, ok := h.LastAction(8)
 		require.False(t, ok, "an untracked id must have no last action")
@@ -31,7 +33,9 @@ func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
 	require.Equal(t, Rect{}, s.states[0].lastFrame, "ForgetLastAction must clear the last frame")
 	{
 		r, ok := h.RestoreRect(7)
-		require.Falsef(t, !ok || r != (Rect{9, 9, 9, 9}), "RestoreRect after forget = %+v %v; the saved frame must survive", r, ok)
+		if !ok || r != (Rect{9, 9, 9, 9}) {
+			t.Fatalf("RestoreRect after forget = %+v %v; the saved frame must survive", r, ok)
+		}
 	}
 
 	h.ClearRestoreRect(7)
@@ -42,7 +46,9 @@ func TestSnapHistoryLastActionAndSizeCategory(t *testing.T) {
 	h.SetRestoreRect(7, Rect{1, 1, 2, 2})
 	{
 		r, ok := h.RestoreRect(7)
-		require.Falsef(t, !ok || r != (Rect{1, 1, 2, 2}), "SetRestoreRect on a tracked window = %+v %v", r, ok)
+		if !ok || r != (Rect{1, 1, 2, 2}) {
+			t.Fatalf("SetRestoreRect on a tracked window = %+v %v", r, ok)
+		}
 	}
 	if len(s.states) != 1 {
 		t.Fatalf("a tracked window must not gain a state, have %d", len(s.states))
@@ -63,7 +69,9 @@ func TestSnapHistoryAddsUntrackedWindowWithItsOwnHandle(t *testing.T) {
 		t.Fatalf("an untracked dragged window needs one state, have %d", len(s.states))
 	}
 	state := s.states[0]
-	require.Falsef(t, state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "", "state = %+v, want the restore frame and no last action", state)
+	if state.restoreFrame != (Rect{10, 20, 30, 40}) || state.lastAction != "" {
+		t.Fatalf("state = %+v, want the restore frame and no last action", state)
+	}
 	require.NotSame(t, state.window, dragged.w, "the session must hold its own handle, not the controller's")
 	if tap.retains != 1 {
 		t.Fatalf("retains = %d, want 1", tap.retains)

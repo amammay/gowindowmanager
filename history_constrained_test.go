@@ -160,7 +160,9 @@ func TestFFTwoConstrainedFailuresThenSuccessRestoresOriginal(t *testing.T) {
 	}
 	{
 		got, valid := ffMarker(t, s)
-		require.Falsef(t, !valid || got != c2, "marker=%+v valid=%v want newest %+v", got, valid, c2)
+		if !valid || got != c2 {
+			t.Fatalf("marker=%+v valid=%v want newest %+v", got, valid, c2)
+		}
 	}
 	mustPerform(t, s, "left-half", "restore")
 	wantFrame(t, a, orig, "restore")
@@ -188,7 +190,9 @@ func TestFFConstrainedThenPlainFailureKeepsMarkerThenSuccessRestoresOriginal(t *
 	ffAssertStates(t, s, before)
 	{
 		got, valid := ffMarker(t, s)
-		require.Falsef(t, !valid || got != constrained, "plain failure changed marker to %+v valid=%v", got, valid)
+		if !valid || got != constrained {
+			t.Fatalf("plain failure changed marker to %+v valid=%v", got, valid)
+		}
 	}
 	mustPerform(t, s, "left-half", "restore")
 	wantFrame(t, a, orig, "restore")

@@ -39,7 +39,9 @@ func newToggleRig(t *testing.T, todoMode bool, disabled ...string) (*todoHotkeyR
 func requireOnlyTodoBindings(t *testing.T, set []Shortcut) {
 	t.Helper()
 	for _, s := range set {
-		require.Falsef(t, s.Action != todoToggleMarker && s.Action != todoReflowMarker, "configured shortcut %+v registered while suspended: %+v", s, set)
+		if s.Action != todoToggleMarker && s.Action != todoReflowMarker {
+			t.Fatalf("configured shortcut %+v registered while suspended: %+v", s, set)
+		}
 	}
 	require.NotEmptyf(t, set, "no Todo binding registered while suspended")
 }
@@ -87,7 +89,9 @@ func TestWithoutConfiguredShortcutsKeepsOnlyTodoBindings(t *testing.T) {
 			want = append(want, s)
 		}
 	}
-	require.Falsef(t, !reflect.DeepEqual(got, want) || len(got) != 2, "withoutConfiguredShortcuts = %+v, want the two Todo bindings %+v", got, want)
+	if !reflect.DeepEqual(got, want) || len(got) != 2 {
+		t.Fatalf("withoutConfiguredShortcuts = %+v, want the two Todo bindings %+v", got, want)
+	}
 }
 
 func TestPollSuspendsToTodoBindingsAndResumesFullSet(t *testing.T) {
@@ -135,7 +139,9 @@ func TestPollMakesNoNativeCallWhileStateUnchanged(t *testing.T) {
 	for range 5 {
 		noErr(t, rig.h.Poll())
 	}
-	require.False(t, len(rig.fake.startCalls) != starts || rig.fake.stopCalls != stops, "resumed state made native calls on unchanged polls")
+	if len(rig.fake.startCalls) != starts || rig.fake.stopCalls != stops {
+		t.Fatal("resumed state made native calls on unchanged polls")
+	}
 }
 
 func TestPollNilFrontmostNeverSuspends(t *testing.T) {
@@ -143,14 +149,18 @@ func TestPollNilFrontmostNeverSuspends(t *testing.T) {
 	rig.h.frontmost = nil
 	starts := len(rig.fake.startCalls)
 	noErr(t, rig.h.Poll())
-	require.False(t, rig.h.suspended || len(rig.fake.startCalls) != starts || rig.fake.stopCalls != 0, "nil frontmost source changed the registration")
+	if rig.h.suspended || len(rig.fake.startCalls) != starts || rig.fake.stopCalls != 0 {
+		t.Fatal("nil frontmost source changed the registration")
+	}
 }
 
 func TestPollUnavailableBundleIDDoesNotSuspend(t *testing.T) {
 	rig, front := newToggleRig(t, true, toggleDisabledApp)
 	front.bundleID, front.available = toggleDisabledApp, false
 	noErr(t, rig.h.Poll())
-	require.False(t, rig.h.suspended || rig.fake.stopCalls != 0, "an unavailable bundle identifier suspended the shortcuts")
+	if rig.h.suspended || rig.fake.stopCalls != 0 {
+		t.Fatal("an unavailable bundle identifier suspended the shortcuts")
+	}
 }
 
 func TestPollRecoverableFailureIsNotRetriedUntilFrontmostChanges(t *testing.T) {
@@ -285,14 +295,18 @@ func TestRunListenerPollErrorsAreReportedOrFatal(t *testing.T) {
 	var reported []error
 	actions := 0
 	err := runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(err error) { reported = append(reported, err) }, poll: func() error { return recoverable }})
-	require.Falsef(t, actions != 1 || len(reported) != 1 || !errors.Is(reported[0], recoverable), "recoverable poll error: actions=%d reported=%v err=%v", actions, reported, err)
+	if actions != 1 || len(reported) != 1 || !errors.Is(reported[0], recoverable) {
+		t.Fatalf("recoverable poll error: actions=%d reported=%v err=%v", actions, reported, err)
+	}
 
 	fatalErr := &fatalShortcutReloadError{errors.New("cannot restore")}
 	f = &fakeHotkeys{events: []Shortcut{{Key: "A", Action: "left"}, {Key: "B", Action: "right"}}}
 	actions = 0
 	err = runListener(ctx, f, listenerLoop{action: func(Shortcut) error { actions++; return nil }, report: func(error) { require.FailNow(t, "fatal poll error was reported instead of stopping the listener") }, poll: func() error { return fatalErr }})
 	var fatal *fatalShortcutReloadError
-	require.Falsef(t, !errors.As(err, &fatal) || actions != 0, "fatal poll error: err=%v actions=%d", err, actions)
+	if !errors.As(err, &fatal) || actions != 0 {
+		t.Fatalf("fatal poll error: err=%v actions=%d", err, actions)
+	}
 }
 
 func TestValidateRegistrationAcceptsOnlyTodoBindings(t *testing.T) {

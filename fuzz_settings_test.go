@@ -59,7 +59,9 @@ func checkSettingsRoundTrip(t *testing.T, s SettingsSnapshot) []byte {
 		t.Fatalf("round trip changed fields %v\n%s", rectangleSettingsDiff(s, again), encoded)
 	}
 	second, err := EncodeSettings(again)
-	require.Falsef(t, err != nil || !bytes.Equal(encoded, second), "second write differs (%v)\n%s\n%s", err, encoded, second)
+	if err != nil || !bytes.Equal(encoded, second) {
+		t.Fatalf("second write differs (%v)\n%s\n%s", err, encoded, second)
+	}
 	return encoded
 }
 
@@ -145,7 +147,9 @@ func checkSettingsDocument(t *testing.T, input []byte) {
 	var top map[string]json.RawMessage
 	{
 		err := json.Unmarshal(input, &top)
-		require.Falsef(t, err != nil || top == nil, "accepted input is not a JSON object (%v): %q", err, input)
+		if err != nil || top == nil {
+			t.Fatalf("accepted input is not a JSON object (%v): %q", err, input)
+		}
 	}
 	for key := range top {
 		if strings.EqualFold(key, "version") {
@@ -155,7 +159,9 @@ func checkSettingsDocument(t *testing.T, input []byte) {
 	}
 	// A legacy document accepts only the three historic keys.
 	for key := range top {
-		require.Falsef(t, !strings.EqualFold(key, "shortcuts") && !strings.EqualFold(key, "repeatedMaximizeRestoresPrevious") && !strings.EqualFold(key, "subsequentExecutionMode"), "legacy document with key %q was accepted: %q", key, input)
+		if !strings.EqualFold(key, "shortcuts") && !strings.EqualFold(key, "repeatedMaximizeRestoresPrevious") && !strings.EqualFold(key, "subsequentExecutionMode") {
+			t.Fatalf("legacy document with key %q was accepted: %q", key, input)
+		}
 	}
 }
 
@@ -218,15 +224,21 @@ func FuzzLegacySettings(f *testing.F) {
 		}
 		var wantRepeated bool
 		var wantMode string
-		require.Falsef(t, json.Unmarshal([]byte(repeated), &wantRepeated) != nil || json.Unmarshal([]byte(mode), &wantMode) != nil, "mistyped legacy scalar was accepted: %s", input)
+		if json.Unmarshal([]byte(repeated), &wantRepeated) != nil || json.Unmarshal([]byte(mode), &wantMode) != nil {
+			t.Fatalf("mistyped legacy scalar was accepted: %s", input)
+		}
 		if wantMode == "" {
 			wantMode = string(SubsequentNone)
 		}
-		require.Falsef(t, s.RepeatedMaximizeRestoresPrevious != wantRepeated || string(s.SubsequentExecutionMode) != wantMode, "legacy values changed: %v %q from %s", s.RepeatedMaximizeRestoresPrevious, s.SubsequentExecutionMode, input)
+		if s.RepeatedMaximizeRestoresPrevious != wantRepeated || string(s.SubsequentExecutionMode) != wantMode {
+			t.Fatalf("legacy values changed: %v %q from %s", s.RepeatedMaximizeRestoresPrevious, s.SubsequentExecutionMode, input)
+		}
 		var entries []json.RawMessage
 		{
 			err := json.Unmarshal([]byte(shortcuts), &entries)
-			require.Falsef(t, err != nil || len(entries) != len(s.Shortcuts), "legacy shortcuts were replaced (%v): %s", err, input)
+			if err != nil || len(entries) != len(s.Shortcuts) {
+				t.Fatalf("legacy shortcuts were replaced (%v): %s", err, input)
+			}
 		}
 	})
 }

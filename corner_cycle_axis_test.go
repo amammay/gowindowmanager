@@ -246,7 +246,9 @@ func TestCornerCycleExpansionAxisSettingDecoding(t *testing.T) {
 		`{"version":1,"cornerCycleExpansionAxis":true}`,
 	} {
 		_, err := DecodeSettings(strings.NewReader(input))
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cornerCycleExpansionAxis"), "DecodeSettings(%s) error = %v; want error mentioning cornerCycleExpansionAxis", input, err)
+		if err == nil || !strings.Contains(err.Error(), "cornerCycleExpansionAxis") {
+			t.Fatalf("DecodeSettings(%s) error = %v; want error mentioning cornerCycleExpansionAxis", input, err)
+		}
 	}
 
 	{
@@ -276,7 +278,9 @@ func TestCornerCycleExpansionAxisSettingEncodeDecode(t *testing.T) {
 	require.NoError(t, err)
 	{
 		got, err = DecodeSettings(bytes.NewReader(data))
-		require.Falsef(t, err != nil || got.CornerCycleExpansionAxis != 2, "display orientation round trip axis = %d err=%v; want 2", got.CornerCycleExpansionAxis, err)
+		if err != nil || got.CornerCycleExpansionAxis != 2 {
+			t.Fatalf("display orientation round trip axis = %d err=%v; want 2", got.CornerCycleExpansionAxis, err)
+		}
 	}
 
 	invalid := DefaultSettings()
@@ -332,7 +336,9 @@ func TestCornerCycleExpansionModeResolvesAxis(t *testing.T) {
 			assert.Equalf(t, tc.want, got, "coop.CornerCycleAxisFor(%d, coop.Rect(%v)) = %d; want %d", tc.mode, tc.screen, got, tc.want)
 		})
 	}
-	require.False(t, cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2, "corner cycle expansion mode values changed")
+	if cornerCycleExpansionHorizontal != 0 || cornerCycleExpansionVertical != 1 || cornerCycleExpansionDisplayOrientation != 2 {
+		t.Fatal("corner cycle expansion mode values changed")
+	}
 }
 
 // TestCornerWriteOrderFollowsDisplayOrientation checks that the immediate write

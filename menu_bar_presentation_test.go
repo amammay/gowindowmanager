@@ -66,7 +66,9 @@ func TestPresentMenuActionsFollowFocusAndScreens(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := presentMenu(presentationEntries(), state, tc.input)
-			require.Falsef(t, p.ActionEnabled != tc.actionEnabled || p.HideDisplayMoves != tc.hideDisplayMoves, "presentation = %+v; want actionEnabled=%v hideDisplayMoves=%v", p, tc.actionEnabled, tc.hideDisplayMoves)
+			if p.ActionEnabled != tc.actionEnabled || p.HideDisplayMoves != tc.hideDisplayMoves {
+				t.Fatalf("presentation = %+v; want actionEnabled=%v hideDisplayMoves=%v", p, tc.actionEnabled, tc.hideDisplayMoves)
+			}
 			require.True(t, p.ShowKeyEquivalents, "key equivalents hidden while the shortcuts are active")
 		})
 	}
@@ -96,22 +98,32 @@ func TestPresentMenuFrontmostApplicationItems(t *testing.T) {
 	app := presentationInput("com.example.app")
 	p := presentMenu(presentationEntries(), state, app)
 	ignore := presentationItem(t, p, menuTagIgnoreApp)
-	require.Falsef(t, ignore.Hidden || !ignore.Enabled || ignore.State != 0 || ignore.Title != "Ignore Example", "Ignore item = %+v", ignore)
-	require.Falsef(t, ignore.BundleID != "com.example.app" || !ignore.HasBundleID, "Ignore item does not name the application: %+v", ignore)
+	if ignore.Hidden || !ignore.Enabled || ignore.State != 0 || ignore.Title != "Ignore Example" {
+		t.Fatalf("Ignore item = %+v", ignore)
+	}
+	if ignore.BundleID != "com.example.app" || !ignore.HasBundleID {
+		t.Fatalf("Ignore item does not name the application: %+v", ignore)
+	}
 	require.False(t, presentationItem(t, p, menuTagSeparatorIgnore).Hidden, "the Ignore separator is hidden with an application")
 	use := presentationItem(t, p, menuTagUseTodoApp)
-	require.Falsef(t, use.Hidden || !use.Enabled || use.Title != "Use Example as Todo App", "Use as Todo App item = %+v", use)
+	if use.Hidden || !use.Enabled || use.Title != "Use Example as Todo App" {
+		t.Fatalf("Use as Todo App item = %+v", use)
+	}
 
 	// Without an application the two items are hidden and the separator with them.
 	desktop := menuOpenInput{Root: true, Focused: true, ScreenCount: 2}
 	p = presentMenu(presentationEntries(), state, desktop)
-	require.Falsef(t, !presentationItem(t, p, menuTagIgnoreApp).Hidden || !presentationItem(t, p, menuTagSeparatorIgnore).Hidden || !presentationItem(t, p, menuTagUseTodoApp).Hidden, "frontmost items shown without an application: %+v", p.Items)
+	if !presentationItem(t, p, menuTagIgnoreApp).Hidden || !presentationItem(t, p, menuTagSeparatorIgnore).Hidden || !presentationItem(t, p, menuTagUseTodoApp).Hidden {
+		t.Fatalf("frontmost items shown without an application: %+v", p.Items)
+	}
 
 	// Without a configuration file both items cannot write, so they are disabled.
 	unconfigured := state
 	unconfigured.HasConfig = false
 	p = presentMenu(presentationEntries(), unconfigured, app)
-	require.Falsef(t, presentationItem(t, p, menuTagIgnoreApp).Enabled || presentationItem(t, p, menuTagUseTodoApp).Enabled, "configuration items enabled without --config: %+v", p.Items)
+	if presentationItem(t, p, menuTagIgnoreApp).Enabled || presentationItem(t, p, menuTagUseTodoApp).Enabled {
+		t.Fatalf("configuration items enabled without --config: %+v", p.Items)
+	}
 }
 
 func TestPresentMenuIgnoreItemFollowsDisabledApps(t *testing.T) {
@@ -151,7 +163,9 @@ func TestPresentMenuTodoItemsFollowTodoMode(t *testing.T) {
 	on := presentMenu(presentationEntries(), presentationState(), input)
 	{
 		item := presentationItem(t, on, menuTagTodoMode)
-		require.Falsef(t, item.Hidden || item.State != 0, "Todo Mode item while Todo mode is off = %+v", item)
+		if item.Hidden || item.State != 0 {
+			t.Fatalf("Todo Mode item while Todo mode is off = %+v", item)
+		}
 	}
 	{
 		item := presentationItem(t, on, menuTagReflowTodo)
@@ -178,7 +192,9 @@ func TestPresentMenuTodoWindowItemSelectsTheFocusedWindow(t *testing.T) {
 	input := presentationInput("com.todo")
 	input.FocusedWindowID = 9
 	item := presentationItem(t, presentMenu(presentationEntries(), state, input), menuTagUseTodoWindow)
-	require.Falsef(t, item.Hidden || !item.HasBundleID || item.WindowID != 9, "Todo window item = %+v; want it to offer window 9", item)
+	if item.Hidden || !item.HasBundleID || item.WindowID != 9 {
+		t.Fatalf("Todo window item = %+v; want it to offer window 9", item)
+	}
 
 	{
 		item := presentationItem(t, presentMenu(presentationEntries(), state, presentationInput("com.other")), menuTagUseTodoWindow)
@@ -210,7 +226,9 @@ func TestPresentMenuTodoWindowItemSelectsTheFocusedWindow(t *testing.T) {
 	different.FocusedWindowID = 10
 	{
 		item := presentationItem(t, presentMenu(presentationEntries(), alreadySelected, different), menuTagUseTodoWindow)
-		require.Falsef(t, item.Hidden || item.WindowID != 10, "a different Todo window is not offered: %+v", item)
+		if item.Hidden || item.WindowID != 10 {
+			t.Fatalf("a different Todo window is not offered: %+v", item)
+		}
 	}
 
 	todoOff := presentationState()
@@ -224,7 +242,9 @@ func TestPresentMenuTodoWindowItemSelectsTheFocusedWindow(t *testing.T) {
 func TestPresentMenuLaunchAtLoginFollowsTheAgent(t *testing.T) {
 	state := presentationState()
 	item := presentationItem(t, presentMenu(presentationEntries(), state, presentationInput("com.example.app")), menuTagLaunchAtLogin)
-	require.Falsef(t, !item.Enabled || item.State != 0, "Launch at Login item = %+v; want it enabled and unchecked", item)
+	if !item.Enabled || item.State != 0 {
+		t.Fatalf("Launch at Login item = %+v; want it enabled and unchecked", item)
+	}
 	installed := presentationState()
 	installed.LaunchAtLogin = true
 	{
@@ -253,7 +273,9 @@ func TestPresentMenuTodoItemEnablement(t *testing.T) {
 	}
 	{
 		item := presentationItem(t, p, menuTagUseTodoApp)
-		require.Falsef(t, !item.Enabled || item.State != 0, "Use as Todo App for another app = %+v", item)
+		if !item.Enabled || item.State != 0 {
+			t.Fatalf("Use as Todo App for another app = %+v", item)
+		}
 	}
 
 	state.TodoMode = true
@@ -265,7 +287,9 @@ func TestPresentMenuTodoItemEnablement(t *testing.T) {
 	}
 	{
 		item := presentationItem(t, p, menuTagUseTodoApp)
-		require.Falsef(t, item.Enabled || item.State != 1, "Use as Todo App for the Todo app = %+v", item)
+		if item.Enabled || item.State != 1 {
+			t.Fatalf("Use as Todo App for the Todo app = %+v", item)
+		}
 	}
 }
 

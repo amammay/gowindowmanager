@@ -172,7 +172,9 @@ func ffAssertCloses(t *testing.T, b *ffBackend, want []int) {
 // ffRestoreUnavailable asserts the error a restore returns when nothing was tracked.
 func ffRestoreUnavailable(t *testing.T, err error) {
 	t.Helper()
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "restore unavailable"), "restore err=%v, want restore unavailable", err)
+	if err == nil || !strings.Contains(err.Error(), "restore unavailable") {
+		t.Fatalf("restore err=%v, want restore unavailable", err)
+	}
 }
 
 type ffStep struct {

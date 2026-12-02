@@ -168,7 +168,9 @@ func TestSnapControllerReleaseCommitsOnceAndHandsOffWindow(t *testing.T) {
 
 	{
 		got := st.applied
-		require.Falsef(t, len(got) != 1 || got[0] != (Rect{0, 0, 500, 400}), "applied = %+v, want the top-left quarter once", got)
+		if len(got) != 1 || got[0] != (Rect{0, 0, 500, 400}) {
+			t.Fatalf("applied = %+v, want the top-left quarter once", got)
+		}
 	}
 	// The window's first handle went to performWindow, which closes it. The
 	// history keeps a second handle, which the session closes.
@@ -178,7 +180,9 @@ func TestSnapControllerReleaseCommitsOnceAndHandsOffWindow(t *testing.T) {
 	if len(s.states) != 1 {
 		t.Fatalf("states = %d, want the committed window tracked", len(s.states))
 	}
-	require.False(t, len(c.live) != 0 || c.machine.windowElement != nil, "the commit must leave no window held by the controller")
+	if len(c.live) != 0 || c.machine.windowElement != nil {
+		t.Fatal("the commit must leave no window held by the controller")
+	}
 	s.Close()
 	if st.closed != 2 {
 		t.Fatalf("closed after session close = %d, want exactly one close per handle (2)", st.closed)
@@ -193,7 +197,9 @@ func TestSnapControllerGestureWithoutCommitClosesWindowOnce(t *testing.T) {
 	if st.closed != 1 {
 		t.Fatalf("closed = %d, want the window closed once after a release with no zone", st.closed)
 	}
-	require.False(t, len(st.applied) != 0 || len(s.states) != 0, "a release with no zone and no move must not place or track the window")
+	if len(st.applied) != 0 || len(s.states) != 0 {
+		t.Fatal("a release with no zone and no move must not place or track the window")
+	}
 	c.Poll()
 	if st.closed != 1 {
 		t.Fatalf("a later poll must not close the window again, closed = %d", st.closed)
@@ -289,7 +295,9 @@ func TestSnapControllerCommitClearsSizeRestoreAndTransfersHandle(t *testing.T) {
 	if len(st.applied) != 1 || st.applied[0] != (Rect{X: 0, Y: 0, Width: 500, Height: 400}) {
 		t.Fatalf("applied = %+v, want the top-left quarter once", st.applied)
 	}
-	require.False(t, c.machine.nativeSizeRestore != nil || c.machine.releasedRestore != nil, "a commit must leave no size restore for after release")
+	if c.machine.nativeSizeRestore != nil || c.machine.releasedRestore != nil {
+		t.Fatal("a commit must leave no size restore for after release")
+	}
 	// The handle now belongs to the session's history, so the controller does
 	// not close it, and the session closes it once when it closes.
 	if len(s.states) != 1 || len(c.live) != 0 || st.closed != 0 {

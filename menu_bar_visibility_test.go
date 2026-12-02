@@ -159,10 +159,16 @@ func TestSettingsDecodeHideMenubarIconAndRelaunchOpensMenu(t *testing.T) {
 	noErr(t, WriteSettingsFile(path, settings))
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.Falsef(t, !strings.Contains(string(data), `"hideMenubarIcon": true`) || !strings.Contains(string(data), `"relaunchOpensMenu": true`), "written file does not spell the keys: %s", data)
+	if !strings.Contains(string(data), `"hideMenubarIcon": true`) || !strings.Contains(string(data), `"relaunchOpensMenu": true`) {
+		t.Fatalf("written file does not spell the keys: %s", data)
+	}
 	cfg, err := loadListenerConfig(path)
 	require.NoError(t, err)
-	require.Falsef(t, !cfg.HideMenubarIcon || !cfg.RelaunchOpensMenu, "decoded hideMenubarIcon=%v relaunchOpensMenu=%v", cfg.HideMenubarIcon, cfg.RelaunchOpensMenu)
+	if !cfg.HideMenubarIcon || !cfg.RelaunchOpensMenu {
+		t.Fatalf("decoded hideMenubarIcon=%v relaunchOpensMenu=%v", cfg.HideMenubarIcon, cfg.RelaunchOpensMenu)
+	}
 	defaults := DefaultSettings()
-	require.False(t, defaults.HideMenubarIcon || defaults.RelaunchOpensMenu, "hideMenubarIcon and relaunchOpensMenu must default to false")
+	if defaults.HideMenubarIcon || defaults.RelaunchOpensMenu {
+		t.Fatal("hideMenubarIcon and relaunchOpensMenu must default to false")
+	}
 }

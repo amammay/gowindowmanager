@@ -128,7 +128,9 @@ func TestTodoListenerShortcutSetConflictMessages(t *testing.T) {
 	c := todoBindingConfig(true, true)
 	c.TodoToggleShortcut = &Shortcut{Key: "Return", Modifiers: []string{"Option", "Control"}}
 	_, skipped := listenerShortcutSet(c, true)
-	require.Falsef(t, len(skipped) != 1 || !strings.Contains(skipped[0], "toggleTodo") || !strings.Contains(skipped[0], "configured shortcut"), "skipped = %q; want one toggleTodo message naming the configured shortcut", skipped)
+	if len(skipped) != 1 || !strings.Contains(skipped[0], "toggleTodo") || !strings.Contains(skipped[0], "configured shortcut") {
+		t.Fatalf("skipped = %q; want one toggleTodo message naming the configured shortcut", skipped)
+	}
 }
 
 func TestTodoListenerShortcutSetRegisteredChordsAreUnique(t *testing.T) {
@@ -196,8 +198,12 @@ func TestTodoToggleWithoutTodoApplicationRegistersButLogsReflowError(t *testing.
 	c.TodoApplication = ""
 	rig := newTodoHotkeyRig(t, c)
 	err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker})
-	require.Falsef(t, err == nil || !errors.Is(err, errTodoApplicationUnset), "toggle err = %v; want the missing application error from the reflow", err)
-	require.False(t, !rig.r.s.todoModeOn || !hasTodoMarker(rig.fake.registered, todoReflowMarker), "the mode change and re-registration must stand when only the reflow fails")
+	if err == nil || !errors.Is(err, errTodoApplicationUnset) {
+		t.Fatalf("toggle err = %v; want the missing application error from the reflow", err)
+	}
+	if !rig.r.s.todoModeOn || !hasTodoMarker(rig.fake.registered, todoReflowMarker) {
+		t.Fatal("the mode change and re-registration must stand when only the reflow fails")
+	}
 }
 
 func TestTodoReflowPressRunsReflowWithoutChangingMode(t *testing.T) {
@@ -210,7 +216,9 @@ func TestTodoReflowPressRunsReflowWithoutChangingMode(t *testing.T) {
 	if len(rig.todo.state.applied) != 1 {
 		t.Fatalf("todo window applied %v; want one reflow", rig.todo.state.applied)
 	}
-	require.False(t, !rig.r.s.todoModeOn || len(rig.fake.startCalls) != starts, "reflow press changed the mode or re-registered the bindings")
+	if !rig.r.s.todoModeOn || len(rig.fake.startCalls) != starts {
+		t.Fatal("reflow press changed the mode or re-registered the bindings")
+	}
 }
 
 func TestTodoToggleFailureRestoresModeAndRegistration(t *testing.T) {
@@ -219,7 +227,9 @@ func TestTodoToggleFailureRestoresModeAndRegistration(t *testing.T) {
 	rig.fake.startErrs = []error{errors.New("native conflict"), nil}
 	err := rig.h.PerformShortcut(Shortcut{Action: todoToggleMarker})
 	var fatal *fatalShortcutReloadError
-	require.Falsef(t, err == nil || errors.As(err, &fatal), "toggle err = %v; want a recoverable error", err)
+	if err == nil || errors.As(err, &fatal) {
+		t.Fatalf("toggle err = %v; want a recoverable error", err)
+	}
 	require.False(t, rig.r.s.todoModeOn, "failed toggle left Todo mode on")
 	if !reflect.DeepEqual(rig.fake.registered, before) || !reflect.DeepEqual(rig.h.registered, before) {
 		t.Fatalf("registration not restored: fake %+v, listener %+v; want %+v", rig.fake.registered, rig.h.registered, before)
@@ -247,7 +257,9 @@ func TestTodoShortcutsSuppressedInMissionControl(t *testing.T) {
 			require.NoErrorf(t, err, "%s: %v", action, err)
 		}
 	}
-	require.False(t, rig.r.s.todoModeOn || len(rig.todo.state.applied) != 0 || len(rig.fake.startCalls) != starts, "a Todo shortcut acted while Mission Control was active")
+	if rig.r.s.todoModeOn || len(rig.todo.state.applied) != 0 || len(rig.fake.startCalls) != starts {
+		t.Fatal("a Todo shortcut acted while Mission Control was active")
+	}
 	require.NotEmpty(t, rig.logs.lines, "suppressed Todo shortcuts were not logged")
 }
 
@@ -269,7 +281,9 @@ func TestTodoReloadRuleKeepsToggleUnlessFileChanges(t *testing.T) {
 
 	// The file still says off, so the toggled mode is kept.
 	rig.applyReload(t, fileOff)
-	require.False(t, !rig.r.s.todoModeOn || !hasTodoMarker(rig.fake.registered, todoReflowMarker), "reload with an unchanged file value dropped the toggled mode")
+	if !rig.r.s.todoModeOn || !hasTodoMarker(rig.fake.registered, todoReflowMarker) {
+		t.Fatal("reload with an unchanged file value dropped the toggled mode")
+	}
 
 	// The file changes to on, so the file's value wins.
 	rig.applyReload(t, fileOn)
@@ -278,7 +292,9 @@ func TestTodoReloadRuleKeepsToggleUnlessFileChanges(t *testing.T) {
 	// Toggle off, then reload the unchanged file (still on): the override holds.
 	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
 	rig.applyReload(t, fileOn)
-	require.False(t, rig.r.s.todoModeOn || hasTodoMarker(rig.fake.registered, todoReflowMarker), "reload with an unchanged file value restored the file's mode over the toggle")
+	if rig.r.s.todoModeOn || hasTodoMarker(rig.fake.registered, todoReflowMarker) {
+		t.Fatal("reload with an unchanged file value restored the file's mode over the toggle")
+	}
 
 	// Toggle on again, then the file changes to off: the file's value wins.
 	mustShortcut(t, rig.h, Shortcut{Action: todoToggleMarker})
@@ -329,7 +345,9 @@ func TestTodoToggleNeverWritesSettingsFile(t *testing.T) {
 	require.NoError(t, err)
 	afterInfo, err := os.Stat(path)
 	require.NoError(t, err)
-	require.False(t, !bytes.Equal(before, after) || !afterInfo.ModTime().Equal(info.ModTime()), "the toggle wrote the settings file")
+	if !bytes.Equal(before, after) || !afterInfo.ModTime().Equal(info.ModTime()) {
+		t.Fatal("the toggle wrote the settings file")
+	}
 }
 
 func TestTodoRegistrationValidation(t *testing.T) {
@@ -339,7 +357,9 @@ func TestTodoRegistrationValidation(t *testing.T) {
 
 	{
 		out, err := validateRegistrationShortcuts([]Shortcut{configured, toggle, reflow})
-		require.Falsef(t, err != nil || len(out) != 3 || out[1].Action != todoToggleMarker || out[2].Action != todoReflowMarker, "valid registration set rejected or reordered: %+v, %v", out, err)
+		if err != nil || len(out) != 3 || out[1].Action != todoToggleMarker || out[2].Action != todoReflowMarker {
+			t.Fatalf("valid registration set rejected or reordered: %+v, %v", out, err)
+		}
 	}
 
 	var thirtyTwo []Shortcut
@@ -391,25 +411,39 @@ func TestTodoShortcutSettingsDefaults(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 	require.NoError(t, err)
 	want := &Shortcut{Key: "B", Modifiers: []string{"Control", "Option"}}
-	require.Falsef(t, got.TodoToggleShortcut == nil || !reflect.DeepEqual(*got.TodoToggleShortcut, *want), "toggleTodo default = %+v; want %+v", got.TodoToggleShortcut, want)
+	if got.TodoToggleShortcut == nil || !reflect.DeepEqual(*got.TodoToggleShortcut, *want) {
+		t.Fatalf("toggleTodo default = %+v; want %+v", got.TodoToggleShortcut, want)
+	}
 	wantReflow := &Shortcut{Key: "N", Modifiers: []string{"Control", "Option"}}
-	require.Falsef(t, got.TodoReflowShortcut == nil || !reflect.DeepEqual(*got.TodoReflowShortcut, *wantReflow), "reflowTodo default = %+v; want %+v", got.TodoReflowShortcut, wantReflow)
+	if got.TodoReflowShortcut == nil || !reflect.DeepEqual(*got.TodoReflowShortcut, *wantReflow) {
+		t.Fatalf("reflowTodo default = %+v; want %+v", got.TodoReflowShortcut, wantReflow)
+	}
 }
 
 func TestTodoShortcutSettingsParse(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"toggleTodo":{},"reflowTodo":{}}`))
 	require.NoError(t, err)
-	require.Falsef(t, got.TodoToggleShortcut != nil || got.TodoReflowShortcut != nil, "empty objects should be unbound: %+v %+v", got.TodoToggleShortcut, got.TodoReflowShortcut)
+	if got.TodoToggleShortcut != nil || got.TodoReflowShortcut != nil {
+		t.Fatalf("empty objects should be unbound: %+v %+v", got.TodoToggleShortcut, got.TodoReflowShortcut)
+	}
 
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"toggleTodo":{"key":"b","modifiers":["cmd","ctrl"]},"reflowTodo":{"key":"Return","modifiers":["Shift"]}}`))
 	require.NoError(t, err)
-	require.Falsef(t, got.TodoToggleShortcut == nil || got.TodoToggleShortcut.Key != "B" || !reflect.DeepEqual(got.TodoToggleShortcut.Modifiers, []string{"Control", "Command"}), "toggleTodo = %+v", got.TodoToggleShortcut)
-	require.Falsef(t, got.TodoReflowShortcut == nil || got.TodoReflowShortcut.Key != "Return" || !reflect.DeepEqual(got.TodoReflowShortcut.Modifiers, []string{"Shift"}), "reflowTodo = %+v", got.TodoReflowShortcut)
-	require.Falsef(t, got.TodoReflowShortcut.Action != "" || len(got.TodoReflowShortcut.Actions) != 0, "reflowTodo carries an action: %+v", got.TodoReflowShortcut)
+	if got.TodoToggleShortcut == nil || got.TodoToggleShortcut.Key != "B" || !reflect.DeepEqual(got.TodoToggleShortcut.Modifiers, []string{"Control", "Command"}) {
+		t.Fatalf("toggleTodo = %+v", got.TodoToggleShortcut)
+	}
+	if got.TodoReflowShortcut == nil || got.TodoReflowShortcut.Key != "Return" || !reflect.DeepEqual(got.TodoReflowShortcut.Modifiers, []string{"Shift"}) {
+		t.Fatalf("reflowTodo = %+v", got.TodoReflowShortcut)
+	}
+	if got.TodoReflowShortcut.Action != "" || len(got.TodoReflowShortcut.Actions) != 0 {
+		t.Fatalf("reflowTodo carries an action: %+v", got.TodoReflowShortcut)
+	}
 
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"allowAnyShortcut":true,"reflowTodo":{"key":"N"}}`))
 	require.NoErrorf(t, err, "modifier-less reflowTodo with allowAnyShortcut: %v", err)
-	require.Falsef(t, got.TodoReflowShortcut == nil || len(got.TodoReflowShortcut.Modifiers) != 0, "reflowTodo = %+v", got.TodoReflowShortcut)
+	if got.TodoReflowShortcut == nil || len(got.TodoReflowShortcut.Modifiers) != 0 {
+		t.Fatalf("reflowTodo = %+v", got.TodoReflowShortcut)
+	}
 }
 
 func TestTodoShortcutSettingsRejected(t *testing.T) {
@@ -433,7 +467,9 @@ func TestTodoShortcutSettingsRejected(t *testing.T) {
 	for _, tc := range rejected {
 		t.Run(tc.json, func(t *testing.T) {
 			_, err := DecodeSettings(strings.NewReader(tc.json))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.want), "DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("DecodeSettings(%s) err = %v; want rejection naming %s", tc.json, err, tc.want)
+			}
 		})
 	}
 }
@@ -457,7 +493,9 @@ func TestTodoShortcutSettingsEncodeRoundTrip(t *testing.T) {
 	bound.TodoToggleShortcut = &Shortcut{Key: "G"}
 	{
 		got := decodeBytes(t, mustEncode(t, bound))
-		require.Falsef(t, got.TodoToggleShortcut == nil || got.TodoToggleShortcut.Key != "G" || len(got.TodoToggleShortcut.Modifiers) != 0, "modifier-less round trip = %+v", got.TodoToggleShortcut)
+		if got.TodoToggleShortcut == nil || got.TodoToggleShortcut.Key != "G" || len(got.TodoToggleShortcut.Modifiers) != 0 {
+			t.Fatalf("modifier-less round trip = %+v", got.TodoToggleShortcut)
+		}
 	}
 	{
 		got := decodeBytes(t, mustEncode(t, DefaultSettings()))
@@ -468,6 +506,8 @@ func TestTodoShortcutSettingsEncodeRoundTrip(t *testing.T) {
 	bad.TodoReflowShortcut = &Shortcut{Key: ""}
 	{
 		_, err := EncodeSettings(bad)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "reflowTodo"), "EncodeSettings(empty reflow key) err = %v; want rejection naming reflowTodo", err)
+		if err == nil || !strings.Contains(err.Error(), "reflowTodo") {
+			t.Fatalf("EncodeSettings(empty reflow key) err = %v; want rejection naming reflowTodo", err)
+		}
 	}
 }

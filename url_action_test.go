@@ -33,7 +33,9 @@ func TestParseActionURLValid(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParseActionURL(tc.raw)
-			require.Falsef(t, err != nil || got != tc.want, "ParseActionURL(%q) = %q, %v; want %q", tc.raw, got, err, tc.want)
+			if err != nil || got != tc.want {
+				t.Fatalf("ParseActionURL(%q) = %q, %v; want %q", tc.raw, got, err, tc.want)
+			}
 		})
 	}
 }
@@ -42,7 +44,9 @@ func TestParseActionURLEveryCatalogueAction(t *testing.T) {
 	for _, def := range ActionList() {
 		raw := "rectangle://execute-action?name=" + def.Name
 		got, err := ParseActionURL(raw)
-		require.Falsef(t, err != nil || got != def.Name, "ParseActionURL(%q) = %q, %v; want %q", raw, got, err, def.Name)
+		if err != nil || got != def.Name {
+			t.Fatalf("ParseActionURL(%q) = %q, %v; want %q", raw, got, err, def.Name)
+		}
 	}
 }
 
@@ -84,7 +88,9 @@ func TestParseActionURLInvalid(t *testing.T) {
 			got, err := ParseActionURL(tc.raw)
 			require.Errorf(t, err, "ParseActionURL(%q) = %q; expected error", tc.raw, got)
 			require.Equalf(t, string(""), got, "ParseActionURL(%q) returned action %q with error", tc.raw, got)
-			require.Falsef(t, tc.wantSubstring != "" && !strings.Contains(err.Error(), tc.wantSubstring), "ParseActionURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
+			if tc.wantSubstring != "" && !strings.Contains(err.Error(), tc.wantSubstring) {
+				t.Fatalf("ParseActionURL(%q) error %q does not mention %q", tc.raw, err, tc.wantSubstring)
+			}
 		})
 	}
 }
@@ -99,13 +105,17 @@ func TestParseActionURLRejectsOverlongInput(t *testing.T) {
 	require.Lenf(t, atLimit, maxActionURLBytes, "test setup: length %d", len(atLimit))
 	{
 		got, err := ParseActionURL(atLimit)
-		require.Falsef(t, err != nil || got != "left-half", "URL at the limit: got %q, %v", got, err)
+		if err != nil || got != "left-half" {
+			t.Fatalf("URL at the limit: got %q, %v", got, err)
+		}
 	}
 }
 
 func TestParseActionURLRestoreMatchesOneShot(t *testing.T) {
 	got, err := ParseActionURL("rectangle://execute-action?name=restore")
-	require.Falsef(t, err != nil || got != "restore", "got %q, %v", got, err)
+	if err != nil || got != "restore" {
+		t.Fatalf("got %q, %v", got, err)
+	}
 	noOpen := func() (historyWindow, error) { require.FailNow(t, "restore must not open a window"); return nil, nil }
 	noDisplays := func() ([]Display, int, error) {
 		require.FailNow(t, "restore must not read displays")
@@ -118,15 +128,21 @@ func TestParseActionURLRestoreMatchesOneShot(t *testing.T) {
 			cursorLocation: cursorLocation,
 			warpCursor:     warpCursor,
 		}, nil)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "running listener session"), "restore via URL: got %v", err)
+		if err == nil || !strings.Contains(err.Error(), "running listener session") {
+			t.Fatalf("restore via URL: got %v", err)
+		}
 	}
 }
 
 func TestOpenURLCommandParsing(t *testing.T) {
 	cmd, path, help, err := parseCommand([]string{openURLCommand, "rectangle://execute-action?name=left-half"})
-	require.Falsef(t, err != nil || help || cmd != openURLCommand || path != "", "got %q %q %v %v", cmd, path, help, err)
+	if err != nil || help || cmd != openURLCommand || path != "" {
+		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
+	}
 	cmd, path, help, err = parseCommand([]string{openURLCommand, "rectangle://execute-action?name=left-half", "--config", "f.json"})
-	require.Falsef(t, err != nil || help || cmd != openURLCommand || path != "f.json", "got %q %q %v %v", cmd, path, help, err)
+	if err != nil || help || cmd != openURLCommand || path != "f.json" {
+		t.Fatalf("got %q %q %v %v", cmd, path, help, err)
+	}
 	for _, args := range [][]string{
 		{openURLCommand},
 		{openURLCommand, ""},
@@ -167,7 +183,9 @@ func TestExistingCommandsUnchangedByOpenURL(t *testing.T) {
 				require.Errorf(t, err, "%v: expected error", tc.args)
 				return
 			}
-			require.Falsef(t, err != nil || help != tc.help || cmd != tc.cmd || path != tc.path, "%v: got %q %q %v %v", tc.args, cmd, path, help, err)
+			if err != nil || help != tc.help || cmd != tc.cmd || path != tc.path {
+				t.Fatalf("%v: got %q %q %v %v", tc.args, cmd, path, help, err)
+			}
 		})
 	}
 }

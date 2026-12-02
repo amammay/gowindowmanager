@@ -133,7 +133,9 @@ func TestPlanAcrossMoveWraps(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, opposed := planAcrossMove(displays, tc.current, tc.action, screenOrderingMinX)
-			require.Falsef(t, got != tc.want || opposed != tc.opposed, "planAcrossMove(%d, %s) = %d, %s; want %d, %s", tc.current, tc.action, got, opposed, tc.want, tc.opposed)
+			if got != tc.want || opposed != tc.opposed {
+				t.Fatalf("planAcrossMove(%d, %s) = %d, %s; want %d, %s", tc.current, tc.action, got, opposed, tc.want, tc.opposed)
+			}
 		})
 	}
 }

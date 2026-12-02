@@ -135,7 +135,9 @@ func TestDockScreenFrameRejectsTiesAndSmallOverlaps(t *testing.T) {
 	centered := Rect{800, 755, 200, 45}
 	{
 		screen, ok := dockScreenFrame(centered, []Rect{left, right})
-		require.Falsef(t, !ok || screen != left, "dockScreenFrame = %+v (%v); want the left screen", screen, ok)
+		if !ok || screen != left {
+			t.Fatalf("dockScreenFrame = %+v (%v); want the left screen", screen, ok)
+		}
 	}
 }
 

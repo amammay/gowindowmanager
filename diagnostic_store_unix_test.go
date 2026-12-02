@@ -25,14 +25,18 @@ func TestDiagnosticStoreLimits(t *testing.T) {
 	require.NoError(t, err)
 	{
 		lines := bytes.Count(data, []byte{'\n'})
-		require.Falsef(t, lines != diagnosticRecordLimit || !bytes.HasPrefix(data, []byte("{\"index\":1}\n")), "retained %d records beginning with %.20s", lines, data)
+		if lines != diagnosticRecordLimit || !bytes.HasPrefix(data, []byte("{\"index\":1}\n")) {
+			t.Fatalf("retained %d records beginning with %.20s", lines, data)
+		}
 	}
 	large := []byte(fmt.Sprintf("{\"message\":\"%s\"}\n", strings.Repeat("x", diagnosticByteLimit/2)))
 	for i := 0; i < 2; i++ {
 		noErr(t, appendDiagnostic(dir, large))
 	}
 	data, err = readDiagnosticStore(dir)
-	require.Falsef(t, err != nil || !bytes.Equal(data, large), "expected only newest large record, got %d bytes, error %v", len(data), err)
+	if err != nil || !bytes.Equal(data, large) {
+		t.Fatalf("expected only newest large record, got %d bytes, error %v", len(data), err)
+	}
 	for _, entry := range []struct {
 		path string
 		mode os.FileMode
@@ -90,7 +94,9 @@ func TestDiagnosticExportIsReadOnly(t *testing.T) {
 		t.Fatalf("export = %q, expected %q, error %v", output.String(), data, err)
 	}
 	scanner := bufio.NewScanner(&output)
-	require.Falsef(t, !scanner.Scan() || strings.Contains(scanner.Text(), "confidential") || scanner.Scan(), "expected one redacted diagnostic")
+	if !scanner.Scan() || strings.Contains(scanner.Text(), "confidential") || scanner.Scan() {
+		t.Fatalf("expected one redacted diagnostic")
+	}
 }
 
 func TestDiagnosticStoreRejectsSymlink(t *testing.T) {
@@ -109,6 +115,8 @@ func TestDiagnosticStoreRejectsSymlink(t *testing.T) {
 	}
 	{
 		data, err := os.ReadFile(target)
-		require.Falsef(t, err != nil || string(data) != "private data", "unrelated file changed, error %v", err)
+		if err != nil || string(data) != "private data" {
+			t.Fatalf("unrelated file changed, error %v", err)
+		}
 	}
 }

@@ -68,5 +68,7 @@ func TestSnapCocoaZoneIsResolvedOnDisplayOfEvent(t *testing.T) {
 	c := &snapDragController{opts: snapAreaOptionsFor(DefaultSettings())}
 	c.session = &actionSession{displays: func() ([]Display, int, error) { return ds, 0, nil }}
 	area := c.resolve(snaparea.Point{X: 1995, Y: 1}, nil)
-	require.Falsef(t, area == nil || area.Screen != 1 || area.Action != "top-right", "area = %+v, want top-right on display 1", area)
+	if area == nil || area.Screen != 1 || area.Action != "top-right" {
+		t.Fatalf("area = %+v, want top-right on display 1", area)
+	}
 }

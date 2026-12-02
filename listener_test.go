@@ -118,10 +118,14 @@ func TestExecuteRoutesAndRejectsBeforeEffects(t *testing.T) {
 		err := execute([]string{"typo"}, io.Discard, io.Discard, action, listen)
 		require.Error(t, err, "expected invalid argument error")
 	}
-	require.False(t, actions != 0 || listens != 0, "invalid command caused native work")
+	if actions != 0 || listens != 0 {
+		t.Fatal("invalid command caused native work")
+	}
 	noErr(t, execute([]string{"right"}, io.Discard, io.Discard, action, listen))
 	noErr(t, execute([]string{"listen"}, io.Discard, io.Discard, action, listen))
-	require.Falsef(t, actions != 1 || listens != 1, "actions=%d listens=%d", actions, listens)
+	if actions != 1 || listens != 1 {
+		t.Fatalf("actions=%d listens=%d", actions, listens)
+	}
 }
 
 type fakeReconfigurableHotkeys struct {
@@ -207,7 +211,9 @@ func TestReplaceShortcutBindingsRestoresOldAfterConflict(t *testing.T) {
 	f := &fakeReconfigurableHotkeys{startErrs: []error{errors.New("native conflict"), nil}}
 	err := replaceShortcutBindings(f, []Shortcut{old}, []Shortcut{next})
 	var fatal *fatalShortcutReloadError
-	require.Falsef(t, err == nil || errors.As(err, &fatal), "expected recoverable conflict, got %v", err)
+	if err == nil || errors.As(err, &fatal) {
+		t.Fatalf("expected recoverable conflict, got %v", err)
+	}
 	if len(f.registered) != 1 || f.registered[0].Key != "A" || f.stopCalls != 2 || len(f.startCalls) != 2 {
 		t.Fatalf("registrar not restored: %+v stops=%d starts=%v", f.registered, f.stopCalls, f.startCalls)
 	}
@@ -274,5 +280,7 @@ func TestListenerReportsPollAndCleanupErrors(t *testing.T) {
 	stopErr := errors.New("cleanup failed")
 	f := &fakeHotkeys{nextErr: pollErr, stopErr: stopErr}
 	err := runListener(context.Background(), f, listenerLoop{action: func(Shortcut) error { return nil }, report: func(error) {}})
-	require.Falsef(t, !errors.Is(err, pollErr) || !errors.Is(err, stopErr), "error %v must include both poll and cleanup failures", err)
+	if !errors.Is(err, pollErr) || !errors.Is(err, stopErr) {
+		t.Fatalf("error %v must include both poll and cleanup failures", err)
+	}
 }

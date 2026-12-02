@@ -274,7 +274,9 @@ func TestAcrossVerticalNearestTieNoOverlapAndWrap(t *testing.T) {
 		ds := OrderedDisplays([]Display{source, narrow, wide})
 		sourceIdx := BestDisplay(source.Frame, ds, 0)
 		idx, ok := verticalNeighborIndex(ds, sourceIdx, true, false)
-		require.Falsef(t, !ok || ds[idx].Frame != wide.Frame, "tie chose %v, want wider overlap %v", ok, wide.Frame)
+		if !ok || ds[idx].Frame != wide.Frame {
+			t.Fatalf("tie chose %v, want wider overlap %v", ok, wide.Frame)
+		}
 	})
 	t.Run("repeated top lands on nearest above screen", func(t *testing.T) {
 		near := Display{Frame: Rect{100, -200, 300, 200}, Visible: Rect{100, -200, 300, 200}}

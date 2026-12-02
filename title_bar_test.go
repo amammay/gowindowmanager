@@ -374,7 +374,9 @@ func TestTitleBarClickSkippedWhenWindowNotFocused(t *testing.T) {
 	f.native.hit = titleBarWindowHit(&fakeWindow{state: other, snapshot: other.frame})
 	f.backend.next = []string{"a"}
 	f.click(t)
-	assert.Falsef(t, len(f.state.applied) != 0 || len(other.applied) != 0, "a window was moved although the clicked window was not focused")
+	if len(f.state.applied) != 0 || len(other.applied) != 0 {
+		t.Errorf("a window was moved although the clicked window was not focused")
+	}
 	if f.state.closed == 0 || len(f.logs) == 0 {
 		t.Errorf("focused window not closed or skip not logged: closed=%d logs=%v", f.state.closed, f.logs)
 	}
@@ -456,12 +458,16 @@ func TestDoubleClickTitleBarDefaults(t *testing.T) {
 func TestDoubleClickTitleBarDecodeAndRoundTrip(t *testing.T) {
 	s, err := decodeTitleBarSettings(t, `{"version":1,"doubleClickTitleBar":"restore","doubleClickTitleBarRestore":false,"doubleClickTitleBarIgnoredApps":["com.example.a"],"doubleClickToolBarIgnoredApps":[]}`)
 	require.NoError(t, err)
-	require.Falsef(t, s.DoubleClickTitleBar != "restore" || s.DoubleClickTitleBarRestore || len(s.DoubleClickTitleBarIgnoredApps) != 1 || len(s.DoubleClickToolBarIgnoredApps) != 0, "decoded %+v", s)
+	if s.DoubleClickTitleBar != "restore" || s.DoubleClickTitleBarRestore || len(s.DoubleClickTitleBarIgnoredApps) != 1 || len(s.DoubleClickToolBarIgnoredApps) != 0 {
+		t.Fatalf("decoded %+v", s)
+	}
 	data, err := EncodeSettings(s)
 	require.NoError(t, err)
 	again, err := DecodeSettings(bytes.NewReader(data))
 	require.NoError(t, err)
-	assert.Falsef(t, again.DoubleClickTitleBar != "restore" || again.DoubleClickTitleBarRestore || again.DoubleClickTitleBarIgnoredApps[0] != "com.example.a" || len(again.DoubleClickToolBarIgnoredApps) != 0, "round trip changed settings: %+v", again)
+	if again.DoubleClickTitleBar != "restore" || again.DoubleClickTitleBarRestore || again.DoubleClickTitleBarIgnoredApps[0] != "com.example.a" || len(again.DoubleClickToolBarIgnoredApps) != 0 {
+		t.Errorf("round trip changed settings: %+v", again)
+	}
 	var keys map[string]json.RawMessage
 	noErr(t, json.Unmarshal(data, &keys))
 	if string(keys["doubleClickToolBarIgnoredApps"]) != "[]" {
@@ -519,7 +525,9 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 	unmappable := strings.Replace(doc, `"int":3`, `"int":7`, 1)
 	settings, notes, err = ImportRectangleConfig(strings.NewReader(unmappable))
 	require.NoError(t, err)
-	assert.Falsef(t, settings.DoubleClickTitleBar != "" || !hasImportNote(notes, importNoteSkipped, "defaults.doubleClickTitleBar"), "unmappable value not reported: action %q, notes %+v", settings.DoubleClickTitleBar, notes)
+	if settings.DoubleClickTitleBar != "" || !hasImportNote(notes, importNoteSkipped, "defaults.doubleClickTitleBar") {
+		t.Errorf("unmappable value not reported: action %q, notes %+v", settings.DoubleClickTitleBar, notes)
+	}
 
 	restoreDoc := strings.Replace(doc, `"int":3`, `"int":20`, 1)
 	settings, _, err = ImportRectangleConfig(strings.NewReader(restoreDoc))
@@ -532,7 +540,9 @@ func TestDoubleClickTitleBarRectangleImportExport(t *testing.T) {
 	source.DoubleClickTitleBarIgnoredApps = []string{"com.example.b"}
 	data, _, err := ExportRectangleConfig(source)
 	require.NoError(t, err)
-	assert.Falsef(t, !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)), "left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
+	if !bytes.Contains(data, []byte(`"doubleClickTitleBar": {`)) || !bytes.Contains(data, []byte(`"int": 1`)) {
+		t.Errorf("left-half exported without Rectangle value 1 (leftHalf 0 plus one): %s", data)
+	}
 	back, _, err := ImportRectangleConfig(bytes.NewReader(data))
 	require.NoError(t, err)
 	assert.Equal(t, "left-half", back.DoubleClickTitleBar)

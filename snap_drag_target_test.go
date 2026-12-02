@@ -72,21 +72,35 @@ func TestSnapDragCanSnapModifiers(t *testing.T) {
 	ev := func(mods uint64) snapdrag.Event { return snapdrag.Event{Modifiers: mods} }
 
 	none := newSnapDragMachine(snapdrag.Config{}, snapDragDeps{})
-	require.Falsef(t, !none.canSnap(ev(0)) || !none.canSnap(ev(cmd|opt)), "no required modifiers should allow any event")
+	if !none.canSnap(ev(0)) || !none.canSnap(ev(cmd|opt)) {
+		t.Fatalf("no required modifiers should allow any event")
+	}
 
 	cmdOnly := newSnapDragMachine(snapdrag.Config{SnapModifiers: cmd}, snapDragDeps{})
-	require.Falsef(t, !cmdOnly.canSnap(ev(cmd)) || !cmdOnly.canSnap(ev(cmd|0x1)), "bits outside the device-independent mask should be ignored")
-	require.Falsef(t, cmdOnly.canSnap(ev(0)) || cmdOnly.canSnap(ev(cmd|opt)), "a missing or extra modifier should prevent snapping")
+	if !cmdOnly.canSnap(ev(cmd)) || !cmdOnly.canSnap(ev(cmd|0x1)) {
+		t.Fatalf("bits outside the device-independent mask should be ignored")
+	}
+	if cmdOnly.canSnap(ev(0)) || cmdOnly.canSnap(ev(cmd|opt)) {
+		t.Fatalf("a missing or extra modifier should prevent snapping")
+	}
 }
 
 func TestSnapDragConfigFrom(t *testing.T) {
 	cfg := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: 0x100000, UnsnapRestore: true, UnsnapRestoreFromSizeChange: false})
-	require.Falsef(t, cfg.SnapModifiers != 0x100000 || !cfg.UnsnapRestore || cfg.UnsnapRestoreFromSizeChange, "config = %+v", cfg)
-	require.Falsef(t, cfg.ObtainWindowOnClick || cfg.HapticFeedbackOnSnap, "zero settings must leave the lookup and haptic fields false: %+v", cfg)
+	if cfg.SnapModifiers != 0x100000 || !cfg.UnsnapRestore || cfg.UnsnapRestoreFromSizeChange {
+		t.Fatalf("config = %+v", cfg)
+	}
+	if cfg.ObtainWindowOnClick || cfg.HapticFeedbackOnSnap {
+		t.Fatalf("zero settings must leave the lookup and haptic fields false: %+v", cfg)
+	}
 	def := snapDragConfigFrom(DefaultSettings())
-	require.Falsef(t, !def.ObtainWindowOnClick || def.HapticFeedbackOnSnap, "defaults = %+v; obtainWindowOnClick is on and hapticFeedbackOnSnap is off", def)
+	if !def.ObtainWindowOnClick || def.HapticFeedbackOnSnap {
+		t.Fatalf("defaults = %+v; obtainWindowOnClick is on and hapticFeedbackOnSnap is off", def)
+	}
 	on := snapDragConfigFrom(SettingsSnapshot{ObtainWindowOnClick: false, HapticFeedbackOnSnap: true})
-	require.Falsef(t, on.ObtainWindowOnClick || !on.HapticFeedbackOnSnap, "config = %+v", on)
+	if on.ObtainWindowOnClick || !on.HapticFeedbackOnSnap {
+		t.Fatalf("config = %+v", on)
+	}
 	{
 		got := snapDragConfigFrom(SettingsSnapshot{SnapModifiers: -5}).SnapModifiers
 		require.Equalf(t, uint64(0), got, "negative snap modifiers = %d, want 0", got)
@@ -99,7 +113,9 @@ func TestSnapDragObtainWindowOnClickOffLooksUpOnFirstDrag(t *testing.T) {
 	f := newDragFixture(cfg)
 	f.send(dragDown(150, 110, 1.00))
 	f.expect(t) // no lookup on mouse-down
-	require.Falsef(t, f.m.windowElement != nil || f.m.windowID != nil, "mouse-down with the lookup off must not hold a window")
+	if f.m.windowElement != nil || f.m.windowID != nil {
+		t.Fatalf("mouse-down with the lookup off must not hold a window")
+	}
 
 	// The first drag makes the lookup at the mouse-down location, through the
 	// retry path. The window has not moved yet, so the drag is not a move.

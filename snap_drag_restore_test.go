@@ -157,7 +157,9 @@ func releasedFixture(t *testing.T, screens []snapDragScreen) *dragFixture {
 func TestRunDeferredAppliesSizeConstrainedToDisplay(t *testing.T) {
 	f := releasedFixture(t, oneScreen())
 	rr := f.m.releasedRestore
-	require.Falsef(t, rr.windowID != 7 || rr.size != restoreTarget || rr.element == nil, "releasedRestore = %+v", rr)
+	if rr.windowID != 7 || rr.size != restoreTarget || rr.element == nil {
+		t.Fatalf("releasedRestore = %+v", rr)
+	}
 	// The window sits at x 600, so the 800 wide target is pulled back to the
 	// right edge of the display at x 200.
 	f.moveTo(Rect{X: 600, Y: 100, Width: 400, Height: 300})

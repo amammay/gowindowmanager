@@ -77,8 +77,10 @@ func TestEverySourceProducesOneRecord(t *testing.T) {
 			s, _ := recordingSession(t, &out, "com.example.app")
 			noErr(t, tc.run(s))
 			got := outcomeRecords(t, &out)
-			require.Falsef(t, len(got) != 1 || got[0].Source != tc.source || got[0].Action != "left-half" || got[0].Status != "applied" ||
-				got[0].AppBundleID != "com.example.app" || got[0].RequestedFrame == nil || got[0].Time == "", "records = %+v", got)
+			if len(got) != 1 || got[0].Source != tc.source || got[0].Action != "left-half" || got[0].Status != "applied" ||
+				got[0].AppBundleID != "com.example.app" || got[0].RequestedFrame == nil || got[0].Time == "" {
+				t.Fatalf("records = %+v", got)
+			}
 			require.NotContainsf(t, out.String(), "secret", "record leaks a window title: %s", &out)
 		})
 	}
@@ -101,7 +103,9 @@ func TestNonWindowActionsRecordOutcomes(t *testing.T) {
 			err := s.PerformMenu(tc.action)
 			require.Equalf(t, tc.arrange != nil, err != nil, "err = %v", err)
 			got := outcomeRecords(t, &out)
-			require.Falsef(t, len(got) != 1 || got[0].Status != tc.status || got[0].Reason != tc.reason || got[0].Source != "menu" || got[0].AppBundleID != "com.front.app", "records = %+v", got)
+			if len(got) != 1 || got[0].Status != tc.status || got[0].Reason != tc.reason || got[0].Source != "menu" || got[0].AppBundleID != "com.front.app" {
+				t.Fatalf("records = %+v", got)
+			}
 		})
 	}
 }
@@ -114,7 +118,9 @@ func TestTodoRecordsOutcome(t *testing.T) {
 		require.ErrorIsf(t, err, errTodoApplicationUnset, "err = %v", err)
 	}
 	got := outcomeRecords(t, &out)
-	require.Falsef(t, len(got) != 1 || got[0].Action != "reflow-todo" || got[0].Status != "failed" || got[0].AppBundleID != "com.example.app", "records = %+v", got)
+	if len(got) != 1 || got[0].Action != "reflow-todo" || got[0].Status != "failed" || got[0].AppBundleID != "com.example.app" {
+		t.Fatalf("records = %+v", got)
+	}
 }
 
 func TestSkipReasons(t *testing.T) {
@@ -134,7 +140,9 @@ func TestSkipReasons(t *testing.T) {
 	want := []string{"disabled_app", "no_focused_window", "not_authorized"}
 	require.Lenf(t, got, 3, "records = %+v", got)
 	for i, r := range got {
-		require.Falsef(t, r.Status != "skipped" || r.Reason != want[i] || r.Code == "", "record %d = %+v", i, r)
+		if r.Status != "skipped" || r.Reason != want[i] || r.Code == "" {
+			t.Fatalf("record %d = %+v", i, r)
+		}
 	}
 	if got[0].AppBundleID != "com.excluded.app" {
 		t.Fatalf("skipped record lost the bundle: %+v", got[0])
@@ -172,7 +180,9 @@ func TestOutcomeRecordsTimingAndOrdering(t *testing.T) {
 	}
 	mustPerform(t, s, "left-half")
 	got := outcomeRecords(t, &out)
-	require.Falsef(t, len(got) != 1 || got[0].DurationMS != 40 || got[0].Time != "2026-01-02T03:04:05.04Z", "records = %+v", got)
+	if len(got) != 1 || got[0].DurationMS != 40 || got[0].Time != "2026-01-02T03:04:05.04Z" {
+		t.Fatalf("records = %+v", got)
+	}
 }
 
 func TestLoggingSinkDoesNotChangePlacement(t *testing.T) {
@@ -188,7 +198,9 @@ func TestLoggingSinkDoesNotChangePlacement(t *testing.T) {
 	}
 	f1, s1 := run(true)
 	f2, s2 := run(false)
-	require.Falsef(t, f1 != f2 || len(s1) != len(s2) || s1[0].lastAction != s2[0].lastAction, "placement differs: %+v vs %+v", s1, s2)
+	if f1 != f2 || len(s1) != len(s2) || s1[0].lastAction != s2[0].lastAction {
+		t.Fatalf("placement differs: %+v vs %+v", s1, s2)
+	}
 }
 
 func TestExportFilters(t *testing.T) {
@@ -235,7 +247,9 @@ func TestExportFilters(t *testing.T) {
 	} {
 		t.Run(bad.want, func(t *testing.T) {
 			_, err := parseExportFilter(bad.args, now)
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), bad.want), "%v: err = %v, want %q", bad.args, err, bad.want)
+			if err == nil || !strings.Contains(err.Error(), bad.want) {
+				t.Errorf("%v: err = %v, want %q", bad.args, err, bad.want)
+			}
 		})
 	}
 	{

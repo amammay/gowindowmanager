@@ -34,7 +34,9 @@ func TestWelcomeChoiceSettingsRecommendedAndSpectacle(t *testing.T) {
 	// Other settings are kept, and the input is not changed.
 	base.ShowAllActionsInMenu = true
 	kept, _ := welcomeChoiceSettings(base, true)
-	require.False(t, !kept.ShowAllActionsInMenu || base.ShortcutPreset != shortcutPresetGo, "welcomeChoiceSettings must keep other settings and leave its input unchanged")
+	if !kept.ShowAllActionsInMenu || base.ShortcutPreset != shortcutPresetGo {
+		t.Fatal("welcomeChoiceSettings must keep other settings and leave its input unchanged")
+	}
 }
 
 func TestWelcomeChoiceMapping(t *testing.T) {
@@ -75,13 +77,19 @@ func TestWasWelcomeDisplayedSettingRoundTrip(t *testing.T) {
 	def := DefaultSettings()
 	require.False(t, def.WasWelcomeDisplayed, "wasWelcomeDisplayed defaults to true; want false")
 	got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-	require.Falsef(t, err != nil || got.WasWelcomeDisplayed, "omitted wasWelcomeDisplayed = %v, err %v; want false", got.WasWelcomeDisplayed, err)
+	if err != nil || got.WasWelcomeDisplayed {
+		t.Fatalf("omitted wasWelcomeDisplayed = %v, err %v; want false", got.WasWelcomeDisplayed, err)
+	}
 	got, err = DecodeSettings(strings.NewReader(`{"version":1,"wasWelcomeDisplayed":true}`))
-	require.Falsef(t, err != nil || !got.WasWelcomeDisplayed, "true decoded as %v, err %v", got.WasWelcomeDisplayed, err)
+	if err != nil || !got.WasWelcomeDisplayed {
+		t.Fatalf("true decoded as %v, err %v", got.WasWelcomeDisplayed, err)
+	}
 	for _, input := range []string{`{"version":1,"wasWelcomeDisplayed":null}`, `{"version":1,"wasWelcomeDisplayed":"yes"}`, `{"version":1,"wasWelcomeDisplayed":1}`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "wasWelcomeDisplayed"), "DecodeSettings(%s) error = %v; want error naming wasWelcomeDisplayed", input, err)
+			if err == nil || !strings.Contains(err.Error(), "wasWelcomeDisplayed") {
+				t.Fatalf("DecodeSettings(%s) error = %v; want error naming wasWelcomeDisplayed", input, err)
+			}
 		}
 	}
 	on := DefaultSettings()
@@ -90,7 +98,9 @@ func TestWasWelcomeDisplayedSettingRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Containsf(t, string(data), `"wasWelcomeDisplayed": true`, "encoded settings lack wasWelcomeDisplayed: %s", data)
 	back, err := DecodeSettings(strings.NewReader(string(data)))
-	require.Falsef(t, err != nil || !back.WasWelcomeDisplayed, "round trip = %v, err %v; want true", back.WasWelcomeDisplayed, err)
+	if err != nil || !back.WasWelcomeDisplayed {
+		t.Fatalf("round trip = %v, err %v; want true", back.WasWelcomeDisplayed, err)
+	}
 }
 
 // welcomeFixture is a --config file holding the defaults, with fake native
@@ -147,7 +157,9 @@ func TestRunWelcomeOnboardingShowsOnceAndWritesChoice(t *testing.T) {
 		t.Fatalf("shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
 	}
 	file := f.fileSettings(t)
-	require.Falsef(t, !file.WasWelcomeDisplayed || file.ShortcutPreset != shortcutPresetRectangleRecommended || file.SubsequentExecutionMode != SubsequentAcrossMonitor, "file after Recommended = preset %q mode %q displayed %v", file.ShortcutPreset, file.SubsequentExecutionMode, file.WasWelcomeDisplayed)
+	if !file.WasWelcomeDisplayed || file.ShortcutPreset != shortcutPresetRectangleRecommended || file.SubsequentExecutionMode != SubsequentAcrossMonitor {
+		t.Fatalf("file after Recommended = preset %q mode %q displayed %v", file.ShortcutPreset, file.SubsequentExecutionMode, file.WasWelcomeDisplayed)
+	}
 	require.Equal(t, file, got, "the listener's settings differ from the saved file")
 
 	// A second launch with the flag saved does not show the window again.
@@ -164,14 +176,18 @@ func TestRunWelcomeOnboardingSpectacleAndClosedChoices(t *testing.T) {
 	current, _ := loadListenerConfig(f.path)
 	runWelcomeOnboarding(f.path, current, true, true, f.native())
 	file := f.fileSettings(t)
-	require.Falsef(t, file.ShortcutPreset != shortcutPresetSpectacle || file.SubsequentExecutionMode != SubsequentResize || !file.WasWelcomeDisplayed, "file after Spectacle = preset %q mode %q displayed %v", file.ShortcutPreset, file.SubsequentExecutionMode, file.WasWelcomeDisplayed)
+	if file.ShortcutPreset != shortcutPresetSpectacle || file.SubsequentExecutionMode != SubsequentResize || !file.WasWelcomeDisplayed {
+		t.Fatalf("file after Spectacle = preset %q mode %q displayed %v", file.ShortcutPreset, file.SubsequentExecutionMode, file.WasWelcomeDisplayed)
+	}
 
 	closed := newWelcomeFixture(t)
 	closed.choice = welcomeClosed
 	current, _ = loadListenerConfig(closed.path)
 	runWelcomeOnboarding(closed.path, current, true, true, closed.native())
 	file = closed.fileSettings(t)
-	require.Falsef(t, file.ShortcutPreset != shortcutPresetRectangleRecommended || file.SubsequentExecutionMode != SubsequentAcrossMonitor, "closed window must apply Recommended, got preset %q mode %q", file.ShortcutPreset, file.SubsequentExecutionMode)
+	if file.ShortcutPreset != shortcutPresetRectangleRecommended || file.SubsequentExecutionMode != SubsequentAcrossMonitor {
+		t.Fatalf("closed window must apply Recommended, got preset %q mode %q", file.ShortcutPreset, file.SubsequentExecutionMode)
+	}
 }
 
 func TestRunWelcomeOnboardingSkipsWhenNotTriggered(t *testing.T) {
@@ -230,7 +246,9 @@ func TestRunWelcomeOnboardingWriteFailureAppliesChoiceForSession(t *testing.T) {
 	if f.shows != 1 || f.writes != 1 {
 		t.Fatalf("shows=%d writes=%d; want 1 and 1", f.shows, f.writes)
 	}
-	require.Falsef(t, got.ShortcutPreset != shortcutPresetRectangleRecommended || !got.WasWelcomeDisplayed, "session settings after a failed write = preset %q displayed %v", got.ShortcutPreset, got.WasWelcomeDisplayed)
+	if got.ShortcutPreset != shortcutPresetRectangleRecommended || !got.WasWelcomeDisplayed {
+		t.Fatalf("session settings after a failed write = preset %q displayed %v", got.ShortcutPreset, got.WasWelcomeDisplayed)
+	}
 	{
 		file := f.fileSettings(t)
 		require.False(t, file.WasWelcomeDisplayed, "the failed write changed the file")
@@ -247,7 +265,9 @@ func TestWelcomeChoiceKeepsCustomizedShortcuts(t *testing.T) {
 	next, err := welcomeChoiceSettings(settings, false)
 	require.NoError(t, err)
 	require.Equalf(t, custom, next.Shortcuts, "customized shortcuts replaced: %+v", next.Shortcuts)
-	require.Falsef(t, next.ShortcutPreset != shortcutPresetSpectacle || next.SubsequentExecutionMode != SubsequentResize, "choice not applied: preset %q mode %q", next.ShortcutPreset, next.SubsequentExecutionMode)
+	if next.ShortcutPreset != shortcutPresetSpectacle || next.SubsequentExecutionMode != SubsequentResize {
+		t.Fatalf("choice not applied: preset %q mode %q", next.ShortcutPreset, next.SubsequentExecutionMode)
+	}
 }
 
 func TestWelcomeChoiceReplacesDefaultShortcuts(t *testing.T) {

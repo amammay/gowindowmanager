@@ -44,16 +44,22 @@ func TestSystemWideMouseDownDecode(t *testing.T) {
 	for _, input := range []string{`{"version":1,"systemWideMouseDown":null}`, `{"version":1,"systemWideMouseDown":"yes"}`, `{"version":1,"systemWideMouseDown":1}`} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "systemWideMouseDown"), "%s: err = %v; want a systemWideMouseDown error", input, err)
+			if err == nil || !strings.Contains(err.Error(), "systemWideMouseDown") {
+				t.Fatalf("%s: err = %v; want a systemWideMouseDown error", input, err)
+			}
 		}
 	}
 }
 
 func TestSystemWideMouseDownAppsDecodeValidation(t *testing.T) {
 	got, err := DecodeSettings(strings.NewReader(`{"version":1,"systemWideMouseDownApps":["com.example.a"]}`))
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got.SystemWideMouseDownApps, []string{"com.example.a"}), "apps = %v, err %v", got.SystemWideMouseDownApps, err)
+	if err != nil || !reflect.DeepEqual(got.SystemWideMouseDownApps, []string{"com.example.a"}) {
+		t.Fatalf("apps = %v, err %v", got.SystemWideMouseDownApps, err)
+	}
 	empty, err := DecodeSettings(strings.NewReader(`{"version":1,"systemWideMouseDownApps":[]}`))
-	require.Falsef(t, err != nil || len(empty.SystemWideMouseDownApps) != 0, "empty list = %v, err %v; want an empty list", empty.SystemWideMouseDownApps, err)
+	if err != nil || len(empty.SystemWideMouseDownApps) != 0 {
+		t.Fatalf("empty list = %v, err %v; want an empty list", empty.SystemWideMouseDownApps, err)
+	}
 	for _, input := range []string{
 		`{"version":1,"systemWideMouseDownApps":null}`,
 		`{"version":1,"systemWideMouseDownApps":"com.example.a"}`,
@@ -63,7 +69,9 @@ func TestSystemWideMouseDownAppsDecodeValidation(t *testing.T) {
 	} {
 		{
 			_, err := DecodeSettings(strings.NewReader(input))
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "systemWideMouseDownApps"), "%s: err = %v; want a systemWideMouseDownApps error", input, err)
+			if err == nil || !strings.Contains(err.Error(), "systemWideMouseDownApps") {
+				t.Fatalf("%s: err = %v; want a systemWideMouseDownApps error", input, err)
+			}
 		}
 	}
 }
@@ -86,7 +94,9 @@ func TestSystemWideMouseDownEncodeRoundTrip(t *testing.T) {
 			require.Equalf(t, tc.value != nil, present, "key present = %v; want %v in %s", present, tc.value != nil, data)
 			got, err := DecodeSettings(bytes.NewReader(data))
 			require.NoError(t, err)
-			require.Falsef(t, (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value), "decoded %v; want %v", got.SystemWideMouseDown, tc.value)
+			if (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value) {
+				t.Fatalf("decoded %v; want %v", got.SystemWideMouseDown, tc.value)
+			}
 			// The list keeps the order it was given, as the versioned document does.
 			require.Equalf(t, []string{"com.example.b", "com.example.a"}, got.SystemWideMouseDownApps, "apps = %v", got.SystemWideMouseDownApps)
 		})
@@ -108,7 +118,9 @@ func TestSystemWideMouseDownRectangleRoundTrip(t *testing.T) {
 			require.Containsf(t, string(data), `"systemWideMouseDown": {`+"\n"+`      "int": `+tc.int+"\n", "export lacks int %s: %s", tc.int, data)
 			got, _, err := ImportRectangleConfig(bytes.NewReader(data))
 			require.NoError(t, err)
-			require.Falsef(t, (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value), "imported %v; want %v", got.SystemWideMouseDown, tc.value)
+			if (got.SystemWideMouseDown == nil) != (tc.value == nil) || (tc.value != nil && *got.SystemWideMouseDown != *tc.value) {
+				t.Fatalf("imported %v; want %v", got.SystemWideMouseDown, tc.value)
+			}
 		})
 	}
 }
@@ -123,6 +135,8 @@ func TestRectangleImportZeroIsNotSet(t *testing.T) {
 		t.Fatalf("int 0 imported as %v; want not set", *got.SystemWideMouseDown)
 	}
 	for _, n := range notes {
-		require.Falsef(t, n.Key == "defaults.systemWideMouseDown" && n.Kind == importNoteSkipped, "notSet was skipped: %+v", n)
+		if n.Key == "defaults.systemWideMouseDown" && n.Kind == importNoteSkipped {
+			t.Fatalf("notSet was skipped: %+v", n)
+		}
 	}
 }

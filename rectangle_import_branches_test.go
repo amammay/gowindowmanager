@@ -52,7 +52,9 @@ func TestRectangleImportSkipsMalformedPreferences(t *testing.T) {
 				fmt.Sprintf(`%q:%s,"todoMode":{"bool":true}`, tc.key, tc.value)))
 			note, ok := findRectangleNote(notes, importNoteSkipped, "defaults."+tc.key)
 			require.Truef(t, ok, "no skipped note for %s: %+v", tc.key, notes)
-			assert.Falsef(t, tc.key != "landscapeSnapAreas" && !strings.Contains(note.Message, tc.message), "message = %q; want it to contain %q", note.Message, tc.message)
+			if tc.key != "landscapeSnapAreas" && !strings.Contains(note.Message, tc.message) {
+				t.Errorf("message = %q; want it to contain %q", note.Message, tc.message)
+			}
 			assert.True(t, settings.TodoMode, "the valid preference beside the malformed one was not imported")
 		})
 	}
@@ -114,7 +116,9 @@ func TestRectangleImportAppShortcutBranches(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			settings, notes := importRectangleString(t, rectangleExport(`"toggleTodo":`+tc.shortcut, tc.defaults))
 			note, ok := findRectangleNote(notes, tc.kind, "shortcuts.toggleTodo")
-			require.Falsef(t, !ok || !strings.Contains(note.Message, tc.message), "want a %s note containing %q; notes %+v", tc.kind, tc.message, notes)
+			if !ok || !strings.Contains(note.Message, tc.message) {
+				t.Fatalf("want a %s note containing %q; notes %+v", tc.kind, tc.message, notes)
+			}
 			want := tc.want
 			if want == nil {
 				want = DefaultSettings().TodoToggleShortcut
@@ -133,7 +137,9 @@ func TestRectangleImportWarnsOnIgnoredModifierBits(t *testing.T) {
 			_, notes := importRectangleString(t, rectangleExport(
 				fmt.Sprintf(`%q:{"keyCode":46,"modifierFlags":%d}`, name, flags), ""))
 			note, ok := findRectangleNote(notes, importNoteWarning, "shortcuts."+name)
-			require.Falsef(t, !ok || !strings.Contains(note.Message, "0x800000"), "no warning naming the ignored bits: %+v", notes)
+			if !ok || !strings.Contains(note.Message, "0x800000") {
+				t.Fatalf("no warning naming the ignored bits: %+v", notes)
+			}
 		})
 	}
 }
@@ -144,7 +150,9 @@ func TestRectangleImportCommandErrors(t *testing.T) {
 	for _, input := range []string{`null`, `[]`, `{"shortcuts":null}`, `{"defaults":3}`, `{} {}`} {
 		{
 			_, notes, err := ImportRectangleConfig(strings.NewReader(input))
-			assert.Falsef(t, err == nil || notes != nil, "input %s: notes %v, error %v; want an error and no notes", input, notes, err)
+			if err == nil || notes != nil {
+				t.Errorf("input %s: notes %v, error %v; want an error and no notes", input, notes, err)
+			}
 		}
 	}
 	{

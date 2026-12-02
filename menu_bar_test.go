@@ -183,9 +183,13 @@ func TestParseListenArgs(t *testing.T) {
 	for _, tc := range valid {
 		t.Run(tc.config, func(t *testing.T) {
 			config, menuBar, err := parseListenArgs(tc.args)
-			require.Falsef(t, err != nil || config != tc.config || menuBar != tc.menuBar, "parseListenArgs(%q) = %q %v %v", tc.args, config, menuBar, err)
+			if err != nil || config != tc.config || menuBar != tc.menuBar {
+				t.Fatalf("parseListenArgs(%q) = %q %v %v", tc.args, config, menuBar, err)
+			}
 			command, path, help, err := parseCommand(tc.args)
-			require.Falsef(t, err != nil || help || command != tc.command || path != tc.cfgInCmd, "parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+			if err != nil || help || command != tc.command || path != tc.cfgInCmd {
+				t.Fatalf("parseCommand(%q) = %q %q %v %v", tc.args, command, path, help, err)
+			}
 		})
 	}
 	invalid := [][]string{
@@ -217,7 +221,9 @@ func TestExecutePassesListenOptions(t *testing.T) {
 		got = options
 		return nil
 	})
-	require.Falsef(t, err != nil || got.configPath != path || !got.menuBar || got.relaunch == nil, "options=%+v err=%v", got, err)
+	if err != nil || got.configPath != path || !got.menuBar || got.relaunch == nil {
+		t.Fatalf("options=%+v err=%v", got, err)
+	}
 }
 
 func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
@@ -232,7 +238,9 @@ func TestMenuBarIgnoreTogglesFileAndReloads(t *testing.T) {
 	}
 	{
 		item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
-		require.Falsef(t, item.State != 1 || !item.Enabled, "Ignore item after ignoring = %+v; want it checked and enabled", item)
+		if item.State != 1 || !item.Enabled {
+			t.Fatalf("Ignore item after ignoring = %+v; want it checked and enabled", item)
+		}
 	}
 	noErr(t, r.click(menuTagIgnoreApp, "com.example.app"))
 	{
@@ -349,7 +357,9 @@ func TestMenuBarUseTodoWindowRemembersCapturedWindow(t *testing.T) {
 			item := r.presentedItem(t, selected, menuTagUseTodoWindow)
 			require.Truef(t, item.Hidden, "the selected Todo window is offered again: %+v", item)
 		}
-		require.Falsef(t, r.reloads != 0 || r.fileSettings(t).TodoApplication != todoTestApp, "window selection changed the configured application or reloaded")
+		if r.reloads != 0 || r.fileSettings(t).TodoApplication != todoTestApp {
+			t.Fatalf("window selection changed the configured application or reloaded")
+		}
 		{
 			got := len(second.state.applied)
 			require.Equalf(t, active, got == 1, "mode=%v: selected window got %d placements", active, got)
@@ -407,7 +417,9 @@ func TestMenuBarSyncRegistersPresenterForTheSentMenu(t *testing.T) {
 		t.Fatalf("presenters=%d; Sync must register the presenter once", r.native.presenters)
 	}
 	item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagIgnoreApp)
-	require.Falsef(t, item.State != 1 || !item.Enabled, "Ignore item after Sync = %+v; want it checked and enabled", item)
+	if item.State != 1 || !item.Enabled {
+		t.Fatalf("Ignore item after Sync = %+v; want it checked and enabled", item)
+	}
 	{
 		title := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagUseTodoApp).Title
 		require.Equalf(t, string("Use Example as Todo App"), title, "Use as Todo App title = %q", title)
@@ -507,7 +519,9 @@ func TestRunListenerReloadFatalRegistrationFailureIsReturned(t *testing.T) {
 	}
 	stop, err := runListenerReload(context.Background(), f, reload, func(error) {})
 	var fatal *fatalShortcutReloadError
-	require.Falsef(t, stop || !errors.As(err, &fatal), "stop=%v err=%v; want a fatal error", stop, err)
+	if stop || !errors.As(err, &fatal) {
+		t.Fatalf("stop=%v err=%v; want a fatal error", stop, err)
+	}
 }
 
 // menuTagFor returns the tag of a window-action item in the entry list.
@@ -531,7 +545,9 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 	menu := r.native.menus[0]
 	{
 		got := menu[len(menu)-1]
-		require.Falsef(t, got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit gowindowmanager", "the menu does not end with Quit: %+v", got)
+		if got.Kind != menuEntryItem || got.Tag != menuTagQuit || got.Title != "Quit gowindowmanager" {
+			t.Fatalf("the menu does not end with Quit: %+v", got)
+		}
 	}
 	// As upstream: window actions, a separator, the Todo items and their separator,
 	// then Ignore, its separator, Settings…, Launch at Login and Quit.
@@ -571,7 +587,9 @@ func TestMenuBarSendsWholeMenuOnSyncAndRebuildsOnChange(t *testing.T) {
 			keyed = e
 		}
 	}
-	require.Falsef(t, keyed.KeyEquivalent != "" || keyed.ModifierMask != nsEventModifierCommand|nsEventModifierOption, "left-half key equivalent = %+v", keyed)
+	if keyed.KeyEquivalent != "" || keyed.ModifierMask != nsEventModifierCommand|nsEventModifierOption {
+		t.Fatalf("left-half key equivalent = %+v", keyed)
+	}
 }
 
 func TestMenuBarWindowActionClickRunsMenuPathWithoutCursorMove(t *testing.T) {
@@ -673,7 +691,9 @@ func TestMenuBarLaunchAtLoginItemPlacedBeforeQuit(t *testing.T) {
 	}
 	{
 		item := menu[n-3]
-		require.Falsef(t, item.Kind != menuEntryItem || item.Title != "Launch at Login" || item.Disabled, "Launch at Login entry = %+v", item)
+		if item.Kind != menuEntryItem || item.Title != "Launch at Login" || item.Disabled {
+			t.Fatalf("Launch at Login entry = %+v", item)
+		}
 	}
 }
 
@@ -686,7 +706,9 @@ func TestMenuBarLaunchAtLoginToggleWritesSettingAndAgent(t *testing.T) {
 	noErr(t, r.click(menuTagLaunchAtLogin, ""))
 	require.True(t, r.fileSettings(t).LaunchOnLogin, "launchOnLogin not written by the first toggle")
 	status, err := agent.Status()
-	require.Falsef(t, err != nil || !status.Installed, "agent after toggle on: status=%+v err=%v", status, err)
+	if err != nil || !status.Installed {
+		t.Fatalf("agent after toggle on: status=%+v err=%v", status, err)
+	}
 	if item := r.presentedItem(t, input, menuTagLaunchAtLogin); item.State != 1 || r.reloads != 1 {
 		t.Fatalf("after toggle on: item=%+v reloads=%d", item, r.reloads)
 	}
@@ -735,7 +757,9 @@ func TestMenuBarLaunchAtLoginAgentFailureIsReturnedAfterReload(t *testing.T) {
 	agent.executable = func() (string, error) { return "", errors.New("no running binary") }
 	{
 		err := r.click(menuTagLaunchAtLogin, "")
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), "no running binary"), "click error = %v; want the agent failure", err)
+		if err == nil || !strings.Contains(err.Error(), "no running binary") {
+			t.Fatalf("click error = %v; want the agent failure", err)
+		}
 	}
 	require.True(t, r.fileSettings(t).LaunchOnLogin, "the setting was not written before the agent failed")
 	if item := r.presentedItem(t, frontmostMenuInput("com.example.app"), menuTagLaunchAtLogin); r.reloads != 1 || item.State != 0 {
@@ -753,7 +777,9 @@ func TestWindowActionMenuItemsCarryUpstreamImages(t *testing.T) {
 			require.Equalf(t, string(""), e.Image, "fixed item %d has an image %q", e.Tag, e.Image)
 			continue
 		}
-		require.Falsef(t, e.Image == "" || len(menuImageData(e.Image)) == 0, "action item %q (tag %d) has no embedded image %q", e.Title, e.Tag, e.Image)
+		if e.Image == "" || len(menuImageData(e.Image)) == 0 {
+			t.Fatalf("action item %q (tag %d) has no embedded image %q", e.Title, e.Tag, e.Image)
+		}
 		withImage++
 	}
 	require.NotEqual(t, 0, withImage, "no action item has an image")

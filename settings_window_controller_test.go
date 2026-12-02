@@ -26,13 +26,17 @@ func TestMenuBarSettingsExportAndImport(t *testing.T) {
 		t.Fatalf("export reloaded %d times", r.reloads)
 	}
 	data, err := os.ReadFile(exported)
-	require.Falsef(t, err != nil || !strings.Contains(string(data), `"gapSize"`), "export: err=%v data=%.200s", err, data)
+	if err != nil || !strings.Contains(string(data), `"gapSize"`) {
+		t.Fatalf("export: err=%v data=%.200s", err, data)
+	}
 
 	// Change the config, then import the export back over it.
 	window.changes = []settingsWindowChange{{settingsIDGapSize, "30"}}
 	{
 		err := r.c.Poll()
-		require.Falsef(t, err != nil || r.fileSettings(t).GapSize != 30, "gap change: err=%v", err)
+		if err != nil || r.fileSettings(t).GapSize != 30 {
+			t.Fatalf("gap change: err=%v", err)
+		}
 	}
 	window.changes = []settingsWindowChange{{settingsIDImportRectangleConfig, exported}}
 	{
@@ -57,7 +61,9 @@ func TestMenuBarSettingsExportAndImport(t *testing.T) {
 	}
 	{
 		after, _ := os.ReadFile(r.path)
-		require.False(t, string(after) != string(before) || r.reloads != 2, "a broken import changed the config or reloaded")
+		if string(after) != string(before) || r.reloads != 2 {
+			t.Fatal("a broken import changed the config or reloaded")
+		}
 	}
 }
 
@@ -93,17 +99,23 @@ func TestMenuBarSettingsTodoUnitUsesPrimaryDisplay(t *testing.T) {
 	}
 	{
 		file := r.fileSettings(t)
-		require.Falsef(t, file.TodoSidebarWidthUnit != todoWidthPercent || file.TodoSidebarWidth != 20, "todo width=%v unit=%v", file.TodoSidebarWidth, file.TodoSidebarWidthUnit)
+		if file.TodoSidebarWidthUnit != todoWidthPercent || file.TodoSidebarWidth != 20 {
+			t.Fatalf("todo width=%v unit=%v", file.TodoSidebarWidth, file.TodoSidebarWidthUnit)
+		}
 	}
 }
 
 func TestMenuBarSettingsItemFollowsIgnoreSeparator(t *testing.T) {
 	entries := menuBarEntries(menuTestSettings())
 	i := slices.IndexFunc(entries, func(e menuEntry) bool { return e.Tag == menuTagSettings })
-	require.Falsef(t, i < 1 || entries[i-1].Tag != menuTagSeparatorIgnore || entries[i+1].Tag != menuTagLaunchAtLogin, "Settings… is not between the Ignore separator and Launch at Login: %d", i)
+	if i < 1 || entries[i-1].Tag != menuTagSeparatorIgnore || entries[i+1].Tag != menuTagLaunchAtLogin {
+		t.Fatalf("Settings… is not between the Ignore separator and Launch at Login: %d", i)
+	}
 	{
 		e := entries[i]
-		require.Falsef(t, e.Kind != menuEntryItem || e.Title != "Settings…" || e.KeyEquivalent != "," || e.ModifierMask != nsEventModifierCommand, "Settings… entry = %+v", e)
+		if e.Kind != menuEntryItem || e.Title != "Settings…" || e.KeyEquivalent != "," || e.ModifierMask != nsEventModifierCommand {
+			t.Fatalf("Settings… entry = %+v", e)
+		}
 	}
 }
 
@@ -228,7 +240,9 @@ func TestMenuBarSettingsLaunchOnLoginUsesLoginItem(t *testing.T) {
 		require.NoError(t, err)
 	}
 	status, err := agent.Status()
-	require.Falsef(t, err != nil || !status.Installed || !r.fileSettings(t).LaunchOnLogin, "after on: status=%+v err=%v", status, err)
+	if err != nil || !status.Installed || !r.fileSettings(t).LaunchOnLogin {
+		t.Fatalf("after on: status=%+v err=%v", status, err)
+	}
 	require.True(t, settingsControlByID(t, window.last(t), settingsIDLaunchOnLogin).On, "window does not show launch on login on")
 	// Setting the same value again keeps it on, unlike the menu's toggle.
 	window.changes = []settingsWindowChange{{settingsIDLaunchOnLogin, "true"}}
@@ -247,7 +261,9 @@ func TestMenuBarSettingsLaunchOnLoginUsesLoginItem(t *testing.T) {
 	}
 	{
 		status, _ := agent.Status()
-		require.False(t, status.Installed || r.fileSettings(t).LaunchOnLogin, "off left the login item or the setting")
+		if status.Installed || r.fileSettings(t).LaunchOnLogin {
+			t.Fatal("off left the login item or the setting")
+		}
 	}
 }
 

@@ -3,12 +3,10 @@ package main
 import (
 	"github.com/amammay/gowindowmanager/internal/geometry"
 	"github.com/amammay/gowindowmanager/internal/snapdrag"
+	"github.com/stretchr/testify/require"
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSettingsDefaultsForWindowAnimation(t *testing.T) {
@@ -30,8 +28,10 @@ func TestSettingsWindowAnimationRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	got, err := DecodeSettings(strings.NewReader(string(data)))
 	require.NoErrorf(t, err, "decode: %v\n%s", err, data)
-	require.Falsef(t, !got.ExperimentalWindowAnimations || got.FootprintAnimationDurationMultiplier != 1.5 ||
-		!reflect.DeepEqual(got.DirectAnimationNativeResizeApps, s.DirectAnimationNativeResizeApps), "round trip lost a window animation setting: %+v", got)
+	if !got.ExperimentalWindowAnimations || got.FootprintAnimationDurationMultiplier != 1.5 ||
+		!reflect.DeepEqual(got.DirectAnimationNativeResizeApps, s.DirectAnimationNativeResizeApps) {
+		t.Fatalf("round trip lost a window animation setting: %+v", got)
+	}
 }
 
 func TestSettingsWindowAnimationValidation(t *testing.T) {
@@ -43,7 +43,9 @@ func TestSettingsWindowAnimationValidation(t *testing.T) {
 	}
 	for doc, want := range cases {
 		_, err := DecodeSettings(strings.NewReader(doc))
-		assert.Falsef(t, err == nil || !strings.Contains(err.Error(), want), "%s: error %v, want it to mention %q", doc, err, want)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want it to mention %q", doc, err, want)
+		}
 	}
 }
 

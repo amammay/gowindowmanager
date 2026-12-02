@@ -158,7 +158,9 @@ func TestAllWindowsPartialFailureReportedOthersAppliedAndHandlesClosed(t *testin
 	err := performAllWindowsMultiWindow("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		return displays, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared"), "expected partial failure, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "window 2") || !strings.Contains(err.Error(), "disappeared") {
+		t.Fatalf("expected partial failure, got %v", err)
+	}
 	for i, state := range states {
 		if state.applyCalls != 1 {
 			t.Errorf("window %d applied %d times; batch must continue", i+1, state.applyCalls)
@@ -180,7 +182,9 @@ func TestAllWindowsNoEligibleWindowsIsError(t *testing.T) {
 		err := performAllWindowsMultiWindow(action, nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 			return displays, 0, nil
 		}, nil)
-		require.Falsef(t, err == nil || !strings.Contains(err.Error(), action+" found no eligible windows"), "%s error = %v", action, err)
+		if err == nil || !strings.Contains(err.Error(), action+" found no eligible windows") {
+			t.Fatalf("%s error = %v", action, err)
+		}
 		if state.applyCalls != 0 || state.closed != 1 || focus.state.closed != 1 {
 			t.Fatalf("%s: ineligible window applies=%d closed=%d focus closed=%d", action, state.applyCalls, state.closed, focus.state.closed)
 		}
@@ -195,7 +199,9 @@ func TestAllWindowsFocusedAppExclusionStopsBeforeEnumeration(t *testing.T) {
 		displayCalls++
 		return nil, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "com.example.focus"), "expected focused-app exclusion, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "com.example.focus") {
+		t.Fatalf("expected focused-app exclusion, got %v", err)
+	}
 	if focus.allWindowsCalls != 0 || displayCalls != 0 || focus.state.closed != 1 {
 		t.Fatalf("exclusion side effects all=%d displays=%d closed=%d", focus.allWindowsCalls, displayCalls, focus.state.closed)
 	}
@@ -219,7 +225,9 @@ func TestAllWindowsRequiresProviderAndPropagatesEnumerationError(t *testing.T) {
 	err := performAllWindowsMultiWindow("tile-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return plainWindow{focus}, nil }, func() ([]Display, int, error) {
 		return displays, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration"), "unsupported provider error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "requires all-application window enumeration") {
+		t.Fatalf("unsupported provider error = %v", err)
+	}
 	if focus.state.closed != 1 {
 		t.Fatalf("focused handle closed %d times", focus.state.closed)
 	}
@@ -228,7 +236,9 @@ func TestAllWindowsRequiresProviderAndPropagatesEnumerationError(t *testing.T) {
 	err = performAllWindowsMultiWindow("cascade-all", nil, defaultCascadeDelta, screenEdgeGaps{}, func() (historyWindow, error) { return focus, nil }, func() ([]Display, int, error) {
 		return displays, 0, nil
 	}, nil)
-	require.Falsef(t, err == nil || !strings.Contains(err.Error(), "window server unavailable"), "enumeration error = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "window server unavailable") {
+		t.Fatalf("enumeration error = %v", err)
+	}
 }
 
 func TestMultiWindowRoutingSelectsEnumerationByAction(t *testing.T) {
@@ -256,7 +266,9 @@ func TestTileAllAndCascadeAllAreCatalogueMultiWindowActions(t *testing.T) {
 		}
 		{
 			_, err := validateShortcuts([]Shortcut{{Key: "A", Modifiers: []string{"Control"}, Actions: []string{action, "left-half"}}})
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle"), "%s cycle err=%v", action, err)
+			if err == nil || !strings.Contains(err.Error(), "cannot be used in an action cycle") {
+				t.Fatalf("%s cycle err=%v", action, err)
+			}
 		}
 	}
 }
@@ -355,7 +367,9 @@ func TestCascadeBringsWindowToFrontWhenPlacementFails(t *testing.T) {
 			}
 			record := func(w historyWindow, _ Rect) { applied = append(applied, w.(*logWindow).name) }
 			err := arrangeApplicationWindows(applicationArrangement{action: tc.action, windows: windows, displays: []Display{{Frame: bounds, Visible: bounds}}, bounds: bounds, cascadeDelta: 30, applied: record})
-			require.Falsef(t, err == nil || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), "disappeared"), "expected placement failure naming %s, got %v", tc.wantErr, err)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), "disappeared") {
+				t.Fatalf("expected placement failure naming %s, got %v", tc.wantErr, err)
+			}
 			require.Equalf(t, tc.wantLog, log, "operation order %v; want %v", log, tc.wantLog)
 			{
 				want := []string{"two"}
@@ -410,7 +424,9 @@ func TestReverseAllUsesUnfilteredEnumerationButTileAllDoesNot(t *testing.T) {
 	}
 	{
 		got := minimized.applied
-		assert.Falsef(t, len(got) != 1 || got[0] != (Rect{130, 10, 50, 50}), "minimized window applied %+v; want one mirrored frame", got)
+		if len(got) != 1 || got[0] != (Rect{130, 10, 50, 50}) {
+			t.Errorf("minimized window applied %+v; want one mirrored frame", got)
+		}
 	}
 	if eligible.applyCalls != 1 || todo.applyCalls != 0 || elsewhere.applyCalls != 0 {
 		t.Errorf("applies eligible=%d todo=%d elsewhere=%d", eligible.applyCalls, todo.applyCalls, elsewhere.applyCalls)

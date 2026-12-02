@@ -27,7 +27,9 @@ func TestSelectionTable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := Selection(tt.current, tt.delta, tt.count)
-			assert.Falsef(t, got != tt.want || ok != tt.ok, "Selection(%d, %d, %d) = %d, %v; want %d, %v", tt.current, tt.delta, tt.count, got, ok, tt.want, tt.ok)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("Selection(%d, %d, %d) = %d, %v; want %d, %v", tt.current, tt.delta, tt.count, got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }
@@ -64,7 +66,9 @@ func TestNavigationKeyTable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := NavigationKey(tt.key, tt.modifiers)
-			require.Falsef(t, got != tt.want || ok != tt.ok, "NavigationKey(%#x, %#x) = %d, %v; want %d, %v", tt.key, tt.modifiers, got, ok, tt.want, tt.ok)
+			if got != tt.want || ok != tt.ok {
+				t.Fatalf("NavigationKey(%#x, %#x) = %d, %v; want %d, %v", tt.key, tt.modifiers, got, ok, tt.want, tt.ok)
+			}
 		})
 	}
 }

@@ -121,7 +121,9 @@ func TestDisabledAppsShortcutLeavesExistingHistoryUnchanged(t *testing.T) {
 		err := session.PerformShortcut(shortcut)
 		require.Error(t, err, "excluded shortcut succeeded")
 	}
-	require.False(t, *session.states[0] != before || backend.displayCalls != displays || state.applyCalls != applies || state.sameCalls != compares, "excluded shortcut changed history or queried displays")
+	if *session.states[0] != before || backend.displayCalls != displays || state.applyCalls != applies || state.sameCalls != compares {
+		t.Fatal("excluded shortcut changed history or queried displays")
+	}
 	session.disabledApps = nil
 	mustPerform(t, session, "restore")
 	wantFrame(t, state, original, "restore after re-enabling")

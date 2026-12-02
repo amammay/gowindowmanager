@@ -63,7 +63,9 @@ func TestDisplayOrderingValuesAndStableTies(t *testing.T) {
 	}{{"mid x tie", OrderMidX, []Display{{Frame: Rect{X: 25, Width: 50, Height: 100}}, {Frame: Rect{Width: 100, Height: 100}}}}, {"min x tie", OrderMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}, {"y then min x tie", OrderYThenMinX, []Display{{Frame: Rect{Width: 100, Height: 100}}, {Frame: Rect{Width: 50, Height: 100}}}}} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := Ordered(tc.tied, tc.ordering, displayFrame)
-			assert.Falsef(t, got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame, "ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
+			if got[0].Frame != tc.tied[0].Frame || got[1].Frame != tc.tied[1].Frame {
+				t.Errorf("ordering %d did not preserve input order for a tie: %+v", tc.ordering, got)
+			}
 		})
 	}
 }

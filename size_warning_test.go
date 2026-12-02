@@ -82,7 +82,9 @@ func upstreamResizesCases(t *testing.T) (alwaysFalse, moveOnly map[string]bool) 
 		}
 		pending, inCase = nil, false
 	}
-	require.Falsef(t, len(alwaysFalse) == 0 || len(moveOnly) == 0, "parsed %d always-false and %d move cases from upstream resizes", len(alwaysFalse), len(moveOnly))
+	if len(alwaysFalse) == 0 || len(moveOnly) == 0 {
+		t.Fatalf("parsed %d always-false and %d move cases from upstream resizes", len(alwaysFalse), len(moveOnly))
+	}
 	return alwaysFalse, moveOnly
 }
 
@@ -103,7 +105,9 @@ func TestSizeWarningResizesMatchesUpstream(t *testing.T) {
 	for _, d := range ActionList() {
 		name := d.Name
 		if moveOnly[name] {
-			assert.Falsef(t, actionResizes(name, false) || !actionResizes(name, true), "%s: resizes should follow resizeOnDirectionalMove", name)
+			if actionResizes(name, false) || !actionResizes(name, true) {
+				t.Errorf("%s: resizes should follow resizeOnDirectionalMove", name)
+			}
 		} else {
 			got, want := actionResizes(name, false), !alwaysFalse[name]
 			assert.Equalf(t, want, got, "actionResizes(%q, false) = %v; upstream says %v", name, got, want)
@@ -237,7 +241,9 @@ func TestSizeWarningSettingDecoding(t *testing.T) {
 	const key = "showMinimumWindowSizeWarning"
 	{
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
-		require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning, "omitted %s = %v, err %v; want false", key, got.ShowMinimumWindowSizeWarning, err)
+		if err != nil || got.ShowMinimumWindowSizeWarning {
+			t.Fatalf("omitted %s = %v, err %v; want false", key, got.ShowMinimumWindowSizeWarning, err)
+		}
 	}
 	require.Falsef(t, DefaultSettings().ShowMinimumWindowSizeWarning, "DefaultSettings %s = true; want false", key)
 	for _, tc := range []struct {
@@ -249,7 +255,9 @@ func TestSizeWarningSettingDecoding(t *testing.T) {
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			got, err := DecodeSettings(strings.NewReader(tc.input))
-			require.Falsef(t, err != nil || got.ShowMinimumWindowSizeWarning != tc.want, "DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
+			if err != nil || got.ShowMinimumWindowSizeWarning != tc.want {
+				t.Fatalf("DecodeSettings(%s) = %v, err %v; want %v", tc.input, got.ShowMinimumWindowSizeWarning, err, tc.want)
+			}
 		})
 	}
 	{
@@ -263,17 +271,23 @@ func TestWriteAchievedFrameReportsReachedFrame(t *testing.T) {
 	ok := &achievedFake{reached: target}
 	{
 		got, err := writeAchievedFrame(ok, target)
-		require.Falsef(t, err != nil || got != target, "read-back success = %+v, %v; want %+v", got, err, target)
+		if err != nil || got != target {
+			t.Fatalf("read-back success = %+v, %v; want %+v", got, err, target)
+		}
 	}
 	reached := Rect{0, 0, 800, 800}
 	constrained := &achievedFake{reached: reached, err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
 	{
 		got, err := writeAchievedFrame(constrained, target)
-		require.Falsef(t, err == nil || got != reached, "constrained = %+v, %v; want the reached frame and the error", got, err)
+		if err == nil || got != reached {
+			t.Fatalf("constrained = %+v, %v; want the reached frame and the error", got, err)
+		}
 	}
 	{
 		got, err := writeAchievedFrame(&plainFake{}, target)
-		require.Falsef(t, err != nil || got != target, "plain success = %+v, %v; want the target", got, err)
+		if err != nil || got != target {
+			t.Fatalf("plain success = %+v, %v; want the target", got, err)
+		}
 	}
 	{
 		_, err := writeAchievedFrame(&plainFake{err: errors.New("rejected")}, target)
@@ -282,7 +296,9 @@ func TestWriteAchievedFrameReportsReachedFrame(t *testing.T) {
 	plainConstrained := &plainFake{err: &constrainedPlacementError{Actual: reached, msg: "constrained"}}
 	{
 		got, err := writeAchievedFrame(plainConstrained, target)
-		require.Falsef(t, err == nil || got != reached, "plain constrained = %+v, %v; want the constrained frame", got, err)
+		if err == nil || got != reached {
+			t.Fatalf("plain constrained = %+v, %v; want the constrained frame", got, err)
+		}
 	}
 }
 

@@ -1,20 +1,22 @@
 package main
 
 import (
+	"github.com/stretchr/testify/require"
 	"math"
 	"reflect"
 	"testing"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPlanWindowFramesEmptyAndSingleton(t *testing.T) {
 	bounds := Rect{X: -24.5, Y: -11, Width: 101, Height: 57}
 	got, err := PlanWindowFrames(bounds, 0)
-	require.Falsef(t, err != nil || len(got) != 0, "empty plan = %v, err=%v", got, err)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty plan = %v, err=%v", got, err)
+	}
 	got, err = PlanWindowFrames(bounds, 1)
-	assert.Falsef(t, err != nil || !reflect.DeepEqual(got, []Rect{bounds}), "singleton = %v, err=%v; want %v", got, err, bounds)
+	if err != nil || !reflect.DeepEqual(got, []Rect{bounds}) {
+		t.Errorf("singleton = %v, err=%v; want %v", got, err, bounds)
+	}
 }
 
 func TestPlanWindowFramesGridIsRowMajorAndCoversUnevenNegativeBounds(t *testing.T) {
@@ -36,9 +38,13 @@ func TestPlanWindowFramesGridIsRowMajorAndCoversUnevenNegativeBounds(t *testing.
 func TestPlanWindowFramesTinyBoundsAndInvalidInputs(t *testing.T) {
 	tiny := Rect{X: -0.1, Y: -0.2, Width: 0.3, Height: 0.4}
 	got, err := PlanWindowFrames(tiny, 4)
-	require.Falsef(t, err != nil || len(got) != 4, "tiny plan = %v, err=%v", got, err)
+	if err != nil || len(got) != 4 {
+		t.Fatalf("tiny plan = %v, err=%v", got, err)
+	}
 	for _, frame := range got {
-		assert.Falsef(t, frame.Width <= 0 || frame.Height <= 0, "tiny target is not positive: %+v", frame)
+		if frame.Width <= 0 || frame.Height <= 0 {
+			t.Errorf("tiny target is not positive: %+v", frame)
+		}
 	}
 	for _, tc := range []struct {
 		name   string
@@ -82,12 +88,16 @@ func TestPlanCascadeActiveAppLeftTopSingletonAndSmallBounds(t *testing.T) {
 	bounds := Rect{X: -20, Y: -10, Width: 101, Height: 61}
 	input := []Rect{{X: -19, Y: -9, Width: 40, Height: 30}}
 	got, err := PlanCascadeActiveAppFrames(bounds, input, 30)
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got, []Rect{{X: -20, Y: -10, Width: 40, Height: 30}}), "singleton = %+v, err=%v", got, err)
+	if err != nil || !reflect.DeepEqual(got, []Rect{{X: -20, Y: -10, Width: 40, Height: 30}}) {
+		t.Fatalf("singleton = %+v, err=%v", got, err)
+	}
 	tiny := Rect{X: -2, Y: -4, Width: 20, Height: 10}
 	got, err = PlanCascadeActiveAppFrames(tiny, []Rect{{X: 0, Y: 0, Width: 30, Height: 30}, {X: 0, Y: 0, Width: 20, Height: 20}, {X: 0, Y: 0, Width: 20, Height: 20}}, 30)
 	require.NoError(t, err)
 	for i, frame := range got {
-		assert.Falsef(t, frame.X < tiny.X || frame.Y < tiny.Y || frame.EndX() > tiny.EndX()+1e-9 || frame.EndY() > tiny.EndY()+1e-9 || frame.Width <= 0 || frame.Height <= 0, "frame %d outside tiny bounds: %+v", i, frame)
+		if frame.X < tiny.X || frame.Y < tiny.Y || frame.EndX() > tiny.EndX()+1e-9 || frame.EndY() > tiny.EndY()+1e-9 || frame.Width <= 0 || frame.Height <= 0 {
+			t.Errorf("frame %d outside tiny bounds: %+v", i, frame)
+		}
 	}
 }
 
@@ -123,23 +133,31 @@ func TestPlanCascadeActiveAppAllAnchorQuadrants(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := PlanCascadeActiveAppFrames(bounds, []Rect{tc.first, tc.first}, 30)
-			require.Falsef(t, err != nil || !reflect.DeepEqual(got, tc.want), "frames=%+v err=%v; want %+v", got, err, tc.want)
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("frames=%+v err=%v; want %+v", got, err, tc.want)
+			}
 		})
 	}
 }
 
 func assertRectNear(t *testing.T, got, want Rect) {
 	t.Helper()
-	require.Falsef(t, math.Abs(got.X-want.X) > 1e-9 || math.Abs(got.Y-want.Y) > 1e-9 || math.Abs(got.Width-want.Width) > 1e-9 || math.Abs(got.Height-want.Height) > 1e-9, "frame = %+v, want %+v", got, want)
+	if math.Abs(got.X-want.X) > 1e-9 || math.Abs(got.Y-want.Y) > 1e-9 || math.Abs(got.Width-want.Width) > 1e-9 || math.Abs(got.Height-want.Height) > 1e-9 {
+		t.Fatalf("frame = %+v, want %+v", got, want)
+	}
 }
 
 func TestPlanCascadeAllFramesEmptyAndSingleton(t *testing.T) {
 	bounds := Rect{X: -24, Y: -11, Width: 101, Height: 57}
 	got, err := PlanCascadeAllFrames(bounds, nil, 30)
-	require.Falsef(t, err != nil || len(got) != 0, "empty plan = %v, err=%v", got, err)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty plan = %v, err=%v", got, err)
+	}
 	window := Rect{X: 400, Y: 400, Width: 30, Height: 20}
 	got, err = PlanCascadeAllFrames(bounds, []Rect{window}, 30)
-	require.Falsef(t, err != nil || !reflect.DeepEqual(got, []Rect{{X: -24, Y: -11, Width: 30, Height: 20}}), "singleton = %v, err=%v", got, err)
+	if err != nil || !reflect.DeepEqual(got, []Rect{{X: -24, Y: -11, Width: 30, Height: 20}}) {
+		t.Fatalf("singleton = %v, err=%v", got, err)
+	}
 }
 
 func TestPlanCascadeAllFramesKeepsOwnSizesWithOffsetsFromNegativeOrigin(t *testing.T) {
@@ -168,7 +186,9 @@ func TestPlanCascadeAllFramesZeroOffsetStacksOrigins(t *testing.T) {
 	bounds := Rect{Width: 100, Height: 100}
 	got, err := PlanCascadeAllFrames(bounds, []Rect{{Width: 10, Height: 10}, {Width: 20, Height: 20}}, 0)
 	require.NoError(t, err)
-	require.Falsef(t, got[0] != (Rect{Width: 10, Height: 10}) || got[1] != (Rect{Width: 20, Height: 20}), "zero offset frames = %+v", got)
+	if got[0] != (Rect{Width: 10, Height: 10}) || got[1] != (Rect{Width: 20, Height: 20}) {
+		t.Fatalf("zero offset frames = %+v", got)
+	}
 }
 
 func TestPlanCascadeAllFramesRejectsInvalidInputs(t *testing.T) {
@@ -249,7 +269,9 @@ func TestPlanReverseAllFramesTable(t *testing.T) {
 
 func TestPlanReverseAllFramesEmptyAndRejectsInvalidInputs(t *testing.T) {
 	got, err := PlanReverseAllFrames(bounds100(), nil)
-	require.Falsef(t, err != nil || len(got) != 0, "empty plan = %v, err=%v", got, err)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty plan = %v, err=%v", got, err)
+	}
 	ok := []Rect{{Width: 10, Height: 10}}
 	for _, tc := range []struct {
 		name   string

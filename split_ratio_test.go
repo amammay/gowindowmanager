@@ -359,12 +359,16 @@ func TestSplitHalvesPreserveDockedPlacementUsesRatio(t *testing.T) {
 	// A window docked left at 600 wide (the configured split) takes the top 300 when top-half runs.
 	{
 		got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 600, 1001}, visible, "top-half", halvesPreserveOptions{split: r})
-		assert.Falsef(t, !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left", "top-half preserving left docked = %+v, %q, %v; want {0 0 600 300} top-left", got, action, ok)
+		if !ok || got != (Rect{0, 0, 600, 300}) || action != "top-left" {
+			t.Errorf("top-half preserving left docked = %+v, %q, %v; want {0 0 600 300} top-left", got, action, ok)
+		}
 	}
 	// A window docked right at 400 wide takes the bottom 700 when bottom-half runs.
 	{
 		got, action, ok := halvesPreserveOtherAxisRectSplit(Rect{601, 0, 400, 1001}, visible, "bottom-half", halvesPreserveOptions{split: r})
-		assert.Falsef(t, !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right", "bottom-half preserving right docked = %+v, %q, %v; want {601 301 400 700} bottom-right", got, action, ok)
+		if !ok || got != (Rect{601, 301, 400, 700}) || action != "bottom-right" {
+			t.Errorf("bottom-half preserving right docked = %+v, %q, %v; want {601 301 400 700} bottom-right", got, action, ok)
+		}
 	}
 	// Under the default split, a 600-wide window is not a recognized tiled half, so the action does not preserve.
 	{
@@ -382,7 +386,9 @@ func TestSplitHalvesPreserveCycleRestartsAtHalfFromUnselectedSplit(t *testing.T)
 	want := []float64{500, 667, 333, 500}
 	for i, height := range want {
 		got, _, ok := halvesPreserveOtherAxisRectSplit(window, visible, "top-half", halvesPreserveOptions{resizes: true, split: r, cycleSizes: cycleSizeFractions(defaultCycleSizeBits)})
-		require.Falsef(t, !ok || got.Height != height || got.Width != 600, "cycle step %d = %+v, %v; want height %v and width 600", i+1, got, ok, height)
+		if !ok || got.Height != height || got.Width != 600 {
+			t.Fatalf("cycle step %d = %+v, %v; want height %v and width 600", i+1, got, ok, height)
+		}
 		window = got
 	}
 }
@@ -393,7 +399,9 @@ func TestSplitHalvesPreserveRecognizesConfiguredSplitOnly(t *testing.T) {
 	r := sideSplit{horizontal: .6, vertical: .5}
 	{
 		got, _, ok := halvesPreserveOtherAxisRectSplit(Rect{0, 0, 400, 1001}, visible, "top-half", halvesPreserveOptions{split: r})
-		assert.Falsef(t, !ok || got != (Rect{0, 0, 400, 500}), "complement-docked window = %+v, %v; want {0 0 400 500}", got, ok)
+		if !ok || got != (Rect{0, 0, 400, 500}) {
+			t.Errorf("complement-docked window = %+v, %v; want {0 0 400 500}", got, ok)
+		}
 	}
 }
 
@@ -428,7 +436,9 @@ func TestSplitSettingsDecoding(t *testing.T) {
 	t.Run("omitted uses 50", func(t *testing.T) {
 		got, err := DecodeSettings(strings.NewReader(`{"version":1}`))
 		require.NoError(t, err)
-		require.Falsef(t, got.HorizontalSplitRatio != 50 || got.VerticalSplitRatio != 50, "split ratios = %v, %v; want 50, 50", got.HorizontalSplitRatio, got.VerticalSplitRatio)
+		if got.HorizontalSplitRatio != 50 || got.VerticalSplitRatio != 50 {
+			t.Fatalf("split ratios = %v, %v; want 50, 50", got.HorizontalSplitRatio, got.VerticalSplitRatio)
+		}
 		{
 			sp := newActionSession(got).sideSplit()
 			require.Equalf(t, defaultSideSplit, sp, "effective split = %+v; want one half", sp)
@@ -452,7 +462,9 @@ func TestSplitSettingsDecoding(t *testing.T) {
 		} {
 			got, err := DecodeSettings(strings.NewReader(tc.input))
 			require.NoErrorf(t, err, "DecodeSettings(%s): %v", tc.input, err)
-			assert.Falsef(t, got.HorizontalSplitRatio != tc.h || got.VerticalSplitRatio != tc.v, "DecodeSettings(%s) = %v, %v; want %v, %v", tc.input, got.HorizontalSplitRatio, got.VerticalSplitRatio, tc.h, tc.v)
+			if got.HorizontalSplitRatio != tc.h || got.VerticalSplitRatio != tc.v {
+				t.Errorf("DecodeSettings(%s) = %v, %v; want %v, %v", tc.input, got.HorizontalSplitRatio, got.VerticalSplitRatio, tc.h, tc.v)
+			}
 		}
 	})
 	t.Run("invalid values are rejected naming the key", func(t *testing.T) {
@@ -480,14 +492,20 @@ func TestSplitSettingsDecoding(t *testing.T) {
 
 func TestSplitSettingsEncodeRoundTrip(t *testing.T) {
 	data := mustEncode(t, splitSettings(60, 33.5))
-	require.Falsef(t, !strings.Contains(string(data), `"horizontalSplitRatio": 60`) || !strings.Contains(string(data), `"verticalSplitRatio": 33.5`), "encoded settings missing split ratios: %s", data)
+	if !strings.Contains(string(data), `"horizontalSplitRatio": 60`) || !strings.Contains(string(data), `"verticalSplitRatio": 33.5`) {
+		t.Fatalf("encoded settings missing split ratios: %s", data)
+	}
 	got, err := DecodeSettings(strings.NewReader(string(data)))
 	require.NoError(t, err)
-	require.Falsef(t, got.HorizontalSplitRatio != 60 || got.VerticalSplitRatio != 33.5, "round trip = %v, %v; want 60, 33.5", got.HorizontalSplitRatio, got.VerticalSplitRatio)
+	if got.HorizontalSplitRatio != 60 || got.VerticalSplitRatio != 33.5 {
+		t.Fatalf("round trip = %v, %v; want 60, 33.5", got.HorizontalSplitRatio, got.VerticalSplitRatio)
+	}
 	for _, bad := range []float64{0.5, 99.5, 100, -1} {
 		{
 			_, err := EncodeSettings(splitSettings(bad, 50))
-			assert.Falsef(t, err == nil || !strings.Contains(err.Error(), "horizontalSplitRatio"), "EncodeSettings(%v) error = %v; want one naming horizontalSplitRatio", bad, err)
+			if err == nil || !strings.Contains(err.Error(), "horizontalSplitRatio") {
+				t.Errorf("EncodeSettings(%v) error = %v; want one naming horizontalSplitRatio", bad, err)
+			}
 		}
 	}
 }
