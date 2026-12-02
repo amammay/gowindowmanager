@@ -233,14 +233,13 @@ func (s *actionSession) recordFailedPlacement(p *placementPlan, applyErr error) 
 			// Upstream records the restore frame before it moves a window, so a
 			// first placement the application constrained still restores.
 			s.track(&historyState{window: p.context.window, restoreFrame: p.history.state.restoreFrame, lastFrame: p.context.frame,
-				cycleSizes: s.selectedCycleSizes, constrainedFrame: constrained.Actual, constrainedValid: true})
+				cycleSizes: s.selectedCycleSizes, constrained: some(constrained.Actual)})
 			retained = true
 		}
 	} else if errors.As(applyErr, &constrained) {
 		// Record only the marker on the stored state; the working copy holds speculative changes.
 		stored := *s.states[p.history.index]
-		stored.constrainedFrame = constrained.Actual
-		stored.constrainedValid = true
+		stored.constrained.set(constrained.Actual)
 		s.states[p.history.index] = &stored
 	}
 	return retained
@@ -275,15 +274,14 @@ func (s *actionSession) recordPlacementHistory(p *placementPlan, settlement *pla
 	}
 	settlement.historyRecorded = true
 	state.cycleSizes = s.selectedCycleSizes
-	state.constrainedFrame = Rect{}
-	state.constrainedValid = false
+	state.constrained.clear()
 	nextCount := 1
 	if !p.target.repeatedRestore && !p.isRestore() && state.lastAction == p.target.action {
 		nextCount = state.actionCount + 1
 	}
 	if p.target.repeatedRestore || p.isRestore() {
 		state.lastAction = ""
-		state.preMaxValid = false
+		state.preMax.clear()
 	} else {
 		state.lastAction = p.target.action
 	}
@@ -291,7 +289,7 @@ func (s *actionSession) recordPlacementHistory(p *placementPlan, settlement *pla
 	state.lastShortcutGroup = p.context.shortcutGroup
 	state.lastShortcutAction = p.context.groupAction
 	if p.isRestore() || !isCornerHalf(p.context.action) {
-		state.cornerSubValid = false
+		state.cornerSub.clear()
 		state.cornerCycleIndex = p.history.baseCycleIndex
 	}
 	if p.target.subPositionApplied {

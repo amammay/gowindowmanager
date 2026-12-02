@@ -56,8 +56,10 @@ func (s *actionSession) warpCursorAfterFor(state *historyState, before, after Re
 	}
 	s.warpCursor(x, y)
 	if state != nil && s.useCursorScreenDetection && len(ds) > 0 {
-		state.cursorScreenFrame = ds[BestDisplay(after, ds, primary)].Frame
-		state.cursorScreenSet = true
+		// The last command stays: only the display under the cursor changed.
+		record, _ := state.cursorScreen.get()
+		record.frame = ds[BestDisplay(after, ds, primary)].Frame
+		state.cursorScreen.set(record)
 	}
 }
 

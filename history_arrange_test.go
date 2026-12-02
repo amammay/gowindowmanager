@@ -95,14 +95,14 @@ func TestTileMixedResultsUpdateOnlySuccessfulTrackedHistory(t *testing.T) {
 	wb := &fakeWindow{state: b, snapshot: b.frame}
 	s := newActionSession(DefaultSettings())
 	s.states = []*historyState{
-		{window: &fakeWindow{state: a}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: a.frame, preMaxValid: true},
+		{window: &fakeWindow{state: a}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: a.frame, preMax: some(Rect{})},
 		{window: &fakeWindow{state: b}, restoreFrame: Rect{5, 6, 7, 8}, lastAction: "left-half", lastFrame: b.frame},
 	}
 	beforeFailure := *s.states[1]
 	ds := []Display{{Frame: Rect{Width: 100, Height: 100}, Visible: Rect{Width: 100, Height: 100}}}
 	err := tileApplicationWindows([]historyWindow{wa, wb}, ds, 0, 0, ds[0].Visible, s.recordBatchPlacement)
 	require.Error(t, err, "expected partial failure")
-	if s.states[0].lastAction != "" || s.states[0].preMaxValid || s.states[0].lastFrame != a.frame || s.states[0].restoreFrame != (Rect{1, 2, 3, 4}) {
+	if s.states[0].lastAction != "" || s.states[0].preMax.isSet() || s.states[0].lastFrame != a.frame || s.states[0].restoreFrame != (Rect{1, 2, 3, 4}) {
 		t.Fatalf("successful history = %+v", s.states[0])
 	}
 	if *s.states[1] != beforeFailure {
@@ -180,7 +180,7 @@ func TestCascadeActiveAppPreservesAXOrderPolicyAndTracksOnlySuccessfulWrites(t *
 		windows[i] = &fakeWindow{state: state, snapshot: state.frame}
 	}
 	tracked := []*historyState{
-		{window: &fakeWindow{state: states[0]}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: states[0].frame, preMaxValid: true},
+		{window: &fakeWindow{state: states[0]}, restoreFrame: Rect{1, 2, 3, 4}, lastAction: "maximize", lastFrame: states[0].frame, preMax: some(Rect{})},
 		{window: &fakeWindow{state: states[1]}, restoreFrame: Rect{5, 6, 7, 8}, lastAction: "left-half", lastFrame: states[1].frame},
 		{window: &fakeWindow{state: states[2]}, restoreFrame: Rect{9, 10, 11, 12}, lastAction: "right-half", lastFrame: states[2].frame},
 	}

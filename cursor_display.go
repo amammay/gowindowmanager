@@ -114,13 +114,15 @@ func (s *actionSession) selectCursorScreen(d ActionDefinition, known bool, actio
 		return false
 	}
 	cursorFrame := ds[cursorIndex].Frame
-	changed := !state.cursorScreenSet || state.cursorScreenFrame != cursorFrame
-	sameAgain := state.cursorScreenSet && state.cursorCommand == action
-	state.cursorScreenFrame, state.cursorCommand, state.cursorScreenSet = cursorFrame, action, true
+	last, pressed := state.cursorScreen.get()
+	changed := !pressed || last.frame != cursorFrame
+	sameAgain := pressed && last.command == action
+	record := cursorScreenRecord{frame: cursorFrame, command: action}
+	state.cursorScreen.set(record)
 	if idx >= 0 {
 		// The press is recorded even if the placement then fails, as upstream's is.
 		stored := s.states[idx]
-		stored.cursorScreenFrame, stored.cursorCommand, stored.cursorScreenSet = cursorFrame, action, true
+		stored.cursorScreen.set(record)
 	}
 	if !changed && sameAgain {
 		s.display.cursor = displayIndex{}
@@ -134,8 +136,8 @@ func (s *actionSession) selectCursorScreen(d ActionDefinition, known bool, actio
 func forgetLastAction(state *historyState, baseCycleIndex int) {
 	state.lastAction = ""
 	state.actionCount = 0
-	state.preMaxValid = false
-	state.cornerSubValid = false
+	state.preMax.clear()
+	state.cornerSub.clear()
 	state.lastSubPosition = ""
 	state.halfCycleIndex = baseCycleIndex
 	state.moveCycleIndex = baseCycleIndex

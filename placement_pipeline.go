@@ -78,7 +78,7 @@ func (s *actionSession) resolvePlacement(p *placementPlan, actionGroup []string)
 	p.target.action, p.target.positionAction = p.context.action, p.context.action
 	p.history.restoreByRepeat = s.repeatedMaximizeRestoresPrevious &&
 		(p.context.action == "maximize" || p.context.action == "almost-maximize") &&
-		p.history.repeated && p.history.state.preMaxValid
+		p.history.repeated && p.history.state.preMax.isSet()
 	return nil
 }
 
@@ -165,14 +165,14 @@ func (p *placementPlan) forgetUserMove() {
 	}
 	state := p.history.state
 	// A displacement to the frame our own constrained write left is ours, not the user's.
-	if !(state.constrainedValid && sameFrame(p.context.frame, state.constrainedFrame)) {
+	if constrained, ok := state.constrained.get(); !ok || !sameFrame(p.context.frame, constrained) {
 		state.restoreFrame = p.context.frame
 	}
-	state.preMaxValid = false
+	state.preMax.clear()
 	state.lastAction = ""
 	state.lastShortcutGroup = ""
 	state.lastShortcutAction = ""
-	state.cornerSubValid = false
+	state.cornerSub.clear()
 	state.lastSubPosition = ""
 	p.resetCycleIndices()
 }
@@ -195,7 +195,7 @@ func (s *actionSession) resolvePlacementDisplays(p *placementPlan) error {
 	}
 	p.context.displays, p.context.primary = ds, primary
 	forget := s.selectCursorScreen(p.context.definition, p.context.known, p.context.action, p.history.index, p.history.state, p.context.frame, ds, primary)
-	p.history.unchanged.cursorScreenFrame, p.history.unchanged.cursorCommand, p.history.unchanged.cursorScreenSet = p.history.state.cursorScreenFrame, p.history.state.cursorCommand, p.history.state.cursorScreenSet
+	p.history.unchanged.cursorScreen = p.history.state.cursorScreen
 	if forget {
 		// A first press on the cursor's display is not a repeat of the window's last action.
 		forgetLastAction(p.history.state, p.history.baseCycleIndex)
@@ -223,7 +223,7 @@ func (s *actionSession) planTarget(p *placementPlan) error {
 		return nil
 	}
 	if p.history.restoreByRepeat {
-		p.target.frame = p.history.state.preMaxFrame
+		p.target.frame, _ = p.history.state.preMax.get()
 		p.target.repeatedRestore = true
 		return nil
 	}
@@ -243,7 +243,7 @@ func (s *actionSession) planLayoutTarget(p *placementPlan) error {
 		p.target.displayReplayApplied = true
 		p.resetCycleIndices()
 		// The pre-maximize frame belongs to the source display.
-		state.preMaxValid = false
+		state.preMax.clear()
 		return nil
 	}
 	if moveTarget, moveMaximized, moved := s.displayMoveTarget(d, frame, ds, primary, p.sameAsLastFrame() && state.lastAction == "maximize"); moved {
@@ -253,7 +253,7 @@ func (s *actionSession) planLayoutTarget(p *placementPlan) error {
 			p.target.action = "maximize"
 		}
 		p.resetCycleIndices()
-		state.preMaxValid = false
+		state.preMax.clear()
 		return nil
 	}
 	if s.halvesPreserveOtherAxisSize && isHalf(action) && len(ds) > 0 {
@@ -262,7 +262,7 @@ func (s *actionSession) planLayoutTarget(p *placementPlan) error {
 			// As upstream, the preserved-axis result takes precedence over every repeat mode.
 			p.target.frame = target
 			p.target.action = resulting
-			state.preMaxValid = false
+			state.preMax.clear()
 			state.halfCycleIndex = p.history.baseCycleIndex
 			return nil
 		}
@@ -508,13 +508,12 @@ func (s *actionSession) planQuadrantCycle(p *placementPlan) {
 	state := p.history.state
 	requested := cornerPosition(p.context.action)
 	next := requested
-	if p.sameAsLastFrame() && state.cornerSubValid && (state.lastAction == p.context.action || state.cornerSubPosition == requested) {
-		next = (state.cornerSubPosition + 1) % 4
+	if last, ok := state.cornerSub.get(); p.sameAsLastFrame() && ok && (state.lastAction == p.context.action || last == requested) {
+		next = (last + 1) % 4
 	}
 	bounds := s.selectedVisibleFrame(p.context.frame, p.context.displays, p.context.primary)
 	p.target.frame = cornerSplitPlacement(p.context.frame, bounds, cornerAction(next), s.splitFor(bounds))
-	state.cornerSubPosition = next
-	state.cornerSubValid = true
+	state.cornerSub.set(next)
 }
 
 // planCycleMonitor places a repeated action on the next display.
@@ -546,7 +545,7 @@ func (s *actionSession) planAcrossMoveRepeat(p *placementPlan) {
 	p.target.action = opposite
 	p.target.frame = s.placeOnDisplay(p.context.frame, ordered[destIndex].Visible, mustAction(opposite))
 	p.history.state.moveCycleIndex = firstCycleSizeIndex(p.history.fractions)
-	p.history.state.preMaxValid = false
+	p.history.state.preMax.clear()
 	p.history.state.halfCycleIndex = 0
 }
 
@@ -577,7 +576,7 @@ func (s *actionSession) planResizingMove(p *placementPlan) {
 		state.moveCycleIndex = firstCycleSizeIndex(p.history.fractions)
 	}
 	p.target.frame = moveWindowResized(frame, bounds, d.direction, fraction, !s.uncenteredDirectionalMove)
-	state.preMaxValid = false
+	state.preMax.clear()
 	state.halfCycleIndex = 0
 }
 
@@ -605,7 +604,7 @@ func (s *actionSession) planCenterHalfCycle(p *placementPlan) {
 		state.centerHalfCycleIndex = firstCycleSizeIndex(p.history.fractions)
 	}
 	p.target.frame = centerHalfCycleRect(bounds, fraction)
-	state.preMaxValid = false
+	state.preMax.clear()
 	state.halfCycleIndex = 0
 }
 
@@ -629,10 +628,9 @@ func (s *actionSession) planStaticTarget(p *placementPlan) error {
 		p.target.action = "maximize"
 	}
 	if action == "maximize" || action == "almost-maximize" {
-		state.preMaxFrame = frame
-		state.preMaxValid = true
+		state.preMax.set(frame)
 	} else {
-		state.preMaxValid = false
+		state.preMax.clear()
 	}
 	mode := s.subsequentExecutionMode
 	if (mode == SubsequentResize || mode == SubsequentResizeAndCycleQuadrants || mode == SubsequentAcrossAndResize) && isHalf(action) {
@@ -646,7 +644,7 @@ func (s *actionSession) planStaticTarget(p *placementPlan) error {
 		state.cornerCycleIndex = base
 	}
 	if !isCornerHalf(action) {
-		state.cornerSubValid = false
+		state.cornerSub.clear()
 	}
 	return nil
 }
