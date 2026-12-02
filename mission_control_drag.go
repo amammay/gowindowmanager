@@ -38,8 +38,7 @@ func snapMissionControlFor(s SettingsSnapshot) snapMissionControl {
 type mcDragFilter struct {
 	allowedOffscreen float64
 	disallowedMs     uint64
-	hasPrevY         bool
-	prevY            float64
+	prevY            optional[float64]
 	expiresAtMs      uint64
 }
 
@@ -62,14 +61,14 @@ func (f *mcDragFilter) reset(allowedOffscreen float64, disallowedMs int) {
 func (f *mcDragFilter) Step(kind snapdrag.EventKind, y, deltaY, minY float64, nowMs uint64) (float64, bool) {
 	switch kind {
 	case snapdrag.KindUp:
-		f.hasPrevY = false
+		f.prevY.clear()
 		return y, false
 	case snapdrag.KindDragged:
 	default:
 		return y, false
 	}
 	moved := false
-	if y == minY && f.hasPrevY && f.prevY == minY {
+	if prevY, ok := f.prevY.get(); y == minY && ok && prevY == minY {
 		switch {
 		case deltaY < -f.allowedOffscreen:
 			y = minY + 1
@@ -80,7 +79,6 @@ func (f *mcDragFilter) Step(kind snapdrag.EventKind, y, deltaY, minY float64, no
 			moved = true
 		}
 	}
-	f.hasPrevY = true
-	f.prevY = y
+	f.prevY.set(y)
 	return y, moved
 }
