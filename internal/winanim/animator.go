@@ -61,8 +61,7 @@ type Animator struct {
 	enabled            func() bool
 	displayFrames      func() []geometry.Rect
 	frontmost          func() (int32, bool)
-	frontmostPID       int32
-	hasFrontmost       bool
+	frontmostPID       optional[int32]
 	serverFrame        func(windowID uint32) (geometry.Rect, bool)
 	clock              func() float64
 	frameInterval      float64
@@ -144,10 +143,9 @@ func (a *Animator) Busy() bool {
 // elementFor returns the element for w, keeping one element per window so that the core
 // retargets a window it already drives. A different window cancels the previous motion,
 // as upstream does, and releases its element.
-func (a *Animator) elementFor(w Window, id uint32, launch float64, hasLaunch bool) *axWindow {
+func (a *Animator) elementFor(w Window, id uint32, launch optional[float64]) *axWindow {
 	pid := w.ProcessIdentifier()
-	if el := a.element; el != nil && el.id == id && el.hasPID && el.pidValue == int32(pid) &&
-		el.hasLaunch == hasLaunch && el.launch == launch {
+	if el := a.element; el != nil && el.id == id && el.pidValue > 0 && el.pidValue == int32(pid) && el.launch == launch {
 		el.rebind(w.AnimationRaw())
 		return el
 	}
@@ -156,17 +154,13 @@ func (a *Animator) elementFor(w Window, id uint32, launch float64, hasLaunch boo
 		a.element.release()
 		a.element = nil
 	}
-	bundle, hasBundle := w.AppBundleID()
 	a.element = newAXWindow(w.AnimationRaw(), elementOptions{
 		pid:         int32(pid),
-		hasPID:      pid > 0,
-		bundle:      bundle,
-		hasBundle:   hasBundle,
+		bundle:      optionalOf(w.AppBundleID()),
 		windowID:    id,
 		clock:       a.clock,
 		displayRate: a.frameInterval,
 		launch:      launch,
-		hasLaunch:   hasLaunch,
 		launchTime:  a.launchTime,
 	})
 	return a.element
@@ -189,20 +183,19 @@ func (a *Animator) animate(w Window, req AnimateRequest, cancelled func()) bool 
 	}
 	// Upstream's guard completes with .null when the launch time cannot be read. The
 	// caller then places the window directly, as it does for a window with no identifier.
-	var launch float64
-	hasLaunch := false
+	var launch optional[float64]
 	if a.launchTime != nil {
-		launch, hasLaunch = a.launchTime(int32(w.ProcessIdentifier()))
-		if !hasLaunch {
+		launch = optionalOf(a.launchTime(int32(w.ProcessIdentifier())))
+		if !launch.isSet() {
 			return false
 		}
 	}
 	if a.frontmost != nil {
-		a.frontmostPID, a.hasFrontmost = a.frontmost()
+		a.frontmostPID = optionalOf(a.frontmost())
 		a.nextFrontmostAt = a.clock() + 0.1
 	}
 	a.cancelMotionReport()
-	el := a.elementFor(w, id, launch, hasLaunch)
+	el := a.elementFor(w, id, launch)
 	el.prepare(a.frameInterval)
 	if !a.Busy() {
 		a.screens = a.displayRects()
@@ -311,10 +304,10 @@ func (a *Animator) Poll() {
 	if a.frontmost != nil && now >= a.nextFrontmostAt {
 		a.nextFrontmostAt = now + 0.1
 		if pid, ok := a.frontmost(); ok {
-			if a.hasFrontmost && pid != a.frontmostPID {
+			if last, known := a.frontmostPID.get(); known && pid != last {
 				a.core.cancelIfTargetDiffers(&pid)
 			}
-			a.frontmostPID, a.hasFrontmost = pid, true
+			a.frontmostPID = some(pid)
 		}
 	}
 	if !a.Busy() || now < a.nextDrive {
