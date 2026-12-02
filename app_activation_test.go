@@ -78,7 +78,7 @@ func (rig *activationRig) requireCurrent(t *testing.T, bundleID string) {
 
 // later advances the clock past the next fallback read and polls.
 func (rig *activationRig) later() {
-	rig.now = rig.now.Add(appActivationFallbackInterval)
+	rig.now = rig.now.Add(rig.tracker.readInterval)
 	rig.tracker.Poll()
 }
 
@@ -127,13 +127,13 @@ func TestFrontAppTrackerReadsOnlyOncePerInterval(t *testing.T) {
 	rig := newActivationRig(nil)
 	reads := rig.reads
 	for range 9 {
-		rig.now = rig.now.Add(appActivationFallbackInterval / 10)
+		rig.now = rig.now.Add(rig.tracker.readInterval / 10)
 		rig.tracker.Poll()
 	}
 	if rig.reads != reads {
 		t.Fatalf("read %d times before the interval passed", rig.reads-reads)
 	}
-	rig.now = rig.now.Add(appActivationFallbackInterval / 10)
+	rig.now = rig.now.Add(rig.tracker.readInterval / 10)
 	rig.tracker.Poll()
 	rig.tracker.Poll()
 	if rig.reads != reads+1 {
@@ -288,4 +288,19 @@ func TestFrontAppTrackerCountsActivations(t *testing.T) {
 		got := rig.tracker.Activations()
 		require.Equalf(t, uint64(3), got, "Activations after an unchanged read = %d; want 3", got)
 	}
+}
+
+// With the observer running, the fallback read is only a once-a-minute safety net;
+// without it, the reads follow the application every second.
+func TestFrontAppTrackerReadIntervalFollowsTheObserver(t *testing.T) {
+	rig := newActivationRig(nil)
+	require.Equal(t, appActivationSafetyInterval, rig.tracker.readInterval)
+	got, ok := rig.tracker.NextDeadline()
+	require.True(t, ok)
+	require.Equal(t, appActivationSafetyInterval, got)
+
+	failed := &activationRig{native: &fakeAppActivation{startErr: errors.New("no observer")}}
+	failed.tracker = &frontAppTracker{native: failed.native, read: func() (string, bool) { return toggleAllowedApp, true }, now: func() time.Time { return failed.now }}
+	failed.tracker.Start()
+	require.Equal(t, appActivationFallbackInterval, failed.tracker.readInterval)
 }

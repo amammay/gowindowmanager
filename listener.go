@@ -21,10 +21,9 @@ const hotkeyPollInterval = 100 * time.Millisecond
 
 // listenerIdleWait is the longest the loop waits when no controller has timed work.
 // Native sources wake the loop as soon as they queue something (rg_listener_wake),
-// so an idle listener sleeps instead of polling. It matches the one-second
-// fallback reads of the frontmost application and the Accessibility trust state,
-// which report their own deadlines anyway.
-const listenerIdleWait = time.Second
+// and controllers report their timed work through NextDeadline, so an idle listener
+// sleeps. The cap only bounds a wait whose wake event another pump consumed.
+const listenerIdleWait = time.Minute
 
 type listenerReload struct {
 	signals <-chan os.Signal

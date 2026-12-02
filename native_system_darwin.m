@@ -1,4 +1,5 @@
 #include "native_darwin_internal.h"
+#include <stdatomic.h>
 
 // rg_open_file opens path with its default application, as Finder does on a
 // double-click. It returns 1 when NSWorkspace accepts the file, 0 when it does not,
@@ -300,3 +301,23 @@ int rg_smappservice_unregister(char *err, int errlen) {
         return -1;
     }
 }
+
+// Accessibility change notifications (see native_darwin.h).
+static atomic_uint_fast64_t trustChangeCount;
+
+static void onTrustChanged(CFNotificationCenterRef center, void *observer, CFNotificationName name, const void *object, CFDictionaryRef userInfo) {
+    (void)center; (void)observer; (void)name; (void)object; (void)userInfo;
+    atomic_fetch_add(&trustChangeCount, 1);
+    rg_listener_wake();
+}
+
+void rg_trust_notifications_start(void) {
+    static bool started = false;
+    if (started) return;
+    started = true;
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDistributedCenter(), &trustChangeCount, onTrustChanged,
+                                    CFSTR("com.apple.accessibility.api"), NULL,
+                                    CFNotificationSuspensionBehaviorDeliverImmediately);
+}
+
+uint64_t rg_trust_notifications_count(void) { return (uint64_t)atomic_load(&trustChangeCount); }

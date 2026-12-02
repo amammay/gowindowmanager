@@ -362,7 +362,7 @@ func TestListenerWaitShortensOnlyWhileAnimating(t *testing.T) {
 		require.Equalf(t, 500*time.Millisecond, got, "timed wake: wait %v, want 500ms", got)
 	}
 	{
-		got := listenerWait(func() (time.Duration, bool) { return 5 * time.Second, true })
+		got := listenerWait(func() (time.Duration, bool) { return 5 * time.Minute, true })
 		require.Equalf(t, listenerIdleWait, got, "long wake: wait %v, want the idle wait cap", got)
 	}
 	{

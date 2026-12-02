@@ -65,3 +65,50 @@ func TestAccessibilityMonitorDefaultsToTheRunningInterval(t *testing.T) {
 	}
 	require.Equalf(t, 10, samples, "trust sampled %d times in 10 s; want 10", samples)
 }
+
+// With the change notification observed, a notification samples trust at once and
+// then every accessibilityPollInterval for accessibilityChangeReads, after which the
+// samples fall back to the monitor's long interval.
+func TestAccessibilityMonitorSamplesAfterAChangeNotification(t *testing.T) {
+	clock := time.Unix(0, 0)
+	trusted := true
+	samples := 0
+	var count uint64
+	lost := 0
+	m := &accessibilityMonitor{
+		trusted:  func() bool { samples++; return trusted },
+		now:      func() time.Time { return clock },
+		interval: accessibilitySafetyInterval,
+		logf:     func(string, ...any) {},
+		onLost:   func() { lost++ },
+		changes:  func() uint64 { return count },
+	}
+	m.Poll()
+	require.Equal(t, 1, samples, "first pass samples")
+	got, ok := m.NextDeadline()
+	require.True(t, ok)
+	require.Equal(t, accessibilitySafetyInterval, got, "idle: next sample is the safety sample")
+
+	clock = clock.Add(10 * time.Second)
+	m.Poll()
+	require.Equal(t, 1, samples, "no notification, no sample before the safety interval")
+
+	// The notification arrives before AXIsProcessTrusted changes.
+	count++
+	m.Poll()
+	require.Equal(t, 2, samples, "a notification samples at once")
+	require.Equal(t, 0, lost)
+	got, _ = m.NextDeadline()
+	require.Equal(t, accessibilityPollInterval, got, "samples follow the notification closely")
+
+	trusted = false
+	clock = clock.Add(accessibilityPollInterval)
+	m.Poll()
+	require.Equal(t, 3, samples)
+	require.Equal(t, 1, lost, "the trailing change is reported")
+
+	clock = clock.Add(accessibilityChangeReads)
+	m.Poll()
+	got, _ = m.NextDeadline()
+	require.Equal(t, accessibilitySafetyInterval, got, "after the reads, back to the safety interval")
+}

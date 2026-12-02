@@ -104,6 +104,13 @@ type darwinURLEvents struct{}
 
 // startURLEvents installs the URL handler and returns the queue. The listener
 // calls it before its first event pump, so a URL that launched the app is kept.
+// startTrustChangeNotifications observes the system's Accessibility change
+// notification and returns its delivery count.
+func startTrustChangeNotifications() func() uint64 {
+	C.rg_trust_notifications_start()
+	return func() uint64 { return uint64(C.rg_trust_notifications_count()) }
+}
+
 func startURLEvents() urlEventSource {
 	C.rg_url_events_start()
 	return darwinURLEvents{}

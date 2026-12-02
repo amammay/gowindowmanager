@@ -326,6 +326,12 @@ func (l *listenerRuntime) startShortcuts(config listenerConfig) {
 		}
 	}
 	l.trustMonitor = &accessibilityMonitor{trusted: accessibilityTrusted, now: time.Now, interval: accessibilityMonitorInterval, logf: l.logf}
+	// With the system's change notification observed, trust is sampled when it
+	// reports a change, and otherwise only once a minute.
+	if changes := startTrustChangeNotifications(); changes != nil {
+		l.trustMonitor.changes = changes
+		l.trustMonitor.interval = accessibilitySafetyInterval
+	}
 }
 
 // startHotkeySource creates the hotkey source for the registered shortcuts and

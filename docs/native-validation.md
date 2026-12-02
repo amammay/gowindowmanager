@@ -315,12 +315,12 @@ One leak remains in every run and is not this repository's code: **one 48-byte `
 
 ## Idle listener cost
 
-An idle `listen --menu-bar` should cost almost nothing. The listener loop waits for a shortcut and then runs every source's `Poll`. Since 2026-12-01 it waits up to 1 s instead of 100 ms: each native source calls `rg_listener_wake` when it queues something (a tap event, a click, a notification, a URL), which posts one coalesced event to the AppKit or Carbon pump, and the SIGHUP, SIGUSR1 and quit signals wake it the same way. A controller with timed work reports it through its `NextDeadline` (`listener_deadlines.go`), so the loop keeps its 100 ms pace only while such work is pending, such as the stack badge, the new-window action, a Todo display sample or an Enhanced UI read after an activation. The list below shows what each poll does while idle.
+An idle `listen --menu-bar` should cost almost nothing. The listener loop waits for a shortcut and then runs every source's `Poll`. Since 2026-12-01 it no longer polls every 100 ms (`e5e26c2` waits up to 1 s, and the follow-up up to a minute): each native source calls `rg_listener_wake` when it queues something (a tap event, a click, a notification, a URL), which posts one coalesced event to the AppKit or Carbon pump, and the SIGHUP, SIGUSR1 and quit signals wake it the same way. A controller with timed work reports it through its `NextDeadline` (`listener_deadlines.go`), so the loop keeps its 100 ms pace only while such work is pending, such as the stack badge, the new-window action, a Todo display sample or an Enhanced UI read after an activation. The list below shows what each poll does while idle.
 - `stackBadge`, the new-window action, the title bar, the green button, the mouse buttons, drag snapping and the window animator each return at once while their feature is off. The animator shortens the wait only during a motion.
 - The menu bar sync and the relaunch and reload checks are Go-only.
-- The workspace activation observer is notification-driven, with one Accessibility read a second as its fallback.
+- The workspace activation observer is notification-driven, with one Accessibility read a minute as its safety net (one a second when the observer cannot be installed).
 - The Enhanced UI activation policy reads the frontmost application only for 250 ms after the observer reports a change.
-- The trust monitor samples `AXIsProcessTrusted` once a second; upstream does not sample it at all once it runs.
+- The trust monitor samples `AXIsProcessTrusted` when the system posts `com.apple.accessibility.api` (then every 300 ms for 3 s, since the trust answer can trail the notification) and once a minute as a safety net; upstream does not sample it at all once it runs.
 - The Todo display poll samples the layout every 250 ms, but only while Todo mode is on with a Todo application set.
 
 `enhanced_ui_test.go`, `todo_display_reflow_test.go`, `app_activation_test.go` and `accessibility_monitor_test.go` prove with fakes that these polls make no native call while their feature is off or nothing happens.
@@ -357,9 +357,12 @@ On 2026-12-01 the comparison was repeated with the default drag snapping on, bes
 | 2026-12-01 | `b53504a` (100 ms poll) | off | 0.22 s | 375 |
 | 2026-12-01 | `b53504a` + listener wake | on | 0.10 s | 57 |
 | 2026-12-01 | `b53504a` + listener wake | off | 0.08 s | 41 |
-| 2026-12-01 | Rectangle 0.86, for reference | on | 0.00 to 0.01 s | 31 to 32 |
+| 2026-12-01 | `e5e26c2` + event-driven trust and activation checks, 1 min cap | on | 0.02 s, 0.01 s, 0.00 s | 6, 6, 6 |
+| 2026-12-01 | Rectangle 0.86, for reference | on | 0.00 to 0.01 s | 31 to 33 |
 
-`TestNativeListenerWake` (`GOWINDOWMANAGER_NATIVE_WAKE=1`) checks the wake on both pumps: a wake from another goroutine ends a 3 s wait after about 51 ms when sent at 50 ms, a burst of 100 wakes ends one wait only, and a wake after a timed-out wait still works.
+The last build was measured over three consecutive quiet minutes with Rectangle running beside it. An earlier pair of minutes, during which the machine was in use (Rectangle's own CPU time rose to 0.03 to 0.04 s and an application activation was logged), measured 0.07 s each, with 6 and 107 wakeups.
+
+`TestNativeListenerWake` (`GOWINDOWMANAGER_NATIVE_WAKE=1`) checks the wake on both pumps: a wake from another goroutine ends a 3 s wait after about 51 ms when sent at 50 ms, a burst of 100 wakes ends one wait only, and a wake after a timed-out wait still works. It also posts `com.apple.accessibility.api` from another process and checks that the notification is counted and wakes the pump (65 ms, including the poster's launch). Whether System Settings posts that notification when this app's own Accessibility switch is turned off or on has not been checked live, since it would revoke the test session's access; the once-a-minute sample covers a missed notification.
 
 The first run of the before build was taken with other activity on the machine, and its numbers are higher than its two later runs. Ablation builds were also measured over 30 s from the same commit, on scratch builds that were not committed. The full poll had 30,691 context switches. Without the Enhanced UI poll it had 15,401, about half the idle cost: that poll made 10 Accessibility focused-application reads a second. Also without the trust and Todo display polls it had 9,072. With no poll at all it had 5,460, and so did a loop that waited 1 s instead of 100 ms. The loop's own wake costs little, and what remains is the 1 s activation fallback read, the 1 s trust sample, and the runtime's and AppKit's own threads.
 

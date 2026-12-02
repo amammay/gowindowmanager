@@ -14,8 +14,14 @@ import "time"
 // application's window when the activated one has none and does not answer
 // Accessibility requests.
 
-// appActivationFallbackInterval is the spacing of the fallback reads.
+// appActivationFallbackInterval is the spacing of the fallback reads when the
+// activation observer could not be installed, so the reads are all there is.
 const appActivationFallbackInterval = time.Second
+
+// appActivationSafetyInterval is the spacing of the fallback reads while the
+// observer runs. Upstream relies on the notifications alone; the rare read only
+// recovers a missed one, and it keeps an idle listener asleep in between.
+const appActivationSafetyInterval = time.Minute
 
 // appIdentity is a frontmost application's bundle identifier, which an
 // application may not have.
@@ -50,6 +56,8 @@ type frontAppTracker struct {
 	current  appIdentity
 	lastRead appIdentity
 	nextRead time.Time
+	// readInterval is the spacing of the fallback reads that Start chose.
+	readInterval time.Duration
 	// activations counts the activations applied and the fallback reads that
 	// changed the application. Activations returns it.
 	activations uint64
@@ -74,12 +82,16 @@ func (t *frontAppTracker) readNow() appIdentity {
 // frontmost, so that an activation between the two is not lost. Without an
 // observer the fallback reads still follow the frontmost application.
 func (t *frontAppTracker) Start() {
-	if err := t.native.Start(); err != nil && t.logf != nil {
-		t.logf("application activation notifications unavailable, reading the frontmost application every %s: %v", appActivationFallbackInterval, err)
+	t.readInterval = appActivationSafetyInterval
+	if err := t.native.Start(); err != nil {
+		t.readInterval = appActivationFallbackInterval
+		if t.logf != nil {
+			t.logf("application activation notifications unavailable, reading the frontmost application every %s: %v", appActivationFallbackInterval, err)
+		}
 	}
 	t.current = t.readNow()
 	t.lastRead = t.current
-	t.nextRead = t.clock().Add(appActivationFallbackInterval)
+	t.nextRead = t.clock().Add(t.readInterval)
 }
 
 // Stop removes the observer.
@@ -90,7 +102,11 @@ func (t *frontAppTracker) Stop() { t.native.Stop() }
 // the consumers of Current in each listener pass.
 func (t *frontAppTracker) Poll() {
 	if now := t.clock(); !now.Before(t.nextRead) {
-		t.nextRead = now.Add(appActivationFallbackInterval)
+		interval := t.readInterval
+		if interval <= 0 {
+			interval = appActivationFallbackInterval
+		}
+		t.nextRead = now.Add(interval)
 		if got := t.readNow(); got != t.lastRead {
 			t.lastRead = got
 			t.current = got

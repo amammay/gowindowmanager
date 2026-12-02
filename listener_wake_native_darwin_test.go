@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -51,6 +53,7 @@ func init() {
 			wakeCaseResults = append(wakeCaseResults, runWakeCase("initial pump"))
 			startURLEvents() // creates NSApplication
 			wakeCaseResults = append(wakeCaseResults, runWakeCase("AppKit pump"))
+			wakeCaseResults = append(wakeCaseResults, runTrustNotificationCase())
 		})
 	}
 }
@@ -109,6 +112,59 @@ func runWakeCase(name string) wakeCaseResult {
 	}()
 	if d := wait("wake after a timeout", 3*time.Second); d > 500*time.Millisecond {
 		failf("a wake after a timeout ended the wait after %v", d)
+	}
+	return r
+}
+
+// trustPosterSource posts the system's Accessibility change notification from
+// another process, as System Settings does when the Accessibility list changes.
+const trustPosterSource = `import Foundation
+DistributedNotificationCenter.default().postNotificationName(NSNotification.Name("com.apple.accessibility.api"), object: nil, userInfo: nil, deliverImmediately: true)
+`
+
+// runTrustNotificationCase checks that a com.apple.accessibility.api notification
+// from another process increments the change count and wakes the pump.
+func runTrustNotificationCase() wakeCaseResult {
+	r := wakeCaseResult{name: "Accessibility change notification"}
+	failf := func(format string, args ...any) { r.fails = append(r.fails, fmt.Sprintf(format, args...)) }
+	dir, err := os.MkdirTemp("", "gowindowmanager-trust-poster")
+	if err != nil {
+		failf("temp dir: %v", err)
+		return r
+	}
+	defer os.RemoveAll(dir)
+	src, bin := filepath.Join(dir, "poster.swift"), filepath.Join(dir, "poster")
+	if err := os.WriteFile(src, []byte(trustPosterSource), 0o600); err != nil {
+		failf("write poster: %v", err)
+		return r
+	}
+	if out, err := exec.Command("swiftc", "-o", bin, src).CombinedOutput(); err != nil {
+		failf("build poster: %v: %s", err, out)
+		return r
+	}
+	changes := startTrustChangeNotifications()
+	before := changes()
+	source := newHotkeySource(nil)
+	// Let the observer settle, draining any queued events.
+	_, _ = source.Next(100 * time.Millisecond)
+	done := make(chan error, 1)
+	go func() { done <- exec.Command(bin).Run() }()
+	start := time.Now()
+	for changes() == before && time.Since(start) < 5*time.Second {
+		if _, err := source.Next(5 * time.Second); err != nil {
+			failf("wait: %v", err)
+			return r
+		}
+	}
+	d := time.Since(start)
+	if err := <-done; err != nil {
+		failf("poster: %v", err)
+	}
+	r.logs = append(r.logs, fmt.Sprintf("notification counted and pump woken after %v (includes the poster's launch)", d.Round(time.Millisecond)))
+	if changes() == before {
+		failf("no change notification arrived within 5s")
+	} else if d > 3*time.Second {
+		failf("the notification woke the pump after %v", d)
 	}
 	return r
 }

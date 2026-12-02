@@ -160,6 +160,12 @@ int rg_hotkeys_next(int timeout_ms);
 // source calls it after it queues something for the loop. It is safe on any thread,
 // and a burst of calls before the loop wakes queues one wake event.
 void rg_listener_wake(void);
+// rg_trust_notifications_start observes the distributed com.apple.accessibility.api
+// notification, which the system posts when the Accessibility list changes, once.
+// Each delivery increments the count rg_trust_notifications_count returns and wakes
+// the listener. Delivery is immediate even while the process is inactive.
+void rg_trust_notifications_start(void);
+uint64_t rg_trust_notifications_count(void);
 int rg_hotkeys_stop(char *err, int errlen);
 // URL events (upstream issue #18). rg_url_events_start makes NSApplication exist
 // and installs the kAEGetURL handler, once. The listener calls it before its first
