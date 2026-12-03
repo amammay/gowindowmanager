@@ -179,7 +179,7 @@ cat >"$plist" <<PLIST
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Based on Rectangle by Ryan Hanson (MIT License). See THIRD_PARTY_NOTICES.md.</string>
+	<string>Copyright (c) 2026 Alex Mammay (MIT License). Based on Rectangle by Ryan Hanson (MIT License); see THIRD_PARTY_NOTICES.md.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
@@ -187,9 +187,9 @@ cat >"$plist" <<PLIST
 PLIST
 plutil -lint "$plist" >/dev/null
 
-# Rectangle's MIT license is the only license text this port carries. It ships
-# as Resources/LICENSE, next to the third-party notices.
-cp "$root/RECTANGLE-LICENSE.txt" "$app/Contents/Resources/LICENSE"
+# The project's MIT license ships as Resources/LICENSE. Rectangle's MIT license
+# text is reproduced in full in the third-party notices next to it.
+cp "$root/LICENSE" "$app/Contents/Resources/LICENSE"
 cp "$root/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/THIRD_PARTY_NOTICES.md"
 
 if [ "$adhoc" -eq 1 ]; then

@@ -13,9 +13,6 @@ gowindowmanager listen --menu-bar
 ```
 
 Go names the executable `gowindowmanager` and installs it in `GOBIN`, or in the `bin` directory under `GOPATH` when `GOBIN` is unset. Add that directory to your `PATH`. Run the same install command to upgrade, or replace `latest` with a tag, pseudo-version, or commit hash to pin the install.
-
-While the repository is private, authenticate Git for this repository and set `GOPRIVATE=github.com/amammay/gowindowmanager` for the install.
-
 To build from a checkout, run `go build -o "$PWD/gowindowmanager" .`. The application uses only the Go standard library; tests use `github.com/stretchr/testify`.
 
 ## Optional app bundle
@@ -31,7 +28,7 @@ cp -R dist/GoWindowManager.app /Applications/
 - `--arch` is `arm64`, `amd64` or `universal` (both, joined with `lipo`). The default is the host architecture.
 - `--adhoc-sign` signs the bundle ad hoc with the hardened runtime (`codesign --sign -`). Without it the bundle is unsigned. The script never uses a signing identity from the keychain.
 
-`Contents/Info.plist` sets the bundle identifier `io.github.amammay.gowindowmanager`, which is also the LaunchAgent label. `LSUIElement` is true, so the app has no Dock icon or application menu, as Rectangle does. The minimum system is macOS 13.0 (`LSMinimumSystemVersion`). The build sets `MACOSX_DEPLOYMENT_TARGET=13.0`, which matches the newest availability guard in the `native_*_darwin.m` sources and the Go toolchain's floor. The plist registers `gowindowmanager://` for [URL actions](#running-an-action-from-a-url). It has no usage description: Accessibility and Input Monitoring have no Info.plist keys. `Contents/Resources` holds `LICENSE`, which is Rectangle's MIT license, and `THIRD_PARTY_NOTICES.md`. The bundle uses a separate manual build. The primary upgrade path is [Go installation](#install-with-go).
+`Contents/Info.plist` sets the bundle identifier `io.github.amammay.gowindowmanager`, which is also the LaunchAgent label. `LSUIElement` is true, so the app has no Dock icon or application menu, as Rectangle does. The minimum system is macOS 13.0 (`LSMinimumSystemVersion`). The build sets `MACOSX_DEPLOYMENT_TARGET=13.0`, which matches the newest availability guard in the `native_*_darwin.m` sources and the Go toolchain's floor. The plist registers `gowindowmanager://` for [URL actions](#running-an-action-from-a-url). It has no usage description: Accessibility and Input Monitoring have no Info.plist keys. `Contents/Resources` holds `LICENSE`, this project's MIT license, and `THIRD_PARTY_NOTICES.md`, which includes Rectangle's MIT license. The bundle uses a separate manual build. The primary upgrade path is [Go installation](#install-with-go).
 
 Launching the bundle with no arguments, as a double click in Finder does, runs `listen --menu-bar`. It reads `~/Library/Application Support/GoWindowManager/config.json` when that file exists, and otherwise runs with the built-in defaults. The program never creates that file. Any argument runs the command-line interface unchanged.
 
@@ -526,3 +523,7 @@ Native smoke case 6 delivers `execute-action` Apple events to a running listener
 ## Native validation
 
 Native Accessibility placement, permission transitions, negative-origin display behavior, and Carbon conflict handling are not covered by CI. Their opt-in macOS test matrix, the native smoke suite and the recorded results are in [`docs/native-validation.md`](docs/native-validation.md); a case without a recorded result there is pending. Automated Go tests run against fake windows and displays and do not validate operating-system behavior. See [PARITY.md](PARITY.md) for scope and validation status. Rectangle-derived layout and transfer algorithms retain the upstream MIT notices in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt).
+
+## License
+
+GoWindowManager is released under the [MIT License](LICENSE). It is a port of [Rectangle](https://github.com/rxhanson/Rectangle), whose MIT license is in [RECTANGLE-LICENSE.txt](RECTANGLE-LICENSE.txt) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

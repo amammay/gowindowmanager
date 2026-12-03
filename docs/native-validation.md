@@ -109,7 +109,7 @@ GOWINDOWMANAGER_NATIVE_SMOKE=1 scripts/native_smoke.sh [--out DIR] [--binary PAT
 
 ### Test a Go installation
 
-Use a temporary install directory to test the versioned module without replacing your normal executable. Set `GOPRIVATE=github.com/amammay/gowindowmanager` and authenticate Git while the repository is private.
+Use a temporary install directory to test the versioned module without replacing your normal executable.
 
 ```sh
 install_dir="$(mktemp -d)"
