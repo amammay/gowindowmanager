@@ -34,7 +34,7 @@ The separate opt-in tests for the settings window recorders, the welcome window 
 
 - Architectures: the universal bundle must contain both `arm64` and `x86_64`. The release check and the workflow both verify this with `lipo -archs`.
 - Minimum macOS: `LSMinimumSystemVersion` in `Info.plist` must match the value in the README's [Optional app bundle](../README.md#optional-app-bundle) section (currently 13.0).
-- License notices: `Contents/Resources/LICENSE` and `Contents/Resources/THIRD_PARTY_NOTICES.md` must be byte-identical to `RECTANGLE-LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
+- License notices: `Contents/Resources/LICENSE` and `Contents/Resources/THIRD_PARTY_NOTICES.md` must be byte-identical to `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 - Signing: without credentials the bundle is signed ad hoc (`codesign --sign -`). Developer ID signing and notarization are implemented in `scripts/package_release.sh` and switch on by environment variable (see [Release packaging](#release-packaging)); an update channel is not implemented. Both are tracked in [issue #20](https://github.com/amammay/gowindowmanager/issues/20). Signing credentials stay outside source control; never commit them or put them in workflow files.
 - The manual [app bundle workflow](../.github/workflows/app-bundle.yml) (`workflow_dispatch`) builds, lints the plist, checks architectures and the signature and uploads a zipped bundle. The full pipeline is [release.yml](../.github/workflows/release.yml).
 

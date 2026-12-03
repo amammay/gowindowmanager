@@ -5,7 +5,7 @@ pinned to upstream commit adbc8a0560367a6c0a56b2e8ae6f39a24740ab14. The port's
 behaviour and default shortcuts follow Rectangle, and its license text is
 reproduced below. The desktop UI translations (`internal/localize/localizations_gen.go`) are extracted from
 Rectangle's `Localizable.xcstrings` by `scripts/gen_localizations.py` and are covered by the
-same license. The same text ships in the app bundle as `Contents/Resources/LICENSE`.
+same license. This file ships in the app bundle as `Contents/Resources/THIRD_PARTY_NOTICES.md`, next to GoWindowManager's own MIT license in `Contents/Resources/LICENSE`.
 
 ## Rectangle (MIT License)
 

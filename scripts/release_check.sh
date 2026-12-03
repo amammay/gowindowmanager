@@ -144,8 +144,8 @@ check_archs() {
 
 check_license_files() {
 	local res="$1/Contents/Resources" failed=0
-	cmp -s "$root/RECTANGLE-LICENSE.txt" "$res/LICENSE" || {
-		echo "Resources/LICENSE differs from RECTANGLE-LICENSE.txt"
+	cmp -s "$root/LICENSE" "$res/LICENSE" || {
+		echo "Resources/LICENSE differs from LICENSE"
 		failed=1
 	}
 	cmp -s "$root/THIRD_PARTY_NOTICES.md" "$res/THIRD_PARTY_NOTICES.md" || {
