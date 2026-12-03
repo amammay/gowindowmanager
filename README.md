@@ -13,9 +13,6 @@ gowindowmanager listen --menu-bar
 ```
 
 Go names the executable `gowindowmanager` and installs it in `GOBIN`, or in the `bin` directory under `GOPATH` when `GOBIN` is unset. Add that directory to your `PATH`. Run the same install command to upgrade, or replace `latest` with a tag, pseudo-version, or commit hash to pin the install.
-
-While the repository is private, authenticate Git for this repository and set `GOPRIVATE=github.com/amammay/gowindowmanager` for the install.
-
 To build from a checkout, run `go build -o "$PWD/gowindowmanager" .`. The application uses only the Go standard library; tests use `github.com/stretchr/testify`.
 
 ## Optional app bundle
