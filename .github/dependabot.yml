@@ -6,20 +6,11 @@ updates:
       interval: weekly
     groups:
       go-modules:
-        applies-to: version-updates
         patterns: ["*"]
-      go-modules-security:
-        applies-to: security-updates
-        patterns: ["*"]
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     groups:
       github-actions:
-        applies-to: version-updates
-        patterns: ["*"]
-      github-actions-security:
-        applies-to: security-updates
         patterns: ["*"]
