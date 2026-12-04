@@ -12,8 +12,8 @@ jobs:
     env:
       CGO_ENABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Build universal app bundle
@@ -31,7 +31,7 @@ jobs:
       - name: Zip bundle
         run: ditto -c -k --keepParent dist/GoWindowManager.app dist/GoWindowManager.app.zip
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GoWindowManager.app
           path: dist/GoWindowManager.app.zip
