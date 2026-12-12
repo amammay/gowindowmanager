@@ -1,0 +1,13 @@
+{
+  "format": "projections.renderer",
+  "version": 0,
+  "name": "native-bridge",
+  "title": "Native bridge",
+  "handles": [],
+  "comparisonModes": [
+    "diff",
+    "side-by-side",
+    "animated",
+    "swipe"
+  ]
+}

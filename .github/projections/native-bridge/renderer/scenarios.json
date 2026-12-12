@@ -1,0 +1,5834 @@
+{
+ "format": "projections.scenarios",
+ "version": 0,
+ "title": "Native bridge",
+ "renderer": "native-bridge",
+ "scenarios": [
+  {
+   "id": "history",
+   "title": "rg_listener_wake joins the bridge (#287)",
+   "before": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "promptAccessibility"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_accessibility_prompt",
+      "kind": "function",
+      "label": "rg_accessibility_prompt"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "accessibilityTrusted"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_accessibility_trusted",
+      "kind": "function",
+      "label": "rg_accessibility_trusted"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.allWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_all_windows_open",
+      "kind": "function",
+      "label": "rg_all_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_start",
+      "kind": "function",
+      "label": "rg_app_activation_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_stop",
+      "kind": "function",
+      "label": "rg_app_activation_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_take",
+      "kind": "function",
+      "label": "rg_app_activation_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.EnqueueExisting"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_existing_windows_enqueue",
+      "kind": "function",
+      "label": "rg_app_existing_windows_enqueue"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.ApplicationWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_windows_open",
+      "kind": "function",
+      "label": "rg_app_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.ApplicationWindows, focusedWindow.allWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_windows_records_free",
+      "kind": "function",
+      "label": "rg_app_windows_records_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.ElementWindow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_ax_window_at_point",
+      "kind": "function",
+      "label": "rg_ax_window_at_point"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinMouseButtons.Beep"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_beep",
+      "kind": "function",
+      "label": "rg_beep"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "builtInAssistiveTechnologyEnabled"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_builtin_assistive_enabled",
+      "kind": "function",
+      "label": "rg_builtin_assistive_enabled"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "darwinURLEvents.Confirm"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_confirm_url_task",
+      "kind": "function",
+      "label": "rg_confirm_url_task"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCooperativeWindows.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_coop_windows_free",
+      "kind": "function",
+      "label": "rg_coop_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCooperativeWindows.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_coop_windows_open",
+      "kind": "function",
+      "label": "rg_coop_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "cursorLocation"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_cursor_location",
+      "kind": "function",
+      "label": "rg_cursor_location"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_displays",
+      "kind": "function",
+      "label": "rg_displays"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "dockInfo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_dock_info",
+      "kind": "function",
+      "label": "rg_dock_info"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "elementHash"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_element_hash",
+      "kind": "function",
+      "label": "rg_element_hash"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinEnhancedUI.SetEnhancedUI"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_enhanced_ui_set",
+      "kind": "function",
+      "label": "rg_enhanced_ui_set"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "applyNativeWindow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_apply",
+      "kind": "function",
+      "label": "rg_focused_apply"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Release, focusedWindow.close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_close",
+      "kind": "function",
+      "label": "rg_focused_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.Same"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_equal",
+      "kind": "function",
+      "label": "rg_focused_equal"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedFailure"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_failure",
+      "kind": "function",
+      "label": "rg_focused_failure"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.CurrentFrame, focusedWindow.freshFrame, rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_frame",
+      "kind": "function",
+      "label": "rg_focused_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.FocusedWindowFullScreen"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_fullscreen",
+      "kind": "function",
+      "label": "rg_focused_fullscreen"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "openFocused"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_open",
+      "kind": "function",
+      "label": "rg_focused_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.Retain, focusedWindow.AnimationRaw"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_retain",
+      "kind": "function",
+      "label": "rg_focused_retain"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.SetFrame, focusedWindow.writeFrame"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_set_frame",
+      "kind": "function",
+      "label": "rg_focused_set_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Accessibility"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_accessibility",
+      "kind": "function",
+      "label": "rg_footprint_accessibility"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_close",
+      "kind": "function",
+      "label": "rg_footprint_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_hide",
+      "kind": "function",
+      "label": "rg_footprint_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Hold"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_hold",
+      "kind": "function",
+      "label": "rg_footprint_hold"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_footprint_darwin.go",
+       "go": "rg_footprint_interpolate"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_footprint_interpolate",
+      "kind": "callback",
+      "label": "rg_footprint_interpolate"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_show",
+      "kind": "function",
+      "label": "rg_footprint_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinCursorSource.OwnWindowIDs"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_window_id",
+      "kind": "function",
+      "label": "rg_footprint_window_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "readFrontmostBundleID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_frontmost_bundle_id",
+      "kind": "function",
+      "label": "rg_frontmost_bundle_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.FrontmostPID, frontmostProcessID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_frontmost_pid",
+      "kind": "function",
+      "label": "rg_frontmost_pid"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Event taps",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_start",
+      "kind": "function",
+      "label": "rg_green_button_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_stop",
+      "kind": "function",
+      "label": "rg_green_button_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_take",
+      "kind": "function",
+      "label": "rg_green_button_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "hapticAlignment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_haptic_alignment",
+      "kind": "function",
+      "label": "rg_haptic_alignment"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit, Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.Next"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_next",
+      "kind": "function",
+      "label": "rg_hotkeys_next"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.StartWithShortcuts"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_start",
+      "kind": "function",
+      "label": "rg_hotkeys_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_stop",
+      "kind": "function",
+      "label": "rg_hotkeys_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "localizedStandardCompare"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_localized_standard_compare",
+      "kind": "function",
+      "label": "rg_localized_standard_compare"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "nativeMCFilterReset"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mc_filter_reset",
+      "kind": "function",
+      "label": "rg_mc_filter_reset"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "nativeMCFilterStep"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mc_filter_step",
+      "kind": "function",
+      "label": "rg_mc_filter_step"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "missionControlActive"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mission_control_active",
+      "kind": "function",
+      "label": "rg_mission_control_active"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Bind"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_bind",
+      "kind": "function",
+      "label": "rg_mouse_buttons_bind"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Held"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_held",
+      "kind": "function",
+      "label": "rg_mouse_buttons_held"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Event taps",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_start",
+      "kind": "function",
+      "label": "rg_mouse_buttons_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_stop",
+      "kind": "function",
+      "label": "rg_mouse_buttons_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_take",
+      "kind": "function",
+      "label": "rg_mouse_buttons_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "nativeMouseRoute"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_route",
+      "kind": "function",
+      "label": "rg_mouse_route"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_is_minimized",
+      "kind": "function",
+      "label": "rg_new_window_is_minimized"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Observe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_observe",
+      "kind": "function",
+      "label": "rg_new_window_observe"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_newwindow_darwin.go",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_new_window_probe",
+      "kind": "callback",
+      "label": "rg_new_window_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_read_role",
+      "kind": "function",
+      "label": "rg_new_window_read_role"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_start",
+      "kind": "function",
+      "label": "rg_new_window_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_stop",
+      "kind": "function",
+      "label": "rg_new_window_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_take",
+      "kind": "function",
+      "label": "rg_new_window_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.TakeWorkspaceEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_take_workspace_events",
+      "kind": "function",
+      "label": "rg_new_window_take_workspace_events"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Unobserve"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_unobserve",
+      "kind": "function",
+      "label": "rg_new_window_unobserve"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "openAccessibilitySettings"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_open_accessibility_settings",
+      "kind": "function",
+      "label": "rg_open_accessibility_settings"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "openFileWithDefaultApp"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_open_file",
+      "kind": "function",
+      "label": "rg_open_file"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "ownOnscreenWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_own_windows",
+      "kind": "function",
+      "label": "rg_own_windows"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "probePanel"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_panel_probe",
+      "kind": "function",
+      "label": "rg_panel_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "pidBundleID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_bundle_id",
+      "kind": "function",
+      "label": "rg_pid_bundle_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.AppWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_windows_free",
+      "kind": "function",
+      "label": "rg_pid_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.AppWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_windows_open",
+      "kind": "function",
+      "label": "rg_pid_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "preferredLanguages"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_preferred_languages",
+      "kind": "function",
+      "label": "rg_preferred_languages"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "processLaunchTime"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_process_launch_time",
+      "kind": "function",
+      "label": "rg_process_launch_time"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "pumpEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pump_events",
+      "kind": "function",
+      "label": "rg_pump_events"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "reduceMotionEnabled"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_reduce_motion_enabled",
+      "kind": "function",
+      "label": "rg_reduce_motion_enabled"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinTodo.TodoWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_running_app_pid",
+      "kind": "function",
+      "label": "rg_running_app_pid"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.RunningApps"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_running_regular_apps",
+      "kind": "function",
+      "label": "rg_running_regular_apps"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "screensHaveSeparateSpaces"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_screens_have_separate_spaces",
+      "kind": "function",
+      "label": "rg_screens_have_separate_spaces"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowAppActive"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_app_active",
+      "kind": "function",
+      "label": "rg_settings_app_active"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowClick"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_click",
+      "kind": "function",
+      "label": "rg_settings_click"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_close",
+      "kind": "function",
+      "label": "rg_settings_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowDeliverKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_deliver_key",
+      "kind": "function",
+      "label": "rg_settings_deliver_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowVisible"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_is_visible",
+      "kind": "function",
+      "label": "rg_settings_is_visible"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowKeyLoop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_key_loop",
+      "kind": "function",
+      "label": "rg_settings_key_loop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowPressFocused"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_press_focused",
+      "kind": "function",
+      "label": "rg_settings_press_focused"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowQueueForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_queue_for_test",
+      "kind": "function",
+      "label": "rg_settings_queue_for_test"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowResignKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_resign_key",
+      "kind": "function",
+      "label": "rg_settings_resign_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowRow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_row",
+      "kind": "function",
+      "label": "rg_settings_row"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowSendKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_send_key",
+      "kind": "function",
+      "label": "rg_settings_send_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowSetQuiet"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_set_quiet",
+      "kind": "function",
+      "label": "rg_settings_set_quiet"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_show",
+      "kind": "function",
+      "label": "rg_settings_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_take",
+      "kind": "function",
+      "label": "rg_settings_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowCurrentTitle"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_title",
+      "kind": "function",
+      "label": "rg_settings_title"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Update"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_update",
+      "kind": "function",
+      "label": "rg_settings_update"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "darwinSizeWarning.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_size_warning_hide",
+      "kind": "function",
+      "label": "rg_size_warning_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "showSizeWarningText"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_size_warning_show",
+      "kind": "function",
+      "label": "rg_size_warning_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceRegister"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_register",
+      "kind": "function",
+      "label": "rg_smappservice_register"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceStatus"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_status",
+      "kind": "function",
+      "label": "rg_smappservice_status"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceUnregister"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_unregister",
+      "kind": "function",
+      "label": "rg_smappservice_unregister"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "snapEventClock"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_event_clock",
+      "kind": "function",
+      "label": "rg_snap_event_clock"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.SetMissionControl"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_set_mc_params",
+      "kind": "function",
+      "label": "rg_snap_set_mc_params"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Event taps, Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_start",
+      "kind": "function",
+      "label": "rg_snap_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_stop",
+      "kind": "function",
+      "label": "rg_snap_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_take",
+      "kind": "function",
+      "label": "rg_snap_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_hide",
+      "kind": "function",
+      "label": "rg_stack_badge_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.IsKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_is_key",
+      "kind": "function",
+      "label": "rg_stack_badge_is_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.MakeKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_make_key",
+      "kind": "function",
+      "label": "rg_stack_badge_make_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Select"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_select",
+      "kind": "function",
+      "label": "rg_stack_badge_select"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_show",
+      "kind": "function",
+      "label": "rg_stack_badge_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_take",
+      "kind": "function",
+      "label": "rg_stack_badge_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Title"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_title",
+      "kind": "function",
+      "label": "rg_stack_badge_title"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Visible"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_visible",
+      "kind": "function",
+      "label": "rg_stack_badge_visible"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackBadge.Focus"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_focus",
+      "kind": "function",
+      "label": "rg_stack_focus"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Raise"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_raise",
+      "kind": "function",
+      "label": "rg_stack_raise"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_windows",
+      "kind": "function",
+      "label": "rg_stack_windows"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_windows_free",
+      "kind": "function",
+      "label": "rg_stack_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeStageGroups"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stage_groups",
+      "kind": "function",
+      "label": "rg_stage_groups"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeStageState"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stage_state",
+      "kind": "function",
+      "label": "rg_stage_state"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.ClickButton"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_click",
+      "kind": "function",
+      "label": "rg_status_click"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_statusmenu_darwin.go",
+       "go": "rg_status_present"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_status_present",
+      "kind": "callback",
+      "label": "rg_status_present"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.SetMenu"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_set_menu",
+      "kind": "function",
+      "label": "rg_status_set_menu"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_start",
+      "kind": "function",
+      "label": "rg_status_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_stop",
+      "kind": "function",
+      "label": "rg_status_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_take",
+      "kind": "function",
+      "label": "rg_status_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.TakeRemoved"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_take_removed",
+      "kind": "function",
+      "label": "rg_status_take_removed"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "armStatusMenuTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_arm",
+      "kind": "function",
+      "label": "rg_status_test_arm"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "statusMenuPresentForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_present",
+      "kind": "function",
+      "label": "rg_status_test_present"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "takeStatusMenuProbe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_probe",
+      "kind": "function",
+      "label": "rg_status_test_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.SystemDoubleClickActionNone"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_system_double_click_action_none",
+      "kind": "function",
+      "label": "rg_system_double_click_action_none"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "processMemory"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_test_memory",
+      "kind": "function",
+      "label": "rg_test_memory"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "spinMainRunLoop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_test_spin",
+      "kind": "function",
+      "label": "rg_test_spin"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.SettleClick"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_title_bar_settle_click",
+      "kind": "function",
+      "label": "rg_title_bar_settle_click"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeTabButtonChange"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_title_bar_take_tab_change",
+      "kind": "function",
+      "label": "rg_title_bar_take_tab_change"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Hit"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_hit",
+      "kind": "function",
+      "label": "rg_titlebar_hit"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Event taps, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_start",
+      "kind": "function",
+      "label": "rg_titlebar_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_stop",
+      "kind": "function",
+      "label": "rg_titlebar_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take",
+      "kind": "function",
+      "label": "rg_titlebar_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeMouseDown"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take_mouse_down",
+      "kind": "function",
+      "label": "rg_titlebar_take_mouse_down"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeSequenceReset"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take_reset",
+      "kind": "function",
+      "label": "rg_titlebar_take_reset"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "startURLEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_url_events_start",
+      "kind": "function",
+      "label": "rg_url_events_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "darwinURLEvents.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_url_take",
+      "kind": "function",
+      "label": "rg_url_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "nativeUTF8PrefixForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_utf8_prefix_for_test",
+      "kind": "function",
+      "label": "rg_utf8_prefix_for_test"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "warpCursor"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_warp_cursor",
+      "kind": "function",
+      "label": "rg_warp_cursor"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "runWelcomeNative"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_run",
+      "kind": "function",
+      "label": "rg_welcome_run"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "armWelcomeTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_test_arm",
+      "kind": "function",
+      "label": "rg_welcome_test_arm"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "takeWelcomeProbe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_test_probe",
+      "kind": "function",
+      "label": "rg_welcome_test_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.BeginAdjustment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_adjust_begin",
+      "kind": "function",
+      "label": "rg_window_adjust_begin"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.BeginAdjustment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_adjust_end",
+      "kind": "function",
+      "label": "rg_window_adjust_end"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.BringToFront"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_bring_to_front",
+      "kind": "function",
+      "label": "rg_window_bring_to_front"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.FullScreen, rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_fullscreen_read",
+      "kind": "function",
+      "label": "rg_window_fullscreen_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Geometry"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_geometry_read",
+      "kind": "function",
+      "label": "rg_window_geometry_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.windowID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_id",
+      "kind": "function",
+      "label": "rg_window_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "listWindowRecords"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_list_free",
+      "kind": "function",
+      "label": "rg_window_list_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "listWindowRecords"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_list_open",
+      "kind": "function",
+      "label": "rg_window_list_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Position"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_position_read",
+      "kind": "function",
+      "label": "rg_window_position_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.ServerFrame, windowServerFrame"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_server_frame",
+      "kind": "function",
+      "label": "rg_window_server_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.AnimationRaw"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_set_timeout",
+      "kind": "function",
+      "label": "rg_window_set_timeout"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Size"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_size_read",
+      "kind": "function",
+      "label": "rg_window_size_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.MinimumSize, focusedWindow.traits"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_traits",
+      "kind": "function",
+      "label": "rg_window_traits"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.WritePosition"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_write_position",
+      "kind": "function",
+      "label": "rg_window_write_position"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.WriteSize"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_write_size",
+      "kind": "function",
+      "label": "rg_window_write_size"
+     }
+    ],
+    "relationships": []
+   },
+   "after": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "promptAccessibility"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_accessibility_prompt",
+      "kind": "function",
+      "label": "rg_accessibility_prompt"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "accessibilityTrusted"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_accessibility_trusted",
+      "kind": "function",
+      "label": "rg_accessibility_trusted"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.allWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_all_windows_open",
+      "kind": "function",
+      "label": "rg_all_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_start",
+      "kind": "function",
+      "label": "rg_app_activation_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_stop",
+      "kind": "function",
+      "label": "rg_app_activation_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinAppActivation.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_activation_take",
+      "kind": "function",
+      "label": "rg_app_activation_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.EnqueueExisting"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_existing_windows_enqueue",
+      "kind": "function",
+      "label": "rg_app_existing_windows_enqueue"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.ApplicationWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_windows_open",
+      "kind": "function",
+      "label": "rg_app_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.ApplicationWindows, focusedWindow.allWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_app_windows_records_free",
+      "kind": "function",
+      "label": "rg_app_windows_records_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.ElementWindow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_ax_window_at_point",
+      "kind": "function",
+      "label": "rg_ax_window_at_point"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinMouseButtons.Beep"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_beep",
+      "kind": "function",
+      "label": "rg_beep"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "builtInAssistiveTechnologyEnabled"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_builtin_assistive_enabled",
+      "kind": "function",
+      "label": "rg_builtin_assistive_enabled"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "darwinURLEvents.Confirm"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_confirm_url_task",
+      "kind": "function",
+      "label": "rg_confirm_url_task"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCooperativeWindows.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_coop_windows_free",
+      "kind": "function",
+      "label": "rg_coop_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCooperativeWindows.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_coop_windows_open",
+      "kind": "function",
+      "label": "rg_coop_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "cursorLocation"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_cursor_location",
+      "kind": "function",
+      "label": "rg_cursor_location"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_displays",
+      "kind": "function",
+      "label": "rg_displays"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "dockInfo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_dock_info",
+      "kind": "function",
+      "label": "rg_dock_info"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "elementHash"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_element_hash",
+      "kind": "function",
+      "label": "rg_element_hash"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinEnhancedUI.SetEnhancedUI"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_enhanced_ui_set",
+      "kind": "function",
+      "label": "rg_enhanced_ui_set"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "applyNativeWindow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_apply",
+      "kind": "function",
+      "label": "rg_focused_apply"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Release, focusedWindow.close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_close",
+      "kind": "function",
+      "label": "rg_focused_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.Same"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_equal",
+      "kind": "function",
+      "label": "rg_focused_equal"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedFailure"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_failure",
+      "kind": "function",
+      "label": "rg_focused_failure"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.CurrentFrame, focusedWindow.freshFrame, rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_frame",
+      "kind": "function",
+      "label": "rg_focused_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.FocusedWindowFullScreen"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_fullscreen",
+      "kind": "function",
+      "label": "rg_focused_fullscreen"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "openFocused"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_open",
+      "kind": "function",
+      "label": "rg_focused_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.Retain, focusedWindow.AnimationRaw"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_retain",
+      "kind": "function",
+      "label": "rg_focused_retain"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.SetFrame, focusedWindow.writeFrame"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_focused_set_frame",
+      "kind": "function",
+      "label": "rg_focused_set_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Accessibility"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_accessibility",
+      "kind": "function",
+      "label": "rg_footprint_accessibility"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_close",
+      "kind": "function",
+      "label": "rg_footprint_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_hide",
+      "kind": "function",
+      "label": "rg_footprint_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Hold"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_hold",
+      "kind": "function",
+      "label": "rg_footprint_hold"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_footprint_darwin.go",
+       "go": "rg_footprint_interpolate"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_footprint_interpolate",
+      "kind": "callback",
+      "label": "rg_footprint_interpolate"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinFootprint.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_show",
+      "kind": "function",
+      "label": "rg_footprint_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "darwinCursorSource.OwnWindowIDs"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_footprint_window_id",
+      "kind": "function",
+      "label": "rg_footprint_window_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "readFrontmostBundleID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_frontmost_bundle_id",
+      "kind": "function",
+      "label": "rg_frontmost_bundle_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.FrontmostPID, frontmostProcessID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_frontmost_pid",
+      "kind": "function",
+      "label": "rg_frontmost_pid"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Event taps",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_start",
+      "kind": "function",
+      "label": "rg_green_button_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_stop",
+      "kind": "function",
+      "label": "rg_green_button_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_greenbutton_darwin.m",
+       "go": "darwinGreenButton.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_green_button_take",
+      "kind": "function",
+      "label": "rg_green_button_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_footprint_darwin.m",
+       "go": "hapticAlignment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_footprint_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_haptic_alignment",
+      "kind": "function",
+      "label": "rg_haptic_alignment"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit, Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.Next"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_next",
+      "kind": "function",
+      "label": "rg_hotkeys_next"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.StartWithShortcuts"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_start",
+      "kind": "function",
+      "label": "rg_hotkeys_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "darwinHotkeys.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_hotkeys_stop",
+      "kind": "function",
+      "label": "rg_hotkeys_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit, Carbon",
+       "direction": "Go calls C",
+       "file": "native_hotkeys_darwin.m",
+       "go": "listenerWake"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_listener_wake",
+      "kind": "function",
+      "label": "rg_listener_wake"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "localizedStandardCompare"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_localized_standard_compare",
+      "kind": "function",
+      "label": "rg_localized_standard_compare"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "nativeMCFilterReset"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mc_filter_reset",
+      "kind": "function",
+      "label": "rg_mc_filter_reset"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "nativeMCFilterStep"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mc_filter_step",
+      "kind": "function",
+      "label": "rg_mc_filter_step"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "missionControlActive"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mission_control_active",
+      "kind": "function",
+      "label": "rg_mission_control_active"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Bind"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_bind",
+      "kind": "function",
+      "label": "rg_mouse_buttons_bind"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Held"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_held",
+      "kind": "function",
+      "label": "rg_mouse_buttons_held"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Event taps",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_start",
+      "kind": "function",
+      "label": "rg_mouse_buttons_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_stop",
+      "kind": "function",
+      "label": "rg_mouse_buttons_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "darwinMouseButtons.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_buttons_take",
+      "kind": "function",
+      "label": "rg_mouse_buttons_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_mouse_darwin.m",
+       "go": "nativeMouseRoute"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_mouse_route",
+      "kind": "function",
+      "label": "rg_mouse_route"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_is_minimized",
+      "kind": "function",
+      "label": "rg_new_window_is_minimized"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Observe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_observe",
+      "kind": "function",
+      "label": "rg_new_window_observe"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_newwindow_darwin.go",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_new_window_probe",
+      "kind": "callback",
+      "label": "rg_new_window_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_read_role",
+      "kind": "function",
+      "label": "rg_new_window_read_role"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_start",
+      "kind": "function",
+      "label": "rg_new_window_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_stop",
+      "kind": "function",
+      "label": "rg_new_window_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_take",
+      "kind": "function",
+      "label": "rg_new_window_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.TakeWorkspaceEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_take_workspace_events",
+      "kind": "function",
+      "label": "rg_new_window_take_workspace_events"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.Unobserve"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_new_window_unobserve",
+      "kind": "function",
+      "label": "rg_new_window_unobserve"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "openAccessibilitySettings"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_open_accessibility_settings",
+      "kind": "function",
+      "label": "rg_open_accessibility_settings"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "openFileWithDefaultApp"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_open_file",
+      "kind": "function",
+      "label": "rg_open_file"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "ownOnscreenWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_own_windows",
+      "kind": "function",
+      "label": "rg_own_windows"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "probePanel"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_panel_probe",
+      "kind": "function",
+      "label": "rg_panel_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "pidBundleID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_bundle_id",
+      "kind": "function",
+      "label": "rg_pid_bundle_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.AppWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_windows_free",
+      "kind": "function",
+      "label": "rg_pid_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinCursorSource.AppWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pid_windows_open",
+      "kind": "function",
+      "label": "rg_pid_windows_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "preferredLanguages"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_preferred_languages",
+      "kind": "function",
+      "label": "rg_preferred_languages"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "processLaunchTime"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_process_launch_time",
+      "kind": "function",
+      "label": "rg_process_launch_time"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "pumpEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_pump_events",
+      "kind": "function",
+      "label": "rg_pump_events"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "reduceMotionEnabled"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_reduce_motion_enabled",
+      "kind": "function",
+      "label": "rg_reduce_motion_enabled"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinTodo.TodoWindows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_running_app_pid",
+      "kind": "function",
+      "label": "rg_running_app_pid"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_newwindow_darwin.m",
+       "go": "darwinNewWindow.RunningApps"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_running_regular_apps",
+      "kind": "function",
+      "label": "rg_running_regular_apps"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "screensHaveSeparateSpaces"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_screens_have_separate_spaces",
+      "kind": "function",
+      "label": "rg_screens_have_separate_spaces"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowAppActive"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_app_active",
+      "kind": "function",
+      "label": "rg_settings_app_active"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowClick"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_click",
+      "kind": "function",
+      "label": "rg_settings_click"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Close"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_close",
+      "kind": "function",
+      "label": "rg_settings_close"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowDeliverKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_deliver_key",
+      "kind": "function",
+      "label": "rg_settings_deliver_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowVisible"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_is_visible",
+      "kind": "function",
+      "label": "rg_settings_is_visible"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowKeyLoop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_key_loop",
+      "kind": "function",
+      "label": "rg_settings_key_loop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowPressFocused"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_press_focused",
+      "kind": "function",
+      "label": "rg_settings_press_focused"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowQueueForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_queue_for_test",
+      "kind": "function",
+      "label": "rg_settings_queue_for_test"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowResignKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_resign_key",
+      "kind": "function",
+      "label": "rg_settings_resign_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowRow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_row",
+      "kind": "function",
+      "label": "rg_settings_row"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowSendKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_send_key",
+      "kind": "function",
+      "label": "rg_settings_send_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowSetQuiet"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_set_quiet",
+      "kind": "function",
+      "label": "rg_settings_set_quiet"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_show",
+      "kind": "function",
+      "label": "rg_settings_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_take",
+      "kind": "function",
+      "label": "rg_settings_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "settingsWindowCurrentTitle"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_title",
+      "kind": "function",
+      "label": "rg_settings_title"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_settings_darwin.m",
+       "go": "darwinSettingsWindow.Update"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_settings_update",
+      "kind": "function",
+      "label": "rg_settings_update"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "darwinSizeWarning.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_size_warning_hide",
+      "kind": "function",
+      "label": "rg_size_warning_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "showSizeWarningText"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_size_warning_show",
+      "kind": "function",
+      "label": "rg_size_warning_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceRegister"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_register",
+      "kind": "function",
+      "label": "rg_smappservice_register"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceStatus"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_status",
+      "kind": "function",
+      "label": "rg_smappservice_status"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Service Management",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeSMAppServiceUnregister"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_smappservice_unregister",
+      "kind": "function",
+      "label": "rg_smappservice_unregister"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "snapEventClock"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_event_clock",
+      "kind": "function",
+      "label": "rg_snap_event_clock"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.SetMissionControl"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_set_mc_params",
+      "kind": "function",
+      "label": "rg_snap_set_mc_params"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Event taps, Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_start",
+      "kind": "function",
+      "label": "rg_snap_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_stop",
+      "kind": "function",
+      "label": "rg_snap_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_snap_darwin.m",
+       "go": "darwinSnapTap.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_snap_take",
+      "kind": "function",
+      "label": "rg_snap_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Hide"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_hide",
+      "kind": "function",
+      "label": "rg_stack_badge_hide"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.IsKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_is_key",
+      "kind": "function",
+      "label": "rg_stack_badge_is_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.MakeKey"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_make_key",
+      "kind": "function",
+      "label": "rg_stack_badge_make_key"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Select"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_select",
+      "kind": "function",
+      "label": "rg_stack_badge_select"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Show"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_show",
+      "kind": "function",
+      "label": "rg_stack_badge_show"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_take",
+      "kind": "function",
+      "label": "rg_stack_badge_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Title"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_title",
+      "kind": "function",
+      "label": "rg_stack_badge_title"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_stackbadge_darwin.m",
+       "go": "darwinStackBadge.Visible"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_badge_visible",
+      "kind": "function",
+      "label": "rg_stack_badge_visible"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackBadge.Focus"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_focus",
+      "kind": "function",
+      "label": "rg_stack_focus"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Raise"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_raise",
+      "kind": "function",
+      "label": "rg_stack_raise"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_windows",
+      "kind": "function",
+      "label": "rg_stack_windows"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinStackCycle.Windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stack_windows_free",
+      "kind": "function",
+      "label": "rg_stack_windows_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeStageGroups"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stage_groups",
+      "kind": "function",
+      "label": "rg_stage_groups"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "nativeStageState"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_stage_state",
+      "kind": "function",
+      "label": "rg_stage_state"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.ClickButton"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_click",
+      "kind": "function",
+      "label": "rg_status_click"
+     },
+     {
+      "data": {
+       "apis": "",
+       "direction": "C calls Go",
+       "file": "native_statusmenu_darwin.go",
+       "go": "rg_status_present"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.go"
+       }
+      ],
+      "id": "bridge:rg_status_present",
+      "kind": "callback",
+      "label": "rg_status_present"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.SetMenu"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_set_menu",
+      "kind": "function",
+      "label": "rg_status_set_menu"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_start",
+      "kind": "function",
+      "label": "rg_status_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_stop",
+      "kind": "function",
+      "label": "rg_status_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_take",
+      "kind": "function",
+      "label": "rg_status_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "darwinMenuBar.TakeRemoved"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_take_removed",
+      "kind": "function",
+      "label": "rg_status_take_removed"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "armStatusMenuTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_arm",
+      "kind": "function",
+      "label": "rg_status_test_arm"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "statusMenuPresentForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_present",
+      "kind": "function",
+      "label": "rg_status_test_present"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_statusmenu_darwin.m",
+       "go": "takeStatusMenuProbe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_status_test_probe",
+      "kind": "function",
+      "label": "rg_status_test_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.SystemDoubleClickActionNone"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_system_double_click_action_none",
+      "kind": "function",
+      "label": "rg_system_double_click_action_none"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "processMemory"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_test_memory",
+      "kind": "function",
+      "label": "rg_test_memory"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_panels_darwin.m",
+       "go": "spinMainRunLoop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_panels_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_test_spin",
+      "kind": "function",
+      "label": "rg_test_spin"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.SettleClick"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_title_bar_settle_click",
+      "kind": "function",
+      "label": "rg_title_bar_settle_click"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeTabButtonChange"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_title_bar_take_tab_change",
+      "kind": "function",
+      "label": "rg_title_bar_take_tab_change"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Hit"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_hit",
+      "kind": "function",
+      "label": "rg_titlebar_hit"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Event taps, Windows and displays, AppKit, Private",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Start"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_start",
+      "kind": "function",
+      "label": "rg_titlebar_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Stop"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_stop",
+      "kind": "function",
+      "label": "rg_titlebar_stop"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take",
+      "kind": "function",
+      "label": "rg_titlebar_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeMouseDown"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take_mouse_down",
+      "kind": "function",
+      "label": "rg_titlebar_take_mouse_down"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_titlebar_darwin.m",
+       "go": "darwinTitleBar.TakeSequenceReset"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_titlebar_take_reset",
+      "kind": "function",
+      "label": "rg_titlebar_take_reset"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "AppKit",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "startURLEvents"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_url_events_start",
+      "kind": "function",
+      "label": "rg_url_events_start"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_system_darwin.m",
+       "go": "darwinURLEvents.Take"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_url_take",
+      "kind": "function",
+      "label": "rg_url_take"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "nativeUTF8PrefixForTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_utf8_prefix_for_test",
+      "kind": "function",
+      "label": "rg_utf8_prefix_for_test"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "warpCursor"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_warp_cursor",
+      "kind": "function",
+      "label": "rg_warp_cursor"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays, AppKit",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "runWelcomeNative"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_run",
+      "kind": "function",
+      "label": "rg_welcome_run"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "armWelcomeTest"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_test_arm",
+      "kind": "function",
+      "label": "rg_welcome_test_arm"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_welcome_darwin.m",
+       "go": "takeWelcomeProbe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_welcome_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_welcome_test_probe",
+      "kind": "function",
+      "label": "rg_welcome_test_probe"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.BeginAdjustment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_adjust_begin",
+      "kind": "function",
+      "label": "rg_window_adjust_begin"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.BeginAdjustment"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_adjust_end",
+      "kind": "function",
+      "label": "rg_window_adjust_end"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, AppKit",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.BringToFront"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_bring_to_front",
+      "kind": "function",
+      "label": "rg_window_bring_to_front"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.FullScreen, rg_new_window_probe"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_fullscreen_read",
+      "kind": "function",
+      "label": "rg_window_fullscreen_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Geometry"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_geometry_read",
+      "kind": "function",
+      "label": "rg_window_geometry_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility, Windows and displays, Private",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.windowID"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_id",
+      "kind": "function",
+      "label": "rg_window_id"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "listWindowRecords"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_list_free",
+      "kind": "function",
+      "label": "rg_window_list_free"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "listWindowRecords"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_list_open",
+      "kind": "function",
+      "label": "rg_window_list_open"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Position"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_position_read",
+      "kind": "function",
+      "label": "rg_window_position_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Windows and displays",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinSnapTap.ServerFrame, windowServerFrame"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_server_frame",
+      "kind": "function",
+      "label": "rg_window_server_frame"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "focusedWindow.AnimationRaw"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_set_timeout",
+      "kind": "function",
+      "label": "rg_window_set_timeout"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.Size"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_size_read",
+      "kind": "function",
+      "label": "rg_window_size_read"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.MinimumSize, focusedWindow.traits"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_traits",
+      "kind": "function",
+      "label": "rg_window_traits"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.WritePosition"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_write_position",
+      "kind": "function",
+      "label": "rg_window_write_position"
+     },
+     {
+      "confidence": "inferred",
+      "data": {
+       "apis": "Accessibility",
+       "direction": "Go calls C",
+       "file": "native_darwin.m",
+       "go": "darwinWindowRaw.WriteSize"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_darwin.m"
+       }
+      ],
+      "id": "bridge:rg_window_write_size",
+      "kind": "function",
+      "label": "rg_window_write_size"
+     }
+    ],
+    "relationships": []
+   }
+  }
+ ]
+}

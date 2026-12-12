@@ -1,0 +1,48 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "window-actions-269",
+      "title": "Default shortcuts cover the catalogue (#269)",
+      "projectionId": "window-actions",
+      "before": "f4860dc4930e3aa3358091041e853815ccdf73e0",
+      "after": "e293d09af6cb44c8477eda06c2d0663e0d8a9b88"
+    },
+    {
+      "id": "window-actions-106",
+      "title": "Actions get their menu places (#106)",
+      "projectionId": "window-actions",
+      "before": "b921424d4e8fdf9a7a1fe632b4af974673a28c27",
+      "after": "8d5ee46e317d3417784f21d49c8e2b8751075eed"
+    },
+    {
+      "id": "window-actions-89",
+      "title": "Todo actions join the catalogue (#89)",
+      "projectionId": "window-actions",
+      "before": "20ff9f4e58d31ee72d3f2d09a465a33e30e56f0a",
+      "after": "61ae37eff05ac226bb5dde12c5bcb65400a4f03a"
+    },
+    {
+      "id": "listener-loop-287",
+      "title": "The loop wakes on events instead of polling (#287)",
+      "projectionId": "listener-loop",
+      "before": "b53504a17da0d09560732db3ae179d3e1b5140a5",
+      "after": "e5e26c2e75e072e9812b7cb86a40b392f59c3ea4"
+    },
+    {
+      "id": "listener-loop-288",
+      "title": "Trust checks become event-driven (#288)",
+      "projectionId": "listener-loop",
+      "before": "e5e26c2e75e072e9812b7cb86a40b392f59c3ea4",
+      "after": "25efa286f866c5e850c31fce896787f606bcae13"
+    },
+    {
+      "id": "native-bridge-288",
+      "title": "Trust notifications cross the bridge (#288)",
+      "projectionId": "native-bridge",
+      "before": "e5e26c2e75e072e9812b7cb86a40b392f59c3ea4",
+      "after": "25efa286f866c5e850c31fce896787f606bcae13"
+    }
+  ]
+}

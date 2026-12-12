@@ -1,0 +1,44 @@
+{
+  "id": "window-actions",
+  "title": "Window actions",
+  "extractor": {
+    "sources": [
+      ".github/projections/window-actions/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/window-actions/extract.go"
+    ]
+  },
+  "renderer": {
+    "sources": [
+      ".github/projections/window-actions/renderer/src",
+      ".github/projections/window-actions/renderer/package.json"
+    ],
+    "bundle": ".github/projections/window-actions/renderer/dist"
+  },
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000
+  },
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "*.go",
+    "internal/geometry/**",
+    "go.mod"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "listener-loop",
+  "title": "Listener loop",
+  "extractor": {
+    "sources": [
+      ".github/projections/listener-loop/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/listener-loop/extract.go"
+    ]
+  },
+  "renderer": {
+    "sources": [
+      ".github/projections/listener-loop/renderer/src",
+      ".github/projections/listener-loop/renderer/package.json"
+    ],
+    "bundle": ".github/projections/listener-loop/renderer/dist"
+  },
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000
+  },
+  "tokens": {
+    "estimator": "1"
+  },
+  "relevance": [
+    "cmd_listen_session.go",
+    "listener*.go",
+    "native_*.m",
+    "native_*.go"
+  ]
+}
