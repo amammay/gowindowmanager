@@ -48,12 +48,15 @@ jobs:
 
   linux-nocgo:
     runs-on: ubuntu-latest
+    outputs:
+      projections-changed: ${{ steps.report.outputs.changed }}
     env:
       CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false # the Projections step runs repository code
+          persist-credentials: false # the Projections steps run repository code
+          fetch-depth: 2 # a pull request's merge commit and the base it is compared with
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -75,6 +78,80 @@ jobs:
         with:
           trust: true # the extractors are Go programs in .github/projections
           snapshots: window-actions, listener-loop, native-bridge
+      - name: Draw what the pull request changes
+        id: report
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          PROJECTIONS_CLI: ${{ runner.temp }}/projections-cli/bin/projections # installed by the step above
+        run: python3 scripts/projections_report.py HEAD^1 HEAD "$RUNNER_TEMP/projections-report"
+      - name: Upload the pictures
+        if: ${{ !cancelled() && steps.report.outputs.changed != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: projections-report
+          path: ${{ runner.temp }}/projections-report
+
+  # Posts what linux-nocgo drew. It has a token that can write, so it checks out and runs nothing from the pull request.
+  projections-comment:
+    needs: linux-nocgo
+    if: >-
+      ${{ !cancelled() && needs.linux-nocgo.outputs.projections-changed != ''
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the pictures, under refs/projections
+      pull-requests: write # the comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      CHANGED: ${{ needs.linux-nocgo.outputs.projections-changed }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: projections-report
+          path: report
+      - name: Comment on the pull request
+        run: |
+          set -euo pipefail
+          existing="$(gh api --paginate "repos/$GH_REPO/issues/$PR/comments" --jq \
+            '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- projections-report -->"))) | .id' | head -n 1)"
+          if [ "$CHANGED" != true ] && [ -z "$existing" ]; then
+            echo "Nothing changed, and there is no earlier comment to update."
+            exit 0
+          fi
+
+          # A comment can't show an artifact's images, so they go in a commit of their own. A ref outside refs/heads
+          # keeps them out of the branch list and out of clones; each run replaces the pull request's last one.
+          cd report
+          images=""
+          shopt -s nullglob
+          pictures=(*.png)
+          if [ "${#pictures[@]}" -gt 0 ]; then
+            entries="[]"
+            for picture in "${pictures[@]}"; do
+              blob="$(base64 -w0 "$picture" | jq -Rs '{content: ., encoding: "base64"}' | gh api "repos/$GH_REPO/git/blobs" --input - --jq .sha)"
+              entries="$(jq -c --arg path "$picture" --arg sha "$blob" '. + [{path: $path, mode: "100644", type: "blob", sha: $sha}]' <<< "$entries")"
+            done
+            tree="$(jq -c '{tree: .}' <<< "$entries" | gh api "repos/$GH_REPO/git/trees" --input - --jq .sha)"
+            commit="$(gh api "repos/$GH_REPO/git/commits" -f message="Projections of pull request $PR" -f tree="$tree" --jq .sha)"
+            gh api -X PATCH "repos/$GH_REPO/git/refs/projections/pull/$PR" -f sha="$commit" -F force=true --silent 2> /dev/null ||
+              gh api "repos/$GH_REPO/git/refs" -f ref="refs/projections/pull/$PR" -f sha="$commit" --silent
+            images="$GITHUB_SERVER_URL/$GH_REPO/raw/$commit"
+          fi
+
+          {
+            sed "s|{{images}}|$images|g" comment.md
+            echo
+            echo "<sub>Interactive versions are in the \`projections-report\` artifact of [this run]($RUN_URL).</sub>"
+          } > ../body.md
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing" -F body=@../body.md --jq .html_url
+          else
+            gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@../body.md --jq .html_url
+          fi
 
   action-parity:
     runs-on: ubuntu-latest
