@@ -80,7 +80,7 @@ func makeActionDefinitions() []ActionDefinition {
 		{Name: "top-right", kind: kindCorner, cornerX: 1, cornerY: -1},
 		{Name: "bottom-left", kind: kindCorner, cornerX: -1, cornerY: 1},
 		{Name: "bottom-right", kind: kindCorner, cornerX: 1, cornerY: 1},
-		{Name: "center-half", kind: kindCenteredFraction, span: .5},
+		{Name: "center-half", kind: kindCenteredFraction, span: .6},
 		{Name: "first-third", kind: kindOrientedBand, index: 0, count: 3, span: 1.0 / 3},
 		{Name: "center-third", kind: kindOrientedBand, index: 1, count: 3, span: 1.0 / 3},
 		{Name: "last-third", kind: kindOrientedBand, index: 2, count: 3, span: 1.0 / 3},
