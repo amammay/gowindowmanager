@@ -1,0 +1,7101 @@
+{
+ "format": "projections.scenarios",
+ "version": 0,
+ "title": "Window actions",
+ "renderer": "window-actions",
+ "scenarios": [
+  {
+   "id": "history",
+   "title": "Default shortcuts grow (#269)",
+   "before": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0.05,
+        0.05,
+        0.9,
+        0.9
+       ],
+       "menu": "Size › Almost Maximize",
+       "portrait": [
+        0.05,
+        0.05,
+        0.9,
+        0.9
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:almost-maximize",
+      "kind": "action",
+      "label": "almost-maximize"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.25,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Center Left 8th",
+       "portrait": [
+        0.5,
+        0.5,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-eighth",
+      "kind": "action",
+      "label": "bottom-center-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-sixteenth",
+      "kind": "action",
+      "label": "bottom-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Center Left Twelfth",
+       "portrait": [
+        0,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-twelfth",
+      "kind": "action",
+      "label": "bottom-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Center Ninth",
+       "portrait": [
+        0.333,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-ninth",
+      "kind": "action",
+      "label": "bottom-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.5,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Center Right 8th",
+       "portrait": [
+        0,
+        0.75,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-eighth",
+      "kind": "action",
+      "label": "bottom-center-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-sixteenth",
+      "kind": "action",
+      "label": "bottom-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Center Right Twelfth",
+       "portrait": [
+        0.333,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-twelfth",
+      "kind": "action",
+      "label": "bottom-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.333,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Center Sixth",
+       "portrait": [
+        0.5,
+        0.333,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-sixth",
+      "kind": "action",
+      "label": "bottom-center-sixth"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0,
+        0.5,
+        1,
+        0.5
+       ],
+       "menu": "Bottom",
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-half",
+      "kind": "action",
+      "label": "bottom-half"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "menu": "Bottom Left",
+       "portrait": [
+        0,
+        0.5,
+        0.5,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left",
+      "kind": "action",
+      "label": "bottom-left"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Left 8th",
+       "portrait": [
+        0,
+        0.5,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-eighth",
+      "kind": "action",
+      "label": "bottom-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Left Ninth",
+       "portrait": [
+        0,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-ninth",
+      "kind": "action",
+      "label": "bottom-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Left Sixteenth",
+       "portrait": [
+        0,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-sixteenth",
+      "kind": "action",
+      "label": "bottom-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Left Sixth",
+       "portrait": [
+        0,
+        0.667,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-sixth",
+      "kind": "action",
+      "label": "bottom-left-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0,
+        0.5,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0,
+        0.333,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-third",
+      "kind": "action",
+      "label": "bottom-left-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Left Twelfth",
+       "portrait": [
+        0.667,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-twelfth",
+      "kind": "action",
+      "label": "bottom-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "menu": "Bottom Right",
+       "portrait": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right",
+      "kind": "action",
+      "label": "bottom-right"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.75,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Right 8th",
+       "portrait": [
+        0.5,
+        0.75,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-eighth",
+      "kind": "action",
+      "label": "bottom-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Right Ninth",
+       "portrait": [
+        0.667,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-ninth",
+      "kind": "action",
+      "label": "bottom-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-sixteenth",
+      "kind": "action",
+      "label": "bottom-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.667,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Right Sixth",
+       "portrait": [
+        0.5,
+        0.667,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-sixth",
+      "kind": "action",
+      "label": "bottom-right-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0.333,
+        0.5,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0.5,
+        0.333,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-third",
+      "kind": "action",
+      "label": "bottom-right-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Right Twelfth",
+       "portrait": [
+        0.667,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-twelfth",
+      "kind": "action",
+      "label": "bottom-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.667,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-vertical-third",
+      "kind": "action",
+      "label": "bottom-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.333,
+        1,
+        0.667
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-vertical-two-thirds",
+      "kind": "action",
+      "label": "bottom-vertical-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cascade-active-app",
+      "kind": "action",
+      "label": "cascade-active-app"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cascade-all",
+      "kind": "action",
+      "label": "cascade-all"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move to Center",
+       "portrait": [
+        0.2,
+        0.2,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center",
+      "kind": "action",
+      "label": "center"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0.25,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Center",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-half",
+      "kind": "action",
+      "label": "center-half"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.1,
+        0.6,
+        0.6
+       ],
+       "portrait": [
+        0.2,
+        0.1,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-prominently",
+      "kind": "action",
+      "label": "center-prominently"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › Center Third",
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-third",
+      "kind": "action",
+      "label": "center-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.125,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › Center Three Fourths",
+       "portrait": [
+        0,
+        0.125,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-three-fourths",
+      "kind": "action",
+      "label": "center-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.167,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › Center Two Thirds",
+       "portrait": [
+        0,
+        0.167,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-two-thirds",
+      "kind": "action",
+      "label": "center-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Stacked windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cycle-stacked-windows",
+      "kind": "action",
+      "label": "cycle-stacked-windows"
+     },
+     {
+      "data": {
+       "family": "Stacked windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cycle-stacked-windows-backward",
+      "kind": "action",
+      "label": "cycle-stacked-windows-backward"
+     },
+     {
+      "data": {
+       "alias": "display-8",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-eight",
+      "kind": "action",
+      "label": "display-eight"
+     },
+     {
+      "data": {
+       "alias": "display-5",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-five",
+      "kind": "action",
+      "label": "display-five"
+     },
+     {
+      "data": {
+       "alias": "display-4",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-four",
+      "kind": "action",
+      "label": "display-four"
+     },
+     {
+      "data": {
+       "alias": "display-9",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-nine",
+      "kind": "action",
+      "label": "display-nine"
+     },
+     {
+      "data": {
+       "alias": "display-1",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-one",
+      "kind": "action",
+      "label": "display-one"
+     },
+     {
+      "data": {
+       "alias": "display-7",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-seven",
+      "kind": "action",
+      "label": "display-seven"
+     },
+     {
+      "data": {
+       "alias": "display-6",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-six",
+      "kind": "action",
+      "label": "display-six"
+     },
+     {
+      "data": {
+       "alias": "display-3",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-three",
+      "kind": "action",
+      "label": "display-three"
+     },
+     {
+      "data": {
+       "alias": "display-2",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-two",
+      "kind": "action",
+      "label": "display-two"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-height-down",
+      "kind": "action",
+      "label": "double-height-down"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-height-up",
+      "kind": "action",
+      "label": "double-height-up"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0,
+        0.1,
+        1,
+        0.6
+       ],
+       "portrait": [
+        0,
+        0.1,
+        1,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-width-left",
+      "kind": "action",
+      "label": "double-width-left"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0,
+        0.1,
+        1,
+        0.6
+       ],
+       "portrait": [
+        0,
+        0.1,
+        1,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-width-right",
+      "kind": "action",
+      "label": "double-width-right"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.5,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fifth-vertical-eighth",
+      "kind": "action",
+      "label": "fifth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.667,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fifth-vertical-sixth",
+      "kind": "action",
+      "label": "fifth-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › First Fourth",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-fourth",
+      "kind": "action",
+      "label": "first-fourth"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › First Third",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-third",
+      "kind": "action",
+      "label": "first-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › First Three Fourths",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-three-fourths",
+      "kind": "action",
+      "label": "first-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › First Two Thirds",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-two-thirds",
+      "kind": "action",
+      "label": "first-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-vertical-eighth",
+      "kind": "action",
+      "label": "first-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-vertical-sixth",
+      "kind": "action",
+      "label": "first-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.375,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.375,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fourth-vertical-eighth",
+      "kind": "action",
+      "label": "fourth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.5,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fourth-vertical-sixth",
+      "kind": "action",
+      "label": "fourth-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.4,
+        0.6,
+        0.3
+       ],
+       "portrait": [
+        0.1,
+        0.4,
+        0.6,
+        0.3
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-height-down",
+      "kind": "action",
+      "label": "halve-height-down"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.1,
+        0.6,
+        0.3
+       ],
+       "portrait": [
+        0.1,
+        0.1,
+        0.6,
+        0.3
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-height-up",
+      "kind": "action",
+      "label": "halve-height-up"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.1,
+        0.3,
+        0.6
+       ],
+       "portrait": [
+        0.1,
+        0.1,
+        0.3,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-width-left",
+      "kind": "action",
+      "label": "halve-width-left"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.4,
+        0.1,
+        0.3,
+        0.6
+       ],
+       "portrait": [
+        0.4,
+        0.1,
+        0.3,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-width-right",
+      "kind": "action",
+      "label": "halve-width-right"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.09,
+        0.084,
+        0.621,
+        0.631
+       ],
+       "menu": "Size › Make Larger",
+       "portrait": [
+        0.084,
+        0.09,
+        0.631,
+        0.621
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger",
+      "kind": "action",
+      "label": "larger"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.084,
+        0.6,
+        0.631
+       ],
+       "portrait": [
+        0.1,
+        0.09,
+        0.6,
+        0.621
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger-height",
+      "kind": "action",
+      "label": "larger-height"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.09,
+        0.1,
+        0.621,
+        0.6
+       ],
+       "portrait": [
+        0.084,
+        0.1,
+        0.631,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger-width",
+      "kind": "action",
+      "label": "larger-width"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Last Fourth",
+       "portrait": [
+        0,
+        0.75,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-fourth",
+      "kind": "action",
+      "label": "last-fourth"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › Last Third",
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-third",
+      "kind": "action",
+      "label": "last-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.25,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › Last Three Fourths",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-three-fourths",
+      "kind": "action",
+      "label": "last-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › Last Two Thirds",
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-two-thirds",
+      "kind": "action",
+      "label": "last-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.875,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.875,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-vertical-eighth",
+      "kind": "action",
+      "label": "last-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.833,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.833,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-vertical-sixth",
+      "kind": "action",
+      "label": "last-vertical-sixth"
+     },
+     {
+      "data": {
+       "alias": "left",
+       "family": "Halves",
+       "landscape": [
+        0,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Left",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:left-half",
+      "kind": "action",
+      "label": "left-half"
+     },
+     {
+      "data": {
+       "family": "Todo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:left-todo",
+      "kind": "action",
+      "label": "left-todo"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-center-left-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-center-right-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Left Sixteenth",
+       "portrait": [
+        0,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-left-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-right-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-right-sixteenth"
+     },
+     {
+      "data": {
+       "alias": "max",
+       "family": "Maximize",
+       "landscape": [
+        0,
+        0,
+        1,
+        1
+       ],
+       "menu": "Maximize",
+       "portrait": [
+        0,
+        0,
+        1,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:maximize",
+      "kind": "action",
+      "label": "maximize"
+     },
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "menu": "Size › Maximize Height",
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:maximize-height",
+      "kind": "action",
+      "label": "maximize-height"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Center Left Twelfth",
+       "portrait": [
+        0.667,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-left-twelfth",
+      "kind": "action",
+      "label": "middle-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Center Ninth",
+       "portrait": [
+        0.333,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-ninth",
+      "kind": "action",
+      "label": "middle-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Center Right Twelfth",
+       "portrait": [
+        0,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-right-twelfth",
+      "kind": "action",
+      "label": "middle-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Left Ninth",
+       "portrait": [
+        0,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-left-ninth",
+      "kind": "action",
+      "label": "middle-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Left Twelfth",
+       "portrait": [
+        0.333,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-left-twelfth",
+      "kind": "action",
+      "label": "middle-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Right Ninth",
+       "portrait": [
+        0.667,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-right-ninth",
+      "kind": "action",
+      "label": "middle-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Right Twelfth",
+       "portrait": [
+        0.333,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-right-twelfth",
+      "kind": "action",
+      "label": "middle-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.333,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-vertical-third",
+      "kind": "action",
+      "label": "middle-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.4,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Down",
+       "portrait": [
+        0.2,
+        0.4,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-down",
+      "kind": "action",
+      "label": "move-down"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Left",
+       "portrait": [
+        0,
+        0.2,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-left",
+      "kind": "action",
+      "label": "move-left"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.4,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Right",
+       "portrait": [
+        0.4,
+        0.2,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-right",
+      "kind": "action",
+      "label": "move-right"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Up",
+       "portrait": [
+        0.2,
+        0,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-up",
+      "kind": "action",
+      "label": "move-up"
+     },
+     {
+      "data": {
+       "family": "Displays",
+       "menu": "Next Display"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:next-display",
+      "kind": "action",
+      "label": "next-display"
+     },
+     {
+      "data": {
+       "family": "Displays",
+       "menu": "Previous Display"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:previous-display",
+      "kind": "action",
+      "label": "previous-display"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:reverse-all",
+      "kind": "action",
+      "label": "reverse-all"
+     },
+     {
+      "data": {
+       "alias": "right",
+       "family": "Halves",
+       "landscape": [
+        0.5,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Right",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:right-half",
+      "kind": "action",
+      "label": "right-half"
+     },
+     {
+      "data": {
+       "family": "Todo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:right-todo",
+      "kind": "action",
+      "label": "right-todo"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Second Fourth",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-fourth",
+      "kind": "action",
+      "label": "second-fourth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.125,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.125,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-vertical-eighth",
+      "kind": "action",
+      "label": "second-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.167,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.167,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-vertical-sixth",
+      "kind": "action",
+      "label": "second-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.75,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.75,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:seventh-vertical-eighth",
+      "kind": "action",
+      "label": "seventh-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.625,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.625,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:sixth-vertical-eighth",
+      "kind": "action",
+      "label": "sixth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.11,
+        0.116,
+        0.579,
+        0.569
+       ],
+       "menu": "Size › Make Smaller",
+       "portrait": [
+        0.116,
+        0.11,
+        0.569,
+        0.579
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller",
+      "kind": "action",
+      "label": "smaller"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.116,
+        0.6,
+        0.569
+       ],
+       "portrait": [
+        0.1,
+        0.11,
+        0.6,
+        0.579
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller-height",
+      "kind": "action",
+      "label": "smaller-height"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.11,
+        0.1,
+        0.579,
+        0.6
+       ],
+       "portrait": [
+        0.116,
+        0.1,
+        0.569,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller-width",
+      "kind": "action",
+      "label": "smaller-width"
+     },
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0,
+        -0.047,
+        1,
+        1.094
+       ],
+       "portrait": [
+        0,
+        0.135,
+        1,
+        0.729
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:specified",
+      "kind": "action",
+      "label": "specified"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Third Fourth",
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-fourth",
+      "kind": "action",
+      "label": "third-fourth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.25,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-vertical-eighth",
+      "kind": "action",
+      "label": "third-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.333,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-vertical-sixth",
+      "kind": "action",
+      "label": "third-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-active-app",
+      "kind": "action",
+      "label": "tile-active-app"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-all",
+      "kind": "action",
+      "label": "tile-all"
+     },
+     {
+      "data": {
+       "family": "Many windows",
+       "menu": "Tiling › Tile in Columns"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-columns",
+      "kind": "action",
+      "label": "tile-columns"
+     },
+     {
+      "data": {
+       "family": "Many windows",
+       "menu": "Tiling › Tile in Rows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-rows",
+      "kind": "action",
+      "label": "tile-rows"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Center Left 8th",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-eighth",
+      "kind": "action",
+      "label": "top-center-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-sixteenth",
+      "kind": "action",
+      "label": "top-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Center Left Twelfth",
+       "portrait": [
+        0.333,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-twelfth",
+      "kind": "action",
+      "label": "top-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Center Ninth",
+       "portrait": [
+        0.333,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-ninth",
+      "kind": "action",
+      "label": "top-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Center Right 8th",
+       "portrait": [
+        0,
+        0.25,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-eighth",
+      "kind": "action",
+      "label": "top-center-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-sixteenth",
+      "kind": "action",
+      "label": "top-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Center Right Twelfth",
+       "portrait": [
+        0.667,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-twelfth",
+      "kind": "action",
+      "label": "top-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Center Sixth",
+       "portrait": [
+        0,
+        0.333,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-sixth",
+      "kind": "action",
+      "label": "top-center-sixth"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.5
+       ],
+       "menu": "Top",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-half",
+      "kind": "action",
+      "label": "top-half"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0,
+        0,
+        0.5,
+        0.5
+       ],
+       "menu": "Top Left",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left",
+      "kind": "action",
+      "label": "top-left"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Left 8th",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-eighth",
+      "kind": "action",
+      "label": "top-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Left Ninth",
+       "portrait": [
+        0,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-ninth",
+      "kind": "action",
+      "label": "top-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Left Sixteenth",
+       "portrait": [
+        0,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-sixteenth",
+      "kind": "action",
+      "label": "top-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Left Sixth",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-sixth",
+      "kind": "action",
+      "label": "top-left-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0,
+        0,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-third",
+      "kind": "action",
+      "label": "top-left-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Left Twelfth",
+       "portrait": [
+        0,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-twelfth",
+      "kind": "action",
+      "label": "top-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0.5,
+        0,
+        0.5,
+        0.5
+       ],
+       "menu": "Top Right",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right",
+      "kind": "action",
+      "label": "top-right"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Right 8th",
+       "portrait": [
+        0.5,
+        0.25,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-eighth",
+      "kind": "action",
+      "label": "top-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Right Ninth",
+       "portrait": [
+        0.667,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-ninth",
+      "kind": "action",
+      "label": "top-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Right Sixteenth",
+       "portrait": [
+        0.75,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-sixteenth",
+      "kind": "action",
+      "label": "top-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Right Sixth",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-sixth",
+      "kind": "action",
+      "label": "top-right-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-third",
+      "kind": "action",
+      "label": "top-right-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Right Twelfth",
+       "portrait": [
+        0,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-twelfth",
+      "kind": "action",
+      "label": "top-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-vertical-third",
+      "kind": "action",
+      "label": "top-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.667
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-vertical-two-thirds",
+      "kind": "action",
+      "label": "top-vertical-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-center-left-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-center-right-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Left Sixteenth",
+       "portrait": [
+        0,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-left-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-right-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-right-sixteenth"
+     }
+    ],
+    "relationships": []
+   },
+   "after": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0.05,
+        0.05,
+        0.9,
+        0.9
+       ],
+       "menu": "Size › Almost Maximize",
+       "portrait": [
+        0.05,
+        0.05,
+        0.9,
+        0.9
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:almost-maximize",
+      "kind": "action",
+      "label": "almost-maximize"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.25,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Center Left 8th",
+       "portrait": [
+        0.5,
+        0.5,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-eighth",
+      "kind": "action",
+      "label": "bottom-center-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-sixteenth",
+      "kind": "action",
+      "label": "bottom-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Center Left Twelfth",
+       "portrait": [
+        0,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-left-twelfth",
+      "kind": "action",
+      "label": "bottom-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Center Ninth",
+       "portrait": [
+        0.333,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-ninth",
+      "kind": "action",
+      "label": "bottom-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.5,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Center Right 8th",
+       "portrait": [
+        0,
+        0.75,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-eighth",
+      "kind": "action",
+      "label": "bottom-center-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-sixteenth",
+      "kind": "action",
+      "label": "bottom-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Center Right Twelfth",
+       "portrait": [
+        0.333,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-right-twelfth",
+      "kind": "action",
+      "label": "bottom-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.333,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Center Sixth",
+       "portrait": [
+        0.5,
+        0.333,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-center-sixth",
+      "kind": "action",
+      "label": "bottom-center-sixth"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0,
+        0.5,
+        1,
+        0.5
+       ],
+       "menu": "Bottom",
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.5
+       ],
+       "shortcut": "⌃⌥↓"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-half",
+      "kind": "action",
+      "label": "bottom-half"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "menu": "Bottom Left",
+       "portrait": [
+        0,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "shortcut": "⌃⌥J"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left",
+      "kind": "action",
+      "label": "bottom-left"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Left 8th",
+       "portrait": [
+        0,
+        0.5,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-eighth",
+      "kind": "action",
+      "label": "bottom-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Left Ninth",
+       "portrait": [
+        0,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-ninth",
+      "kind": "action",
+      "label": "bottom-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Left Sixteenth",
+       "portrait": [
+        0,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-sixteenth",
+      "kind": "action",
+      "label": "bottom-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Left Sixth",
+       "portrait": [
+        0,
+        0.667,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-sixth",
+      "kind": "action",
+      "label": "bottom-left-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0,
+        0.5,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0,
+        0.333,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-third",
+      "kind": "action",
+      "label": "bottom-left-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Left Twelfth",
+       "portrait": [
+        0.667,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-left-twelfth",
+      "kind": "action",
+      "label": "bottom-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "menu": "Bottom Right",
+       "portrait": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+       ],
+       "shortcut": "⌃⌥K"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right",
+      "kind": "action",
+      "label": "bottom-right"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.75,
+        0.5,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Bottom Right 8th",
+       "portrait": [
+        0.5,
+        0.75,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-eighth",
+      "kind": "action",
+      "label": "bottom-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0.667,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Bottom Right Ninth",
+       "portrait": [
+        0.667,
+        0.667,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-ninth",
+      "kind": "action",
+      "label": "bottom-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.75,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Bottom Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.75,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-sixteenth",
+      "kind": "action",
+      "label": "bottom-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.667,
+        0.5,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Bottom Right Sixth",
+       "portrait": [
+        0.5,
+        0.667,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-sixth",
+      "kind": "action",
+      "label": "bottom-right-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0.333,
+        0.5,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0.5,
+        0.333,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-third",
+      "kind": "action",
+      "label": "bottom-right-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0.667,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Bottom Right Twelfth",
+       "portrait": [
+        0.667,
+        0.75,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-right-twelfth",
+      "kind": "action",
+      "label": "bottom-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.667,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-vertical-third",
+      "kind": "action",
+      "label": "bottom-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.333,
+        1,
+        0.667
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:bottom-vertical-two-thirds",
+      "kind": "action",
+      "label": "bottom-vertical-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cascade-active-app",
+      "kind": "action",
+      "label": "cascade-active-app"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cascade-all",
+      "kind": "action",
+      "label": "cascade-all"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move to Center",
+       "portrait": [
+        0.2,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "shortcut": "⌃⌥C"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center",
+      "kind": "action",
+      "label": "center"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0.25,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Center",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.5
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-half",
+      "kind": "action",
+      "label": "center-half"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.1,
+        0.6,
+        0.6
+       ],
+       "portrait": [
+        0.2,
+        0.1,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-prominently",
+      "kind": "action",
+      "label": "center-prominently"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › Center Third",
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.333
+       ],
+       "shortcut": "⌃⌥F"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-third",
+      "kind": "action",
+      "label": "center-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.125,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › Center Three Fourths",
+       "portrait": [
+        0,
+        0.125,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-three-fourths",
+      "kind": "action",
+      "label": "center-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.167,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › Center Two Thirds",
+       "portrait": [
+        0,
+        0.167,
+        1,
+        0.667
+       ],
+       "shortcut": "⌃⌥R"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:center-two-thirds",
+      "kind": "action",
+      "label": "center-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Stacked windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cycle-stacked-windows",
+      "kind": "action",
+      "label": "cycle-stacked-windows"
+     },
+     {
+      "data": {
+       "family": "Stacked windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:cycle-stacked-windows-backward",
+      "kind": "action",
+      "label": "cycle-stacked-windows-backward"
+     },
+     {
+      "data": {
+       "alias": "display-8",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-eight",
+      "kind": "action",
+      "label": "display-eight"
+     },
+     {
+      "data": {
+       "alias": "display-5",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-five",
+      "kind": "action",
+      "label": "display-five"
+     },
+     {
+      "data": {
+       "alias": "display-4",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-four",
+      "kind": "action",
+      "label": "display-four"
+     },
+     {
+      "data": {
+       "alias": "display-9",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-nine",
+      "kind": "action",
+      "label": "display-nine"
+     },
+     {
+      "data": {
+       "alias": "display-1",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-one",
+      "kind": "action",
+      "label": "display-one"
+     },
+     {
+      "data": {
+       "alias": "display-7",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-seven",
+      "kind": "action",
+      "label": "display-seven"
+     },
+     {
+      "data": {
+       "alias": "display-6",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-six",
+      "kind": "action",
+      "label": "display-six"
+     },
+     {
+      "data": {
+       "alias": "display-3",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-three",
+      "kind": "action",
+      "label": "display-three"
+     },
+     {
+      "data": {
+       "alias": "display-2",
+       "family": "Displays"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:display-two",
+      "kind": "action",
+      "label": "display-two"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-height-down",
+      "kind": "action",
+      "label": "double-height-down"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-height-up",
+      "kind": "action",
+      "label": "double-height-up"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0,
+        0.1,
+        1,
+        0.6
+       ],
+       "portrait": [
+        0,
+        0.1,
+        1,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-width-left",
+      "kind": "action",
+      "label": "double-width-left"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0,
+        0.1,
+        1,
+        0.6
+       ],
+       "portrait": [
+        0,
+        0.1,
+        1,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:double-width-right",
+      "kind": "action",
+      "label": "double-width-right"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.5,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fifth-vertical-eighth",
+      "kind": "action",
+      "label": "fifth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.667,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fifth-vertical-sixth",
+      "kind": "action",
+      "label": "fifth-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › First Fourth",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-fourth",
+      "kind": "action",
+      "label": "first-fourth"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › First Third",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.333
+       ],
+       "shortcut": "⌃⌥D"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-third",
+      "kind": "action",
+      "label": "first-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › First Three Fourths",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-three-fourths",
+      "kind": "action",
+      "label": "first-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › First Two Thirds",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.667
+       ],
+       "shortcut": "⌃⌥E"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-two-thirds",
+      "kind": "action",
+      "label": "first-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-vertical-eighth",
+      "kind": "action",
+      "label": "first-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:first-vertical-sixth",
+      "kind": "action",
+      "label": "first-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.375,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.375,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fourth-vertical-eighth",
+      "kind": "action",
+      "label": "fourth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.5,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:fourth-vertical-sixth",
+      "kind": "action",
+      "label": "fourth-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.4,
+        0.6,
+        0.3
+       ],
+       "portrait": [
+        0.1,
+        0.4,
+        0.6,
+        0.3
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-height-down",
+      "kind": "action",
+      "label": "halve-height-down"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.1,
+        0.6,
+        0.3
+       ],
+       "portrait": [
+        0.1,
+        0.1,
+        0.6,
+        0.3
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-height-up",
+      "kind": "action",
+      "label": "halve-height-up"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.1,
+        0.3,
+        0.6
+       ],
+       "portrait": [
+        0.1,
+        0.1,
+        0.3,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-width-left",
+      "kind": "action",
+      "label": "halve-width-left"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.4,
+        0.1,
+        0.3,
+        0.6
+       ],
+       "portrait": [
+        0.4,
+        0.1,
+        0.3,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:halve-width-right",
+      "kind": "action",
+      "label": "halve-width-right"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.09,
+        0.084,
+        0.621,
+        0.631
+       ],
+       "menu": "Size › Make Larger",
+       "portrait": [
+        0.084,
+        0.09,
+        0.631,
+        0.621
+       ],
+       "shortcut": "⌃⌥="
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger",
+      "kind": "action",
+      "label": "larger"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.084,
+        0.6,
+        0.631
+       ],
+       "portrait": [
+        0.1,
+        0.09,
+        0.6,
+        0.621
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger-height",
+      "kind": "action",
+      "label": "larger-height"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.09,
+        0.1,
+        0.621,
+        0.6
+       ],
+       "portrait": [
+        0.084,
+        0.1,
+        0.631,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:larger-width",
+      "kind": "action",
+      "label": "larger-width"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Last Fourth",
+       "portrait": [
+        0,
+        0.75,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-fourth",
+      "kind": "action",
+      "label": "last-fourth"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        1
+       ],
+       "menu": "Thirds › Last Third",
+       "portrait": [
+        0,
+        0.667,
+        1,
+        0.333
+       ],
+       "shortcut": "⌃⌥G"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-third",
+      "kind": "action",
+      "label": "last-third"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.25,
+        0,
+        0.75,
+        1
+       ],
+       "menu": "Fourths › Last Three Fourths",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.75
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-three-fourths",
+      "kind": "action",
+      "label": "last-three-fourths"
+     },
+     {
+      "data": {
+       "family": "Thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.667,
+        1
+       ],
+       "menu": "Thirds › Last Two Thirds",
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.667
+       ],
+       "shortcut": "⌃⌥T"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-two-thirds",
+      "kind": "action",
+      "label": "last-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.875,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.875,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-vertical-eighth",
+      "kind": "action",
+      "label": "last-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.833,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.833,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:last-vertical-sixth",
+      "kind": "action",
+      "label": "last-vertical-sixth"
+     },
+     {
+      "data": {
+       "alias": "left",
+       "family": "Halves",
+       "landscape": [
+        0,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Left",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        1
+       ],
+       "shortcut": "⌃⌥←"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:left-half",
+      "kind": "action",
+      "label": "left-half"
+     },
+     {
+      "data": {
+       "family": "Todo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:left-todo",
+      "kind": "action",
+      "label": "left-todo"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-center-left-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-center-right-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Left Sixteenth",
+       "portrait": [
+        0,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-left-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.5,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Lower Middle Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.5,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:lower-middle-right-sixteenth",
+      "kind": "action",
+      "label": "lower-middle-right-sixteenth"
+     },
+     {
+      "data": {
+       "alias": "max",
+       "family": "Maximize",
+       "landscape": [
+        0,
+        0,
+        1,
+        1
+       ],
+       "menu": "Maximize",
+       "portrait": [
+        0,
+        0,
+        1,
+        1
+       ],
+       "shortcut": "⌃⌥↩"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:maximize",
+      "kind": "action",
+      "label": "maximize"
+     },
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "menu": "Size › Maximize Height",
+       "portrait": [
+        0.1,
+        0,
+        0.6,
+        1
+       ],
+       "shortcut": "⌃⌥⇧↑"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:maximize-height",
+      "kind": "action",
+      "label": "maximize-height"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Center Left Twelfth",
+       "portrait": [
+        0.667,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-left-twelfth",
+      "kind": "action",
+      "label": "middle-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Center Ninth",
+       "portrait": [
+        0.333,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-ninth",
+      "kind": "action",
+      "label": "middle-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Center Right Twelfth",
+       "portrait": [
+        0,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-center-right-twelfth",
+      "kind": "action",
+      "label": "middle-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Left Ninth",
+       "portrait": [
+        0,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-left-ninth",
+      "kind": "action",
+      "label": "middle-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Left Twelfth",
+       "portrait": [
+        0.333,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-left-twelfth",
+      "kind": "action",
+      "label": "middle-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0.333,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Middle Right Ninth",
+       "portrait": [
+        0.667,
+        0.333,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-right-ninth",
+      "kind": "action",
+      "label": "middle-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0.333,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Middle Right Twelfth",
+       "portrait": [
+        0.333,
+        0.5,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-right-twelfth",
+      "kind": "action",
+      "label": "middle-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0.333,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:middle-vertical-third",
+      "kind": "action",
+      "label": "middle-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0.4,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Down",
+       "portrait": [
+        0.2,
+        0.4,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-down",
+      "kind": "action",
+      "label": "move-down"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Left",
+       "portrait": [
+        0,
+        0.2,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-left",
+      "kind": "action",
+      "label": "move-left"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.4,
+        0.2,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Right",
+       "portrait": [
+        0.4,
+        0.2,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-right",
+      "kind": "action",
+      "label": "move-right"
+     },
+     {
+      "data": {
+       "family": "Center and move",
+       "landscape": [
+        0.2,
+        0,
+        0.6,
+        0.6
+       ],
+       "menu": "Move › Move Up",
+       "portrait": [
+        0.2,
+        0,
+        0.6,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:move-up",
+      "kind": "action",
+      "label": "move-up"
+     },
+     {
+      "data": {
+       "family": "Displays",
+       "menu": "Next Display",
+       "shortcut": "⌃⌥⌘→"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:next-display",
+      "kind": "action",
+      "label": "next-display"
+     },
+     {
+      "data": {
+       "family": "Displays",
+       "menu": "Previous Display",
+       "shortcut": "⌃⌥⌘←"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:previous-display",
+      "kind": "action",
+      "label": "previous-display"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:reverse-all",
+      "kind": "action",
+      "label": "reverse-all"
+     },
+     {
+      "data": {
+       "alias": "right",
+       "family": "Halves",
+       "landscape": [
+        0.5,
+        0,
+        0.5,
+        1
+       ],
+       "menu": "Right",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        1
+       ],
+       "shortcut": "⌃⌥→"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:right-half",
+      "kind": "action",
+      "label": "right-half"
+     },
+     {
+      "data": {
+       "family": "Todo"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:right-todo",
+      "kind": "action",
+      "label": "right-todo"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Second Fourth",
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-fourth",
+      "kind": "action",
+      "label": "second-fourth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.125,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.125,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-vertical-eighth",
+      "kind": "action",
+      "label": "second-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.167,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.167,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:second-vertical-sixth",
+      "kind": "action",
+      "label": "second-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.75,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.75,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:seventh-vertical-eighth",
+      "kind": "action",
+      "label": "seventh-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.625,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.625,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:sixth-vertical-eighth",
+      "kind": "action",
+      "label": "sixth-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.11,
+        0.116,
+        0.579,
+        0.569
+       ],
+       "menu": "Size › Make Smaller",
+       "portrait": [
+        0.116,
+        0.11,
+        0.569,
+        0.579
+       ],
+       "shortcut": "⌃⌥-"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller",
+      "kind": "action",
+      "label": "smaller"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.1,
+        0.116,
+        0.6,
+        0.569
+       ],
+       "portrait": [
+        0.1,
+        0.11,
+        0.6,
+        0.579
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller-height",
+      "kind": "action",
+      "label": "smaller-height"
+     },
+     {
+      "data": {
+       "family": "Resize",
+       "landscape": [
+        0.11,
+        0.1,
+        0.579,
+        0.6
+       ],
+       "portrait": [
+        0.116,
+        0.1,
+        0.569,
+        0.6
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:smaller-width",
+      "kind": "action",
+      "label": "smaller-width"
+     },
+     {
+      "data": {
+       "family": "Maximize",
+       "landscape": [
+        0,
+        -0.047,
+        1,
+        1.094
+       ],
+       "portrait": [
+        0,
+        0.135,
+        1,
+        0.729
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:specified",
+      "kind": "action",
+      "label": "specified"
+     },
+     {
+      "data": {
+       "family": "Fourths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        1
+       ],
+       "menu": "Fourths › Third Fourth",
+       "portrait": [
+        0,
+        0.5,
+        1,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-fourth",
+      "kind": "action",
+      "label": "third-fourth"
+     },
+     {
+      "data": {
+       "family": "Vertical eighths",
+       "landscape": [
+        0.25,
+        0,
+        0.125,
+        1
+       ],
+       "portrait": [
+        0,
+        0.25,
+        1,
+        0.125
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-vertical-eighth",
+      "kind": "action",
+      "label": "third-vertical-eighth"
+     },
+     {
+      "data": {
+       "family": "Vertical sixths",
+       "landscape": [
+        0.333,
+        0,
+        0.167,
+        1
+       ],
+       "portrait": [
+        0,
+        0.333,
+        1,
+        0.167
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:third-vertical-sixth",
+      "kind": "action",
+      "label": "third-vertical-sixth"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-active-app",
+      "kind": "action",
+      "label": "tile-active-app"
+     },
+     {
+      "data": {
+       "family": "Many windows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-all",
+      "kind": "action",
+      "label": "tile-all"
+     },
+     {
+      "data": {
+       "family": "Many windows",
+       "menu": "Tiling › Tile in Columns"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-columns",
+      "kind": "action",
+      "label": "tile-columns"
+     },
+     {
+      "data": {
+       "family": "Many windows",
+       "menu": "Tiling › Tile in Rows"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:tile-rows",
+      "kind": "action",
+      "label": "tile-rows"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Center Left 8th",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-eighth",
+      "kind": "action",
+      "label": "top-center-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-sixteenth",
+      "kind": "action",
+      "label": "top-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.25,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Center Left Twelfth",
+       "portrait": [
+        0.333,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-left-twelfth",
+      "kind": "action",
+      "label": "top-center-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Center Ninth",
+       "portrait": [
+        0.333,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-ninth",
+      "kind": "action",
+      "label": "top-center-ninth"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Center Right 8th",
+       "portrait": [
+        0,
+        0.25,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-eighth",
+      "kind": "action",
+      "label": "top-center-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-sixteenth",
+      "kind": "action",
+      "label": "top-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.5,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Center Right Twelfth",
+       "portrait": [
+        0.667,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-right-twelfth",
+      "kind": "action",
+      "label": "top-center-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.333,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Center Sixth",
+       "portrait": [
+        0,
+        0.333,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-center-sixth",
+      "kind": "action",
+      "label": "top-center-sixth"
+     },
+     {
+      "data": {
+       "family": "Halves",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.5
+       ],
+       "menu": "Top",
+       "portrait": [
+        0,
+        0,
+        1,
+        0.5
+       ],
+       "shortcut": "⌃⌥↑"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-half",
+      "kind": "action",
+      "label": "top-half"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0,
+        0,
+        0.5,
+        0.5
+       ],
+       "menu": "Top Left",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.5
+       ],
+       "shortcut": "⌃⌥U"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left",
+      "kind": "action",
+      "label": "top-left"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Left 8th",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-eighth",
+      "kind": "action",
+      "label": "top-left-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Left Ninth",
+       "portrait": [
+        0,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-ninth",
+      "kind": "action",
+      "label": "top-left-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Left Sixteenth",
+       "portrait": [
+        0,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-sixteenth",
+      "kind": "action",
+      "label": "top-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Left Sixth",
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-sixth",
+      "kind": "action",
+      "label": "top-left-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0,
+        0,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0,
+        0,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-third",
+      "kind": "action",
+      "label": "top-left-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Left Twelfth",
+       "portrait": [
+        0,
+        0,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-left-twelfth",
+      "kind": "action",
+      "label": "top-left-twelfth"
+     },
+     {
+      "data": {
+       "family": "Corners",
+       "landscape": [
+        0.5,
+        0,
+        0.5,
+        0.5
+       ],
+       "menu": "Top Right",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.5
+       ],
+       "shortcut": "⌃⌥I"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right",
+      "kind": "action",
+      "label": "top-right"
+     },
+     {
+      "data": {
+       "family": "Eighths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.5
+       ],
+       "menu": "Eighths › Top Right 8th",
+       "portrait": [
+        0.5,
+        0.25,
+        0.5,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-eighth",
+      "kind": "action",
+      "label": "top-right-eighth"
+     },
+     {
+      "data": {
+       "family": "Ninths",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        0.333
+       ],
+       "menu": "Ninths › Top Right Ninth",
+       "portrait": [
+        0.667,
+        0,
+        0.333,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-ninth",
+      "kind": "action",
+      "label": "top-right-ninth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Top Right Sixteenth",
+       "portrait": [
+        0.75,
+        0,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-sixteenth",
+      "kind": "action",
+      "label": "top-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixths",
+       "landscape": [
+        0.667,
+        0,
+        0.333,
+        0.5
+       ],
+       "menu": "Sixths › Top Right Sixth",
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-sixth",
+      "kind": "action",
+      "label": "top-right-sixth"
+     },
+     {
+      "data": {
+       "family": "Corner thirds",
+       "landscape": [
+        0.333,
+        0,
+        0.667,
+        0.5
+       ],
+       "portrait": [
+        0.5,
+        0,
+        0.5,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-third",
+      "kind": "action",
+      "label": "top-right-third"
+     },
+     {
+      "data": {
+       "family": "Twelfths",
+       "landscape": [
+        0.75,
+        0,
+        0.25,
+        0.333
+       ],
+       "menu": "Twelfths › Top Right Twelfth",
+       "portrait": [
+        0,
+        0.25,
+        0.333,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-right-twelfth",
+      "kind": "action",
+      "label": "top-right-twelfth"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.333
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.333
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-vertical-third",
+      "kind": "action",
+      "label": "top-vertical-third"
+     },
+     {
+      "data": {
+       "family": "Vertical thirds",
+       "landscape": [
+        0,
+        0,
+        1,
+        0.667
+       ],
+       "portrait": [
+        0,
+        0,
+        1,
+        0.667
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:top-vertical-two-thirds",
+      "kind": "action",
+      "label": "top-vertical-two-thirds"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Center Left Sixteenth",
+       "portrait": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-center-left-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-center-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.5,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Center Right Sixteenth",
+       "portrait": [
+        0.5,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-center-right-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-center-right-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Left Sixteenth",
+       "portrait": [
+        0,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-left-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-left-sixteenth"
+     },
+     {
+      "data": {
+       "family": "Sixteenths",
+       "landscape": [
+        0.75,
+        0.25,
+        0.25,
+        0.25
+       ],
+       "menu": "Sixteenths › Upper Middle Right Sixteenth",
+       "portrait": [
+        0.75,
+        0.25,
+        0.25,
+        0.25
+       ]
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "geometry_actions.go"
+       }
+      ],
+      "id": "action:upper-middle-right-sixteenth",
+      "kind": "action",
+      "label": "upper-middle-right-sixteenth"
+     }
+    ],
+    "relationships": []
+   }
+  }
+ ]
+}

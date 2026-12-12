@@ -1,0 +1,1197 @@
+{
+ "format": "projections.scenarios",
+ "version": 0,
+ "title": "Listener loop",
+ "renderer": "listener-loop",
+ "scenarios": [
+  {
+   "id": "history",
+   "title": "The loop wakes on events (#287)",
+   "before": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "type": "winanim.Animator"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "cmd_listen_session.go"
+       }
+      ],
+      "id": "controller:animator",
+      "kind": "controller",
+      "label": "Animator"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "enhancedUIActivation"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "enhanced_ui.go"
+       }
+      ],
+      "id": "controller:enhancedUI",
+      "kind": "controller",
+      "label": "Enhanced UI"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "frontAppTracker"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "app_activation.go"
+       }
+      ],
+      "id": "controller:frontApp",
+      "kind": "controller",
+      "label": "Front app"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "greenButtonController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "green_button.go"
+       }
+      ],
+      "id": "controller:greenButton",
+      "kind": "controller",
+      "label": "Green button"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "menuBarController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "menu_bar.go"
+       }
+      ],
+      "id": "controller:menuBar",
+      "kind": "controller",
+      "label": "Menu bar"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "mouseButtonController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "mouse_button.go"
+       }
+      ],
+      "id": "controller:mouseButtons",
+      "kind": "controller",
+      "label": "Mouse buttons"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "newWindowController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "new_window.go"
+       }
+      ],
+      "id": "controller:newWindow",
+      "kind": "controller",
+      "label": "New window"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "relaunchHandler"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "relaunch.go"
+       }
+      ],
+      "id": "controller:relaunch",
+      "kind": "controller",
+      "label": "Relaunch"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "snapDragController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "snap_drag_controller.go"
+       }
+      ],
+      "id": "controller:snapDrag",
+      "kind": "controller",
+      "label": "Snap drag"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "stackBadgeController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "stack_badge_controller.go"
+       }
+      ],
+      "id": "controller:stackBadge",
+      "kind": "controller",
+      "label": "Stack badge"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "type": "titleBarController",
+       "wakesFor": "Reports how long until a pending double click can be decided, so the listener wakes for it instead of waiting out its poll interval"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "title_bar.go"
+       }
+      ],
+      "id": "controller:titleBar",
+      "kind": "controller",
+      "label": "Title bar"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "todoHotkeys"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "todo_shortcuts.go"
+       }
+      ],
+      "id": "controller:todo",
+      "kind": "controller",
+      "label": "Todo"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "todoDisplayReflow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "todo_display_reflow.go"
+       }
+      ],
+      "id": "controller:todoDisplays",
+      "kind": "controller",
+      "label": "Todo displays"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "accessibilityMonitor"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "accessibility_monitor.go"
+       }
+      ],
+      "id": "controller:trustMonitor",
+      "kind": "controller",
+      "label": "Trust monitor"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "urlController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "url_events.go"
+       }
+      ],
+      "id": "controller:urls",
+      "kind": "controller",
+      "label": "URL actions"
+     },
+     {
+      "data": {
+       "idleWait": "100 ms",
+       "pollingPace": "100 ms"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "listener.go"
+       }
+      ],
+      "id": "loop:listener",
+      "kind": "loop",
+      "label": "Wait"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "source:native_greenbutton_darwin.m",
+      "kind": "source",
+      "label": "native_greenbutton_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "source:native_hotkeys_darwin.m",
+      "kind": "source",
+      "label": "native_hotkeys_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "source:native_mouse_darwin.m",
+      "kind": "source",
+      "label": "native_mouse_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "source:native_newwindow_darwin.m",
+      "kind": "source",
+      "label": "native_newwindow_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "source:native_settings_darwin.m",
+      "kind": "source",
+      "label": "native_settings_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "source:native_snap_darwin.m",
+      "kind": "source",
+      "label": "native_snap_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "source:native_stackbadge_darwin.m",
+      "kind": "source",
+      "label": "native_stackbadge_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "source:native_statusmenu_darwin.m",
+      "kind": "source",
+      "label": "native_statusmenu_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "source:native_system_darwin.m",
+      "kind": "source",
+      "label": "native_system_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": false
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "source:native_titlebar_darwin.m",
+      "kind": "source",
+      "label": "native_titlebar_darwin.m"
+     }
+    ],
+    "relationships": [
+     {
+      "data": {},
+      "from": "source:native_greenbutton_darwin.m",
+      "id": "feeds:native_greenbutton_darwin.m->greenButton",
+      "kind": "feeds",
+      "to": "controller:greenButton"
+     },
+     {
+      "data": {},
+      "from": "source:native_hotkeys_darwin.m",
+      "id": "feeds:native_hotkeys_darwin.m->loop",
+      "kind": "feeds",
+      "to": "loop:listener"
+     },
+     {
+      "data": {},
+      "from": "source:native_mouse_darwin.m",
+      "id": "feeds:native_mouse_darwin.m->mouseButtons",
+      "kind": "feeds",
+      "to": "controller:mouseButtons"
+     },
+     {
+      "data": {},
+      "from": "source:native_newwindow_darwin.m",
+      "id": "feeds:native_newwindow_darwin.m->frontApp",
+      "kind": "feeds",
+      "to": "controller:frontApp"
+     },
+     {
+      "data": {},
+      "from": "source:native_newwindow_darwin.m",
+      "id": "feeds:native_newwindow_darwin.m->newWindow",
+      "kind": "feeds",
+      "to": "controller:newWindow"
+     },
+     {
+      "data": {},
+      "from": "source:native_settings_darwin.m",
+      "id": "feeds:native_settings_darwin.m->menuBar",
+      "kind": "feeds",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "source:native_snap_darwin.m",
+      "id": "feeds:native_snap_darwin.m->snapDrag",
+      "kind": "feeds",
+      "to": "controller:snapDrag"
+     },
+     {
+      "data": {},
+      "from": "source:native_stackbadge_darwin.m",
+      "id": "feeds:native_stackbadge_darwin.m->stackBadge",
+      "kind": "feeds",
+      "to": "controller:stackBadge"
+     },
+     {
+      "data": {},
+      "from": "source:native_statusmenu_darwin.m",
+      "id": "feeds:native_statusmenu_darwin.m->menuBar",
+      "kind": "feeds",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "source:native_system_darwin.m",
+      "id": "feeds:native_system_darwin.m->urls",
+      "kind": "feeds",
+      "to": "controller:urls"
+     },
+     {
+      "data": {},
+      "from": "source:native_titlebar_darwin.m",
+      "id": "feeds:native_titlebar_darwin.m->titleBar",
+      "kind": "feeds",
+      "to": "controller:titleBar"
+     },
+     {
+      "data": {},
+      "from": "controller:animator",
+      "id": "then:animator->menuBar",
+      "kind": "then",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "controller:enhancedUI",
+      "id": "then:enhancedUI->animator",
+      "kind": "then",
+      "to": "controller:animator"
+     },
+     {
+      "data": {},
+      "from": "controller:frontApp",
+      "id": "then:frontApp->trustMonitor",
+      "kind": "then",
+      "to": "controller:trustMonitor"
+     },
+     {
+      "data": {},
+      "from": "controller:greenButton",
+      "id": "then:greenButton->mouseButtons",
+      "kind": "then",
+      "to": "controller:mouseButtons"
+     },
+     {
+      "data": {},
+      "from": "loop:listener",
+      "id": "then:loop:listener->frontApp",
+      "kind": "then",
+      "to": "controller:frontApp"
+     },
+     {
+      "data": {},
+      "from": "controller:menuBar",
+      "id": "then:menuBar->relaunch",
+      "kind": "then",
+      "to": "controller:relaunch"
+     },
+     {
+      "data": {},
+      "from": "controller:mouseButtons",
+      "id": "then:mouseButtons->newWindow",
+      "kind": "then",
+      "to": "controller:newWindow"
+     },
+     {
+      "data": {},
+      "from": "controller:newWindow",
+      "id": "then:newWindow->snapDrag",
+      "kind": "then",
+      "to": "controller:snapDrag"
+     },
+     {
+      "data": {},
+      "from": "controller:relaunch",
+      "id": "then:relaunch->urls",
+      "kind": "then",
+      "to": "controller:urls"
+     },
+     {
+      "data": {},
+      "from": "controller:snapDrag",
+      "id": "then:snapDrag->todoDisplays",
+      "kind": "then",
+      "to": "controller:todoDisplays"
+     },
+     {
+      "data": {},
+      "from": "controller:titleBar",
+      "id": "then:titleBar->greenButton",
+      "kind": "then",
+      "to": "controller:greenButton"
+     },
+     {
+      "data": {},
+      "from": "controller:todo",
+      "id": "then:todo->stackBadge",
+      "kind": "then",
+      "to": "controller:stackBadge"
+     },
+     {
+      "data": {},
+      "from": "controller:todoDisplays",
+      "id": "then:todoDisplays->enhancedUI",
+      "kind": "then",
+      "to": "controller:enhancedUI"
+     },
+     {
+      "data": {},
+      "from": "controller:trustMonitor",
+      "id": "then:trustMonitor->titleBar",
+      "kind": "then",
+      "to": "controller:titleBar"
+     },
+     {
+      "data": {},
+      "from": "controller:urls",
+      "id": "then:urls->todo",
+      "kind": "then",
+      "to": "controller:todo"
+     }
+    ]
+   },
+   "after": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "type": "winanim.Animator"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "cmd_listen_session.go"
+       }
+      ],
+      "id": "controller:animator",
+      "kind": "controller",
+      "label": "Animator"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": false,
+       "pollsWhileActive": true,
+       "type": "enhancedUIActivation",
+       "wakesFor": "A pending Enhanced UI write, or the next read while the frontmost application is still being read after an activation"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "enhanced_ui.go"
+       }
+      ],
+      "id": "controller:enhancedUI",
+      "kind": "controller",
+      "label": "Enhanced UI"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": false,
+       "type": "frontAppTracker",
+       "wakesFor": "The next fallback read of the frontmost application"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "app_activation.go"
+       }
+      ],
+      "id": "controller:frontApp",
+      "kind": "controller",
+      "label": "Front app"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "greenButtonController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "green_button.go"
+       }
+      ],
+      "id": "controller:greenButton",
+      "kind": "controller",
+      "label": "Green button"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "menuBarController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "menu_bar.go"
+       }
+      ],
+      "id": "controller:menuBar",
+      "kind": "controller",
+      "label": "Menu bar"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "pollsWhileActive": true,
+       "type": "mouseButtonController",
+       "wakesFor": "Checks for the release of a held button while the tap stays installed only for it, after its shortcuts were removed"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "mouse_button.go"
+       }
+      ],
+      "id": "controller:mouseButtons",
+      "kind": "controller",
+      "label": "Mouse buttons"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "pollsWhileActive": true,
+       "type": "newWindowController",
+       "wakesFor": "Keeps the new-window action at the polling pace while it runs: queued windows wait for a minimum age, and observers and rescans retry on their own timers"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "new_window.go"
+       }
+      ],
+      "id": "controller:newWindow",
+      "kind": "controller",
+      "label": "New window"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": false,
+       "type": "relaunchHandler"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "relaunch.go"
+       }
+      ],
+      "id": "controller:relaunch",
+      "kind": "controller",
+      "label": "Relaunch"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "pollsWhileActive": true,
+       "type": "snapDragController",
+       "wakesFor": "The size restore a mouse-up recorded, which Poll runs on a later pass than the release, as it did when every pass was a poll interval apart"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "snap_drag_controller.go"
+       }
+      ],
+      "id": "controller:snapDrag",
+      "kind": "controller",
+      "label": "Snap drag"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": false,
+       "pollsWhileActive": true,
+       "type": "stackBadgeController",
+       "wakesFor": "Keeps the badge's hover tick at the polling pace while the badge is on, since it follows the pointer, which no source reports"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "stack_badge_controller.go"
+       }
+      ],
+      "id": "controller:stackBadge",
+      "kind": "controller",
+      "label": "Stack badge"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "type": "titleBarController",
+       "wakesFor": "Reports how long until a pending double click can be decided, so the listener wakes for it instead of waiting out its poll interval"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "title_bar.go"
+       }
+      ],
+      "id": "controller:titleBar",
+      "kind": "controller",
+      "label": "Title bar"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "todoHotkeys"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "todo_shortcuts.go"
+       }
+      ],
+      "id": "controller:todo",
+      "kind": "controller",
+      "label": "Todo"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": true,
+       "type": "todoDisplayReflow",
+       "wakesFor": "The next layout sample, or the settle of a pending change, while Todo mode could reflow"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "todo_display_reflow.go"
+       }
+      ],
+      "id": "controller:todoDisplays",
+      "kind": "controller",
+      "label": "Todo displays"
+     },
+     {
+      "data": {
+       "deadline": true,
+       "performsActions": false,
+       "type": "accessibilityMonitor",
+       "wakesFor": "The next trust sample"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "accessibility_monitor.go"
+       }
+      ],
+      "id": "controller:trustMonitor",
+      "kind": "controller",
+      "label": "Trust monitor"
+     },
+     {
+      "data": {
+       "deadline": false,
+       "performsActions": true,
+       "type": "urlController"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "url_events.go"
+       }
+      ],
+      "id": "controller:urls",
+      "kind": "controller",
+      "label": "URL actions"
+     },
+     {
+      "data": {
+       "idleWait": "1 s",
+       "pollingPace": "100 ms"
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "listener.go"
+       }
+      ],
+      "id": "loop:listener",
+      "kind": "loop",
+      "label": "Wait"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_greenbutton_darwin.m"
+       }
+      ],
+      "id": "source:native_greenbutton_darwin.m",
+      "kind": "source",
+      "label": "native_greenbutton_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_hotkeys_darwin.m"
+       }
+      ],
+      "id": "source:native_hotkeys_darwin.m",
+      "kind": "source",
+      "label": "native_hotkeys_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_mouse_darwin.m"
+       }
+      ],
+      "id": "source:native_mouse_darwin.m",
+      "kind": "source",
+      "label": "native_mouse_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_newwindow_darwin.m"
+       }
+      ],
+      "id": "source:native_newwindow_darwin.m",
+      "kind": "source",
+      "label": "native_newwindow_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_settings_darwin.m"
+       }
+      ],
+      "id": "source:native_settings_darwin.m",
+      "kind": "source",
+      "label": "native_settings_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_snap_darwin.m"
+       }
+      ],
+      "id": "source:native_snap_darwin.m",
+      "kind": "source",
+      "label": "native_snap_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_stackbadge_darwin.m"
+       }
+      ],
+      "id": "source:native_stackbadge_darwin.m",
+      "kind": "source",
+      "label": "native_stackbadge_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_statusmenu_darwin.m"
+       }
+      ],
+      "id": "source:native_statusmenu_darwin.m",
+      "kind": "source",
+      "label": "native_statusmenu_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_system_darwin.m"
+       }
+      ],
+      "id": "source:native_system_darwin.m",
+      "kind": "source",
+      "label": "native_system_darwin.m"
+     },
+     {
+      "data": {
+       "wakesLoop": true
+      },
+      "evidence": [
+       {
+        "kind": "file",
+        "source": "native_titlebar_darwin.m"
+       }
+      ],
+      "id": "source:native_titlebar_darwin.m",
+      "kind": "source",
+      "label": "native_titlebar_darwin.m"
+     }
+    ],
+    "relationships": [
+     {
+      "data": {},
+      "from": "source:native_greenbutton_darwin.m",
+      "id": "feeds:native_greenbutton_darwin.m->greenButton",
+      "kind": "feeds",
+      "to": "controller:greenButton"
+     },
+     {
+      "data": {},
+      "from": "source:native_hotkeys_darwin.m",
+      "id": "feeds:native_hotkeys_darwin.m->loop",
+      "kind": "feeds",
+      "to": "loop:listener"
+     },
+     {
+      "data": {},
+      "from": "source:native_mouse_darwin.m",
+      "id": "feeds:native_mouse_darwin.m->mouseButtons",
+      "kind": "feeds",
+      "to": "controller:mouseButtons"
+     },
+     {
+      "data": {},
+      "from": "source:native_newwindow_darwin.m",
+      "id": "feeds:native_newwindow_darwin.m->frontApp",
+      "kind": "feeds",
+      "to": "controller:frontApp"
+     },
+     {
+      "data": {},
+      "from": "source:native_newwindow_darwin.m",
+      "id": "feeds:native_newwindow_darwin.m->newWindow",
+      "kind": "feeds",
+      "to": "controller:newWindow"
+     },
+     {
+      "data": {},
+      "from": "source:native_settings_darwin.m",
+      "id": "feeds:native_settings_darwin.m->menuBar",
+      "kind": "feeds",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "source:native_snap_darwin.m",
+      "id": "feeds:native_snap_darwin.m->snapDrag",
+      "kind": "feeds",
+      "to": "controller:snapDrag"
+     },
+     {
+      "data": {},
+      "from": "source:native_stackbadge_darwin.m",
+      "id": "feeds:native_stackbadge_darwin.m->stackBadge",
+      "kind": "feeds",
+      "to": "controller:stackBadge"
+     },
+     {
+      "data": {},
+      "from": "source:native_statusmenu_darwin.m",
+      "id": "feeds:native_statusmenu_darwin.m->menuBar",
+      "kind": "feeds",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "source:native_system_darwin.m",
+      "id": "feeds:native_system_darwin.m->urls",
+      "kind": "feeds",
+      "to": "controller:urls"
+     },
+     {
+      "data": {},
+      "from": "source:native_titlebar_darwin.m",
+      "id": "feeds:native_titlebar_darwin.m->titleBar",
+      "kind": "feeds",
+      "to": "controller:titleBar"
+     },
+     {
+      "data": {},
+      "from": "controller:animator",
+      "id": "then:animator->menuBar",
+      "kind": "then",
+      "to": "controller:menuBar"
+     },
+     {
+      "data": {},
+      "from": "controller:enhancedUI",
+      "id": "then:enhancedUI->animator",
+      "kind": "then",
+      "to": "controller:animator"
+     },
+     {
+      "data": {},
+      "from": "controller:frontApp",
+      "id": "then:frontApp->trustMonitor",
+      "kind": "then",
+      "to": "controller:trustMonitor"
+     },
+     {
+      "data": {},
+      "from": "controller:greenButton",
+      "id": "then:greenButton->mouseButtons",
+      "kind": "then",
+      "to": "controller:mouseButtons"
+     },
+     {
+      "data": {},
+      "from": "loop:listener",
+      "id": "then:loop:listener->frontApp",
+      "kind": "then",
+      "to": "controller:frontApp"
+     },
+     {
+      "data": {},
+      "from": "controller:menuBar",
+      "id": "then:menuBar->relaunch",
+      "kind": "then",
+      "to": "controller:relaunch"
+     },
+     {
+      "data": {},
+      "from": "controller:mouseButtons",
+      "id": "then:mouseButtons->newWindow",
+      "kind": "then",
+      "to": "controller:newWindow"
+     },
+     {
+      "data": {},
+      "from": "controller:newWindow",
+      "id": "then:newWindow->snapDrag",
+      "kind": "then",
+      "to": "controller:snapDrag"
+     },
+     {
+      "data": {},
+      "from": "controller:relaunch",
+      "id": "then:relaunch->urls",
+      "kind": "then",
+      "to": "controller:urls"
+     },
+     {
+      "data": {},
+      "from": "controller:snapDrag",
+      "id": "then:snapDrag->todoDisplays",
+      "kind": "then",
+      "to": "controller:todoDisplays"
+     },
+     {
+      "data": {},
+      "from": "controller:titleBar",
+      "id": "then:titleBar->greenButton",
+      "kind": "then",
+      "to": "controller:greenButton"
+     },
+     {
+      "data": {},
+      "from": "controller:todo",
+      "id": "then:todo->stackBadge",
+      "kind": "then",
+      "to": "controller:stackBadge"
+     },
+     {
+      "data": {},
+      "from": "controller:todoDisplays",
+      "id": "then:todoDisplays->enhancedUI",
+      "kind": "then",
+      "to": "controller:enhancedUI"
+     },
+     {
+      "data": {},
+      "from": "controller:trustMonitor",
+      "id": "then:trustMonitor->titleBar",
+      "kind": "then",
+      "to": "controller:titleBar"
+     },
+     {
+      "data": {},
+      "from": "controller:urls",
+      "id": "then:urls->todo",
+      "kind": "then",
+      "to": "controller:todo"
+     }
+    ]
+   }
+  }
+ ]
+}
