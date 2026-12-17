@@ -1,0 +1,42 @@
+# Publishes each projection a pull request changes to the pull request's Artifacts tab (Projections 0.8.0+).
+# It compares the extractions CI's Projections step saved, so it checks out and runs nothing from the pull request.
+# Artifact pages use Projections' built-in renderer, not the custom ones in .github/projections; the sticky
+# comment from CI's projections-comment job still draws those.
+name: Projections artifacts
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+concurrency:
+  group: projections-artifacts-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  compare:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the runs and their artifacts
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - id: compare
+        uses: githubnext/projections/compare@v0
+        with:
+          pr-artifacts: true
+
+  artifact:
+    needs: compare
+    if: needs.compare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the compared run
+      pull-requests: write # the artifacts
+    steps:
+      - uses: githubnext/projections/artifact@v0

@@ -16,7 +16,7 @@
     "test": "npm run build && playwright test"
   },
   "dependencies": {
-    "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.5.0/githubnext-projections-sdk-0.5.0.tgz",
+    "@githubnext/projections-sdk": "https://github.com/githubnext/projections/releases/download/v0.8.0/githubnext-projections-sdk-0.8.0.tgz",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
