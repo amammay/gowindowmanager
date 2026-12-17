@@ -135,12 +135,12 @@ void rg_dock_info(RGRect *frame, bool *available, bool *autohide) {
 
 int rg_cursor_location(double *x, double *y) {
     @autoreleasepool {
-        NSArray<NSScreen *> *screens = [NSScreen screens];
-        if (!screens.count) return -1;
-        CGFloat top = NSMaxY(screens[0].frame);
-        NSPoint loc = [NSEvent mouseLocation];
-        RGRect point = convert(NSMakeRect(loc.x, loc.y, 0, 0), top);
-        *x = point.x; *y = point.y;
+        // Quartz reports the location already in the top-left global space.
+        CGEventRef event = CGEventCreate(NULL);
+        if (!event) return -1;
+        CGPoint loc = CGEventGetLocation(event);
+        CFRelease(event);
+        *x = loc.x; *y = loc.y;
         return 0;
     }
 }
