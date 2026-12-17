@@ -13,14 +13,18 @@ const columns = [
     label: 'Go side',
     value: (entity: Entity) => field(entity, 'go'),
     // Each name unbroken; the lines break between them.
-    render: (entity: Entity) =>
-      field(entity, 'go')
-        .split(', ')
-        .map((name, index, names) => (
-          <Fragment key={name}>
-            <Identifier truncate>{index < names.length - 1 ? `${name},` : name}</Identifier>{' '}
-          </Fragment>
-        )),
+    // Padded, so a cell of several lines keeps its text inside a changed row's region.
+    render: (entity: Entity) => (
+      <span style={{display: 'block', paddingBlock: 2}}>
+        {field(entity, 'go')
+          .split(', ')
+          .map((name, index, names) => (
+            <Fragment key={name}>
+              <Identifier truncate>{index < names.length - 1 ? `${name},` : name}</Identifier>{' '}
+            </Fragment>
+          ))}
+      </span>
+    ),
     // Sized to its longest name, so an unbroken one never reaches the next column.
     width: 'fit' as const,
     font: 'code' as const,
